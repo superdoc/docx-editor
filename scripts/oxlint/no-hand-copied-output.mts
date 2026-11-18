@@ -13,10 +13,17 @@ function propertyName(node: ESTree.MemberExpression): string | null {
   return null;
 }
 
-const UNKNOWN = '\u0000';
+const UNKNOWN = '';
+
+const isNullLiteral = (node: ESTree.Node) => node.type === 'Literal' && node.raw === 'null';
 
 function writtenText(node: ESTree.Node): string {
-  if (node.type === 'Literal') return typeof node.value === 'string' ? node.value : UNKNOWN;
+  if (node.type === 'Literal') {
+    const { value } = node;
+    if (typeof value === 'string') return value;
+    if (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'bigint') return String(value);
+    return isNullLiteral(node) ? 'null' : UNKNOWN;
+  }
   if (node.type === 'TemplateLiteral') {
     return node.quasis
       .map((quasi, index) => {
@@ -35,20 +42,23 @@ function writtenText(node: ESTree.Node): string {
     propertyName(node.callee) === 'join'
   ) {
     const [separator] = node.arguments;
-    return node.callee.object.elements
-      .map((element) => {
-        if (element === null) return '';
-        return element.type === 'SpreadElement' ? UNKNOWN : writtenText(element);
-      })
-      .join(separator ? writtenText(separator) : UNKNOWN);
+    return joinedEntries(node.callee.object.elements).join(separator ? writtenText(separator) : UNKNOWN);
   }
   return UNKNOWN;
+}
+
+function joinedEntries(elements: ESTree.ArrayExpression['elements']): string[] {
+  return elements.flatMap((element) => {
+    if (element === null || isNullLiteral(element)) return [''];
+    if (element.type !== 'SpreadElement') return [writtenText(element)];
+    return element.argument.type === 'ArrayExpression' ? joinedEntries(element.argument.elements) : [];
+  });
 }
 
 function outputLines(node: ESTree.Node): number {
   return writtenText(node)
     .split('\n')
-    .filter((line) => line.replaceAll(UNKNOWN, '').trim() !== '').length;
+    .filter((line) => line.trim() !== '').length;
 }
 
 function onExpect(node: ESTree.Node): boolean {

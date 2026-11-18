@@ -30,11 +30,15 @@ const ALLOWED: Record<string, string> = {
     "declare const indent: string;\nexpect('x').toBe(['one', 'two', 'three'].join(`\\n${indent}\\n`));\n",
   'implicit-separator.test.ts':
     "declare const first: string, last: string;\nexpect('x').toBe(['Names:', [first, last].join(), 'Status:', 'Ready'].join('\\n'));\n",
+  'null-join-entry.test.ts': "expect('x').toBe(['one', null, 'three', 'four'].join('\\n'));\n",
+  'spread-join-entry.test.ts':
+    "declare const rows: string[];\nexpect('x').toBe(['one', 'two\\nthree', ...rows].join('\\n- '));\n",
   'recorded.test.ts': "await expect('x').toMatchFileSnapshot('__snapshots__/x.txt');\n",
   'source-file.ts': COPIED,
 };
 
 const REJECTED: Record<string, string> = {
+  'inline-spread-join.test.ts': "expect('x').toBe(['one', 'two\\nthree', ...['four']].join('\\n- '));\n",
   'string.test.ts': COPIED,
   'joined.test.ts': "expect('x').toContain(['a', 'b', 'c', 'd'].join('\\n'));\n",
   'joined-with-newlines.test.ts': "expect('x').toBe(['one\\ntwo', 'three\\nfour'].join('\\n'));\n",
@@ -46,6 +50,8 @@ const REJECTED: Record<string, string> = {
   'concatenated.test.ts': "expect('x').toBe('one\\n' + 'two\\n' + 'three\\n' + 'four\\n');\n",
   'interpolated-entry.test.ts':
     "declare const name: string;\nexpect('x').toBe([`one\\ntwo ${name}`, 'three', 'four'].join('\\n'));\n",
+  'written-nul.test.ts': "expect('x').toBe('one\\ntwo\\nthree\\n\\0');\n",
+  'template-with-number.test.ts': "expect('x').toBe(`one\\n${42}\\nthree\\nfour`);\n",
 };
 
 interface Diagnostic {

@@ -1322,7 +1322,6 @@ describe('public facade (ui)', () => {
       .fn()
       .mockReturnValueOnce({ success: false, failure: { code: 'NO_MATCH' } })
       .mockReturnValueOnce({ success: true });
-    const accept = vi.fn(() => ({ success: true }));
     const superdoc = {
       activeEditor: {
         doc: {
@@ -2403,7 +2402,7 @@ describe('public facade (ui)', () => {
     );
     const apply = vi.fn(overrides.apply ?? (() => ({ ok: true, mode: 'range' })));
     const host = {
-      getHandles: () => ({
+      getHandles: (): unknown => ({
         editing: {
           selection: {
             subscribe: () => () => {},
@@ -2822,10 +2821,10 @@ describe('public facade (ui)', () => {
         return () => listeners.delete(listener);
       },
     };
-    superdoc.activeEditor.host.getHandles = (() => ({
+    superdoc.activeEditor.host.getHandles = () => ({
       selection: selectionHandle,
       editing: { selection: selectionHandle, selectionTargets: { apply } },
-    })) as any;
+    });
     const ui = createSuperDocUI({ superdoc });
     expect(ui.selection.getSnapshot()).toMatchObject({ quotedText: 'hello', selectionTarget: null });
     expect(listeners.size).toBeGreaterThan(0);
@@ -2892,13 +2891,13 @@ describe('public facade (ui)', () => {
         },
         apply,
       };
-      superdoc.activeEditor.host.getHandles = (() => {
+      superdoc.activeEditor.host.getHandles = () => {
         if (retired) throw new Error('host disposed');
         return {
           selection: selectionHandle,
           ...(options.review ? {} : { editing: { selection: selectionHandle, selectionTargets: { apply } } }),
         };
-      }) as any;
+      };
       if (options.review) superdoc.config.documentMode = 'viewing';
       const ui = createSuperDocUI({ superdoc });
       expect(ui.selection.getSnapshot().quotedText).toBe('hello');
@@ -3096,22 +3095,21 @@ describe('public facade (ui)', () => {
       };
       const color = vi.fn(() => ({ success: true }));
       Object.assign(superdoc.activeEditor.doc, { format: { color } });
-      superdoc.activeEditor.host.getHandles = () =>
-        ({
-          selection: {
-            getSnapshot: getCellSnapshot,
-            toSelectionTarget: () => ({ kind: 'ok', mode: 'range', target: raw }),
-          },
-          editing: {
-            selection: { subscribe: () => () => {} },
-            selectionTargets: {
-              apply: (target: unknown, options?: { tableCells?: true }) => {
-                cellIntent = options?.tableCells === true;
-                return apply(target, options);
-              },
+      superdoc.activeEditor.host.getHandles = () => ({
+        selection: {
+          getSnapshot: getCellSnapshot,
+          toSelectionTarget: () => ({ kind: 'ok', mode: 'range', target: raw }),
+        },
+        editing: {
+          selection: { subscribe: () => () => {} },
+          selectionTargets: {
+            apply: (target: unknown, options?: { tableCells?: true }) => {
+              cellIntent = options?.tableCells === true;
+              return apply(target, options);
             },
           },
-        }) as any;
+        },
+      });
       const ui = createSuperDocUI({ superdoc });
       const capture = ui.selection.capture();
       expect(capture).not.toBeNull();
@@ -3163,13 +3161,12 @@ describe('public facade (ui)', () => {
       });
       const color = vi.fn(() => ({ success: true }));
       Object.assign(superdoc.activeEditor.doc, { format: { color } });
-      superdoc.activeEditor.host.getHandles = () =>
-        ({
-          selection: {
-            getSnapshot: () => ({ tableCells: true }),
-            toSelectionTarget: () => ({ kind: 'ok', mode: 'range', target: raw }),
-          },
-        }) as any;
+      superdoc.activeEditor.host.getHandles = () => ({
+        selection: {
+          getSnapshot: () => ({ tableCells: true }),
+          toSelectionTarget: () => ({ kind: 'ok', mode: 'range', target: raw }),
+        },
+      });
       const ui = createSuperDocUI({ superdoc });
 
       expect(await ui.commands.execute('text-color', '#111111')).not.toBe(false);
@@ -4799,53 +4796,51 @@ describe('public ui — command reason taxonomy', () => {
       return getNodeForInput(this.blockSources, input);
     });
 
-    const superdoc = makeDocSuperdoc({
-      doc: baseDoc({
-        selection: { current: () => currentSelection },
-        ...(opts.targetLockMode
-          ? {
-              contentControls: {
-                listInRange: vi.fn((range: { startBlockId?: string }) => ({
-                  items: range.startBlockId === 'P2' ? [{ id: 'locked-target', lockMode: opts.targetLockMode }] : [],
-                })),
-              },
-            }
-          : {}),
-        blockSources,
-        ...(opts.withoutGetNode ? {} : { getNode }),
-        getNodeById,
-        ...(opts.queryMatch ? { query: { match: opts.queryMatch } } : {}),
-        format: {
-          apply,
-          ...(opts.bold ? { bold: opts.bold } : {}),
-          paragraph: {
-            setAlignment,
-            setIndentation,
-            setSpacing,
-            clearSpacing,
-            clearAlignment,
-            clearIndentation,
-            setMarkRunProps,
-            setNumbering,
-            ...(opts.paragraphOps ?? {}),
-          },
-          ...(opts.readEffectiveInlineUniformity
-            ? { readEffectiveInlineUniformity: opts.readEffectiveInlineUniformity }
-            : {}),
+    const doc = baseDoc({
+      selection: { current: () => currentSelection },
+      ...(opts.targetLockMode
+        ? {
+            contentControls: {
+              listInRange: vi.fn((range: { startBlockId?: string }) => ({
+                items: range.startBlockId === 'P2' ? [{ id: 'locked-target', lockMode: opts.targetLockMode }] : [],
+              })),
+            },
+          }
+        : {}),
+      blockSources,
+      ...(opts.withoutGetNode ? {} : { getNode }),
+      getNodeById,
+      ...(opts.queryMatch ? { query: { match: opts.queryMatch } } : {}),
+      format: {
+        apply,
+        ...(opts.bold ? { bold: opts.bold } : {}),
+        paragraph: {
+          setAlignment,
+          setIndentation,
+          setSpacing,
+          clearSpacing,
+          clearAlignment,
+          clearIndentation,
+          setMarkRunProps,
+          setNumbering,
+          ...opts.paragraphOps,
         },
-        styles: { paragraph: { setStyleRef: setStyle, setStyle, clearStyle } },
-        ...(opts.listStyle
-          ? {
-              lists: {
-                getState: vi.fn(() => ({ success: true, isListItem: true })),
-                getStyle: vi.fn(() => opts.listStyle),
-                applyStyle: applyListStyle,
-              },
-            }
+        ...(opts.readEffectiveInlineUniformity
+          ? { readEffectiveInlineUniformity: opts.readEffectiveInlineUniformity }
           : {}),
-      }),
-      ...(opts.mode ? { mode: opts.mode } : {}),
+      },
+      styles: { paragraph: { setStyleRef: setStyle, setStyle, clearStyle } },
+      ...(opts.listStyle
+        ? {
+            lists: {
+              getState: vi.fn(() => ({ success: true, isListItem: true })),
+              getStyle: vi.fn(() => opts.listStyle),
+              applyStyle: applyListStyle,
+            },
+          }
+        : {}),
     });
+    const superdoc = { activeEditor: { doc }, config: { documentMode: opts.mode ?? 'editing' }, ...noopEvents() };
 
     return {
       superdoc,
@@ -4966,8 +4961,8 @@ describe('public ui — command reason taxonomy', () => {
         trackChanges: { list: () => ({ items: [{ id: 'tc-1', type: 'insert' }] }), decide },
       }),
       mode: 'editing',
-    }) as any;
-    superdoc.config.modules = { comments: { readOnly: true } };
+    });
+    Object.assign(superdoc.config, { modules: { comments: { readOnly: true } } });
 
     const ui = createSuperDocUI({ superdoc });
     const state = ui.commands.get('track-changes-accept-selection').getState();
@@ -5306,10 +5301,7 @@ describe('public ui — command reason taxonomy', () => {
     expect(modes).toContain('persistent');
 
     setSelection(targetSelection);
-    ui.formatPainter.notifyPointerUp();
-    await Promise.resolve();
-    await Promise.resolve();
-    await Promise.resolve();
+    expect(await ui.formatPainter.notifyPointerUp()).toBe(true);
 
     await vi.waitFor(() => expect(apply).toHaveBeenCalledTimes(1));
     expect(apply).toHaveBeenCalledTimes(1);
@@ -5360,7 +5352,7 @@ describe('public ui — command reason taxonomy', () => {
     fixture.superdoc.activeEditor.host = {
       getHandles: () => ({ selection: selectionHandle, editing: { selection: selectionHandle } }),
       readAppliedSelectionPresentation: () => (presentationReady ? { selection: applied } : null),
-    } as any;
+    };
     const ui = createSuperDocUI({ superdoc: fixture.superdoc });
     try {
       expect(await ui.commands.executeAsync('copy-format')).toBe(true);
@@ -5372,7 +5364,7 @@ describe('public ui — command reason taxonomy', () => {
       const current = vi.fn(() => pending);
       fixture.superdoc.activeEditor.doc.selection.current = current;
       vi.useFakeTimers();
-      ui.formatPainter.notifyPointerUp();
+      const painted = ui.formatPainter.notifyPointerUp();
       expect(current).toHaveBeenCalled();
       let destination = info('P2');
       if (scenario === 'moved native destination' || scenario === 'unchanged stale native destination') {
@@ -5403,6 +5395,7 @@ describe('public ui — command reason taxonomy', () => {
         expect(fixture.apply).not.toHaveBeenCalled();
         expect(fixture.setAlignment).not.toHaveBeenCalled();
       }
+      expect(await painted).toBe(scenario === 'settled image destination');
     } finally {
       ui.destroy();
     }
@@ -5726,10 +5719,7 @@ describe('public ui — command reason taxonomy', () => {
     expect(ui.commands.get('copy-format').getState().active).toBe(true);
 
     setSelection(targetSelection);
-    ui.formatPainter.notifyPointerUp();
-    await Promise.resolve();
-    await Promise.resolve();
-    await Promise.resolve();
+    expect(await ui.formatPainter.notifyPointerUp()).toBe(true);
 
     await vi.waitFor(() => expect(apply).toHaveBeenCalledTimes(1));
     expect(apply).toHaveBeenCalledTimes(1);
@@ -5759,13 +5749,13 @@ describe('public ui — command reason taxonomy', () => {
           code: 'CAPABILITY_UNAVAILABLE',
         });
       });
-      (superdoc.activeEditor as any).editorVersion = 2;
-      (superdoc.activeEditor.doc as any).plan = { execute };
+      Object.assign(superdoc.activeEditor, { editorVersion: 2 });
+      Object.assign(superdoc.activeEditor.doc, { plan: { execute } });
       const ui = createSuperDocUI({ superdoc });
       try {
         expect(await ui.commands.executeAsync('copy-format')).toBe(true);
         setSelection(targetSelection);
-        ui.formatPainter.notifyPointerUp();
+        expect(await ui.formatPainter.notifyPointerUp()).toBe(true);
         await vi.waitFor(() => expect(apply).toHaveBeenCalledTimes(1));
         expect(apply).toHaveBeenCalledWith(
           {
@@ -5789,16 +5779,13 @@ describe('public ui — command reason taxonomy', () => {
         code: 'CAPABILITY_UNAVAILABLE',
       });
     });
-    (superdoc.activeEditor as any).editorVersion = 2;
-    (superdoc.activeEditor.doc as any).plan = { execute };
+    Object.assign(superdoc.activeEditor, { editorVersion: 2 });
+    Object.assign(superdoc.activeEditor.doc, { plan: { execute } });
     const ui = createSuperDocUI({ superdoc });
 
     expect(await ui.commands.executeAsync('copy-format')).toBe(true);
     setSelection(targetSelection);
-    ui.formatPainter.notifyPointerUp();
-    await Promise.resolve();
-    await Promise.resolve();
-    await Promise.resolve();
+    expect(await ui.formatPainter.notifyPointerUp()).toBe(true);
 
     await vi.waitFor(() => expect(apply).toHaveBeenCalledTimes(1));
     expect(apply).toHaveBeenCalledWith(
@@ -5831,7 +5818,7 @@ describe('public ui — command reason taxonomy', () => {
             toSelectionTarget: () => ({ kind: 'ok', mode: 'range', target: rawTarget }),
           },
         }),
-      } as any;
+      };
       const ui = createSuperDocUI({ superdoc });
       expect(await ui.commands.executeAsync('copy-format')).toBe(true);
 
@@ -5850,9 +5837,9 @@ describe('public ui — command reason taxonomy', () => {
         const selectionPromise = new Promise((resolve) => {
           resolveSelection = resolve;
         });
-        superdoc.activeEditor.doc.selection.current = vi.fn(() => selectionPromise) as any;
+        superdoc.activeEditor.doc.selection.current = vi.fn(() => selectionPromise);
       }
-      ui.formatPainter.notifyPointerUp();
+      const painted = ui.formatPainter.notifyPointerUp();
       if (delayedSelectionRead) {
         cells = false;
         resolveSelection!(cellSelection);
@@ -5865,6 +5852,7 @@ describe('public ui — command reason taxonomy', () => {
       );
       await vi.waitFor(() => expect(setAlignment).toHaveBeenCalledTimes(4));
       expect(setAlignment.mock.calls.map(([input]) => input.target.nodeId)).toEqual(['P2', 'P3', 'P4', 'P5']);
+      expect(await painted).toBe(true);
       ui.destroy();
     },
   );
@@ -5878,10 +5866,7 @@ describe('public ui — command reason taxonomy', () => {
 
     expect(await ui.commands.executeAsync('copy-format')).toBe(true);
     setSelection(targetSelection);
-    ui.formatPainter.notifyPointerUp();
-    await Promise.resolve();
-    await Promise.resolve();
-    await Promise.resolve();
+    expect(await ui.formatPainter.notifyPointerUp()).toBe(false);
 
     await vi.waitFor(() => expect(apply).toHaveBeenCalledTimes(1));
     expect(apply).toHaveBeenCalledTimes(1);
@@ -5900,10 +5885,7 @@ describe('public ui — command reason taxonomy', () => {
 
       expect(await ui.commands.executeAsync('copy-format')).toBe(true);
       setSelection(targetSelection);
-      ui.formatPainter.notifyPointerUp();
-      await Promise.resolve();
-      await Promise.resolve();
-      await Promise.resolve();
+      expect(await ui.formatPainter.notifyPointerUp()).toBe(false);
 
       expect(apply).not.toHaveBeenCalled();
       expect(setAlignment).not.toHaveBeenCalled();
@@ -5946,10 +5928,7 @@ describe('public ui — command reason taxonomy', () => {
     expect(await ui.commands.executeAsync('copy-format')).toBe(true);
     expect(queryMatch.mock.calls.length).toBeGreaterThan(readsBeforeCapture);
     setSelection(targetSelection);
-    ui.formatPainter.notifyPointerUp();
-    await Promise.resolve();
-    await Promise.resolve();
-    await Promise.resolve();
+    expect(await ui.formatPainter.notifyPointerUp()).toBe(true);
 
     await vi.waitFor(() => expect(apply).toHaveBeenCalledTimes(1));
     expect(apply).toHaveBeenCalledWith(
@@ -5986,7 +5965,7 @@ describe('public ui — command reason taxonomy', () => {
           }
         },
       };
-      superdoc.activeEditor.host = host as any;
+      superdoc.activeEditor.host = host;
       const ui = createSuperDocUI({ superdoc });
       expect(ui.selection.getSnapshot().status).toBe('ready');
       const readsBeforeCapture = readEffectiveInlineUniformity.mock.calls.length;
@@ -6017,7 +5996,7 @@ describe('public ui — command reason taxonomy', () => {
   it('copy-format keeps custom overrides outside built-in capture ownership', async () => {
     const { superdoc } = makeFormatPainterSuperdoc();
     const runForegroundInteraction = vi.fn((action) => action());
-    superdoc.activeEditor.host = { runForegroundInteraction } as any;
+    superdoc.activeEditor.host = { runForegroundInteraction };
     const ui = createSuperDocUI({ superdoc });
     const execute = vi.fn(() => true);
     ui.commands.register({ id: 'copy-format', execute });
@@ -6060,10 +6039,7 @@ describe('public ui — command reason taxonomy', () => {
     await expect(capture).resolves.toBe(true);
     expect(readEffectiveInlineUniformity).toHaveBeenCalled();
     setSelection(targetSelection);
-    ui.formatPainter.notifyPointerUp();
-    await Promise.resolve();
-    await Promise.resolve();
-    await Promise.resolve();
+    expect(await ui.formatPainter.notifyPointerUp()).toBe(true);
 
     await vi.waitFor(() => expect(apply).toHaveBeenCalledTimes(1));
     expect(apply).toHaveBeenCalledWith(
@@ -6107,7 +6083,7 @@ describe('public ui — command reason taxonomy', () => {
             toSelectionTarget: () => ({ kind: 'ok', mode: 'range', target: rawTarget }),
           },
         }),
-      } as any;
+      };
       setSelection({
         ...targetSelection,
         selectionTarget: null,
@@ -6132,7 +6108,7 @@ describe('public ui — command reason taxonomy', () => {
           tableCellSelection: { anchorBlockId: 'P1', focusBlockId: 'P5' },
         }),
       );
-      ui.formatPainter.notifyPointerUp();
+      expect(await ui.formatPainter.notifyPointerUp()).toBe(true);
       for (let tick = 0; tick < 10; tick += 1) await Promise.resolve();
       expect(apply).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -6153,10 +6129,7 @@ describe('public ui — command reason taxonomy', () => {
     expect(ui.commands.get('copy-format').getState().active).toBe(true);
 
     setSelection(targetSelection);
-    ui.formatPainter.notifyPointerUp();
-    await Promise.resolve();
-    await Promise.resolve();
-    await Promise.resolve();
+    expect(await ui.formatPainter.notifyPointerUp()).toBe(true);
 
     await vi.waitFor(() => expect(apply).toHaveBeenCalledTimes(1));
     expect(apply).toHaveBeenCalledTimes(1);
@@ -6193,10 +6166,7 @@ describe('public ui — command reason taxonomy', () => {
     expect(await capture).toBe(true);
 
     setSelection(targetSelection);
-    ui.formatPainter.notifyPointerUp();
-    await Promise.resolve();
-    await Promise.resolve();
-    await Promise.resolve();
+    expect(await ui.formatPainter.notifyPointerUp()).toBe(true);
 
     await vi.waitFor(() => expect(apply).toHaveBeenCalledTimes(1));
     expect(apply).toHaveBeenCalledWith(
@@ -6225,10 +6195,7 @@ describe('public ui — command reason taxonomy', () => {
 
     await expect(capture).resolves.toBe(true);
     setSelection(targetSelection);
-    ui.formatPainter.notifyPointerUp();
-    await Promise.resolve();
-    await Promise.resolve();
-    await Promise.resolve();
+    expect(await ui.formatPainter.notifyPointerUp()).toBe(true);
 
     await vi.waitFor(() => expect(apply).toHaveBeenCalledTimes(1));
     expect(apply).toHaveBeenCalledWith(
@@ -6264,7 +6231,7 @@ describe('public ui — command reason taxonomy', () => {
           toSelectionTarget: () => ({ kind: 'ok', mode: 'range', target: rawTarget }),
         },
       }),
-    } as any;
+    };
     const ui = createSuperDocUI({ superdoc });
     const readsBeforeCapture = queryMatch.mock.calls.length;
     const capture = ui.commands.executeAsync('copy-format');
@@ -6273,7 +6240,7 @@ describe('public ui — command reason taxonomy', () => {
     setSelection(targetSelection);
     finishQuery({ items: [] });
     expect(await capture).toBe(true);
-    ui.formatPainter.notifyPointerUp();
+    expect(await ui.formatPainter.notifyPointerUp()).toBe(true);
     await vi.waitFor(() =>
       expect(setAlignment).toHaveBeenCalledWith({
         target: { kind: 'block', nodeType: 'paragraph', nodeId: 'P2' },
@@ -6292,10 +6259,7 @@ describe('public ui — command reason taxonomy', () => {
 
     expect(await ui.commands.executeAsync('copy-format')).toBe(true);
     setSelection(targetSelection);
-    ui.formatPainter.notifyPointerUp();
-    await Promise.resolve();
-    await Promise.resolve();
-    await Promise.resolve();
+    expect(await ui.formatPainter.notifyPointerUp()).toBe(true);
 
     await vi.waitFor(() => expect(apply).toHaveBeenCalledTimes(1));
     expect(apply).toHaveBeenCalledTimes(1);
@@ -6316,7 +6280,7 @@ describe('public ui — command reason taxonomy', () => {
     const ui = createSuperDocUI({ superdoc });
     expect(await ui.commands.executeAsync('copy-format')).toBe(true);
     setSelection(targetSelection);
-    ui.formatPainter.notifyPointerUp();
+    expect(await ui.formatPainter.notifyPointerUp()).toBe(true);
     await vi.waitFor(() =>
       expect(apply).toHaveBeenCalledWith(
         {
@@ -6348,7 +6312,7 @@ describe('public ui — command reason taxonomy', () => {
       const ui = createSuperDocUI({ superdoc });
       expect(await ui.commands.executeAsync('copy-format')).toBe(true);
       setSelection(targetSelection);
-      ui.formatPainter.notifyPointerUp();
+      expect(await ui.formatPainter.notifyPointerUp()).toBe(true);
       await vi.waitFor(() => expect(apply).toHaveBeenCalledTimes(1));
       const inline = apply.mock.calls[0][0].inline;
       expect(inline.bold).toBe(false);
@@ -6365,7 +6329,7 @@ describe('public ui — command reason taxonomy', () => {
     const ui = createSuperDocUI({ superdoc });
     expect(await ui.commands.executeAsync('copy-format')).toBe(true);
     setSelection(targetSelection);
-    ui.formatPainter.notifyPointerUp();
+    expect(await ui.formatPainter.notifyPointerUp()).toBe(true);
     await vi.waitFor(() =>
       expect(apply).toHaveBeenCalledWith(
         {
@@ -6400,7 +6364,7 @@ describe('public ui — command reason taxonomy', () => {
       try {
         expect(await ui.commands.executeAsync('copy-format')).toBe(true);
         setSelection(targetSelection);
-        ui.formatPainter.notifyPointerUp();
+        expect(await ui.formatPainter.notifyPointerUp()).toBe(true);
         await vi.waitFor(() => expect(apply).toHaveBeenCalledTimes(1));
         const inline = apply.mock.calls[0][0].inline;
         if (state === 'uniform') expect(inline.fontFamily).toBe('Georgia');
@@ -6420,7 +6384,7 @@ describe('public ui — command reason taxonomy', () => {
     const ui = createSuperDocUI({ superdoc });
     expect(await ui.commands.executeAsync('copy-format')).toBe(true);
     setSelection(targetSelection);
-    ui.formatPainter.notifyPointerUp();
+    expect(await ui.formatPainter.notifyPointerUp()).toBe(true);
     await vi.waitFor(() => expect(apply).toHaveBeenCalledTimes(1));
     const inline = apply.mock.calls[0][0].inline;
     expect(inline).not.toHaveProperty('bold');
@@ -6438,7 +6402,7 @@ describe('public ui — command reason taxonomy', () => {
     const ui = createSuperDocUI({ superdoc });
     expect(await ui.commands.executeAsync('copy-format')).toBe(true);
     setSelection(targetSelection);
-    ui.formatPainter.notifyPointerUp();
+    expect(await ui.formatPainter.notifyPointerUp()).toBe(true);
     await vi.waitFor(() => expect(apply).toHaveBeenCalledTimes(1));
     const inline = apply.mock.calls[0][0].inline;
     expect(inline).not.toHaveProperty('bold');
@@ -6451,7 +6415,7 @@ describe('public ui — command reason taxonomy', () => {
     const preferredUi = createSuperDocUI({ superdoc: preferred.superdoc });
     expect(await preferredUi.commands.executeAsync('copy-format')).toBe(true);
     preferred.setSelection(preferred.targetSelection);
-    preferredUi.formatPainter.notifyPointerUp();
+    expect(await preferredUi.formatPainter.notifyPointerUp()).toBe(true);
     await vi.waitFor(() => expect(preferred.setAlignment).toHaveBeenCalled());
     expect(preferred.getNode).toHaveBeenCalledWith(expect.objectContaining({ nodeId: 'P1' }));
 
@@ -6459,7 +6423,7 @@ describe('public ui — command reason taxonomy', () => {
     const fallbackUi = createSuperDocUI({ superdoc: fallback.superdoc });
     expect(await fallbackUi.commands.executeAsync('copy-format')).toBe(true);
     fallback.setSelection(fallback.targetSelection);
-    fallbackUi.formatPainter.notifyPointerUp();
+    expect(await fallbackUi.formatPainter.notifyPointerUp()).toBe(true);
     await vi.waitFor(() =>
       expect(fallback.setAlignment).toHaveBeenCalledWith({
         target: { kind: 'block', nodeType: 'paragraph', nodeId: 'P2' },
@@ -6479,7 +6443,7 @@ describe('public ui — command reason taxonomy', () => {
     const ui = createSuperDocUI({ superdoc });
     expect(await ui.commands.executeAsync('copy-format')).toBe(true);
     setSelection(targetSelection);
-    ui.formatPainter.notifyPointerUp();
+    expect(await ui.formatPainter.notifyPointerUp()).toBe(true);
     await vi.waitFor(() =>
       expect(apply).toHaveBeenCalledWith(
         {
@@ -6500,10 +6464,7 @@ describe('public ui — command reason taxonomy', () => {
     expect(await ui.commands.executeAsync('copy-format')).toBe(true);
     const { selectionTarget: _selectionTarget, ...paragraphOnlyTarget } = targetSelection;
     setSelection(paragraphOnlyTarget);
-    ui.formatPainter.notifyPointerUp();
-    await Promise.resolve();
-    await Promise.resolve();
-    await Promise.resolve();
+    expect(await ui.formatPainter.notifyPointerUp()).toBe(true);
 
     expect(apply).not.toHaveBeenCalled();
     await vi.waitFor(() => {
@@ -6521,11 +6482,11 @@ describe('public ui — command reason taxonomy', () => {
       receivers.push(this.adapterName);
       return { failure: { entryIndex: 1, message: 'Late refusal' }, receipts: [] };
     });
-    (fixture.superdoc.activeEditor.doc as any).plan = { adapterName: 'atomic', execute };
+    Object.assign(fixture.superdoc.activeEditor.doc, { plan: { adapterName: 'atomic', execute } });
     const ui = createSuperDocUI({ superdoc: fixture.superdoc });
     expect(await ui.commands.executeAsync('copy-format')).toBe(true);
     fixture.setSelection(fixture.targetSelection);
-    ui.formatPainter.notifyPointerUp();
+    expect(await ui.formatPainter.notifyPointerUp()).toBe(false);
     await vi.waitFor(() => expect(execute).toHaveBeenCalledTimes(1));
     expect(execute).toHaveBeenCalledWith(expect.objectContaining({ atomic: true }));
     expect(receivers).toEqual(['atomic']);
@@ -6561,7 +6522,7 @@ describe('public ui — command reason taxonomy', () => {
     const ui = createSuperDocUI({ superdoc: fixture.superdoc });
     expect(await ui.commands.executeAsync('copy-format')).toBe(true);
     fixture.setSelection(fixture.targetSelection);
-    ui.formatPainter.notifyPointerUp();
+    expect(await ui.formatPainter.notifyPointerUp()).toBe(true);
     await vi.waitFor(() =>
       expect(fixture.setSpacing).toHaveBeenCalledWith({
         target: { kind: 'block', nodeType: 'paragraph', nodeId: 'P2' },
@@ -6606,7 +6567,7 @@ describe('public ui — command reason taxonomy', () => {
 
     expect(await ui.commands.executeAsync('copy-format')).toBe(true);
     setSelection(targetSelection);
-    ui.formatPainter.notifyPointerUp();
+    expect(await ui.formatPainter.notifyPointerUp()).toBe(true);
 
     const target = { kind: 'block', nodeType: 'paragraph', nodeId: 'P2' };
     await vi.waitFor(() => {
@@ -6641,7 +6602,7 @@ describe('public ui — command reason taxonomy', () => {
     const ui = createSuperDocUI({ superdoc: fixture.superdoc });
     expect(await ui.commands.executeAsync('copy-format')).toBe(true);
     fixture.setSelection(fixture.targetSelection);
-    ui.formatPainter.notifyPointerUp();
+    expect(await ui.formatPainter.notifyPointerUp()).toBe(true);
     const target = { kind: 'block', nodeType: 'paragraph', nodeId: 'P2' };
     await vi.waitFor(() =>
       expect(paragraphOps.setTabStop).toHaveBeenCalledExactlyOnceWith({
@@ -6688,7 +6649,7 @@ describe('public ui — command reason taxonomy', () => {
 
     expect(await ui.commands.executeAsync('copy-format')).toBe(true);
     setSelection(targetSelection);
-    ui.formatPainter.notifyPointerUp();
+    expect(await ui.formatPainter.notifyPointerUp()).toBe(true);
 
     await vi.waitFor(() => {
       expect(receivers).toEqual(['custom-paragraph-adapter']);
@@ -6705,7 +6666,7 @@ describe('public ui — command reason taxonomy', () => {
 
     expect(await ui.commands.executeAsync('copy-format')).toBe(true);
     setSelection(targetSelection);
-    ui.formatPainter.notifyPointerUp();
+    expect(await ui.formatPainter.notifyPointerUp()).toBe(true);
 
     const target = { kind: 'block', nodeType: 'paragraph', nodeId: 'P2' };
     await vi.waitFor(() => {
@@ -6723,7 +6684,7 @@ describe('public ui — command reason taxonomy', () => {
 
     expect(await ui.commands.executeAsync('copy-format')).toBe(true);
     setSelection(targetSelection);
-    ui.formatPainter.notifyPointerUp();
+    expect(await ui.formatPainter.notifyPointerUp()).toBe(true);
 
     const target = { kind: 'block', nodeType: 'paragraph', nodeId: 'P2' };
     await vi.waitFor(() => {
@@ -6742,7 +6703,7 @@ describe('public ui — command reason taxonomy', () => {
 
     expect(await ui.commands.executeAsync('copy-format')).toBe(true);
     setSelection(targetSelection);
-    ui.formatPainter.notifyPointerUp();
+    expect(await ui.formatPainter.notifyPointerUp()).toBe(true);
 
     const target = { kind: 'block', nodeType: 'paragraph', nodeId: 'P2' };
     await vi.waitFor(() => {
@@ -6761,7 +6722,7 @@ describe('public ui — command reason taxonomy', () => {
 
     expect(await ui.commands.executeAsync('copy-format')).toBe(true);
     setSelection(targetSelection);
-    ui.formatPainter.notifyPointerUp();
+    expect(await ui.formatPainter.notifyPointerUp()).toBe(true);
 
     const target = { kind: 'block', nodeType: 'paragraph', nodeId: 'P2' };
     await vi.waitFor(() => {
@@ -6781,10 +6742,7 @@ describe('public ui — command reason taxonomy', () => {
 
     expect(await ui.commands.executeAsync('copy-format')).toBe(true);
     setSelection(targetSelection);
-    ui.formatPainter.notifyPointerUp();
-    await Promise.resolve();
-    await Promise.resolve();
-    await Promise.resolve();
+    expect(await ui.formatPainter.notifyPointerUp()).toBe(true);
 
     await vi.waitFor(() => {
       expect(setIndentation).toHaveBeenCalledWith({
@@ -6815,7 +6773,7 @@ describe('public ui — command reason taxonomy', () => {
 
       expect(await ui.commands.executeAsync('copy-format')).toBe(true);
       setSelection(targetSelection);
-      ui.formatPainter.notifyPointerUp();
+      expect(await ui.formatPainter.notifyPointerUp()).toBe(true);
 
       await vi.waitFor(() => {
         expect(setAlignment).toHaveBeenCalledWith({
@@ -6841,10 +6799,7 @@ describe('public ui — command reason taxonomy', () => {
 
     expect(await ui.commands.executeAsync('copy-format')).toBe(true);
     setSelection(targetSelection);
-    ui.formatPainter.notifyPointerUp();
-    await Promise.resolve();
-    await Promise.resolve();
-    await Promise.resolve();
+    expect(await ui.formatPainter.notifyPointerUp()).toBe(true);
 
     await vi.waitFor(() => {
       expect(setAlignment).toHaveBeenCalledWith({
@@ -6867,7 +6822,7 @@ describe('public ui — command reason taxonomy', () => {
 
     expect(await ui.commands.executeAsync('copy-format')).toBe(true);
     setSelection(targetSelection);
-    ui.formatPainter.notifyPointerUp();
+    expect(await ui.formatPainter.notifyPointerUp()).toBe(true);
 
     await vi.waitFor(() => {
       expect(applyListStyle).toHaveBeenCalledWith({
@@ -6887,10 +6842,7 @@ describe('public ui — command reason taxonomy', () => {
 
     expect(await ui.commands.executeAsync('copy-format')).toBe(true);
     setSelection(targetSelection);
-    ui.formatPainter.notifyPointerUp();
-    await Promise.resolve();
-    await Promise.resolve();
-    await Promise.resolve();
+    expect(await ui.formatPainter.notifyPointerUp()).toBe(true);
 
     // Inline props from the run at caret offset are applied to the text target
     await vi.waitFor(() => expect(apply).toHaveBeenCalledTimes(1));
@@ -6917,10 +6869,11 @@ describe('public ui — command reason taxonomy', () => {
 
     expect(await ui.commands.executeAsync('copy-format')).toBe(true);
     setSelection(targetSelection);
-    ui.formatPainter.notifyPointerUp();
+    const painted = ui.formatPainter.notifyPointerUp();
     // Advance past all 8 polling attempts (each waits 16ms after attempt 0)
     await vi.runAllTimersAsync();
     vi.useRealTimers();
+    expect(await painted).toBe(true);
 
     // Inline NOT applied — caret target has empty === true
     expect(apply).not.toHaveBeenCalled();
@@ -6941,10 +6894,7 @@ describe('public ui — command reason taxonomy', () => {
 
     expect(await ui.commands.executeAsync('copy-format')).toBe(true);
     setSelection(targetSelection);
-    ui.formatPainter.notifyPointerUp();
-    await Promise.resolve();
-    await Promise.resolve();
-    await Promise.resolve();
+    expect(await ui.formatPainter.notifyPointerUp()).toBe(true);
 
     await vi.waitFor(() => expect(apply).toHaveBeenCalledTimes(1));
     expect(apply).toHaveBeenCalledTimes(1);
@@ -6961,11 +6911,11 @@ describe('public ui — command reason taxonomy', () => {
     async (bound) => {
       const fixture = makeFormatPainterSuperdoc({ sourceParagraphProps: { alignment: 'center' } });
       const execute = vi.fn(async () => ({ receipts: [], captures: {} }));
-      fixture.superdoc.activeEditor.doc.plan = { execute } as any;
+      fixture.superdoc.activeEditor.doc.plan = { execute };
       fixture.superdoc.activeEditor.doc.capabilities = {
         get: () => ({ operations: { 'format.paragraph.applyBatch': { available: true } } }),
-      } as any;
-      fixture.superdoc.activeEditor.doc.format.paragraph.applyBatch = vi.fn() as any;
+      };
+      fixture.superdoc.activeEditor.doc.format.paragraph.applyBatch = vi.fn();
       const operationCount =
         captureParagraphPaintOperations(
           { alignment: 'center' },
@@ -6997,7 +6947,7 @@ describe('public ui — command reason taxonomy', () => {
         await Promise.resolve();
         refreshed.mockClear();
         fixture.setSelection(fixture.targetSelection);
-        ui.formatPainter.notifyPointerUp();
+        expect(await ui.formatPainter.notifyPointerUp()).toBe(false);
         await vi.waitFor(() => expect(refreshed).toHaveBeenCalled());
         expect(execute).not.toHaveBeenCalled();
         expect(fixture.apply).not.toHaveBeenCalled();
@@ -7029,11 +6979,11 @@ describe('public ui — command reason taxonomy', () => {
         readEffectiveInlineUniformity: read,
       });
       const execute = vi.fn(async () => ({ receipts: [], captures: {} }));
-      superdoc.activeEditor.doc.plan = { execute } as any;
+      superdoc.activeEditor.doc.plan = { execute };
       superdoc.activeEditor.doc.capabilities = {
         get: () => ({ operations: { 'format.paragraph.applyBatch': { available: true } } }),
-      } as any;
-      superdoc.activeEditor.doc.format.paragraph.applyBatch = vi.fn() as any;
+      };
+      superdoc.activeEditor.doc.format.paragraph.applyBatch = vi.fn();
       const ids = Array.from({ length: 1001 }, (_, i) => `T${i}`);
       if (emptyInterior) ids.splice(500, 0, 'Empty');
       const getNode = superdoc.activeEditor.doc.getNode;
@@ -7041,7 +6991,7 @@ describe('public ui — command reason taxonomy', () => {
         const result = getNode.call(this, input);
         if (input.nodeId === 'Empty') result.node.paragraph.inlines = [];
         return result;
-      } as any;
+      };
       targetSelection.target.segments = [
         ...ids.map((blockId) => ({ blockId, range: { start: 0, end: blockId === 'Empty' ? 0 : 5 } })),
         { blockId: 'Neighbor', range: { start: 0, end: 0 } },
@@ -7052,7 +7002,7 @@ describe('public ui — command reason taxonomy', () => {
       const ui = createSuperDocUI({ superdoc });
       expect(await ui.commands.executeAsync('copy-format')).toBe(true);
       setSelection(targetSelection);
-      ui.formatPainter.notifyPointerUp();
+      expect(await ui.formatPainter.notifyPointerUp()).toBe(true);
       await vi.waitFor(() => expect(execute).toHaveBeenCalledTimes(1));
       const entries = execute.mock.calls[0][0].entries;
       console.log(
@@ -7085,7 +7035,7 @@ describe('public ui — command reason taxonomy', () => {
         }),
       });
       const execute = vi.fn(async () => ({ receipts: [], captures: {} }));
-      fixture.superdoc.activeEditor.doc.plan = { execute } as any;
+      fixture.superdoc.activeEditor.doc.plan = { execute };
       const story = { kind: 'story', storyType: 'body' };
       const destination = {
         ...fixture.targetSelection,
@@ -7115,12 +7065,12 @@ describe('public ui — command reason taxonomy', () => {
       fixture.superdoc.activeEditor.host = {
         getHandles: () => ({ selection: selectionHandle, editing: { selection: selectionHandle } }),
         readAppliedSelectionPresentation: () => ({ selection: destination }),
-      } as any;
+      };
       const ui = createSuperDocUI({ superdoc: fixture.superdoc });
       try {
         expect(await ui.commands.executeAsync('copy-format')).toBe(true);
         fixture.setSelection(destination);
-        ui.formatPainter.notifyPointerUp();
+        expect(await ui.formatPainter.notifyPointerUp()).toBe(true);
         await vi.waitFor(() => expect(execute).toHaveBeenCalledTimes(1));
         const inline = execute.mock.calls[0][0].entries.filter((entry) => entry.operationId === 'format.apply');
         expect(inline).toHaveLength(2);
@@ -7162,11 +7112,11 @@ describe('public ui — command reason taxonomy', () => {
       readEffectiveInlineUniformity: read,
     });
     const execute = vi.fn(async () => ({ receipts: [], captures: {} }));
-    superdoc.activeEditor.doc.plan = { execute } as any;
+    superdoc.activeEditor.doc.plan = { execute };
     superdoc.activeEditor.doc.capabilities = {
       get: () => ({ operations: { 'format.paragraph.applyBatch': { available: true } } }),
-    } as any;
-    superdoc.activeEditor.doc.format.paragraph.applyBatch = vi.fn() as any;
+    };
+    superdoc.activeEditor.doc.format.paragraph.applyBatch = vi.fn();
     targetSelection.target.segments = [
       { blockId: 'P2', range: { start: 2, end: 5 } },
       { blockId: 'P3', range: { start: 0, end: 5 } },
@@ -7174,11 +7124,11 @@ describe('public ui — command reason taxonomy', () => {
     ];
     targetSelection.selectionTarget.start.offset = 2;
     targetSelection.selectionTarget.end = { kind: 'text', blockId: 'P4', offset: 2 };
-    (targetSelection.selectionTarget as any).coordinateSpace = 'tracked';
+    Object.assign(targetSelection.selectionTarget, { coordinateSpace: 'tracked' });
     const ui = createSuperDocUI({ superdoc });
     expect(await ui.commands.executeAsync('copy-format')).toBe(true);
     setSelection(targetSelection);
-    ui.formatPainter.notifyPointerUp();
+    expect(await ui.formatPainter.notifyPointerUp()).toBe(true);
     await vi.waitFor(() => expect(execute).toHaveBeenCalledTimes(1));
     const entries = execute.mock.calls[0][0].entries;
     expect(entries).toHaveLength(3);
@@ -7223,7 +7173,7 @@ describe('public ui — command reason taxonomy', () => {
       const ui = createSuperDocUI({ superdoc });
       expect(await ui.commands.executeAsync('copy-format')).toBe(true);
       setSelection(targetSelection);
-      ui.formatPainter.notifyPointerUp();
+      expect(await ui.formatPainter.notifyPointerUp()).toBe(true);
       await vi.waitFor(() => expect(apply).toHaveBeenCalledTimes(1));
       expect(apply.mock.calls[0][0].inline).toMatchObject({
         bold: true,
@@ -7274,7 +7224,7 @@ describe('public ui — command reason taxonomy', () => {
           toSelectionTarget: () => ({ kind: 'ok', mode: 'range', target: rawTarget }),
         },
       }),
-    } as any;
+    };
     const ui = createSuperDocUI({ superdoc });
     expect(await ui.commands.executeAsync('copy-format')).toBe(true);
     cells = true;
@@ -7283,7 +7233,7 @@ describe('public ui — command reason taxonomy', () => {
       range: { start: 0, end: 5 },
     }));
     setSelection({ ...targetSelection, selectionTarget: null });
-    ui.formatPainter.notifyPointerUp();
+    expect(await ui.formatPainter.notifyPointerUp()).toBe(true);
     await vi.waitFor(() => expect(ui.commands.get('copy-format').getState().active).toBe(false));
     expect(apply).toHaveBeenCalledExactlyOnceWith(
       {
@@ -7312,10 +7262,7 @@ describe('public ui — command reason taxonomy', () => {
 
     expect(await ui.commands.executeAsync('copy-format')).toBe(true);
     setSelection(targetSelection);
-    ui.formatPainter.notifyPointerUp();
-    await Promise.resolve();
-    await Promise.resolve();
-    await Promise.resolve();
+    expect(await ui.formatPainter.notifyPointerUp()).toBe(true);
 
     await vi.waitFor(() => expect(apply).toHaveBeenCalledTimes(1));
     expect(apply).toHaveBeenCalledTimes(1);
@@ -7356,10 +7303,7 @@ describe('public ui — command reason taxonomy', () => {
 
     expect(await ui.commands.executeAsync('copy-format')).toBe(true);
     setSelection(targetSelection);
-    ui.formatPainter.notifyPointerUp();
-    await Promise.resolve();
-    await Promise.resolve();
-    await Promise.resolve();
+    expect(await ui.formatPainter.notifyPointerUp()).toBe(true);
 
     await vi.waitFor(() => expect(apply).toHaveBeenCalledTimes(1));
     expect(apply).toHaveBeenCalledTimes(1);
@@ -7472,10 +7416,7 @@ describe('public ui — command reason taxonomy', () => {
 
     expect(await ui.commands.executeAsync('copy-format')).toBe(true);
     currentSelection = targetSelection;
-    ui.formatPainter.notifyPointerUp();
-    await Promise.resolve();
-    await Promise.resolve();
-    await Promise.resolve();
+    expect(await ui.formatPainter.notifyPointerUp()).toBe(true);
 
     await vi.waitFor(() => expect(apply).toHaveBeenCalledTimes(1));
     expect(apply).toHaveBeenCalledTimes(1);
@@ -7568,9 +7509,9 @@ function makeWorkflowSuperdoc(
         },
   );
   const doc = {
-    comments: { list: () => ({ items: [] }), ...(opts.comments ?? {}) },
-    trackChanges: { list: () => ({ items: [] }), ...(opts.trackChanges ?? {}) },
-    contentControls: { list: () => ({ items: [] }), ...(opts.contentControls ?? {}) },
+    comments: { list: () => ({ items: [] }), ...opts.comments },
+    trackChanges: { list: () => ({ items: [] }), ...opts.trackChanges },
+    contentControls: { list: () => ({ items: [] }), ...opts.contentControls },
     selection: { current: selectionCurrent },
   };
   const activeEditor = opts.noEditor
@@ -7780,7 +7721,9 @@ describe('public ui — comments workflow parity (row 737)', () => {
     expect(create).toHaveBeenCalledWith({ target, text: 'Check this' });
 
     create.mockClear();
-    ui.comments.createFromCapture({ selectionTarget: target }, { text: 'Check this' });
+    expect(await ui.comments.createFromCapture({ selectionTarget: target }, { text: 'Check this' })).toMatchObject({
+      success: true,
+    });
     expect(create).toHaveBeenCalledWith({ target, text: 'Check this' });
   });
 
@@ -11104,7 +11047,7 @@ describe('public ui — document control parity (row 742)', () => {
       config: { documentMode: opts.mode ?? 'editing' },
       on: vi.fn(),
       off: vi.fn(),
-      ...(opts.instance ?? {}),
+      ...opts.instance,
     };
   }
 
@@ -11252,13 +11195,20 @@ describe('public ui — document control parity (row 742)', () => {
     });
 
     const [first] = changes;
-    expect(changes.map(({ documentEpoch, ...rest }) => rest)).toEqual([
-      { seq: 1, cause: 'user', changeTag: null, txId: 'tx-1', scope: { kind: 'known', stories: [body] } },
-      { seq: 2, cause: 'api', changeTag: 'add-table', txId: 'tx-2', scope: { kind: 'unknown' } },
-      { seq: 3, cause: 'undo', changeTag: null, txId: 'tx-2', scope: { kind: 'unknown' } },
-      { seq: 4, cause: 'remote', changeTag: null, txId: null, scope: { kind: 'unknown' } },
+    const documentEpoch = first!.documentEpoch;
+    expect(changes).toEqual([
+      {
+        seq: 1,
+        documentEpoch,
+        cause: 'user',
+        changeTag: null,
+        txId: 'tx-1',
+        scope: { kind: 'known', stories: [body] },
+      },
+      { seq: 2, documentEpoch, cause: 'api', changeTag: 'add-table', txId: 'tx-2', scope: { kind: 'unknown' } },
+      { seq: 3, documentEpoch, cause: 'undo', changeTag: null, txId: 'tx-2', scope: { kind: 'unknown' } },
+      { seq: 4, documentEpoch, cause: 'remote', changeTag: null, txId: null, scope: { kind: 'unknown' } },
     ]);
-    expect(new Set(changes.map((change) => change.documentEpoch))).toEqual(new Set([first!.documentEpoch]));
 
     emit({
       type: 'mutation:committed',
@@ -11969,7 +11919,7 @@ describe('public ui — Plan B command catalog (row 747)', () => {
       config: { documentMode: opts.mode ?? 'editing' },
       on: vi.fn(),
       off: vi.fn(),
-      ...(opts.instance ?? {}),
+      ...opts.instance,
     };
   }
 
@@ -12093,7 +12043,7 @@ describe('public ui — Plan B command catalog (row 747)', () => {
     // The synchronous-capture branch is gone (SD-3706 §5): a sync result relies
     // on the authoritative post-settlement re-read, and promise-backed results
     // publish the optimistic value only when the receipt resolves successfully.
-    let selectionInfo: any = SELECTION_INFO;
+    let selectionInfo: unknown = SELECTION_INFO;
     let notifySelection = () => {};
     const highlight = vi.fn(() => Promise.resolve({ success: true }));
     const superdoc = makeCatalogSuperdoc({
@@ -12441,7 +12391,6 @@ describe('public ui — Plan B command catalog (row 747)', () => {
 
   it('resolves as success when lists.remove rejects on a non-list paragraph (sync)', async () => {
     // The v2 kernel rejects listRemove with 'list-not-a-list-item' for ordinary paragraphs.
-    // The settled result must not propagate that failure — execute() should still resolve truthy.
     const listsRemove = vi.fn(() => ({ success: false, code: 'list-not-a-list-item' }));
     const superdoc = makeCatalogSuperdoc({
       doc: {
@@ -12457,9 +12406,8 @@ describe('public ui — Plan B command catalog (row 747)', () => {
       },
     });
     const ui = createSuperDocUI({ superdoc });
-    const result = await ui.toolbar.execute('clear-formatting');
+    expect(await ui.toolbar.executeAsync('clear-formatting')).toEqual({ success: true });
     expect(listsRemove).toHaveBeenCalled();
-    expect(result).toBeTruthy();
   });
 
   it('resolves as success when lists.remove rejects on a non-list paragraph (async/worker-backed)', async () => {
@@ -12480,9 +12428,8 @@ describe('public ui — Plan B command catalog (row 747)', () => {
       },
     });
     const ui = createSuperDocUI({ superdoc });
-    const result = await ui.toolbar.execute('clear-formatting');
+    expect(await ui.toolbar.executeAsync('clear-formatting')).toEqual({ success: true });
     expect(listsRemove).toHaveBeenCalled();
-    expect(result).toBeTruthy();
   });
 
   it('toggles inline marks based on live active state (value = !active)', async () => {
@@ -13900,7 +13847,7 @@ describe('public ui — block / paragraph / list / link / create routing (row 74
           selection: { current: () => selectionInfo },
           ...docExtra,
         },
-        ...(opts.editorExtra ?? {}),
+        ...opts.editorExtra,
         ...hostExtra,
       },
       config: { documentMode: opts.mode ?? 'editing' },
@@ -14500,7 +14447,7 @@ describe('public ui — block / paragraph / list / link / create routing (row 74
   });
 
   it('keeps the chosen alignment visible through commit, focus, and paint transitions', async () => {
-    const selectionInfo: any = {
+    const selectionInfo: Record<string, unknown> = {
       ...SINGLE_BLOCK_SELECTION_INFO,
       target: { ...SINGLE_BLOCK_SELECTION_INFO.target },
       selectionTarget: { ...SINGLE_BLOCK_SELECTION_INFO.selectionTarget },
@@ -22059,6 +22006,7 @@ describe('public ui — shared custom-button callback context (row 747 / customB
     const ui = createSuperDocUI({ superdoc });
 
     let captured: Record<string, unknown> | null = null;
+    let inserted: unknown;
     ui.commands.register({
       id: 'proof-button',
       execute: (ctx) => {
@@ -22067,12 +22015,13 @@ describe('public ui — shared custom-button callback context (row 747 / customB
         // `execute` is the single canonical async path; fire-and-forget here.
         void ctx.execute('bold', true);
         // Insert text through the Document API helper (not editor.commands.insertContent).
-        ctx.insertText(' token');
+        inserted = ctx.insertText(' token');
         return true;
       },
     });
 
     expect(await ui.commands.execute('proof-button')).toBe(true);
+    expect(await inserted).toMatchObject({ success: true });
     expect(captured).not.toBeNull();
     const ctx = captured as unknown as {
       ui: unknown;
@@ -22605,7 +22554,7 @@ describe('public ui — styles slice (WS4)', () => {
       } = {},
     ) {
       const made = makeStylesSuperdoc(opts);
-      const doc = made.superdoc.activeEditor.doc as Record<string, any>;
+      const doc = made.superdoc.activeEditor.doc;
       const effective = {
         bold: uniform(true),
         italic: uniform(true),
@@ -22634,7 +22583,7 @@ describe('public ui — styles slice (WS4)', () => {
         after: {},
       }));
       doc.format = { readSelection };
-      doc.styles.apply = apply;
+      doc.styles = { getCatalog: made.getCatalog, apply };
       return { ...made, readSelection, apply };
     }
 
@@ -22693,7 +22642,7 @@ describe('public ui — styles slice (WS4)', () => {
       const pending = new Promise((resolve) => {
         finish = resolve;
       });
-      (superdoc.activeEditor.doc as Record<string, any>).selection.current = () => pending;
+      superdoc.activeEditor.doc.selection = { current: () => pending };
       const ui = createSuperDocUI({ superdoc });
       const receipt = ui.styles.updateToMatchSelection();
       expect(apply).not.toHaveBeenCalled();
@@ -22877,7 +22826,7 @@ describe('public ui — styles slice (WS4)', () => {
       expect(rejected.apply).not.toHaveBeenCalled();
 
       const missing = withStyleWrites();
-      delete (missing.superdoc.activeEditor.doc as Record<string, any>).styles.apply;
+      missing.superdoc.activeEditor.doc.styles = { getCatalog: missing.getCatalog };
       const uiWithout = createSuperDocUI({ superdoc: missing.superdoc });
       expect(await uiWithout.styles.updateToMatchSelection()).toMatchObject({
         success: false,
@@ -24606,7 +24555,7 @@ describe('public ui — async browser reads (read coordinator)', () => {
       selection: () => Promise.resolve(currentSelection),
       format: { readEffectiveInlineUniformity },
     });
-    const ui = createSuperDocUI({ superdoc });
+    createSuperDocUI({ superdoc });
 
     await flush();
     await new Promise<void>((resolve) => setTimeout(resolve, 200));

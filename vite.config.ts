@@ -189,7 +189,6 @@ export default defineConfig({
       'e2e-tests/**',
       '!packages/superdoc/src/**/*.vue',
       '!packages/superdoc/src/**/*.test.*',
-      'packages/superdoc/src/public/ui.test.ts',
     ],
     options: { reportUnusedDisableDirectives: 'error', typeAware: true },
   },

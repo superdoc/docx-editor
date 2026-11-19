@@ -260,19 +260,6 @@ describe('SuperDoc Store - Blob Support', () => {
       if (!(store.documents[1].data instanceof File)) throw new Error('expected a File');
       expect(store.documents[1].data.name).toBe('blob.docx');
     });
-
-    it('should handle blob instanceof checks correctly', () => {
-      const file = new File(['file content'], 'test.docx');
-      const blob = new Blob(['blob content']);
-
-      expect(file instanceof File).toBe(true);
-      expect(file instanceof Blob).toBe(true);
-      expect(blob instanceof File).toBe(false);
-      expect(blob instanceof Blob).toBe(true);
-
-      expect(blob instanceof Blob && !(blob instanceof File)).toBe(true);
-      expect(file instanceof Blob && !(file instanceof File)).toBe(false);
-    });
   });
 
   describe('error handling', () => {

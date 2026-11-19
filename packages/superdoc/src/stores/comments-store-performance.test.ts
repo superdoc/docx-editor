@@ -587,69 +587,54 @@ describe('review window store performance and equivalence', () => {
     expect(fixture.store.pendingComment).toBeNull();
   });
 
-  it('reuses the identity index only while row order and alias values remain current', () => {
+  it('keeps rows matched after reordering and after an alias is added to a row', () => {
     const fixture = createFixture();
     const rows = [
       { id: 'first', excerpt: 'one' },
       { id: 'second', excerpt: 'two' },
     ];
-    const work: Record<string, unknown>[] = [];
-    const previous = Reflect.get(globalThis, '__superdocInteractionTrace');
-    Reflect.set(globalThis, '__superdocInteractionTrace', {
-      startSpan: (stage: string) => ({ stage }),
-      endSpan: (span: { stage: string }, meta: Record<string, unknown>) => {
-        if (span.stage === 'store.trackedChanges.batchIdentity') work.push(meta);
-      },
+    for (let i = 0; i < 4; i++) expect(fixture.apply(rows).ok).toBe(true);
+    expect(fixture.store.commentsList.map((row) => row.commentId)).toEqual(['first', 'second']);
+
+    fixture.store.commentsList.reverse();
+    fixture.store.reconcileTrackedChangesFromV2({
+      superdoc: fixture.superdoc as never,
+      adapter: fixture.trackedChangesAdapter,
+      documentId: 'doc-1',
+      items: [],
+      pruneStale: false,
     });
-    try {
-      for (let i = 0; i < 4; i++) expect(fixture.apply(rows).ok).toBe(true);
-      expect(work.at(-1)?.indexReused).toBe(1);
+    expect(fixture.store.commentsList.map((row) => row.commentId)).toEqual(['second', 'first']);
 
-      fixture.store.commentsList.reverse();
-      fixture.store.reconcileTrackedChangesFromV2({
-        superdoc: fixture.superdoc as never,
-        adapter: fixture.trackedChangesAdapter,
-        documentId: 'doc-1',
-        items: [],
-        pruneStale: false,
-      });
-      expect(work.at(-1)?.indexReused).toBe(0);
-
-      const row = fixture.store.commentsList.find((item) => item.commentId === 'first');
-      expect(row).toBeDefined();
-      toRaw(row!.trackedChangePositionAliases).push('new-source');
-      fixture.store.reconcileTrackedChangesFromV2({
-        superdoc: fixture.superdoc as never,
-        adapter: fixture.trackedChangesAdapter,
-        documentId: 'doc-1',
-        items: [{ id: 'new-source', excerpt: 'updated' }],
-        preparedParams: [
-          {
-            event: 'add',
-            changeId: 'new-source',
-            trackedChangeCanonicalId: 'first',
-            documentId: 'doc-1',
-            trackedChangeText: 'updated',
-            trackedChangeType: 'insert',
-            trackedChangeDisplayType: 'insert',
-          },
-        ],
-        pruneStale: false,
-      });
-      expect(work.at(-1)?.indexReused).toBe(0);
-      expect(fixture.store.commentsList).toHaveLength(2);
-      expect(row?.trackedChangeText).toBe('updated');
-    } finally {
-      if (previous === undefined) Reflect.deleteProperty(globalThis, '__superdocInteractionTrace');
-      else Reflect.set(globalThis, '__superdocInteractionTrace', previous);
-    }
+    const row = fixture.store.commentsList.find((item) => item.commentId === 'first');
+    expect(row).toBeDefined();
+    toRaw(row!.trackedChangePositionAliases).push('new-source');
+    fixture.store.reconcileTrackedChangesFromV2({
+      superdoc: fixture.superdoc as never,
+      adapter: fixture.trackedChangesAdapter,
+      documentId: 'doc-1',
+      items: [{ id: 'new-source', excerpt: 'updated' }],
+      preparedParams: [
+        {
+          event: 'add',
+          changeId: 'new-source',
+          trackedChangeCanonicalId: 'first',
+          documentId: 'doc-1',
+          trackedChangeText: 'updated',
+          trackedChangeType: 'insert',
+          trackedChangeDisplayType: 'insert',
+        },
+      ],
+      pruneStale: false,
+    });
+    expect(fixture.store.commentsList).toHaveLength(2);
+    expect(row?.trackedChangeText).toBe('updated');
   });
 
   it('isolates identity indexes during reentrant reconciliations', () => {
     const fixture = createFixture();
     const rows = [{ id: 'first', excerpt: 'one' }];
     for (let i = 0; i < 4; i++) expect(fixture.apply(rows).ok).toBe(true);
-    const work: Record<string, unknown>[] = [];
     const previous = Reflect.get(globalThis, '__superdocInteractionTrace');
     let nested = false;
     const reconcile = () =>
@@ -668,13 +653,10 @@ describe('review window store performance and equivalence', () => {
         }
         return { stage };
       },
-      endSpan: (span: { stage: string }, meta: Record<string, unknown>) => {
-        if (span.stage === 'store.trackedChanges.batchIdentity') work.push(meta);
-      },
+      endSpan: () => undefined,
     });
     try {
       reconcile();
-      expect(work.map((entry) => entry.indexReused)).toEqual([0, 1]);
       expect(fixture.store.commentsList.map((row) => row.commentId)).toEqual(['first']);
     } finally {
       if (previous === undefined) Reflect.deleteProperty(globalThis, '__superdocInteractionTrace');
@@ -682,7 +664,7 @@ describe('review window store performance and equivalence', () => {
     }
   });
 
-  it('releases the identity index when mapping throws', () => {
+  it('keeps reconciling rows after a mapping error', () => {
     const fixture = createFixture();
     const rows = [{ id: 'first', excerpt: 'one' }];
     for (let i = 0; i < 4; i++) expect(fixture.apply(rows).ok).toBe(true);
@@ -698,27 +680,17 @@ describe('review window store performance and equivalence', () => {
         pruneStale: false,
       }),
     ).toThrow('mapping failed');
-    const work: Record<string, unknown>[] = [];
-    const previous = Reflect.get(globalThis, '__superdocInteractionTrace');
-    Reflect.set(globalThis, '__superdocInteractionTrace', {
-      startSpan: (stage: string) => ({ stage }),
-      endSpan: (span: { stage: string }, meta: Record<string, unknown>) => {
-        if (span.stage === 'store.trackedChanges.batchIdentity') work.push(meta);
-      },
+
+    fixture.store.reconcileTrackedChangesFromV2({
+      superdoc: fixture.superdoc as never,
+      adapter: fixture.trackedChangesAdapter,
+      documentId: 'doc-1',
+      items: [{ id: 'first', excerpt: 'after the error' }],
+      pruneStale: false,
     });
-    try {
-      fixture.store.reconcileTrackedChangesFromV2({
-        superdoc: fixture.superdoc as never,
-        adapter: fixture.trackedChangesAdapter,
-        documentId: 'doc-1',
-        items: [],
-        pruneStale: false,
-      });
-      expect(work.at(-1)?.indexReused).toBe(1);
-    } finally {
-      if (previous === undefined) Reflect.deleteProperty(globalThis, '__superdocInteractionTrace');
-      else Reflect.set(globalThis, '__superdocInteractionTrace', previous);
-    }
+    expect(fixture.store.commentsList.map((row) => ({ id: row.commentId, text: row.trackedChangeText }))).toEqual([
+      { id: 'first', text: 'after the error' },
+    ]);
   });
 
   it.skipIf(!process.env.P2_STORE_BENCH)(

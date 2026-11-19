@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { createPinia, setActivePinia } from 'pinia';
 import { vClickOutside } from '@superdoc/common';
 import { flushPromises, mount } from '@vue/test-utils';
@@ -44,6 +44,178 @@ describe('CommentDialog', () => {
     });
 
   const mountDialog = (comment, stubs = {}, directives) => mountComments(CommentDialog, { comment }, stubs, directives);
+
+  const RECORDED_AT = Date.UTC(2026, 10, 19, 12, 0, 0);
+  const COMMENT_ADAPTER_METHODS = [
+    'setActiveComment',
+    'commitPendingComment',
+    'reply',
+    'edit',
+    'resolve',
+    'reopen',
+    'delete',
+  ];
+  const TRACKED_CHANGE_ADAPTER_METHODS = ['accept', 'reject'];
+
+  const record = (value: unknown) =>
+    JSON.stringify(value, (_key, field: unknown) => (field === undefined ? '<undefined>' : field), 2);
+
+  const isUnset = (value: unknown) =>
+    value === null ||
+    value === undefined ||
+    value === '' ||
+    value === false ||
+    (Array.isArray(value) && value.length === 0);
+
+  const setFields = (value: object) => Object.fromEntries(Object.entries(value).filter(([, field]) => !isUnset(field)));
+
+  const describeAdapterInput = (input: unknown) =>
+    input && typeof input === 'object' && 'getValues' in input
+      ? { row: { commentId: input.commentId, trackedChangeCanonicalId: input.trackedChangeCanonicalId } }
+      : input;
+
+  const installReviewAdapters = ({ comments = {}, trackedChanges = {}, canWrite = () => true } = {}) => {
+    const calls: string[] = [];
+    const logged = (name: string, respond = () => ({ ok: true })) =>
+      vi.fn(async (input: unknown) => {
+        calls.push(`${name} ${JSON.stringify(describeAdapterInput(input) ?? null)}`);
+        return respond(input);
+      });
+    const commentsAdapter = makeV2CommentsAdapter({
+      getCapabilityState: (command) => ({
+        canWrite: canWrite(command),
+        reason: canWrite(command) ? null : 'host-state:saving',
+      }),
+      mapV2CommentToUseCommentInput: (item) => item,
+      ...Object.fromEntries(
+        COMMENT_ADAPTER_METHODS.map((method) => [method, logged(`comments.${method}`, comments[method])]),
+      ),
+    });
+    const trackedChangesAdapter = makeV2TrackedChangesAdapter({
+      getCapabilityState: () => ({ canDecide: true }),
+      ...Object.fromEntries(
+        TRACKED_CHANGE_ADAPTER_METHODS.map((method) => [
+          method,
+          logged(`trackedChanges.${method}`, trackedChanges[method]),
+        ]),
+      ),
+    });
+    superdocStub.user = superdocStore.user;
+    superdocStub.activeEditor.editorVersion = 2;
+    superdocStub.activeEditor.v2Comments = commentsAdapter;
+    superdocStub.activeEditor.v2TrackedChanges = trackedChangesAdapter;
+    commentsStore.setV2CommentsAdapter(commentsAdapter);
+    commentsStore.setV2TrackedChangesAdapter(trackedChangesAdapter);
+    return { calls, commentsAdapter, trackedChangesAdapter };
+  };
+
+  const commentsUpdateEvents = () =>
+    superdocStub.emit.mock.calls
+      .filter(([name]) => name === 'comments-update')
+      .map(([, event]) => setFields({ ...event, ...(event.comment ? { comment: setFields(event.comment) } : {}) }));
+
+  const storeState = () => ({
+    activeComment: commentsStore.activeComment,
+    editingCommentId: commentsStore.editingCommentId,
+    draft: commentsStore.currentCommentText,
+    pendingComment: commentsStore.pendingComment?.commentId ?? null,
+    rows: commentsStore.commentsList.map((row) =>
+      setFields({
+        commentId: row.commentId,
+        parentCommentId: row.parentCommentId,
+        commentText: row.commentText,
+        mentions: row.mentions,
+        trackedChange: row.trackedChange,
+        trackedChangeCanonicalId: row.trackedChangeCanonicalId,
+        trackedChangeThreadParentId: row.trackedChangeThreadParentId,
+        trackedChangeSide: row.trackedChangeSide,
+        trackedChangeDecision: row.trackedChangeDecision,
+        resolvedTime: row.resolvedTime,
+        resolvedById: row.resolvedById,
+        resolvedByEmail: row.resolvedByEmail,
+        resolvedByName: row.resolvedByName,
+      }),
+    ),
+  });
+
+  const renderDialog = (wrapper) => {
+    const root = wrapper.find('.comments-dialog');
+    if (!root.exists()) return '(not rendered)';
+    const states = ['is-active', 'is-resolved'].filter((name) => root.classes().includes(name));
+    const lines = [`classes: ${states.join(' ') || '(none)'}`];
+    const badge = root.find('.resolved-badge');
+    if (badge.exists()) lines.push(`badge: ${badge.text()}`);
+    if (root.find('.new-comment-input-wrapper').exists()) lines.push('new comment composer');
+    for (const item of root.findAll('.conversation-item')) {
+      const id = item.findComponent({ name: 'CommentHeader' }).props('comment').commentId;
+      const body = item.find('.reply-expanded').exists()
+        ? 'editing'
+        : item.find('.tracked-change').exists()
+          ? `tracked change: ${item.find('.tracked-change').text()}`
+          : `comment: ${item.find('.comment').text()}`;
+      lines.push(`${id}: ${body}`);
+    }
+    for (const alert of root.findAll('[role="alert"]')) lines.push(`alert: ${alert.text()}`);
+    const pill = root.find('.reply-pill');
+    const composer = root.element.querySelector(':scope > .reply-expanded');
+    if (pill.exists()) {
+      lines.push(
+        pill.attributes('disabled') === undefined
+          ? 'reply pill'
+          : `reply pill disabled: ${pill.attributes('data-disabled-reason')}`,
+      );
+    } else if (composer) {
+      lines.push(
+        `reply composer, Reply ${composer.querySelector('.reply-btn-primary')?.disabled ? 'disabled' : 'enabled'}`,
+      );
+    }
+    return lines.join('\n');
+  };
+
+  const startRecording = ({ calls, wrapper }) => {
+    const before = ['before:', '', 'store:', record(storeState()), '', 'dialog:', renderDialog(wrapper)];
+    const firstCall = calls.length;
+    const firstEvent = commentsUpdateEvents().length;
+    const firstFocus = superdocStub.focus.mock.calls.length;
+    return (action: string, during: string[] = []) => {
+      const actionCalls = calls.slice(firstCall);
+      return [
+        ...before,
+        '',
+        `action: ${action}`,
+        ...(during.length ? ['', ...during] : []),
+        '',
+        'document calls:',
+        ...(actionCalls.length ? actionCalls : ['(none)']),
+        '',
+        'comments-update events:',
+        record(commentsUpdateEvents().slice(firstEvent)),
+        '',
+        `superdoc.focus calls: ${record(superdocStub.focus.mock.calls.slice(firstFocus))}`,
+        '',
+        'after:',
+        '',
+        'store:',
+        record(storeState()),
+        '',
+        'dialog:',
+        renderDialog(wrapper),
+        '',
+      ].join('\n');
+    };
+  };
+
+  const pinClock = () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(RECORDED_AT);
+  };
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const expectRecording = (recording: string, name: string) =>
+    expect(recording).toMatchFileSnapshot(`./__snapshots__/CommentDialog/${name}.txt`);
 
   beforeEach(() => {
     setActivePinia(createPinia());
@@ -406,12 +578,11 @@ describe('CommentDialog', () => {
   });
 
   describe('read-only mutation defense (SD-3164)', () => {
-    it('rejects stale tracked-change resolve/reject events before the store', async () => {
+    const snapshot = (wrapper) => ({ store: storeState(), dialog: renderDialog(wrapper) });
+
+    it('ignores stale tracked-change resolve/reject events', async () => {
       commentsStore.init({ readOnly: true });
-      superdocStub.activeEditor.editorVersion = 2;
-      superdocStub.activeEditor.v2TrackedChanges = {
-        getCapabilityState: vi.fn(() => ({ canDecide: true })),
-      };
+      const { calls } = installReviewAdapters();
       const comment = useComment({
         commentId: 'tc-read-only',
         fileId: 'doc-1',
@@ -419,49 +590,19 @@ describe('CommentDialog', () => {
         trackedChange: true,
       });
       commentsStore.commentsList = [comment];
-      const decide = vi.spyOn(commentsStore, 'decideTrackedChangeFromSidebar');
 
       const wrapper = mountDialog(comment);
       try {
+        const before = snapshot(wrapper);
         const header = wrapper.findComponent({ name: 'CommentHeader' });
         header.vm.$emit('resolve');
         header.vm.$emit('reject');
         await flushPromises();
 
-        expect(decide).not.toHaveBeenCalled();
+        expect(calls).toEqual([]);
+        expect(commentsUpdateEvents()).toEqual([]);
         expect(superdocStub.focus).not.toHaveBeenCalled();
-      } finally {
-        wrapper.unmount();
-      }
-    });
-
-    it('keeps tracked-change decisions independent from read-only comments', async () => {
-      commentsStore.init({ readOnly: true, allowResolve: false });
-      superdocStub.interactionConfig = {
-        comments: { level: 'read', readOnly: true, allowResolve: false },
-        trackedChanges: { allowDecisions: true },
-      };
-      superdocStub.activeEditor.editorVersion = 2;
-      superdocStub.activeEditor.v2TrackedChanges = {
-        getCapabilityState: vi.fn(() => ({ canDecide: true })),
-      };
-      const comment = useComment({
-        commentId: 'tc-comments-read-only',
-        fileId: 'doc-1',
-        commentText: '',
-        trackedChange: true,
-      });
-      commentsStore.commentsList = [comment];
-      const decide = vi.spyOn(commentsStore, 'decideTrackedChangeFromSidebar').mockResolvedValue({ ok: true });
-
-      const wrapper = mountDialog(comment);
-      try {
-        const header = wrapper.findComponent({ name: 'CommentHeader' });
-        header.vm.$emit('resolve');
-        header.vm.$emit('reject');
-        await flushPromises();
-
-        expect(decide).toHaveBeenCalledTimes(2);
+        expect(snapshot(wrapper)).toEqual(before);
       } finally {
         wrapper.unmount();
       }
@@ -470,65 +611,102 @@ describe('CommentDialog', () => {
     it.each([
       ['resolve', 'accept'],
       ['reject', 'reject'],
-    ])('awaits a v1 tracked-change %s before reconciling its row', async (eventName, decision) => {
+    ])('records a tracked-change %s while comments are read-only', async (eventName, decision) => {
+      pinClock();
+      commentsStore.init({ readOnly: true, allowResolve: false });
+      superdocStub.interactionConfig = {
+        comments: { level: 'read', readOnly: true, allowResolve: false },
+        trackedChanges: { allowDecisions: true },
+      };
+      const { calls } = installReviewAdapters();
+      const comment = useComment({
+        commentId: 'tc-comments-read-only',
+        fileId: 'doc-1',
+        commentText: '',
+        trackedChange: true,
+      });
+      commentsStore.commentsList = [comment];
+
+      const wrapper = mountDialog(comment);
+      try {
+        const finish = startRecording({ calls, wrapper });
+        wrapper.findComponent({ name: 'CommentHeader' }).vm.$emit(eventName);
+        await flushPromises();
+        await expectRecording(
+          finish(`header emits ${eventName}`),
+          `${decision}-tracked-change-with-read-only-comments`,
+        );
+      } finally {
+        wrapper.unmount();
+      }
+    });
+
+    it.each([
+      ['resolve', 'accept'],
+      ['reject', 'reject'],
+    ])('records a v1 tracked-change %s that waits for the Document API decision', async (eventName, decision) => {
+      pinClock();
       commentsStore.init({ readOnly: true, allowResolve: false });
       superdocStub.commentsStore = commentsStore;
       superdocStub.interactionConfig = {
         comments: { level: 'read', readOnly: true, allowResolve: false },
         trackedChanges: { allowDecisions: true },
       };
+      const calls: string[] = [];
+      let settle: (receipt: { success: boolean }) => void = () => {
+        throw new Error('The Document API decision was not requested');
+      };
+      superdocStub.activeEditor.doc = {
+        trackChanges: {
+          decide: vi.fn((input) => {
+            calls.push(`doc.trackChanges.decide ${JSON.stringify(input)}`);
+            return new Promise((resolve) => {
+              settle = resolve;
+            });
+          }),
+        },
+      };
       const comment = useComment({
-        commentId: `tc-v1-${decision}`,
+        commentId: 'tc-v1-inserted-words',
         fileId: 'doc-1',
         commentText: '',
         trackedChange: true,
+        trackedChangeType: 'trackInsert',
+        trackedChangeDisplayType: 'insert',
+        trackedChangeText: 'inserted words',
       });
       commentsStore.commentsList = [comment];
-      const decide = vi
-        .spyOn(commentsStore, 'decideTrackedChangeFromSidebar')
-        .mockResolvedValue({ ok: true, success: true });
-      const resolve = vi.spyOn(comment, 'resolveComment');
 
       const wrapper = mountDialog(comment);
       try {
+        const finish = startRecording({ calls, wrapper });
         wrapper.findComponent({ name: 'CommentHeader' }).vm.$emit(eventName);
         await flushPromises();
-
-        expect(decide).toHaveBeenCalledWith({
-          superdoc: superdocStub,
-          comment,
-          decision,
-        });
-        expect(resolve).toHaveBeenCalledWith(
-          expect.objectContaining({
-            decision,
-            reconciliationToken: expect.any(Symbol),
-          }),
+        const whilePending = ['store while the decision is pending:', record(storeState())];
+        settle({ success: true });
+        await flushPromises();
+        await expectRecording(
+          finish(`header emits ${eventName}; the decision then succeeds`, whilePending),
+          `v1-${decision}-tracked-change`,
         );
-        expect(comment.resolvedTime).toEqual(expect.any(Number));
       } finally {
         wrapper.unmount();
       }
     });
 
-    it('rejects stale ordinary resolve/reopen/delete/edit events before the store', async () => {
+    it('ignores stale ordinary resolve/reopen/delete/edit events', async () => {
       commentsStore.init({ readOnly: true, allowResolve: true });
-      superdocStub.activeEditor.editorVersion = 2;
-      superdocStub.activeEditor.v2Comments = {
-        getCapabilityState: vi.fn(() => ({ canWrite: true })),
-      };
+      const { calls } = installReviewAdapters();
       const comment = useComment({
         commentId: 'comment-read-only',
         fileId: 'doc-1',
         commentText: 'Keep this comment',
       });
       commentsStore.commentsList = [comment];
-      const resolve = vi.spyOn(commentsStore, 'resolveCommentV2');
-      const reopen = vi.spyOn(commentsStore, 'reopenCommentV2');
-      const remove = vi.spyOn(commentsStore, 'deleteComment');
 
       const wrapper = mountDialog(comment);
       try {
+        const before = snapshot(wrapper);
         const header = wrapper.findComponent({ name: 'CommentHeader' });
         header.vm.$emit('resolve');
         header.vm.$emit('reopen');
@@ -536,10 +714,9 @@ describe('CommentDialog', () => {
         header.vm.$emit('overflow-select', 'edit');
         await flushPromises();
 
-        expect(resolve).not.toHaveBeenCalled();
-        expect(reopen).not.toHaveBeenCalled();
-        expect(remove).not.toHaveBeenCalled();
-        expect(commentsStore.editingCommentId).toBeNull();
+        expect(calls).toEqual([]);
+        expect(commentsUpdateEvents()).toEqual([]);
+        expect(snapshot(wrapper)).toEqual(before);
       } finally {
         wrapper.unmount();
       }
@@ -678,19 +855,18 @@ describe('CommentDialog', () => {
 
     it('honors allowResolve in stale ordinary-comment handler events', async () => {
       commentsStore.init({ readOnly: false, allowResolve: false });
-      superdocStub.activeEditor.editorVersion = 2;
-      superdocStub.activeEditor.v2Comments = {
-        getCapabilityState: vi.fn(() => ({ canWrite: true })),
-      };
+      const { calls } = installReviewAdapters();
       const comment = useComment({ commentId: 'comment-no-resolve', fileId: 'doc-1', commentText: 'Open' });
       commentsStore.commentsList = [comment];
-      const resolve = vi.spyOn(commentsStore, 'resolveCommentV2');
 
       const wrapper = mountDialog(comment);
       try {
+        const before = snapshot(wrapper);
         wrapper.findComponent({ name: 'CommentHeader' }).vm.$emit('resolve');
         await flushPromises();
-        expect(resolve).not.toHaveBeenCalled();
+        expect(calls).toEqual([]);
+        expect(commentsUpdateEvents()).toEqual([]);
+        expect(snapshot(wrapper)).toEqual(before);
       } finally {
         wrapper.unmount();
       }
@@ -701,46 +877,44 @@ describe('CommentDialog', () => {
     const prepare = (overrides = {}) => {
       commentsStore.init({ readOnly: false });
       delete commentsStore.getConfig.allowResolve;
-      superdocStub.activeEditor.editorVersion = 2;
-      superdocStub.activeEditor.v2Comments = {
-        getCapabilityState: vi.fn(() => ({ canWrite: true })),
-        setActiveComment: vi.fn(),
-      };
+      const adapters = installReviewAdapters({
+        comments: {
+          resolve: ({ commentId }) => ({ ok: true, threadLifecycle: { commentId, status: 'resolved' } }),
+          reopen: ({ commentId }) => ({ ok: true, threadLifecycle: { commentId, status: 'open' } }),
+        },
+      });
       const comment = useComment({
         commentId: 'comment-allow-resolve-omitted',
         fileId: 'doc-1',
         commentText: 'Open',
         ...overrides,
       });
-      commentsStore.commentsList = [comment];
-      return comment;
+      const reply = useComment({
+        commentId: 'reply-allow-resolve-omitted',
+        parentCommentId: comment.commentId,
+        fileId: 'doc-1',
+        commentText: 'Reply in the same thread',
+        ...overrides,
+      });
+      commentsStore.commentsList = [comment, reply];
+      commentsStore.activeComment = comment.commentId;
+      return { comment, ...adapters };
     };
 
-    it('resolves the comment through the store', async () => {
-      const comment = prepare();
+    it.each([
+      { name: 'resolve-open-thread', event: 'resolve', overrides: {} },
+      { name: 'reopen-resolved-thread', event: 'reopen', overrides: { resolvedTime: RECORDED_AT - 60_000 } },
+    ])('records $event of the thread', async ({ name, event, overrides }) => {
+      pinClock();
+      const { comment, calls } = prepare(overrides);
       expect(commentsStore.getConfig).not.toHaveProperty('allowResolve');
-      const resolve = vi.spyOn(commentsStore, 'resolveCommentV2').mockResolvedValue({ ok: true });
 
       const wrapper = mountDialog(comment);
       try {
-        wrapper.findComponent({ name: 'CommentHeader' }).vm.$emit('resolve');
+        const finish = startRecording({ calls, wrapper });
+        wrapper.findComponent({ name: 'CommentHeader' }).vm.$emit(event);
         await flushPromises();
-        expect(resolve).toHaveBeenCalledWith({ superdoc: superdocStub, commentId: comment.commentId });
-      } finally {
-        wrapper.unmount();
-      }
-    });
-
-    it('reopens the resolved comment through the store', async () => {
-      const comment = prepare({ resolvedTime: Date.now() });
-      expect(commentsStore.getConfig).not.toHaveProperty('allowResolve');
-      const reopen = vi.spyOn(commentsStore, 'reopenCommentV2').mockResolvedValue({ ok: true });
-
-      const wrapper = mountDialog(comment);
-      try {
-        wrapper.findComponent({ name: 'CommentHeader' }).vm.$emit('reopen');
-        await flushPromises();
-        expect(reopen).toHaveBeenCalledWith({ superdoc: superdocStub, commentId: comment.commentId });
+        await expectRecording(finish(`header emits ${event}`), name);
       } finally {
         wrapper.unmount();
       }
@@ -925,36 +1099,35 @@ describe('CommentDialog', () => {
     );
   });
 
-  it.each([
-    ['resolve', 'accept'],
-    ['reject', 'reject'],
-  ])('restores document focus after a committed v2 tracked-change %s', async (eventName, decision) => {
-    superdocStub.activeEditor.editorVersion = 2;
-    superdocStub.activeEditor.v2TrackedChanges = {
-      getCapabilityState: vi.fn(() => ({ canDecide: true })),
-    };
+  const prepareTrackedChangeDecision = ({ commentId, trackedChanges = {} }) => {
+    const adapters = installReviewAdapters({ trackedChanges });
     const comment = useComment({
-      commentId: `tc-${decision}`,
+      commentId,
       fileId: 'doc-1',
       commentText: '',
       trackedChange: true,
+      trackedChangeType: 'trackInsert',
+      trackedChangeDisplayType: 'insert',
+      trackedChangeText: 'inserted words',
     });
     commentsStore.commentsList = [comment];
-    const decide = vi
-      .spyOn(commentsStore, 'decideTrackedChangeFromSidebar')
-      .mockResolvedValue({ ok: true, success: true });
+    commentsStore.activeComment = comment.commentId;
+    return { comment, ...adapters };
+  };
+
+  it.each([
+    ['resolve', 'accept'],
+    ['reject', 'reject'],
+  ])('records a committed v2 tracked-change %s', async (eventName, decision) => {
+    pinClock();
+    const { comment, calls } = prepareTrackedChangeDecision({ commentId: 'tc-inserted-words' });
 
     const wrapper = mountDialog(comment);
     try {
+      const finish = startRecording({ calls, wrapper });
       wrapper.findComponent({ name: 'CommentHeader' }).vm.$emit(eventName);
       await flushPromises();
-
-      expect(decide).toHaveBeenCalledWith({
-        superdoc: superdocStub,
-        comment,
-        decision,
-      });
-      expect(superdocStub.focus).toHaveBeenCalledWith({ preventScroll: true });
+      await expectRecording(finish(`header emits ${eventName}`), `${decision}-tracked-change`);
     } finally {
       wrapper.unmount();
     }
@@ -972,22 +1145,21 @@ describe('CommentDialog', () => {
       'editor replaced',
       'owner changed before receipt',
     ])('restores focus only for the original live owner: %s', async (transition) => {
-      superdocStub.activeEditor.editorVersion = 2;
-      superdocStub.activeEditor.v2TrackedChanges = {
-        getCapabilityState: vi.fn(() => ({ canDecide: true })),
+      let transitionOwner = () => {};
+      const decide = () => {
+        if (transition === 'owner changed before receipt') transitionOwner();
+        return { ok: true };
       };
+      const { comment, calls } = prepareTrackedChangeDecision({
+        commentId: `tc-lifecycle-${eventName}`,
+        trackedChanges: { accept: decide, reject: decide },
+      });
+      commentsStore.activeComment = null;
       const originalEditor = superdocStub.activeEditor;
       const replacementApp = { ...superdocStub, focus: vi.fn() };
-      const comment = useComment({
-        commentId: `tc-lifecycle-${eventName}`,
-        fileId: 'doc-1',
-        commentText: '',
-        trackedChange: true,
-      });
-      commentsStore.commentsList = [comment];
       const wrapper = mountDialog(comment);
       const globalProperties = wrapper.vm.$.appContext.config.globalProperties;
-      const transitionOwner = () => {
+      transitionOwner = () => {
         if (transition === 'row removed') wrapper.unmount();
         if (transition === 'app removed') delete globalProperties.$superdoc;
         if (transition === 'app replaced') globalProperties.$superdoc = replacementApp;
@@ -1000,20 +1172,16 @@ describe('CommentDialog', () => {
         if (transition !== 'owner changed before receipt') transitionOwner();
       });
       superdocStub.config[callbackName] = customHandler;
-      vi.spyOn(commentsStore, 'decideTrackedChangeFromSidebar').mockImplementation(async () => {
-        if (transition === 'owner changed before receipt') transitionOwner();
-        return { ok: true, success: true };
-      });
-      const setActiveComment = vi.spyOn(commentsStore, 'setActiveComment').mockImplementation(() => {});
       try {
         wrapper.findComponent({ name: 'CommentHeader' }).vm.$emit(eventName);
         await flushPromises();
+        const clearedActiveComment = calls.filter((call) => call.startsWith('comments.setActiveComment '));
         if (transition === 'row removed') {
           expect(superdocStub.focus).toHaveBeenCalledExactlyOnceWith({ preventScroll: true });
-          expect(setActiveComment).toHaveBeenCalledExactlyOnceWith(superdocStub, null);
+          expect(clearedActiveComment).toEqual(['comments.setActiveComment null']);
         } else {
           expect(superdocStub.focus).not.toHaveBeenCalled();
-          expect(setActiveComment).not.toHaveBeenCalled();
+          expect(clearedActiveComment).toEqual([]);
         }
         expect(replacementApp.focus).not.toHaveBeenCalled();
         if (transition === 'owner changed before receipt') expect(customHandler).not.toHaveBeenCalled();
@@ -1026,18 +1194,10 @@ describe('CommentDialog', () => {
   });
 
   it('keeps focus unchanged when the v2 tracked-change decision is rejected', async () => {
-    superdocStub.activeEditor.editorVersion = 2;
-    superdocStub.activeEditor.v2TrackedChanges = {
-      getCapabilityState: vi.fn(() => ({ canDecide: true })),
-    };
-    const comment = useComment({
+    const { comment } = prepareTrackedChangeDecision({
       commentId: 'tc-rejected',
-      fileId: 'doc-1',
-      commentText: '',
-      trackedChange: true,
+      trackedChanges: { accept: () => ({ ok: false }) },
     });
-    commentsStore.commentsList = [comment];
-    vi.spyOn(commentsStore, 'decideTrackedChangeFromSidebar').mockResolvedValue({ ok: false, success: false });
 
     const wrapper = mountDialog(comment);
     try {
@@ -1051,21 +1211,9 @@ describe('CommentDialog', () => {
   });
 
   it('shows a retryable alert when a tracked-change decision returns a stale-catalog failure', async () => {
-    superdocStub.activeEditor.editorVersion = 2;
-    superdocStub.activeEditor.v2TrackedChanges = {
-      getCapabilityState: vi.fn(() => ({ canDecide: true })),
-    };
-    const comment = useComment({
+    const { comment } = prepareTrackedChangeDecision({
       commentId: 'tc-stale-catalog',
-      fileId: 'doc-1',
-      commentText: '',
-      trackedChange: true,
-    });
-    commentsStore.commentsList = [comment];
-    vi.spyOn(commentsStore, 'decideTrackedChangeFromSidebar').mockResolvedValue({
-      ok: false,
-      success: false,
-      reason: 'stale-catalog',
+      trackedChanges: { accept: () => ({ ok: false, reason: 'stale-catalog' }) },
     });
 
     const wrapper = mountDialog(comment);
@@ -1719,33 +1867,56 @@ describe('CommentDialog', () => {
   });
 
   describe('v2 comment write permissions (SD-6050)', () => {
-    const prepare = (documentMode, { canWrite = true, readOnly = false } = {}) => {
+    const ownerInput = () => ({
+      commentId: 'comment-owner',
+      creatorId: superdocStore.user.id,
+      creatorEmail: superdocStore.user.email,
+      fileId: 'doc-1',
+      commentText: 'Original owner comment',
+    });
+
+    const engine = {
+      reply: ({ parentCommentId, text }) => ({
+        ok: true,
+        createdCommentId: 'owner-reply',
+        items: [
+          ownerInput(),
+          {
+            commentId: 'owner-reply',
+            parentCommentId,
+            creatorId: superdocStore.user.id,
+            creatorEmail: superdocStore.user.email,
+            fileId: 'doc-1',
+            commentText: text,
+          },
+        ],
+      }),
+      edit: ({ commentId, text }) => ({ ok: true, items: [{ ...ownerInput(), commentId, commentText: text }] }),
+      delete: ({ commentId }) => ({ ok: true, removedCommentIds: [commentId] }),
+    };
+
+    const prepare = (documentMode, { canWrite = true, readOnly = false, comments = engine } = {}) => {
       commentsStore.init({ readOnly, allowResolve: false });
       commentsStore.setViewingVisibility({ documentMode, commentsVisible: true, trackChangesVisible: true });
       superdocStub.interactionConfig = {
         comments: { level: readOnly ? 'read' : 'write', readOnly, allowResolve: false },
         trackedChanges: { allowDecisions: false },
       };
-      superdocStub.activeEditor.editorVersion = 2;
-      superdocStub.activeEditor.v2Comments = {
-        getCapabilityState: vi.fn(() => ({ canWrite, reason: canWrite ? null : 'host-state:saving' })),
-        setActiveComment: vi.fn(),
-        focusComment: vi.fn().mockResolvedValue({ ok: true }),
-      };
-      const comment = useComment({
-        commentId: 'comment-owner',
-        creatorId: superdocStore.user.id,
-        creatorEmail: superdocStore.user.email,
-        fileId: 'doc-1',
-        commentText: 'Original owner comment',
+      const adapters = installReviewAdapters({
+        comments,
+        canWrite: typeof canWrite === 'function' ? canWrite : () => canWrite,
       });
+      adapters.commentsAdapter.focusComment = vi.fn().mockResolvedValue({ ok: true });
+      const comment = useComment(ownerInput());
       commentsStore.commentsList = [comment];
       commentsStore.activeComment = comment.commentId;
-      return comment;
+      return { comment, ...adapters };
     };
 
-    const selectOverflow = async (wrapper, label) => {
-      await wrapper.find('[data-comment-action="overflow"] .comments-dropdown__trigger').trigger('click');
+    const mutationCalls = (calls: string[]) => calls.filter((call) => !call.startsWith('comments.setActiveComment '));
+
+    const selectOverflow = async (wrapper, label, row = 0) => {
+      await wrapper.findAll('[data-comment-action="overflow"] .comments-dropdown__trigger')[row].trigger('click');
       const option = [...document.querySelectorAll('.comments-dropdown__option')].find(
         (element) => element.textContent.trim() === label,
       );
@@ -1754,113 +1925,101 @@ describe('CommentDialog', () => {
       await flushPromises();
     };
 
-    it.each(['editing', 'viewing'])('submits one reply to the existing thread in %s mode', async (mode) => {
-      const comment = prepare(mode);
-      const reply = vi.spyOn(commentsStore, 'replyCommentV2').mockResolvedValue({ ok: true });
+    it.each(['editing', 'viewing'])('records one reply to the existing thread in %s mode', async (mode) => {
+      pinClock();
+      const { comment, calls } = prepare(mode);
       const wrapper = mountDialog(comment, { CommentHeader: false });
       try {
         expect(wrapper.find('[data-comment-action="resolve"]').exists()).toBe(false);
+        const finish = startRecording({ calls, wrapper });
         await wrapper.find('.reply-pill').trigger('click');
-        expect(wrapper.find('.reply-expanded').exists()).toBe(true);
         commentsStore.currentCommentText = '<p>Owner reply</p>';
         await flushPromises();
         await wrapper.find('button.reply-btn-primary').trigger('click');
         await flushPromises();
-        expect(reply).toHaveBeenCalledExactlyOnceWith({
-          superdoc: superdocStub,
-          parentCommentId: comment.commentId,
-          text: '<p>Owner reply</p>',
-        });
+        await expectRecording(
+          finish('open the reply composer, type "<p>Owner reply</p>", click Reply'),
+          `reply-to-thread-${mode}`,
+        );
       } finally {
         wrapper.unmount();
       }
     });
 
     it.each([
-      ['move-from', 'source'],
-      ['move-to', 'destination'],
-    ])('targets the %s side when replying on a tracked move card', async (semanticColorKey, side) => {
-      prepare('editing');
+      ['move-from', 'move-1'],
+      ['move-to', 'move-1'],
+      ['insert', 'insert-1'],
+    ])('records the first reply on a tracked %s card', async (semanticColorKey, trackedChangeCanonicalId) => {
+      pinClock();
+      const { calls } = prepare('editing', {
+        comments: {
+          reply: () => ({ ok: false, code: 'TARGET_NOT_FOUND' }),
+          commitPendingComment: ({ text, target }) => ({
+            ok: true,
+            createdCommentId: 'tracked-change-reply',
+            items: [
+              {
+                commentId: 'tracked-change-reply',
+                trackedChangeThreadParentId: target.trackedChangeId,
+                trackedChangeSide: target.side,
+                fileId: 'doc-1',
+                commentText: text,
+              },
+            ],
+          }),
+        },
+      });
       const comment = useComment({
         commentId: `tc-${semanticColorKey}`,
         trackedChange: true,
-        trackedChangeCanonicalId: 'move-1',
+        trackedChangeCanonicalId,
         semanticColorKey,
         fileId: 'doc-1',
       });
       commentsStore.commentsList = [comment];
       commentsStore.activeComment = comment.commentId;
-      const reply = vi.spyOn(commentsStore, 'replyCommentV2').mockResolvedValue({ ok: true });
       const wrapper = mountDialog(comment, { CommentHeader: false });
       try {
+        const finish = startRecording({ calls, wrapper });
         await wrapper.find('.reply-pill').trigger('click');
-        commentsStore.currentCommentText = '<p>Move reply</p>';
+        commentsStore.currentCommentText = '<p>Tracked change reply</p>';
         await flushPromises();
         await wrapper.find('button.reply-btn-primary').trigger('click');
         await flushPromises();
-        expect(reply).toHaveBeenCalledOnce();
-        expect(reply.mock.calls[0][0].trackedChangeTarget).toMatchObject({
-          kind: 'trackedChange',
-          trackedChangeId: 'move-1',
-          side,
-        });
+        await expectRecording(
+          finish('open the reply composer, type "<p>Tracked change reply</p>", click Reply'),
+          `reply-on-tracked-${semanticColorKey}`,
+        );
       } finally {
         wrapper.unmount();
       }
     });
 
-    it('sends no side when replying on a tracked change that is not a move', async () => {
-      prepare('editing');
-      const comment = useComment({
-        commentId: 'tc-insert',
-        trackedChange: true,
-        trackedChangeCanonicalId: 'insert-1',
-        semanticColorKey: 'insert',
-        fileId: 'doc-1',
-      });
-      commentsStore.commentsList = [comment];
-      commentsStore.activeComment = comment.commentId;
-      const reply = vi.spyOn(commentsStore, 'replyCommentV2').mockResolvedValue({ ok: true });
+    it.each(['editing', 'viewing'])('records an edit of the own comment through its menu in %s mode', async (mode) => {
+      pinClock();
+      const { comment, calls } = prepare(mode);
       const wrapper = mountDialog(comment, { CommentHeader: false });
       try {
-        await wrapper.find('.reply-pill').trigger('click');
-        commentsStore.currentCommentText = '<p>Insert reply</p>';
-        await flushPromises();
-        await wrapper.find('button.reply-btn-primary').trigger('click');
-        await flushPromises();
-        const target = reply.mock.calls[0][0].trackedChangeTarget;
-        expect(target).toMatchObject({ kind: 'trackedChange', trackedChangeId: 'insert-1' });
-        expect(target).not.toHaveProperty('side');
-      } finally {
-        wrapper.unmount();
-      }
-    });
-
-    it.each(['editing', 'viewing'])('edits the own comment through its menu in %s mode', async (mode) => {
-      const comment = prepare(mode);
-      const edit = vi.spyOn(commentsStore, 'editCommentV2').mockResolvedValue({ ok: true });
-      const wrapper = mountDialog(comment, { CommentHeader: false });
-      try {
+        const finish = startRecording({ calls, wrapper });
         await selectOverflow(wrapper, 'Edit');
-        expect(commentsStore.editingCommentId).toBe(comment.commentId);
         commentsStore.currentCommentText = '<p>Corrected owner comment</p>';
         await flushPromises();
         await wrapper.find('button.reply-btn-primary').trigger('click');
         await flushPromises();
-        expect(edit).toHaveBeenCalledExactlyOnceWith({
-          superdoc: superdocStub,
-          commentId: comment.commentId,
-          text: '<p>Corrected owner comment</p>',
-        });
-        expect(commentsStore.editingCommentId).toBeNull();
+        await expectRecording(
+          finish('choose Edit in the comment menu, type "<p>Corrected owner comment</p>", click Update'),
+          `edit-own-comment-${mode}`,
+        );
       } finally {
         wrapper.unmount();
       }
     });
 
     it('shows a refusal for an edit while retaining the draft', async () => {
-      const comment = prepare('editing');
-      vi.spyOn(commentsStore, 'editCommentV2').mockResolvedValue({ ok: false, code: 'PERMISSION_DENIED' });
+      const { comment } = prepare('editing', {
+        comments: { ...engine, edit: () => ({ ok: false, code: 'PERMISSION_DENIED' }) },
+      });
       const wrapper = mountDialog(comment, { CommentHeader: false });
       try {
         await selectOverflow(wrapper, 'Edit');
@@ -1877,10 +2036,11 @@ describe('CommentDialog', () => {
     });
 
     it('shows a refusal when resolving fails', async () => {
-      const comment = prepare('editing');
+      const { comment } = prepare('editing', {
+        comments: { ...engine, resolve: () => ({ ok: false, code: 'PERMISSION_DENIED' }) },
+      });
       commentsStore.init({ readOnly: false, allowResolve: true });
       superdocStub.interactionConfig.comments.allowResolve = true;
-      vi.spyOn(commentsStore, 'resolveCommentV2').mockResolvedValue({ ok: false, code: 'PERMISSION_DENIED' });
       const wrapper = mountDialog(comment);
       try {
         wrapper.findComponent({ name: 'CommentHeader' }).vm.$emit('resolve');
@@ -1892,8 +2052,9 @@ describe('CommentDialog', () => {
     });
 
     it('shows a refusal when deletion fails', async () => {
-      const comment = prepare('editing');
-      vi.spyOn(commentsStore, 'deleteComment').mockResolvedValue({ ok: false, code: 'PERMISSION_DENIED' });
+      const { comment } = prepare('editing', {
+        comments: { ...engine, delete: () => ({ ok: false, code: 'PERMISSION_DENIED' }) },
+      });
       const wrapper = mountDialog(comment, { CommentHeader: false });
       try {
         await selectOverflow(wrapper, 'Delete');
@@ -1904,20 +2065,31 @@ describe('CommentDialog', () => {
       }
     });
 
-    it.each(['editing', 'viewing'])('deletes the own comment through its menu in %s mode', async (mode) => {
-      const comment = prepare(mode);
-      const remove = vi.spyOn(commentsStore, 'deleteComment').mockResolvedValue({ ok: true });
+    it.each(['editing', 'viewing'])('records deleting the own reply through its menu in %s mode', async (mode) => {
+      pinClock();
+      const { comment, calls } = prepare(mode);
+      commentsStore.commentsList.push(
+        useComment({
+          commentId: 'owner-reply',
+          parentCommentId: comment.commentId,
+          creatorId: superdocStore.user.id,
+          creatorEmail: superdocStore.user.email,
+          fileId: 'doc-1',
+          commentText: 'Reply to delete',
+        }),
+      );
       const wrapper = mountDialog(comment, { CommentHeader: false });
       try {
-        await selectOverflow(wrapper, 'Delete');
-        expect(remove).toHaveBeenCalledExactlyOnceWith({ superdoc: superdocStub, commentId: comment.commentId });
+        const finish = startRecording({ calls, wrapper });
+        await selectOverflow(wrapper, 'Delete', 1);
+        await expectRecording(finish('choose Delete in the reply menu'), `delete-own-reply-${mode}`);
       } finally {
         wrapper.unmount();
       }
     });
 
     it('keeps a permitted reply available when switching to viewing mode', async () => {
-      const comment = prepare('editing');
+      const { comment } = prepare('editing');
       const wrapper = mountDialog(comment);
       try {
         commentsStore.setViewingVisibility({ documentMode: 'viewing' });
@@ -1934,13 +2106,11 @@ describe('CommentDialog', () => {
       { role: 'suggester', options: [] },
       { role: 'editor', options: ['Delete'] },
     ])('preserves $role permissions on another author’s viewing-mode comment', async ({ role, options }) => {
-      const comment = prepare('viewing');
+      const { comment, calls } = prepare('viewing');
       comment.creatorId = 'other-user';
       comment.creatorEmail = 'other@example.com';
       comment.creatorName = superdocStore.user.name;
       superdocStub.config.role = role;
-      const edit = vi.spyOn(commentsStore, 'editCommentV2');
-      const remove = vi.spyOn(commentsStore, 'deleteComment');
       const wrapper = mountDialog(comment, { CommentHeader: false });
       try {
         const replyPill = wrapper.find('.reply-pill');
@@ -1956,15 +2126,14 @@ describe('CommentDialog', () => {
         await replyPill.trigger('click');
         expect(wrapper.find('.reply-expanded').exists()).toBe(true);
         expect(commentsStore.editingCommentId).toBeNull();
-        expect(edit).not.toHaveBeenCalled();
-        expect(remove).not.toHaveBeenCalled();
+        expect(mutationCalls(calls)).toEqual([]);
       } finally {
         wrapper.unmount();
       }
     });
 
     it('keeps host-denied replies and own-comment overflow unavailable in viewing mode', async () => {
-      const comment = prepare('viewing', { canWrite: false });
+      const { comment } = prepare('viewing', { canWrite: false });
       const wrapper = mountDialog(comment, { CommentHeader: false });
       try {
         const replyPill = wrapper.find('.reply-pill');
@@ -1979,8 +2148,7 @@ describe('CommentDialog', () => {
     });
 
     it('keeps read-level comment actions unavailable in viewing mode', async () => {
-      const comment = prepare('viewing', { readOnly: true });
-      const remove = vi.spyOn(commentsStore, 'deleteComment');
+      const { comment, calls } = prepare('viewing', { readOnly: true });
       const wrapper = mountDialog(comment, { CommentHeader: false });
       try {
         expect(wrapper.find('.reply-pill').exists()).toBe(false);
@@ -1990,27 +2158,37 @@ describe('CommentDialog', () => {
         header.vm.$emit('overflow-select', 'delete');
         await flushPromises();
         expect(commentsStore.editingCommentId).toBeNull();
-        expect(remove).not.toHaveBeenCalled();
+        expect(mutationCalls(calls)).toEqual([]);
       } finally {
         wrapper.unmount();
       }
     });
 
-    it.each([true, false])('honors the pending viewing-mode creation capability: %s', async (canCreate) => {
-      const comment = prepare('viewing');
-      commentsStore.pendingComment = comment;
+    it.each([
+      ['allowed', true],
+      ['denied', false],
+    ])('records the pending viewing-mode comment when the host has creation %s', async (name, canCreate) => {
+      pinClock();
+      const { calls } = prepare('viewing', {
+        canWrite: (command) => command === 'comments.createFromSelection' && canCreate,
+        comments: {
+          commitPendingComment: ({ text }) => ({
+            ok: true,
+            createdCommentId: 'viewing-mode-comment',
+            items: [ownerInput(), { commentId: 'viewing-mode-comment', fileId: 'doc-1', commentText: text }],
+          }),
+        },
+      });
+      const draft = useComment({ commentId: 'pending-viewing-mode-comment', fileId: 'doc-1', commentText: '' });
+      commentsStore.pendingComment = draft;
+      commentsStore.activeComment = draft.commentId;
       commentsStore.currentCommentText = '<p>New viewing-mode comment</p>';
-      const capability = superdocStub.activeEditor.v2Comments.getCapabilityState.mockImplementation((command) => ({
-        canWrite: command === 'comments.createFromSelection' && canCreate,
-        reason: canCreate ? null : 'host-state:saving',
-      }));
-      const add = vi.spyOn(commentsStore, 'addComment').mockResolvedValue({ ok: true });
-      const wrapper = mountDialog(comment);
+      const wrapper = mountDialog(draft);
       try {
+        const finish = startRecording({ calls, wrapper });
         await wrapper.find('button.reply-btn-primary').trigger('click');
         await flushPromises();
-        expect(capability).toHaveBeenCalledWith('comments.createFromSelection');
-        expect(add).toHaveBeenCalledTimes(canCreate ? 1 : 0);
+        await expectRecording(finish('click Comment on the pending comment'), `create-pending-comment-${name}`);
       } finally {
         wrapper.unmount();
       }
@@ -2356,11 +2534,28 @@ describe('CommentDialog', () => {
     }
   });
 
-  it('creates a v2 comment anchored to the tracked change when an unrelated pending comment exists', async () => {
-    superdocStub.activeEditor.editorVersion = 2;
-    superdocStub.activeEditor.v2Comments = {};
+  it('records a reply anchored to the tracked change when an unrelated pending comment exists', async () => {
+    pinClock();
     const trackedChangeCanonicalId = 'tc|main%3A%2Fword%2Fdocument.xml|del|coalesced|0';
     const trackedChangeStory = { kind: 'story', storyType: 'body' };
+    const { calls } = installReviewAdapters({
+      comments: {
+        reply: () => ({ ok: false, code: 'TARGET_NOT_FOUND' }),
+        commitPendingComment: ({ text, target, mentions }) => ({
+          ok: true,
+          createdCommentId: 'tracked-change-sidecar-reply',
+          items: [
+            {
+              commentId: 'tracked-change-sidecar-reply',
+              trackedChangeThreadParentId: target.trackedChangeId,
+              fileId: 'doc-1',
+              commentText: text,
+              mentions,
+            },
+          ],
+        }),
+      },
+    });
     const trackedChange = useComment({
       commentId:
         'tc|main%3A%2Fword%2Fdocument.xml|del|sd%3Amain%3A%2Fword%2Fdocument.xml%7Cdel%7CSuperdoc%20User%7C2024-12-20T04%3A20%3A00Z%7C0%7CwId%3A0',
@@ -2385,61 +2580,51 @@ describe('CommentDialog', () => {
     commentsStore.currentCommentMentions = [
       { id: 'reviewer-1', name: 'Internal Reviewer', email: 'reviewer@example.com' },
     ];
-    const replyCommentV2 = vi.spyOn(commentsStore, 'replyCommentV2').mockResolvedValue({ ok: true });
-    const addComment = vi.spyOn(commentsStore, 'addComment').mockResolvedValue({ ok: true });
 
     const wrapper = mountDialog(trackedChange);
     try {
+      const finish = startRecording({ calls, wrapper });
       await wrapper.find('.reply-pill').trigger('click');
       await wrapper.find('button.reply-btn-primary').trigger('click');
       await flushPromises();
-
-      expect(replyCommentV2).toHaveBeenCalledTimes(1);
-      expect(replyCommentV2).toHaveBeenCalledWith({
-        superdoc: superdocStub,
-        parentCommentId: trackedChangeCanonicalId,
-        text: '<p>tracked-change sidecar reply proof</p>',
-        mentions: [{ id: 'reviewer-1', name: 'Internal Reviewer', email: 'reviewer@example.com' }],
-        trackedChangeTarget: {
-          kind: 'trackedChange',
-          trackedChangeId: trackedChangeCanonicalId,
-          story: trackedChangeStory,
-        },
-      });
-      expect(addComment).not.toHaveBeenCalled();
+      await expectRecording(
+        finish('open the reply composer and click Reply'),
+        'reply-on-tracked-change-with-unrelated-pending-comment',
+      );
     } finally {
       wrapper.unmount();
     }
   });
 
-  it('keeps ordinary v2 replies addressed to the visible comment root id', async () => {
-    superdocStub.activeEditor.editorVersion = 2;
-    superdocStub.activeEditor.v2Comments = {};
-    const comment = useComment({
+  it('records an ordinary v2 reply addressed to the visible comment root id', async () => {
+    pinClock();
+    const rootInput = {
       commentId: 'comment-root',
       importedId: 'imported-docx-id',
       fileId: 'doc-1',
       commentText: '<p>Root comment</p>',
+    };
+    const { calls } = installReviewAdapters({
+      comments: {
+        reply: ({ parentCommentId, text }) => ({
+          ok: true,
+          createdCommentId: 'ordinary-reply',
+          items: [rootInput, { commentId: 'ordinary-reply', parentCommentId, fileId: 'doc-1', commentText: text }],
+        }),
+      },
     });
+    const comment = useComment(rootInput);
     commentsStore.commentsList = [comment];
     commentsStore.activeComment = comment.commentId;
     commentsStore.currentCommentText = '<p>ordinary reply</p>';
-    const replyCommentV2 = vi.spyOn(commentsStore, 'replyCommentV2').mockResolvedValue({ ok: true });
-    const addComment = vi.spyOn(commentsStore, 'addComment').mockResolvedValue({ ok: true });
 
     const wrapper = mountDialog(comment);
     try {
+      const finish = startRecording({ calls, wrapper });
       await wrapper.find('.reply-pill').trigger('click');
       await wrapper.find('button.reply-btn-primary').trigger('click');
       await flushPromises();
-
-      expect(replyCommentV2).toHaveBeenCalledTimes(1);
-      expect(replyCommentV2).toHaveBeenCalledWith({
-        superdoc: superdocStub,
-        parentCommentId: 'comment-root',
-        text: '<p>ordinary reply</p>',
-      });
-      expect(addComment).not.toHaveBeenCalled();
+      await expectRecording(finish('open the reply composer and click Reply'), 'reply-addressed-to-visible-root-id');
     } finally {
       wrapper.unmount();
     }

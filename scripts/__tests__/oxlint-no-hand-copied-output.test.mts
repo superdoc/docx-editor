@@ -10,6 +10,7 @@ const PUBLIC_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const VP = join(PUBLIC_ROOT, 'node_modules/.bin/vp');
 const HEADER = "import { expect } from 'vite-plus/test';\n";
 const COPIED = "expect('x').toBe('one\\ntwo\\nthree\\nfour\\n');\n";
+const FOUR_LINES = "'one\\ntwo\\nthree\\nfour\\n'";
 
 const ALLOWED: Record<string, string> = {
   'one-line.test.ts': "expect('x').toBe('one line');\n",
@@ -34,10 +35,42 @@ const ALLOWED: Record<string, string> = {
   'spread-join-entry.test.ts':
     "declare const rows: string[];\nexpect('x').toBe(['one', 'two\\nthree', ...rows].join('\\n- '));\n",
   'recorded.test.ts': "await expect('x').toMatchFileSnapshot('__snapshots__/x.txt');\n",
+  'assert-one-line.test.ts': "import assert from 'node:assert';\nassert.equal('x', 'one line');\n",
+  'assert-three-lines.test.ts':
+    "import assert from 'node:assert/strict';\nassert.equal('x', 'one\\ntwo\\nthree\\n');\n",
+  'assert-not-equal.test.ts': `import assert from 'node:assert/strict';\nassert.notEqual('x', ${FOUR_LINES});\n`,
+  'assert-not-deep-equal.test.ts': `import { notDeepEqual } from 'node:assert';\nnotDeepEqual('x', ${FOUR_LINES});\n`,
+  'assert-match.test.ts': "import assert from 'node:assert/strict';\nassert.match('x', /one\\ntwo\\nthree\\nfour/);\n",
+  'assert-actual-only.test.ts': `import assert from 'node:assert/strict';\nassert.equal(${FOUR_LINES}, 'x');\n`,
+  'assert-message.test.ts': `import assert from 'node:assert/strict';\nassert.equal('x', 'x', ${FOUR_LINES});\n`,
+  'assert-local-helper.test.ts': `const assert = { equal(actual: string, expected: string) {} };\nassert.equal('x', ${FOUR_LINES});\n`,
+  'assert-shadowed-module.test.ts': `import assert from 'node:assert/strict';\nfunction check(assert: { equal(a: string, b: string): void }) {\n  assert.equal('x', ${FOUR_LINES});\n}\n`,
+  'assert-shadowed-named.test.ts': `import { equal } from 'node:assert/strict';\nfunction check(equal: (a: string, b: string) => void) {\n  equal('x', ${FOUR_LINES});\n}\n`,
+  'assert-shadowed-local.test.ts': `import assert from 'node:assert';\n{\n  const assert = { strictEqual(a: string, b: string) {} };\n  assert.strictEqual('x', ${FOUR_LINES});\n}\n`,
+  'assert-unrelated-property.test.ts': `declare const fixture: { assert: { equal(a: string, b: string): void } };\nfixture.assert.equal('sample', ${FOUR_LINES});\n`,
+  'assert-unrelated-callback.test.ts': `import { test } from 'node:test';\ndeclare function build(run: (t: { assert: { equal(a: string, b: string): void } }) => void): void;\nbuild((t) => {\n  t.assert.equal('x', ${FOUR_LINES});\n});\n`,
+  'assert-other-module.test.ts': `const check = require('node:test');\ncheck.equal('x', ${FOUR_LINES});\n`,
   'source-file.ts': COPIED,
 };
 
 const REJECTED: Record<string, string> = {
+  'assert-default.test.ts': `import assert from 'node:assert';\nassert.equal('x', ${FOUR_LINES});\n`,
+  'assert-bare-module.test.ts': `import assert from 'assert';\nassert.deepEqual('x', ${FOUR_LINES});\n`,
+  'assert-strict-module.test.ts': `import assert from 'node:assert/strict';\nassert.strictEqual('x', ${FOUR_LINES});\n`,
+  'assert-bare-strict-module.test.ts': `import assert from 'assert/strict';\nassert.deepStrictEqual('x', ${FOUR_LINES});\n`,
+  'assert-named.test.ts': `import { equal } from 'node:assert/strict';\nequal('x', ${FOUR_LINES});\n`,
+  'assert-renamed.test.ts': `import { deepStrictEqual as same } from 'node:assert';\nsame('x', ${FOUR_LINES});\n`,
+  'assert-strict-named.test.ts': `import { strict as check } from 'node:assert';\ncheck.deepEqual('x', ${FOUR_LINES});\n`,
+  'assert-namespace.test.ts': `import * as check from 'node:assert';\ncheck.strictEqual('x', ${FOUR_LINES});\n`,
+  'assert-required.test.ts': `const assert = require('node:assert/strict');\nassert.equal('x', ${FOUR_LINES});\n`,
+  'assert-required-named.test.ts': `const { deepEqual } = require('assert');\ndeepEqual('x', ${FOUR_LINES});\n`,
+  'assert-strict-property.test.ts': `import assert from 'node:assert';\nassert.strict.equal('x', ${FOUR_LINES});\n`,
+  'assert-test-context.test.ts': `import { test } from 'node:test';\ntest('x', (t) => {\n  t.assert.deepStrictEqual('x', ${FOUR_LINES});\n});\n`,
+  'assert-nested-call.test.ts': `import assert from 'node:assert/strict';\nfunction check() {\n  assert.equal('x', ${FOUR_LINES});\n}\n`,
+  'assert-subtest-context.test.ts': `import test from 'node:test';\ntest('x', async (t) => {\n  await t.test('y', (u) => {\n    u.assert.equal('x', ${FOUR_LINES});\n  });\n});\n`,
+  'assert-test-options.test.ts': `import { it } from 'node:test';\nit('x', { timeout: 1 }, (t) => {\n  t.assert.strictEqual('x', ${FOUR_LINES});\n});\n`,
+  'assert-joined.test.ts':
+    "import assert from 'node:assert/strict';\nassert.equal('x', ['a', 'b', 'c', 'd'].join('\\n'));\n",
   'inline-spread-join.test.ts': "expect('x').toBe(['one', 'two\\nthree', ...['four']].join('\\n- '));\n",
   'string.test.ts': COPIED,
   'joined.test.ts': "expect('x').toContain(['a', 'b', 'c', 'd'].join('\\n'));\n",

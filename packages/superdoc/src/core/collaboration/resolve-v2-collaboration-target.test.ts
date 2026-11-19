@@ -4,6 +4,21 @@ import { resolveV2CollaborationTarget, redactCollaborationUrl } from './resolve-
 
 describe('resolveV2CollaborationTarget', () => {
   it.each([
+    { providerType: 'y-websocket', documentId: 'room', serverUrl: 'wss://example.test' },
+    { providerType: 'hocuspocus', documentId: 'room', serverUrl: 'wss://example.test' },
+    { providerType: 'liveblocks', documentId: 'room', publicApiKey: 'pk_test' },
+    { providerType: 'extension', adapterId: 'custom', documentId: 'room' },
+  ])('preserves explicit create-or-join for $providerType', (target) => {
+    const collaboration = { ...target, roomMode: 'create-or-join' };
+    for (const document of [{ collaboration }, { v2Collaboration: collaboration }]) {
+      expect(resolveV2CollaborationTarget(document)).toMatchObject({
+        ok: true,
+        target: { roomMode: 'create-or-join', documentId: 'room' },
+      });
+    }
+  });
+
+  it.each([
     { providerType: 'y-websocket', documentId: 'room', serverUrl: 'wss://example.com' },
     { providerType: 'hocuspocus', documentId: 'room', serverUrl: 'wss://example.com' },
     { providerType: 'liveblocks', documentId: 'room', publicApiKey: 'pk_live_123' },

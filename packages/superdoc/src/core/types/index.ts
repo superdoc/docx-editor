@@ -679,7 +679,7 @@ export interface V2YWebsocketCollaborationConfig {
   /** Maximum initial synchronization wait in milliseconds. Defaults to 30,000. */
   syncTimeoutMs?: number;
   /** Explicit room operation. Defaults to `'join'`; `'create'` never joins an existing room. */
-  roomMode?: 'join' | 'create';
+  roomMode?: 'join' | 'create' | 'create-or-join';
 }
 
 export interface HocuspocusRetryOptions {
@@ -709,7 +709,7 @@ export interface V2HocuspocusCollaborationConfig {
   /** Maximum initial synchronization wait in milliseconds. Defaults to 30,000. */
   syncTimeoutMs?: number;
   /** Explicit room operation. Defaults to `'join'`; `'create'` never joins an existing room. */
-  roomMode?: 'join' | 'create';
+  roomMode?: 'join' | 'create' | 'create-or-join';
   /**
    * Where writes that carry `expectedRevision` are checked. `'session'` (default) compares this
    * editor's own revision. `'room'` makes the Hocuspocus server admit them one at a time, so a stale
@@ -744,7 +744,7 @@ export interface V2LiveblocksCollaborationConfig {
   /** Maximum initial synchronization wait in milliseconds. Defaults to 30,000. */
   syncTimeoutMs?: number;
   /** Explicit room operation. Defaults to `'join'`; `'create'` never joins an existing room. */
-  roomMode?: 'join' | 'create';
+  roomMode?: 'join' | 'create' | 'create-or-join';
 }
 
 /** Named provider adapter implemented by the configured collaboration Worker. */
@@ -761,7 +761,7 @@ export interface V2ProviderExtensionCollaborationConfig {
   /** Maximum initial synchronization wait in milliseconds. Defaults to 30,000. */
   syncTimeoutMs?: number;
   /** Explicit room operation. Defaults to `'join'`; `'create'` never joins an existing room. */
-  roomMode?: 'join' | 'create';
+  roomMode?: 'join' | 'create' | 'create-or-join';
 }
 
 export interface Comment {

@@ -7006,8 +7006,12 @@ describe('DomPainter', () => {
 
       const styleEl = document.head.querySelector('[data-superdoc-track-change-styles="true"]') as HTMLStyleElement;
       expect(styleEl).toBeTruthy();
-      expect(styleEl.textContent).toMatch(
-        /\.track-delete-dec\.highlighted\s*\{[\s\S]*text-decoration:\s*line-through\s+solid\s+var\(--sd-tracked-changes-delete-text,\s*currentColor\)\s+var\(--sd-tracked-changes-delete-decoration-thickness,\s*2px\)\s*!important;/,
+      const deleteRule =
+        styleEl.textContent?.match(
+          /\.superdoc-layout\s+\.track-delete-dec\.highlighted\s*(?:,[^{}]+)?\{([^{}]*)\}/,
+        )?.[1] ?? '';
+      expect(deleteRule).toMatch(
+        /text-decoration:\s*line-through\s+solid\s+var\(--sd-tracked-changes-delete-text,\s*currentColor\)\s+var\(--sd-tracked-changes-delete-decoration-thickness,\s*2px\)\s*!important;/,
       );
     } finally {
       mount.remove();

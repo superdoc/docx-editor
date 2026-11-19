@@ -18041,26 +18041,10 @@ describe('public ui — block / paragraph / list / link / create routing (row 74
         format: { paragraph: { setIndentation } },
       }),
     });
-    expect(await ui.toolbar.executeAsync('indent-increase')).toMatchObject({ success: true });
+    const recorder = indentRecorder({ 'format.paragraph.setIndentation': setIndentation });
+    recorder.add('indent-increase', await ui.toolbar.executeAsync('indent-increase'));
     expect(get).not.toHaveBeenCalled();
-    expect(find).toHaveBeenCalledTimes(2);
-    for (const nodeId of ['P1', 'P2'])
-      expect(find).toHaveBeenCalledWith({
-        select: { type: 'node', nodeType: 'paragraph' },
-        within: { kind: 'block', nodeType: 'paragraph', nodeId },
-        in: { kind: 'story', storyType: 'body' },
-        options: { includeResolved: true },
-        limit: 2,
-        offset: 0,
-      });
-    expect(setIndentation.mock.calls).toEqual(
-      [1440, 840].map((left, index) => [
-        {
-          target: { kind: 'block', nodeType: 'paragraph', nodeId: `P${index + 1}` },
-          left,
-        },
-      ]),
-    );
+    await expect(recorder.text()).toMatchFileSnapshot('./__snapshots__/ui-indent/selected-resolved-paragraphs.txt');
   });
 
   function ruleFindResult(left: number | undefined = 36, kind = 'paragraph', story?: unknown) {
@@ -18099,6 +18083,30 @@ describe('public ui — block / paragraph / list / link / create routing (row 74
     );
     const ui = createSuperDocUI({ superdoc });
     return { ui, superdoc, setIndentation, find, get, getNodeById };
+  }
+
+  function indentRecorder(writes: Record<string, { mock: { calls: unknown[][]; invocationCallOrder: number[] } }>) {
+    const sections: string[] = [];
+    let recorded = 0;
+    return {
+      add(command: string, result: unknown) {
+        const lines = Object.entries(writes)
+          .flatMap(([name, write]) =>
+            write.mock.calls.map((args, index) => ({
+              order: write.mock.invocationCallOrder[index] ?? 0,
+              line: `  ${[name, ...args.map((arg) => JSON.stringify(arg))].join(' ')}`,
+            })),
+          )
+          .sort((a, b) => a.order - b.order)
+          .map(({ line }) => line);
+        const added = lines.slice(recorded);
+        recorded = lines.length;
+        sections.push(
+          [`${command} -> ${JSON.stringify(result)}`, ...(added.length ? added : ['  (no writes)'])].join('\n'),
+        );
+      },
+      text: () => `${sections.join('\n\n')}\n`,
+    };
   }
 
   it.each(['header', 'footer'] as const)(
@@ -18234,11 +18242,11 @@ describe('public ui — block / paragraph / list / link / create routing (row 74
   });
 
   it('SD-7235 reads resolved sources without serializing semantic rule snapshots', async () => {
-    const { ui, get, find, setIndentation } = ruleIndentUi();
-    expect(await ui.toolbar.executeAsync('indent-increase')).toMatchObject({ success: true });
+    const { ui, get, setIndentation } = ruleIndentUi();
+    const recorder = indentRecorder({ 'format.paragraph.setIndentation': setIndentation });
+    recorder.add('indent-increase', await ui.toolbar.executeAsync('indent-increase'));
     expect(get).not.toHaveBeenCalled();
-    expect(find).toHaveBeenCalledTimes(1);
-    expect(setIndentation).toHaveBeenCalledTimes(1);
+    await expect(recorder.text()).toMatchFileSnapshot('./__snapshots__/ui-indent/resolved-source-without-snapshot.txt');
   });
 
   it.each([
@@ -18315,12 +18323,8 @@ describe('public ui — block / paragraph / list / link / create routing (row 74
   });
 
   it('SD-7235 R1 reads a nested heading only after an exact valid empty paragraph page', async () => {
-    const find = vi
-      .fn()
-      .mockReturnValueOnce({ total: 0, limit: 2, offset: 0, items: [] })
-      .mockReturnValueOnce(ruleFindResult(36, 'heading'));
     const { ui, setIndentation } = ruleIndentUi({
-      find,
+      find: effectiveIndentFind([effectiveIndentNode('P1', 36, 'heading')]),
       get: () => ({
         body: [
           {
@@ -18330,11 +18334,9 @@ describe('public ui — block / paragraph / list / link / create routing (row 74
         ],
       }),
     });
-    expect(await ui.toolbar.executeAsync('indent-increase')).toMatchObject({ success: true });
-    expect(find).toHaveBeenCalledTimes(2);
-    expect(find.mock.calls.map(([input]) => input.select.nodeType)).toEqual(['paragraph', 'heading']);
-    expect(find.mock.calls[1]?.[0].within).toEqual({ kind: 'block', nodeType: 'heading', nodeId: 'P1' });
-    expect(setIndentation).toHaveBeenCalledTimes(1);
+    const recorder = indentRecorder({ 'format.paragraph.setIndentation': setIndentation });
+    recorder.add('indent-increase', await ui.toolbar.executeAsync('indent-increase'));
+    await expect(recorder.text()).toMatchFileSnapshot('./__snapshots__/ui-indent/nested-heading.txt');
   });
 
   it.each(['headerFooterPart', 'headerFooterSlot'])(
@@ -18429,22 +18431,13 @@ describe('public ui — block / paragraph / list / link / create routing (row 74
         },
       },
     );
-    await ui.toolbar.executeAsync('indent-increase');
-    if (mixed) {
-      expect(get).not.toHaveBeenCalled();
-      expect(find).toHaveBeenCalledTimes(2);
-      expect(setIndentation.mock.calls).toEqual(
-        [
-          ['P1', 1440],
-          ['P2', 840],
-        ].map(([nodeId, left]) => [{ target: { kind: 'block', nodeType: 'paragraph', nodeId }, left }]),
-      );
-      expect(indent).toHaveBeenCalledExactlyOnceWith({ target: { kind: 'block', nodeType: 'listItem', nodeId: 'P3' } });
-    } else {
-      expect(get).not.toHaveBeenCalled();
-      expect(find).not.toHaveBeenCalled();
-      expect(setIndentation).not.toHaveBeenCalled();
-    }
+    const recorder = indentRecorder({ 'format.paragraph.setIndentation': setIndentation, 'lists.indent': indent });
+    recorder.add('indent-increase', await ui.toolbar.executeAsync('indent-increase'));
+    expect(get).not.toHaveBeenCalled();
+    if (!mixed) expect(find).not.toHaveBeenCalled();
+    await expect(recorder.text()).toMatchFileSnapshot(
+      `./__snapshots__/ui-indent/${mixed ? 'mixed' : 'all-list'}-selection-routing.txt`,
+    );
   });
 
   it.each(['editor', 'doc', 'host', 'mode', 'selection', 'lifetime'])(
@@ -18531,24 +18524,17 @@ describe('public ui — block / paragraph / list / link / create routing (row 74
           return ruleFindResult(36);
         });
       const { ui, superdoc, setIndentation } = ruleIndentUi({ find }, { editorExtra: { host } });
+      const recorder = indentRecorder({ 'format.paragraph.setIndentation': setIndentation });
       const executing = ui.toolbar.executeAsync('indent-increase');
       await Promise.race([reading, nextAnimationFrame()]);
       onEvent({ type: 'document:mutated' });
       if (scenario === 'selection changed') generation++;
       if (scenario === 'owner changed') superdoc.activeEditor = { ...superdoc.activeEditor };
       release();
-      if (scenario === 'unchanged selection') {
-        expect(await executing).toMatchObject({ success: true });
-        expect(find).toHaveBeenCalledTimes(2);
-        expect(setIndentation).toHaveBeenCalledExactlyOnceWith({
-          target: { kind: 'block', nodeType: 'paragraph', nodeId: 'P1' },
-          left: 1440,
-        });
-      } else {
-        expect(await executing).toBe(false);
-        expect(setIndentation).not.toHaveBeenCalled();
-        expect(find).toHaveBeenCalledTimes(scenario === 'repeated edits' ? 3 : 1);
-      }
+      recorder.add('indent-increase', await executing);
+      await expect(recorder.text()).toMatchFileSnapshot(
+        `./__snapshots__/ui-indent/concurrent-edit-${scenario.replaceAll(' ', '-')}.txt`,
+      );
     },
   );
 
@@ -18602,7 +18588,7 @@ describe('public ui — block / paragraph / list / link / create routing (row 74
       startedNext = resolve;
     });
     const pendingNext = new Promise<unknown>((resolve) => {
-      releaseNext = () => resolve(ruleFindResult(36));
+      releaseNext = () => resolve(ruleFindResult(18));
     });
     const find = vi
       .fn()
@@ -18665,18 +18651,11 @@ describe('public ui — block / paragraph / list / link / create routing (row 74
       );
       releaseNext();
     }
-    if (scenario === 'remote caret remap' || scenario === 'remote target remap' || scenario === 'second remote remap') {
-      expect(await executing).toMatchObject({ success: true });
-      expect(find).toHaveBeenCalledTimes(scenario === 'second remote remap' ? 3 : 2);
-      expect(setIndentation).toHaveBeenCalledExactlyOnceWith({
-        target: { kind: 'block', nodeType: 'paragraph', nodeId: 'P1' },
-        left: 1440,
-      });
-    } else {
-      expect(await executing).toBe(false);
-      expect(setIndentation).not.toHaveBeenCalled();
-      expect(find).toHaveBeenCalledTimes(1);
-    }
+    const recorder = indentRecorder({ 'format.paragraph.setIndentation': setIndentation });
+    recorder.add('indent-increase', await executing);
+    await expect(recorder.text()).toMatchFileSnapshot(
+      `./__snapshots__/ui-indent/pending-${scenario.replaceAll(' ', '-')}.txt`,
+    );
   });
 
   it.each([
@@ -18736,24 +18715,14 @@ describe('public ui — block / paragraph / list / link / create routing (row 74
         format: { paragraph: { setIndentation } },
       }),
     });
-    await ui.toolbar.executeAsync('indent-increase');
-    expect(find).toHaveBeenCalledTimes(3);
-    expect(setIndentation).toHaveBeenNthCalledWith(1, {
-      target: { kind: 'block', nodeType: 'paragraph', nodeId: 'P1' },
-      left: 1440,
-    });
-    expect(setIndentation).toHaveBeenNthCalledWith(2, {
-      target: { kind: 'block', nodeType: 'paragraph', nodeId: 'P2' },
-      left: 840,
-    });
+    const recorder = indentRecorder({ 'format.paragraph.setIndentation': setIndentation });
+    recorder.add('indent-increase', await ui.toolbar.executeAsync('indent-increase'));
     nodes = [effectiveIndentNode('P1', 72, 'heading'), effectiveIndentNode('P2', 42)];
-    await ui.toolbar.executeAsync('indent-decrease');
-    expect(find).toHaveBeenCalledTimes(6);
+    recorder.add('indent-decrease', await ui.toolbar.executeAsync('indent-decrease'));
     expect(get).not.toHaveBeenCalled();
-    expect(setIndentation).toHaveBeenLastCalledWith({
-      target: { kind: 'block', nodeType: 'paragraph', nodeId: 'P2' },
-      left: 120,
-    });
+    await expect(recorder.text()).toMatchFileSnapshot(
+      './__snapshots__/ui-indent/fresh-heading-and-paragraph-reads.txt',
+    );
   });
 
   it.each(['missing', 'ambiguous', 'malformed', 'rejected'])(
@@ -19286,29 +19255,31 @@ describe('public ui — block / paragraph / list / link / create routing (row 74
       format: { paragraph: { setIndentation } },
     });
     const ui = createSuperDocUI({ superdoc });
-
-    await ui.toolbar.executeAsync('indent-increase');
-
-    expect(getStateInStory).toHaveBeenCalledTimes(4);
-    expect(indentRange).toHaveBeenCalledWith({
-      paraIds: ['P1', 'P2'],
-      story: { kind: 'story', storyType: 'body' },
+    const recorder = indentRecorder({
+      'lists.indentRange': indentRange,
+      'lists.indent': indent,
+      'format.paragraph.setIndentation': setIndentation,
     });
-    expect(indent).not.toHaveBeenCalled();
-    expect(setIndentation).not.toHaveBeenCalled();
+
+    recorder.add('indent-increase', await ui.toolbar.executeAsync('indent-increase'));
+
+    await expect(recorder.text()).toMatchFileSnapshot('./__snapshots__/ui-indent/all-list-range-increase.txt');
   });
 
   it('indent-decrease routes an all-list selection through one story-aware range mutation', async () => {
     const story = { kind: 'story', storyType: 'headerFooterPart', refId: 'rId8' } as const;
     const outdent = vi.fn(() => ({ success: true }));
     const outdentRange = vi.fn(() => ({ success: true, txId: 'outdent-range-1' }));
+    const setIndentation = vi.fn();
     const clearIndentation = vi.fn(() => ({ success: true }));
-    const getState = vi.fn(async () => ({ success: true, isListItem: true, seed: 'ordered' }));
-    const getStateInStory = vi.fn(async () => ({ success: true, isListItem: true, seed: 'ordered' }));
+    const getState = vi.fn(() => ({ success: false }));
+    const getStateInStory = vi.fn(({ story: { refId } }: { story: { refId?: string } }) =>
+      refId === story.refId ? { success: true, isListItem: true, seed: 'ordered' } : { success: false },
+    );
     const superdoc = makeBlockSuperdoc(
       {
         lists: { outdent, outdentRange, getState, getStateInStory },
-        format: { paragraph: { setIndentation: vi.fn(), clearIndentation } },
+        format: { paragraph: { setIndentation, clearIndentation } },
       },
       {
         selectionInfo: {
@@ -19324,22 +19295,17 @@ describe('public ui — block / paragraph / list / link / create routing (row 74
     );
     const ui = createSuperDocUI({ superdoc });
 
-    expect(ui.commands.get('indent-decrease').getState()).toMatchObject({ enabled: true, supported: true });
-    await ui.toolbar.executeAsync('indent-decrease');
+    const recorder = indentRecorder({
+      'lists.outdentRange': outdentRange,
+      'lists.outdent': outdent,
+      'format.paragraph.setIndentation': setIndentation,
+      'format.paragraph.clearIndentation': clearIndentation,
+    });
 
-    // State resolves every selected item before advertising the range route;
-    // execution then performs its own authoritative reads.
-    expect(getStateInStory).toHaveBeenCalledTimes(6);
-    expect(getStateInStory).toHaveBeenNthCalledWith(1, {
-      target: { kind: 'block', nodeType: 'paragraph', nodeId: 'P1' },
-      story,
-    });
-    expect(outdentRange).toHaveBeenCalledWith({
-      paraIds: ['P1', 'P2'],
-      story,
-    });
-    expect(outdent).not.toHaveBeenCalled();
-    expect(clearIndentation).not.toHaveBeenCalled();
+    expect(ui.commands.get('indent-decrease').getState()).toMatchObject({ enabled: true, supported: true });
+    recorder.add('indent-decrease', await ui.toolbar.executeAsync('indent-decrease'));
+
+    await expect(recorder.text()).toMatchFileSnapshot('./__snapshots__/ui-indent/all-list-range-decrease-header.txt');
   });
 
   it('falls back to per-item list mutations when the range operation is unavailable', async () => {

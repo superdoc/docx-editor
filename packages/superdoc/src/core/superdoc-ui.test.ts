@@ -245,11 +245,19 @@ describe('superdoc.ui — usable before the document is ready', () => {
 
     expect(superdoc.ui.document.getSnapshot().ready).toBe(false);
 
-    // Every slice a custom UI wires up on the first tick must answer safely.
-    const sliceStatuses = ['ready', 'pending', 'stale'];
-    expect(sliceStatuses).toContain(superdoc.ui.comments.getSnapshot().listStatus);
-    expect(sliceStatuses).toContain(superdoc.ui.selection.getSnapshot().status);
-    expect(sliceStatuses).toContain(superdoc.ui.trackChanges.getSnapshot().status);
+    const comments = superdoc.ui.comments.getSnapshot();
+    const selection = superdoc.ui.selection.getSnapshot();
+    const trackChanges = superdoc.ui.trackChanges.getSnapshot();
+    expect({
+      comments: { items: comments.items, total: comments.total },
+      selection: { empty: selection.empty, target: selection.target, activeCommentIds: selection.activeCommentIds },
+      trackChanges: { items: trackChanges.items, total: trackChanges.total },
+    }).toEqual({
+      comments: { items: [], total: 0 },
+      selection: { empty: true, target: null, activeCommentIds: [] },
+      trackChanges: { items: [], total: 0 },
+    });
+    expect([comments.listStatus, selection.status, trackChanges.status]).not.toContain('stale');
 
     // A disabled command is a truthful answer; an exception is not.
     expect(superdoc.ui.commands.get('bold').getState().enabled).toBe(false);

@@ -10831,22 +10831,19 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
   const bindGeometryObserver = (entry: GeometryObserver): void => {
     const host = getHost();
     if (typeof host?.observeGeometry !== 'function') return;
-    // Recorded only when the subscription actually took effect. Setting it
-    // unconditionally means a throwing `observeGeometry()` still looks bound, and
-    // the rebind skip below then never retries it — leaving the observer
-    // permanently without geometry updates on that host.
-    //
-    // Tracked separately from `detach` because the two differ: a host may
-    // subscribe successfully and return no unsubscribe function, and treating
-    // that as a failed bind would rebind on top of a live subscription.
-    let subscribed = false;
-    const off = safeCall<unknown>(() => {
-      const result = hostMethod(host, 'observeGeometry')?.(() => entry.schedule());
-      subscribed = true;
-      return result;
+    const ownerDocument = resolveVisibleHost()?.ownerDocument;
+    const onScroll = ({ target }: Event): void => {
+      if (target instanceof Node && target.contains(resolveVisibleHost())) entry.schedule();
+    };
+    safeCall(() => {
+      const off = hostMethod(host, 'observeGeometry')?.(entry.schedule);
+      ownerDocument?.addEventListener('scroll', onScroll, true);
+      entry.boundHost = host;
+      entry.detach = () => {
+        ownerDocument?.removeEventListener('scroll', onScroll, true);
+        if (typeof off === 'function') off();
+      };
     }, null);
-    entry.detach = typeof off === 'function' ? (off as () => void) : null;
-    entry.boundHost = subscribed ? host : null;
   };
 
   const detachGeometryObserver = (entry: GeometryObserver): void => {
@@ -10858,10 +10855,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
       }
       entry.detach = null;
     }
-    // Cleared regardless of whether there was an unsubscribe to call. A host may
-    // subscribe successfully and return nothing, so a null `detach` does not mean
-    // there is no binding state — and leaving a stale host here makes the rebind
-    // skip suppress a genuinely needed rebind later.
     entry.boundHost = null;
   };
 
@@ -10889,10 +10882,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
   const scheduleGeometryRelease = (): void => {
     if (geometryReleaseScheduled) return;
     geometryReleaseScheduled = true;
-    if (typeof queueMicrotask === 'function') {
-      queueMicrotask(releaseGeometryObserversIfStillHostless);
-      return;
-    }
     void Promise.resolve().then(releaseGeometryObserversIfStillHostless);
   };
 
@@ -10917,7 +10906,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
       // defeating the preservation this split exists to provide. The re-measure
       // below is justified by "the new host's geometry has nothing to do with the
       // old one's", which is simply untrue when the host is unchanged.
-      if (entry.boundHost && entry.boundHost === host) continue;
+      if (entry.boundHost === host) continue;
       detachGeometryObserver(entry);
       bindGeometryObserver(entry);
       entry.schedule();
@@ -11202,24 +11191,23 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
       return rectFailure('unavailable');
     },
     observe: (listener: () => void): (() => void) => {
+      if (disposed) return () => {};
       // Coalesce geometry invalidations into one callback per animation frame so
       // a burst of repaint/scroll/resize/zoom events triggers a single re-measure.
-      const unsubs: Array<() => void> = [];
       let frame = 0;
-      const hasRaf = typeof requestAnimationFrame === 'function';
       const schedule = (): void => {
-        if (!hasRaf) {
+        if (disposed || frame) return;
+        if (typeof requestAnimationFrame !== 'function') {
           listener();
           return;
         }
-        if (frame) return;
         frame = requestAnimationFrame(() => {
           frame = 0;
-          listener();
+          if (!disposed) listener();
         });
       };
       const sub = select((s) => ({ ready: s.ready, selection: s.selection, zoom: s.zoom }));
-      unsubs.push(sub.subscribe(() => schedule()));
+      const unsubscribe = sub.subscribe(schedule);
       // Registered rather than bound inline: the geometry half of this
       // subscription belongs to one host, so an active-editor swap has to move
       // it. The state half above keeps firing on its own, which is why a stale
@@ -11231,13 +11219,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
         geometryObservers.delete(entry);
         detachGeometryObserver(entry);
         if (frame && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(frame);
-        for (const unsub of unsubs.splice(0)) {
-          try {
-            unsub();
-          } catch {
-            /* ignore */
-          }
-        }
+        safeCall(unsubscribe, null);
       };
     },
     getHost: (): HTMLElement | null => resolveVisibleHost(),

@@ -35,7 +35,7 @@ import {
 import { isV2EditableTextMutationEvent } from '../../helpers/v2-typing-mutation-event.js';
 import { isSyntheticTrackedChangeCommentLaneItem } from '../../helpers/tracked-change-comment-lane.js';
 import { ALL_BUILT_IN_COMMAND_IDS, getCommandDescriptor, type CommandDescriptor, type UiDocRoute } from './commands.js';
-import type { ParagraphIndentPlan, ResolvedBlockListState } from './paragraph-command-reads.js';
+import type { ResolvedBlockListState } from './paragraph-command-reads.js';
 import { SUPERDOC_UI_REASONS, type SuperDocUIReason } from './reasons.js';
 import { remoteChangeRecordsOf, remoteDocumentChange } from './document-change-records.js';
 import type { ChangeRecord } from '@superdoc/document-api';
@@ -1427,8 +1427,8 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     return isV2EditableTextMutationEvent(event);
   };
 
-  const invalidateDocumentContentAndRecompute = (): void => {
-    invalidateDocumentContent();
+  const invalidateDocumentContentAndRecompute = (remoteTextBlockId?: string): void => {
+    invalidateDocumentContent(remoteTextBlockId);
     recompute();
   };
 
@@ -1436,6 +1436,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     editor: LooseRecord;
     whenPainted: (...args: unknown[]) => unknown;
     afterEpoch: number | null;
+    remoteTextBlockId: string | undefined;
   } | null = null;
   let pendingPostPaintSelectionRefresh: {
     editor: LooseRecord;
@@ -1459,7 +1460,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     postPaintSelectionRefreshDrainToken += 1;
   };
 
-  const schedulePostPaintContentRefresh = (): void => {
+  const schedulePostPaintContentRefresh = (remoteTextBlockId?: string): void => {
     const editor = getEditor();
     const readiness = editor?.documentMutationReadiness;
     const whenPainted = hostMethod(readiness, 'whenPainted');
@@ -1467,7 +1468,10 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     const getRenderEpoch = hostMethod(readiness, 'getRenderEpoch');
     const epoch = getRenderEpoch ? safeCall<unknown>(() => getRenderEpoch(), null) : null;
     const afterEpoch = typeof epoch === 'number' ? epoch : null;
-    pendingPostPaintContentRefresh = { editor, whenPainted, afterEpoch };
+    if (pendingPostPaintContentRefresh && pendingPostPaintContentRefresh.remoteTextBlockId !== remoteTextBlockId) {
+      remoteTextBlockId = undefined;
+    }
+    pendingPostPaintContentRefresh = { editor, whenPainted, afterEpoch, remoteTextBlockId };
     if (postPaintContentRefreshRunning) return;
     postPaintContentRefreshRunning = true;
     const drainToken = postPaintContentRefreshDrainToken;
@@ -1495,7 +1499,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
           resetPostPaintContentRefresh();
           return;
         }
-        if (paintCompleted) invalidateDocumentContentAndRecompute();
+        if (paintCompleted) invalidateDocumentContentAndRecompute(request.remoteTextBlockId);
       }
     };
 
@@ -1668,9 +1672,12 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     allTrackedChangesResolvedToken = null;
   };
 
+  const indentMutationObservers = new Set<(remoteTextBlockId?: string) => void>();
+
   /** Bump the document-mutation revision so content reads re-fetch on the next compute. */
-  const invalidateDocumentContent = (): void => {
+  const invalidateDocumentContent = (remoteTextBlockId?: string): void => {
     documentMutationRevision += 1;
+    for (const observe of indentMutationObservers) observe(remoteTextBlockId);
     heavyReadGate.invalidateSourceCoverage();
     clearPostDecisionTrackChanges();
   };
@@ -5387,6 +5394,14 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
         if (host) publishDocumentChange(host, event);
         const isStandaloneDocumentMutation = type === 'document:mutated' && event.hasCommitEvent !== true;
         if (
+          (type === 'document:mutated' && (isStandaloneDocumentMutation || event.remoteOnly !== true)) ||
+          type === 'mutation:committed' ||
+          type === 'collaboration:document-replaced'
+        ) {
+          // SD-7235: Local typing can defer the cache invalidation below.
+          for (const observe of indentMutationObservers) observe();
+        }
+        if (
           type === 'collaboration:document-replaced' ||
           isStandaloneDocumentMutation ||
           (type === 'mutation:committed' && mutationCommittedEventChangedVisibleContent(event)) ||
@@ -5511,6 +5526,10 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
             if (event.cause === 'preview') invalidateDocumentContent();
             return;
           }
+          const remoteTextBlockId =
+            type === 'collaboration:remote-changed' && typeof event.remoteTextBlockId === 'string'
+              ? event.remoteTextBlockId
+              : undefined;
           if (
             isStandaloneDocumentMutation ||
             type === 'collaboration:remote-changed' ||
@@ -5520,7 +5539,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
             // paint. Refresh immediately for direct source values, then once
             // more after mounted projection catches up so inherited paragraph
             // formatting cannot remain stale.
-            schedulePostPaintContentRefresh();
+            schedulePostPaintContentRefresh(remoteTextBlockId);
           }
           const remoteCommentsPartChanged =
             type === 'collaboration:remote-changed' &&
@@ -5539,7 +5558,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
             // the demanded comments read below refreshes immediately.
             heavyReadGate.holdHeavyReadsUntilIdle();
           }
-          invalidateDocumentContent();
+          invalidateDocumentContent(remoteTextBlockId);
           if (remoteCommentsPartChanged && !isTypingBurst) {
             // Comments-part changes are authoritative for the catalog. Story
             // edits also require a refresh when loaded rows may carry shifted
@@ -6929,6 +6948,8 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
       readRecordList,
       paragraphTarget,
       resolveListStateForBlock,
+      combineCommandResults,
+      listItemTarget,
     });
   };
 
@@ -7048,28 +7069,13 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     const story = readRecord(targetStory) ?? selectionStory(selection);
 
     const ownerIsCurrent = captureCommandOwnerIsCurrent();
-    const selectionAddressKey = (ignoreOffsets = false) => {
+    const selectionAddressKey = () => {
       const target: unknown = state.selection?.selectionTarget ?? state.selection?.target;
       if (!isPlainObject(target)) return selectionKey(state.selection);
       const { captureState: _captureState, ...address } = target;
-      if (ignoreOffsets && address.kind === 'selection') {
-        const withoutOffset = (point: unknown) =>
-          isPlainObject(point) && typeof point.offset === 'number' ? { ...point, offset: 0 } : point;
-        address.start = withoutOffset(address.start);
-        address.end = withoutOffset(address.end);
-      } else if (ignoreOffsets && address.kind === 'text' && Array.isArray(address.segments)) {
-        address.segments = address.segments.map((segment: unknown) => {
-          if (!isPlainObject(segment) || !isPlainObject(segment.range)) return segment;
-          const range = { ...segment.range };
-          if (typeof range.start === 'number') range.start = 0;
-          if (typeof range.end === 'number') range.end = 0;
-          return { ...segment, range };
-        });
-      }
       return selectionKey({ selectionTarget: address });
     };
-    let selectionAddress = selectionAddressKey();
-    const selectionAddressShape = selectionAddressKey(true);
+    const selectionAddress = selectionAddressKey();
     const selectionGeneration = selectionRequestGeneration();
     const ownerAndSelectionAreCurrent = () =>
       ownerIsCurrent() &&
@@ -7079,92 +7085,87 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
         : shallowEqual(selectionBlockIds(state.selection), blockIds) &&
           storyLocatorSignature(selectionStory(state.selection)) === storyLocatorSignature(story));
     pendingCommandSettlement = (async (): Promise<CommandExecutionResult> => {
-      type IndentPlan = ParagraphIndentPlan | { kind: 'list'; blockId: string };
-      let plans: (IndentPlan | null)[];
-      for (let attempt = 0; ; attempt++) {
+      const scopedTarget =
+        !context && selectionGeneration !== undefined && blockIds.length === 1 && story.storyType === 'body'
+          ? blockIds[0]
+          : undefined;
+      let sawScopedMutation = false;
+      let relevantMutation = false;
+      const observeMutation = (remoteTextBlockId?: string) => {
+        if (remoteTextBlockId && remoteTextBlockId !== scopedTarget) sawScopedMutation = true;
+        else relevantMutation = true;
+      };
+      if (scopedTarget) indentMutationObservers.add(observeMutation);
+      const readAttempt = () => {
+        sawScopedMutation = false;
+        relevantMutation = false;
         const sourceToken = contentToken();
         const selectionToken = selectionKey(state.selection);
-        const listStates = await Promise.all(blockIds.map((blockId) => resolveListStateForBlock(doc, blockId, story)));
-        const paragraphReads = listStates.some(({ isListItem }) => isListItem === false)
-          ? await loadParagraphCommandReads()
-          : null;
-        plans = await Promise.all(
-          blockIds.map((blockId, index): IndentPlan | null | Promise<ParagraphIndentPlan | null> => {
-            const isListItem = listStates[index]?.isListItem;
-            if (isListItem === true && listRoute) return { kind: 'list', blockId };
-            if (isListItem !== false || !paragraphReads) return null;
-            return paragraphReads
-              .planParagraphIndentation(increasing, blockId, {
-                doc,
-                story,
-                targetStory,
-                requireResolved: context != null,
-              })
-              .catch(() => null);
-          }),
-        );
-        if (!ownerAndSelectionAreCurrent()) return false;
-        const contentChanged = contentToken() !== sourceToken;
-        const currentAddress = selectionAddressKey();
-        if (!contentChanged) {
-          if (currentAddress !== selectionAddress || selectionKey(state.selection) !== selectionToken) return false;
-          break;
-        }
-        if (selectionGeneration === undefined || attempt >= 2) return false;
-        if (currentAddress !== selectionAddress) {
-          if (selectionAddressKey(true) !== selectionAddressShape) return false;
-          selectionAddress = currentAddress;
-        }
-      }
-      if (context && (plans.some((plan) => !plan) || hasInactiveTextSelection())) return false;
+        const listStates = Promise.all(blockIds.map((blockId) => resolveListStateForBlock(doc, blockId, story)));
+        return { sourceToken, selectionToken, listStates };
+      };
+      const stopObserving = () => {
+        indentMutationObservers.delete(observeMutation);
+      };
       const settleMutation = (route: string, operation: AnyFn, input: LooseRecord) =>
         settleOperationResult(mutate(route, operation, input)).settled;
-      const allListItems = plans.every((plan) => plan?.kind === 'list');
-      const preserveFirstItemLevel = blockIds.length === 1 && story.storyType === 'body';
-      const rangeRoute = increasing ? 'lists.indentRange' : 'lists.outdentRange';
-      if (allListItems && (readDocumentMode() !== 'suggesting' || preserveFirstItemLevel)) {
-        const rangeOp = resolveDocOperation(doc, rangeRoute);
-        if (rangeOp) {
-          try {
-            const ranges = context ? blockIds.map((blockId) => [blockId]) : [blockIds];
-            return combineCommandResults(
-              await Promise.all(
-                ranges.map((paraIds) =>
-                  settleMutation(rangeRoute, rangeOp, {
-                    paraIds,
-                    story,
-                    ...(preserveFirstItemLevel ? { preserveFirstItemLevel: true } : {}),
-                  }),
-                ),
-              ),
-            );
-          } catch {
-            return false;
+      try {
+        const firstAttempt = readAttempt();
+        const states = await firstAttempt.listStates;
+        if (
+          !context &&
+          listRoute &&
+          story.storyType === 'body' &&
+          states.every(({ isListItem }) => isListItem === true) &&
+          ownerAndSelectionAreCurrent() &&
+          contentToken() === firstAttempt.sourceToken &&
+          selectionAddressKey() === selectionAddress &&
+          selectionKey(state.selection) === firstAttempt.selectionToken
+        ) {
+          const preserveFirstItemLevel = blockIds.length === 1;
+          const rangeRoute = increasing ? 'lists.indentRange' : 'lists.outdentRange';
+          const rangeOp = resolveDocOperation(doc, rangeRoute);
+          if (rangeOp && (preserveFirstItemLevel || readDocumentMode() !== 'suggesting')) {
+            stopObserving();
+            try {
+              return await settleMutation(rangeRoute, rangeOp, {
+                paraIds: blockIds,
+                story,
+                ...(preserveFirstItemLevel ? { preserveFirstItemLevel: true } : {}),
+              });
+            } catch {
+              return false;
+            }
           }
         }
+        const reader = await loadParagraphCommandReads();
+        return await reader.executeHybridIndent({
+          doc,
+          mode,
+          increasing,
+          listRoute,
+          listOp,
+          targetStory,
+          story,
+          blockIds,
+          cell: context != null,
+          settleMutation,
+          firstAttempt,
+          readAttempt,
+          contentToken,
+          currentSelectionToken: () => selectionKey(state.selection),
+          selectionAddress,
+          selectionAddressKey,
+          selectionGeneration,
+          ownerAndSelectionAreCurrent,
+          onlyUnrelatedTextChanged: () => sawScopedMutation && !relevantMutation,
+          stopObserving,
+          hasInactiveTextSelection,
+          readDocumentMode,
+        });
+      } finally {
+        stopObserving();
       }
-      const nonBodyListPlans = story.storyType !== 'body' && plans.some((plan) => plan?.kind === 'list');
-      const outdentInStory =
-        nonBodyListPlans && mode === 'outdent' ? resolveDocOperation(doc, 'lists.outdentInStory') : null;
-      const cellListRange =
-        context && nonBodyListPlans && readDocumentMode() !== 'suggesting'
-          ? resolveDocOperation(doc, rangeRoute)
-          : null;
-      if (nonBodyListPlans && !outdentInStory && !cellListRange) return false;
-      const settledResults = plans.map((plan) => {
-        if (!plan) return false;
-        try {
-          if (plan.kind === 'paragraph') return settleMutation(plan.routeToCall, plan.opToCall, plan.input);
-          if (cellListRange) return settleMutation(rangeRoute, cellListRange, { paraIds: [plan.blockId], story });
-          const target = listItemTarget(plan.blockId);
-          return outdentInStory
-            ? settleMutation('lists.outdentInStory', outdentInStory, { target, story })
-            : settleMutation(listRoute, listOp, { target });
-        } catch {
-          return false;
-        }
-      });
-      return combineCommandResults(await Promise.all(settledResults));
     })();
 
     return true;

@@ -18428,6 +18428,78 @@ describe('public ui — block / paragraph / list / link / create routing (row 74
     },
   );
 
+  it.each(['unrelated text', 'target text', 'unknown change', 'local edit', 'selection replaced'] as const)(
+    'SD-7235 handles %s while the toolbar is reading indentation',
+    async (scenario) => {
+      let generation = 0;
+      let notifyHost = (_event: unknown) => {};
+      let notifySelection = () => {};
+      let currentSelection: unknown = SINGLE_BLOCK_SELECTION_INFO;
+      const host = {
+        events: {
+          subscribe: (listener: (event: unknown) => void) => {
+            notifyHost = listener;
+            return () => {};
+          },
+        },
+        getHandles: () => ({
+          editing: {
+            selection: {
+              subscribe: (listener: () => void) => {
+                notifySelection = listener;
+                return () => {};
+              },
+            },
+            selectionTargets: { apply: vi.fn(), selectionRequestGeneration: () => generation },
+          },
+        }),
+      };
+      const find = vi.fn(async () => {
+        notifyHost({
+          type: 'collaboration:remote-changed',
+          changedStoryIds: ['body'],
+          remoteTextBlockId: scenario === 'target text' ? 'P1' : 'P2',
+        });
+        notifyHost({ type: 'document:mutated', hasCommitEvent: true, remoteOnly: true });
+        if (scenario === 'unknown change') {
+          notifyHost({ type: 'collaboration:remote-changed', changedStoryIds: ['body'] });
+        } else if (scenario === 'local edit') {
+          notifyHost({ type: 'document:mutated', hasCommitEvent: true });
+        } else if (scenario === 'selection replaced') {
+          generation++;
+          currentSelection = {
+            ...SINGLE_BLOCK_SELECTION_INFO,
+            target: { kind: 'text', segments: [{ blockId: 'P2', range: { start: 0, end: 0 } }] },
+            selectionTarget: {
+              kind: 'selection',
+              start: { kind: 'text', blockId: 'P2', offset: 0 },
+              end: { kind: 'text', blockId: 'P2', offset: 0 },
+            },
+          };
+          notifySelection();
+        }
+        return ruleFindResult(0);
+      });
+      const { ui, setIndentation } = ruleIndentUi(
+        { find, selection: { current: () => currentSelection } },
+        { editorExtra: { host, documentMutationReadiness: { whenPainted: async () => {} } } },
+      );
+      const result = await ui.toolbar.executeAsync('indent-increase');
+      if (scenario === 'unrelated text') {
+        expect(result).toMatchObject({ success: true });
+        expect(find).toHaveBeenCalledTimes(1);
+        expect(setIndentation).toHaveBeenCalledExactlyOnceWith({
+          target: { kind: 'block', nodeType: 'paragraph', nodeId: 'P1' },
+          left: 720,
+        });
+      } else {
+        expect(result).toBe(false);
+        expect(find).toHaveBeenCalledTimes(scenario === 'selection replaced' ? 1 : 3);
+        expect(setIndentation).not.toHaveBeenCalled();
+      }
+    },
+  );
+
   it.each(['unchanged selection', 'selection changed', 'owner changed', 'repeated edits', 'no generation'])(
     'SD-7235 replans a concurrent edit with %s',
     async (scenario) => {

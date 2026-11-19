@@ -1,20 +1,52 @@
 import type { ListCommandSpec } from './commands.js';
-import type { hostMethod, resolveDocOperation } from './command-results.js';
+import type { combineCommandResults, hostMethod, resolveDocOperation } from './command-results.js';
 import type { storyLocatorSignature } from './entity-rows.js';
 import type { readRecord, readRecordList, LooseRecord, AnyFn } from './loose-record.js';
 import { readParagraphLeftIndent, readResolvedParagraphFind } from './paragraph-indentation.js';
-import type { paragraphTarget, selectionCellParagraphScope } from './selection-targets.js';
+import type { listItemTarget, paragraphTarget, selectionCellParagraphScope } from './selection-targets.js';
+import type { CommandExecutionResult } from './types.js';
 
 export type ResolvedBlockListState = {
   isListItem: boolean | null;
   seed: 'bullet' | 'ordered' | null;
 };
 
-export type ParagraphIndentPlan = {
+type ParagraphIndentPlan = {
   kind: 'paragraph';
   routeToCall: string;
   opToCall: AnyFn;
   input: LooseRecord;
+};
+
+type IndentReadAttempt = {
+  sourceToken: string;
+  selectionToken: string;
+  listStates: Promise<ResolvedBlockListState[]>;
+};
+
+type HybridIndentContext = {
+  doc: LooseRecord | null;
+  mode: ListCommandSpec['mode'] | undefined;
+  increasing: boolean;
+  listRoute: string;
+  listOp: AnyFn;
+  targetStory: unknown;
+  story: LooseRecord;
+  blockIds: readonly string[];
+  cell: boolean;
+  settleMutation: (route: string, operation: AnyFn, input: LooseRecord) => Promise<CommandExecutionResult>;
+  firstAttempt: IndentReadAttempt;
+  readAttempt: () => IndentReadAttempt;
+  contentToken: () => string;
+  currentSelectionToken: () => string;
+  selectionAddress: string;
+  selectionAddressKey: () => string;
+  selectionGeneration: unknown;
+  ownerAndSelectionAreCurrent: () => boolean;
+  onlyUnrelatedTextChanged: () => boolean;
+  stopObserving: () => void;
+  hasInactiveTextSelection: () => boolean;
+  readDocumentMode: () => 'editing' | 'viewing' | 'suggesting' | null;
 };
 
 type ParagraphCommandReadHelpers = {
@@ -24,6 +56,8 @@ type ParagraphCommandReadHelpers = {
   readRecord: typeof readRecord;
   readRecordList: typeof readRecordList;
   paragraphTarget: typeof paragraphTarget;
+  combineCommandResults: typeof combineCommandResults;
+  listItemTarget: typeof listItemTarget;
   resolveListStateForBlock: (
     doc: LooseRecord | null,
     blockId: string,
@@ -39,6 +73,8 @@ export function createParagraphCommandReads({
   readRecordList,
   paragraphTarget,
   resolveListStateForBlock,
+  combineCommandResults,
+  listItemTarget,
 }: ParagraphCommandReadHelpers) {
   const PARAGRAPH_INDENT_STEP_TWIPS = 720;
 
@@ -254,9 +290,139 @@ export function createParagraphCommandReads({
     );
   };
 
+  const selectionAddressShape = (key: string): string => {
+    let value: unknown;
+    try {
+      value = JSON.parse(key);
+    } catch {
+      return key;
+    }
+    const address = readRecord(value);
+    if (!address) return key;
+    if (address.kind === 'selection') {
+      for (const point of [readRecord(address.start), readRecord(address.end)]) {
+        if (point && typeof point.offset === 'number') point.offset = 0;
+      }
+    } else if (address.kind === 'text' && Array.isArray(address.segments)) {
+      for (const segment of address.segments) {
+        const range = readRecord(readRecord(segment)?.range);
+        if (!range) continue;
+        if (typeof range.start === 'number') range.start = 0;
+        if (typeof range.end === 'number') range.end = 0;
+      }
+    }
+    return JSON.stringify(address);
+  };
+
+  const executeHybridIndent = async ({
+    doc,
+    mode,
+    increasing,
+    listRoute,
+    listOp,
+    targetStory,
+    story,
+    blockIds,
+    cell,
+    settleMutation,
+    firstAttempt,
+    readAttempt,
+    contentToken,
+    currentSelectionToken,
+    selectionAddress,
+    selectionAddressKey,
+    selectionGeneration,
+    ownerAndSelectionAreCurrent,
+    onlyUnrelatedTextChanged,
+    stopObserving,
+    hasInactiveTextSelection,
+    readDocumentMode,
+  }: HybridIndentContext): Promise<CommandExecutionResult> => {
+    type IndentPlan = ParagraphIndentPlan | { kind: 'list'; blockId: string };
+    let plans: (IndentPlan | null)[];
+    const originalAddressShape = selectionAddressShape(selectionAddress);
+    for (let attempt = 0; ; attempt++) {
+      const { sourceToken, selectionToken, listStates } = attempt === 0 ? firstAttempt : readAttempt();
+      const states = await listStates;
+      plans = await Promise.all(
+        blockIds.map((blockId, index): IndentPlan | null | Promise<ParagraphIndentPlan | null> => {
+          const isListItem = states[index]?.isListItem;
+          if (isListItem === true && listRoute) return { kind: 'list', blockId };
+          if (isListItem !== false) return null;
+          return planParagraphIndentation(increasing, blockId, {
+            doc,
+            story,
+            targetStory,
+            requireResolved: cell,
+          }).catch(() => null);
+        }),
+      );
+      if (!ownerAndSelectionAreCurrent()) return false;
+      const contentChanged = contentToken() !== sourceToken;
+      const currentAddress = selectionAddressKey();
+      if (!contentChanged) {
+        if (currentAddress !== selectionAddress || currentSelectionToken() !== selectionToken) return false;
+        break;
+      }
+      // SD-7235: Scope this exception to proved unrelated body paragraph text.
+      if (plans[0]?.kind === 'paragraph' && onlyUnrelatedTextChanged() && currentAddress === selectionAddress) break;
+      if (selectionGeneration === undefined || attempt >= 2) return false;
+      if (currentAddress !== selectionAddress) {
+        if (selectionAddressShape(currentAddress) !== originalAddressShape) return false;
+        selectionAddress = currentAddress;
+      }
+    }
+    stopObserving();
+    if (cell && (plans.some((plan) => !plan) || hasInactiveTextSelection())) return false;
+    const allListItems = plans.every((plan) => plan?.kind === 'list');
+    const preserveFirstItemLevel = blockIds.length === 1 && story.storyType === 'body';
+    const rangeRoute = increasing ? 'lists.indentRange' : 'lists.outdentRange';
+    if (allListItems && (readDocumentMode() !== 'suggesting' || preserveFirstItemLevel)) {
+      const rangeOp = resolveDocOperation(doc, rangeRoute);
+      if (rangeOp) {
+        try {
+          const ranges = cell ? blockIds.map((blockId) => [blockId]) : [blockIds];
+          return combineCommandResults(
+            await Promise.all(
+              ranges.map((paraIds) =>
+                settleMutation(rangeRoute, rangeOp, {
+                  paraIds,
+                  story,
+                  ...(preserveFirstItemLevel ? { preserveFirstItemLevel: true } : {}),
+                }),
+              ),
+            ),
+          );
+        } catch {
+          return false;
+        }
+      }
+    }
+    const nonBodyListPlans = story.storyType !== 'body' && plans.some((plan) => plan?.kind === 'list');
+    const outdentInStory =
+      nonBodyListPlans && mode === 'outdent' ? resolveDocOperation(doc, 'lists.outdentInStory') : null;
+    const cellListRange =
+      cell && nonBodyListPlans && readDocumentMode() !== 'suggesting' ? resolveDocOperation(doc, rangeRoute) : null;
+    if (nonBodyListPlans && !outdentInStory && !cellListRange) return false;
+    const settledResults = plans.map((plan) => {
+      if (!plan) return false;
+      try {
+        if (plan.kind === 'paragraph') return settleMutation(plan.routeToCall, plan.opToCall, plan.input);
+        if (cellListRange) return settleMutation(rangeRoute, cellListRange, { paraIds: [plan.blockId], story });
+        const target = listItemTarget(plan.blockId);
+        return outdentInStory
+          ? settleMutation('lists.outdentInStory', outdentInStory, { target, story })
+          : settleMutation(listRoute, listOp, { target });
+      } catch {
+        return false;
+      }
+    });
+    return combineCommandResults(await Promise.all(settledResults));
+  };
+
   return {
     resolveCellParagraphIds,
     canIndentCellParagraphs,
-    planParagraphIndentation,
+    executeHybridIndent,
   };
 }

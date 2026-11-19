@@ -3506,7 +3506,8 @@ export const OPERATION_DEFINITIONS = {
   // -------------------------------------------------------------------------
   'tables.setLayout': {
     memberPath: 'tables.setLayout',
-    description: 'Set the layout mode of the target table.',
+    description:
+      'Set the layout mode, preferred width, alignment and direction of the target table. Use autoFitMode "fitWindow" to make the table fill the page width.',
     expectedResult:
       'Returns a TableMutationResult receipt; reports NO_OP if the table already uses the requested layout mode.',
     requiresDocumentContext: true,
@@ -3757,7 +3758,8 @@ export const OPERATION_DEFINITIONS = {
   },
   'tables.mergeCells': {
     memberPath: 'tables.mergeCells',
-    description: 'Merge a range of table cells into one.',
+    description:
+      'Merge a range of table cells into one. The merged cell keeps the content of every cell in the range, one paragraph after another, as Word does. To end up with a single value, empty the other cells first with tables.setCellText and text "".',
     expectedResult: 'Returns a TableMutationResult receipt; reports NO_OP if the cells are already merged.',
     requiresDocumentContext: true,
     metadata: mutationOperation({

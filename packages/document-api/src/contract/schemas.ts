@@ -9289,11 +9289,22 @@ const operationSchemas: Record<OperationId, OperationSchemaSet> = {
       ...objectSchema({
         target: tableAddressSchema,
         nodeId: { type: 'string' },
-        preferredWidth: { type: 'number' },
-        preferredWidthType: { enum: ['dxa', 'auto', 'pct'] },
+        preferredWidth: {
+          type: 'number',
+          description:
+            'Preferred table width, in the unit set by preferredWidthType: "dxa" counts twentieths of a point (1440 is 1 inch), "pct" counts fiftieths of 1% (5000 is 100%). Ignored when autoFitMode is "fitWindow".',
+        },
+        preferredWidthType: {
+          enum: ['dxa', 'auto', 'pct'],
+          description: 'Unit of preferredWidth. Defaults to "dxa". "auto" takes no preferredWidth.',
+        },
         alignment: { enum: ['left', 'center', 'right'] },
         leftIndentPt: { type: 'number' },
-        autoFitMode: { enum: ['fixedWidth', 'fitContents', 'fitWindow'] },
+        autoFitMode: {
+          enum: ['fixedWidth', 'fitContents', 'fitWindow'],
+          description:
+            '"fitWindow" makes the table fill the available page width and needs no preferredWidth. "fixedWidth" keeps the authored column widths. "fitContents" sizes columns to their content.',
+        },
         tableDirection: { enum: ['ltr', 'rtl'] },
       }),
       oneOf: [{ required: ['target'] }, { required: ['nodeId'] }],

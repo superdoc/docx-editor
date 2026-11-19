@@ -26,10 +26,45 @@
   "schemas": {
     "input": {
       "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "contentControlId"
+            ]
+          },
+          "then": {
+            "required": [
+              "story"
+            ]
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "story"
+            ]
+          },
+          "then": {
+            "required": [
+              "contentControlId"
+            ]
+          }
+        }
+      ],
       "properties": {
+        "contentControlId": {
+          "description": "Physical content control ID the record must be anchored to. Pass together with story.",
+          "minLength": 1,
+          "type": "string"
+        },
         "id": {
           "minLength": 1,
           "type": "string"
+        },
+        "story": {
+          "$ref": "#/$defs/StoryLocator",
+          "description": "Story holding that content control. Pass together with contentControlId."
         }
       },
       "required": [

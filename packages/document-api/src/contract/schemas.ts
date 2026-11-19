@@ -4688,6 +4688,27 @@ const anchoredMetadataAttachMutation = refMutationSchemas(
   ['id', 'namespace', 'partName'],
 );
 const anchoredMetadataMutation = refMutationSchemas({ id: { type: 'string', minLength: 1 } }, ['id']);
+const anchoredMetadataLookupInputSchema: JsonSchema = {
+  ...objectSchema(
+    {
+      id: { type: 'string', minLength: 1 },
+      contentControlId: {
+        type: 'string',
+        minLength: 1,
+        description: 'Physical content control ID the record must be anchored to. Pass together with story.',
+      },
+      story: {
+        ...ref('StoryLocator'),
+        description: 'Story holding that content control. Pass together with contentControlId.',
+      },
+    },
+    ['id'],
+  ),
+  allOf: [
+    { if: { required: ['contentControlId'] }, then: { required: ['story'] } },
+    { if: { required: ['story'] }, then: { required: ['contentControlId'] } },
+  ],
+};
 // --- Footnote schemas ---
 const footnoteAddressSchema: JsonSchema = objectSchema(
   {
@@ -12062,7 +12083,7 @@ const operationSchemas: Record<OperationId, OperationSchemaSet> = {
     output: discoveryOutputSchema,
   },
   'metadata.get': {
-    input: objectSchema({ id: { type: 'string', minLength: 1 } }, ['id']),
+    input: anchoredMetadataLookupInputSchema,
     output: { oneOf: [{ type: 'object' }, { type: 'null' }] },
   },
   'metadata.update': {
@@ -12074,7 +12095,7 @@ const operationSchemas: Record<OperationId, OperationSchemaSet> = {
     ...anchoredMetadataMutation,
   },
   'metadata.resolve': {
-    input: objectSchema({ id: { type: 'string', minLength: 1 } }, ['id']),
+    input: anchoredMetadataLookupInputSchema,
     output: { oneOf: [{ type: 'object' }, { type: 'null' }] },
   },
   'clipboard.parse': {

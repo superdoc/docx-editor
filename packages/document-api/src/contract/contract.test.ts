@@ -902,3 +902,19 @@ describe('public mutation result vocabulary', () => {
     }
   });
 });
+
+describe('metadata.get and metadata.resolve with the physical control', () => {
+  const physicalControlInput = {
+    id: 'customer-entry',
+    contentControlId: '4001',
+    story: { kind: 'story', storyType: 'body' },
+  };
+
+  it.each(['metadata.resolve', 'metadata.get'] as const)(
+    'the published %s input schema accepts id, contentControlId and story',
+    (operationId) => {
+      const input = buildInternalContractSchemas().operations[operationId].input as ContractTestSchemaShape;
+      expect(collectUnknownPropertySchemaErrors(input, physicalControlInput)).toEqual([]);
+    },
+  );
+});

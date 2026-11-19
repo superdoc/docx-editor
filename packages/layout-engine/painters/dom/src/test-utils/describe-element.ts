@@ -14,6 +14,15 @@ const styleDeclarations = (element: Element, keepStyle: (property: string, eleme
   return declarations.sort();
 };
 
+const SVG_TEXT_CONTENT_TAGS = new Set(['text', 'tspan', 'textPath']);
+
+const recordedText = (parent: Element, node: ChildNode): string | null => {
+  const text = node.nodeType === node.TEXT_NODE ? node.textContent : null;
+  if (!text) return null;
+  const svgIgnoresWhitespace = parent instanceof SVGElement && !SVG_TEXT_CONTENT_TAGS.has(parent.tagName);
+  return svgIgnoresWhitespace && text.trim() === '' ? null : text;
+};
+
 const describeInto = (element: Element, indent: string, options: DescribeElementOptions, lines: string[]): void => {
   const classes = Array.from(element.classList).sort();
   lines.push(`${indent}<${element.tagName.toLowerCase()}${classes.length ? ` class="${classes.join(' ')}"` : ''}>`);
@@ -28,7 +37,10 @@ const describeInto = (element: Element, indent: string, options: DescribeElement
   if (options.skipChildren?.(element)) return;
   for (const child of Array.from(element.childNodes)) {
     if (child instanceof Element) describeInto(child, inner, options, lines);
-    else if (child.nodeType === child.TEXT_NODE && child.textContent) lines.push(`${inner}"${child.textContent}"`);
+    else {
+      const text = recordedText(element, child);
+      if (text) lines.push(`${inner}"${text}"`);
+    }
   }
 };
 

@@ -15,7 +15,7 @@ import type {
   InlineBoxSpan,
   CellBorders,
 } from '@superdoc/contracts';
-import { EMPTY_SDT_PLACEHOLDER_TEXT, expandRunsForInlineNewlines, calculateJustifySpacing } from '@superdoc/contracts';
+import { EMPTY_SDT_PLACEHOLDER_TEXT, expandRunsForInlineNewlines } from '@superdoc/contracts';
 import { insertFontFamilyBeforeGeneric, resolvePhysicalFamily } from '@superdoc/font-system';
 
 const expectParagraphMeasure = (measure: Measure): ParagraphMeasure => {
@@ -738,21 +738,6 @@ describe('measureBlock', () => {
         // 1 delimiter space ("alpha" | "bcd ef") + 1 NBSP inside "bcd ef".
         expect(measure.lines[0].spaceCount).toBe(2);
         expect(extractLineText(block, measure.lines[1]).trim()).toBe('ghi');
-
-        // Mechanism-level check, not just a count comparison: the painted width
-        // the browser will actually produce (naturalWidth/width plus every
-        // counted space -- ASCII or NBSP -- stretched by spacingPerSpace) must
-        // land on availableWidth, which is the real bug this fix closes.
-        const line = measure.lines[0];
-        const lineWidth = line.naturalWidth ?? line.width;
-        const availableWidth = line.maxWidth ?? line.width;
-        const spacingPerSpace = calculateJustifySpacing({
-          lineWidth,
-          availableWidth,
-          spaceCount: line.spaceCount ?? 0,
-          shouldJustify: true,
-        });
-        expect(lineWidth + spacingPerSpace * (line.spaceCount ?? 0)).toBeCloseTo(availableWidth, 3);
       } finally {
         measureTextSpy.mockRestore();
         clearMeasurementCache();

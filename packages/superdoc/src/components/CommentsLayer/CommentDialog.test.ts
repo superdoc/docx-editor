@@ -217,6 +217,95 @@ describe('CommentDialog', () => {
   const expectRecording = (recording: string, name: string) =>
     expect(recording).toMatchFileSnapshot(`./__snapshots__/CommentDialog/${name}.txt`);
 
+  type DocumentComment = { commentId: string; fileId: string; commentText: string; parentCommentId?: string };
+  type HeldWrite = {
+    method: 'reply' | 'edit' | 'commitPendingComment';
+    input: { commentId?: string; parentCommentId?: string; text: string };
+    settle: (outcome: unknown) => void;
+  };
+
+  const makeHeldCommentDocument = (initial: DocumentComment[]) => {
+    let items = initial.map((item) => ({ ...item }));
+    let created = 0;
+    const held: HeldWrite[] = [];
+    const rootOf = (commentId?: string) =>
+      items.find((item) => item.commentId === commentId)?.parentCommentId ?? commentId;
+    const targetedThread = (commentId?: string) => {
+      const root = rootOf(commentId);
+      return {
+        items: items.filter((item) => item.commentId === root || item.parentCommentId === root),
+        complete: false,
+      };
+    };
+    const apply = {
+      reply: ({ parentCommentId, text }: HeldWrite['input']) => {
+        const commentId = `reply-${++created}`;
+        items = [...items, { commentId, parentCommentId, fileId: 'doc-1', commentText: text }];
+        return { ok: true, createdCommentId: commentId, ...targetedThread(commentId) };
+      },
+      edit: ({ commentId, text }: HeldWrite['input']) => {
+        items = items.map((item) => (item.commentId === commentId ? { ...item, commentText: text } : item));
+        return { ok: true, ...targetedThread(commentId) };
+      },
+      commitPendingComment: ({ text }: HeldWrite['input']) => {
+        const commentId = `comment-${++created}`;
+        items = [...items, { commentId, fileId: 'doc-1', commentText: text }];
+        return { ok: true, createdCommentId: commentId, ...targetedThread(commentId) };
+      },
+    };
+    const hold = (method: HeldWrite['method']) => (input: HeldWrite['input']) =>
+      new Promise((settle) => {
+        held.push({ method, input, settle });
+      });
+    const take = (index: number) => {
+      const write = held[index];
+      if (!write) throw new Error(`No document write #${index} is waiting`);
+      return write;
+    };
+    return {
+      comments: { reply: hold('reply'), edit: hold('edit'), commitPendingComment: hold('commitPendingComment') },
+      commit: (index = 0) => {
+        const write = take(index);
+        write.settle(apply[write.method](write.input));
+      },
+      refuse: (index: number, refusal: { code: string; detail?: string }) =>
+        take(index).settle({ ok: false, ...refusal }),
+      settleAll: () => held.forEach((write) => write.settle({ ok: true })),
+    };
+  };
+
+  const timelineState = () => {
+    const { rows, ...state } = storeState();
+    return { ...state, draftMentions: commentsStore.currentCommentMentions, rows };
+  };
+
+  const renderComposerDialog = (wrapper) => {
+    const buttons = wrapper
+      .findAll('button.reply-btn-primary')
+      .map((button) => `${button.text()} ${button.attributes('disabled') === undefined ? 'enabled' : 'disabled'}`);
+    return [renderDialog(wrapper), `buttons: ${buttons.join(', ') || '(none)'}`].join('\n');
+  };
+
+  const startTimeline = ({ calls, dialogs }: { calls: string[]; dialogs: () => Record<string, unknown> }) => {
+    const lines: string[] = [];
+    let seenCalls = calls.length;
+    let seenEvents = commentsUpdateEvents().length;
+    const step = (label: string) => {
+      const stepCalls = calls.slice(seenCalls);
+      const events = commentsUpdateEvents().slice(seenEvents);
+      seenCalls = calls.length;
+      seenEvents += events.length;
+      lines.push(`step: ${label}`, '', 'document calls:', ...(stepCalls.length ? stepCalls : ['(none)']), '');
+      if (events.length) lines.push('comments-update events:', record(events), '');
+      lines.push('store:', record(timelineState()), '');
+      for (const [name, wrapper] of Object.entries(dialogs())) {
+        lines.push(`${name} dialog:`, renderComposerDialog(wrapper), '');
+      }
+      lines.push('---', '');
+    };
+    return { step, recording: () => lines.join('\n') };
+  };
+
   beforeEach(() => {
     setActivePinia(createPinia());
     commentsStore = useCommentsStore();
@@ -246,63 +335,50 @@ describe('CommentDialog', () => {
 
   it.each(
     ['edit', 'reply'].flatMap((kind) => ['success', 'rejection', 'new draft'].map((result) => ({ kind, result }))),
-  )('preserves $kind ownership after layout relocates its dialog ($result)', async ({ kind, result }) => {
-    superdocStub.activeEditor.editorVersion = 2;
-    superdocStub.activeEditor.v2Comments = {
-      documentId: 'doc-1',
-      getCapabilityState: () => ({ canWrite: true }),
-      setActiveComment: vi.fn(),
-    };
-    const root = useComment({ commentId: 'layout-root', fileId: 'doc-1', commentText: 'Original' });
+  )('records $kind ownership after layout relocates its dialog ($result)', async ({ kind, result }) => {
+    pinClock();
+    const rootInput = { commentId: 'layout-root', fileId: 'doc-1', commentText: 'Original' };
+    const document = makeHeldCommentDocument([rootInput]);
+    const { calls } = installReviewAdapters({ comments: document.comments });
+    const root = useComment(rootInput);
     commentsStore.commentsList = [root];
     commentsStore.activeComment = root.commentId;
-    let settle: ((outcome: { ok: boolean }) => void) | undefined;
-    const completion = new Promise<{ ok: boolean }>((resolve) => {
-      settle = resolve;
-    });
-    const submit = vi
-      .spyOn(commentsStore, kind === 'edit' ? 'editCommentV2' : 'replyCommentV2')
-      .mockReturnValue(completion);
-    const first = mountDialog(root);
-    let relocated;
+    const dialogs: Record<string, ReturnType<typeof mountDialog>> = { original: mountDialog(root) };
+    const timeline = startTimeline({ calls, dialogs: () => dialogs });
+    const submitLabel = kind === 'edit' ? 'Update' : 'Reply';
     try {
       if (kind === 'edit') {
-        first.findComponent({ name: 'CommentHeader' }).vm.$emit('overflow-select', 'edit');
+        dialogs.original.findComponent({ name: 'CommentHeader' }).vm.$emit('overflow-select', 'edit');
         await flushPromises();
-      } else await first.find('.reply-pill').trigger('click');
+      } else await dialogs.original.find('.reply-pill').trigger('click');
       commentsStore.currentCommentText = 'Submitted during layout switch';
       await flushPromises();
-      await first.find('button.reply-btn-primary').trigger('click');
-      expect(submit).toHaveBeenCalledTimes(1);
-      first.unmount();
-      relocated = mountDialog(root);
+      await dialogs.original.find('button.reply-btn-primary').trigger('click');
+      timeline.step(`open the ${kind} composer, type "Submitted during layout switch", click ${submitLabel}`);
+      dialogs.original.unmount();
+      delete dialogs.original;
+      dialogs.relocated = mountDialog(root);
       await flushPromises();
-      expect(relocated.find('.reply-expanded').exists()).toBe(true);
-      if (kind === 'reply') {
-        expect(relocated.find('button.reply-btn-primary').attributes('disabled')).toBeDefined();
-      }
-      if (result === 'new draft') commentsStore.currentCommentText = 'Newer unsaved draft';
-      settle?.({ ok: result !== 'rejection' });
-      await flushPromises();
-      expect(commentsStore.currentCommentText).toBe(
-        result === 'success' ? '' : result === 'new draft' ? 'Newer unsaved draft' : 'Submitted during layout switch',
-      );
-      expect(commentsStore.editingCommentId).toBe(result !== 'success' && kind === 'edit' ? root.commentId : null);
-      expect(relocated.find('.reply-expanded').exists()).toBe(result !== 'success');
-      if (result !== 'success')
-        expect(relocated.find('button.reply-btn-primary').attributes('disabled')).toBeUndefined();
-      if (result === 'rejection') {
-        expect(relocated.find('[role="alert"]').exists()).toBe(true);
-        submit.mockResolvedValue({ ok: true });
-        await relocated.find('button.reply-btn-primary').trigger('click');
+      timeline.step('layout moves the thread into a new dialog while the document holds the write');
+      if (result === 'new draft') {
+        commentsStore.currentCommentText = 'Newer unsaved draft';
         await flushPromises();
-        expect(relocated.find('.reply-expanded').exists()).toBe(false);
-        expect(commentsStore.currentCommentText).toBe('');
+        timeline.step('type "Newer unsaved draft"');
       }
+      if (result === 'rejection') document.refuse(0, { code: 'INTERNAL_ERROR' });
+      else document.commit(0);
+      await flushPromises();
+      timeline.step(result === 'rejection' ? 'the document refuses the write' : 'the document commits the write');
+      if (result === 'rejection') {
+        await dialogs.relocated.find('button.reply-btn-primary').trigger('click');
+        document.commit(1);
+        await flushPromises();
+        timeline.step(`click ${submitLabel} again; the document commits it`);
+      }
+      await expectRecording(timeline.recording(), `relocated-${kind}-${result.replace(' ', '-')}`);
     } finally {
-      settle?.({ ok: true });
-      relocated?.unmount();
-      if (!relocated) first.unmount();
+      document.settleAll();
+      Object.values(dialogs).forEach((wrapper) => wrapper.unmount());
     }
   });
 
@@ -317,18 +393,16 @@ describe('CommentDialog', () => {
   )(
     'SD-6028 isolates a $operation recipient $identity after relocation=$relocate success=$ok',
     async ({ operation, identity, relocate, ok }) => {
-      superdocStub.activeEditor.editorVersion = 2;
-      superdocStub.activeEditor.v2Comments = {
-        documentId: 'doc-1',
-        getCapabilityState: () => ({ canWrite: true }),
-        setActiveComment: vi.fn(),
-      };
-      const first = useComment({ commentId: 'recipient-x', fileId: 'doc-1', commentText: 'Thread X' });
-      const second = useComment({
-        commentId: identity === 'thread' ? 'recipient-y' : first.commentId,
-        fileId: identity === 'file' ? 'doc-2' : first.fileId,
+      const firstInput = { commentId: 'recipient-x', fileId: 'doc-1', commentText: 'Thread X' };
+      const secondInput = {
+        commentId: identity === 'thread' ? 'recipient-y' : firstInput.commentId,
+        fileId: identity === 'file' ? 'doc-2' : firstInput.fileId,
         commentText: 'Thread Y',
-      });
+      };
+      const document = makeHeldCommentDocument(identity === 'thread' ? [firstInput, secondInput] : [firstInput]);
+      const { calls } = installReviewAdapters({ comments: document.comments });
+      const first = useComment(firstInput);
+      const second = useComment(secondInput);
       commentsStore.commentsList = [first, second];
       commentsStore.activeComment = first.commentId;
       const layout = ref(relocate ? 'sidebar' : 'inline');
@@ -342,15 +416,6 @@ describe('CommentDialog', () => {
             layout.value === 'inline' ? h(CommentDialog, { comment: active.value }) : null,
           ]),
       };
-      let settle: (outcome: { ok: boolean }) => void = () => {
-        throw new Error('Pending comment mutation was not initialized');
-      };
-      const pending = new Promise<{ ok: boolean }>((resolve) => {
-        settle = resolve;
-      });
-      const submit = vi
-        .spyOn(commentsStore, operation === 'reply' ? 'replyCommentV2' : 'editCommentV2')
-        .mockReturnValueOnce(pending);
       const wrapper = mountComments(Parent);
       try {
         const original = wrapper.findComponent(CommentDialog);
@@ -362,7 +427,11 @@ describe('CommentDialog', () => {
         commentsStore.currentCommentText = 'Pending reply from X';
         await flushPromises();
         await original.find('button.reply-btn-primary').trigger('click');
-        expect(submit).toHaveBeenCalledTimes(1);
+        expect(calls.filter((call) => !call.startsWith('comments.setActiveComment '))).toEqual([
+          operation === 'reply'
+            ? 'comments.reply {"parentCommentId":"recipient-x","text":"Pending reply from X"}'
+            : 'comments.edit {"commentId":"recipient-x","text":"Pending reply from X"}',
+        ]);
         if (relocate) {
           layout.value = 'inline';
           await flushPromises();
@@ -378,16 +447,19 @@ describe('CommentDialog', () => {
         const read = () => ({
           draft: commentsStore.currentCommentText,
           mentions: [...commentsStore.currentCommentMentions],
+          editingCommentId: commentsStore.editingCommentId,
           expanded: receiver.find('.reply-expanded').exists(),
           alert: receiver.find('[role="alert"]').exists(),
+          buttons: receiver.findAll('button.reply-btn-primary').map((button) => button.attributes('disabled')),
         });
         const before = read();
-        settle({ ok });
+        if (ok) document.commit(0);
+        else document.refuse(0, { code: 'INTERNAL_ERROR' });
         await flushPromises();
         expect(read()).toEqual(before);
         expect(commentsStore.currentCommentText).toBe('Pending reply from X');
       } finally {
-        settle({ ok: true });
+        document.settleAll();
         wrapper.unmount();
       }
     },
@@ -434,24 +506,16 @@ describe('CommentDialog', () => {
         finishCapture = resolve;
       });
       const target = { kind: 'text', segments: [{ blockId: 'paragraph', start: 6, end: 12 }] };
-      const adapter = makeV2CommentsAdapter({
-        documentId: 'doc-1',
-        getCapabilityState: () => ({ canWrite: true }),
-        captureCurrentSelection: vi
-          .fn()
-          .mockResolvedValueOnce({ ok: true, target })
-          .mockImplementationOnce(() => capture),
-      });
-      Object.assign(superdocStub.activeEditor, {
-        editorVersion: 2,
-        v2Comments: adapter,
-        options: { documentId: 'doc-1' },
-      });
+      const { calls, commentsAdapter: adapter } = installReviewAdapters();
+      adapter.captureCurrentSelection = vi
+        .fn()
+        .mockResolvedValueOnce({ ok: true, target })
+        .mockImplementationOnce(() => capture);
+      superdocStub.activeEditor.options = { documentId: 'doc-1' };
       superdocStub.config.documentMode = 'editing';
-      commentsStore.setV2CommentsAdapter(adapter);
       expect(await commentsStore.showAddComment(superdocStub)).toEqual({ ok: true });
       const firstId = commentsStore.pendingComment.commentId;
-      const cancel = vi.spyOn(commentsStore, 'cancelComment');
+      commentsStore.currentCommentText = '<p>First draft</p>';
       const wrapper = mountDialog(commentsStore.pendingComment, {}, { 'click-outside': vClickOutside });
       const tool = document.createElement('div');
       tool.className = 'superdoc__tools';
@@ -476,16 +540,19 @@ describe('CommentDialog', () => {
         expect(await next).toEqual(
           surface === 'comment-tool' ? { ok: true } : { ok: false, reason: 'pending-comment-superseded' },
         );
-        expect(cancel).toHaveBeenCalledTimes(surface === 'comment-tool' ? 0 : 1);
+        expect(calls).toEqual([]);
         if (surface === 'comment-tool') {
           expect(commentsStore.pendingComment.commentId).not.toBe(firstId);
           expect(commentsStore.activeComment).toBe(commentsStore.pendingComment.commentId);
-        } else expect(commentsStore.pendingComment).toBeNull();
+        } else {
+          expect(commentsStore.currentCommentText).toBe('');
+          expect(commentsStore.pendingComment).toBeNull();
+          expect(commentsStore.activeComment).toBeNull();
+        }
       } finally {
         wrapper.unmount();
         tool.remove();
         outside.remove();
-        cancel.mockRestore();
         if (originalElementFromPoint) document.elementFromPoint = originalElementFromPoint;
         else delete document.elementFromPoint;
       }
@@ -922,27 +989,21 @@ describe('CommentDialog', () => {
   });
 
   describe('v2 edit completion ownership', () => {
-    const deferred = () => {
-      let resolve;
-      const promise = new Promise((done) => {
-        resolve = done;
-      });
-      return { promise, resolve };
-    };
+    const editCall = (text: string) => `comments.edit {"commentId":"edit-root","text":"${text}"}`;
 
     const prepare = () => {
-      superdocStub.activeEditor.editorVersion = 2;
-      superdocStub.activeEditor.v2Comments = {
-        getCapabilityState: () => ({ canWrite: true }),
-        setActiveComment: vi.fn(),
-      };
-      const root = useComment({ commentId: 'edit-root', fileId: 'doc-1', commentText: 'Root' });
-      const reply = useComment({
+      const rootInput = { commentId: 'edit-root', fileId: 'doc-1', commentText: 'Root' };
+      const replyInput = {
         commentId: 'edit-reply',
         fileId: 'doc-1',
-        parentCommentId: root.commentId,
+        parentCommentId: 'edit-root',
         commentText: 'Reply',
-      });
+      };
+      const document = makeHeldCommentDocument([rootInput, replyInput]);
+      const { calls } = installReviewAdapters({ comments: document.comments });
+      const writes = () => calls.filter((call) => !call.startsWith('comments.setActiveComment '));
+      const root = useComment(rootInput);
+      const reply = useComment(replyInput);
       commentsStore.commentsList = [root, reply];
       commentsStore.activeComment = root.commentId;
       const wrapper = mountDialog(root);
@@ -953,25 +1014,19 @@ describe('CommentDialog', () => {
           .vm.$emit('overflow-select', 'edit');
         await flushPromises();
       };
-      return { root, reply, wrapper, start };
+      return { root, reply, wrapper, start, document, calls, writes };
     };
 
     it.each(['reply', 'same comment reopened', 'another dialog'])(
       'keeps a newer %s edit when an old real outcome returns',
       async (next) => {
-        const pending = deferred();
-        const edit = vi.spyOn(commentsStore, 'editCommentV2').mockReturnValue(pending.promise);
-        const { root, reply, wrapper, start } = prepare();
+        const { root, reply, wrapper, start, document, writes } = prepare();
         let other;
         try {
           await start(root);
           commentsStore.currentCommentText = 'Submitted root';
           await wrapper.find('button.reply-btn-primary').trigger('click');
-          expect(edit).toHaveBeenCalledWith({
-            superdoc: superdocStub,
-            commentId: root.commentId,
-            text: 'Submitted root',
-          });
+          expect(writes()).toEqual([editCall('Submitted root')]);
           if (next === 'same comment reopened') {
             await wrapper.find('button.reply-btn-cancel').trigger('click');
             await start(root);
@@ -984,12 +1039,14 @@ describe('CommentDialog', () => {
           }
           const nextDraft = next === 'reply' ? 'New edit draft' : 'Submitted root';
           commentsStore.currentCommentText = nextDraft;
-          pending.resolve({ ok: true });
+          document.commit(0);
           await flushPromises();
           expect(commentsStore.editingCommentId).toBe(next === 'reply' ? reply.commentId : root.commentId);
           expect(commentsStore.currentCommentText).toBe(nextDraft);
           expect((other ?? wrapper).find('.reply-expanded').exists()).toBe(true);
+          expect(commentsStore.getComment(root.commentId).commentText).toBe('Submitted root');
         } finally {
+          document.settleAll();
           other?.unmount();
           wrapper.unmount();
         }
@@ -999,23 +1056,23 @@ describe('CommentDialog', () => {
     it.each(['editor replaced', 'document replaced', 'adapter replaced', 'dialog disposed'])(
       'keeps current composer state after the submitting %s',
       async (retirement) => {
-        const pending = deferred();
-        vi.spyOn(commentsStore, 'editCommentV2').mockReturnValue(pending.promise);
-        const { root, wrapper, start } = prepare();
+        const { root, wrapper, start, document, writes } = prepare();
         try {
           await start(root);
           commentsStore.currentCommentText = 'Identical draft';
           await wrapper.find('button.reply-btn-primary').trigger('click');
+          expect(writes()).toEqual([editCall('Identical draft')]);
           if (retirement === 'editor replaced') superdocStub.activeEditor = { ...superdocStub.activeEditor };
           else if (retirement === 'document replaced') superdocStub.activeEditor.doc = {};
           else if (retirement === 'adapter replaced')
             superdocStub.activeEditor.v2Comments = { ...superdocStub.activeEditor.v2Comments };
           else wrapper.unmount();
-          pending.resolve({ ok: true });
+          document.commit(0);
           await flushPromises();
           expect(commentsStore.editingCommentId).toBe(root.commentId);
           expect(commentsStore.currentCommentText).toBe('Identical draft');
         } finally {
+          document.settleAll();
           if (retirement !== 'dialog disposed') wrapper.unmount();
         }
       },
@@ -1024,9 +1081,7 @@ describe('CommentDialog', () => {
     it.each(['same thread', 'different thread', 'different file'])(
       'completes a reconciled edit only for the %s',
       async (replacement) => {
-        const pending = deferred();
-        vi.spyOn(commentsStore, 'editCommentV2').mockReturnValue(pending.promise);
-        const { root, wrapper, start } = prepare();
+        const { root, wrapper, start, document } = prepare();
         try {
           await start(root);
           commentsStore.currentCommentText = 'Saved text';
@@ -1038,61 +1093,65 @@ describe('CommentDialog', () => {
           });
           expect(refreshed).not.toBe(root);
           await wrapper.setProps({ comment: refreshed });
-          pending.resolve({ ok: true });
+          document.commit(0);
           await flushPromises();
           expect(commentsStore.editingCommentId).toBe(replacement === 'same thread' ? null : root.commentId);
           expect(commentsStore.currentCommentText).toBe(replacement === 'same thread' ? '' : 'Saved text');
         } finally {
+          document.settleAll();
           wrapper.unmount();
         }
       },
     );
 
-    it('keeps a later submission of the same edit when an earlier submission completes', async () => {
-      const first = deferred();
-      const second = deferred();
-      const edit = vi
-        .spyOn(commentsStore, 'editCommentV2')
-        .mockReturnValueOnce(first.promise)
-        .mockReturnValueOnce(second.promise);
-      const { root, wrapper, start } = prepare();
+    it('records a later submission of the same edit outliving an earlier one', async () => {
+      pinClock();
+      const { root, wrapper, start, document, calls } = prepare();
+      const timeline = startTimeline({ calls, dialogs: () => ({ thread: wrapper }) });
       try {
         await start(root);
         commentsStore.currentCommentText = 'Same submitted text';
+        await flushPromises();
+        timeline.step('choose Edit on the root comment and type "Same submitted text"');
         await wrapper.find('button.reply-btn-primary').trigger('click');
         await wrapper.find('button.reply-btn-primary').trigger('click');
-        expect(edit).toHaveBeenCalledTimes(2);
-        first.resolve({ ok: true });
+        timeline.step('click Update twice');
+        document.commit(0);
         await flushPromises();
-        expect(commentsStore.editingCommentId).toBe(root.commentId);
-        expect(commentsStore.currentCommentText).toBe('Same submitted text');
-        second.resolve({ ok: true });
+        timeline.step('the document commits the first write');
+        document.commit(1);
         await flushPromises();
-        expect(commentsStore.editingCommentId).toBeNull();
-        expect(commentsStore.currentCommentText).toBe('');
+        timeline.step('the document commits the second write');
+        await expectRecording(timeline.recording(), 'edit-submitted-twice');
       } finally {
+        document.settleAll();
         wrapper.unmount();
       }
     });
 
     it.each(['rejected', 'new draft', 'successful'])(
-      'preserves the correct composer after a %s completion',
+      'records the edit composer after a %s completion',
       async (result) => {
-        const pending = deferred();
-        vi.spyOn(commentsStore, 'editCommentV2').mockReturnValue(pending.promise);
-        const { root, wrapper, start } = prepare();
+        pinClock();
+        const { root, wrapper, start, document, calls } = prepare();
+        const timeline = startTimeline({ calls, dialogs: () => ({ thread: wrapper }) });
         try {
           await start(root);
           commentsStore.currentCommentText = 'Submitted text';
           await wrapper.find('button.reply-btn-primary').trigger('click');
-          if (result === 'new draft') commentsStore.currentCommentText = 'New draft';
-          pending.resolve({ ok: result !== 'rejected' });
+          timeline.step('choose Edit on the root comment, type "Submitted text", click Update');
+          if (result === 'new draft') {
+            commentsStore.currentCommentText = 'New draft';
+            await flushPromises();
+            timeline.step('type "New draft"');
+          }
+          if (result === 'rejected') document.refuse(0, { code: 'INTERNAL_ERROR' });
+          else document.commit(0);
           await flushPromises();
-          expect(commentsStore.editingCommentId).toBe(result === 'successful' ? null : root.commentId);
-          expect(commentsStore.currentCommentText).toBe(
-            result === 'successful' ? '' : result === 'new draft' ? 'New draft' : 'Submitted text',
-          );
+          timeline.step(result === 'rejected' ? 'the document refuses the edit' : 'the document commits the edit');
+          await expectRecording(timeline.recording(), `edit-completes-${result.replace(' ', '-')}`);
         } finally {
+          document.settleAll();
           wrapper.unmount();
         }
       },
@@ -2195,43 +2254,31 @@ describe('CommentDialog', () => {
     });
   });
 
-  it('coalesces rapid v2 reply clicks while the first submission is pending (SD-3867)', async () => {
-    superdocStub.activeEditor.editorVersion = 2;
-    superdocStub.activeEditor.v2Comments = {
-      getCapabilityState: vi.fn(() => ({ canWrite: true })),
-    };
-    const comment = useComment({
-      commentId: 'comment-delayed-reply',
-      fileId: 'doc-1',
-      commentText: 'Delayed reply parent',
-    });
+  it('records rapid v2 reply clicks coalescing into one write (SD-3867)', async () => {
+    pinClock();
+    const parentInput = { commentId: 'comment-delayed-reply', fileId: 'doc-1', commentText: 'Delayed reply parent' };
+    const document = makeHeldCommentDocument([parentInput]);
+    const { calls } = installReviewAdapters({ comments: document.comments });
+    const comment = useComment(parentInput);
     commentsStore.commentsList = [comment];
     commentsStore.activeComment = comment.commentId;
     commentsStore.currentCommentText = '<p>one delayed reply</p>';
 
-    let settleReply;
-    const pendingReply = new Promise((resolve) => {
-      settleReply = resolve;
-    });
-    const replyCommentV2 = vi.spyOn(commentsStore, 'replyCommentV2').mockReturnValue(pendingReply);
-
     const wrapper = mountDialog(comment);
+    const timeline = startTimeline({ calls, dialogs: () => ({ thread: wrapper }) });
     try {
       await wrapper.find('.reply-pill').trigger('click');
       const replyButton = wrapper.find('button.reply-btn-primary');
-
       await replyButton.trigger('click');
       await replyButton.trigger('click');
       await replyButton.trigger('click');
-
-      expect(replyCommentV2).toHaveBeenCalledTimes(1);
-      expect(replyButton.attributes('disabled')).toBeDefined();
-
-      settleReply({ ok: true });
+      timeline.step('open the reply composer holding "<p>one delayed reply</p>", click Reply three times');
+      document.commit(0);
       await flushPromises();
-      expect(wrapper.find('.reply-expanded').exists()).toBe(false);
+      timeline.step('the document commits the reply');
+      await expectRecording(timeline.recording(), 'reply-clicked-three-times');
     } finally {
-      settleReply?.({ ok: true });
+      document.settleAll();
       wrapper.unmount();
     }
   });
@@ -2315,19 +2362,14 @@ describe('CommentDialog', () => {
   it.each(['pending root', 'another reply', 'edit', 'same reply reopened'])(
     'preserves a newer %s when a delayed legacy reply succeeds',
     async (next) => {
-      superdocStub.activeEditor.editorVersion = 2;
-      superdocStub.activeEditor.v2Comments = {
-        getCapabilityState: () => ({ canWrite: true }),
-        setActiveComment: vi.fn(),
-      };
-      const root = useComment({ commentId: '1', importedId: '1', fileId: 'doc-1', commentText: 'Legacy parent' });
+      const rootInput = { commentId: '1', importedId: '1', fileId: 'doc-1', commentText: 'Legacy parent' };
+      const otherInput = { commentId: '2', fileId: 'doc-1', commentText: 'Other parent' };
+      const document = makeHeldCommentDocument(next === 'another reply' ? [rootInput, otherInput] : [rootInput]);
+      const { calls } = installReviewAdapters({ comments: document.comments });
+      const writes = () => calls.filter((call) => !call.startsWith('comments.setActiveComment '));
+      const root = useComment(rootInput);
       commentsStore.commentsList = [root];
       commentsStore.activeComment = root.commentId;
-      let settle;
-      const completion = new Promise((resolve) => {
-        settle = resolve;
-      });
-      const submit = vi.spyOn(commentsStore, 'replyCommentV2').mockReturnValue(completion);
       const wrapper = mountDialog(root);
       let other;
       try {
@@ -2335,7 +2377,7 @@ describe('CommentDialog', () => {
         commentsStore.currentCommentText = 'Identical draft';
         await flushPromises();
         await wrapper.find('button.reply-btn-primary').trigger('click');
-        expect(submit).toHaveBeenCalledWith({ superdoc: superdocStub, parentCommentId: '1', text: 'Identical draft' });
+        expect(writes()).toEqual(['comments.reply {"parentCommentId":"1","text":"Identical draft"}']);
         if (next === 'pending root') {
           const draft = useComment({ commentId: 'new-root', fileId: 'doc-1', commentText: '' });
           commentsStore.pendingComment = draft;
@@ -2343,7 +2385,7 @@ describe('CommentDialog', () => {
           await flushPromises();
           other = mountDialog(draft);
         } else if (next === 'another reply') {
-          const parent = useComment({ commentId: '2', fileId: 'doc-1', commentText: 'Other parent' });
+          const parent = useComment(otherInput);
           commentsStore.commentsList.push(parent);
           commentsStore.activeComment = parent.commentId;
           await flushPromises();
@@ -2362,7 +2404,7 @@ describe('CommentDialog', () => {
         const active = commentsStore.activeComment;
         const editing = commentsStore.editingCommentId;
 
-        settle({ ok: true });
+        document.commit(0);
         await flushPromises();
 
         expect(commentsStore.currentCommentText).toBe('Identical draft');
@@ -2371,165 +2413,173 @@ describe('CommentDialog', () => {
         expect(commentsStore.activeComment).toBe(active);
         expect(commentsStore.editingCommentId).toBe(editing);
         expect((other ?? wrapper).find('button.reply-btn-primary').exists()).toBe(true);
+        expect(
+          commentsStore.commentsList
+            .filter((row) => row.parentCommentId === '1')
+            .map((row) => [row.commentId, row.commentText]),
+        ).toEqual([['reply-1', 'Identical draft']]);
       } finally {
-        settle({ ok: true });
+        document.settleAll();
         other?.unmount();
         wrapper.unmount();
       }
     },
   );
   it.each([
-    ['PERMISSION_DENIED', 'you do not have permission'],
-    ['INTERNAL_ERROR', 'Try again or cancel'],
-  ])('explains a refused v2 reply and clears feedback when retried or canceled (%s)', async (code, message) => {
-    superdocStub.activeEditor.editorVersion = 2;
-    superdocStub.activeEditor.v2Comments = {
-      getCapabilityState: vi.fn(() => ({ canWrite: true })),
-    };
-    const comment = useComment({ commentId: 'reply-denied', fileId: 'doc-1', commentText: 'Parent' });
+    ['PERMISSION_DENIED', 'permission-denied'],
+    ['INTERNAL_ERROR', 'internal-error'],
+  ])('records a refused v2 reply and its feedback through retry and cancel (%s)', async (code, name) => {
+    pinClock();
+    const parentInput = { commentId: 'reply-denied', fileId: 'doc-1', commentText: 'Parent' };
+    const document = makeHeldCommentDocument([parentInput]);
+    const { calls } = installReviewAdapters({ comments: document.comments });
+    const comment = useComment(parentInput);
     commentsStore.commentsList = [comment];
     commentsStore.activeComment = comment.commentId;
     commentsStore.currentCommentText = '<p>Keep my reply</p>';
-    let settleRetry;
-    const retry = new Promise((resolve) => {
-      settleRetry = resolve;
-    });
-    vi.spyOn(commentsStore, 'replyCommentV2')
-      .mockResolvedValueOnce({ ok: false, code })
-      .mockReturnValueOnce(retry)
-      .mockResolvedValue({ ok: false, code });
     const wrapper = mountDialog(comment);
+    const timeline = startTimeline({ calls, dialogs: () => ({ thread: wrapper }) });
     try {
       await wrapper.find('.reply-pill').trigger('click');
       await wrapper.find('button.reply-btn-primary').trigger('click');
+      document.refuse(0, { code });
       await flushPromises();
-      expect(wrapper.find('[role="alert"]').exists()).toBe(true);
-      expect(wrapper.find('[role="alert"]').text()).toContain(message);
-      expect(commentsStore.currentCommentText).toBe('<p>Keep my reply</p>');
-      expect(wrapper.find('.reply-expanded').exists()).toBe(true);
+      timeline.step(
+        `open the reply composer holding "<p>Keep my reply</p>", click Reply; the document refuses (${code})`,
+      );
       await wrapper.find('button.reply-btn-primary').trigger('click');
-      expect(wrapper.find('[role="alert"]').exists()).toBe(false);
-      settleRetry({ ok: true });
+      timeline.step('click Reply again while the document holds the write');
+      document.commit(1);
       await flushPromises();
-      expect(wrapper.find('.reply-expanded').exists()).toBe(false);
-      expect(commentsStore.currentCommentText).toBe('');
+      timeline.step('the document commits the retried reply');
       await wrapper.find('.reply-pill').trigger('click');
       commentsStore.currentCommentText = '<p>Another reply</p>';
       await flushPromises();
       await wrapper.find('button.reply-btn-primary').trigger('click');
+      document.refuse(2, { code });
       await flushPromises();
-      expect(wrapper.find('[role="alert"]').exists()).toBe(true);
+      timeline.step(
+        `open the reply composer, type "<p>Another reply</p>", click Reply; the document refuses (${code})`,
+      );
       await wrapper.find('button.reply-btn-cancel').trigger('click');
       await wrapper.find('.reply-pill').trigger('click');
-      expect(wrapper.find('[role="alert"]').exists()).toBe(false);
+      timeline.step('click Cancel, then open the reply composer again');
+      await expectRecording(timeline.recording(), `reply-refused-${name}`);
     } finally {
-      settleRetry?.({ ok: true });
+      document.settleAll();
       wrapper.unmount();
     }
   });
 
-  it('coalesces rapid new-comment clicks while the first submission is pending', async () => {
-    superdocStub.activeEditor.editorVersion = 2;
-    superdocStub.activeEditor.v2Comments = {
-      getCapabilityState: vi.fn(() => ({ canWrite: true })),
-    };
-    const pendingDraft = useComment({
-      commentId: 'pending-new-comment-delayed',
-      fileId: 'doc-1',
-      commentText: '',
-    });
+  const preparePendingComment = (commentId: string, draft: string, comments = {}) => {
+    const adapters = installReviewAdapters({ comments });
+    const pendingDraft = useComment({ commentId, fileId: 'doc-1', commentText: '' });
     commentsStore.pendingComment = pendingDraft;
-    commentsStore.currentCommentText = '<p>one delayed new comment</p>';
+    commentsStore.activeComment = pendingDraft.commentId;
+    commentsStore.currentCommentText = draft;
+    return { pendingDraft, ...adapters };
+  };
 
-    let settleAdd;
-    const pendingAdd = new Promise((resolve) => {
-      settleAdd = resolve;
-    });
-    const addComment = vi.spyOn(commentsStore, 'addComment').mockReturnValue(pendingAdd);
+  it('records rapid new-comment clicks coalescing into one write', async () => {
+    pinClock();
+    const document = makeHeldCommentDocument([]);
+    const { pendingDraft, calls } = preparePendingComment(
+      'pending-new-comment-delayed',
+      '<p>one delayed new comment</p>',
+      document.comments,
+    );
+    const wrapper = mountDialog(pendingDraft);
+    const timeline = startTimeline({ calls, dialogs: () => ({ pending: wrapper }) });
+    try {
+      const submitButton = wrapper.find('button.reply-btn-primary');
+      await submitButton.trigger('click');
+      await submitButton.trigger('click');
+      await submitButton.trigger('click');
+      timeline.step('click Comment three times on the pending comment');
+      document.commit(0);
+      await flushPromises();
+      timeline.step('the document commits the comment');
+      await expectRecording(timeline.recording(), 'new-comment-clicked-three-times');
+    } finally {
+      document.settleAll();
+      wrapper.unmount();
+    }
+  });
 
+  it('records a refused new comment keeping its pending draft', async () => {
+    pinClock();
+    const document = makeHeldCommentDocument([]);
+    const { pendingDraft, calls } = preparePendingComment(
+      'pending-new-comment-denied',
+      '<p>Keep my draft</p>',
+      document.comments,
+    );
+    const wrapper = mountDialog(pendingDraft);
+    const timeline = startTimeline({ calls, dialogs: () => ({ pending: wrapper }) });
+    try {
+      timeline.step('the pending comment holds "<p>Keep my draft</p>"');
+      await wrapper.find('button.reply-btn-primary').trigger('click');
+      timeline.step('click Comment');
+      document.refuse(0, { code: 'PERMISSION_DENIED', detail: 'document-mode-read-only' });
+      await flushPromises();
+      timeline.step('the document refuses the comment (PERMISSION_DENIED, document-mode-read-only)');
+      await expectRecording(timeline.recording(), 'new-comment-refused');
+    } finally {
+      document.settleAll();
+      wrapper.unmount();
+    }
+  });
+
+  it('keeps the new-comment draft retryable when the document throws on commit', async () => {
+    const { pendingDraft, calls } = preparePendingComment(
+      'pending-new-comment-throws',
+      '<p>a new comment that fails</p>',
+      {
+        commitPendingComment: () => {
+          throw new Error('boom');
+        },
+      },
+    );
     const wrapper = mountDialog(pendingDraft);
     try {
       const submitButton = wrapper.find('button.reply-btn-primary');
-
       await submitButton.trigger('click');
-      await submitButton.trigger('click');
-      await submitButton.trigger('click');
-
-      expect(addComment).toHaveBeenCalledTimes(1);
-      expect(submitButton.attributes('disabled')).toBeDefined();
-
-      settleAdd({ ok: true });
       await flushPromises();
+      expect(wrapper.find('[role="alert"]').text()).toBe(
+        'Your comment could not be saved. Your draft is still here. Try again or cancel.',
+      );
+      expect(commentsStore.currentCommentText).toBe('<p>a new comment that fails</p>');
+      expect(commentsStore.pendingComment).toBe(pendingDraft);
       expect(submitButton.attributes('disabled')).toBeUndefined();
+
+      await submitButton.trigger('click');
+      await flushPromises();
+      expect(calls.filter((call) => call.startsWith('comments.commitPendingComment '))).toHaveLength(2);
     } finally {
-      settleAdd?.({ ok: true });
       wrapper.unmount();
     }
   });
 
-  it('shows a permission refusal without discarding the pending new-comment draft', async () => {
-    superdocStub.activeEditor.editorVersion = 2;
-    superdocStub.activeEditor.v2Comments = {
-      getCapabilityState: vi.fn(() => ({ canWrite: true })),
-    };
-    const pendingDraft = useComment({
-      commentId: 'pending-new-comment-denied',
-      fileId: 'doc-1',
-      commentText: '',
+  it('reports a v1 editor command that throws while committing a new comment', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    superdocStub.activeEditor.commands.insertComment = vi.fn(() => {
+      throw new Error('editor destroyed');
     });
+    const pendingDraft = useComment({ commentId: 'pending-v1-comment-throws', fileId: 'doc-1', commentText: '' });
     commentsStore.pendingComment = pendingDraft;
-    commentsStore.currentCommentText = '<p>Keep my draft</p>';
-    vi.spyOn(commentsStore, 'addComment').mockResolvedValue({
-      ok: false,
-      reason: 'receipt-failure',
-      code: 'PERMISSION_DENIED',
-      detail: 'document-mode-read-only',
-    });
+    commentsStore.activeComment = pendingDraft.commentId;
+    commentsStore.currentCommentText = '<p>v1 comment</p>';
     const wrapper = mountDialog(pendingDraft);
     try {
-      expect(wrapper.find('[role="alert"]').exists()).toBe(false);
       await wrapper.find('button.reply-btn-primary').trigger('click');
       await flushPromises();
-      expect(wrapper.find('[role="alert"]').text()).toContain('document or connection is read-only');
-      expect(commentsStore.currentCommentText).toBe('<p>Keep my draft</p>');
-      expect(commentsStore.pendingComment).not.toBeNull();
-      expect(wrapper.find('button.reply-btn-primary').attributes('disabled')).toBeUndefined();
+      expect(superdocStub.activeEditor.commands.insertComment).toHaveBeenCalledTimes(1);
+      expect(wrapper.find('[role="alert"]').exists()).toBe(true);
+      expect(consoleError).toHaveBeenCalledWith('[SuperDoc] addComment failed', expect.any(Error));
+      expect(commentsStore.pendingComment).toBeNull();
+      expect(commentsStore.commentsList.map((row) => row.commentText)).toEqual(['<p>v1 comment</p>']);
     } finally {
-      wrapper.unmount();
-    }
-  });
-
-  it('clears the new-comment submitting flag even when addComment throws synchronously', async () => {
-    superdocStub.activeEditor.editorVersion = 2;
-    superdocStub.activeEditor.v2Comments = {
-      getCapabilityState: vi.fn(() => ({ canWrite: true })),
-    };
-    const pendingDraft = useComment({
-      commentId: 'pending-new-comment-throws',
-      fileId: 'doc-1',
-      commentText: '',
-    });
-    commentsStore.pendingComment = pendingDraft;
-    commentsStore.currentCommentText = '<p>a new comment that fails</p>';
-
-    const addComment = vi.spyOn(commentsStore, 'addComment').mockImplementation(() => {
-      throw new Error('boom');
-    });
-
-    const wrapper = mountDialog(pendingDraft);
-    try {
-      const submitButton = wrapper.find('button.reply-btn-primary');
-
-      await submitButton.trigger('click');
-      await flushPromises();
-
-      expect(addComment).toHaveBeenCalledTimes(1);
-      expect(submitButton.attributes('disabled')).toBeUndefined();
-
-      await submitButton.trigger('click');
-      await flushPromises();
-      expect(addComment).toHaveBeenCalledTimes(2);
-    } finally {
+      consoleError.mockRestore();
       wrapper.unmount();
     }
   });

@@ -25,7 +25,6 @@ import { beginInteraction, recordInteraction } from '../../internal/diagnostics/
 
 import { shallowEqual } from './equality.js';
 import { createWatermarkController } from './watermark-controller.js';
-import { captureParagraphPaintOperations } from './format-painter-paragraph.js';
 import { sdRunPropsToInlineRunPatch, selectionKey } from './format-painter-helpers.js';
 import {
   getV2TrackedChangeMutationImpact,
@@ -1774,10 +1773,15 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     raw && typeof raw === 'object' ? (raw as SelectionInfo) : null;
 
   const selectionContentLocks = new WeakMap<SelectionSlice, boolean>();
+  const selectionParagraphTextLengths = new WeakMap<SelectionSlice, LooseRecord>();
+  const readSelectionParagraphTextLengths = (info: SelectionInfo | null) =>
+    readRecord(readRecord(info)?.paragraphTextLengths);
 
   const selectionSliceFromInfo = (info: SelectionInfo | null, status: SliceStatus): SelectionSlice => {
     if (!info) return { ...EMPTY_SELECTION, status };
     const slice = buildSelectionSlice(info, status);
+    const paragraphTextLengths = readSelectionParagraphTextLengths(info);
+    if (paragraphTextLengths) selectionParagraphTextLengths.set(slice, paragraphTextLengths);
     if (isPlainObject(info) && typeof info.contentControlLocked === 'boolean') {
       selectionContentLocks.set(slice, info.contentControlLocked);
     }
@@ -8238,16 +8242,22 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     const effectiveInput = effectiveInlineUniformityInput(sourceSelection);
     const sourceWholeCells = Boolean(effectiveInput?.tableCellSelection);
     const coveredRunProps: Record<string, unknown>[] = [];
+    const terminalSegment = segments.at(-1);
+    const usesVisibleTextOffsets = getEditor()?.editorVersion === 2;
+    const paragraphTextLengths = selectionParagraphTextLengths.get(sourceSelection);
+    let terminalTextLength: number | undefined;
     // A terminal zero-width segment locates the selected paragraph mark; its
     // following paragraph contributes neither text nor formatting to the source.
     for (const segment of formatPainterTextSegments(segments)) {
-      const nodeResult = (await readBlockNode(paragraphTarget(segment.blockId, sourceStory))) as
-        | LooseRecord
-        | undefined;
+      const address = paragraphTarget(segment.blockId, sourceStory);
+      const nodeResult = await readBlockNode(address);
       const node = (nodeResult?.['node'] as LooseRecord | undefined) ?? null;
       if (!node) return null;
       const para = getParagraphLikeData(node);
       const runs = (Array.isArray(para?.['inlines']) ? para!['inlines'] : []) as LooseRecord[];
+      if (!sourceWholeCells && segment === terminalSegment && segment.range.start === 0 && segment.range.end > 0) {
+        terminalTextLength = paragraphTextLength(runs, usesVisibleTextOffsets, paragraphTextLengths?.[segment.blockId]);
+      }
       coveredRunProps.push(...sliceRunProps(runs, segment.range));
     }
     const mergedRunProps = coveredRunProps.length
@@ -8332,10 +8342,8 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
       mixedInlineKeys.add('highlight');
     }
 
-    // Paragraph properties belong to a caret, whole-cell source, or selected paragraph mark.
-    // Selecting visible characters alone must not copy paragraph formatting.
     let paragraphSnapshot: FormatPainterParagraphSnapshot | null = null;
-    const paragraphSegments = formatPainterParagraphSegments(segments, sourceWholeCells);
+    const paragraphSegments = formatPainterParagraphSegments(segments, sourceWholeCells, terminalTextLength);
     if (paragraphSegments.length > 0) {
       const segment = paragraphSegments[0];
       const nodeResult = (await readBlockNode(paragraphTarget(segment.blockId, sourceStory))) as
@@ -8363,6 +8371,11 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
       inline: inlinePatch,
       mixedInlineKeys: [...mixedInlineKeys],
       paragraph: paragraphSnapshot,
+      paragraphFromWholeText:
+        paragraphSnapshot !== null &&
+        !sourceWholeCells &&
+        segments.length === 1 &&
+        segments[0].range.start !== segments[0].range.end,
     };
   };
 
@@ -8378,14 +8391,33 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
       ? segments.slice(0, -1)
       : segments;
 
+  const paragraphTextLength = (
+    inlines: readonly LooseRecord[],
+    usesVisibleTextOffsets: boolean,
+    liveTextLength: unknown,
+  ): number | undefined => {
+    if (isFiniteNumber(liveTextLength)) return liveTextLength;
+    let length = 0;
+    for (const inline of inlines) {
+      if (usesVisibleTextOffsets && inline.kind === 'image') continue;
+      const text = readRecord(inline.run)?.text;
+      if (typeof text !== 'string' || (usesVisibleTextOffsets && text.includes('\uFFFC'))) return undefined;
+      length += text.length;
+    }
+    return length;
+  };
+
   const formatPainterParagraphSegments = (
     segments: readonly TextSegment[],
-    wholeCells = false,
+    wholeCells: boolean,
+    terminalTextLength: number | undefined,
   ): readonly TextSegment[] => {
     if (wholeCells) return formatPainterTextSegments(segments);
     if (segments.length === 1 && segments[0].range?.start === segments[0].range?.end) return segments;
-    // Every segment before the endpoint crosses its paragraph mark. The final
-    // segment has no selected paragraph mark, even when all its text is selected.
+    const terminal = segments.at(-1);
+    if (terminal?.range?.start === 0 && terminal.range.end > 0 && terminal.range.end === terminalTextLength) {
+      return segments;
+    }
     return segments.slice(0, -1);
   };
 
@@ -8437,6 +8469,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     doc: LooseRecord,
     story?: unknown,
   ): Promise<FormatPainterParagraphSnapshot> => {
+    const { captureParagraphPaintOperations } = await import('./format-painter-paragraph.js');
     const para = getParagraphLikeData(node)!;
     const props = (para['props'] as LooseRecord | undefined) ?? {};
     const styleId = (para['styleRef'] as string | null) ?? null;
@@ -8607,18 +8640,43 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     const segments: readonly TextSegment[] = Array.isArray(selTarget?.segments) ? selTarget.segments : [];
     const targetStory = selTarget?.story;
     const inline = { ...snap.inline };
+    const terminal = segments.at(-1);
+    const storyType = readRecord(targetStory)?.storyType;
+    const supportsWholeTextParagraphPaint =
+      ownerEditor?.editorVersion !== 2 ||
+      (ownerMode === 'editing' &&
+        (storyType === undefined ||
+          storyType === 'body' ||
+          storyType === 'headerFooterSlot' ||
+          storyType === 'headerFooterPart') &&
+        Boolean(resolveDocOperation(doc, 'plan.execute')));
+    const paragraph = supportsWholeTextParagraphPaint || !snap.paragraphFromWholeText ? snap.paragraph : null;
+    const inheritedFontKeys = paragraph?.inheritedFontKeys ?? [];
+    const needsTerminalTextLength =
+      paragraph !== null &&
+      supportsWholeTextParagraphPaint &&
+      !tableCellSelection &&
+      terminal?.range.start === 0 &&
+      terminal.range.end > 0;
+    const needsContiguousTextLengths = inheritedFontKeys.length > 0 && !tableCellSelection;
+    const paragraphTextLengths = readSelectionParagraphTextLengths(selection);
     const contiguousTextLengths = new Map<string, number>();
+    let terminalTextLength: number | undefined;
     if (!selectionIsEmpty) {
       for (const segment of formatPainterTextSegments(segments)) {
-        const result = await readBlockNode(paragraphTarget(segment.blockId, targetStory));
+        const address = paragraphTarget(segment.blockId, targetStory);
+        const result = await readBlockNode(address);
         const node = result?.node as LooseRecord | undefined;
         const para = node ? getParagraphLikeData(node) : null;
         const runs = (Array.isArray(para?.inlines) ? para.inlines : []) as LooseRecord[];
-        if (runs.every((run) => typeof (run.run as LooseRecord | undefined)?.text === 'string')) {
-          contiguousTextLengths.set(
-            segment.blockId,
-            runs.reduce((length, run) => length + ((run.run as LooseRecord).text as string).length, 0),
+        if (segment === terminal ? needsTerminalTextLength : needsContiguousTextLengths) {
+          const textLength = paragraphTextLength(
+            runs,
+            ownerEditor?.editorVersion === 2,
+            paragraphTextLengths?.[segment.blockId],
           );
+          if (segment === terminal) terminalTextLength = textLength;
+          else if (textLength !== undefined) contiguousTextLengths.set(segment.blockId, textLength);
         }
         for (const props of sliceRunProps(runs, segment.range)) {
           for (const key of Object.keys(sdRunPropsToInlineRunPatch(props))) {
@@ -8640,6 +8698,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
         return false;
     }
 
+    const paragraphSegments = formatPainterParagraphSegments(segments, Boolean(tableCellSelection), terminalTextLength);
     const entries: Array<{ operationId: UiDocRoute; input: LooseRecord; options?: unknown }> = [];
     const options = editorMutationOptionsForRoute('format.apply');
     if (options?.success === false) return false;
@@ -8661,10 +8720,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
       selectionTarget &&
       resolveDocOperation(doc, 'format.apply')
     ) {
-      const inheritedFontKeys = snap.paragraph?.inheritedFontKeys ?? [];
-      const styledBlocks = new Set(
-        formatPainterParagraphSegments(segments, Boolean(tableCellSelection)).map((segment) => segment.blockId),
-      );
+      const styledBlocks = new Set(paragraphSegments.map((segment) => segment.blockId));
       if (inheritedFontKeys.length > 0 && styledBlocks.size > 0 && !tableCellSelection) {
         const textSegments = formatPainterTextSegments(segments);
         const original = selectionTarget as LooseRecord;
@@ -8740,7 +8796,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
         add('format.apply', { target: selectionTarget, inline }, inlineOptions);
       }
     }
-    if (snap.paragraph) {
+    if (paragraph) {
       const capabilities = (await resolveDocOperation(doc, 'capabilities.get')?.()) as
         | DocumentApiCapabilities
         | undefined;
@@ -8748,7 +8804,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
         capabilities?.operations?.['format.paragraph.applyBatch']?.available === true &&
         Boolean(resolveDocOperation(doc, 'format.paragraph.applyBatch'));
       const batchTargets: LooseRecord[] = [];
-      const { styleId, operations, markRunProps, numbering, listStyle } = snap.paragraph;
+      const { styleId, operations, markRunProps, numbering, listStyle } = paragraph;
       const batchOperations: ParagraphBatchOperation[] = [
         ...(styleId
           ? [{ operationId: 'styles.paragraph.setStyleRef' as const, input: { styleId } }]
@@ -8758,7 +8814,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
           ? [{ operationId: 'format.paragraph.setMarkRunProps' as const, input: { markRunProps } }]
           : []),
       ];
-      for (const segment of formatPainterParagraphSegments(segments, Boolean(tableCellSelection))) {
+      for (const segment of paragraphSegments) {
         const blockAddress = paragraphTarget(segment.blockId, targetStory);
         const nodeResult = await readBlockNode(blockAddress);
         const node = nodeResult?.node as LooseRecord | undefined;

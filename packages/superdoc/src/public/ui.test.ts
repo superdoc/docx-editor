@@ -4663,6 +4663,8 @@ describe('public ui — command reason taxonomy', () => {
       story?: Record<string, unknown>;
       sourceText?: string;
       targetText?: string;
+      sourceHasFloatingPicture?: boolean;
+      targetHasFloatingPicture?: boolean;
       sourceRuns?: Array<{ text: string; props?: Record<string, unknown> }>;
       targetRuns?: Array<{ text: string; props?: Record<string, unknown> }>;
       sourceParagraphProps?: Record<string, unknown>;
@@ -4768,18 +4770,17 @@ describe('public ui — command reason taxonomy', () => {
     type BlockReader = { blockSources: typeof blockSources };
     const getNodeForInput = (sources: typeof blockSources, input: { nodeId: string; story?: unknown }) => {
       const block = input.nodeId === 'P1' ? sources.P1 : sources.rest;
+      const hasFloatingPicture = input.nodeId === 'P1' ? opts.sourceHasFloatingPicture : opts.targetHasFloatingPicture;
       return {
         node: {
           kind: 'paragraph',
           paragraph: {
             styleRef: block.styleRef,
             props: block.props,
-            inlines: block.runs.map((run) => ({
-              run: {
-                text: run.text,
-                props: run.props ?? {},
-              },
-            })),
+            inlines: [
+              ...(hasFloatingPicture ? [{ kind: 'image', image: { src: '/word/media/picture.png' } }] : []),
+              ...block.runs.map((run) => ({ run: { text: run.text, props: run.props ?? {} } })),
+            ],
           },
         },
         address: {
@@ -5455,7 +5456,9 @@ describe('public ui — command reason taxonomy', () => {
       });
       const fixture = makeFormatPainterSuperdoc({
         applyResult: mutation,
-        ...(route === 'inline' ? {} : { sourceParagraphProps: { alignment: 'center' } }),
+        ...(route === 'inline'
+          ? { targetRange: { start: 0, end: 4 } }
+          : { sourceParagraphProps: { alignment: 'center' } }),
       });
       const doc = fixture.superdoc.activeEditor.doc;
       if (route === 'plan') Object.assign(doc, { plan: { execute: mutation } });
@@ -6558,6 +6561,230 @@ describe('public ui — command reason taxonomy', () => {
     }
   });
 
+  it.each([
+    {
+      source: 'whole text',
+      target: 'caret',
+      sourceStart: 0,
+      sourceEnd: 5,
+      targetStart: 2,
+      targetEnd: 2,
+      copySpacing: true,
+    },
+    {
+      source: 'caret',
+      target: 'whole text',
+      sourceStart: 2,
+      sourceEnd: 2,
+      targetStart: 0,
+      targetEnd: 5,
+      copySpacing: true,
+    },
+    {
+      source: 'whole text',
+      target: 'whole text',
+      sourceStart: 0,
+      sourceEnd: 5,
+      targetStart: 0,
+      targetEnd: 5,
+      copySpacing: true,
+    },
+    {
+      source: 'partial text',
+      target: 'whole text',
+      sourceStart: 1,
+      sourceEnd: 5,
+      targetStart: 0,
+      targetEnd: 5,
+      copySpacing: false,
+    },
+    {
+      source: 'whole text',
+      target: 'partial text',
+      sourceStart: 0,
+      sourceEnd: 5,
+      targetStart: 0,
+      targetEnd: 4,
+      copySpacing: false,
+    },
+  ])(
+    'SD-8328 copy-format applies the correct spacing from $source to $target',
+    async ({ sourceStart, sourceEnd, targetStart, targetEnd, copySpacing }) => {
+      const { superdoc, apply, setSpacing, clearSpacing, setSelection, targetSelection } = makeFormatPainterSuperdoc({
+        sourceRange: { start: sourceStart, end: sourceEnd },
+        targetRange: { start: targetStart, end: targetEnd },
+        sourceEmpty: sourceStart === sourceEnd,
+        targetEmpty: targetStart === targetEnd,
+        sourceParagraphMark: false,
+        targetParagraphMark: false,
+        sourceRuns: [
+          { text: 'he', props: { bold: true } },
+          { text: 'llo', props: { bold: true } },
+        ],
+        sourceParagraphProps: { spacing: { line: 2, lineRule: 'auto' } },
+        targetParagraphProps: { spacing: { line: 1, before: 24, lineRule: 'auto' } },
+      });
+      const ui = createSuperDocUI({ superdoc });
+
+      expect(await ui.commands.executeAsync('copy-format')).toBe(true);
+      setSelection(targetSelection);
+      expect(await ui.formatPainter.notifyPointerUp()).toBe(true);
+
+      if (targetStart !== targetEnd) {
+        expect(apply).toHaveBeenCalledWith(
+          expect.objectContaining({ inline: expect.objectContaining({ bold: true }) }),
+          { offsetSpace: 'kernel' },
+        );
+      }
+      if (copySpacing) {
+        const target = { kind: 'block', nodeType: 'paragraph', nodeId: 'P2' };
+        expect(setSpacing).toHaveBeenCalledExactlyOnceWith({ target, line: 480, lineRule: 'auto' });
+        expect(clearSpacing).toHaveBeenCalledExactlyOnceWith({ target });
+      } else {
+        expect(setSpacing).not.toHaveBeenCalled();
+        expect(clearSpacing).not.toHaveBeenCalled();
+      }
+    },
+  );
+
+  it.each([
+    {
+      scope: 'whole source',
+      sourceHasFloatingPicture: true,
+      targetHasFloatingPicture: false,
+      sourceEnd: 5,
+      targetEnd: 5,
+    },
+    {
+      scope: 'whole target',
+      sourceHasFloatingPicture: false,
+      targetHasFloatingPicture: true,
+      sourceEnd: 5,
+      targetEnd: 5,
+    },
+    {
+      scope: 'partial source',
+      sourceHasFloatingPicture: true,
+      targetHasFloatingPicture: true,
+      sourceEnd: 4,
+      targetEnd: 5,
+    },
+    {
+      scope: 'partial target',
+      sourceHasFloatingPicture: true,
+      targetHasFloatingPicture: true,
+      sourceEnd: 5,
+      targetEnd: 4,
+    },
+  ])(
+    'SD-8328 copy-format checks $scope text coverage with a floating picture',
+    async ({ sourceHasFloatingPicture, targetHasFloatingPicture, sourceEnd, targetEnd }) => {
+      const { superdoc, apply, setSelection, targetSelection } = makeFormatPainterSuperdoc({
+        sourceHasFloatingPicture,
+        targetHasFloatingPicture,
+        sourceRange: { start: 0, end: sourceEnd },
+        targetRange: { start: 0, end: targetEnd },
+        sourceParagraphMark: false,
+        targetParagraphMark: false,
+        sourceParagraphProps: { spacing: { line: 2, lineRule: 'auto' } },
+        targetParagraphProps: { spacing: { line: 1, lineRule: 'auto' } },
+      });
+      const execute = vi.fn(() => ({ success: true }));
+      Object.assign(superdoc.activeEditor, { editorVersion: 2 });
+      Object.assign(superdoc.activeEditor.doc, { plan: { execute } });
+      const ui = createSuperDocUI({ superdoc });
+
+      expect(await ui.commands.executeAsync('copy-format')).toBe(true);
+      setSelection(targetSelection);
+      expect(await ui.formatPainter.notifyPointerUp()).toBe(true);
+
+      if (sourceEnd === 5 && targetEnd === 5) {
+        expect(execute).toHaveBeenCalledExactlyOnceWith({
+          atomic: true,
+          entries: expect.arrayContaining([
+            expect.objectContaining({
+              operationId: 'format.paragraph.setSpacing',
+              input: {
+                target: { kind: 'block', nodeType: 'paragraph', nodeId: 'P2' },
+                line: 480,
+                lineRule: 'auto',
+              },
+            }),
+          ]),
+        });
+      } else {
+        expect(execute).not.toHaveBeenCalled();
+        expect(apply).toHaveBeenCalledWith(
+          expect.objectContaining({ inline: expect.objectContaining({ bold: true }) }),
+          { offsetSpace: 'kernel' },
+        );
+      }
+      ui.destroy();
+    },
+  );
+
+  it.each([7, 8])('SD-8328 uses the live source extent at offset %s without indexed range reads', async (sourceEnd) => {
+    const wrappedText = 'A\uFFFCB\u00ADCD';
+    const { superdoc, apply, setSelection, targetSelection } = makeFormatPainterSuperdoc({
+      sourceRuns: [{ text: wrappedText, props: { bold: true } }],
+      targetRuns: [{ text: wrappedText }],
+      sourceParagraphMark: false,
+      targetParagraphMark: false,
+      sourceParagraphProps: { spacing: { line: 2, lineRule: 'auto' } },
+      targetParagraphProps: { spacing: { line: 1, lineRule: 'auto' } },
+    });
+    const resolve = vi.fn(() => ({
+      target: { end: { kind: 'text', blockId: 'P1', offset: 7 } },
+    }));
+    const execute = vi.fn(() => ({ success: true }));
+    Object.assign(superdoc.activeEditor, { editorVersion: 2 });
+    Object.assign(superdoc.activeEditor.doc, { ranges: { resolve }, plan: { execute } });
+    setSelection({
+      ...targetSelection,
+      target: { kind: 'text', segments: [{ blockId: 'P1', range: { start: 0, end: sourceEnd } }] },
+      selectionTarget: {
+        kind: 'selection',
+        start: { kind: 'text', blockId: 'P1', offset: 0 },
+        end: { kind: 'text', blockId: 'P1', offset: sourceEnd },
+      },
+      paragraphTextLengths: { P1: 8 },
+    });
+    targetSelection.target.segments = [
+      { blockId: 'P2', range: { start: 0, end: 8 } },
+      { blockId: 'P3', range: { start: 0, end: 8 } },
+    ];
+    targetSelection.selectionTarget.end = { kind: 'text', blockId: 'P3', offset: 8 };
+    const ui = createSuperDocUI({ superdoc });
+    try {
+      expect(await ui.commands.executeAsync('copy-format')).toBe(true);
+      setSelection({ ...targetSelection, paragraphTextLengths: { P2: 8, P3: 8 } });
+      expect(await ui.formatPainter.notifyPointerUp()).toBe(true);
+
+      expect(resolve).not.toHaveBeenCalled();
+      if (sourceEnd === 8) {
+        expect(execute).toHaveBeenCalledWith({
+          atomic: true,
+          entries: expect.arrayContaining(
+            ['P2', 'P3'].map((nodeId) =>
+              expect.objectContaining({
+                operationId: 'format.paragraph.setSpacing',
+                input: { target: { kind: 'block', nodeType: 'paragraph', nodeId }, line: 480, lineRule: 'auto' },
+              }),
+            ),
+          ),
+        });
+      } else {
+        expect(execute).not.toHaveBeenCalled();
+        expect(apply).toHaveBeenCalledWith(
+          expect.objectContaining({ inline: expect.objectContaining({ bold: true }) }),
+          { offsetSpace: 'kernel' },
+        );
+      }
+    } finally {
+      ui.destroy();
+    }
+  });
+
   it('copy-format replaces target paragraph spacing with the source spacing in twips', async () => {
     const { superdoc, setSpacing, clearSpacing, setSelection, targetSelection } = makeFormatPainterSuperdoc({
       sourceParagraphProps: { spacing: { before: 6, after: 12, line: 1.5, lineRule: 'auto' } },
@@ -7151,9 +7378,10 @@ describe('public ui — command reason taxonomy', () => {
     ui.destroy();
   });
 
-  it.each([true, false])(
-    'copy-format preserves default inheritance only when the named paragraph style transfers (marked=%s)',
-    async (marked) => {
+  it.each(['marked', 'whole text', 'partial text'])(
+    'copy-format preserves default inheritance only when the named paragraph style transfers (%s target)',
+    async (targetScope) => {
+      const transfersStyle = targetScope !== 'partial text';
       const read = vi.fn().mockImplementation((input) => ({
         success: true,
         values:
@@ -7167,7 +7395,8 @@ describe('public ui — command reason taxonomy', () => {
       const { superdoc, apply, setStyle, setSelection, targetSelection } = makeFormatPainterSuperdoc({
         sourceStyleRef: 'PaintStyle',
         sourceParagraphMark: true,
-        targetParagraphMark: marked,
+        targetParagraphMark: targetScope === 'marked',
+        targetRange: { start: 0, end: transfersStyle ? 5 : 4 },
         readEffectiveInlineUniformity: read,
       });
       const ui = createSuperDocUI({ superdoc });
@@ -7177,10 +7406,10 @@ describe('public ui — command reason taxonomy', () => {
       await vi.waitFor(() => expect(apply).toHaveBeenCalledTimes(1));
       expect(apply.mock.calls[0][0].inline).toMatchObject({
         bold: true,
-        fontFamily: marked ? null : 'Source default',
-        fontSize: marked ? null : 13,
+        fontFamily: transfersStyle ? null : 'Source default',
+        fontSize: transfersStyle ? null : 13,
       });
-      if (marked)
+      if (transfersStyle)
         await vi.waitFor(() =>
           expect(setStyle).toHaveBeenCalledWith({
             target: { kind: 'block', nodeType: 'paragraph', nodeId: 'P2' },

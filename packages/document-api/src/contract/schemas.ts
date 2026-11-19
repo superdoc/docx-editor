@@ -8897,6 +8897,11 @@ const operationSchemas: Record<OperationId, OperationSchemaSet> = {
         input: objectSchema(
           {
             includeText: { type: 'boolean' },
+            includeLogicalChanges: {
+              type: 'boolean',
+              description:
+                'Include logicalChangeIds for all overlapping inline, structural and property revisions. Omitted by default.',
+            },
           },
           [],
         ),
@@ -8944,6 +8949,11 @@ const operationSchemas: Record<OperationId, OperationSchemaSet> = {
             activeMarks: arraySchema({ type: 'string' }),
             activeCommentIds: arraySchema({ type: 'string' }),
             activeChangeIds: arraySchema({ type: 'string' }),
+            logicalChangeIds: {
+              ...arraySchema({ type: 'string' }),
+              description:
+                'Canonical logical tracked-change IDs intersecting the current selection, with aliases deduplicated. Present only when includeLogicalChanges is true.',
+            },
             text: { type: 'string' },
           },
           ['empty', 'target', 'activeMarks', 'activeCommentIds', 'activeChangeIds'],

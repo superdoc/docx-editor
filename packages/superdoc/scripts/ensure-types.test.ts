@@ -46,6 +46,8 @@ function seedDist(files: Record<string, string>, { withEntries = true } = {}): S
     ? {
         'superdoc/src/public/index.d.ts': 'declare class SuperDoc {}\nexport { SuperDoc };\n',
         ...Object.fromEntries(publicEntries.map((entry) => [`superdoc/src/public/${entry}.d.ts`, 'export {};\n'])),
+        'superdoc/src/public/collaboration.d.ts':
+          'export declare function resolveCollaborationRoomName(documentId: string): string;\n',
       }
     : {};
   const input = { ...entries, ...files };
@@ -140,6 +142,7 @@ describe('ensure-types shared/common relocation', () => {
       record(seeded, runs, {
         outputFiles: [
           'superdoc/src/public/index.d.ts',
+          'superdoc/src/public/collaboration.d.cts',
           'superdoc/src/components/CommentsLayer/use-comment.d.ts',
           'superdoc/src/core/document-open-telemetry.d.ts',
           'superdoc/src/core/create-app.d.ts',

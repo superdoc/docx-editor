@@ -21,6 +21,9 @@ export {};
 --- superdoc/src/public/collaboration-worker.d.ts
 export {};
 
+--- superdoc/src/public/collaboration.d.ts
+export declare function resolveCollaborationRoomName(documentId: string): string;
+
 --- superdoc/src/core/collaboration/helpers.d.ts
 import { NotACommonExport } from '../../../../../shared/common';
 export type Missing = NotACommonExport;

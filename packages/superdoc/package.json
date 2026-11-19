@@ -89,7 +89,15 @@
       "require": "./dist/public/collaboration-worker.cjs"
     },
     "./style.css": "./dist/style.css",
-    "./style.layered.css": "./dist/style.layered.css"
+    "./style.layered.css": "./dist/style.layered.css",
+    "./collaboration": {
+      "types": {
+        "import": "./dist/superdoc/src/public/collaboration.d.ts",
+        "require": "./dist/superdoc/src/public/collaboration.d.cts"
+      },
+      "import": "./dist/public/collaboration.es.js",
+      "require": "./dist/public/collaboration.cjs"
+    }
   },
   "types": "./dist/superdoc/src/public/index.d.ts",
   "typesVersions": {
@@ -108,6 +116,9 @@
       ],
       "collaboration-worker": [
         "./dist/superdoc/src/public/collaboration-worker.d.ts"
+      ],
+      "collaboration": [
+        "./dist/superdoc/src/public/collaboration.d.ts"
       ]
     }
   },

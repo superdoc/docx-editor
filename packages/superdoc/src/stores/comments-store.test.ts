@@ -4873,6 +4873,84 @@ describe('comments-store v2 pending document comments', () => {
     },
   );
 
+  const makeCommentDocument = () => {
+    const items = [
+      { commentId: 'mine', fileId: 'doc-1', commentText: 'My thread', creatorName: 'Me' },
+      { commentId: 'peer', fileId: 'doc-1', commentText: 'Peer thread', creatorName: 'Peer' },
+      { commentId: 'peer-reply', parentCommentId: 'peer', fileId: 'doc-1', commentText: 'Peer reply' },
+    ];
+    const thread = (commentId) => {
+      const root = items.find((item) => item.commentId === commentId)?.parentCommentId ?? commentId;
+      return { items: items.filter((item) => item.commentId === root || item.parentCommentId === root) };
+    };
+    const adapter = makeV2CommentsAdapter({
+      documentId: 'doc-1',
+      commitPendingComment: vi.fn(async ({ text }) => {
+        items.push({ commentId: 'created', fileId: 'doc-1', commentText: text, creatorName: 'Me' });
+        return { ok: true, createdCommentId: 'created', complete: false, ...thread('created') };
+      }),
+      reply: vi.fn(async ({ parentCommentId, text }) => {
+        items.push({ commentId: 'created', parentCommentId, fileId: 'doc-1', commentText: text, creatorName: 'Me' });
+        return { ok: true, createdCommentId: 'created', complete: false, ...thread('created') };
+      }),
+      edit: vi.fn(async ({ commentId, text }) => {
+        items.find((item) => item.commentId === commentId).commentText = text;
+        return { ok: true, complete: false, ...thread(commentId) };
+      }),
+      mapV2CommentToUseCommentInput: vi.fn((item) => item),
+    });
+    const superdoc = makeSuperdoc(adapter);
+    superdoc.config = { isInternal: true };
+    store.setV2CommentsAdapter(adapter);
+    store.commentsList = [useComment(items[0])];
+    for (const item of items.slice(1)) {
+      store.addHydratedComment({ superdoc, comment: useComment(item), skipEditorUpdate: true });
+    }
+    return { adapter, superdoc, items };
+  };
+
+  it.each([
+    [
+      'a new comment',
+      (superdoc) => store.addComment({ superdoc, comment: useComment({ fileId: 'doc-1', commentText: 'New' }) }),
+    ],
+    [
+      'a reply through addComment',
+      (superdoc) =>
+        store.addComment({
+          superdoc,
+          comment: useComment({ fileId: 'doc-1', parentCommentId: 'mine', commentText: 'New' }),
+        }),
+    ],
+    ['a reply', (superdoc) => store.replyCommentV2({ superdoc, parentCommentId: 'mine', text: 'New' })],
+    ['an edit', (superdoc) => store.editCommentV2({ superdoc, commentId: 'mine', text: 'New' })],
+  ])('keeps threads outside the result when %s returns only its own thread', async (_write, write) => {
+    const { superdoc, items } = makeCommentDocument();
+
+    expect(await write(superdoc)).toMatchObject({ ok: true });
+
+    expect(store.commentsList.map(({ commentId, commentText }) => ({ commentId, commentText }))).toEqual(
+      items.map(({ commentId, commentText }) => ({ commentId, commentText })),
+    );
+  });
+
+  it('removes threads missing from a complete result after a new comment', async () => {
+    const { adapter, superdoc, items } = makeCommentDocument();
+    adapter.commitPendingComment.mockImplementation(async ({ text }) => ({
+      ok: true,
+      createdCommentId: 'created',
+      items: [items[0], { commentId: 'created', fileId: 'doc-1', commentText: text }],
+    }));
+
+    expect(
+      await store.addComment({ superdoc, comment: useComment({ fileId: 'doc-1', commentText: 'New' }) }),
+    ).toMatchObject({
+      ok: true,
+    });
+
+    expect(store.commentsList.map((row) => row.commentId)).toEqual(['mine', 'created']);
+  });
+
   it.each([
     { instance: null, expectedInstance: '0' },
     { instance: 'created-page-2', expectedInstance: 'created-page-2' },

@@ -1355,6 +1355,7 @@ export const useCommentsStore = defineStore('comments', () => {
           adapter: v2Adapter,
           documentId: v2Adapter.documentId,
           items: outcome.items,
+          pruneStale: outcome.complete !== false,
         });
         const created = getV2CreatedComment({ outcome, reconciled, documentId: v2Adapter.documentId });
         const createdId = created?.commentId ?? null;

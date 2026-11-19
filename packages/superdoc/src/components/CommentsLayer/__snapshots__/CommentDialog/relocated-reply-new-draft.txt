@@ -98,6 +98,7 @@ comments-update events:
       "createdTime": 1795089600000,
       "isInternal": true,
       "commentText": "Submitted during layout switch",
+      "commentFormat": "html",
       "selection": {
         "documentId": "doc-1",
         "page": 1,

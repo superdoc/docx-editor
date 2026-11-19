@@ -49,6 +49,7 @@ import CommentInput from './CommentInput.vue';
 import { COMMENT_RECONCILIATION_TOKEN, type CommentModel } from './use-comment';
 import Avatar from '../general/Avatar.vue';
 import { renderCommentHtml } from './comment-urls.js';
+import { commentBodyAsHtml } from './comment-text-html.js';
 import { isFiniteNumber } from '../../helpers/is-finite-number.js';
 import {
   trackedChangeRowSideGroup,
@@ -714,7 +715,7 @@ const comments = computed(() => {
 });
 
 const renderedCommentTexts = computed(
-  () => new Map(comments.value.map((comment) => [comment.commentId, renderCommentHtml(comment.commentText)])),
+  () => new Map(comments.value.map((comment) => [comment.commentId, renderCommentHtml(commentBodyAsHtml(comment))])),
 );
 
 const handleDialogClick = (event: MouseEvent) => {
@@ -1630,7 +1631,7 @@ const handleOverflowSelect = async (value: string, comment: CommentModel) => {
         };
         commentEditSessions.set(commentsStore, session);
       }
-      currentCommentText.value = comment?.commentText ?? '';
+      currentCommentText.value = comment ? commentBodyAsHtml(comment) : '';
       currentCommentMentions.value = Array.isArray(comment?.mentions) ? [...comment.mentions] : [];
       activeComment.value = props.comment.commentId;
       if (props.floatingInstanceId) {

@@ -80,6 +80,7 @@ comments-update events:
       "createdTime": 1795089600000,
       "isInternal": true,
       "commentText": "Same submitted text",
+      "commentFormat": "html",
       "selection": {
         "documentId": "doc-1",
         "page": 1,
@@ -139,6 +140,7 @@ comments-update events:
       "createdTime": 1795089600000,
       "isInternal": true,
       "commentText": "Same submitted text",
+      "commentFormat": "html",
       "selection": {
         "documentId": "doc-1",
         "page": 1,

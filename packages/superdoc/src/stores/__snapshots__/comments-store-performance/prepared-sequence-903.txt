@@ -11,6 +11,7 @@ row fields not listed below match this blank row
   createdTime=1700000000000
   isInternal=true
   commentText=""
+  commentFormat="html"
   selection={"documentId":"doc-1","page":1,"selectionBounds":{}}
   floatingPosition={"top":0,"left":0,"right":0,"bottom":0}
   deletedText=null

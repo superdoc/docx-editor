@@ -3027,6 +3027,29 @@ describe('comments-store v2 tracked-change hydration', () => {
     expect(reply.threadingParentCommentId).toBe('tc-1');
   });
 
+  it('keeps a markup-shaped first reply on a tracked change visible instead of treating it as an empty sidecar', () => {
+    const items = [
+      {
+        commentId: '0',
+        fileId: 'doc-1',
+        parentCommentId: null,
+        trackedChangeParentId: 'tc-1',
+        trackedChangeThreadParentId: 'tc-1',
+        commentText: '<TODO>',
+        commentFormat: 'text',
+      },
+    ];
+    const adapter = makeAdapter(items);
+    const superdoc = makeSuperdoc(adapter);
+    store.commentsList = [makeTrackedChangeRow({ commentId: 'tc-1' })];
+    store.setV2CommentsAdapter(adapter);
+
+    store.reconcileCommentsFromV2({ superdoc, adapter, documentId: 'doc-1', items });
+
+    expect(store.commentsList.map((comment) => comment.commentId).sort()).toEqual(['0', 'tc-1']);
+    expect(store.commentsList.find((comment) => comment.commentId === '0').commentText).toBe('<TODO>');
+  });
+
   it('keeps a spatial-only V2 comment as a standalone grouped row', () => {
     const items = [
       {

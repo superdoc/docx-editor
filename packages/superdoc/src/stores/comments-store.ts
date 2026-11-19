@@ -53,6 +53,7 @@ import {
   waitForTrackedDecisionCanonicalPaint,
 } from './helpers/tracked-change-decision.js';
 import { normalizeV2CommentDraftText } from './helpers/comment-draft-text.js';
+import { commentBodyAsHtml, isBlankCommentBody } from '../components/CommentsLayer/comment-text-html.js';
 import { createCommentIdentity, trackedChangeThreadParentIdForComment } from './helpers/comment-identity.js';
 import type { TrackedChangeSideGroup } from './helpers/tracked-change-thread-index.js';
 import {
@@ -1311,7 +1312,7 @@ export const useCommentsStore = defineStore('comments', () => {
       // `host.getHandles().comments.list()`. This keeps the sidebar
       // receipt-driven; rejected mutations never produce orphan sidebar rows.
       const submittedPendingRequest = pendingCommentRequest;
-      const text = normalizeV2CommentDraftText(pendingDraft ? currentCommentText.value : comment.commentText);
+      const text = normalizeV2CommentDraftText(pendingDraft ? currentCommentText.value : commentBodyAsHtml(comment));
       const mentions = pendingComment.value ? currentCommentMentions.value : (comment.mentions ?? []);
       const target = pendingComment.value ? pendingV2CommentTarget.value : null;
       const parentCommentId = comment.parentCommentId
@@ -1403,10 +1404,13 @@ export const useCommentsStore = defineStore('comments', () => {
 
     const newComment = useComment(comment.getValues());
 
-    const text = pendingComment.value && !preserveDraft ? currentCommentText.value : comment.commentText;
+    const usesDraft = Boolean(pendingComment.value) && !preserveDraft;
+    const text = usesDraft ? currentCommentText.value : comment.commentText;
     if (text === '') {
       newComment.commentText = '';
       newComment.mentions = [];
+    } else if (!usesDraft && newComment.commentFormat === 'text') {
+      newComment.commentText = text;
     } else {
       newComment.setText({ text, suppressUpdate: true });
     }
@@ -1880,13 +1884,6 @@ export const useCommentsStore = defineStore('comments', () => {
       .filter(isPresent);
   };
 
-  const isBlankDirectoryCommentText = (value: unknown) =>
-    typeof value !== 'string' ||
-    value
-      .replace(/<[^>]*>/g, '')
-      .replace(/&nbsp;/gi, ' ')
-      .trim().length === 0;
-
   const trackedChangeDirectoryComment = (params: V2TrackedChangeCommentParams | null) => {
     if (!params || params.event === 'omit' || params.changeId == null) return null;
     return getPendingComment({
@@ -1974,7 +1971,7 @@ export const useCommentsStore = defineStore('comments', () => {
         input.trackedChange !== true &&
         input.trackedChangeThreadParentId &&
         !input.parentCommentId &&
-        isBlankDirectoryCommentText(input.commentText)
+        isBlankCommentBody(input)
       ) {
         trackedParentBySidecarId.set(String(input.commentId), String(input.trackedChangeThreadParentId));
       }
@@ -2761,19 +2758,10 @@ export const useCommentsStore = defineStore('comments', () => {
         const normalizedEffectiveDocumentId = effectiveDocumentId != null ? String(effectiveDocumentId) : null;
         const document = effectiveDocumentId ? findDocument(effectiveDocumentId) : null;
         const fileType = document?.type ?? null;
-        const isBlankV2CommentText = (value: unknown) => {
-          if (typeof value !== 'string') return true;
-          return (
-            value
-              .replace(/<[^>]*>/g, '')
-              .replace(/&nbsp;/gi, ' ')
-              .trim().length === 0
-          );
-        };
         const isV2TrackedChangeSidecarCommentInput = (input: CommentInputParams | null | undefined) => {
           if (!input || input.trackedChange === true) return false;
           if (!input.trackedChangeThreadParentId || input.parentCommentId) return false;
-          return isBlankV2CommentText(input.commentText);
+          return isBlankCommentBody(input);
         };
 
         // Capture active row family BEFORE mutation so active-row clearing is
@@ -2898,6 +2886,7 @@ export const useCommentsStore = defineStore('comments', () => {
 
         const applyUpdate = (existing: CommentModel, input: V2CommentInput) => {
           existing.commentText = input.commentText ?? existing.commentText;
+          existing.commentFormat = input.commentFormat ?? existing.commentFormat;
           existing.mentions = Array.isArray(input.mentions) ? input.mentions : [];
           existing.isInternal = typeof input.isInternal === 'boolean' ? input.isInternal : existing.isInternal;
           const hasResolvedTime = typeof input.resolvedTime === 'number';

@@ -35,6 +35,7 @@ comments-update events:
       "createdTime": 1795089600000,
       "isInternal": true,
       "commentText": "one delayed new comment",
+      "commentFormat": "html",
       "selection": {
         "documentId": "doc-1",
         "page": 1,

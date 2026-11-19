@@ -7,6 +7,7 @@ import useSelection from '../../helpers/use-selection.js';
 import { DOCUMENT_EDITOR_SELECTION_SOURCE } from '../../helpers/selection-source.js';
 import type { Modules } from '../../core/types/index.js';
 import type {
+  CommentFormat,
   CommentIdentity,
   CommentInputParams,
   CommentMention,
@@ -93,6 +94,7 @@ export default function useComment(params: UseCommentParams) {
   const originalXmlStructure = params.originalXmlStructure;
 
   const commentText = ref(params.commentText || '');
+  const commentFormat = ref<CommentFormat>(params.commentFormat === 'text' ? 'text' : 'html');
 
   const selection: CommentSelection = params.selection
     ? useSelection(params.selection)
@@ -193,6 +195,7 @@ export default function useComment(params: UseCommentParams) {
   const setText = ({ text, superdoc, suppressUpdate }: SetTextParams): ReadOnlyMutationOutcome | undefined => {
     if (!suppressUpdate && commentsAreReadOnly(superdoc)) return readOnlyMutationOutcome();
     commentText.value = text;
+    commentFormat.value = 'html';
 
     // Track mentions
     mentions.value = extractMentions(text);
@@ -309,6 +312,7 @@ export default function useComment(params: UseCommentParams) {
       docxCommentJSON: docxCommentJSON.value,
       isInternal: isInternal.value,
       commentText: commentText.value,
+      commentFormat: commentFormat.value,
       selection: selection ? selection.getValues() : null,
       trackedChange: trackedChange.value,
       trackedChangeText: trackedChangeText.value,
@@ -360,6 +364,7 @@ export default function useComment(params: UseCommentParams) {
     createdTime,
     isInternal,
     commentText,
+    commentFormat,
     selection,
     floatingPosition,
     trackedChange,

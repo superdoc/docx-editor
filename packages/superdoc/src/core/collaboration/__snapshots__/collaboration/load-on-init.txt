@@ -37,6 +37,7 @@ store:
     "docxCommentJSON": null,
     "isInternal": true,
     "commentText": "Hello",
+    "commentFormat": "html",
     "selection": {
       "page": 1,
       "selectionBounds": {}
@@ -76,6 +77,7 @@ store:
     "docxCommentJSON": null,
     "isInternal": false,
     "commentText": "Another",
+    "commentFormat": "html",
     "selection": {
       "page": 1,
       "selectionBounds": {}

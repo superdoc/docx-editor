@@ -41,6 +41,7 @@ comments-update events:
       "createdTime": 1795089600000,
       "isInternal": true,
       "commentText": "Open",
+      "commentFormat": "html",
       "selection": {
         "documentId": "doc-1",
         "page": 1,

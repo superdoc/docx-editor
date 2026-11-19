@@ -16,6 +16,7 @@ comments-update events:
       "createdTime": 1795089600000,
       "isInternal": true,
       "commentText": "Parent",
+      "commentFormat": "html",
       "selection": {
         "documentId": "doc-1",
         "page": 1,
@@ -94,6 +95,7 @@ comments-update events:
       "createdTime": 1795089600000,
       "isInternal": true,
       "commentText": "Keep my reply",
+      "commentFormat": "html",
       "selection": {
         "documentId": "doc-1",
         "page": 1,
@@ -151,6 +153,7 @@ comments-update events:
       "createdTime": 1795089600000,
       "isInternal": true,
       "commentText": "Parent",
+      "commentFormat": "html",
       "selection": {
         "documentId": "doc-1",
         "page": 1,

@@ -37,6 +37,7 @@ store:
     "docxCommentJSON": null,
     "isInternal": true,
     "commentText": "legacy without commentId",
+    "commentFormat": "html",
     "selection": {
       "page": 1,
       "selectionBounds": {}
@@ -75,6 +76,7 @@ store:
     "docxCommentJSON": null,
     "isInternal": true,
     "commentText": "normal comment",
+    "commentFormat": "html",
     "selection": {
       "page": 1,
       "selectionBounds": {}

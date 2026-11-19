@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import { createPinia, setActivePinia } from 'pinia';
 import { computed, toRaw } from 'vue';
@@ -225,10 +224,99 @@ function snapshot(fixture: ReturnType<typeof createFixture>, result: unknown) {
   );
 }
 
+type Fields = Record<string, unknown>;
+type RecordedState = Fields & { label: string; rows: Fields[]; liveRows: Fields[] };
+
+function json(value: unknown) {
+  return JSON.stringify(value) ?? 'undefined';
+}
+
+function rowFields(live: Fields, values: Fields) {
+  const fields = new Map<string, string>();
+  for (const key of Object.keys(live)) {
+    if (key !== 'commentId') fields.set(key, json(live[key]));
+  }
+  for (const key of new Set([...Object.keys(live), ...Object.keys(values)])) {
+    if (json(values[key]) !== json(live[key])) fields.set(`getValues.${key}`, json(values[key]));
+  }
+  return fields;
+}
+
+function rowsByKey(state: RecordedState) {
+  const occurrences = new Map<string, number>();
+  const rows = new Map<string, Map<string, string>>();
+  state.liveRows.forEach((live, index) => {
+    const id = String(live.commentId);
+    const occurrence = (occurrences.get(id) ?? 0) + 1;
+    occurrences.set(id, occurrence);
+    rows.set(occurrence > 1 ? `${id}#${occurrence}` : id, rowFields(live, state.rows[index] ?? {}));
+  });
+  return rows;
+}
+
+function describeField(key: string, fields: Map<string, string>) {
+  const text = fields.get(key);
+  if (text !== undefined) return ` ${key}=${text}`;
+  return key.startsWith('getValues.') ? ` ${key} matches live` : ` ${key}=undefined`;
+}
+
+function changedFields(fields: Map<string, string>, baseline: Map<string, string>) {
+  return [...new Set([...baseline.keys(), ...fields.keys()])]
+    .filter((key) => fields.get(key) !== baseline.get(key))
+    .map((key) => describeField(key, fields))
+    .join('');
+}
+
+function flatten(path: string, value: unknown, lines: Map<string, string>) {
+  const entries = value && typeof value === 'object' && !Array.isArray(value) ? Object.entries(value) : [];
+  if (!entries.length) lines.set(path, json(value));
+  for (const [key, child] of entries) flatten(`${path}.${key}`, child, lines);
+}
+
+function recordSequence(fixture: ReturnType<typeof createFixture>, states: RecordedState[]) {
+  const blank = useComment({ commentId: 'blank', fileId: 'doc-1', fileType: fixture.hostStore.documents[0]?.type });
+  const blankFields = rowFields(JSON.parse(JSON.stringify(blank)), JSON.parse(JSON.stringify(blank.getValues())));
+  const baseline = [
+    'row fields not listed below match this blank row',
+    ...[...blankFields.keys()].map((key) => ` ${describeField(key, blankFields)}`),
+  ];
+  let previous = new Map<string, string>();
+  let previousRows = new Map<string, Map<string, string>>();
+  const lastSeen = new Map<string, Map<string, string>>();
+  const steps = states.map((state) => {
+    const lines = new Map<string, string>();
+    for (const [key, value] of Object.entries(state)) {
+      if (key !== 'label' && key !== 'rows' && key !== 'liveRows') flatten(key, value, lines);
+    }
+    const rows = rowsByKey(state);
+    lines.set('order', [...rows.keys()].join(' '));
+    const changed = [...lines].filter(([path, text]) => previous.get(path) !== text);
+    const removed = [...previous.keys()].filter((path) => !lines.has(path));
+    const rowLines = [...rows].flatMap(([id, fields]) => {
+      const seen = lastSeen.get(id);
+      const delta = changedFields(fields, seen ?? blankFields);
+      lastSeen.set(id, fields);
+      if (!previousRows.has(id)) return [`  row ${id} ${seen ? 'returns' : 'added'}${delta}`];
+      return delta ? [`  row ${id} changed${delta}`] : [];
+    });
+    const droppedRows = [...previousRows.keys()].filter((id) => !rows.has(id)).map((id) => `  row ${id} removed`);
+    previous = lines;
+    previousRows = rows;
+    return [
+      state.label,
+      ...changed.map(([path, text]) => `  ${path}: ${text}`),
+      ...removed.map((path) => `  ${path} removed`),
+      ...rowLines,
+      ...droppedRows,
+    ];
+  });
+  return `${[baseline, ...steps].map((lines) => lines.join('\n')).join('\n\n')}\n`;
+}
+
 function runSequence(seed: number) {
   const fixture = createFixture();
   const random = randomGenerator(seed);
-  const states = [];
+  const states: RecordedState[] = [];
   fixture.store.commentsList = [useComment({ commentId: 'foreign', fileId: 'doc-2', commentText: 'other' })];
   for (let step = 0; step < 40; step++) {
     const start = random() % 24;
@@ -250,21 +338,25 @@ function runSequence(seed: number) {
     if (step % 9 === 0 && currentRows.length) {
       currentRows[random() % currentRows.length].trackedChangePositionAliases = [`manual-${step}`];
     }
+    const label = `step ${step}: apply rows ${rows.map((row) => row.id).join(' ')}, comments ${comments.map((comment) => comment.commentId).join(' ') || 'none'}`;
     const result = fixture.apply(rows, comments);
-    states.push(snapshot(fixture, result));
+    states.push({ label, ...snapshot(fixture, result) });
     if (step % 11 === 0) {
       fixture.store.setV2TrackedChangesAdapter(null);
-      states.push(snapshot(fixture, fixture.apply(rows, comments)));
+      states.push({
+        label: `${label} again without a tracked-changes adapter`,
+        ...snapshot(fixture, fixture.apply(rows, comments)),
+      });
       fixture.store.setV2TrackedChangesAdapter(fixture.trackedChangesAdapter);
     }
   }
-  return createHash('sha256').update(JSON.stringify(states)).digest('hex');
+  return recordSequence(fixture, states);
 }
 
 function runPreparedSequence(seed: number) {
   const fixture = createFixture();
   const random = randomGenerator(seed);
-  const states = [];
+  const states: RecordedState[] = [];
   for (let version = 1; version <= 36; version++) {
     const start = random() % 15;
     const rows = Array.from({ length: 3 + (random() % 8) }, (_, index) => {
@@ -301,11 +393,13 @@ function runPreparedSequence(seed: number) {
     if (version % 6 === 0 && existing.length) {
       existing[random() % existing.length].trackedChangePositionAliases.push(`manual-${version}`);
     }
-    states.push(snapshot(fixture, apply()));
+    const label = `version ${version}: apply prepared rows ${rows.map((row) => row.id).join(' ')}`;
+    states.push({ label, ...snapshot(fixture, apply()) });
     if (version % 8 === 0) {
       const stale = { ...presentation, coordinate: { ...presentation.coordinate } };
-      states.push(
-        snapshot(
+      states.push({
+        label: `version ${version}: republish the same version with the catalog reused`,
+        ...snapshot(
           fixture,
           apply({
             preparedReview: {
@@ -317,10 +411,10 @@ function runPreparedSequence(seed: number) {
             },
           }),
         ),
-      );
+      });
     }
   }
-  return createHash('sha256').update(JSON.stringify(states)).digest('hex');
+  return recordSequence(fixture, states);
 }
 
 function benchmark() {
@@ -361,27 +455,18 @@ function benchmarkRetained() {
 describe('review window store performance and equivalence', () => {
   afterEach(() => vi.restoreAllMocks());
 
-  it('matches baseline snapshots across seeded window sequences', () => {
+  it.each([3, 42, 777, 123456])('records the store state across seeded window sequence %i', async (seed) => {
     vi.spyOn(Date, 'now').mockReturnValue(1700000000000);
-    const hashes = [3, 42, 777, 123456].map(runSequence);
-    if (process.env.P2_RECORD_EQUIVALENCE) console.info('P2_BASELINE_HASHES', JSON.stringify(hashes));
-    expect(hashes).toEqual([
-      '652ce2daeeafb0d28f74d9f339fa6302cc9722e93ab6f3018c364706ae1c54bd',
-      '29e0cba7a7cb07db228d0c3e6401aecb1a5ea59cd4e9318053dc96b8d3c2bc83',
-      '880420317af7e2581a678042a815dd9349e39c91723be7caf6e9d355cc776fe9',
-      'aedd95ba5b55baa7d223167573bf884c73930070497cb74090838885748b6c40',
-    ]);
+    await expect(runSequence(seed)).toMatchFileSnapshot(
+      `./__snapshots__/comments-store-performance/window-sequence-${seed}.txt`,
+    );
   });
 
-  it('matches baseline snapshots across prepared windows and stale publications', () => {
+  it.each([19, 411, 903])('records the store state across prepared window sequence %i', async (seed) => {
     vi.spyOn(Date, 'now').mockReturnValue(1700000000000);
-    const hashes = [19, 411, 903].map(runPreparedSequence);
-    if (process.env.P2_RECORD_EQUIVALENCE) console.info('P2_PREPARED_HASHES', JSON.stringify(hashes));
-    expect(hashes).toEqual([
-      '31ad3f203ca44c68b96574077a58951e38dcd330c9992df6cee1617e4b046dc3',
-      '4ab7ad52d0e8bf1d1569ec51edc932f8831145d0f5c9dc96e2a249799a1164d3',
-      '082700b0263ce760c353b19682db42a4c63c5714467075bd7083827d9c560982',
-    ]);
+    await expect(runPreparedSequence(seed)).toMatchFileSnapshot(
+      `./__snapshots__/comments-store-performance/prepared-sequence-${seed}.txt`,
+    );
   });
 
   it('retains a pending draft, selection and active row when new tracked rows arrive', () => {

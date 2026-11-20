@@ -1,6 +1,6 @@
 {
   "definition": {
-    "description": "Enable or configure line numbering for a section.",
+    "description": "Enable, configure, or disable line numbering for a section. Enabling with no countBy stores 1. The start value is the stored Word offset. At a restart, start: 1 makes the first eligible line number 2. The distance is in inches. Omitting distance or setting it to zero uses automatic placement. Mounted SuperDoc v2 print layout shows multiples of countBy on eligible body lines and approximates automatic spacing from the physical columns. Section reads can report enabled for imported numbering markup that has no positive integer countBy. Those settings produce no labels.",
     "expectedResult": "Returns a SectionMutationResult receipt; reports NO_OP if line numbering settings already match.",
     "memberPath": "sections.setLineNumbering",
     "metadata": {

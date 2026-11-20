@@ -1183,35 +1183,50 @@ describe('comments-store v2 reopen mutation', () => {
     ]);
   });
 
-  it('applies a successful resolve receipt to the local thread without waiting for readback items', async () => {
-    const adapter = makeAdapter([], {
-      complete: false,
-      visibleWindowSource: 'mutation-receipt',
-      threadLifecycle: { commentId: 'c1', status: 'resolved' },
-      mutationPath: 'document-api',
-    });
-    const superdoc = makeSuperdoc(adapter);
-    store.commentsList = [
-      makeOpenRow(),
-      makeOpenRow({ commentId: 'c2', parentCommentId: 'c1', commentText: 'Reply body' }),
-      makeOpenRow({ commentId: 'c-unrelated', commentText: 'Keep this thread' }),
-    ];
-    store.setV2CommentsAdapter(adapter);
+  it.each([
+    {},
+    { resolvedTime: 1234, resolvedById: 'bob', resolvedByEmail: 'bob@example.test', resolvedByName: 'Bob' },
+  ])(
+    'applies a successful resolve receipt to the local thread without waiting for readback items',
+    async (resolution) => {
+      const expected = { resolvedTime: null, resolvedByName: null, ...resolution };
+      const adapter = makeAdapter([], {
+        complete: false,
+        visibleWindowSource: 'mutation-receipt',
+        threadLifecycle: { commentId: 'c1', status: 'resolved', resolution },
+        mutationPath: 'document-api',
+      });
+      const superdoc = makeSuperdoc(adapter);
+      store.commentsList = [
+        makeOpenRow(),
+        makeOpenRow({ commentId: 'c2', parentCommentId: 'c1', commentText: 'Reply body' }),
+        makeOpenRow({ commentId: 'c-unrelated', commentText: 'Keep this thread' }),
+      ];
+      store.setV2CommentsAdapter(adapter);
 
-    const result = await store.resolveCommentV2({ superdoc, commentId: 'c1' });
+      const result = await store.resolveCommentV2({ superdoc, commentId: 'c1' });
 
-    expect(result).toMatchObject({
-      ok: true,
-      complete: false,
-      visibleWindowSource: 'mutation-receipt',
-      mutationPath: 'document-api',
-    });
-    expect(store.commentsList).toEqual([
-      expect.objectContaining({ commentId: 'c1', resolvedTime: expect.any(Number) }),
-      expect.objectContaining({ commentId: 'c2', resolvedTime: expect.any(Number) }),
-      expect.objectContaining({ commentId: 'c-unrelated', resolvedTime: null }),
-    ]);
-  });
+      expect(result).toMatchObject({
+        ok: true,
+        complete: false,
+        visibleWindowSource: 'mutation-receipt',
+        mutationPath: 'document-api',
+      });
+      expect(store.commentsList).toEqual([
+        expect.objectContaining({ commentId: 'c1', isResolved: true, ...expected }),
+        expect.objectContaining({ commentId: 'c2', isResolved: true, ...expected }),
+        expect.objectContaining({ commentId: 'c-unrelated', resolvedTime: null }),
+      ]);
+      expect(superdoc.emit).toHaveBeenCalledWith(
+        'comments-update',
+        expect.objectContaining({
+          type: 'resolved',
+          comment: expect.objectContaining({ commentId: 'c1', ...expected }),
+        }),
+      );
+      expect(adapter.mapV2CommentToUseCommentInput).not.toHaveBeenCalled();
+    },
+  );
 
   it('applies a successful reopen receipt to the local thread without waiting for readback items', async () => {
     const adapter = makeAdapter([], {

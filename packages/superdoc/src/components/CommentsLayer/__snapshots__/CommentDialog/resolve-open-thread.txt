@@ -48,10 +48,7 @@ comments-update events:
         "selectionBounds": {},
         "source": "<undefined>"
       },
-      "resolvedTime": 1795089600000,
-      "resolvedById": "user-1",
-      "resolvedByEmail": "user@example.com",
-      "resolvedByName": "User"
+      "isResolved": true
     }
   }
 ]
@@ -71,20 +68,12 @@ store:
   "rows": [
     {
       "commentId": "comment-allow-resolve-omitted",
-      "commentText": "Open",
-      "resolvedTime": 1795089600000,
-      "resolvedById": "user-1",
-      "resolvedByEmail": "user@example.com",
-      "resolvedByName": "User"
+      "commentText": "Open"
     },
     {
       "commentId": "reply-allow-resolve-omitted",
       "parentCommentId": "comment-allow-resolve-omitted",
-      "commentText": "Reply in the same thread",
-      "resolvedTime": 1795089600000,
-      "resolvedById": "user-1",
-      "resolvedByEmail": "user@example.com",
-      "resolvedByName": "User"
+      "commentText": "Reply in the same thread"
     }
   ]
 }

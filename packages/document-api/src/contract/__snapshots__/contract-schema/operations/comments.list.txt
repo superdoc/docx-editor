@@ -145,6 +145,18 @@
               "replyCount": {
                 "type": "number"
               },
+              "resolvedByEmail": {
+                "type": "string"
+              },
+              "resolvedById": {
+                "type": "string"
+              },
+              "resolvedByName": {
+                "type": "string"
+              },
+              "resolvedTime": {
+                "type": "number"
+              },
               "rootCommentId": {
                 "type": "string"
               },

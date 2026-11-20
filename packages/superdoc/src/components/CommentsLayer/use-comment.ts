@@ -6,13 +6,14 @@ import { comments_module_events, type CommentEvent, type Comment as CommonCommen
 import useSelection from '../../helpers/use-selection.js';
 import { DOCUMENT_EDITOR_SELECTION_SOURCE } from '../../helpers/selection-source.js';
 import type { Modules } from '../../core/types/index.js';
-import type {
-  CommentFormat,
-  CommentIdentity,
-  CommentInputParams,
-  CommentMention,
-  SelectionBounds,
-  TrackedChangeDecision,
+import {
+  isCommentResolved,
+  type CommentFormat,
+  type CommentIdentity,
+  type CommentInputParams,
+  type CommentMention,
+  type SelectionBounds,
+  type TrackedChangeDecision,
 } from './comment-params.js';
 
 export type UseCommentParams = CommentInputParams &
@@ -130,6 +131,7 @@ export default function useComment(params: UseCommentParams) {
   const trackedChangeImagePreview = ref(params.trackedChangeImagePreview || null);
   const customAttributes = ref(params.customAttributes ?? null);
 
+  const isResolved = ref(params.isResolved);
   const resolvedTime = ref(params.resolvedTime || null);
   const resolvedById = ref<string | null>(params.resolvedById || null);
   const resolvedByEmail = ref<string | null | undefined>(params.resolvedByEmail || null);
@@ -151,7 +153,8 @@ export default function useComment(params: UseCommentParams) {
   }: ResolveCommentParams): ReadOnlyMutationOutcome | undefined => {
     const isCanonicalReconciliation = reconciliationToken === COMMENT_RECONCILIATION_TOKEN;
     if (commentsAreReadOnly(superdoc) && !isCanonicalReconciliation) return readOnlyMutationOutcome();
-    if (resolvedTime.value) return;
+    if (isCommentResolved({ isResolved: isResolved.value, resolvedTime: resolvedTime.value })) return;
+    if (isResolved.value !== undefined) isResolved.value = true;
     resolvedTime.value = Date.now();
     resolvedById.value = id ?? null;
     resolvedByEmail.value = email;
@@ -332,6 +335,7 @@ export default function useComment(params: UseCommentParams) {
       trackedChangeImagePreview: trackedChangeImagePreview.value,
       customAttributes: customAttributes.value,
       deletedText: deletedText.value,
+      ...(isResolved.value !== undefined ? { isResolved: isResolved.value } : {}),
       resolvedTime: resolvedTime.value,
       resolvedById: resolvedById.value,
       resolvedByEmail: resolvedByEmail.value,
@@ -385,6 +389,7 @@ export default function useComment(params: UseCommentParams) {
     trackedChangeDetailLines,
     trackedChangeImagePreview,
     customAttributes,
+    isResolved,
     resolvedTime,
     resolvedById,
     resolvedByEmail,

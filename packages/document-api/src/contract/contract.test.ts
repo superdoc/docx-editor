@@ -142,6 +142,27 @@ describe('document-api contract schema recording', () => {
     expectContractRecording(defs[name], `defs/${name}`);
   });
 
+  it('describes optional resolver attribution on comment reads and patch receipts', () => {
+    const fields = {
+      resolvedTime: { type: 'number' },
+      resolvedById: { type: 'string' },
+      resolvedByEmail: { type: 'string' },
+      resolvedByName: { type: 'string' },
+    };
+    expect(schemas.operations['comments.get'].output).toMatchObject({
+      additionalProperties: false,
+      properties: fields,
+    });
+    expect(schemas.operations['comments.list'].output).toMatchObject({
+      properties: { items: { items: { additionalProperties: false, properties: fields } } },
+    });
+    expect(schemas.operations['comments.patch'].success).toMatchObject({
+      additionalProperties: false,
+      properties: fields,
+    });
+    expect(defs.ReceiptSuccess).not.toMatchObject({ properties: fields });
+  });
+
   it('keeps no recording for a removed operation or shared definition', () => {
     const recorded = (folder: string) =>
       readdirSync(path.dirname(recording(`${folder}/any`)))

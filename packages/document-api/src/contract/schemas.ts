@@ -2343,12 +2343,28 @@ const commentMetadataSchema: JsonSchema = {
   additionalProperties: true,
   description: 'Caller-owned JSON metadata persisted with the comment.',
 };
+const commentResolutionProperties: Record<string, JsonSchema> = {
+  resolvedTime: { type: 'number' },
+  resolvedById: { type: 'string' },
+  resolvedByEmail: { type: 'string' },
+  resolvedByName: { type: 'string' },
+};
 const commentReadMetadataProperties: Record<string, JsonSchema> = {
+  ...commentResolutionProperties,
   rootCommentId: { type: 'string' },
   replyCount: { type: 'number' },
   origin: { enum: ['word', 'google-docs', 'superdoc', 'custom', 'unknown'] },
   imported: { type: 'boolean' },
 };
+const commentsPatchSuccessSchema = objectSchema(
+  {
+    success: { const: true },
+    ...receiptSuccessMetadataProperties,
+    history: ref('HistoryReplay'),
+    ...commentResolutionProperties,
+  },
+  ['success'],
+);
 const commentInfoSchema = objectSchema(
   {
     paraId: { type: 'string', description: 'Source Word comment-body paragraph identity for threading.' },
@@ -8245,8 +8261,8 @@ const operationSchemas: Record<OperationId, OperationSchemaSet> = {
       },
       ['commentId'],
     ),
-    output: receiptResultSchemaFor('comments.patch'),
-    success: receiptSuccessSchema,
+    output: { oneOf: [commentsPatchSuccessSchema, receiptFailureResultSchemaFor('comments.patch')] },
+    success: commentsPatchSuccessSchema,
     failure: receiptFailureResultSchemaFor('comments.patch'),
   },
   'comments.delete': {

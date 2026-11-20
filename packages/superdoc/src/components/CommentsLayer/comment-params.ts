@@ -74,9 +74,14 @@ export type CommentInputParams = CommentIdentity & {
   trackedChangeDetailLines?: TrackedChangeDetailLine[] | null;
   trackedChangeImagePreview?: TrackedChangeRowImagePreview | null;
   customAttributes?: readonly TrackChangeCustomAttribute[] | null;
+  isResolved?: boolean;
   resolvedTime?: number | null;
   resolvedById?: string | null;
   resolvedByEmail?: string | null;
   resolvedByName?: string | null;
   trackedChangeDecision?: TrackedChangeDecision | null;
 };
+
+export function isCommentResolved(comment?: Pick<CommentInputParams, 'isResolved' | 'resolvedTime'> | null): boolean {
+  return comment?.isResolved ?? Boolean(comment?.resolvedTime);
+}

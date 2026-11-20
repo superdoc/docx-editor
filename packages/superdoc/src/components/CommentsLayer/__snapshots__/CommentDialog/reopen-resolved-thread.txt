@@ -23,7 +23,7 @@ store:
 
 dialog:
 classes: is-active is-resolved
-badge: Resolved
+badge: Resolved 11:59AM Nov 19
 comment-allow-resolve-omitted: comment: Open
 reply-allow-resolve-omitted: comment: Reply in the same thread
 

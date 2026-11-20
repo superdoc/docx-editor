@@ -382,7 +382,7 @@ export interface TablesDeleteCellInput extends CellLocator {
   mode: CellDeleteMode;
 }
 
-export type TablesMergeCellsInput = MergeRangeLocator;
+export type TablesMergeCellsInput = MergeRangeLocator & { keepAllContent?: boolean };
 
 export type TablesUnmergeCellsInput = CellLocator | TableScopedCellLocator;
 

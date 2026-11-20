@@ -57,7 +57,7 @@ export function buildTableCommandInput(
         start: { rowIndex, columnIndex },
         end: { rowIndex, columnIndex },
       };
-      return { nodeId, start: range.start, end: range.end };
+      return { nodeId, start: range.start, end: range.end, keepAllContent: true };
     }
     case 'split-cell':
       return cellNodeId ? { nodeId: cellNodeId, rows: 1, columns: 2 } : null;

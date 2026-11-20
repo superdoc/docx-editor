@@ -3614,6 +3614,11 @@ const mergeRangeLocatorSchema: JsonSchema = {
         'rowIndex',
         'columnIndex',
       ]),
+      keepAllContent: {
+        type: 'boolean',
+        description:
+          'Set true to keep the content of every cell even when all cells hold the same text, as Word does. Defaults to false.',
+      },
     },
     ['start', 'end'],
   ),

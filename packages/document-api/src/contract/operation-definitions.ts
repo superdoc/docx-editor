@@ -3759,7 +3759,7 @@ export const OPERATION_DEFINITIONS = {
   'tables.mergeCells': {
     memberPath: 'tables.mergeCells',
     description:
-      'Merge a range of table cells into one. The merged cell keeps the content of every cell in the range, one paragraph after another, as Word does. To end up with a single value, empty the other cells first with tables.setCellText and text "".',
+      'Merge a range of table cells into one. When every cell in the range holds the same plain text (compared after trimming whitespace), the merged cell keeps the first cell only, so the value appears once. Otherwise the merged cell keeps the content of every cell in the range, one paragraph after another, as Word does. The same holds for tracked merges, for tables that contain a nested table, for header and footer tables, and when a repeated cell carries review marks, comments or bookmarks. Some hosts do not apply the rule and always keep the content of every cell. To be certain of a single value, empty the other cells first with tables.setCellText and text "". Pass keepAllContent true to keep the content of every cell even when all cells hold the same text. The paragraphs of an empty cell are dropped either way.',
     expectedResult: 'Returns a TableMutationResult receipt; reports NO_OP if the cells are already merged.',
     requiresDocumentContext: true,
     metadata: mutationOperation({

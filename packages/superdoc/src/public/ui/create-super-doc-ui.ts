@@ -1588,6 +1588,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
       status: SliceStatus,
     ): { value: T | null; status: SliceStatus } =>
       entry?.hasSettled ? { value: entry.value as T | null, status } : { value: null, status: 'pending' };
+    if (!getEditor()) return serve(null, 'pending');
     const entry = asyncReads.get(key);
     if (entry && entry.token === token && entry.hasSettled) return serve(entry, 'ready');
     if (holdsTypedCaretSelection(key)) {

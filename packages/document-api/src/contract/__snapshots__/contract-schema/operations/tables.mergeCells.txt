@@ -1,6 +1,6 @@
 {
   "definition": {
-    "description": "Merge a range of table cells into one.",
+    "description": "Merge a range of table cells into one. The merged cell keeps the content of every cell in the range, one paragraph after another, as Word does. To end up with a single value, empty the other cells first with tables.setCellText and text \"\".",
     "expectedResult": "Returns a TableMutationResult receipt; reports NO_OP if the cells are already merged.",
     "intentAction": "merge_cells",
     "intentGroup": "table",

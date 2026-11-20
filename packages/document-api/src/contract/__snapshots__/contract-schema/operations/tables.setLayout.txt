@@ -1,6 +1,6 @@
 {
   "definition": {
-    "description": "Set the layout mode of the target table.",
+    "description": "Set the layout mode, preferred width, alignment and direction of the target table. Use autoFitMode \"fitWindow\" to make the table fill the page width.",
     "expectedResult": "Returns a TableMutationResult receipt; reports NO_OP if the table already uses the requested layout mode.",
     "intentAction": "set_layout",
     "intentGroup": "table",
@@ -89,6 +89,7 @@
           ]
         },
         "autoFitMode": {
+          "description": "\"fitWindow\" makes the table fill the available page width and needs no preferredWidth. \"fixedWidth\" keeps the authored column widths. \"fitContents\" sizes columns to their content.",
           "enum": [
             "fixedWidth",
             "fitContents",
@@ -102,9 +103,11 @@
           "type": "string"
         },
         "preferredWidth": {
+          "description": "Preferred table width, in the unit set by preferredWidthType: \"dxa\" counts twentieths of a point (1440 is 1 inch), \"pct\" counts fiftieths of 1% (5000 is 100%). Ignored when autoFitMode is \"fitWindow\".",
           "type": "number"
         },
         "preferredWidthType": {
+          "description": "Unit of preferredWidth. Defaults to \"dxa\". \"auto\" takes no preferredWidth.",
           "enum": [
             "dxa",
             "auto",

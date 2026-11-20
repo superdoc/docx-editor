@@ -396,6 +396,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
   const paintedInlineTargets = new WeakSet<object>();
   let painterCaptureEpoch = 0;
   let painterSettlement: Promise<boolean> = Promise.resolve(false);
+  let painterMutation: Promise<void> = Promise.resolve();
   let painterSingleApplication: object | null = null;
   let painterCommandDoc: LooseRecord | null = null;
   const painterModeListeners = new Set<(mode: FormatPainterMode) => void>();
@@ -8581,13 +8582,25 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
       (selection.empty && !snapshot?.paragraph)
     )
       return false;
-    return applyFormatPainter(
-      selection,
-      cellTarget,
-      tableCellSelection,
-      selection.selectionTarget ? null : paintedTarget,
-      snapshot,
-    );
+    const previousMutation = painterMutation;
+    let releaseMutation = () => {};
+    painterMutation = new Promise<void>((resolve) => {
+      releaseMutation = resolve;
+    });
+    try {
+      await previousMutation;
+      if (!ownerIsCurrent()) return false;
+      return await applyFormatPainter(
+        selection,
+        cellTarget,
+        tableCellSelection,
+        selection.selectionTarget ? null : paintedTarget,
+        snapshot,
+        releaseMutation,
+      );
+    } finally {
+      releaseMutation();
+    }
   };
 
   const startPainterApplication = (): Promise<boolean> => {
@@ -8610,6 +8623,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     tableCellSelection: ReturnType<typeof tableCellSelectionForTarget>,
     paintedTarget: TextSelectionTarget | null,
     snap: FormatPainterSnapshot | null,
+    writesSettled: () => void = () => {},
   ): Promise<boolean> => {
     if (!snap) {
       if (painter.mode === 'armed') exitFormatPainter();
@@ -8910,6 +8924,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
       recompute();
       return false;
     }
+    writesSettled();
     if (
       disposed ||
       painter.snapshot !== snap ||

@@ -18366,11 +18366,17 @@ describe('public ui — block / paragraph / list / link / create routing (row 74
               body: kind === 'paragraph' ? [node] : [{ kind, id: 'P1', horizontalRule: {} }],
             }),
           });
-          expect(await ui.toolbar.executeAsync(command)).toMatchObject({ success: true });
-          expect(setIndentation).toHaveBeenCalledExactlyOnceWith({
-            target: { kind: 'block', nodeType: 'paragraph', nodeId: 'P1' },
-            left: Math.max(0, start * 20 + (command === 'indent-increase' ? 720 : -720)),
-          });
+          const execution = await ui.toolbar.executeAsync(command);
+          if (start === 0 && command === 'indent-decrease') expect(execution).toBe(true);
+          else expect(execution).toMatchObject({ success: true });
+          if (start === 0 && command === 'indent-decrease') {
+            expect(setIndentation).not.toHaveBeenCalled();
+          } else {
+            expect(setIndentation).toHaveBeenCalledExactlyOnceWith({
+              target: { kind: 'block', nodeType: 'paragraph', nodeId: 'P1' },
+              left: Math.max(0, start * 20 + (command === 'indent-increase' ? 720 : -720)),
+            });
+          }
         }
       }
     },
@@ -18399,7 +18405,9 @@ describe('public ui — block / paragraph / list / link / create routing (row 74
       find,
       getNodeById: () => ({ node: effectiveIndentNode('P1', 0, 'paragraph', authored) }),
     });
-    expect(await ui.toolbar.executeAsync(command)).toMatchObject({ success: true });
+    const result = await ui.toolbar.executeAsync(command);
+    if (left === 0 && command === 'indent-decrease') expect(result).toBe(true);
+    else expect(result).toMatchObject({ success: true });
     expect(find).toHaveBeenCalledExactlyOnceWith({
       select: { type: 'node', nodeType: 'paragraph' },
       within: { kind: 'block', nodeType: 'paragraph', nodeId: 'P1' },
@@ -18408,10 +18416,14 @@ describe('public ui — block / paragraph / list / link / create routing (row 74
       limit: 2,
       offset: 0,
     });
-    expect(setIndentation).toHaveBeenCalledExactlyOnceWith({
-      target: { kind: 'block', nodeType: 'paragraph', nodeId: 'P1' },
-      left: expected,
-    });
+    if (left === 0 && command === 'indent-decrease') {
+      expect(setIndentation).not.toHaveBeenCalled();
+    } else {
+      expect(setIndentation).toHaveBeenCalledExactlyOnceWith({
+        target: { kind: 'block', nodeType: 'paragraph', nodeId: 'P1' },
+        left: expected,
+      });
+    }
   });
 
   it('SD-7235 reads resolved sources without serializing semantic rule snapshots', async () => {
@@ -18936,12 +18948,18 @@ describe('public ui — block / paragraph / list / link / create routing (row 74
       { selectionInfo: SINGLE_BLOCK_SELECTION_INFO },
     );
     const ui = createSuperDocUI({ superdoc });
-    expect(await ui.toolbar.executeAsync(command)).toMatchObject({ success: true });
+    const result = await ui.toolbar.executeAsync(command);
+    if (left === 0 && command === 'indent-decrease') expect(result).toBe(true);
+    else expect(result).toMatchObject({ success: true });
     expect(get).not.toHaveBeenCalled();
-    expect(setIndentation).toHaveBeenCalledExactlyOnceWith({
-      target: { kind: 'block', nodeType: 'paragraph', nodeId: 'P1' },
-      left: expected,
-    });
+    if (left === 0 && command === 'indent-decrease') {
+      expect(setIndentation).not.toHaveBeenCalled();
+    } else {
+      expect(setIndentation).toHaveBeenCalledExactlyOnceWith({
+        target: { kind: 'block', nodeType: 'paragraph', nodeId: 'P1' },
+        left: expected,
+      });
+    }
     expect(clearIndentation).not.toHaveBeenCalled();
   });
 
@@ -19033,6 +19051,60 @@ describe('public ui — block / paragraph / list / link / create routing (row 74
         target: { kind: 'block', nodeType: 'paragraph', nodeId: 'P1', story },
         left: 1440,
       });
+    },
+  );
+
+  it.each(['footnote', 'endnote'] as const)(
+    'decreases %s indentation using resolved styles and avoids zero writes',
+    async (storyType) => {
+      const story = { kind: 'story', storyType, noteId: '1' } as const;
+      for (const left of [0, 36]) {
+        const setIndentation = vi.fn(() => ({ success: true }));
+        const find = effectiveIndentFind(
+          ['P1', 'P2'].map((id) => effectiveIndentNode(id, left, 'paragraph', { styleId: 'NoteStyle' })),
+          story,
+        );
+        const ui = createSuperDocUI({
+          superdoc: makeBlockSuperdoc(
+            {
+              find,
+              getNode: vi.fn(() => ({ node: { kind: 'paragraph', paragraph: { props: { styleId: 'NoteStyle' } } } })),
+              lists: { outdent: vi.fn(), getStateInStory: () => ({ success: true, isListItem: false }) },
+              format: { paragraph: { setIndentation } },
+            },
+            { selectionInfo: multiSelectionInfoInStory(story) },
+          ),
+        });
+        const result = await ui.toolbar.executeAsync('indent-decrease');
+        if (left === 0) expect(result).toBe(true);
+        else expect(result).toMatchObject({ success: true });
+        if (left === 0) expect(setIndentation).not.toHaveBeenCalled();
+        else
+          expect(setIndentation).toHaveBeenCalledWith({
+            target: { kind: 'block', nodeType: 'paragraph', nodeId: 'P1', story },
+            left: 0,
+          });
+      }
+    },
+  );
+
+  it.each(['footnote', 'endnote'] as const)(
+    'does not write a zero override when %s indentation cannot be resolved',
+    async (storyType) => {
+      const story = { kind: 'story', storyType, noteId: '1' } as const;
+      const setIndentation = vi.fn(() => ({ success: true }));
+      const ui = createSuperDocUI({
+        superdoc: makeBlockSuperdoc(
+          {
+            getNode: vi.fn(() => ({ node: { kind: 'paragraph', paragraph: { props: { styleId: 'NoteStyle' } } } })),
+            lists: { outdent: vi.fn(), getStateInStory: () => ({ success: true, isListItem: false }) },
+            format: { paragraph: { setIndentation } },
+          },
+          { selectionInfo: multiSelectionInfoInStory(story) },
+        ),
+      });
+      expect(await ui.toolbar.executeAsync('indent-decrease')).toBe(false);
+      expect(setIndentation).not.toHaveBeenCalled();
     },
   );
 

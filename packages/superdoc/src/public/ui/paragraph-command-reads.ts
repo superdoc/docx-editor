@@ -11,12 +11,14 @@ export type ResolvedBlockListState = {
   seed: 'bullet' | 'ordered' | null;
 };
 
-type ParagraphIndentPlan = {
-  kind: 'paragraph';
-  routeToCall: string;
-  opToCall: AnyFn;
-  input: LooseRecord;
-};
+type ParagraphIndentPlan =
+  | { kind: 'noop' }
+  | {
+      kind: 'paragraph';
+      routeToCall: string;
+      opToCall: AnyFn;
+      input: LooseRecord;
+    };
 
 type IndentReadAttempt = {
   sourceToken: string;
@@ -79,7 +81,11 @@ export function createParagraphCommandReads({
   const PARAGRAPH_INDENT_STEP_TWIPS = 720;
 
   const supportsResolvedIndentationStory = (story: LooseRecord) =>
-    story.storyType === 'body' || story.storyType === 'headerFooterPart' || story.storyType === 'headerFooterSlot';
+    story.storyType === 'body' ||
+    story.storyType === 'headerFooterPart' ||
+    story.storyType === 'headerFooterSlot' ||
+    story.storyType === 'footnote' ||
+    story.storyType === 'endnote';
 
   const resolveCellParagraphIds = async (
     doc: LooseRecord | null,
@@ -219,7 +225,10 @@ export function createParagraphCommandReads({
     if (!paragraphSetIndent) return null;
     const find = hostMethod(doc, 'find');
     let current: number | null;
-    if ((find || typeof doc?.get === 'function') && supportsResolvedIndentationStory(story)) {
+    if (
+      (find || (typeof doc?.get === 'function' && story.storyType !== 'footnote' && story.storyType !== 'endnote')) &&
+      supportsResolvedIndentationStory(story)
+    ) {
       if (!find) return null;
       const readSource = async (kind: 'paragraph' | 'heading') =>
         readResolvedParagraphFind(
@@ -257,7 +266,9 @@ export function createParagraphCommandReads({
         current = null;
       }
     }
+    if (!increase && current === null && (story.storyType === 'footnote' || story.storyType === 'endnote')) return null;
     const step = increase ? PARAGRAPH_INDENT_STEP_TWIPS : -PARAGRAPH_INDENT_STEP_TWIPS;
+    if (!increase && current === 0) return { kind: 'noop' };
     return {
       kind: 'paragraph',
       routeToCall: 'format.paragraph.setIndentation',
@@ -365,7 +376,12 @@ export function createParagraphCommandReads({
         break;
       }
       // SD-7235: Scope this exception to proved unrelated body paragraph text.
-      if (plans[0]?.kind === 'paragraph' && onlyUnrelatedTextChanged() && currentAddress === selectionAddress) break;
+      if (
+        (plans[0]?.kind === 'paragraph' || plans[0]?.kind === 'noop') &&
+        onlyUnrelatedTextChanged() &&
+        currentAddress === selectionAddress
+      )
+        break;
       if (selectionGeneration === undefined || attempt >= 2) return false;
       if (currentAddress !== selectionAddress) {
         if (selectionAddressShape(currentAddress) !== originalAddressShape) return false;
@@ -408,6 +424,7 @@ export function createParagraphCommandReads({
       if (!plan) return false;
       try {
         if (plan.kind === 'paragraph') return settleMutation(plan.routeToCall, plan.opToCall, plan.input);
+        if (plan.kind === 'noop') return true;
         if (cellListRange) return settleMutation(rangeRoute, cellListRange, { paraIds: [plan.blockId], story });
         const target = listItemTarget(plan.blockId);
         return outdentInStory

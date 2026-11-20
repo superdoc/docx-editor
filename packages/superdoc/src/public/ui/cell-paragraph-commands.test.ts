@@ -69,6 +69,7 @@ function mount(initial = cellSelection(), pageLimit = 1) {
     ],
   ]);
   const directIndents = new Map<string, { left?: number; start?: number }>();
+  const absentIndents = new Set<string>();
   const getCells = vi.fn(async () => ({
     nodeId: 'inner-table',
     address: { kind: 'block', nodeType: 'table', nodeId: 'inner-table', story: selection.tableSelection?.story },
@@ -95,8 +96,12 @@ function mount(initial = cellSelection(), pageLimit = 1) {
                   kind,
                   paragraphIds: { paraId: cellId },
                   [kind]: {
-                    props: { indent: { right: 6, firstLine: 2, ...directIndents.get(cellId) } },
-                    resolved: { indent: { left: 36, ...directIndents.get(cellId), right: 6, firstLine: 2 } },
+                    props: absentIndents.has(cellId)
+                      ? {}
+                      : { indent: { right: 6, firstLine: 2, ...directIndents.get(cellId) } },
+                    resolved: absentIndents.has(cellId)
+                      ? {}
+                      : { indent: { left: 36, ...directIndents.get(cellId), right: 6, firstLine: 2 } },
                   },
                 },
               },
@@ -192,6 +197,7 @@ function mount(initial = cellSelection(), pageLimit = 1) {
     getState,
     getNode,
     directIndents,
+    absentIndents,
     lifetime,
     paragraphs,
     select(next: SelectionInfo) {
@@ -673,6 +679,27 @@ describe('SD-7946 whole-cell paragraph commands', () => {
     });
     expect(h.mutate).toHaveBeenCalledWith({ target: { kind: 'block', nodeType: 'listItem', nodeId: 'C2' } });
     expect(h.indentRange).not.toHaveBeenCalled();
+  });
+
+  it('does not write an indent when decreasing a paragraph already at zero', async () => {
+    const h = mount(cellSelection(['cell-a']));
+    h.absentIndents.add('A1');
+    h.directIndents.set('A2', { left: 36 });
+    expect(await h.ui.commands.executeAsync('indent-decrease')).toMatchObject({ success: true });
+    expect(h.mutate).not.toHaveBeenCalledWith(
+      expect.objectContaining({ target: expect.objectContaining({ nodeId: 'A1' }) }),
+    );
+    expect(h.mutate).toHaveBeenCalledWith(
+      expect.objectContaining({ target: expect.objectContaining({ nodeId: 'A2' }), left: 0 }),
+    );
+  });
+
+  it('reports success without a mutation when every selected paragraph is at zero', async () => {
+    const h = mount(cellSelection(['cell-a']));
+    h.directIndents.set('A1', { left: 0 });
+    h.directIndents.set('A2', { left: 0 });
+    expect(await h.ui.commands.executeAsync('indent-decrease')).toBe(true);
+    expect(h.mutate).not.toHaveBeenCalled();
   });
 
   describe.each(['fabricated-header', 'fabricated-footer'])('indentation in %s cells', (refId) => {

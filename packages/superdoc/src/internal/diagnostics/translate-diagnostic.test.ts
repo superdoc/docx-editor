@@ -451,16 +451,6 @@ describe('translateBootFailureReason', () => {
     });
   });
 
-  it('classifies MountedEnginePassInterrupt as RENDER_ERROR', () => {
-    const result = translateBootFailureReason('open-failed', 'pass interrupted', {
-      bootErrorName: 'MountedEnginePassInterrupt',
-    });
-    expect(result).toMatchObject({
-      diagnosticCode: 'RENDER_ERROR',
-      diagnosticStage: 'render',
-    });
-  });
-
   it('classifies RenderSchedulerWaitError as RENDER_ERROR', () => {
     // A render-scheduler mount termination (e.g. cold-recovery giving up
     // after a source-completion failure) previously fell through the

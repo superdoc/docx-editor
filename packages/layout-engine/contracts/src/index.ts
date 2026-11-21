@@ -4025,3 +4025,6 @@ export {
 } from './incremental-dependency.js';
 
 export * as Engines from './engines/index.js';
+
+export { trackedChangeListPresentation } from './tracked-change-list-presentation.js';
+export type { ListReviewDetailLine, ListReviewPresentation } from './tracked-change-list-presentation.js';

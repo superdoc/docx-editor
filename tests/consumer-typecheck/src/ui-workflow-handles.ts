@@ -91,6 +91,7 @@ void comments.scrollTo('c-1').then((r) => {
 // ─── Track changes (row 748) ────────────────────────────────────────
 const trackChanges: TrackChangesHandle = ui.trackChanges;
 const _trackChangesList: AssertEqual<ReturnType<TrackChangesHandle['list']>, readonly TrackChangesItem[]> = true;
+const _trackChangesListLabel: AssertEqual<TrackChangesItem['listLabel'], string | undefined> = true;
 const _accept: AssertEqual<ReturnType<TrackChangesHandle['accept']>, CommandExecutionResult> = true;
 const _acceptAsync: AssertEqual<ReturnType<TrackChangesHandle['acceptAsync']>, Promise<CommandExecutionResult>> = true;
 const _reject: AssertEqual<ReturnType<TrackChangesHandle['reject']>, CommandExecutionResult> = true;
@@ -304,6 +305,7 @@ void [
   _commentScrollAsV1,
   _commentActiveId,
   _trackChangesList,
+  _trackChangesListLabel,
   _acceptAll,
   _rejectAll,
   _next,

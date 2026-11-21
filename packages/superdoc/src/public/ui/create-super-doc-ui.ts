@@ -113,7 +113,7 @@ import type {
 } from './types.js';
 import { collectDecorationProvidersFromChain } from './entity-at.js';
 
-import { getParagraphInlineDirection } from '@superdoc/contracts';
+import { getParagraphInlineDirection, trackedChangeListPresentation } from '@superdoc/contracts';
 import { isPlainObject } from '../../helpers/object-guards.js';
 import { isFiniteNumber } from '../../helpers/is-finite-number.js';
 import type { SurfaceHandle } from '../../core/types/index.js';
@@ -364,7 +364,13 @@ function documentChangeFromHostEvent(event: LooseRecord): DocumentChangeFacts | 
 function projectTrackChangesItem(item: unknown): TrackChangesItem | null {
   if (!isPlainObject(item)) return null;
   const change = isPlainObject(item.change) ? item.change : item;
-  const projected: Record<string, unknown> = { ...item, id: item.id ?? change.id, change };
+  const listLabel = trackedChangeListPresentation(change)?.label;
+  const projected: Record<string, unknown> = {
+    ...item,
+    id: item.id ?? change.id,
+    change,
+    ...(listLabel ? { listLabel } : {}),
+  };
   return projected as unknown as TrackChangesItem;
 }
 

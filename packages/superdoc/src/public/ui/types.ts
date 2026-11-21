@@ -259,7 +259,16 @@ export type TrackChangeInfo = TrackChangesListResult['items'][number];
  * the v1 custom-UI row contract. New consumers can read the flat row; existing
  * custom UI code can continue to pass `row.change` to detail renderers.
  */
-export type TrackChangesItem = TrackChangeInfo & { change: TrackChangeInfo };
+export type TrackChangesItem = TrackChangeInfo & {
+  change: TrackChangeInfo;
+  /**
+   * The label SuperDoc's built-in review card shows for a list change, such as
+   * `Split list item`, `Merged list items`, `Added to list`, `Removed from list`,
+   * `Indented item` or `Changed list style: numbers → bullets`. Absent for
+   * other changes.
+   */
+  listLabel?: string;
+};
 
 /** A point hit-test result mapping a viewport point to a tracked-change row. */
 export interface TrackChangePointHit {

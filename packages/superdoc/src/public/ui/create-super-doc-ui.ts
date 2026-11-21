@@ -170,6 +170,7 @@ import {
   isSuccessfulReceipt,
   listToggleKind,
   normalizeCommandState,
+  normalizeCommentComposerResult,
   normalizeHostSelectionApplyResult,
   partialLinkEditFailure,
   presetFromToolbarStyleKey,
@@ -255,6 +256,7 @@ import { createDocumentPolicy } from './document-policy.js';
 import { createViewportPointQueries } from './viewport-point-queries.js';
 import { createStyleReads, createStylesHandle, documentDefaultParagraphStyleId } from './styles-handle.js';
 import { schedulePostFrame } from './post-frame.js';
+import { getCommentComposerBridge } from '../../helpers/comment-composer-bridge.js';
 
 type FirstPartyCommandMutation = {
   selectionReader?: {
@@ -10126,6 +10128,20 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
         () => settleWorkflowReceipt(op.call(commentsApi, { target, text: input.text }), fallback),
         fallback,
       );
+    },
+    openComposer: async (): Promise<WorkflowActionResult> => {
+      if (disposed || !getEditor()) return { ok: false, reason: SUPERDOC_UI_REASONS.notReady };
+      if (commentMutationsAreReadOnly()) return { ok: false, reason: SUPERDOC_UI_REASONS.documentReadonly };
+      const composer = getCommentComposerBridge(superdoc);
+      if (!composer) return { ok: false, reason: SUPERDOC_UI_REASONS.operationUnavailable };
+      try {
+        return normalizeCommentComposerResult(await composer.open());
+      } catch {
+        return { ok: false, reason: SUPERDOC_UI_REASONS.operationUnavailable };
+      }
+    },
+    closeComposer: (): void => {
+      if (!disposed) getCommentComposerBridge(superdoc)?.close();
     },
     reply: (commentId, input): WorkflowReceipt => {
       const refusal = commentWriteRefusal();

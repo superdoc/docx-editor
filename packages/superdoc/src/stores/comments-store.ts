@@ -1262,6 +1262,10 @@ export const useCommentsStore = defineStore('comments', () => {
     resetPendingCommentState(superdoc);
   };
 
+  const cancelPendingCommentRequest = () => {
+    pendingCommentRequest += 1;
+  };
+
   const getV2CreatedComment = ({
     outcome,
     reconciled,
@@ -4395,6 +4399,7 @@ export const useCommentsStore = defineStore('comments', () => {
     cancelComment,
     deleteComment,
     removePendingComment,
+    cancelPendingCommentRequest,
     removeCommentsForDocument,
     setReviewDirectoryFromV2,
     clearReviewDirectory,

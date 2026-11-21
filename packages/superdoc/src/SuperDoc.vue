@@ -134,6 +134,12 @@ import {
 } from './internal/diagnostics/diagnostic-dedupe.js';
 import SurfaceHost from './components/surfaces/SurfaceHost.vue';
 import {
+  registerCommentComposerBridge,
+  releaseCommentComposerBridge,
+  type CommentComposerBridge,
+  type CommentComposerResult,
+} from './helpers/comment-composer-bridge.js';
+import {
   getCommentsLayoutBridge,
   isActiveTrackedChangeContextMenuTarget,
   RIGHT_CLICK_COMMENT_SUPPRESS_MS,
@@ -281,7 +287,10 @@ type ShellCommentsStoreActions = Omit<
   ) => void;
   announceV2CommentCreated: (input: { superdoc: object; commentId: unknown }) => Promise<unknown>;
   setActiveComment: (superdoc: object, id: string | null | undefined) => void;
-  showAddComment: (superdoc: object, targetClientY?: number | null) => Promise<{ ok?: boolean } | null | undefined>;
+  showAddComment: (
+    superdoc: object,
+    targetClientY?: number | null,
+  ) => Promise<{ ok?: boolean; reason?: string } | null | undefined>;
   handleEditorLocationsUpdate: (
     positions: Record<string, unknown>,
     options?: { retainMissingTrackedChangeGeometry?: boolean; retainedTrackedChangeIds?: Iterable<string> },
@@ -861,31 +870,45 @@ const getPendingCommentTargetClientY = () => {
   return layers.value.getBoundingClientRect().top + top * zoom;
 };
 
-const handleCommentToolClick = async () => {
+const handleCommentToolClick = async (): Promise<CommentComposerResult> => {
+  if (!isCommentsEnabled.value) return { ok: false, reason: 'comments-disabled' };
+  if (getConfig.value?.readOnly) return { ok: false, reason: 'read-only' };
   if (isV2Mode.value) {
     cancelScheduledV2DomSelectionSync();
-    if (applyCurrentV2DomSelection()?.ok === false) return;
+    if (applyCurrentV2DomSelection()?.ok === false) return { ok: false, reason: 'editing-range-required' };
   }
   const result = await showAddComment(proxy.$superdoc, getPendingCommentTargetClientY());
-  if (result?.ok === false) return;
-  if (!isV2Mode.value) return;
+  if (result?.ok === false) return { ok: false, reason: result.reason };
+  if (!isV2Mode.value) return { ok: true };
 
   const pendingPosition = buildV2PendingPositionEntry();
   if (pendingPosition) publishV2PendingPositionEntry(pendingPosition);
+  return { ok: true };
 };
 
-const handleToolClick = async (tool: string) => {
-  const toolOptions: Record<string, (selection?: unknown, position?: unknown) => Promise<void>> = {
+const handleToolClick = async (tool: string): Promise<CommentComposerResult> => {
+  const toolOptions: Record<string, (selection?: unknown, position?: unknown) => Promise<CommentComposerResult>> = {
     comments: () => handleCommentToolClick(),
   };
 
-  if (tool in toolOptions) {
-    await toolOptions[tool](activeSelection.value, selectionPosition.value);
-  }
+  const result =
+    tool in toolOptions
+      ? await toolOptions[tool](activeSelection.value, selectionPosition.value)
+      : { ok: false, reason: 'unknown-tool' };
 
   activeSelection.value = null;
   toolsMenuPosition.top = null;
+  return result;
 };
+
+const commentComposerBridge: CommentComposerBridge = {
+  open: () => handleToolClick('comments'),
+  close: () => {
+    if (pendingComment.value) commentsStore.removePendingComment(proxy.$superdoc);
+    else commentsStore.cancelPendingCommentRequest();
+  },
+};
+registerCommentComposerBridge(superdoc, commentComposerBridge);
 
 const handleHighlightClick = () => (toolsMenuPosition.top = null);
 
@@ -3940,6 +3963,7 @@ function handleContainerKeydown(e: KeyboardEvent) {
 onBeforeUnmount(() => {
   v2CommentSelectionRequest += 1;
   commentsLayoutBridge?.setResolver(null);
+  releaseCommentComposerBridge(superdoc, commentComposerBridge);
   passwordPrompt.destroy();
   findReplace.destroy();
   retireInlineCommentDismissal();

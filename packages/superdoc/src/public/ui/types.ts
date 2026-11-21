@@ -1151,6 +1151,22 @@ export interface CommentsHandle extends SnapshotSubscribable<CommentsSlice> {
    * comments surface is unavailable.
    */
   createFromSelection(input: { text: string }): WorkflowReceipt;
+  /**
+   * Open SuperDoc's built-in comment composer for the live selection, the
+   * same action as the floating comment tool. The comment is created only
+   * when the user submits the composer. Resolves `{ ok: false, reason }` with
+   * `range-selection-required` when nothing is selected, `document-readonly`
+   * when comments are read-only, `operation-unavailable` when the built-in
+   * comments UI is not mounted, or `not-ready` before an Editor is ready.
+   */
+  openComposer(): Promise<WorkflowActionResult>;
+  /**
+   * Discard the built-in composer's unsaved draft. Also cancels an
+   * {@link openComposer} call that is still capturing the selection; that
+   * call resolves `{ ok: false, reason: 'operation-unavailable' }`. Safe to
+   * call when no composer is open.
+   */
+  closeComposer(): void;
   /** Reply to a comment thread, when supported by the Document API. */
   reply(commentId: string, input: { text: string }): WorkflowReceipt;
   /**

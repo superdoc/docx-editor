@@ -160,7 +160,7 @@ function buildMixedPresentation(
 ): ListReviewPresentation {
   const excerpts = Array.isArray(memberExcerpts) ? memberExcerpts : [];
   return {
-    label: `Changed list formatting (${deltas.length} items)`,
+    label: `Changed list formatting (${deltas.length} ${deltas.length === 1 ? 'item' : 'items'})`,
     detailLines: deltas.map((delta, index) => ({
       excerpt: typeof excerpts[index] === 'string' ? excerpts[index] : '',
       label: listMemberVerb(delta),

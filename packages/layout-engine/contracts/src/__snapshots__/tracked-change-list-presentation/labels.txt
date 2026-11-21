@@ -58,7 +58,7 @@ label: Changed list formatting (2 items)
   "second item" — Outdented item
 
 ## list level without direction
-label: Changed list formatting (1 items)
+label: Changed list formatting (1 item)
   "only item" — Changed list level
 
 ## numbers to bullets

@@ -19277,22 +19277,30 @@ describe('public ui — block / paragraph / list / link / create routing (row 74
   });
 
   it('SD-7235 CASE-3 paragraph indentation retains suggesting options with resolved reads', async () => {
-    const setIndentation = vi.fn(() => ({ success: true }));
-    const ui = createSuperDocUI({
-      superdoc: makeBlockSuperdoc(
-        {
-          find: effectiveIndentFind([effectiveIndentNode('P1', 36)]),
-          lists: { outdent: vi.fn(), getState: () => ({ success: true, isListItem: false }) },
-          format: { paragraph: { setIndentation } },
-        },
-        { mode: 'suggesting', selectionInfo: SINGLE_BLOCK_SELECTION_INFO },
-      ),
-    });
-    await ui.toolbar.executeAsync('indent-decrease');
-    expect(setIndentation).toHaveBeenCalledExactlyOnceWith(
-      { target: { kind: 'block', nodeType: 'paragraph', nodeId: 'P1' }, left: 0 },
-      { changeMode: 'tracked' },
-    );
+    for (const left of [0, 36]) {
+      const setIndentation = vi.fn(() => ({ success: true }));
+      const ui = createSuperDocUI({
+        superdoc: makeBlockSuperdoc(
+          {
+            find: effectiveIndentFind([effectiveIndentNode('P1', left)]),
+            lists: { outdent: vi.fn(), getState: () => ({ success: true, isListItem: false }) },
+            format: { paragraph: { setIndentation } },
+          },
+          { mode: 'suggesting', selectionInfo: SINGLE_BLOCK_SELECTION_INFO },
+        ),
+      });
+      const result = await ui.toolbar.executeAsync('indent-decrease');
+      if (left === 0) {
+        expect(result).toBe(true);
+        expect(setIndentation).not.toHaveBeenCalled();
+      } else {
+        expect(result).toMatchObject({ success: true });
+        expect(setIndentation).toHaveBeenCalledExactlyOnceWith(
+          { target: { kind: 'block', nodeType: 'paragraph', nodeId: 'P1' }, left: 0 },
+          { changeMode: 'tracked' },
+        );
+      }
+    }
   });
 
   it('indent-increase / indent-decrease route lists.indent / lists.outdent for list items', async () => {

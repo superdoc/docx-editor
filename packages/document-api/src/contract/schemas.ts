@@ -5295,6 +5295,7 @@ const operationSchemas: Record<OperationId, OperationSchemaSet> = {
   },
   getHtml: {
     input: objectSchema({
+      styling: { type: 'string', enum: ['inline'] },
       in: storyLocatorSchema,
       reviewMode: ref('SDProjectionReviewMode'),
       scope: ref('SDProjectionScope'),
@@ -5318,6 +5319,7 @@ const operationSchemas: Record<OperationId, OperationSchemaSet> = {
   },
   projectHtml: {
     input: objectSchema({
+      styling: { type: 'string', enum: ['inline'] },
       in: storyLocatorSchema,
       reviewMode: ref('SDProjectionReviewMode'),
       scope: ref('SDProjectionScope'),

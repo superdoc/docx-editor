@@ -47,6 +47,12 @@
         },
         "scope": {
           "$ref": "#/$defs/SDProjectionScope"
+        },
+        "styling": {
+          "enum": [
+            "inline"
+          ],
+          "type": "string"
         }
       },
       "type": "object"

@@ -41,6 +41,12 @@
         "scope": {
           "$ref": "#/$defs/SDProjectionScope"
         },
+        "styling": {
+          "enum": [
+            "inline"
+          ],
+          "type": "string"
+        },
         "unflattenLists": {
           "description": "Deprecated and ignored by V2. V2 always emits canonical nested semantic lists.",
           "type": "boolean"

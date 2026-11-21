@@ -577,6 +577,7 @@ import {
   executeTablesSortOp,
   executeRowLocatorOp,
   executeCellOrTableScopedCellLocatorOp,
+  normalizeInsertRowAtTableEdge,
   executeDocumentLevelTableOp,
   normalizeTablesSplitInput,
   executeTablesApplyStyle,
@@ -3361,7 +3362,7 @@ export function createDocumentApi(adapters: DocumentApiAdapters): DocumentApi {
         return executeRowLocatorOp(
           'tables.insertRow',
           adapters.tables.insertRow.bind(adapters.tables),
-          input,
+          normalizeInsertRowAtTableEdge(input),
           options,
           { allowAppendShorthand: true },
         );

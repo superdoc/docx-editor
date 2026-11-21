@@ -1189,8 +1189,8 @@ export interface CommentsHandle extends SnapshotSubscribable<CommentsSlice> {
    */
   delete(commentId: string): WorkflowReceipt;
   /**
-   * Mark a comment focused in consumer UI; reflected by `activeId`. Accepts a
-   * bare id, an `importedId` alias, or a reply's id - all resolve to the
+   * Mark a comment focused in consumer UI and in the built-in comments UI;
+   * reflected by `activeId`. Accepts a bare id, an `importedId` alias, or a reply's id - all resolve to the
    * thread-root comment, which becomes `activeId`. Returns `true` when the
    * activation request was accepted (including an idempotent re-activation
    * of the already-active id), or `false` when no editor is mounted / not

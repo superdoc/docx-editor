@@ -846,7 +846,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
             entityType,
             entityId: next.id,
             ...(next.paintedEntityId ? { paintedEntityId: next.paintedEntityId } : {}),
-            origin: 'panel',
+            origin: entityType === 'comment' ? 'api' : 'panel',
             layoutEpoch: typeof layout?.generation === 'number' ? layout.generation : 0,
             ...(entityType === 'trackedChange' ? { story: next.story ?? { kind: 'story', storyType: 'body' } } : {}),
           }),

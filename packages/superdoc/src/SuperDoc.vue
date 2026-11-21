@@ -395,6 +395,7 @@ type V2HostEvent = Record<string, unknown> & {
   dryRun?: boolean;
   state?: Readonly<HistoryState>;
   reviewMutation?: { token?: string } | null;
+  previous?: V2ReviewTarget | null;
   next?: V2ReviewTarget | null;
   reviewChanged?: boolean;
   diagnostics?: Parameters<typeof translateSsigParseDiagnostic>[0][];
@@ -2485,6 +2486,7 @@ const onV2HostEvent = (document: ShellDocument | null | undefined, event: V2Host
     const sync = document?.id ? v2ReviewTargetSidebarSyncs.get(document.id) : undefined;
     if (sync) sync.onReviewTargetChanged(event.next);
     else syncSidebarActiveCommentFromV2ReviewTarget(event.next);
+    if (!isSidebarFollowedV2ReviewTarget(event.next)) retireSidebarActiveCommentFromV2ReviewTarget(event.previous);
     return;
   }
   if (event.type === 'collaboration:remote-changed') {
@@ -3214,9 +3216,12 @@ const isSameActiveCommentSelection = (commentId: string | null | undefined) => {
   return String(activeComment.value) === String(commentId);
 };
 
+const isSidebarFollowedV2ReviewTarget = (target: V2ReviewTarget | null | undefined) =>
+  target?.origin === 'document' || target?.origin === 'api';
+
 const syncSidebarActiveCommentFromV2ReviewTarget = (target: V2ReviewTarget | null | undefined) => {
-  if (target?.origin !== 'document') return;
-  if (shouldSuppressCommentActivation()) return;
+  if (!isSidebarFollowedV2ReviewTarget(target)) return;
+  if (target?.origin === 'document' && shouldSuppressCommentActivation()) return;
 
   const commentId = resolveV2ReviewTargetCommentId(target, getComment);
   if (!commentId) return;
@@ -3228,6 +3233,12 @@ const syncSidebarActiveCommentFromV2ReviewTarget = (target: V2ReviewTarget | nul
   setTimeout(() => {
     isCommentHighlighted.value = false;
   }, 0);
+};
+
+const retireSidebarActiveCommentFromV2ReviewTarget = (previous: V2ReviewTarget | null | undefined) => {
+  if (previous?.origin !== 'api' && previous?.origin !== 'panel') return;
+  if (!isSameActiveCommentSelection(resolveV2ReviewTargetCommentId(previous, getComment))) return;
+  activeComment.value = null;
 };
 
 const onEditorCommentsUpdate = (params: EditorCommentsUpdateParams = {}) => {

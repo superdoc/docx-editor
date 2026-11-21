@@ -4504,6 +4504,14 @@ export interface Config {
    * can pass an explicit awareness color and have the runtime honor it
    * as an override - `SuperDoc#assignUserColor()` skips its hash-based
    * assignment when `user.color` is already set.
+   *
+   * Set `user` to the signed-in person, with a non-empty `name`. If you
+   * omit `user`, or leave `name` out of it, SuperDoc uses
+   * `{ id: null, name: 'Default SuperDoc user', email: null }` and keeps
+   * any other fields you passed. New comments, replies, resolved comments
+   * and tracked changes are then credited to `Default SuperDoc user`,
+   * collaborators see that name on those comments and changes, and
+   * exported DOCX files store it as the comment and tracked-change author.
    */
   user?: AwarenessUser;
   /** All users of this SuperDoc (can be used for "@"-mentions). */

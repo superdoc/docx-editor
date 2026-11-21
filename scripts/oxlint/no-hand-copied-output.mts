@@ -194,3 +194,57 @@ export const noHandCopiedOutput = {
     };
   },
 } satisfies CreateRule;
+
+export const COPIED_PIECES = 4;
+export const COPIED_PIECE_LENGTH = 40;
+export const PIECES_MESSAGE =
+  "Don't copy output one piece at a time. Record the whole value with toMatchFileSnapshot, or t.assert.fileSnapshot in node:test, so a change in behavior shows up as a diff.";
+
+type Block = ESTree.Program | ESTree.BlockStatement | ESTree.StaticBlock;
+
+function isStableValue(node: ESTree.Node): boolean {
+  if (node.type === 'Identifier') return true;
+  if (node.type === 'ChainExpression' || node.type === 'TSNonNullExpression') return isStableValue(node.expression);
+  return (
+    node.type === 'MemberExpression' &&
+    (!node.computed || node.property.type === 'Literal') &&
+    isStableValue(node.object)
+  );
+}
+
+function copiedPiece(statement: ESTree.Node): { subject: ESTree.Node; expected: ESTree.Node } | null {
+  if (statement.type !== 'ExpressionStatement') return null;
+  const call = statement.expression;
+  if (call.type !== 'CallExpression' || call.callee.type !== 'MemberExpression') return null;
+  const receiver = call.callee.object;
+  if (propertyName(call.callee) !== 'toContain' || receiver.type !== 'CallExpression' || !onExpect(receiver))
+    return null;
+  const [subject] = receiver.arguments;
+  const [expected] = call.arguments;
+  if (!subject || !expected || subject.type === 'SpreadElement' || expected.type === 'SpreadElement') return null;
+  return isStableValue(subject) && writtenText(expected).length >= COPIED_PIECE_LENGTH ? { subject, expected } : null;
+}
+
+export const noPieceByPieceOutput = {
+  meta: { type: 'suggestion' },
+  create(context) {
+    const check = (block: Block) => {
+      let subject = '';
+      let pieces: ESTree.Node[] = [];
+      const flush = () => {
+        const [first] = pieces;
+        if (first && pieces.length >= COPIED_PIECES) context.report({ node: first, message: PIECES_MESSAGE });
+        pieces = [];
+      };
+      for (const statement of block.body) {
+        const piece = copiedPiece(statement);
+        const text = piece ? context.sourceCode.getText(piece.subject) : '';
+        if (!piece || text !== subject) flush();
+        subject = text;
+        if (piece) pieces.push(piece.expected);
+      }
+      flush();
+    };
+    return { Program: check, BlockStatement: check, StaticBlock: check };
+  },
+} satisfies CreateRule;

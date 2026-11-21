@@ -4,7 +4,8 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { COPIED_MESSAGE } from '../oxlint/no-hand-copied-output.mts';
+import { COPIED_MESSAGE, COPIED_PIECE_LENGTH, PIECES_MESSAGE } from '../oxlint/no-hand-copied-output.mts';
+import { SOURCE_TEXT_MESSAGE } from '../oxlint/no-source-text-assertions.mts';
 
 const PUBLIC_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const VP = join(PUBLIC_ROOT, 'node_modules/.bin/vp');
@@ -97,7 +98,7 @@ function isDiagnostic(value: unknown): value is Diagnostic {
   return typeof value === 'object' && value !== null && 'message' in value && 'filename' in value;
 }
 
-function flagged(files: Record<string, string>): string[] {
+function flagged(files: Record<string, string>, message = COPIED_MESSAGE): string[] {
   const dir = mkdtempSync(join(PUBLIC_ROOT, 'packages/superdoc/src/__oxlint-hand-copied-test-'));
   try {
     for (const [name, source] of Object.entries(files)) writeFileSync(join(dir, name), `${HEADER}${source}`);
@@ -118,8 +119,9 @@ function flagged(files: Record<string, string>): string[] {
     }
     const diagnostics = Array.isArray(parsed.diagnostics) ? parsed.diagnostics.filter(isDiagnostic) : [];
     return diagnostics
-      .filter(({ message }) => message === COPIED_MESSAGE)
+      .filter((diagnostic) => diagnostic.message === message)
       .map(({ filename }) => filename.split('/').at(-1) ?? filename)
+      .filter((name, index, names) => names.indexOf(name) === index)
       .sort();
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -128,4 +130,165 @@ function flagged(files: Record<string, string>): string[] {
 
 test('vp lint flags hand-written output of four or more lines in SuperDoc tests, and nothing else', () => {
   assert.deepEqual(flagged({ ...ALLOWED, ...REJECTED }), Object.keys(REJECTED).sort());
+});
+
+const PIECE = `'${'p'.repeat(COPIED_PIECE_LENGTH)}'`;
+const SHORT = `'${'s'.repeat(COPIED_PIECE_LENGTH - 1)}'`;
+const pieces = (count: number, subject = 'css', piece = PIECE) =>
+  `declare const ${subject}: string;\n${Array.from({ length: count }, () => `expect(${subject}).toContain(${piece});\n`).join('')}`;
+
+const WHOLE_PIECES: Record<string, string> = {
+  'three-pieces.test.ts': pieces(3),
+  'short-pieces.test.ts': pieces(4, 'css', SHORT),
+  'value-pieces.test.ts': pieces(4, 'css', 'css'),
+  'negated-pieces.test.ts': `declare const css: string;\n${Array.from({ length: 4 }, () => `expect(css).not.toContain(${PIECE});\n`).join('')}`,
+  'other-subjects.test.ts': `declare const a: string, b: string;\n${pieces(2, 'a').split('\n').slice(1).join('\n')}${pieces(2, 'b').split('\n').slice(1).join('\n')}`,
+  'call-subjects.test.ts': `declare const tokens: Iterator<string>;\n${Array.from({ length: 4 }, () => `expect(tokens.next().value).toContain(${PIECE});\n`).join('')}`,
+  'interrupted.test.ts': `declare const css: string;\n${pieces(2).split('\n').slice(1).join('\n')}expect(css).toContain('short');\n${pieces(2).split('\n').slice(1).join('\n')}`,
+};
+
+const COPIED_PIECES_CASES: Record<string, string> = {
+  'four-pieces.test.ts': pieces(4),
+  'soft-pieces.test.ts': `declare const css: string;\n${Array.from({ length: 4 }, () => `expect.soft(css).toContain(${PIECE});\n`).join('')}`,
+  'member-subject.test.ts': `declare const style: { textContent: string };\n${Array.from({ length: 4 }, () => `expect(style.textContent).toContain(${PIECE});\n`).join('')}`,
+  'nested-block.test.ts': `test('x', () => {\n${pieces(5)}});\n`,
+};
+
+test('vp lint flags four or more consecutive long toContain pieces of one value, and nothing else', () => {
+  assert.deepEqual(
+    flagged({ ...WHOLE_PIECES, ...COPIED_PIECES_CASES }, PIECES_MESSAGE),
+    Object.keys(COPIED_PIECES_CASES).sort(),
+  );
+});
+
+const SOURCE_IMPORTS = [
+  "import assert from 'node:assert/strict';",
+  "import { promises as fs, mkdtempSync, readFileSync } from 'node:fs';",
+  "import { tmpdir } from 'node:os';",
+  "import path from 'node:path';",
+  "import { beforeAll, test } from 'vite-plus/test';",
+  '',
+].join('\n');
+const READ = "const source = readFileSync(new URL('./editor.ts', import.meta.url), 'utf8');\n";
+
+const SOURCE_ALLOWED: Record<string, string> = {
+  'source-negated.test.ts': `${READ}expect(source).not.toContain('innerHTML');\nexpect(source).not.toMatch(/cloneNode\\(/);\n`,
+  'source-assert-negated.test.ts': `${READ}assert.doesNotMatch(source, /innerHTML/);\nassert.ok(!source.includes('innerHTML'));\n`,
+  'source-includes-false.test.ts': `${READ}expect(source.includes('innerHTML')).toBe(false);\n`,
+  'source-not-text.test.ts': `${READ}expect(source.length).toBeGreaterThan(0);\n`,
+  'temporary-output.test.ts':
+    "const dir = mkdtempSync(path.join(tmpdir(), 'build-'));\nconst output = readFileSync(path.join(dir, 'index.js'), 'utf8');\nexpect(output).toContain('export');\n",
+  'data-file.test.ts':
+    "const data = readFileSync(new URL('./fixture.json', import.meta.url), 'utf8');\nexpect(data).toContain('name');\n",
+  'markdown-file.test.ts':
+    "const guide = readFileSync(new URL('./README.md', import.meta.url), 'utf8');\nassert.match(guide, /## Usage/);\n",
+  'copied-to-fixture.test.ts': [
+    'async function fixture() {',
+    "  const root = mkdtempSync(path.join(tmpdir(), 'copy-'));",
+    "  await fs.writeFile(path.join(root, 'tool.mjs'), await fs.readFile(new URL('./tool.mjs', import.meta.url)));",
+    '  return { run: () => ({ stdout: root }) };',
+    '}',
+    'const { run } = await fixture();',
+    'assert.match(run().stdout, /copy-/);',
+    '',
+  ].join('\n'),
+  'literal-subject.test.ts': "expect('editor.ts').toContain('editor');\n",
+  'output-ends-with-source.test.ts': `declare function wrap(text: string): string;\n${READ}assert.ok(wrap(source).endsWith(source));\n`,
+  'overwritten-source.test.ts': [
+    'declare function compile(text: string): string;',
+    "let text = readFileSync(new URL('./editor.ts', import.meta.url), 'utf8');",
+    'text = compile(text);',
+    'assert.match(text, /expected output/);',
+    '',
+  ].join('\n'),
+  'built-bundle.test.ts': [
+    'const ROOT = path.dirname(new URL(import.meta.url).pathname);',
+    "const OUT = process.env.OUT_DIR ? path.resolve(process.env.OUT_DIR) : path.join(ROOT, 'dist');",
+    "const bundle = readFileSync(path.join(OUT, 'document-host.js'), 'utf8');",
+    'assert.match(bundle, /document-runtime/);',
+    "const cdn = readFileSync(path.join(ROOT, 'dist-cdn/superdoc.js'), 'utf8');",
+    "const app = readFileSync(__dirname + '/dist/app.js', 'utf8');",
+    'assert.match(app, /createApp/);',
+    "expect(cdn).toContain('export');",
+    '',
+  ].join('\n'),
+  'transformed-source.test.ts': `declare function compile(text: string): { code: string };\n${READ}assert.match(compile(source).code, /export default/);\n`,
+  'shadowed-reader.test.ts': [
+    'const ROOT = path.dirname(new URL(import.meta.url).pathname);',
+    "function readText(relative: string) { return readFileSync(path.join(ROOT, relative), 'utf8'); }",
+    "expect(readText('editor.ts')).not.toContain('innerHTML');",
+    'function check(dir: string) {',
+    "  const readText = (name: string) => readFileSync(path.join(dir, name), 'utf8');",
+    "  assert.match(readText('bundle.js'), /export/);",
+    '}',
+    "check(mkdtempSync(path.join(tmpdir(), 'out-')));",
+    '',
+  ].join('\n'),
+};
+
+const SOURCE_REJECTED: Record<string, string> = {
+  'source-contain.test.ts': `${READ}expect(source).toContain('fragment.animate(');\n`,
+  'source-match.test.ts': `${READ}expect(source).toMatch(/fragment\\.animate\\(/);\n`,
+  'source-soft.test.ts': `${READ}expect.soft(source).toContain('fragment.animate(');\n`,
+  'source-assert-match.test.ts': `${READ}assert.match(source, /fragment\\.animate\\(/);\n`,
+  'source-regex-test.test.ts': `${READ}assert.ok(/fragment\\.animate\\(/.test(source));\n`,
+  'source-assert-includes.test.ts': `${READ}assert.ok(source.includes('fragment.animate('));\n`,
+  'source-includes-true.test.ts': `${READ}expect(source.includes('fragment.animate(')).toBe(true);\n`,
+  'source-match-count.test.ts': `${READ}expect(source.match(/:stage="stage"/g)).toHaveLength(4);\n`,
+  'source-slice.test.ts': `${READ}const section = source.slice(source.indexOf('function a'));\nassert.match(section, /return 1/);\n`,
+  'source-reader.test.ts': [
+    'const ROOT = path.dirname(new URL(import.meta.url).pathname);',
+    'async function readSource(relative: string): Promise<string> {',
+    "  return fs.readFile(path.resolve(ROOT, relative), 'utf8');",
+    '}',
+    "expect(await readSource('worker/main-mount.ts')).toContain('isReadOnly');",
+    '',
+  ].join('\n'),
+  'source-cwd.test.ts':
+    "const vue = readFileSync(path.resolve(process.cwd(), 'src/Editor.vue'), 'utf8');\nexpect(vue).toContain('outline: none');\n",
+  'source-dirname.test.ts':
+    "const script = readFileSync(path.join(__dirname, 'build.mjs'), 'utf8');\nassert.match(script, /stages\\.push/);\n",
+  'source-raw-import.test.ts': "import raw from './Editor.vue?raw';\nexpect(raw).toContain('outline: none');\n",
+  'source-assigned.test.ts': [
+    "let source = '';",
+    "beforeAll(() => { source = readFileSync(new URL('./editor.ts', import.meta.url), 'utf8'); });",
+    "test('x', () => { expect(source).toContain('fragment.animate('); });",
+    '',
+  ].join('\n'),
+  'source-hoisted.test.ts': `function check() { expect(source).toContain('fragment.animate('); }\n${READ}check();\n`,
+  'source-path-alias.test.ts':
+    "const file = new URL('./editor.ts', import.meta.url);\nconst text = readFileSync(file, 'utf8');\nexpect(text).toContain('fragment.animate(');\n",
+  'source-returned-local.test.ts': [
+    'function readEditor() {',
+    "  const text = readFileSync(new URL('./editor.ts', import.meta.url), 'utf8');",
+    '  return text;',
+    '}',
+    'assert.match(readEditor(), /fragment/);',
+    '',
+  ].join('\n'),
+  'source-before-overwrite.test.ts': [
+    'declare function compile(text: string): string;',
+    "let text = readFileSync(new URL('./editor.ts', import.meta.url), 'utf8');",
+    'assert.match(text, /fragment/);',
+    'text = compile(text);',
+    '',
+  ].join('\n'),
+  'source-trimmed.test.ts': `${READ.replace('const', 'let')}source = source.trim();\nexpect(source).toContain('fragment.animate(');\n`,
+  'source-env-selected.test.ts': [
+    "const production = process.env.NODE_ENV === 'production';",
+    "const editor = readFileSync(new URL(production ? './editor.ts' : './editor-dev.ts', import.meta.url), 'utf8');",
+    "expect(editor).toContain('fragment.animate(');",
+    '',
+  ].join('\n'),
+  'source-for-of.test.ts': `${READ}for (const text of [source]) expect(text).toContain('fragment.animate(');\n`,
+};
+
+const withSourceImports = (files: Record<string, string>) =>
+  Object.fromEntries(Object.entries(files).map(([name, source]) => [name, `${SOURCE_IMPORTS}${source}`]));
+
+test('vp lint flags positive assertions on repository source text, and leaves bans, outputs and data alone', () => {
+  assert.deepEqual(
+    flagged(withSourceImports({ ...SOURCE_ALLOWED, ...SOURCE_REJECTED }), SOURCE_TEXT_MESSAGE),
+    Object.keys(SOURCE_REJECTED).sort(),
+  );
 });

@@ -102,7 +102,12 @@ import {
 import { useUiFontFamily } from './composables/useUiFontFamily.js';
 import { usePasswordPrompt } from './composables/use-password-prompt.js';
 import { useFindReplace } from './composables/use-find-replace.js';
-import { claimFindShortcut, releaseFindShortcut, shouldHandleFindShortcut } from './composables/find-shortcut-owner.js';
+import {
+  claimFindShortcut,
+  isFindShortcutEvent,
+  releaseFindShortcut,
+  shouldHandleFindShortcut,
+} from './composables/find-shortcut-owner.js';
 import { useViewportFit } from './composables/use-viewport-fit.js';
 import { useLinkPopover } from './composables/use-link-popover.js';
 import { createV2EditorRuntimeAdapter } from './core/editor-runtime/v2/v2-editor-runtime-adapter.js';
@@ -3540,10 +3545,6 @@ watch(shouldRenderCommentsInViewing, (value) => {
 watch(layers, () => {
   recollectV2GeometryIfActive();
 });
-
-function isFindShortcutEvent(e: KeyboardEvent) {
-  return (e.metaKey || e.ctrlKey) && !e.altKey && e.key?.toLowerCase?.() === 'f';
-}
 
 function isFormattingMarksShortcutEvent(e: KeyboardEvent) {
   return (e.metaKey || e.ctrlKey) && e.shiftKey && !e.altKey && (e.code === 'Digit8' || e.key === '8' || e.key === '*');

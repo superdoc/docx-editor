@@ -39,7 +39,6 @@ import type {
   CollaborationProvider,
   Editor,
   EditorUpdateEvent,
-  SuperDocCommentsUpdatePayload,
   SuperDocPageMarginsChangePayload,
   SuperDocWorkerFailureDetail,
   LinkPopoverResolution,
@@ -60,8 +59,7 @@ import { useCommentsStore } from './stores/comments-store';
 
 import { DOCX, PDF } from '@superdoc/common';
 import { composeAuthorColorResolver } from '@superdoc/contracts';
-import useComment, { type CommentModel, type UseCommentParams } from './components/CommentsLayer/use-comment';
-import { collectRemovedCommentIds } from './components/CommentsLayer/collect-removed-comment-ids.js';
+import type { CommentModel } from './components/CommentsLayer/use-comment';
 import { useHighContrastMode } from './composables/use-high-contrast-mode';
 import { useSuperDocInstance } from './composables/use-superdoc-instance';
 import { useCommentSmallScreen } from './composables/use-comment-small-screen.js';
@@ -235,10 +233,9 @@ type ShellCommentPositionEntry = { bounds?: { top?: number } | null; [key: strin
 type RawCommentsStore = ReturnType<typeof useCommentsStore>;
 type ShellCommentsStoreRefs = Omit<
   ReturnType<typeof storeToRefs<RawCommentsStore>>,
-  'commentsList' | 'pendingComment' | 'activeComment' | 'editorCommentPositions'
+  'pendingComment' | 'activeComment' | 'editorCommentPositions'
 > & {
   commentsByDocument?: unknown;
-  commentsList: Ref<ShellCommentRecord[]>;
   pendingComment: Ref<ShellCommentRecord | null>;
   activeComment: Ref<string | null>;
   editorCommentPositions: Ref<Record<string, unknown>>;
@@ -247,8 +244,6 @@ type ShellCommentsStoreActions = Omit<
   RawCommentsStore,
   | 'showAddComment'
   | 'handleEditorLocationsUpdate'
-  | 'handleTrackedChangeUpdate'
-  | 'addHydratedComment'
   | 'getComment'
   | 'resolveCommentPositionEntry'
   | 'belongsToDocument'
@@ -295,8 +290,6 @@ type ShellCommentsStoreActions = Omit<
     positions: Record<string, unknown>,
     options?: { retainMissingTrackedChangeGeometry?: boolean; retainedTrackedChangeIds?: Iterable<string> },
   ) => void;
-  handleTrackedChangeUpdate: (input: { superdoc: object; params: object }) => void;
-  addHydratedComment: (input: { superdoc: object; comment: unknown; skipEditorUpdate?: boolean }) => void;
   getComment: (id: string) => ShellCommentRecord | null | undefined;
   resolveCommentPositionEntry: (commentOrId: unknown) => {
     key: string | null;
@@ -478,30 +471,6 @@ type V2DiagnosticsPayload = {
   generation?: unknown;
   snapshot?: { diagnostics?: unknown } | null;
 };
-type ReplayCommentPayload = Record<string, unknown> & {
-  isDone?: unknown;
-  resolvedTime?: unknown;
-  resolvedById?: unknown;
-  resolvedByEmail?: unknown;
-  resolvedByName?: unknown;
-  creatorId?: unknown;
-  creatorEmail?: unknown;
-  creatorName?: unknown;
-  createdTime?: unknown;
-  commentText?: unknown;
-  text?: unknown;
-  docxCommentJSON?: unknown;
-  elements?: unknown;
-  documentId?: unknown;
-  fileId?: unknown;
-  commentId?: unknown;
-  importedId?: unknown;
-};
-type EditorCommentsUpdateParams = {
-  activeCommentId?: string | null;
-  type?: string;
-  comment?: ReplayCommentPayload | null;
-};
 type ShellSelection = {
   selectionBounds?: { top: number; left: number; right?: number; bottom?: number } | null;
   source?: unknown;
@@ -604,7 +573,6 @@ emit('page-loaded', documentId, index, containerBounds);
 const {
   getConfig,
   documentsWithConverations,
-  commentsList,
   pendingComment,
   activeComment,
   skipSelectionUpdate,
@@ -621,13 +589,9 @@ const {
 const {
   showAddComment,
   handleEditorLocationsUpdate,
-  handleTrackedChangeUpdate,
   addComment,
-  addHydratedComment,
   getComment,
   resolveCommentPositionEntry,
-  belongsToDocument,
-  COMMENT_EVENTS,
   requestInstantSidebarAlignment,
   peekInstantSidebarAlignment,
   clearInstantSidebarAlignment,
@@ -2992,7 +2956,6 @@ const editorOptions = (doc: ShellDocument) => {
     ...(v2Collaboration ? { v2Collaboration } : {}),
     ...(collaborationPreflightFailure ? { collaborationPreflightFailure } : {}),
     onCollaborationReady: onEditorCollaborationReady,
-    onCommentsUpdate: onEditorCommentsUpdate,
     onFontsResolved: onFontsResolvedFn,
     // Painter plan P7 §1: page-count seam (layout-end; v2 vertical only).
     onPageCountKnown: proxy.$superdoc.config.onPageCountKnown ?? null,
@@ -3088,104 +3051,6 @@ const editorOptions = (doc: ShellDocument) => {
   return options;
 };
 
-// Replay updates should only patch mutable comment state.
-// Identity and construction-time metadata are intentionally excluded.
-const REPLAY_MUTABLE_COMMENT_FIELDS = new Set([
-  'commentText',
-  'isInternal',
-  'parentCommentId',
-  'trackedChangeParentId',
-  'trackedChangeThreadParentId',
-  'threadingParentCommentId',
-  'trackedChange',
-  'trackedChangeType',
-  'trackedChangeText',
-  'trackedChangeDisplayType',
-  'semanticColorKey',
-  'semanticColor',
-  'trackedChangeStory',
-  'trackedChangeStoryKind',
-  'trackedChangeStoryLabel',
-  'trackedChangeAnchorKey',
-  'trackedChangeLabel',
-  'trackedChangeDetailLines',
-  'deletedText',
-  'resolvedTime',
-  'resolvedById',
-  'resolvedByEmail',
-  'resolvedByName',
-  'importedAuthor',
-  'docxCommentJSON',
-]);
-
-const applyReplayIsDoneResolutionFallback = (
-  target: ReplayCommentPayload | null | undefined,
-  payload: ReplayCommentPayload = {},
-) => {
-  if (!target || payload.isDone === undefined) return;
-  if (
-    payload.resolvedTime != null ||
-    payload.resolvedById != null ||
-    payload.resolvedByEmail != null ||
-    payload.resolvedByName != null
-  ) {
-    return;
-  }
-
-  // Imported replay payloads often use `isDone` while resolved fields remain null.
-  // When resolved fields are not explicitly populated, derive sidebar/export state from `isDone`.
-  if (payload.isDone) {
-    target.resolvedTime = target.resolvedTime || Date.now();
-    target.resolvedById = target.resolvedById || payload.creatorId || null;
-    target.resolvedByEmail = target.resolvedByEmail || payload.creatorEmail || null;
-    target.resolvedByName = target.resolvedByName || payload.creatorName || null;
-    return;
-  }
-
-  target.resolvedTime = null;
-  target.resolvedById = null;
-  target.resolvedByEmail = null;
-  target.resolvedByName = null;
-};
-
-const applyReplayUpdateToComment = (
-  commentModel: ReplayCommentPayload | null | undefined,
-  payload: ReplayCommentPayload | null | undefined,
-  resolvedText: unknown,
-) => {
-  if (!commentModel || !payload) return;
-
-  if (Array.isArray(payload.elements)) {
-    commentModel.docxCommentJSON = payload.elements;
-  }
-
-  Object.entries(payload).forEach(([key, value]) => {
-    if (value === undefined) return;
-    if (key === 'text') return;
-    if (key === 'elements') return;
-    if (!REPLAY_MUTABLE_COMMENT_FIELDS.has(key)) return;
-    commentModel[key] = value;
-  });
-
-  if (resolvedText !== undefined) {
-    commentModel.commentText = resolvedText;
-  }
-
-  applyReplayIsDoneResolutionFallback(commentModel, payload);
-};
-
-const normalizeReplayCommentModelPayload = (payload: ReplayCommentPayload = {}) => {
-  const normalizedPayload: ReplayCommentPayload = { ...payload };
-  if (!normalizedPayload.commentText && normalizedPayload.text) {
-    normalizedPayload.commentText = normalizedPayload.text;
-  }
-  if (!normalizedPayload.docxCommentJSON && Array.isArray(normalizedPayload.elements)) {
-    normalizedPayload.docxCommentJSON = normalizedPayload.elements;
-  }
-  applyReplayIsDoneResolutionFallback(normalizedPayload, normalizedPayload);
-  return normalizedPayload;
-};
-
 const syncInstantSidebarAlignmentFromEditorSelection = (commentId: string | null | undefined) => {
   if (Number.isFinite(peekInstantSidebarAlignment())) {
     return;
@@ -3239,179 +3104,6 @@ const retireSidebarActiveCommentFromV2ReviewTarget = (previous: V2ReviewTarget |
   if (previous?.origin !== 'api' && previous?.origin !== 'panel') return;
   if (!isSameActiveCommentSelection(resolveV2ReviewTargetCommentId(previous, getComment))) return;
   activeComment.value = null;
-};
-
-const onEditorCommentsUpdate = (params: EditorCommentsUpdateParams = {}) => {
-  // Set the active comment in the store
-  let { activeCommentId, type, comment: commentPayload } = params;
-  if (Object.prototype.hasOwnProperty.call(params, 'activeCommentId')) retireInlineCommentDismissal();
-  // Only sync active state when the event explicitly requests it.
-  // Replay add/update events often omit activeCommentId; inferring it here can
-  // cause repeated focus toggles while replay emits batched updates.
-  let shouldSyncActiveComment = Object.prototype.hasOwnProperty.call(params, 'activeCommentId');
-  const resolveCommentEventIds = (payload: ReplayCommentPayload) => {
-    const ids = [payload?.importedId, payload?.commentId].filter(Boolean).map((value) => String(value));
-    return [...new Set(ids)];
-  };
-  const resolveDocumentScopedCommentMatch = (payload: ReplayCommentPayload) => {
-    const candidateIds = [payload?.importedId, payload?.commentId].filter(Boolean).map((value) => String(value));
-    const activeDocumentId =
-      proxy.$superdoc?.activeEditor?.options?.documentId != null
-        ? String(proxy.$superdoc.activeEditor.options.documentId)
-        : null;
-
-    for (const candidateId of candidateIds) {
-      const existingComment = commentsList.value.find((comment) => {
-        const commentId = comment?.commentId != null ? String(comment.commentId) : null;
-        const importedId = comment?.importedId != null ? String(comment.importedId) : null;
-        const isIdMatch = commentId === candidateId || importedId === candidateId;
-        if (!isIdMatch) return false;
-        if (!activeDocumentId || typeof belongsToDocument !== 'function') return true;
-        return belongsToDocument(comment, activeDocumentId);
-      });
-
-      if (existingComment) {
-        const matchedCommentId = existingComment?.commentId ?? existingComment?.importedId ?? candidateId;
-        return {
-          id: matchedCommentId != null ? String(matchedCommentId) : null,
-          existingComment,
-        };
-      }
-    }
-    return {
-      id: candidateIds[0] || null,
-      existingComment: null,
-    };
-  };
-
-  if (COMMENT_EVENTS?.ADD && type === COMMENT_EVENTS.ADD && commentPayload) {
-    commentPayload = normalizeReplayCommentModelPayload(commentPayload);
-
-    const currentUser = proxy.$superdoc?.user;
-    if (currentUser) {
-      if (!commentPayload.creatorId) commentPayload.creatorId = currentUser.id;
-      if (!commentPayload.creatorName) commentPayload.creatorName = currentUser.name;
-      if (!commentPayload.creatorEmail) commentPayload.creatorEmail = currentUser.email;
-    }
-
-    if (!commentPayload.createdTime) commentPayload.createdTime = Date.now();
-
-    const primaryDocumentId = commentPayload.documentId || documents.value?.[0]?.id;
-    if (!commentPayload.documentId && primaryDocumentId) {
-      commentPayload.documentId = primaryDocumentId;
-    }
-
-    if (!commentPayload.fileId && primaryDocumentId) {
-      commentPayload.fileId = primaryDocumentId;
-    }
-
-    const { id, existingComment } = resolveDocumentScopedCommentMatch(commentPayload);
-    if (id && !existingComment) {
-      const commentModel = useComment(commentPayload as UseCommentParams);
-      addHydratedComment({
-        superdoc: proxy.$superdoc,
-        comment: commentModel,
-        skipEditorUpdate: true,
-      });
-    }
-  }
-
-  if (COMMENT_EVENTS?.UPDATE && type === COMMENT_EVENTS.UPDATE && commentPayload) {
-    const { id, existingComment } = resolveDocumentScopedCommentMatch(commentPayload);
-    if (id) {
-      const resolvedText = commentPayload.commentText || commentPayload.text;
-
-      if (existingComment) {
-        applyReplayUpdateToComment(existingComment, commentPayload, resolvedText);
-      } else {
-        const normalizedPayload = normalizeReplayCommentModelPayload(commentPayload);
-        const commentModel = useComment(normalizedPayload as UseCommentParams);
-        addHydratedComment({
-          superdoc: proxy.$superdoc,
-          comment: commentModel,
-          skipEditorUpdate: true,
-        });
-      }
-    }
-  }
-
-  if (COMMENT_EVENTS?.DELETED && type === COMMENT_EVENTS.DELETED && commentPayload) {
-    const targetIds = resolveCommentEventIds(commentPayload);
-    if (targetIds.length) {
-      const activeDocumentId =
-        proxy.$superdoc?.activeEditor?.options?.documentId != null
-          ? String(proxy.$superdoc.activeEditor.options.documentId)
-          : null;
-      const isInActiveDocument = (comment: ShellCommentRecord) => {
-        if (!activeDocumentId || typeof belongsToDocument !== 'function') return true;
-        return belongsToDocument(comment, activeDocumentId);
-      };
-
-      // Remove the entire thread subtree (parent + all descendants), not only direct replies.
-      const removedCommentIds = collectRemovedCommentIds(commentsList.value, targetIds, isInActiveDocument);
-
-      if (removedCommentIds.size) {
-        const previousComments = [...commentsList.value];
-        commentsList.value = commentsList.value.filter((comment) => {
-          if (!isInActiveDocument(comment)) return true;
-          const commentId = comment.commentId != null ? String(comment.commentId) : null;
-          const importedId = comment.importedId != null ? String(comment.importedId) : null;
-          return !(
-            (commentId && removedCommentIds.has(commentId)) ||
-            (importedId && removedCommentIds.has(importedId))
-          );
-        });
-
-        const activeCommentKey = activeComment.value != null ? String(activeComment.value) : null;
-        const activeCommentModel =
-          activeCommentKey != null
-            ? previousComments.find((comment) => {
-                const commentId = comment.commentId != null ? String(comment.commentId) : null;
-                const importedId = comment.importedId != null ? String(comment.importedId) : null;
-                return commentId === activeCommentKey || importedId === activeCommentKey;
-              })
-            : null;
-        const activeCommentInActiveDocument = activeCommentModel ? isInActiveDocument(activeCommentModel) : false;
-        if (activeCommentKey && removedCommentIds.has(activeCommentKey) && activeCommentInActiveDocument) {
-          activeCommentId = null;
-          shouldSyncActiveComment = true;
-        }
-      }
-    }
-  }
-
-  if (type === 'trackedChange') {
-    handleTrackedChangeUpdate({ superdoc: proxy.$superdoc, params });
-  }
-
-  if (shouldSyncActiveComment && activeCommentId != null && shouldSuppressCommentActivation()) {
-    shouldSyncActiveComment = false;
-  }
-
-  if (shouldSyncActiveComment && (activeCommentId == null || !isSameActiveCommentSelection(activeCommentId))) {
-    syncInstantSidebarAlignmentFromEditorSelection(activeCommentId);
-  }
-
-  nextTick(() => {
-    if (pendingComment.value) return;
-    if (shouldSyncActiveComment) {
-      commentsStore.setActiveComment(proxy.$superdoc, activeCommentId);
-    }
-    // Briefly suppress click-outside so the same click that selected the comment
-    // highlight in the editor doesn't immediately deactivate it via the sidebar.
-    // Reset after the event loop settles so subsequent outside clicks work normally.
-    if (shouldSyncActiveComment) {
-      isCommentHighlighted.value = true;
-      setTimeout(() => {
-        isCommentHighlighted.value = false;
-      }, 0);
-    }
-  });
-
-  // Bubble up the event to the user, if handled
-  if (typeof proxy.$superdoc.config.onCommentsUpdate === 'function') {
-    proxy.$superdoc.config.onCommentsUpdate(params as SuperDocCommentsUpdatePayload);
-  }
 };
 
 const isCommentsEnabled = computed(() => Boolean(commentsModuleConfig.value));

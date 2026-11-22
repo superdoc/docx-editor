@@ -10125,6 +10125,39 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
       }
       const snapshot = selectionSub.get();
       let target = snapshot.target ?? snapshot.selectionTarget;
+      if (!snapshot.empty && target && 'captureState' in target) {
+        const generation = selectionRequestGeneration();
+        const fallback = failedReceipt('comments.create failed.');
+        const createFromCurrent = (raw: unknown): WorkflowReceipt => {
+          const current = normalizeSelectionInfo(raw);
+          const range = current?.target ?? current?.selectionTarget;
+          if (
+            disposed ||
+            getDoc() !== doc ||
+            selectionRequestGeneration() !== generation ||
+            selectionRequestGate() !== 'open' ||
+            !range ||
+            current?.empty
+          ) {
+            return failedReceipt('A range selection is required to comment.', 'NO_SELECTION');
+          }
+          if (!('captureState' in range)) {
+            return failedReceipt('The current selection cannot be verified.', 'PRECONDITION_FAILED');
+          }
+          return (
+            commentWriteRefusal() ??
+            settleWorkflowReceipt(op.call(commentsApi, { target: range, text: input.text }), fallback)
+          );
+        };
+        return safeCall<WorkflowReceipt>(() => {
+          const current = selectionCurrentRun();
+          return isPromiseLike(current)
+            ? Promise.resolve(current)
+                .then(createFromCurrent)
+                .catch(() => fallback)
+            : createFromCurrent(current);
+        }, fallback);
+      }
       // Viewing-mode programmatic SelectionTarget applies update the host
       // controller before the UI selection slice necessarily refreshes. Prefer
       // the live host range so createFromSelection stays available (SD-4470).

@@ -470,6 +470,16 @@
           ],
           "type": "object"
         },
+        "numberingChangeMode": {
+          "enum": [
+            "direct"
+          ]
+        },
+        "settingsChangeMode": {
+          "enum": [
+            "direct"
+          ]
+        },
         "styleChangeMode": {
           "enum": [
             "direct",
@@ -525,6 +535,25 @@
             "type": "string"
           },
           "type": "array"
+        },
+        "numberingChanges": {
+          "additionalProperties": false,
+          "properties": {
+            "changeMode": {
+              "const": "direct"
+            },
+            "partUris": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "changeMode",
+            "partUris"
+          ],
+          "type": "object"
         },
         "operationReceipts": {
           "items": {
@@ -624,6 +653,25 @@
             ]
           },
           "type": "array"
+        },
+        "settingsChanges": {
+          "additionalProperties": false,
+          "properties": {
+            "changeMode": {
+              "const": "direct"
+            },
+            "partUris": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "changeMode",
+            "partUris"
+          ],
+          "type": "object"
         },
         "styleChanges": {
           "additionalProperties": false,
@@ -811,6 +859,25 @@
           },
           "type": "array"
         },
+        "numberingChanges": {
+          "additionalProperties": false,
+          "properties": {
+            "changeMode": {
+              "const": "direct"
+            },
+            "partUris": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "changeMode",
+            "partUris"
+          ],
+          "type": "object"
+        },
         "operationReceipts": {
           "items": {
             "oneOf": [
@@ -909,6 +976,25 @@
             ]
           },
           "type": "array"
+        },
+        "settingsChanges": {
+          "additionalProperties": false,
+          "properties": {
+            "changeMode": {
+              "const": "direct"
+            },
+            "partUris": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "changeMode",
+            "partUris"
+          ],
+          "type": "object"
         },
         "styleChanges": {
           "additionalProperties": false,

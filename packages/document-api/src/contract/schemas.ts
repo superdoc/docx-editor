@@ -5071,6 +5071,15 @@ const diffPayloadSchema: JsonSchema = objectSchema(
   },
   ['version', 'engine', 'baseFingerprint', 'targetFingerprint', 'coverage', 'summary', 'payload'],
 );
+const diffDirectDefinitionChangeSchema = objectSchema(
+  { changeMode: { const: 'direct' }, partUris: arraySchema({ type: 'string' }) },
+  ['changeMode', 'partUris'],
+);
+const diffDefinitionPolicyInputs = {
+  styleChangeMode: { enum: ['direct', 'tracked'] },
+  settingsChangeMode: { enum: ['direct'] },
+  numberingChangeMode: { enum: ['direct'] },
+};
 const diffApplyResultSchema: JsonSchema = objectSchema(
   {
     appliedOperations: { type: 'integer' },
@@ -5078,6 +5087,8 @@ const diffApplyResultSchema: JsonSchema = objectSchema(
       { changeMode: { enum: ['direct', 'tracked'] }, partUris: arraySchema({ type: 'string' }) },
       ['changeMode', 'partUris'],
     ),
+    settingsChanges: diffDirectDefinitionChangeSchema,
+    numberingChanges: diffDirectDefinitionChangeSchema,
     operationReceipts: {
       type: 'array',
       items: {
@@ -11905,14 +11916,14 @@ const operationSchemas: Record<OperationId, OperationSchemaSet> = {
       {
         targetSnapshot: diffSnapshotSchema,
         includeDisplay: { type: 'boolean' },
-        styleChangeMode: { enum: ['direct', 'tracked'] },
+        ...diffDefinitionPolicyInputs,
       },
       ['targetSnapshot'],
     ),
     output: diffPayloadSchema,
   },
   'diff.apply': {
-    input: objectSchema({ diff: diffPayloadSchema, styleChangeMode: { enum: ['direct', 'tracked'] } }, ['diff']),
+    input: objectSchema({ diff: diffPayloadSchema, ...diffDefinitionPolicyInputs }, ['diff']),
     output: diffApplyResultSchema,
     success: diffApplyResultSchema,
     failure: { type: 'object' },

@@ -31,6 +31,16 @@
         "includeDisplay": {
           "type": "boolean"
         },
+        "numberingChangeMode": {
+          "enum": [
+            "direct"
+          ]
+        },
+        "settingsChangeMode": {
+          "enum": [
+            "direct"
+          ]
+        },
         "styleChangeMode": {
           "enum": [
             "direct",

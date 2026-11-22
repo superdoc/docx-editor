@@ -32,10 +32,19 @@ Copy any user or mode options you chose on the previous pages into this configur
 movement or pagination. Downloading a copy does not save changes to your application, so it does not clear the
 **Unsaved changes** status.
 
-In a collaborative room, `onEditorUpdate` also fires when another collaborator's change reaches this editor. The event's
-`isRemote` field is `true` for those changes and `false` for edits, undo, and redo made here. Skip `isRemote` events
-when the handler writes back to your application or marks this user's changes as unsaved. A remote event always
-reports `surface: 'body'` because the room does not say which part of the document changed.
+In a ready V2 collaboration room, the SuperDoc instance emits `editor-update` after applying committed document edits
+from another collaborator, such as adding a heading or changing a shared list numbering definition.
+Subscribe with `superdoc.on('editor-update', handler)` or the `onEditorUpdate` configuration option. Both use
+`EditorUpdateEvent`, whose boolean `isRemote` is `true` for remote changes and `false` for local edits, undo, and redo.
+
+The receiving editor emits one event per applied edit batch. A batch can contain multiple changes.
+A Document API read started in the handler can read the applied state. Use this event to refresh an outline or index,
+and skip remote events in handlers that mark this user's changes as unsaved or write an edit back. In V2, a remote
+event's `surface: 'body'` is a default value. Read the document to determine which content changed.
+
+Use `onCollaborationReady` to load the initial room state. Presence-only changes are reported through
+`awareness-update`. To observe comment-only changes, such as resolving or reopening a thread, use
+`superdoc.ui.comments.observe()`.
 
 ## Choose where to listen
 

@@ -356,3 +356,5 @@ export type { PageMetricsHandle, PageMetricsSnapshot, PageMetricsPage, PageBodyT
 
 export { DocumentLoadError } from '../core/helpers/document-load.js';
 export type { DocumentLoadOptions } from '../core/helpers/document-load.js';
+
+export type { EditorRendering, RenderHealthSnapshot, RenderHealthStatus } from './rendering.js';

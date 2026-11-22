@@ -130,6 +130,7 @@ import {
   createV2DiagnosticDedupe,
   isBootDiagnosticRedundant,
 } from './internal/diagnostics/diagnostic-dedupe.js';
+import type { EditorRendering } from './public/rendering.js';
 import SurfaceHost from './components/surfaces/SurfaceHost.vue';
 import {
   registerCommentComposerBridge,
@@ -435,6 +436,7 @@ type V2EditorReadyPayload = {
   documentApi?: V2DocumentApi | null;
   documentMutationReadiness?: { whenPainted?: (receipt: unknown) => unknown } | null;
   documentApiUnavailableReason?: string | null;
+  rendering?: EditorRendering;
   pageMetrics?: unknown;
   pageLayout?: V2RulerPageLayout | null;
   pageFurniture?: unknown;
@@ -469,7 +471,7 @@ type V2DiagnosticsPayload = {
   documentId?: unknown;
   diagnostics?: unknown;
   generation?: unknown;
-  snapshot?: { diagnostics?: unknown } | null;
+  snapshot?: { diagnostics?: unknown; presentationStatus?: string; renderStage?: string } | null;
 };
 type ShellSelection = {
   selectionBounds?: { top: number; left: number; right?: number; bottom?: number } | null;
@@ -1283,6 +1285,7 @@ const onV2EditorReady = (payload: V2EditorReadyPayload | null | undefined) => {
     documentApi,
     documentMutationReadiness,
     documentApiUnavailableReason,
+    rendering,
     pageMetrics,
     pageLayout,
     pageFurniture,
@@ -1669,6 +1672,7 @@ const onV2EditorReady = (payload: V2EditorReadyPayload | null | undefined) => {
     //   - SuperDoc.vue's `activeZoom` watcher calls `pageMetrics.setZoom`
     //   - rulers, floating layers, whiteboard overlays consume
     //     `pageMetrics.getSnapshot()` / `subscribe(...)`.
+    rendering: rendering ?? null,
     pageMetrics: pageMetrics ?? null,
     // ui-phase4-002: narrow v2 page-layout bridge for ruler / margin chrome.
     // Always present in v2 mode (null only if the v2 editor host boot failed).
@@ -2818,13 +2822,16 @@ const onV2RenderReadiness = (
   payload: V2DiagnosticsPayload | null | undefined,
 ) => {
   const documentId = doc?.id ?? null;
+  const generation = getV2DiagnosticGeneration(payload);
+  const presentationCurrent =
+    payload?.snapshot?.presentationStatus === 'current' && payload.snapshot.renderStage === 'render-complete';
+  if (presentationCurrent) v2DiagnosticDedupe.markRenderRecovered(documentId, generation);
   const diagnostics = payload?.snapshot?.diagnostics;
   if (!Array.isArray(diagnostics) || diagnostics.length === 0) return;
-  const generation = getV2DiagnosticGeneration(payload);
   for (const diag of diagnostics as Parameters<typeof translateRenderReadinessDiagnostic>[0][]) {
     const diagnostic = translateRenderReadinessDiagnostic(diag, { documentId, editor: null });
     if (!diagnostic) continue;
-    if (!v2DiagnosticDedupe.shouldEmit(documentId, generation, diagnostic.internalCode)) continue;
+    if (!v2DiagnosticDedupe.shouldEmit(documentId, generation, diagnostic.internalCode, presentationCurrent)) continue;
     proxy.$superdoc.emit('exception', diagnostic);
   }
 };

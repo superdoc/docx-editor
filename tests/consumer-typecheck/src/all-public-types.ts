@@ -667,3 +667,8 @@ const _real_ChangeRecord: AssertNotAny<ChangeRecord> = true;
 const _real_ChangesConfig: AssertNotAny<ChangesConfig> = true;
 const _real_UserClaim: AssertNotAny<UserClaim> = true;
 const _real_UserClaimContext: AssertNotAny<UserClaimContext> = true;
+
+import type { EditorRendering, RenderHealthSnapshot, RenderHealthStatus } from 'superdoc';
+const _real_EditorRendering: AssertNotAny<EditorRendering> = true;
+const _real_RenderHealthSnapshot: AssertNotAny<RenderHealthSnapshot> = true;
+const _real_RenderHealthStatus: AssertNotAny<RenderHealthStatus> = true;

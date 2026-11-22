@@ -165,3 +165,27 @@ belongs to that instance and does not survive a page reload. Capture failures ar
 
 History is diagnostic evidence, not a complete replay or audit log. Selection events may be coalesced,
 older events may be evicted, and each collaboration peer records its own observation order.
+
+## Observe and recover rendering
+
+The active editor's `rendering` API observes presentation health independently of document edits. A failed presentation can leave accepted changes and undo history available even when the view stops updating.
+
+```ts
+const rendering = superdoc.activeEditor?.rendering;
+if (rendering) {
+  console.log(rendering.getSnapshot());
+  const unsubscribe = rendering.subscribe(({ status, diagnostics }) => {
+    console.log(status, diagnostics);
+  });
+  const accepted = rendering.retry();
+  console.log('Recovery attempt accepted:', accepted);
+}
+```
+
+`getSnapshot()` returns a detached snapshot with `status` and `diagnostics`. Status is `unavailable` before a mounted presentation, `rendering` during initial rendering, `current` once presentation is current, `failed` after a render failure, or `recovering` while recovery is in progress. Each diagnostic contains a `code`, `message`, and `severity`. Diagnostic messages can include document details; review them before sending them to another service.
+
+`subscribe()` observes subsequent health updates and returns an unsubscribe function. Read `getSnapshot()` for the initial state, and unsubscribe when switching documents or destroying the editor. A healthy editor can emit updates without changing status.
+
+`retry()` starts an in-place recovery attempt and returns synchronously. `true` means the attempt was accepted; observe the health subscription for completion. `false` means no attempt was started, including a healthy presentation, an attempt already in progress, an unavailable presentation, or an invalidated collaboration connection. Persistent faults remain observable as failures; acceptance does not guarantee recovery. Automatic recovery can also occur without a host request.
+
+Recovery retains the document session and undo/redo history, including in collaboration. A retry repairs presentation; it does not recreate a terminated document worker or repair a terminal collaboration connection. Reopening a document creates a new session and does not retain its undo history. `onException` reports each distinct render-failure episode; repeated reports during the same episode are suppressed until presentation recovers.

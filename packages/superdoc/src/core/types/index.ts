@@ -1,3 +1,4 @@
+import type { EditorRendering } from '../../public/rendering.js';
 import type { PageMetricsHandle } from '../../public/ui/page-metrics.js';
 import type { DiagnosticsConfig } from './diagnostics.js';
 // Public-contract type definitions for the `superdoc` package.
@@ -541,6 +542,7 @@ export interface Editor {
    */
   doc?: BrowserDocumentApi | null;
   authoring?: V2AuthoringFacade | null;
+  rendering?: EditorRendering | null;
   /** Existing per-editor page geometry, zoom and navigation facade. */
   pageMetrics?: PageMetricsHandle | null;
   /**

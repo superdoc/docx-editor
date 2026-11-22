@@ -1,13 +1,13 @@
 {
   "generatedAt": "2026-09-02T00:00:00.000Z",
   "summary": {
-    "total": 328,
+    "total": 331,
     "byBucket": {
       "legacy-root": 3,
-      "supported-root": 325
+      "supported-root": 328
     },
     "byConfidence": {
-      "high": 278,
+      "high": 281,
       "medium": 50
     }
   },
@@ -3615,6 +3615,39 @@
       "rationale": "Document API per-block change entry inside ChangeRecord.changes.",
       "confidence": "high",
       "source": "doc-api",
+      "inDts": true,
+      "inDcts": true,
+      "inEsm": false,
+      "inCjs": false
+    },
+    {
+      "name": "EditorRendering",
+      "bucket": "supported-root",
+      "rationale": "SD-7121 public renderer recovery and health contract.",
+      "confidence": "high",
+      "source": "rendering",
+      "inDts": true,
+      "inDcts": true,
+      "inEsm": false,
+      "inCjs": false
+    },
+    {
+      "name": "RenderHealthSnapshot",
+      "bucket": "supported-root",
+      "rationale": "SD-7121 public renderer recovery and health contract.",
+      "confidence": "high",
+      "source": "rendering",
+      "inDts": true,
+      "inDcts": true,
+      "inEsm": false,
+      "inCjs": false
+    },
+    {
+      "name": "RenderHealthStatus",
+      "bucket": "supported-root",
+      "rationale": "SD-7121 public renderer recovery and health contract.",
+      "confidence": "high",
+      "source": "rendering",
       "inDts": true,
       "inDcts": true,
       "inEsm": false,

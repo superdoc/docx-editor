@@ -1,3 +1,4 @@
+import type { EditorRendering } from '../public/rendering.js';
 import type { PageMetricsHandle } from '../public/ui/page-metrics.js';
 import {
   createInteractionHistory,
@@ -399,6 +400,7 @@ type V2ActiveEditorFacade = {
       listener: (snapshot: { isLocked?: boolean; lockedBy?: Record<string, unknown> | null }) => void,
     ) => () => void;
   } | null;
+  rendering?: EditorRendering | null;
   pageMetrics?: PageMetricsHandle | null;
   pageLayout?: unknown;
   pageFurniture?: unknown;

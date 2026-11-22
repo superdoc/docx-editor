@@ -80,6 +80,7 @@
         "DocumentReplacementResult",
         "DocumentSource",
         "DocumentUploadSource",
+        "EditorRendering",
         "EditorSurface",
         "EditorTransactionEvent",
         "EditorUpdateEvent",
@@ -154,6 +155,8 @@
         "ProofingStatus",
         "ProofingSuggestRequest",
         "ProofingSuggestResult",
+        "RenderHealthSnapshot",
+        "RenderHealthStatus",
         "ResolveRangeOutput",
         "ResolvedFindReplaceTexts",
         "ResolvedPasswordPromptTexts",
@@ -416,6 +419,7 @@
         "DocumentReplacementResult",
         "DocumentSource",
         "DocumentUploadSource",
+        "EditorRendering",
         "EditorSurface",
         "EditorTransactionEvent",
         "EditorUpdateEvent",
@@ -490,6 +494,8 @@
         "ProofingStatus",
         "ProofingSuggestRequest",
         "ProofingSuggestResult",
+        "RenderHealthSnapshot",
+        "RenderHealthStatus",
         "ResolveRangeOutput",
         "ResolvedFindReplaceTexts",
         "ResolvedPasswordPromptTexts",
@@ -723,11 +729,11 @@
     }
   },
   "counts": {
-    "types.import": 330,
-    "types.require": 330,
+    "types.import": 333,
+    "types.require": 333,
     "import": 13,
     "require": 13,
-    "union": 330
+    "union": 333
   },
   "divergences": {
     "typesImportVsRequire": {
@@ -803,6 +809,7 @@
         "DocumentReplacementResult",
         "DocumentSource",
         "DocumentUploadSource",
+        "EditorRendering",
         "EditorSurface",
         "EditorTransactionEvent",
         "EditorUpdateEvent",
@@ -875,6 +882,8 @@
         "ProofingStatus",
         "ProofingSuggestRequest",
         "ProofingSuggestResult",
+        "RenderHealthSnapshot",
+        "RenderHealthStatus",
         "ResolveRangeOutput",
         "ResolvedFindReplaceTexts",
         "ResolvedPasswordPromptTexts",

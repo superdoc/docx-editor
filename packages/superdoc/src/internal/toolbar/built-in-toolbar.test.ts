@@ -2202,6 +2202,35 @@ describe('BuiltInToolbar', () => {
     toolbar.destroy();
   });
 
+  it('blanks the font-size field when the selected runs have mixed sizes', () => {
+    const toolbar = new BuiltInToolbar({ highContrastMode: createHighContrastMode(), superdoc: makeHost() });
+    const item = toolbar.getToolbarItemByName('fontSize');
+
+    const applyFontSizeState = (state: Record<string, unknown>) => {
+      toolbar.snapshot = {
+        ...toolbar.snapshot,
+        commands: {
+          ...toolbar.snapshot?.commands,
+          'font-size': state,
+          'document-mode': { disabled: false, value: 'editing' },
+        },
+      };
+      toolbar.updateToolbarState();
+    };
+
+    applyFontSizeState({ disabled: false, active: false, value: undefined });
+    expect(item?.label.value).toBe('');
+    expect(item?.selectedValue.value).toBe('');
+
+    applyFontSizeState({ disabled: false, active: false, value: '11' });
+    expect(item?.label.value).toBe('11');
+    expect(item?.selectedValue.value).toBe('11pt');
+
+    applyFontSizeState({ disabled: true, active: false, reason: 'range-selection-required' });
+    expect(item?.label.value).toBe('12');
+    toolbar.destroy();
+  });
+
   it('projects the linked-style dropdown options from the ui.styles quick gallery', () => {
     const toolbar = new BuiltInToolbar({ highContrastMode: createHighContrastMode(), superdoc: makeHost() });
     const quickGallery = [

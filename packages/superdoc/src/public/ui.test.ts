@@ -6723,67 +6723,81 @@ describe('public ui — command reason taxonomy', () => {
     },
   );
 
-  it.each([7, 8])('SD-8328 uses the live source extent at offset %s without indexed range reads', async (sourceEnd) => {
-    const wrappedText = 'A\uFFFCB\u00ADCD';
-    const { superdoc, apply, setSelection, targetSelection } = makeFormatPainterSuperdoc({
-      sourceRuns: [{ text: wrappedText, props: { bold: true } }],
-      targetRuns: [{ text: wrappedText }],
-      sourceParagraphMark: false,
-      targetParagraphMark: false,
-      sourceParagraphProps: { spacing: { line: 2, lineRule: 'auto' } },
-      targetParagraphProps: { spacing: { line: 1, lineRule: 'auto' } },
-    });
-    const resolve = vi.fn(() => ({
-      target: { end: { kind: 'text', blockId: 'P1', offset: 7 } },
-    }));
-    const execute = vi.fn(() => ({ success: true }));
-    Object.assign(superdoc.activeEditor, { editorVersion: 2 });
-    Object.assign(superdoc.activeEditor.doc, { ranges: { resolve }, plan: { execute } });
-    setSelection({
-      ...targetSelection,
-      target: { kind: 'text', segments: [{ blockId: 'P1', range: { start: 0, end: sourceEnd } }] },
-      selectionTarget: {
-        kind: 'selection',
-        start: { kind: 'text', blockId: 'P1', offset: 0 },
-        end: { kind: 'text', blockId: 'P1', offset: sourceEnd },
-      },
-      paragraphTextLengths: { P1: 8 },
-    });
-    targetSelection.target.segments = [
-      { blockId: 'P2', range: { start: 0, end: 8 } },
-      { blockId: 'P3', range: { start: 0, end: 8 } },
-    ];
-    targetSelection.selectionTarget.end = { kind: 'text', blockId: 'P3', offset: 8 };
-    const ui = createSuperDocUI({ superdoc });
-    try {
-      expect(await ui.commands.executeAsync('copy-format')).toBe(true);
-      setSelection({ ...targetSelection, paragraphTextLengths: { P2: 8, P3: 8 } });
-      expect(await ui.formatPainter.notifyPointerUp()).toBe(true);
-
-      expect(resolve).not.toHaveBeenCalled();
-      if (sourceEnd === 8) {
-        expect(execute).toHaveBeenCalledWith({
-          atomic: true,
-          entries: expect.arrayContaining(
-            ['P2', 'P3'].map((nodeId) =>
-              expect.objectContaining({
-                operationId: 'format.paragraph.setSpacing',
-                input: { target: { kind: 'block', nodeType: 'paragraph', nodeId }, line: 480, lineRule: 'auto' },
-              }),
-            ),
-          ),
+  for (const privatePresentation of [false, true])
+    it.each([7, 8])(
+      `SD-8328 uses the live source extent at offset %s without indexed range reads through ${privatePresentation ? 'private presentation' : 'selection metadata'}`,
+      async (sourceEnd) => {
+        const wrappedText = 'A\uFFFCB\u00ADCD';
+        const { superdoc, apply, setSelection, targetSelection } = makeFormatPainterSuperdoc({
+          sourceRuns: [{ text: wrappedText, props: { bold: true } }],
+          targetRuns: [{ text: wrappedText }],
+          sourceParagraphMark: false,
+          targetParagraphMark: false,
+          sourceParagraphProps: { spacing: { line: 2, lineRule: 'auto' } },
+          targetParagraphProps: { spacing: { line: 1, lineRule: 'auto' } },
         });
-      } else {
-        expect(execute).not.toHaveBeenCalled();
-        expect(apply).toHaveBeenCalledWith(
-          expect.objectContaining({ inline: expect.objectContaining({ bold: true }) }),
-          { offsetSpace: 'kernel' },
-        );
-      }
-    } finally {
-      ui.destroy();
-    }
-  });
+        const resolve = vi.fn(() => ({
+          target: { end: { kind: 'text', blockId: 'P1', offset: 7 } },
+        }));
+        const execute = vi.fn(() => ({ success: true }));
+        Object.assign(superdoc.activeEditor, { editorVersion: 2 });
+        Object.assign(superdoc.activeEditor.doc, { ranges: { resolve }, plan: { execute } });
+        if (privatePresentation)
+          Object.assign(superdoc.activeEditor.doc.selection, {
+            readPresentation: () => {
+              const selection = superdoc.activeEditor.doc.selection.current();
+              return { selection: { ...selection, paragraphTextLengths: { P1: 8, P2: 8, P3: 8 } } };
+            },
+          });
+        setSelection({
+          ...targetSelection,
+          target: { kind: 'text', segments: [{ blockId: 'P1', range: { start: 0, end: sourceEnd } }] },
+          selectionTarget: {
+            kind: 'selection',
+            start: { kind: 'text', blockId: 'P1', offset: 0 },
+            end: { kind: 'text', blockId: 'P1', offset: sourceEnd },
+          },
+          ...(!privatePresentation ? { paragraphTextLengths: { P1: 8 } } : {}),
+        });
+        targetSelection.target.segments = [
+          { blockId: 'P2', range: { start: 0, end: 8 } },
+          { blockId: 'P3', range: { start: 0, end: 8 } },
+        ];
+        targetSelection.selectionTarget.end = { kind: 'text', blockId: 'P3', offset: 8 };
+        const ui = createSuperDocUI({ superdoc });
+        try {
+          expect(await ui.commands.executeAsync('copy-format')).toBe(true);
+          setSelection({
+            ...targetSelection,
+            ...(!privatePresentation ? { paragraphTextLengths: { P2: 8, P3: 8 } } : {}),
+          });
+          expect(await ui.formatPainter.notifyPointerUp()).toBe(true);
+
+          expect(resolve).not.toHaveBeenCalled();
+          if (sourceEnd === 8) {
+            expect(execute).toHaveBeenCalledWith({
+              atomic: true,
+              entries: expect.arrayContaining(
+                ['P2', 'P3'].map((nodeId) =>
+                  expect.objectContaining({
+                    operationId: 'format.paragraph.setSpacing',
+                    input: { target: { kind: 'block', nodeType: 'paragraph', nodeId }, line: 480, lineRule: 'auto' },
+                  }),
+                ),
+              ),
+            });
+          } else {
+            expect(execute).not.toHaveBeenCalled();
+            expect(apply).toHaveBeenCalledWith(
+              expect.objectContaining({ inline: expect.objectContaining({ bold: true }) }),
+              { offsetSpace: 'kernel' },
+            );
+          }
+        } finally {
+          ui.destroy();
+        }
+      },
+    );
 
   it('copy-format replaces target paragraph spacing with the source spacing in twips', async () => {
     const { superdoc, setSpacing, clearSpacing, setSelection, targetSelection } = makeFormatPainterSuperdoc({
@@ -21339,6 +21353,7 @@ describe('public ui — block / paragraph / list / link / create routing (row 74
       nodeId: 'TBL1',
       start: { rowIndex: 0, columnIndex: 0 },
       end: { rowIndex: 1, columnIndex: 1 },
+      keepAllContent: true,
     });
 
     expect(ui.commands.get('table-split-cell').getState()).toMatchObject({
@@ -21409,7 +21424,12 @@ describe('public ui — block / paragraph / list / link / create routing (row 74
     expect(deleteColumn).toHaveBeenCalledWith({ nodeId: 'TBL1', columnIndex: 0 }, TRACKED);
     expect(await ui.toolbar.execute('table-merge-cells')).toMatchObject({ success: true });
     expect(mergeCells).toHaveBeenCalledWith(
-      { nodeId: 'TBL1', start: { rowIndex: 1, columnIndex: 0 }, end: { rowIndex: 1, columnIndex: 0 } },
+      {
+        nodeId: 'TBL1',
+        start: { rowIndex: 1, columnIndex: 0 },
+        end: { rowIndex: 1, columnIndex: 0 },
+        keepAllContent: true,
+      },
       TRACKED,
     );
     expect(await ui.toolbar.execute('table-split-cell')).toMatchObject({ success: true });

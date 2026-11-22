@@ -1784,8 +1784,14 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
 
   const selectionContentLocks = new WeakMap<SelectionSlice, boolean>();
   const selectionParagraphTextLengths = new WeakMap<SelectionSlice, LooseRecord>();
-  const readSelectionParagraphTextLengths = (info: SelectionInfo | null) =>
-    readRecord(readRecord(info)?.paragraphTextLengths);
+  const readSelectionParagraphTextLengths = (info: SelectionInfo | null) => {
+    const lengths = readRecord(readRecord(info)?.paragraphTextLengths);
+    if (lengths) return lengths;
+    const presentation = normalizeSelectionInfo(readSelectionPresentation()?.selection);
+    return info && presentation && selectionKey(info) === selectionKey(presentation)
+      ? readRecord(readRecord(presentation)?.paragraphTextLengths)
+      : null;
+  };
 
   const selectionSliceFromInfo = (info: SelectionInfo | null, status: SliceStatus): SelectionSlice => {
     if (!info) return { ...EMPTY_SELECTION, status };

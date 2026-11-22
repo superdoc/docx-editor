@@ -24,6 +24,8 @@ import { beginInteraction, recordInteraction } from '../../internal/diagnostics/
  */
 
 import { shallowEqual } from './equality.js';
+import { stepFontSize } from './font-size-steps.js';
+import { fileToDataUri, isSupportedImageFile } from '../../internal/toolbar/image-upload.js';
 import { createWatermarkController } from './watermark-controller.js';
 import { sdRunPropsToInlineRunPatch, selectionKey } from './format-painter-helpers.js';
 import {
@@ -3807,6 +3809,17 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
           : trackedChangeDecisionPermissionReason(trackCommand.kind, selection.activeChangeIds));
       return normalizeCommandState({ enabled: reason == null, active: false, supported, reason }, 'builtin');
     }
+    if (id === 'apply-format') {
+      return normalizeCommandState(
+        {
+          supported: true,
+          enabled: !readonly && !!getEditor() && painter.mode !== 'idle',
+          active: false,
+          ...(readonly ? { reason: SUPERDOC_UI_REASONS.documentReadonly } : {}),
+        },
+        'builtin',
+      );
+    }
     if (id === 'copy-format') {
       if (readonly) {
         return normalizeCommandState({ supported: true, enabled: false, active: false }, 'builtin');
@@ -3979,6 +3992,12 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     if (descriptor.mutates && readonly) {
       return normalizeCommandState(
         { enabled: false, active, supported: true, value, reason: SUPERDOC_UI_REASONS.documentReadonly },
+        'builtin',
+      );
+    }
+    if (descriptor.fontStep && value !== undefined && stepFontSize(Number(value), descriptor.fontStep) === null) {
+      return normalizeCommandState(
+        { enabled: false, active, supported: true, value, reason: SUPERDOC_UI_REASONS.operationUnavailable },
         'builtin',
       );
     }
@@ -6704,6 +6723,156 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     return op(input, { ...options, offsetSpace: 'kernel' });
   };
 
+  const executeFontStep = async (
+    descriptor: CommandDescriptor,
+    op: AnyFn,
+    selection: SelectionSlice,
+  ): Promise<unknown> => {
+    const direction = descriptor.fontStep;
+    if (!direction || documentIsReadOnly()) return false;
+    const doc = getDoc(),
+      editor = getEditor(),
+      sourceDoc = editor?.doc;
+    const token = contentToken(),
+      mode = readDocumentMode(),
+      key = selectionKey(selection);
+    const current = () =>
+      !disposed &&
+      getEditor() === editor &&
+      editor?.doc === sourceDoc &&
+      contentToken() === token &&
+      readDocumentMode() === mode &&
+      selectionKey(state.selection) === key;
+    const selectionIsCurrent = async () => {
+      const read = resolveDocOperation(doc, 'selection.current');
+      const fresh = read
+        ? normalizeSelectionInfo(
+            await read({ includeText: true, ...(editor?.editorVersion === 2 ? { offsetSpace: 'selection' } : {}) }),
+          )
+        : null;
+      return current() && fresh !== null && selectionKey(fresh) === key;
+    };
+    const locked = () => {
+      const controls = doc?.contentControls;
+      return contentControlLockReason(
+        computeActiveContentControlLockModes(isPlainObject(controls) ? controls : undefined, selection).lockModesById,
+      );
+    };
+    if (locked()) return false;
+    const target = resolveInlineCommandTarget(selection);
+    if (!target) {
+      if (!canStorePendingInlineFormat(selection)) return false;
+      const pending = pendingInlineValueFor(descriptor);
+      const values = pending === undefined ? await readFormatPainterInlineValues(selection) : null;
+      const next = stepFontSize(Number(pending ?? values?.fontSize), direction);
+      return (await selectionIsCurrent()) && pendingInlineValueFor(descriptor) === pending && !locked() && next !== null
+        ? storePendingInlineFormat(descriptor, next, selection)
+        : false;
+    }
+    const info = resolveDocOperation(doc, 'info');
+    const documentInfo: unknown = info ? await info() : null;
+    const revision =
+      isPlainObject(documentInfo) && typeof documentInfo.revision === 'string' ? documentInfo.revision : undefined;
+    const uniformity = await readEffectiveInlineUniformityNow({
+      ...effectiveInlineUniformityInput(selection),
+      keys: ['fontSize'],
+    });
+    const size = uniformity?.fontSize;
+    if (size?.state === 'uniform') {
+      const next = stepFontSize(Number(size.value), direction);
+      if (next === null || !(await selectionIsCurrent()) || locked()) return false;
+      return callInlineFormatMutation(
+        'format.fontSize',
+        (input: unknown, options?: unknown) =>
+          op(input, {
+            ...(isPlainObject(options) ? options : {}),
+            ...(revision !== undefined ? { expectedRevision: revision } : {}),
+          }),
+        { target, value: next },
+        selection,
+      );
+    }
+    if (size && size.state !== 'mixed') return false;
+    const query = resolveDocOperation(doc, 'query.match');
+    const execute = resolveDocOperation(doc, 'plan.execute');
+    const segments = selectionTextSegments(selection).filter((segment) => segment.end > segment.start);
+    if (
+      !query ||
+      !execute ||
+      segments.length === 0 ||
+      tableCellSelectionForTarget(target) ||
+      (isPlainObject(target) && target.coordinateSpace === 'tracked')
+    )
+      return false;
+    const options = editorMutationOptionsForRoute('format.fontSize');
+    if (options?.success === false) return false;
+    const story = selectionStoryLocator(selection);
+    const entries: Array<{ operationId: string; input: LooseRecord; options: LooseRecord }> = [];
+    for (const segment of segments) {
+      const result: unknown = await query({
+        select: { type: 'text', pattern: '[\\s\\S]+', mode: 'regex' },
+        ...(story ? { in: story } : {}),
+        within: paragraphTarget(segment.blockId, story),
+        require: 'any',
+      });
+      if (
+        !isPlainObject(result) ||
+        !isPlainObject(result.meta) ||
+        result.meta.effectiveResolved !== true ||
+        !Array.isArray(result.items)
+      )
+        return false;
+      let covered = segment.start;
+      for (const item of result.items) {
+        if (!isPlainObject(item) || !Array.isArray(item.blocks)) return false;
+        for (const block of item.blocks) {
+          if (!isPlainObject(block) || block.blockId !== segment.blockId || !Array.isArray(block.runs)) return false;
+          for (const run of block.runs) {
+            if (
+              !isPlainObject(run) ||
+              !isPlainObject(run.range) ||
+              typeof run.range.start !== 'number' ||
+              typeof run.range.end !== 'number'
+            )
+              return false;
+            const start = Math.max(segment.start, run.range.start),
+              end = Math.min(segment.end, run.range.end);
+            if (end <= start) continue;
+            if (
+              start !== covered ||
+              !isPlainObject(run.styles) ||
+              !isPlainObject(run.styles.effective) ||
+              typeof run.styles.effective.fontSizePt !== 'number'
+            )
+              return false;
+            const value = stepFontSize(run.styles.effective.fontSizePt, direction);
+            if (value !== null)
+              entries.push({
+                operationId: 'format.apply',
+                input: {
+                  target: {
+                    kind: 'selection',
+                    ...(story ? { story } : {}),
+                    start: { kind: 'text', blockId: segment.blockId, offset: start },
+                    end: { kind: 'text', blockId: segment.blockId, offset: end },
+                  },
+                  inline: { fontSize: value, fontSizeCs: value },
+                },
+                options: { ...options, offsetSpace: 'kernel' },
+              });
+            else if (run.styles.effective.fontSizePt !== (direction === 'grow' ? 1638 : 1)) return false;
+            covered = end;
+          }
+        }
+      }
+      if (covered !== segment.end || entries.length > PARAGRAPH_BATCH_MAX_EXPANDED_WRITES) return false;
+    }
+    if (entries.length === 0 || !(await selectionIsCurrent()) || locked()) return false;
+    if (revision !== undefined) entries[0].options.expectedRevision = revision;
+    const result: unknown = await execute({ atomic: true, entries });
+    return isPlainObject(result) && !result.failure && result.success !== false ? true : false;
+  };
+
   /** Build the `format.paragraph.*` / `styles.paragraph.*` input for a block. */
   const buildBlockParagraphInput = (
     spec: NonNullable<CommandDescriptor['blockParagraph']>,
@@ -7615,7 +7784,9 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     }
     if (kind === 'image') {
       const src = record.src ?? record.value;
-      if (typeof src !== 'string' || src.trim() === '') return false;
+      const blob = typeof Blob !== 'undefined' && src instanceof Blob ? src : null;
+      if (blob ? blob.size === 0 || !isSupportedImageFile(blob) : typeof src !== 'string' || src.trim() === '')
+        return false;
       // A caret inserts INLINE at the text offset (Word parity, and matching
       // the drag-drop/paste path); without a usable text caret the insert
       // falls back to the block-level location (a new paragraph after the
@@ -7651,6 +7822,54 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
         : null;
       const create = firstPartyCommandDoc ? trustedImageCommands?.create : op;
       if (typeof create !== 'function') return false;
+      if (blob) {
+        const editor = getEditor(),
+          sourceDoc = editor?.doc,
+          token = contentToken();
+        const mode = readDocumentMode(),
+          key = selectionKey(state.selection);
+        const info = resolveDocOperation(getDoc(), 'info');
+        const readSelection = resolveDocOperation(getDoc(), 'selection.current');
+        const current = () =>
+          !disposed &&
+          getEditor() === editor &&
+          editor?.doc === sourceDoc &&
+          contentToken() === token &&
+          readDocumentMode() === mode &&
+          !documentIsReadOnly() &&
+          selectionKey(state.selection) === key;
+        return (async () => {
+          if (!info || !readSelection) return false;
+          const before: unknown = await info();
+          if (!isPlainObject(before) || typeof before.revision !== 'string' || !current()) return false;
+          const beforeSelection = normalizeSelectionInfo(
+            await readSelection({
+              includeText: true,
+              ...(editor?.editorVersion === 2 ? { offsetSpace: 'selection' } : {}),
+            }),
+          );
+          if (!beforeSelection || selectionKey(beforeSelection) !== key || !current()) return false;
+          const dataUri = await fileToDataUri(blob);
+          const after: unknown = await info();
+          const afterSelection = normalizeSelectionInfo(
+            await readSelection({
+              includeText: true,
+              ...(editor?.editorVersion === 2 ? { offsetSpace: 'selection' } : {}),
+            }),
+          );
+          if (
+            !current() ||
+            !afterSelection ||
+            selectionKey(afterSelection) !== key ||
+            !isPlainObject(after) ||
+            after.revision !== before.revision
+          )
+            return false;
+          const options = editorMutationOptionsForRoute('create.image');
+          if (options?.success === false) return false;
+          return create({ ...input, src: dataUri }, { ...options, expectedRevision: before.revision });
+        })().catch(() => false);
+      }
       try {
         return callEditorMutation(descriptor.docRoute!, create as AnyFn, input);
       } catch {
@@ -7910,6 +8129,14 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
   const commandNeedsFreshSelection = (id: string, payload: unknown): boolean => {
     const trackCommand = trackDecisionCommand(id);
     const descriptor = getCommandDescriptor(id);
+    if ((id === 'apply-format' && !customCommands.has(id)) || descriptor?.fontStep) return true;
+    if (
+      descriptor?.create?.kind === 'image' &&
+      isPlainObject(payload) &&
+      typeof Blob !== 'undefined' &&
+      (payload.src ?? payload.value) instanceof Blob
+    )
+      return true;
     // An explicit change id is a complete target. Only a selection-derived
     // decision has to wait for the selection read to settle.
     if (trackCommand?.scope === 'id' && explicitTrackDecisionTarget(payload)) return false;
@@ -7947,6 +8174,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     const trackCommand = trackDecisionCommand(id);
     if (trackCommand) return executeTrackDecisionCommand(trackCommand, payload);
     if (id === 'copy-format') return documentIsReadOnly() ? false : settleCommandExecution(executeCopyFormat());
+    if (id === 'apply-format') return documentIsReadOnly() ? false : settleCommandExecution(startPainterApplication());
     const descriptor = getCommandDescriptor(id);
     // Deferred / unsupported / unknown ids fail closed and never mutate.
     if (!descriptor || descriptor.disposition !== 'routed') return false;
@@ -7979,6 +8207,9 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     const doc = getDoc();
     const op = resolveDocOperation(doc, route);
     if (!op) return false;
+    if (descriptor.fontStep) {
+      return settleCommandExecution(executeFontStep(descriptor, op, preparedSelection ?? state.selection));
+    }
     // Inline-format commands route through `format.*` against the live selection
     // target with an explicit `{ target, value }` input (the public Document API
     // does not default the selection). They fail closed without a range
@@ -8649,6 +8880,8 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     const ownerEditor = getEditor();
     const ownerDoc = ownerEditor?.doc;
     const ownerMode = readDocumentMode();
+    const ownerToken = contentToken();
+    const ownerSelection = selectionKey(state.selection);
 
     const targetSelection = selectionSliceFromInfo(selection, 'ready');
     const { lockModesById } = computeSelectionContentControlLockModes(
@@ -8722,7 +8955,9 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
         painter.snapshot !== snap ||
         getEditor() !== ownerEditor ||
         ownerEditor?.doc !== ownerDoc ||
-        readDocumentMode() !== ownerMode
+        readDocumentMode() !== ownerMode ||
+        contentToken() !== ownerToken ||
+        selectionKey(state.selection) !== ownerSelection
       )
         return false;
     }
@@ -8893,6 +9128,8 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
       getEditor() !== ownerEditor ||
       ownerEditor?.doc !== ownerDoc ||
       readDocumentMode() !== ownerMode ||
+      contentToken() !== ownerToken ||
+      selectionKey(state.selection) !== ownerSelection ||
       readDocumentMode() === 'viewing'
     )
       return false;
@@ -8946,10 +9183,10 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
       ownerEditor?.doc !== ownerDoc ||
       readDocumentMode() !== ownerMode
     )
-      return false;
+      return true;
 
     await awaitMutationReadiness(receipt);
-    if (disposed || getEditor() !== ownerEditor || ownerEditor?.doc !== ownerDoc) return false;
+    if (disposed || getEditor() !== ownerEditor || ownerEditor?.doc !== ownerDoc) return true;
     if (painter.mode === 'armed' && painter.snapshot === snap) exitFormatPainter();
     recompute();
     return true;
@@ -9240,7 +9477,8 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
         : null;
     let rawSelection: unknown;
     const needsSelection = !!reader || commandNeedsFreshSelection(id, payload);
-    const needsForeground = needsSelection || (id === 'copy-format' && !customCommands.has(id));
+    const needsForeground =
+      needsSelection || ((id === 'copy-format' || id === 'apply-format') && !customCommands.has(id));
     const selectionGeneration = needsSelection ? selectionRequestGeneration() : undefined;
     const selectionConfirmation =
       needsSelection && selectionRequestGate() !== 'open' ? whenSelectionRequestSettled() : null;

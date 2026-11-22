@@ -5257,6 +5257,148 @@ describe('public ui — command reason taxonomy', () => {
     expect(state).toMatchObject({ enabled: false, supported: true, active: false, source: 'builtin' });
   });
 
+  it('SD-5968 applies captured formatting through one awaited painter command', async () => {
+    const { superdoc, apply, setSelection, targetSelection } = makeFormatPainterSuperdoc();
+    const ui = createSuperDocUI({ superdoc });
+    expect(await ui.commands.executeAsync('copy-format')).toBe(true);
+    setSelection(targetSelection);
+    expect(await ui.commands.executeAsync('apply-format')).not.toBe(false);
+    expect(apply).toHaveBeenCalledTimes(1);
+    expect(apply).toHaveBeenCalledWith(
+      { target: targetSelection.selectionTarget, inline: { bold: true, color: '#D2003F' } },
+      { offsetSpace: 'kernel' },
+    );
+    expect(ui.commands.get('copy-format').getState().active).toBe(false);
+    ui.destroy();
+  });
+
+  for (const outcome of ['open', 'blocked', 'superseded']) {
+    it(`SD-5968 awaited painter respects a pending selection request that becomes ${outcome}`, async () => {
+      let gate: 'open' | 'pending' | 'blocked' = 'open';
+      let generation = 1;
+      let confirm: (state: 'open' | 'blocked') => void = () => undefined;
+      const confirmation = new Promise<'open' | 'blocked'>((resolve) => {
+        confirm = resolve;
+      });
+      const wait = vi.fn(() => confirmation);
+      const { superdoc, apply, setSelection, targetSelection } = makeFormatPainterSuperdoc();
+      Object.assign(superdoc.activeEditor ?? {}, {
+        host: {
+          getHandles: () => ({
+            editing: {
+              selectionTargets: {
+                apply: vi.fn(),
+                selectionRequestGate: () => gate,
+                selectionRequestGeneration: () => generation,
+                whenSelectionRequestSettled: wait,
+              },
+            },
+          }),
+        },
+      });
+      const ui = createSuperDocUI({ superdoc });
+      await ui.commands.executeAsync('copy-format');
+      setSelection(targetSelection);
+      gate = 'pending';
+      let settled = false;
+      const application = ui.commands.executeAsync('apply-format').then((result) => {
+        settled = true;
+        return result;
+      });
+      try {
+        await vi.waitFor(() => expect(wait.mock.calls.length + apply.mock.calls.length).toBeGreaterThan(0));
+        expect(apply).not.toHaveBeenCalled();
+        expect(settled).toBe(false);
+        if (outcome === 'superseded') generation += 1;
+        gate = outcome === 'blocked' ? 'blocked' : 'open';
+        confirm(gate);
+        expect(await application).toBe(outcome === 'open');
+        expect(apply).toHaveBeenCalledTimes(outcome === 'open' ? 1 : 0);
+        expect(ui.commands.get('copy-format').getState().active).toBe(outcome !== 'open');
+      } finally {
+        gate = 'blocked';
+        confirm('blocked');
+        await application;
+        ui.destroy();
+      }
+    });
+  }
+
+  it('SD-5968 refuses a synchronous painter command while the selection request is blocked', async () => {
+    let gate: 'open' | 'blocked' = 'open';
+    const { superdoc, apply, setSelection, targetSelection } = makeFormatPainterSuperdoc();
+    Object.assign(superdoc.activeEditor ?? {}, {
+      host: {
+        getHandles: () => ({
+          editing: {
+            selectionTargets: { apply: vi.fn(), selectionRequestGate: () => gate },
+          },
+        }),
+      },
+    });
+    const ui = createSuperDocUI({ superdoc });
+    try {
+      await ui.commands.executeAsync('copy-format');
+      setSelection(targetSelection);
+      gate = 'blocked';
+      expect(await ui.commands.execute('apply-format')).toBe(false);
+      expect(apply).not.toHaveBeenCalled();
+      expect(ui.commands.get('copy-format').getState().active).toBe(true);
+    } finally {
+      ui.destroy();
+    }
+  });
+
+  it('SD-5968 reports a committed painter application after cancellation during acknowledgement', async () => {
+    let commit: () => void = () => undefined;
+    const receipt = new Promise<{ success: boolean }>((resolve) => {
+      commit = () => resolve({ success: true });
+    });
+    const { superdoc, apply, setSelection, targetSelection } = makeFormatPainterSuperdoc({
+      applyResult: () => receipt,
+    });
+    const ui = createSuperDocUI({ superdoc });
+    await ui.commands.executeAsync('copy-format');
+    setSelection(targetSelection);
+    const application = ui.commands.executeAsync('apply-format');
+    await vi.waitFor(() => expect(apply).toHaveBeenCalledOnce());
+    ui.formatPainter.cancel();
+    commit();
+    expect(await application).toBe(true);
+    expect(ui.commands.get('copy-format').getState().active).toBe(false);
+    ui.destroy();
+  });
+
+  it('SD-5968 retains persistent painter mode and honors cancellation through the awaited command', async () => {
+    const { superdoc, apply, setSelection, targetSelection } = makeFormatPainterSuperdoc();
+    const ui = createSuperDocUI({ superdoc });
+    expect(await ui.commands.executeAsync('apply-format')).toBe(false);
+    await ui.commands.executeAsync('copy-format');
+    await ui.commands.executeAsync('copy-format');
+    setSelection(targetSelection);
+    expect(await ui.commands.executeAsync('apply-format')).toBe(true);
+    expect(apply).toHaveBeenCalledOnce();
+    expect(ui.commands.get('copy-format').getState().active).toBe(true);
+    ui.formatPainter.cancel();
+    expect(await ui.commands.executeAsync('apply-format')).toBe(false);
+    expect(apply).toHaveBeenCalledOnce();
+    ui.destroy();
+  });
+
+  for (const failure of ['locked', 'refused']) {
+    it(`SD-5968 reports a ${failure} painter target without consuming the capture`, async () => {
+      const { superdoc, setSelection, targetSelection } = makeFormatPainterSuperdoc({
+        ...(failure === 'locked' ? { targetLockMode: 'contentLocked' } : { applyResult: () => ({ success: false }) }),
+      });
+      const ui = createSuperDocUI({ superdoc });
+      await ui.commands.executeAsync('copy-format');
+      setSelection(targetSelection);
+      expect(await ui.commands.executeAsync('apply-format')).toBe(false);
+      expect(ui.commands.get('copy-format').getState().active).toBe(true);
+      ui.destroy();
+    });
+  }
+
   it('copy-format cancels on a later re-execute after the double-click window', async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-07-07T10:00:00.000Z'));
@@ -5995,6 +6137,41 @@ describe('public ui — command reason taxonomy', () => {
       }
     },
   );
+
+  for (const gate of ['pending', 'blocked']) {
+    it(`SD-5968 preserves custom apply-format ownership with a ${gate} selection request`, async () => {
+      const { superdoc, apply } = makeFormatPainterSuperdoc();
+      const runForegroundInteraction = vi.fn((action: () => unknown) => action());
+      const wait = vi.fn(async () => 'blocked');
+      Object.assign(superdoc.activeEditor ?? {}, {
+        host: {
+          runForegroundInteraction,
+          getHandles: () => ({
+            editing: {
+              selectionTargets: {
+                apply: vi.fn(),
+                selectionRequestGate: () => gate,
+                whenSelectionRequestSettled: wait,
+              },
+            },
+          }),
+        },
+      });
+      const ui = createSuperDocUI({ superdoc });
+      const execute = vi.fn(() => true);
+      ui.commands.register({ id: 'apply-format', execute });
+      try {
+        expect(await executeFirstPartyCommandAsync(ui, 'apply-format')).toBe(true);
+        expect(await ui.commands.execute('apply-format')).toBe(true);
+        expect(execute).toHaveBeenCalledTimes(2);
+        expect(runForegroundInteraction).not.toHaveBeenCalled();
+        expect(wait).not.toHaveBeenCalled();
+        expect(apply).not.toHaveBeenCalled();
+      } finally {
+        ui.destroy();
+      }
+    });
+  }
 
   it('copy-format keeps custom overrides outside built-in capture ownership', async () => {
     const { superdoc } = makeFormatPainterSuperdoc();
@@ -15792,6 +15969,237 @@ describe('public ui — block / paragraph / list / link / create routing (row 74
     ui.destroy();
   });
 
+  it('SD-5968 grows selected text from its effective font size through the formatting API', async () => {
+    const fontSize = vi.fn(() => ({ success: true }));
+    const superdoc = makeBlockSuperdoc(
+      {
+        format: {
+          fontSize,
+          readEffectiveInlineUniformity: () => ({
+            success: true,
+            values: { fontSize: { state: 'uniform', value: '11' } },
+          }),
+        },
+      },
+      { selectionInfo: SELECTION_INFO },
+    );
+    const ui = createSuperDocUI({ superdoc });
+    await vi.waitFor(() => expect(ui.commands.get('font-size').getState().value).toBe('11'));
+    expect(await ui.commands.executeAsync('grow-font')).not.toBe(false);
+    expect(fontSize).toHaveBeenCalledTimes(1);
+    expect(fontSize).toHaveBeenCalledWith({ target: SELECTION_TARGET, value: 12 }, { offsetSpace: 'kernel' });
+    ui.destroy();
+  });
+
+  it('SD-5968 shrinks a caret font without changing existing text', async () => {
+    const fontSize = vi.fn(() => ({ success: true }));
+    const host = storeCapableHost({
+      readMountedProjectionBlocksByIds: () => [
+        {
+          kind: 'paragraph',
+          id: 'P1',
+          runs: [{ kind: 'text', text: 'hello', fontSize: 64 / 3 }],
+        },
+      ],
+    });
+    const superdoc = makeBlockSuperdoc(
+      { format: { fontSize } },
+      {
+        selectionInfo: caretSelectionInfo('P1', 2),
+        editorExtra: { host },
+      },
+    );
+    const ui = createSuperDocUI({ superdoc });
+    expect(ui.commands.get('font-size').getState().value).toBe('16');
+    expect(await ui.commands.executeAsync('shrink-font')).not.toBe(false);
+    expect(host.setPendingInlineFormat).toHaveBeenCalledWith('fontSize', 14);
+    expect(fontSize).not.toHaveBeenCalled();
+    ui.destroy();
+  });
+
+  for (const scenario of [
+    { name: 'repeated shrink', steps: [{ id: 'shrink-font' }, { id: 'shrink-font' }], expected: 12 },
+    { name: 'shrink then grow', steps: [{ id: 'shrink-font' }, { id: 'grow-font' }], expected: 16 },
+    { name: 'manual font pick', steps: [{ id: 'font-size', value: 20 }, { id: 'grow-font' }], expected: 22 },
+  ]) {
+    it(`SD-5968 caret steps honor pending size after ${scenario.name}`, async () => {
+      const pending: Record<string, unknown> = {};
+      const fontSize = vi.fn(() => ({ success: true }));
+      const host = storeCapableHost({
+        getPendingInlineFormat: () => pending,
+        setPendingInlineFormat: vi.fn((method: string, value: unknown) => {
+          pending[method] = value;
+        }),
+        readMountedProjectionBlocksByIds: () => [
+          { kind: 'paragraph', id: 'P1', runs: [{ kind: 'text', text: 'hello', fontSize: 64 / 3 }] },
+        ],
+      });
+      const superdoc = makeBlockSuperdoc(
+        { format: { fontSize } },
+        { selectionInfo: caretSelectionInfo('P1', 2), editorExtra: { host } },
+      );
+      const ui = createSuperDocUI({ superdoc });
+      for (const step of scenario.steps)
+        expect(await ui.commands.executeAsync(step.id, 'value' in step ? step.value : undefined)).not.toBe(false);
+      expect(host.setPendingInlineFormat).toHaveBeenLastCalledWith('fontSize', scenario.expected);
+      expect(ui.commands.get('font-size').getState().value).toBe(String(scenario.expected));
+      expect(fontSize).not.toHaveBeenCalled();
+      ui.destroy();
+    });
+  }
+
+  for (const scenario of [
+    { size: 7.5, command: 'grow-font', next: 8 },
+    { size: 13, command: 'grow-font', next: 14 },
+    { size: 13, command: 'shrink-font', next: 12 },
+    { size: 72, command: 'grow-font', next: 80 },
+    { size: 73, command: 'shrink-font', next: 72 },
+    { size: 1630, command: 'grow-font', next: 1638 },
+    { size: 1, command: 'shrink-font', next: null },
+    { size: 1638, command: 'grow-font', next: null },
+    { size: 0, command: 'grow-font', next: null },
+  ]) {
+    it(`SD-5968 ${scenario.command} at ${scenario.size} preserves the size-step policy`, async () => {
+      const fontSize = vi.fn(() => ({ success: true }));
+      const superdoc = makeBlockSuperdoc(
+        {
+          format: {
+            fontSize,
+            readEffectiveInlineUniformity: () => ({
+              success: true,
+              values: { fontSize: { state: 'uniform', value: String(scenario.size) } },
+            }),
+          },
+        },
+        { selectionInfo: SELECTION_INFO },
+      );
+      const ui = createSuperDocUI({ superdoc });
+      const result = await ui.commands.executeAsync(scenario.command);
+      if (scenario.next === null) {
+        expect(result).toBe(false);
+        expect(fontSize).not.toHaveBeenCalled();
+      } else {
+        expect(result).not.toBe(false);
+        expect(fontSize).toHaveBeenCalledOnce();
+        expect(fontSize).toHaveBeenCalledWith(
+          { target: SELECTION_TARGET, value: scenario.next },
+          { offsetSpace: 'kernel' },
+        );
+      }
+      ui.destroy();
+    });
+  }
+
+  for (const mode of ['editing', 'viewing']) {
+    it(`SD-5968 does not step an unresolved selection in ${mode}`, async () => {
+      const fontSize = vi.fn(() => ({ success: true })),
+        execute = vi.fn();
+      const superdoc = makeBlockSuperdoc(
+        {
+          plan: { execute },
+          format: {
+            fontSize,
+            readEffectiveInlineUniformity: () => ({
+              success: true,
+              values: { fontSize: { state: 'unresolvable' } },
+            }),
+          },
+        },
+        { selectionInfo: SELECTION_INFO, mode },
+      );
+      const ui = createSuperDocUI({ superdoc });
+      expect(await ui.commands.executeAsync('grow-font')).toBe(false);
+      expect(fontSize).not.toHaveBeenCalled();
+      expect(execute).not.toHaveBeenCalled();
+      ui.destroy();
+    });
+  }
+
+  for (const story of [
+    undefined,
+    { kind: 'story', storyType: 'headerFooterPart', refId: 'rId8' },
+    { kind: 'story', storyType: 'footnote', noteId: '7' },
+    { kind: 'story', storyType: 'endnote', noteId: '9' },
+  ]) {
+    for (const scenario of [
+      { command: 'grow-font', sizes: [12, 22] },
+      { command: 'shrink-font', sizes: [10, 18] },
+    ]) {
+      it(`SD-5968 steps mixed effective sizes in one atomic formatting plan for ${story?.storyType ?? 'body'} ${scenario.command}`, async () => {
+        const execute = vi.fn(() => ({ receipts: [], captures: {} }));
+        const fontSize = vi.fn(() => ({ success: true }));
+        const superdoc = makeBlockSuperdoc(
+          {
+            plan: { execute },
+            format: {
+              fontSize,
+              readEffectiveInlineUniformity: () => ({
+                success: true,
+                values: { fontSize: { state: 'mixed' } },
+              }),
+            },
+            query: {
+              match: (input: { in?: unknown }) => {
+                if (story && JSON.stringify(input.in) !== JSON.stringify(story))
+                  throw new Error('within-story-mismatch');
+                return {
+                  meta: { effectiveResolved: true },
+                  items: [
+                    {
+                      blocks: [
+                        {
+                          blockId: 'P1',
+                          range: { start: 0, end: 5 },
+                          runs: [
+                            { text: 'he', range: { start: 0, end: 2 }, styles: { effective: { fontSizePt: 11 } } },
+                            { text: 'llo', range: { start: 2, end: 5 }, styles: { effective: { fontSizePt: 20 } } },
+                          ],
+                        },
+                      ],
+                    },
+                  ],
+                };
+              },
+            },
+          },
+          {
+            selectionInfo: {
+              ...SELECTION_INFO,
+              target: { ...SELECTION_INFO.target, ...(story ? { story } : {}) },
+              selectionTarget: { ...SELECTION_TARGET, ...(story ? { story } : {}) },
+            },
+          },
+        );
+        const ui = createSuperDocUI({ superdoc });
+        expect(await ui.commands.executeAsync(scenario.command)).not.toBe(false);
+        expect(fontSize).not.toHaveBeenCalled();
+        expect(execute).toHaveBeenCalledTimes(1);
+        expect(execute).toHaveBeenCalledWith(
+          expect.objectContaining({
+            atomic: true,
+            entries: [
+              expect.objectContaining({
+                operationId: 'format.apply',
+                input: expect.objectContaining({
+                  inline: { fontSize: scenario.sizes[0], fontSizeCs: scenario.sizes[0] },
+                  ...(story ? { target: expect.objectContaining({ story }) } : {}),
+                }),
+              }),
+              expect.objectContaining({
+                operationId: 'format.apply',
+                input: expect.objectContaining({
+                  inline: { fontSize: scenario.sizes[1], fontSizeCs: scenario.sizes[1] },
+                  ...(story ? { target: expect.objectContaining({ story }) } : {}),
+                }),
+              }),
+            ],
+          }),
+        );
+        ui.destroy();
+      });
+    }
+  }
+
   it('seeds a collapsed caret immediately but defers its worker validation during foreground typing', async () => {
     vi.useFakeTimers();
     let seed = caretSelectionInfo('P1', 1);
@@ -20892,6 +21300,83 @@ describe('public ui — block / paragraph / list / link / create routing (row 74
       }),
     );
   });
+
+  for (const kind of ['blob', 'file']) {
+    it(`SD-5968 embeds ${kind} bytes through the existing image command`, async () => {
+      const base64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=';
+      const bytes = Uint8Array.from(atob(base64), (character) => character.charCodeAt(0));
+      const src =
+        kind === 'file'
+          ? new File([bytes], 'pixel.png', { type: 'image/png' })
+          : new Blob([bytes], { type: 'image/png' });
+      const image = vi.fn(() => ({ success: true }));
+      const superdoc = makeBlockSuperdoc({
+        create: { image },
+        info: () => ({ revision: '0' }),
+      });
+      const ui = createSuperDocUI({ superdoc });
+      expect(await ui.commands.executeAsync('image', { src, alt: 'Embedded input' })).not.toBe(false);
+      expect(image).toHaveBeenCalledTimes(1);
+      expect(image).toHaveBeenCalledWith(
+        expect.objectContaining({
+          src: `data:image/png;base64,${base64}`,
+          alt: 'Embedded input',
+        }),
+        { expectedRevision: '0' },
+      );
+      ui.destroy();
+    });
+  }
+
+  for (const retirement of ['revision', 'selection', 'mode', 'editor', 'dispose']) {
+    it(`SD-5968 rejects a blob read after ${retirement} changes`, async () => {
+      const read = vi.spyOn(FileReader.prototype, 'readAsDataURL').mockImplementation(() => {});
+      let revision = '0';
+      let selection = caretSelectionInfo('P1', 2);
+      const image = vi.fn(() => ({ success: true }));
+      const superdoc = makeBlockSuperdoc({
+        create: { image },
+        info: () => ({ revision }),
+        selection: { current: () => selection },
+      });
+      const ui = createSuperDocUI({ superdoc });
+      const pending = ui.commands.executeAsync('image', { src: new Blob(['image'], { type: 'image/png' }) });
+      await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(1));
+      if (retirement === 'revision') revision = '1';
+      if (retirement === 'selection') {
+        selection = caretSelectionInfo('P1', 3);
+        for (const [name, handler] of superdoc.on.mock.calls) {
+          if (name === 'selectionUpdate') handler({ editor: superdoc.activeEditor });
+        }
+      }
+      if (retirement === 'mode') superdoc.config.documentMode = 'viewing';
+      if (retirement === 'editor') superdoc.activeEditor = { ...superdoc.activeEditor };
+      if (retirement === 'dispose') ui.destroy();
+      const reader = read.mock.contexts[0];
+      if (!(reader instanceof FileReader)) throw new Error('Expected a pending image read');
+      Object.defineProperty(reader, 'result', { value: 'data:image/png;base64,aW1hZ2U=' });
+      reader.dispatchEvent(new Event('load'));
+      expect(await pending).toBe(false);
+      expect(image).not.toHaveBeenCalled();
+      read.mockRestore();
+      ui.destroy();
+    });
+  }
+
+  for (const src of [
+    new Blob([], { type: 'image/png' }),
+    new Blob(['text'], { type: 'text/plain' }),
+    new File(['text'], 'image.svg', { type: 'image/svg+xml' }),
+  ]) {
+    it(`SD-5968 rejects empty or unsupported browser image input ${src.size}:${src.type}`, async () => {
+      const image = vi.fn(() => ({ success: true }));
+      const superdoc = makeBlockSuperdoc({ create: { image }, info: () => ({ revision: '0' }) });
+      const ui = createSuperDocUI({ superdoc });
+      expect(await ui.commands.executeAsync('image', { src })).toBe(false);
+      expect(image).not.toHaveBeenCalled();
+      ui.destroy();
+    });
+  }
 
   it('SD-4816: public image calls remain available while first-party image calls fail closed without a host handle', async () => {
     const facadeImage = vi.fn(() => ({ success: true }));

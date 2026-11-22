@@ -97,6 +97,7 @@ export function translateRenderReadinessDiagnostic(
   if (!diag || typeof diag.code !== 'string') return null;
   const { code, reason, severity } = diag;
   if (severity !== 'error' && severity !== 'warn') return null;
+  if (code === 'render.numbering.unsupported-numFmt' && severity === 'warn') return null;
 
   // Classify by code first, then gate by severity per bucket. The real
   // producers (render-readiness.ts) emit `page-geometry.failed`,

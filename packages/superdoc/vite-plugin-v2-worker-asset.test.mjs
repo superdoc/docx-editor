@@ -83,10 +83,13 @@ describe('preserveV2WorkerAssetPlugin — isolated worker assets', () => {
     const chunk = {
       type: 'chunk',
       fileName: 'superdoc.iife.js',
-      code: 'const w = new Worker(new URL("/assets/review-index-worker-entry-abcd1234.js", import.meta.url), { type: "module" });',
+      code:
+        'const w = new Worker(new URL("/assets/review-index-worker-entry-abcd1234.js", import.meta.url), { type: "module" });' +
+        'const zip = new Worker(new URL("/assets/docx-zip-worker-abcd1234.js", import.meta.url), { type: "module" });',
     };
     runGenerateBundle({ chunk }, { format: 'iife' });
     expect(chunk.code).toContain('new URL("./assets/review-index-worker-entry-abcd1234.js", __superdocV2AssetBase)');
+    expect(chunk.code).toContain('new URL("./assets/docx-zip-worker-abcd1234.js", __superdocV2AssetBase)');
     expect(chunk.code).not.toContain('__SUPERDOC_V2_BROWSER_WORKER_URL_PRELUDE__');
   });
 

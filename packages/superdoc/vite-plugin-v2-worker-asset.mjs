@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 const WORKER_DATA_URL_RE = /(["'])data:text\/javascript(?:;charset=utf-8)?;base64,([A-Za-z0-9+/=]+)\1/g;
 // Keep every compiled worker role as a real package-relative asset when a
 // consumer re-bundles the engine, including its composed DOM renderer.
-const WORKER_ASSET_FILE_RE = /^assets\/(?:browser|collaboration|review-index|dom)-worker-entry-[A-Za-z0-9_-]+\.js$/;
+const WORKER_ASSET_FILE_RE = /^assets\/(?:(?:browser|collaboration|review-index|dom)-worker-entry|docx-zip-worker)-[A-Za-z0-9_-]+\.js$/;
 const WORKER_URL_GLOBAL = '__SUPERDOC_V2_BROWSER_WORKER_URL__';
 const WORKER_URL_PRELUDE_MARKER = '__SUPERDOC_V2_BROWSER_WORKER_URL_PRELUDE__';
 // The IIFE prelude configures the DEFAULT kernel worker URL global only; the
@@ -27,17 +27,17 @@ const OPTIONAL_STRING_COERCION = '(?:""\\s*\\+\\s*)?';
 const VITE_NESTED_WORKER_ASSET_RE = new RegExp(
   'new Worker\\(\\s*new URL\\(\\s*(?:\\/\\* @vite-ignore \\*\\/\\s*)?' +
     OPTIONAL_STRING_COERCION +
-    'new URL\\(\\s*(["\'])([^"\']*(?:browser|collaboration|review-index|dom)-worker-entry-[^"\']+\\.js)\\1\\s*,' +
+    'new URL\\(\\s*(["\'])([^"\']*(?:(?:browser|collaboration|review-index|dom)-worker-entry|docx-zip-worker)-[^"\']+\\.js)\\1\\s*,' +
     `\\s*${OPTIONAL_STRING_COERCION}(?:${IMPORT_META_URL_OR_SUBSTITUTED_RE.source})\\s*\\)\\.href\\s*,` +
     `\\s*${OPTIONAL_STRING_COERCION}(?:${IMPORT_META_URL_OR_SUBSTITUTED_RE.source})\\s*\\)\\s*,\\s*` +
     `(\\{\\s*type\\s*:\\s*(["'])module\\4(?:\\s*,\\s*name\\s*:\\s*(["'])[^"']+\\5)?\\s*\\})\\s*\\)`,
   'g',
 );
 const VITE_STATIC_WORKER_ASSET_RE =
-  /new Worker\(\s*new URL\(\s*(?:\/\* @vite-ignore \*\/\s*)?(["'])([^"']*(?:browser|collaboration|review-index|dom)-worker-entry-[^"']+\.js)\1\s*,/g;
+  /new Worker\(\s*new URL\(\s*(?:\/\* @vite-ignore \*\/\s*)?(["'])([^"']*(?:(?:browser|collaboration|review-index|dom)-worker-entry|docx-zip-worker)-[^"']+\.js)\1\s*,/g;
 const VITE_STATIC_WORKER_IMPORT_META_BASE_RE = new RegExp(
   '(new Worker\\(\\s*new URL\\(\\s*(?:\\/\\* @vite-ignore \\*\\/\\s*)?' +
-    '["\'][^"\']*(?:browser|collaboration|review-index|dom)-worker-entry-[^"\']+\\.js["\']\\s*,\\s*)' +
+    '["\'][^"\']*(?:(?:browser|collaboration|review-index|dom)-worker-entry|docx-zip-worker)-[^"\']+\\.js["\']\\s*,\\s*)' +
     `(?:${IMPORT_META_URL_OR_SUBSTITUTED_RE.source})`,
   'g',
 );

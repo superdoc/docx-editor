@@ -5390,12 +5390,21 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
       return;
     }
     if (event.type === 'changes:recorded') {
+      if (event.displayOnly === true) return;
       const records = remoteChangeRecordsOf(event);
       if (records.length > 0) holdRemoteChangeRecords(host, records);
       return;
     }
     if (event.type === 'collaboration:remote-changed') {
-      emitDocumentChange(host, remoteDocumentChange(takePendingRemoteChangeRecords(host)));
+      if (event.displayOnly === true) {
+        pendingRemoteChangeRecords.delete(host);
+        return;
+      }
+      const records = takePendingRemoteChangeRecords(host);
+      const ids = new Set(records.map((record) => record.id));
+      records.push(...remoteChangeRecordsOf(event).filter((record) => !ids.has(record.id)));
+      records.sort((a, b) => a.seq - b.seq);
+      emitDocumentChange(host, remoteDocumentChange(records));
       return;
     }
     const facts = documentChangeFromHostEvent(event);

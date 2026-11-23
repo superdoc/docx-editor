@@ -2471,7 +2471,7 @@ const onV2HostEvent = (document: ShellDocument | null | undefined, event: V2Host
       // coordinate; the controller still coalesces rapid remote updates.
       v2ReviewWindowController.refreshCommittedWindow('collaboration:remote-review-changed');
     }
-    emitV2EditorUpdate({ isRemote: true });
+    if (event.displayOnly !== true) emitV2EditorUpdate({ isRemote: true });
     return;
   }
   if (event.type === 'source:complete') {

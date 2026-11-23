@@ -13,6 +13,7 @@ export type {
   TemporaryMutationReceipt,
   TemporaryMutationMetadata,
   TemporaryMutationOperation,
+  TemporaryBlockInsertInput,
   TemporaryOperationResultTarget,
   TemporaryOperationEffects,
 } from './types/temporary-mutation.js';
@@ -1982,7 +1983,13 @@ export type {
   NativeOoxmlInsertInput,
   LegacyInsertInput,
 } from './insert/insert.js';
-export { isStructuralInsertInput } from './insert/insert.js';
+export {
+  isStructuralInsertInput,
+  isTemporaryBlockInsertInput,
+  isTemporaryPlainTextInsertInput,
+  TEMPORARY_OPERATION_SUPPORT_MESSAGE,
+  temporaryBlockInsertNativeEditConflict,
+} from './insert/insert.js';
 export type {
   ReplaceInput,
   TextReplaceInput,

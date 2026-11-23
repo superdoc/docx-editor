@@ -11541,7 +11541,7 @@ describe('public ui — document control parity (row 742)', () => {
     stopObserving();
   });
 
-  it('reports each committed document change once with its cause, tag, and transaction', () => {
+  it('reports each committed document change once with its cause, tag, and transaction', async () => {
     const hostEventListeners: Array<(event: Record<string, unknown>) => void> = [];
     const instanceEventListeners = new Map<string, (payload?: unknown) => void>();
     const host = {
@@ -11571,6 +11571,9 @@ describe('public ui — document control parity (row 742)', () => {
     const emit = (event: Record<string, unknown>) => hostEventListeners.at(-1)?.(event);
 
     const stop = ui.document.onChange((change) => changes.push(change));
+    expect(changes).toEqual([]);
+    emit({ type: 'changes:recorded', displayOnly: true, records: [{ origin: 'remote', changes: [] }] });
+    await Promise.resolve();
     expect(changes).toEqual([]);
 
     emit({

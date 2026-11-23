@@ -6366,6 +6366,7 @@ export const OPERATION_DEFINITIONS = {
       possibleFailureCodes: [
         'INVALID_INPUT',
         'INVALID_TARGET',
+        'INVALID_CONTEXT',
         'INVALID_PAYLOAD',
         'EMPTY_FRAGMENT',
         'INVALID_FRAGMENT',

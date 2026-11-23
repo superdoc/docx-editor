@@ -884,6 +884,18 @@ describe('public mutation result vocabulary', () => {
     }
   });
 
+  it('declares the tracked clipboard target refusal in public command and result schemas', () => {
+    const operationId = 'clipboard.insert';
+    const code = 'INVALID_CONTEXT';
+    const operation = buildInternalContractSchemas().operations[operationId];
+    const hasRefusal = (schema: ContractTestSchemaShape | undefined) =>
+      schema?.properties?.failure?.properties?.code?.enum?.includes(code) ?? false;
+
+    expect(COMMAND_CATALOG[operationId].possibleFailureCodes).toContain(code);
+    expect(hasRefusal(operation.failure as ContractTestSchemaShape)).toBe(true);
+    expect((operation.output as ContractTestSchemaShape).oneOf?.some(hasRefusal)).toBe(true);
+  });
+
   it('types clipboard insertion plans and diagnostics while rejecting nested unknown fields', () => {
     const schema = buildInternalContractSchemas().operations['clipboard.insert'].success as ContractTestSchemaShape;
     const sample = {

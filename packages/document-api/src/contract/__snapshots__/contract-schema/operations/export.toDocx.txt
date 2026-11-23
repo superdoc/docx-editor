@@ -1,6 +1,6 @@
 {
   "definition": {
-    "description": "Serialize a copy of the current document with independent policies for trackedChanges (review-preserving, final, original), comments (preserve, resolve, remove), and contentControls (preserve, flatten). Defaults preserve all three. Resolve closes every open comment thread in the copy. The mode alias selects trackedChanges; conflicting values and unknown policies reject with INVALID_INPUT. Unsupported revision semantics, loss of preserved comment anchors, and collaborative Document API export reject with CAPABILITY_UNSUPPORTED before returning bytes. Use browser export for collaborative sessions. Returns exported bytes and a structured report of allowed warnings without changing the live document.",
+    "description": "Serialize a copy of the current document with independent policies for trackedChanges (review-preserving, final, original), comments (preserve, resolve, remove), and contentControls (preserve, flatten). Defaults preserve all three. Resolve closes every open comment thread in the copy. The mode alias selects trackedChanges; conflicting values and unknown policies reject with INVALID_INPUT. Unsupported revision semantics, loss of preserved comment anchors, and collaborative Document API export reject with CAPABILITY_UNSUPPORTED before returning bytes. Use browser export for collaborative sessions. A section with invalid page geometry raises PRECONDITION_FAILED. Correct the section before retrying. Returns exported bytes and a structured report of allowed warnings without changing the live document.",
     "expectedResult": "Returns an ExportToDocxResult with the resolved mode, base64 DOCX bytes, byte length, and a report.warnings array.",
     "memberPath": "export.toDocx",
     "metadata": {
@@ -14,7 +14,8 @@
         "postApplyForbidden": true,
         "preApply": [
           "INVALID_INPUT",
-          "CAPABILITY_UNSUPPORTED"
+          "CAPABILITY_UNSUPPORTED",
+          "PRECONDITION_FAILED"
         ]
       },
       "trackedSupport": "never"

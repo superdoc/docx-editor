@@ -2390,7 +2390,7 @@ export class SuperDoc extends EventEmitter<SuperDocEventMap> {
   async #captureCurrentDocxSourceForUpgrade(): Promise<Blob> {
     const activeEditor = this.activeEditor as ActiveEditor | null;
     if (isV2ActiveEditorFacade(activeEditor) && typeof activeEditor.save === 'function') {
-      const saved = await activeEditor.save();
+      const saved = await activeEditor.save({ purpose: 'working-copy' });
       return this.#savedDocxToBlob(saved);
     }
 
@@ -4063,6 +4063,12 @@ export class SuperDoc extends EventEmitter<SuperDocEventMap> {
       });
     }
 
+    if (blobsToZip.length === 0) {
+      throw new Error(
+        'No exportable DOCX is available. Open a document and wait for the editor to finish loading before retrying.',
+      );
+    }
+
     // If we only have one blob, just download it. Otherwise, zip them up.
     if (blobsToZip.length === 1) {
       if (triggerDownload) {
@@ -4223,7 +4229,7 @@ export class SuperDoc extends EventEmitter<SuperDocEventMap> {
         if (!isV2ActiveEditorFacade(editor) || typeof editor.save !== 'function') {
           throw new Error(`SuperDoc: save is unavailable for document "${doc.id}"`);
         }
-        await editor.save();
+        await editor.save({ purpose: 'working-copy' });
       }),
     );
   }

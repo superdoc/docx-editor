@@ -1,6 +1,6 @@
 {
   "definition": {
-    "description": "Create a section break at the target location with optional initial section properties.",
+    "description": "Create a section break at the target location with optional initial section properties. Page margins are in inches. In V2 the resulting sections must have positive usable width and height.",
     "expectedResult": "Returns a CreateSectionBreakResult with the new section break position and section address.",
     "memberPath": "create.sectionBreak",
     "metadata": {
@@ -9,6 +9,7 @@
       "mutates": true,
       "possibleFailureCodes": [
         "INVALID_TARGET",
+        "INVALID_INPUT",
         "CAPABILITY_UNAVAILABLE"
       ],
       "supportsDryRun": true,
@@ -40,6 +41,7 @@
             "code": {
               "enum": [
                 "INVALID_TARGET",
+                "INVALID_INPUT",
                 "CAPABILITY_UNAVAILABLE"
               ]
             },
@@ -226,6 +228,7 @@
                 "code": {
                   "enum": [
                     "INVALID_TARGET",
+                    "INVALID_INPUT",
                     "CAPABILITY_UNAVAILABLE"
                   ]
                 },

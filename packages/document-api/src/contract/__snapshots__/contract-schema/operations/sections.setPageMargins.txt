@@ -1,6 +1,6 @@
 {
   "definition": {
-    "description": "Set page-edge margins for a section.",
+    "description": "Set page-edge margins in inches (1 inch = 1440 twips). Omitted margins keep their current values. In V2, usable page width and height must both stay positive after rounding to twips. Gutter counts toward the horizontal margins unless document settings place it at the top. To recover existing invalid margins, supply all needed corrections together.",
     "expectedResult": "Returns a SectionMutationResult receipt; reports NO_OP if margins already match the requested values.",
     "memberPath": "sections.setPageMargins",
     "metadata": {
@@ -11,6 +11,7 @@
       "possibleFailureCodes": [
         "NO_OP",
         "INVALID_TARGET",
+        "INVALID_INPUT",
         "CAPABILITY_UNAVAILABLE"
       ],
       "supportsDryRun": true,
@@ -42,6 +43,7 @@
               "enum": [
                 "NO_OP",
                 "INVALID_TARGET",
+                "INVALID_INPUT",
                 "CAPABILITY_UNAVAILABLE"
               ]
             },
@@ -68,7 +70,7 @@
     },
     "input": {
       "additionalProperties": false,
-      "oneOf": [
+      "anyOf": [
         {
           "required": [
             "target",
@@ -167,6 +169,7 @@
                   "enum": [
                     "NO_OP",
                     "INVALID_TARGET",
+                    "INVALID_INPUT",
                     "CAPABILITY_UNAVAILABLE"
                   ]
                 },

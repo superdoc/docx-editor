@@ -7018,7 +7018,7 @@ const operationSchemas: Record<OperationId, OperationSchemaSet> = {
         },
         ['target'],
       ),
-      oneOf: [
+      anyOf: [
         { required: ['target', 'top'] },
         { required: ['target', 'right'] },
         { required: ['target', 'bottom'] },

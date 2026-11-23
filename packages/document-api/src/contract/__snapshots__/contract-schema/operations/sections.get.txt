@@ -1,6 +1,6 @@
 {
   "definition": {
-    "description": "Retrieve full section information by section address.",
+    "description": "Retrieve full section information by section address. In V2, sections with invalid page geometry raise PRECONDITION_FAILED. Use sections.list to find the section address and correct its geometry.",
     "expectedResult": "Returns a SectionInfo object with full section properties including margins, columns, and header/footer refs.",
     "memberPath": "sections.get",
     "metadata": {
@@ -16,7 +16,8 @@
           "TARGET_NOT_FOUND",
           "INVALID_TARGET",
           "INVALID_INPUT",
-          "CAPABILITY_UNAVAILABLE"
+          "CAPABILITY_UNAVAILABLE",
+          "PRECONDITION_FAILED"
         ]
       },
       "trackedSupport": "never"

@@ -377,6 +377,9 @@ function projectTrackChangesItem(item: unknown): TrackChangesItem | null {
 }
 
 const FRAME_RECOMPUTE_FALLBACK_MS = 100;
+const CONTROLLER_REVIEW_TARGET_ORIGIN = 'api';
+const isRequestedReviewFocusOrigin = (origin: unknown): boolean =>
+  origin === 'panel' || origin === CONTROLLER_REVIEW_TARGET_ORIGIN;
 const DEFAULT_COMMENTS_LAYOUT_STATE: CommentsLayoutState = Object.freeze({
   requested: 'sidebar',
   effective: 'sidebar',
@@ -854,7 +857,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
             entityType,
             entityId: next.id,
             ...(next.paintedEntityId ? { paintedEntityId: next.paintedEntityId } : {}),
-            origin: entityType === 'comment' ? 'api' : 'panel',
+            origin: CONTROLLER_REVIEW_TARGET_ORIGIN,
             layoutEpoch: typeof layout?.generation === 'number' ? layout.generation : 0,
             ...(entityType === 'trackedChange' ? { story: next.story ?? { kind: 'story', storyType: 'body' } } : {}),
           }),
@@ -5221,8 +5224,8 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     if (
       previousPublication &&
       (isRepublishedHostReviewTarget(rawTarget, previousPublication.raw) ||
-        (target?.origin === 'panel' &&
-          previousPublication.origin === 'panel' &&
+        (isRequestedReviewFocusOrigin(target?.origin) &&
+          isRequestedReviewFocusOrigin(previousPublication.origin) &&
           next &&
           previousPublication.focus &&
           explicitActiveChangesEqual(previousPublication.focus, next)))
@@ -5231,7 +5234,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     lastPublishedHostReviewTarget = { raw: rawTarget, focus: next, origin: target?.origin };
     if (explicitActiveChangesEqual(explicitActiveChange, next)) return false;
     if (
-      target?.origin === 'panel' &&
+      isRequestedReviewFocusOrigin(target?.origin) &&
       explicitActiveChange &&
       next &&
       explicitActiveChange.id === next.id &&

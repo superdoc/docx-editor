@@ -54,11 +54,18 @@ const commentRows: CommentsListResult = {
   ],
   page: { limit: 1, offset: 0, returned: 1 },
 };
-const noTrackedChanges: TrackChangesListResult = {
+const trackedChangeRows: TrackChangesListResult = {
   evaluatedRevision: 'r1',
-  total: 0,
-  items: [],
-  page: { limit: 0, offset: 0, returned: 0 },
+  total: 1,
+  items: [
+    {
+      id: 'tc-1',
+      handle: { ref: 'tracked-change:tc-1', refStability: 'stable', targetKind: 'trackedChange' },
+      address: { kind: 'entity', entityType: 'trackedChange', entityId: 'tc-1' },
+      type: 'insertion',
+    },
+  ],
+  page: { limit: 1, offset: 0, returned: 1 },
 };
 
 type ReviewTarget = { entityType: string; entityId: string; origin: string } | null;
@@ -91,7 +98,11 @@ async function mountShellWithController() {
   const publishHostTarget = (next: ReviewTarget) => {
     const previous = hostTarget;
     hostTarget = next;
-    forwardHostEvent({ type: 'reviewTarget:changed', previous, next, reason: 'panel-focus' });
+    const unchanged =
+      previous?.entityType === next?.entityType &&
+      previous?.entityId === next?.entityId &&
+      previous?.origin === next?.origin;
+    if (!unchanged) forwardHostEvent({ type: 'reviewTarget:changed', previous, next, reason: 'panel-focus' });
   };
   const review = {
     getActiveReviewTarget: () => hostTarget,
@@ -109,7 +120,7 @@ async function mountShellWithController() {
     host: { getHandles: () => ({ review, layout: { generation: 1 } }) },
     doc: {
       comments: { list: () => commentRows },
-      trackChanges: { list: () => noTrackedChanges },
+      trackChanges: { list: () => trackedChangeRows },
       selection: { current: (): SelectionInfo => emptySelection },
     },
     mount: { container: document.createElement('div') },
@@ -144,6 +155,7 @@ async function mountShellWithController() {
         commentText: '<p>Fabricated review</p>',
       },
       { commentId: 'thread-b', fileId: 'doc-a', commentText: '<p>Other review</p>' },
+      { commentId: 'tc-1', fileId: 'doc-a', trackedChange: true, trackedChangeText: 'Fabricated insertion' },
     ],
   });
 
@@ -168,9 +180,10 @@ async function mountShellWithController() {
     wrapper.unmount();
     container.remove();
   });
-  const card = () => wrapper.find('.comments-dialog[data-comment-thread-id="thread-a"]');
+  const cardFor = (id: string) => wrapper.find(`.comments-dialog[data-comment-thread-id="${id}"]`);
+  const card = () => cardFor('thread-a');
   const nativeMount = wrapper.get('[data-native-mount]').element;
-  return { ui, comments, card, nativeMount, hostTarget: () => hostTarget, publishHostTarget };
+  return { ui, comments, card, cardFor, nativeMount, hostTarget: () => hostTarget, publishHostTarget };
 }
 
 describe('ui.comments.setActive and the built-in comment card', () => {
@@ -236,6 +249,21 @@ describe('ui.comments.setActive and the built-in comment card', () => {
     expect(comments.activeComment).toBeNull();
   });
 
+  it('keeps the API-opened card and its edit when the built-in panel takes over the same thread', async () => {
+    const { ui, comments, card, publishHostTarget } = await mountShellWithController();
+    expect(ui.comments.setActive('thread-a')).toBe(true);
+    await flushPromises();
+
+    comments.editingCommentId = 'thread-a';
+    comments.setActiveComment(null, 'thread-a');
+    publishHostTarget({ entityType: 'comment', entityId: 'thread-a', origin: 'panel' });
+    await flushPromises();
+
+    expect(comments.activeComment).toBe('thread-a');
+    expect(comments.editingCommentId).toBe('thread-a');
+    expect(card().classes()).toContain('is-active');
+  });
+
   it('keeps the card the built-in panel selected when its target replaces an API focus', async () => {
     const { ui, comments, publishHostTarget } = await mountShellWithController();
     expect(ui.comments.setActive('thread-a')).toBe(true);
@@ -261,5 +289,94 @@ describe('ui.comments.setActive and the built-in comment card', () => {
     expect(hostTarget()).toBeNull();
     expect(comments.activeComment).toBeNull();
     expect(card().exists()).toBe(false);
+  });
+});
+
+describe('ui.trackChanges.setActive and the built-in tracked-change card', () => {
+  it('activates the built-in card for the tracked change setActive accepted', async () => {
+    const { ui, comments, cardFor, hostTarget } = await mountShellWithController();
+    expect(ui.trackChanges.getSnapshot().items.map((item) => item.id)).toEqual(['tc-1']);
+
+    expect(ui.trackChanges.setActive('tc-1')).toBe(true);
+    await flushPromises();
+    expect(ui.trackChanges.getSnapshot().activeId).toBe('tc-1');
+    expect(hostTarget()).toMatchObject({ entityType: 'trackedChange', entityId: 'tc-1', origin: 'api' });
+
+    expect(comments.activeComment).toBe('tc-1');
+    expect(cardFor('tc-1').classes()).toContain('is-active');
+  });
+
+  it('clears the built-in card, the controller focus and the host target on setActive(null)', async () => {
+    const { ui, comments, cardFor, hostTarget } = await mountShellWithController();
+    expect(ui.trackChanges.setActive('tc-1')).toBe(true);
+    await flushPromises();
+
+    expect(ui.trackChanges.setActive(null)).toBe(true);
+    await flushPromises();
+    expect(ui.trackChanges.getSnapshot().activeId).toBeNull();
+    expect(hostTarget()).toBeNull();
+    expect(comments.activeComment).toBeNull();
+    expect(cardFor('tc-1').exists()).toBe(false);
+  });
+
+  it('still ignores a panel-origin tracked-change echo from the built-in panel', async () => {
+    const { comments, cardFor, publishHostTarget } = await mountShellWithController();
+
+    publishHostTarget({ entityType: 'trackedChange', entityId: 'tc-1', origin: 'panel' });
+    await flushPromises();
+
+    expect(comments.activeComment).toBeNull();
+    expect(cardFor('tc-1').exists()).toBe(false);
+  });
+
+  it('activates the built-in card when setActive follows a panel target on the same change', async () => {
+    const { ui, comments, cardFor, hostTarget, publishHostTarget } = await mountShellWithController();
+    publishHostTarget({ entityType: 'trackedChange', entityId: 'tc-1', origin: 'panel' });
+    await flushPromises();
+    expect(comments.activeComment).toBeNull();
+
+    expect(ui.trackChanges.setActive('tc-1')).toBe(true);
+    await flushPromises();
+    expect(hostTarget()).toMatchObject({ entityType: 'trackedChange', entityId: 'tc-1', origin: 'api' });
+    expect(comments.activeComment).toBe('tc-1');
+    expect(cardFor('tc-1').classes()).toContain('is-active');
+  });
+
+  it('keeps the API-opened card when the built-in panel takes over the same change', async () => {
+    const { ui, comments, cardFor, publishHostTarget } = await mountShellWithController();
+    expect(ui.trackChanges.setActive('tc-1')).toBe(true);
+    await flushPromises();
+
+    comments.setActiveComment(null, 'tc-1');
+    publishHostTarget({ entityType: 'trackedChange', entityId: 'tc-1', origin: 'panel' });
+    await flushPromises();
+
+    expect(comments.activeComment).toBe('tc-1');
+    expect(cardFor('tc-1').classes()).toContain('is-active');
+  });
+
+  it('moves the built-in card from a comment to a tracked change and back', async () => {
+    const { ui, comments, card, cardFor, hostTarget } = await mountShellWithController();
+
+    expect(ui.comments.setActive('thread-a')).toBe(true);
+    await flushPromises();
+    expect(comments.activeComment).toBe('thread-a');
+
+    expect(ui.trackChanges.setActive('tc-1')).toBe(true);
+    await flushPromises();
+    expect(ui.comments.getSnapshot().activeId).toBeNull();
+    expect(ui.trackChanges.getSnapshot().activeId).toBe('tc-1');
+    expect(hostTarget()).toMatchObject({ entityType: 'trackedChange', entityId: 'tc-1', origin: 'api' });
+    expect(comments.activeComment).toBe('tc-1');
+    expect(cardFor('tc-1').classes()).toContain('is-active');
+    expect(card().exists()).toBe(false);
+
+    expect(ui.comments.setActive('thread-a')).toBe(true);
+    await flushPromises();
+    expect(ui.trackChanges.getSnapshot().activeId).toBeNull();
+    expect(ui.comments.getSnapshot().activeId).toBe('thread-a');
+    expect(comments.activeComment).toBe('thread-a');
+    expect(card().classes()).toContain('is-active');
+    expect(cardFor('tc-1').exists()).toBe(false);
   });
 });

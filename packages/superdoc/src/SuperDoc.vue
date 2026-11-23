@@ -2459,7 +2459,8 @@ const onV2HostEvent = (document: ShellDocument | null | undefined, event: V2Host
     const sync = document?.id ? v2ReviewTargetSidebarSyncs.get(document.id) : undefined;
     if (sync) sync.onReviewTargetChanged(event.next);
     else syncSidebarActiveCommentFromV2ReviewTarget(event.next);
-    if (!isSidebarFollowedV2ReviewTarget(event.next)) retireSidebarActiveCommentFromV2ReviewTarget(event.previous);
+    if (!isSidebarFollowedV2ReviewTarget(event.next))
+      retireSidebarActiveCommentFromV2ReviewTarget(event.previous, event.next);
     return;
   }
   if (event.type === 'collaboration:remote-changed') {
@@ -3112,9 +3113,14 @@ const syncSidebarActiveCommentFromV2ReviewTarget = (target: V2ReviewTarget | nul
   }, 0);
 };
 
-const retireSidebarActiveCommentFromV2ReviewTarget = (previous: V2ReviewTarget | null | undefined) => {
+const retireSidebarActiveCommentFromV2ReviewTarget = (
+  previous: V2ReviewTarget | null | undefined,
+  next: V2ReviewTarget | null | undefined,
+) => {
   if (previous?.origin !== 'api' && previous?.origin !== 'panel') return;
-  if (!isSameActiveCommentSelection(resolveV2ReviewTargetCommentId(previous, getComment))) return;
+  const previousCommentId = resolveV2ReviewTargetCommentId(previous, getComment);
+  if (previousCommentId === resolveV2ReviewTargetCommentId(next, getComment)) return;
+  if (!isSameActiveCommentSelection(previousCommentId)) return;
   activeComment.value = null;
 };
 

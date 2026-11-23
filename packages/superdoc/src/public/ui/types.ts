@@ -1297,8 +1297,8 @@ export interface TrackChangesHandle extends SnapshotSubscribable<TrackChangesSli
    */
   getAt(input: { x: number; y: number }): TrackChangePointHit | null;
   /**
-   * Mark a tracked change focused in consumer UI; reflected by `activeId`.
-   * The id is sufficient on its own; a `{ id, story }` record (e.g. a
+   * Mark a tracked change focused in consumer UI and in the built-in comments
+   * UI; reflected by `activeId`. The id is sufficient on its own; a `{ id, story }` record (e.g. a
    * {@link getAt} hit) is also accepted for convenience, so a hit can be
    * passed straight through. `null` clears; `activeId` stays the simple id.
    * Returns `true` when the activation request was accepted (including an

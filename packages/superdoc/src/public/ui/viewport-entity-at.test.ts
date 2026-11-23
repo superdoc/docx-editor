@@ -1085,7 +1085,7 @@ describe('trackChanges.setActive — story-aware activation + all-story pre-warm
     expect(setActiveReviewTarget).toHaveBeenCalledWith({
       entityType: 'trackedChange',
       entityId: 'tc-1',
-      origin: 'panel',
+      origin: 'api',
       layoutEpoch: 7,
       story: { kind: 'story', storyType: 'body' },
     });
@@ -1111,7 +1111,7 @@ describe('trackChanges.setActive — story-aware activation + all-story pre-warm
     expect(setActiveReviewTarget).toHaveBeenCalledWith({
       entityType: 'trackedChange',
       entityId: 'tc-fn',
-      origin: 'panel',
+      origin: 'api',
       layoutEpoch: 8,
       story: footnoteStory,
     });
@@ -1262,7 +1262,7 @@ describe('trackChanges.setActive — story-aware activation + all-story pre-warm
       entityType: 'trackedChange',
       entityId: 'tc-fn',
       paintedEntityId: 'imported:27',
-      origin: 'panel',
+      origin: 'api',
       layoutEpoch: 9,
       story: footnoteStory,
     });

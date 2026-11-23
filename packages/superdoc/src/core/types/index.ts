@@ -1563,6 +1563,8 @@ export interface ContentControlInlineBoxOptions {
 }
 
 export interface ContentControlBlockBoxOptions {
+  /** Fit each frame to its painted content while preserving paragraph wrapping and layout. Defaults to the available width. */
+  width?: 'fit-content';
   layout?: {
     paddingInline?: number | { start: number; end: number };
     paddingBlock?: number | { start: number; end: number };

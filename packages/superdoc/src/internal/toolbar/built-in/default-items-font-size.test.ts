@@ -2,12 +2,14 @@ import { describe, expect, it } from 'vite-plus/test';
 import { makeDefaultItems } from './default-items.js';
 import { toolbarIcons } from './toolbarIcons.js';
 import { toolbarTexts } from './toolbarTexts.js';
+import { ENGLISH_I18N } from '../../../core/i18n/create-i18n.js';
 
 const fontSizeItem = () => {
   const { defaultItems } = makeDefaultItems({
     superToolbar: { config: { mode: 'docx' }, ui: {} },
     toolbarIcons,
     toolbarTexts,
+    t: ENGLISH_I18N.t,
     hideButtons: false,
   });
   const item = defaultItems.find((candidate) => candidate.name.value === 'fontSize');

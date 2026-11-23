@@ -7,11 +7,11 @@ Source: packed and installed `tests/consumer-typecheck/node_modules/superdoc`
 
 | Source | Path | Count |
 |---|---|---|
-| types.import | `./dist/superdoc/src/public/index.d.ts` | 333 |
-| types.require | `./dist/superdoc/src/public/index.d.cts` | 333 |
+| types.import | `./dist/superdoc/src/public/index.d.ts` | 334 |
+| types.require | `./dist/superdoc/src/public/index.d.cts` | 334 |
 | import | `./dist/superdoc.es.js` | 13 |
 | require | `./dist/superdoc.cjs` | 13 |
-| **union** |  | **333** |
+| **union** |  | **334** |
 
 ## Divergences
 
@@ -19,7 +19,7 @@ Source: packed and installed `tests/consumer-typecheck/node_modules/superdoc`
 - types.require only (not in types.import): 0
 - ESM only (not in CJS): 0
 - CJS only (not in ESM): 0
-- typed but no runtime export (phantom risk): 320
+- typed but no runtime export (phantom risk): 321
 - runtime export but not typed (silent shadow on root): 0
 
 ### Type-only names (no runtime)
@@ -265,6 +265,7 @@ Source: packed and installed `tests/consumer-typecheck/node_modules/superdoc`
 - `SuperDocTelemetryConfig`
 - `SuperDocTextAddress`
 - `SuperDocTextTarget`
+- `SuperDocTranslations`
 - `SuperDocUI`
 - `SuperDocViewportChangePayload`
 - `SuperDocViewportMetrics`
@@ -596,6 +597,7 @@ Source: packed and installed `tests/consumer-typecheck/node_modules/superdoc`
 | `SuperDocTelemetryConfig` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
 | `SuperDocTextAddress` | ✓ | ✓ |   |   | 1 |   | 0 | 0 | 0 |
 | `SuperDocTextTarget` | ✓ | ✓ |   |   | 1 |   | 0 | 0 | 0 |
+| `SuperDocTranslations` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
 | `SuperDocUI` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
 | `SuperDocViewportChangePayload` | ✓ | ✓ |   |   | 1 |   | 0 | 0 | 0 |
 | `SuperDocViewportMetrics` | ✓ | ✓ |   |   | 3 |   | 0 | 0 | 0 |

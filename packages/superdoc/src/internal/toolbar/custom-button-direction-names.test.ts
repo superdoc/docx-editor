@@ -3,6 +3,7 @@ import { BuiltInToolbar } from './built-in-toolbar.js';
 import { createSuperDocUI } from '../../public/ui/create-super-doc-ui.js';
 import type { SuperDocLike, SuperDocUI } from '../../public/ui/types.js';
 import { createHighContrastMode } from '../../composables/use-high-contrast-mode.js';
+import { ENGLISH_I18N } from '../../core/i18n/create-i18n.js';
 
 const controllers: SuperDocUI[] = [];
 afterEach(() => {
@@ -35,6 +36,7 @@ describe('custom toolbar buttons named like direction commands', () => {
   it.each(['directionLtr', 'directionRtl'])('keeps a callback button named %s enabled and inactive', (name) => {
     const toolbar = new BuiltInToolbar({
       highContrastMode: createHighContrastMode(),
+      i18n: ENGLISH_I18N,
       superdoc: makeHost(),
       hideButtons: false,
       customButtons: [{ type: 'button', name, tooltip: name, icon: '<svg />', command: vi.fn() }],
@@ -58,6 +60,7 @@ describe('custom toolbar buttons named like direction commands', () => {
   ])('still follows %s for a custom button that names that command', (command, name) => {
     const toolbar = new BuiltInToolbar({
       highContrastMode: createHighContrastMode(),
+      i18n: ENGLISH_I18N,
       superdoc: makeHost(),
       hideButtons: false,
       customButtons: [{ type: 'button', name, tooltip: name, icon: '<svg />', command }],

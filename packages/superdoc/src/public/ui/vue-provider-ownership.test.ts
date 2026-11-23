@@ -11,6 +11,7 @@
  * mock is needed: `vue` is a real dependency of this package, so the provider
  * runs inside genuine mounted apps and `onScopeDispose` fires on unmount.
  */
+import { ENGLISH_I18N } from '../../core/i18n/create-i18n.js';
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import { createApp, defineComponent, reactive } from 'vue';
 import type { App } from 'vue';
@@ -251,7 +252,11 @@ describe('provideSuperDocUI — against a real SuperDoc', () => {
 
   it('publishes the same controller the built-in toolbar reads', () => {
     const superdoc = realSuperDoc();
-    const toolbar = new BuiltInToolbar({ highContrastMode: createHighContrastMode(), superdoc: superdoc as never });
+    const toolbar = new BuiltInToolbar({
+      highContrastMode: createHighContrastMode(),
+      i18n: ENGLISH_I18N,
+      superdoc: superdoc as never,
+    });
     const { binding } = mountProvider();
 
     binding.setSuperDoc(superdoc as unknown as SuperDocLike);
@@ -266,7 +271,11 @@ describe('provideSuperDocUI — against a real SuperDoc', () => {
 
   it('leaves the toolbar working when the provider unmounts and remounts', () => {
     const superdoc = realSuperDoc();
-    const toolbar = new BuiltInToolbar({ highContrastMode: createHighContrastMode(), superdoc: superdoc as never });
+    const toolbar = new BuiltInToolbar({
+      highContrastMode: createHighContrastMode(),
+      i18n: ENGLISH_I18N,
+      superdoc: superdoc as never,
+    });
     const { binding, unmount } = mountProvider();
 
     binding.setSuperDoc(superdoc as unknown as SuperDocLike);

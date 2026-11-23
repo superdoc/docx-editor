@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vite-plus/test';
+import { ENGLISH_I18N } from './i18n/create-i18n.js';
 
 const createAppMock = vi.fn();
 const createPiniaMock = vi.fn();
@@ -49,7 +50,7 @@ describe('createSuperdocVueApp', () => {
   it('returns the Vue app with all stores', async () => {
     const { app } = setupAppMocks();
     const { createSuperdocVueApp } = await import('./create-app.js');
-    const result = createSuperdocVueApp({ disablePiniaDevtools: false, highContrastMode });
+    const result = createSuperdocVueApp({ disablePiniaDevtools: false, highContrastMode, i18n: ENGLISH_I18N });
     expect(result.app).toBe(app);
     expect(result.pinia).toBeDefined();
     expect(result.superdocStore).toBeDefined();
@@ -65,7 +66,7 @@ describe('createSuperdocVueApp', () => {
     globalThis.__VUE_DEVTOOLS_GLOBAL_HOOK__ = { emit: emitSpy };
     const { app } = setupAppMocks();
     const { createSuperdocVueApp } = await import('./create-app.js');
-    createSuperdocVueApp({ disablePiniaDevtools: true, highContrastMode });
+    createSuperdocVueApp({ disablePiniaDevtools: true, highContrastMode, i18n: ENGLISH_I18N });
 
     const hook = globalThis.__VUE_DEVTOOLS_GLOBAL_HOOK__;
     // Hook emit for this app is swallowed
@@ -93,7 +94,7 @@ describe('createSuperdocVueApp', () => {
     globalThis.__VUE_DEVTOOLS_GLOBAL_HOOK__ = { emit: emitSpy };
     const { app } = setupAppMocks();
     const { createSuperdocVueApp } = await import('./create-app.js');
-    createSuperdocVueApp({ disablePiniaDevtools: false, highContrastMode });
+    createSuperdocVueApp({ disablePiniaDevtools: false, highContrastMode, i18n: ENGLISH_I18N });
 
     const hook = globalThis.__VUE_DEVTOOLS_GLOBAL_HOOK__;
     expect(hook.emit('devtools-plugin:setup', { id: 'dev.esm.pinia', app }, vi.fn())).toBe('emitted');
@@ -108,7 +109,9 @@ describe('createSuperdocVueApp', () => {
       throw new Error('init failed');
     });
     const { createSuperdocVueApp } = await import('./create-app.js');
-    expect(() => createSuperdocVueApp({ disablePiniaDevtools: true, highContrastMode })).toThrow('init failed');
+    expect(() => createSuperdocVueApp({ disablePiniaDevtools: true, highContrastMode, i18n: ENGLISH_I18N })).toThrow(
+      'init failed',
+    );
 
     const hook = globalThis.__VUE_DEVTOOLS_GLOBAL_HOOK__;
     expect(hook.emit('devtools-plugin:setup', { id: 'dev.esm.pinia', app }, vi.fn())).toBe('emitted');

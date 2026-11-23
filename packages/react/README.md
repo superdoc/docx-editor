@@ -44,6 +44,7 @@ component creates its own container.
 | `user` | Updates | Compared by value. |
 | `users`, `ui` | Rebuilds | Compared by value, so inline literals are safe. |
 | `modules` | Rebuilds | Compared by reference, because it can hold live objects such as a collaboration provider. |
+| `locale`, `translations` | Applies on next mount | Read when the editor is created. A later change keeps the open editor and its unsaved edits, logs a warning, and applies the next time the component mounts. |
 | `role`, `contained` | Rebuilds | `contained` fits and scrolls inside a fixed-height parent. |
 | `renderLoading` | Renders | Your own content while the document opens. |
 | `id` | Rebuilds | Id of the editor container. The toolbar container gets `<id>-toolbar`. |

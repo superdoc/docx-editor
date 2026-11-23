@@ -34,6 +34,8 @@ const fieldsByGroup = {
   ],
   interface: [
     'ui',
+    'locale',
+    'translations',
     'interaction',
     'surfaces',
     'toolbar',
@@ -138,6 +140,8 @@ const summaries = {
   users: 'Provide the people available for mentions.',
   colors: 'Provide awareness colors for users.',
   ui: 'Choose which built-in interface parts SuperDoc renders.',
+  locale: 'Set the language of the built-in interface for this viewer.',
+  translations: 'Replace individual built-in interface strings for each language.',
   interaction: 'Set what people can do through Editor interactions.',
   surfaces: 'Configure dialogs and floating overlays.',
   modules: 'Configure document features that do not belong to the built-in interface.',
@@ -263,6 +267,16 @@ const presentation = {
       code: "ui: { toolbar: { container: '#toolbar' } }",
     },
     guide: { label: 'Choose your interface', href: '/editor/who-renders-the-ui' },
+  },
+  locale: {
+    default: "'en'",
+    example: { value: "'pt-BR'", code: "locale: 'pt-BR'" },
+  },
+  translations: {
+    example: {
+      value: "{ 'pt-BR': … }",
+      code: "translations: {\n  'pt-BR': { 'toolbar.search': 'Buscar no contrato' },\n}",
+    },
   },
   interaction: {
     type: `{

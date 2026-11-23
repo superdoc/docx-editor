@@ -4,6 +4,7 @@ import type { ComponentPublicInstance, CSSProperties, PropType, Ref, StyleValue 
 import { toolbarIcons } from './toolbarIcons.js';
 import { useHighContrastMode } from '../../../composables/use-high-contrast-mode';
 import { computeTypeahead, findPrefixMatchIndex } from './font-typeahead.js';
+import { useSuperDocI18n } from '../../../composables/use-superdoc-i18n.js';
 
 export interface ComboBoxOption {
   key: string;
@@ -36,6 +37,8 @@ export type ComboBoxCommand = { item: ComboBoxItem; argument: string; option: Co
 export type ComboBoxTabOut = KeyboardEvent | TabOutTarget;
 
 type TypeaheadInputEvent = Event & Partial<Pick<InputEvent, 'inputType'>>;
+
+const { lang, t } = useSuperDocI18n();
 
 const props = defineProps({
   item: {
@@ -569,7 +572,7 @@ watch(
       class="sd-font-combobox__caret sd-toolbar-split-field__caret"
       :data-item="`btn-${itemName}-toggle`"
       tabindex="-1"
-      :aria-label="`${ariaLabel} options`"
+      :aria-label="t('toolbar.optionsAriaLabel', { label: ariaLabel })"
       :disabled="disabled"
       @mousedown="onCaretMousedown"
     >
@@ -580,6 +583,7 @@ watch(
       <div
         v-if="isOpen"
         ref="popupRef"
+        :lang="lang"
         role="listbox"
         data-sd-part="dropdown-menu"
         :data-superdoc-ui-owner="toolbarOwnerId"

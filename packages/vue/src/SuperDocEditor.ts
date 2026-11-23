@@ -38,6 +38,8 @@ interface SuperDocEditorProps {
   users?: SuperDocConfig['users'];
   modules?: SuperDocModules;
   ui?: SuperDocUIConfig;
+  locale?: SuperDocConfig['locale'];
+  translations?: SuperDocConfig['translations'];
   uiBinding?: SuperDocEditorUIBinding;
   contained?: boolean;
   config?: SuperDocEditorConfig;
@@ -123,6 +125,8 @@ const SuperDocEditorImplementation = defineComponent({
     modules: { type: Object as PropType<SuperDocModules>, default: undefined },
     /** Built-in UI config. Compared by reference; changing it rebuilds. */
     ui: { type: [Object, Boolean] as PropType<SuperDocUIConfig>, default: undefined },
+    locale: { type: [String, Array] as PropType<SuperDocConfig['locale']>, default: undefined },
+    translations: { type: Object as PropType<SuperDocConfig['translations']>, default: undefined },
     /** Custom-UI binding returned by `provideSuperDocUI()`. Managed in place. */
     uiBinding: { type: Object as PropType<SuperDocEditorUIBinding>, default: undefined },
     /** Fit and scroll inside a fixed-height parent. */
@@ -160,6 +164,8 @@ const SuperDocEditorImplementation = defineComponent({
     /** Invalidates stale async setup after a rebuild or unmount. */
     let generation = 0;
     let isInitializing = false;
+    const languageKey = (): string | null => valueKey([props.locale, props.translations]);
+    let mountedLanguage: { readonly key: string | null } | null = null;
     /** Mode requested during setup; applied on ready. */
     let pendingMode: DocumentMode | null = null;
     /** Last applied mode, used to stop v-model echo loops. */
@@ -204,6 +210,7 @@ const SuperDocEditorImplementation = defineComponent({
         generation += 1;
         isInitializing = false;
         pendingMode = null;
+        mountedLanguage = null;
       }
     };
 
@@ -224,6 +231,7 @@ const SuperDocEditorImplementation = defineComponent({
         if (!editorHost) return;
 
         const mode = props.documentMode;
+        mountedLanguage = { key: languageKey() };
         const config = {
           ...(props.config ? raw(props.config) : {}),
           selector: editorHost,
@@ -236,6 +244,8 @@ const SuperDocEditorImplementation = defineComponent({
           ...(props.users ? { users: raw(props.users) } : {}),
           ...(props.modules ? { modules: raw(props.modules) } : {}),
           ...(props.ui !== undefined ? { ui: raw(props.ui) } : {}),
+          ...(props.locale !== undefined ? { locale: raw(props.locale) } : {}),
+          ...(props.translations !== undefined ? { translations: raw(props.translations) } : {}),
           onReady: (event: { superdoc: SuperDocInstance }) => {
             if (gen !== generation) return;
             isLoading.value = false;
@@ -350,6 +360,14 @@ const SuperDocEditorImplementation = defineComponent({
         }
       },
     );
+
+    watch(languageKey, (key) => {
+      if (!mountedLanguage || key === mountedLanguage.key) return;
+      console.warn(
+        '[SuperDocEditor] `locale` and `translations` are read when the editor is created; this change applies on the next mount. ' +
+          'The current editor keeps its language so unsaved edits are not lost.',
+      );
+    });
 
     // Apply mode changes in place, or queue them until ready.
     watch(

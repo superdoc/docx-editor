@@ -37,17 +37,18 @@ const mode = ref<DocumentMode>('editing');
 
 ## Props
 
-| Prop            | When changed | Notes                                                                  |
-| --------------- | ------------ | ---------------------------------------------------------------------- |
-| `document`      | Rebuilds     | Accepts a URL, `File`, `Blob`, or `null`                               |
-| `document-mode` | Updates      | Supports `v-model:document-mode`                                       |
-| `role`          | Rebuilds     |                                                                        |
-| `user`, `users` | Rebuilds     | Compared by value                                                      |
-| `modules`       | Rebuilds     | Compared by reference because it can contain live objects              |
-| `ui`            | Rebuilds     | Compared by reference; `{ toolbar: false }` hides the built-in toolbar |
-| `ui-binding`    | Updates      | Connects custom UI to the editor lifecycle                             |
-| `contained`     | Rebuilds     | Fits and scrolls inside a fixed-height parent                          |
-| `config`        | Ignored      | Read at startup; later changes log a warning                           |
+| Prop                     | When changed          | Notes                                                                     |
+| ------------------------ | --------------------- | ------------------------------------------------------------------------- |
+| `document`               | Rebuilds              | Accepts a URL, `File`, `Blob`, or `null`                                  |
+| `document-mode`          | Updates               | Supports `v-model:document-mode`                                          |
+| `role`                   | Rebuilds              |                                                                           |
+| `user`, `users`          | Rebuilds              | Compared by value                                                         |
+| `modules`                | Rebuilds              | Compared by reference because it can contain live objects                 |
+| `ui`                     | Rebuilds              | Compared by reference; `{ toolbar: false }` hides the built-in toolbar    |
+| `locale`, `translations` | Applies on next mount | Read at creation; a later change keeps the open editor and logs a warning |
+| `ui-binding`             | Updates               | Connects custom UI to the editor lifecycle                                |
+| `contained`              | Rebuilds              | Fits and scrolls inside a fixed-height parent                             |
+| `config`                 | Ignored               | Read at startup; later changes log a warning                              |
 
 Define `modules` and `ui` in `<script setup>` instead of writing object literals in the template. A new object
 reference rebuilds the editor and can discard unsaved edits.

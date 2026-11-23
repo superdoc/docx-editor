@@ -23,6 +23,7 @@ import { SuperComments } from '../components/CommentsLayer/commentsList/super-co
 import { computeAppliedFitZoom, resolveFitWidthOptions } from '../composables/use-viewport-fit.js';
 import { createHighContrastMode, type HighContrastMode } from '../composables/use-high-contrast-mode.js';
 import { createSuperdocVueApp } from './create-app.js';
+import { ENGLISH_I18N, loadSuperDocI18n, type SuperDocI18n } from './i18n/create-i18n.js';
 import { createDownload, cleanName } from './helpers/export.js';
 import { initCollaborationComments } from './collaboration/helpers.js';
 import { createCollaborationException } from './collaboration/collaboration-exception.js';
@@ -920,6 +921,8 @@ export class SuperDoc extends EventEmitter<SuperDocEventMap> {
    */
   readonly #highContrastMode: HighContrastMode = createHighContrastMode();
 
+  #i18n: SuperDocI18n = ENGLISH_I18N;
+
   /**
    * Internal mount handle for the `SuperComments` Vue component, created
    * lazily by `addCommentsList()` and torn down by `removeCommentsList()`.
@@ -1302,6 +1305,8 @@ export class SuperDoc extends EventEmitter<SuperDocEventMap> {
     // Preprocess document
     this.#initDocuments();
 
+    const i18nLoad = loadSuperDocI18n({ locale: config.locale, translations: config.translations });
+
     // CDN builds fetch the exact engine package here. npm consumers resolve
     // the same gate through their installed dependency before Vue mounts.
     await loadDefaultV2IntegrationOrFallback();
@@ -1314,6 +1319,7 @@ export class SuperDoc extends EventEmitter<SuperDocEventMap> {
 
     // Initialize collaboration if configured
     await this.#initCollaboration(this.config.modules);
+    this.#i18n = await i18nLoad;
 
     // Check if destroy() was called while we were initializing
     if (this.#destroyed) {
@@ -1788,6 +1794,7 @@ export class SuperDoc extends EventEmitter<SuperDocEventMap> {
     const { app, pinia, superdocStore, commentsStore } = createSuperdocVueApp({
       disablePiniaDevtools: Boolean(this.config.disablePiniaDevtools),
       highContrastMode: this.#highContrastMode,
+      i18n: this.#i18n,
     });
     this.app = app;
     this.pinia = pinia;
@@ -3351,6 +3358,7 @@ export class SuperDoc extends EventEmitter<SuperDocEventMap> {
         texts: toolbarUi.options.texts,
         uiDisplayFallbackFont: this.config.uiDisplayFallbackFont,
         highContrastMode: this.#highContrastMode,
+        i18n: this.#i18n,
       }) as unknown as ToolbarLike;
     } catch (error) {
       console.warn('[SuperDoc] built-in toolbar mount failed', error);

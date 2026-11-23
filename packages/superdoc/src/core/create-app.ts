@@ -6,6 +6,8 @@ import { useSuperdocStore } from '../stores/superdoc-store';
 import { useCommentsStore } from '../stores/comments-store';
 import App from '../SuperDoc.vue';
 import { HIGH_CONTRAST_MODE_KEY, type HighContrastMode } from '../composables/use-high-contrast-mode';
+import { SUPERDOC_I18N_KEY } from '../composables/use-superdoc-i18n.js';
+import type { SuperDocI18n } from './i18n/create-i18n.js';
 
 const PINIA_DEVTOOLS_SETUP_EVENT = 'devtools-plugin:setup';
 const PINIA_DEVTOOLS_PLUGIN_ID = 'dev.esm.pinia';
@@ -342,6 +344,7 @@ const setPiniaDevtoolsSuppressedForApp = (app: VueApp, isSuppressed: boolean): (
 interface SuperdocVueAppOptions {
   disablePiniaDevtools?: boolean;
   highContrastMode: HighContrastMode;
+  i18n: SuperDocI18n;
 }
 
 interface SuperdocVueAppRefs {
@@ -354,6 +357,7 @@ interface SuperdocVueAppRefs {
 export const createSuperdocVueApp = ({
   disablePiniaDevtools = false,
   highContrastMode,
+  i18n,
 }: SuperdocVueAppOptions): SuperdocVueAppRefs => {
   const app = createApp(App as Component);
   const pinia = createPinia();
@@ -372,6 +376,7 @@ export const createSuperdocVueApp = ({
     superdocStore = useSuperdocStore();
     commentsStore = useCommentsStore();
     app.provide(HIGH_CONTRAST_MODE_KEY, highContrastMode);
+    app.provide(SUPERDOC_I18N_KEY, i18n);
   } catch (error) {
     cleanupPiniaDevtoolsSuppression();
     throw error;

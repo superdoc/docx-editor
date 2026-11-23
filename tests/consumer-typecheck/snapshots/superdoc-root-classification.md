@@ -214,6 +214,7 @@ Confidence: high=238, medium=48, low=0, needs-review=0.
 | `SuperDocTelemetryConfig` | high | locked | Backs Config.telemetry (enabled/endpoint/metadata/licenseKey). |
 | `SuperDocTextAddress` | high | core | v2 SuperDoc extension authoring API (defineSuperDocExtension contract). Customer-facing public type exported from src/public/index.ts; reachable through Config.extensions and the activeEditor.extensions facet. |
 | `SuperDocTextTarget` | high | core | v2 SuperDoc extension authoring API (defineSuperDocExtension contract). Customer-facing public type exported from src/public/index.ts; reachable through Config.extensions and the activeEditor.extensions facet. |
+| `SuperDocTranslations` | high | config-supported | Typed per-language string overrides used by Config.translations. |
 | `SuperDocUI` | high | ui-controller | Type of the `SuperDoc.ui` instance property: the SuperDoc-owned UI controller. Promoted to the root facade so `editor.ui` resolves from the root entry alone; the factory and the rest of the controller type graph stay on the `superdoc/ui` subpath. |
 | `SuperDocViewportChangePayload` | high | core | Payload emitted with the viewport-change event and passed to Config.onViewportChange; named so custom fit-to-width consumers can type handlers. |
 | `SuperDocViewportMetrics` | high | core | Return type of getViewportMetrics(); alias of the viewport-change payload so reads and events share one shape. |
@@ -525,6 +526,7 @@ Confidence: high=238, medium=48, low=0, needs-review=0.
 | `SuperDocTelemetryConfig` | ✓ | ✓ |   |   |
 | `SuperDocTextAddress` | ✓ | ✓ |   |   |
 | `SuperDocTextTarget` | ✓ | ✓ |   |   |
+| `SuperDocTranslations` | ✓ | ✓ |   |   |
 | `SuperDocUI` | ✓ | ✓ |   |   |
 | `SuperDocViewportChangePayload` | ✓ | ✓ |   |   |
 | `SuperDocViewportMetrics` | ✓ | ✓ |   |   |

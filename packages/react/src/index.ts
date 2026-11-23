@@ -25,6 +25,7 @@ export type {
   SearchConfig,
   SearchFloatingConfig,
   SearchStrings,
+  SuperDocTranslations,
   ToolbarConfig,
   SuperDocExceptionHyperlinkPayload,
   SuperDocPageMarginsChangePayload,

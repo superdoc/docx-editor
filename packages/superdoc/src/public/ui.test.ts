@@ -17,6 +17,7 @@ import {
 import { BuiltInToolbar } from '../internal/toolbar/built-in-toolbar.js';
 import { createHighContrastMode } from '../composables/use-high-contrast-mode.js';
 import { bulletStyleButtons, numberedStyleButtons } from '../internal/toolbar/built-in/list-style-buttons.js';
+import { ENGLISH_I18N } from '../core/i18n/create-i18n.js';
 
 // Shared non-empty selection used by inline-format command tests. The public
 // Document API requires an explicit selection target, so the controller routes
@@ -5659,6 +5660,7 @@ describe('public ui — command reason taxonomy', () => {
     const toolbar = new BuiltInToolbar({
       superdoc: { ...fixture.superdoc, ui },
       highContrastMode: createHighContrastMode(),
+      i18n: ENGLISH_I18N,
     });
     try {
       expect(await ui.commands.executeAsync('copy-format')).toBe(true);

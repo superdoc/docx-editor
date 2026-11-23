@@ -39,6 +39,8 @@ vi.mock('./CommentsDropdown.vue', () => ({
 }));
 
 import CommentHeader from './CommentHeader.vue';
+import { SUPERDOC_I18N_KEY } from '../../composables/use-superdoc-i18n.js';
+import { ENGLISH_I18N, loadSuperDocI18n } from '../../core/i18n/create-i18n.js';
 
 const CREATED_TIME = 1767225600000;
 
@@ -57,7 +59,14 @@ const makeComment = (overrides = {}) => ({
   ...overrides,
 });
 
-const mountHeader = ({ currentUser, comment, config = { readOnly: false }, interactionConfig, extraProps = {} }) => {
+const mountHeader = ({
+  currentUser,
+  comment,
+  config = { readOnly: false },
+  interactionConfig,
+  extraProps = {},
+  i18n = ENGLISH_I18N,
+}) => {
   const permissionResolver = vi.fn(({ permission }) => allowedPermissions.includes(permission));
   const superdoc = {
     interactionConfig,
@@ -81,6 +90,7 @@ const mountHeader = ({ currentUser, comment, config = { readOnly: false }, inter
           $superdoc: superdoc,
         },
       },
+      provide: { [SUPERDOC_I18N_KEY]: i18n },
     },
   });
   return { wrapper, permissionResolver, superdoc };
@@ -129,6 +139,25 @@ describe('CommentHeader.vue', () => {
       pendingComment: null,
     };
     allowedPermissions = [PERMISSIONS.COMMENTS_DELETE_OWN];
+  });
+
+  it('renders the date of a tracked change whose time arrives as an ISO string', () => {
+    const { wrapper } = mountHeader({
+      currentUser: { id: 'alice-id', name: 'Alice', email: 'shared@example.com' },
+      comment: makeComment({ createdTime: '2025-01-05T15:05:00', trackedChange: true }),
+    });
+    expect(wrapper.find('.user-timestamp').text()).toBe('3:05PM Jan 5');
+  });
+
+  it('marks only a localized timestamp with the interface lang', async () => {
+    const currentUser = { id: 'alice-id', name: 'Alice', email: 'shared@example.com' };
+    const comment = makeComment({ createdTime: '2025-01-05T15:05:00' });
+    const english = mountHeader({ currentUser, comment }).wrapper;
+    const portuguese = mountHeader({ currentUser, comment, i18n: await loadSuperDocI18n({ locale: 'pt-BR' }) }).wrapper;
+    expect(english.find('.user-timestamp').attributes('lang')).toBeUndefined();
+    expect(portuguese.find('.user-timestamp').text()).toBe('15:05 5 de jan.');
+    expect(portuguese.find('.user-timestamp').attributes('lang')).toBe('pt-BR');
+    expect(portuguese.find('.user-name').attributes('lang')).toBeUndefined();
   });
 
   it('does not treat same-email different-id comments as own comments', async () => {

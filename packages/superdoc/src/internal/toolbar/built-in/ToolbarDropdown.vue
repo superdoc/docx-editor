@@ -3,6 +3,7 @@ import { computed, defineComponent, h, inject, nextTick, onBeforeUnmount, onMoun
 import type { CSSProperties, PropType } from 'vue';
 import { v4 as uuidv4 } from 'uuid';
 import type { ToolbarItemOption as DropdownOption } from '../built-in-toolbar.js';
+import { useSuperDocI18n } from '../../../composables/use-superdoc-i18n.js';
 
 interface DropdownMenuProps {
   class?: unknown;
@@ -13,6 +14,8 @@ interface DropdownMenuProps {
 type MaybeOption = DropdownOption | null | undefined;
 type MenuPropsFactory = () => DropdownMenuProps | null | undefined;
 type NodePropsFactory = (option: DropdownOption) => Record<string, unknown> | null | undefined;
+
+const { lang } = useSuperDocI18n();
 
 const props = defineProps({
   options: {
@@ -463,6 +466,7 @@ onBeforeUnmount(() => {
         <div
           v-if="isOpen"
           ref="menuRef"
+          :lang="lang"
           data-sd-part="dropdown-menu"
           :class="mergedMenuClass"
           :style="menuStyle"

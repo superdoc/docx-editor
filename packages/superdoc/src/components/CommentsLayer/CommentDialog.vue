@@ -48,7 +48,7 @@ import CommentHeader from './CommentHeader.vue';
 import CommentInput from './CommentInput.vue';
 import { COMMENT_RECONCILIATION_TOKEN, type CommentModel } from './use-comment';
 import { isCommentResolved } from './comment-params';
-import { formatDate } from './helpers';
+import { useSuperDocI18n } from '../../composables/use-superdoc-i18n.js';
 import Avatar from '../general/Avatar.vue';
 import { renderCommentHtml } from './comment-urls.js';
 import { commentBodyAsHtml } from './comment-text-html.js';
@@ -206,6 +206,8 @@ const emit = defineEmits<{
   'dialog-exit': [];
   resize: [];
 }>();
+const { formatCommentDate, lang } = useSuperDocI18n();
+
 const props = defineProps({
   comment: {
     type: Object as PropType<CommentModel>,
@@ -568,7 +570,7 @@ const resolutionTime = computed(() => {
   if (typeof value !== 'number' || !Number.isFinite(value)) return null;
   const date = new Date(value);
   if (!Number.isFinite(date.getTime())) return null;
-  return { text: formatDate(value), datetime: date.toISOString() };
+  return { text: formatCommentDate(value), datetime: date.toISOString() };
 });
 
 /* ── Pending new comment (brand-new, not a reply) ── */
@@ -1966,7 +1968,7 @@ watch(isV2WriteDisabled, (isDisabled) => {
         <template v-if="resolutionActor"
           >by <span data-resolution-actor>{{ resolutionActor }}</span></template
         >
-        <time v-if="resolutionTime" data-resolution-time :datetime="resolutionTime.datetime">{{
+        <time v-if="resolutionTime" data-resolution-time :datetime="resolutionTime.datetime" :lang="lang">{{
           resolutionTime.text
         }}</time>
       </div>

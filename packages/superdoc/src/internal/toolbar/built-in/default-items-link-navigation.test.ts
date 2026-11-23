@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import { makeDefaultItems } from './default-items.js';
 import { toolbarIcons } from './toolbarIcons.js';
 import { toolbarTexts } from './toolbarTexts.js';
+import { ENGLISH_I18N } from '../../../core/i18n/create-i18n.js';
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -34,6 +35,7 @@ describe('built-in toolbar link navigation', () => {
       superToolbar: { config: {}, ui: { viewport: { getHost: () => host } } },
       toolbarIcons,
       toolbarTexts,
+      t: ENGLISH_I18N.t,
     });
     const link = items.defaultItems.find((item) => item.name?.value === 'link');
     if (!link) throw new Error('expected a link item in the default toolbar items');

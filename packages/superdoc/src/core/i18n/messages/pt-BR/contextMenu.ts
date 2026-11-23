@@ -1,0 +1,26 @@
+import type { contextMenu as english } from '../en/contextMenu.js';
+
+export const contextMenu = {
+  acceptChange: 'Aceitar alteração',
+  rejectChange: 'Rejeitar alteração',
+  comment: 'Comentar',
+  cut: 'Recortar',
+  copy: 'Copiar',
+  undo: 'Desfazer',
+  redo: 'Refazer',
+  insertBookmark: 'Criar indicador',
+  insertCrossReference: 'Inserir referência cruzada',
+  insertLink: 'Inserir link',
+  insertTable: 'Inserir tabela',
+  insertFootnote: 'Inserir nota de rodapé',
+  updateField: 'Atualizar campo',
+  updateTableOfContents: 'Atualizar sumário',
+  insertTextAi: 'Inserir texto',
+  editTable: 'Editar tabela',
+  tableProperties: 'Propriedades da tabela…',
+  cellBackground: 'Cor de fundo da célula',
+  listRestartNumbering: 'Reiniciar numeração',
+  listContinueNumbering: 'Continuar numeração',
+  listDecreaseIndent: 'Diminuir recuo',
+  listIncreaseIndent: 'Aumentar recuo',
+} satisfies Partial<Record<keyof typeof english, string>>;

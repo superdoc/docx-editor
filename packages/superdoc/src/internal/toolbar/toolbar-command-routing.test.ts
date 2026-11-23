@@ -3,6 +3,7 @@ import { BuiltInToolbar } from './built-in-toolbar.js';
 import { createSuperDocUI } from '../../public/ui/create-super-doc-ui.js';
 import type { CommandState, SuperDocLike, SuperDocUI } from '../../public/ui/types.js';
 import { createHighContrastMode } from '../../composables/use-high-contrast-mode.js';
+import { ENGLISH_I18N } from '../../core/i18n/create-i18n.js';
 
 const controllers: SuperDocUI[] = [];
 afterEach(() => {
@@ -54,6 +55,7 @@ function makeHost(recorder?: CommandRecorder) {
 function makeToolbar(host = makeHost()) {
   return new BuiltInToolbar({
     highContrastMode: createHighContrastMode(),
+    i18n: ENGLISH_I18N,
     superdoc: host,
     hideButtons: false,
     showFormattingMarksButton: true,

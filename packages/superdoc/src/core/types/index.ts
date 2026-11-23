@@ -47,6 +47,7 @@ export type { BrowserDocumentApi } from '../../public/browser-document-api.js';
 import type { ContentControlClickPayload, ContentControlRef } from '../../public/content-control-ref.js';
 
 import type { CustomCommandContext, FontFamilyOption as ToolbarFontFamilyOption } from '../../public/ui/types.js';
+import type { SuperDocTranslations } from '../i18n/create-i18n.js';
 export type { CommentsType, ExportParams, ExportType } from '../../public/export-types.js';
 
 /**
@@ -4482,6 +4483,29 @@ export interface Config {
   selector: string | HTMLElement;
   /** The mode of the document (default: 'editing'). */
   documentMode?: DocumentMode;
+  /**
+   * Language of the built-in interface for this viewer: a BCP 47 tag, or tags
+   * in order of preference, as accepted by `Intl` (so `navigator.languages`
+   * works). Each tag is matched to a bundled language by exact tag, then
+   * without its region, then by language and script; invalid or unmatched tags
+   * are skipped. Bundled languages: `en` and `pt-BR`. Defaults to `'en'`.
+   *
+   * The locale belongs to this viewer only. It is not shared with
+   * collaborators and never changes the document.
+   */
+  locale?: string | readonly string[];
+  /**
+   * Replace individual built-in interface strings per bundled language, keyed
+   * like `'toolbar.bold'`:
+   * `{ 'pt-BR': { 'toolbar.search': 'Buscar no contrato' } }`.
+   * Only the entry for the language `locale` resolves to is used; with no
+   * `locale`, or when that language cannot load, the `en` entry is used. A
+   * string here wins over the bundled language and English; surface options
+   * such as `ui.toolbar.strings` still win over it. `{name}` placeholders are
+   * filled as in the built-in string, and an `undefined` value keeps the
+   * built-in string.
+   */
+  translations?: SuperDocTranslations;
   /** What review information is shown when `documentMode` is `viewing`. */
   viewing?: ViewingOptions;
   /**

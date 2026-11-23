@@ -17,6 +17,7 @@
  * mount. Ownership is decided at toolbar-construction time, so this exercises
  * the real code path without making an ownership test depend on engine load.
  */
+import { ENGLISH_I18N } from './i18n/create-i18n.js';
 import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -62,7 +63,12 @@ function mount(): SuperDocInstance {
 function attachToolbar(superdoc: SuperDocInstance): BuiltInToolbarHandle {
   const container = document.createElement('div');
   document.body.append(container);
-  const toolbar = createBuiltInToolbar({ highContrastMode: createHighContrastMode(), superdoc, selector: container });
+  const toolbar = createBuiltInToolbar({
+    highContrastMode: createHighContrastMode(),
+    i18n: ENGLISH_I18N,
+    superdoc,
+    selector: container,
+  });
   superdoc.toolbar = toolbar as never;
   return toolbar;
 }

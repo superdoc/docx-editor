@@ -1,10 +1,13 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, useAttrs, watch } from 'vue';
 import type { CSSProperties, PropType } from 'vue';
+import { useSuperDocI18n } from '../../../composables/use-superdoc-i18n.js';
 
 defineOptions({
   inheritAttrs: false,
 });
+
+const { lang } = useSuperDocI18n();
 
 const props = defineProps({
   trigger: {
@@ -235,6 +238,7 @@ onBeforeUnmount(() => {
       <div
         v-if="isOpen && !disabled"
         ref="contentRef"
+        :lang="lang"
         :class="mergedContentClass"
         :style="contentStyle"
         @mouseenter="handleContentMouseEnter"

@@ -5,6 +5,7 @@ import ToolbarButton from './ToolbarButton.vue';
 import { makeDefaultItems } from './default-items.js';
 import { toolbarIcons } from './toolbarIcons.js';
 import { toolbarTexts } from './toolbarTexts.js';
+import { ENGLISH_I18N } from '../../../core/i18n/create-i18n.js';
 
 /**
  * The Link control's accessible name survives its own state changes.
@@ -28,6 +29,7 @@ describe('built-in toolbar — link accessible name', () => {
       superToolbar: { config: {}, ui: {} },
       toolbarIcons,
       toolbarTexts,
+      t: ENGLISH_I18N.t,
     });
     const link = items.defaultItems.find((item) => item.name?.value === 'link');
     if (!link) throw new Error('expected a link item in the default toolbar items');

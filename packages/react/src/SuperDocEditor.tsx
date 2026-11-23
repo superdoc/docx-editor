@@ -64,11 +64,16 @@ function SuperDocEditorInner(props: SuperDocEditorProps, ref: ForwardedRef<Super
     users: usersProp,
     modules,
     ui: uiProp,
+    locale: localeProp,
+    translations: translationsProp,
     // All other props passed through
     ...restProps
   } = props;
 
   const ui = useMemoByContent(uiProp);
+  const locale = useMemoByContent(localeProp);
+  const translations = useMemoByContent(translationsProp);
+  const mountedLanguageRef = useRef<{ locale: typeof locale; translations: typeof translations } | null>(null);
 
   // Apply defaults
   const documentMode = props.documentMode ?? 'editing';
@@ -210,6 +215,7 @@ function SuperDocEditorInner(props: SuperDocEditorProps, ref: ForwardedRef<Super
     setIsLoading(true);
     setHasError(false);
     isInitializingRef.current = true;
+    mountedLanguageRef.current = { locale, translations };
 
     let destroyed = false;
     let instance: SuperDocInstance | null = null;
@@ -241,6 +247,8 @@ function SuperDocEditorInner(props: SuperDocEditorProps, ref: ForwardedRef<Super
           ...(users ? { users } : {}),
           ...(modules ? { modules } : {}),
           ...(resolvedUi !== undefined ? { ui: resolvedUi } : {}),
+          ...(locale !== undefined ? { locale } : {}),
+          ...(translations !== undefined ? { translations } : {}),
           // Wire up callbacks with lifecycle guards
           onReady: (event: SuperDocReadyEvent) => {
             if (!destroyed) {
@@ -335,6 +343,15 @@ function SuperDocEditorInner(props: SuperDocEditorProps, ref: ForwardedRef<Super
     // restProps is intentionally excluded to avoid rebuilds on every render.
     // documentMode is handled separately via setDocumentMode() for efficiency.
   }, [documentProp, users, modules, ui, role, hideToolbar, contained, containerId, toolbarId]);
+
+  useEffect(() => {
+    const mounted = mountedLanguageRef.current;
+    if (!mounted || (mounted.locale === locale && mounted.translations === translations)) return;
+    console.warn(
+      '[SuperDocEditor] `locale` and `translations` are read when the editor is created; this change applies on the next mount. ' +
+        'The current editor keeps its language so unsaved edits are not lost.',
+    );
+  }, [locale, translations]);
 
   const wrapperClassName = ['superdoc-wrapper', className].filter(Boolean).join(' ');
   const builtInLoadingEnabled = ui !== false && ui?.loading !== false;

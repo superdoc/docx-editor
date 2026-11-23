@@ -29,7 +29,10 @@ const references: ReferenceDefinition[] = [
     syntax: 'typed-variable',
     excludeDeprecated: true,
     excludeFields: ['experimental'],
-    typeOverrides: { document: 'DocumentSource | null' },
+    typeOverrides: {
+      document: 'DocumentSource | null',
+      translations: "{ [language in 'en' | 'pt-BR']?: { [key in SuperDocStringKey]?: string } }",
+    },
     groups: [
       { id: 'essentials', label: 'Essentials' },
       { id: 'document', label: 'Document' },

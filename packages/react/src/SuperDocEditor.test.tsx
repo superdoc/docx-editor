@@ -34,6 +34,7 @@ describe('SuperDocEditor', () => {
 
   afterEach(() => {
     cleanup();
+    vi.restoreAllMocks();
   });
 
   describe('mounting and unmounting', () => {
@@ -778,6 +779,108 @@ describe('SuperDocEditor', () => {
         await waitFor(() => expect(onEditorDestroy).toHaveBeenCalled(), { timeout: SUPERDOC_READY_WAIT_TIMEOUT });
         await waitFor(() => expect(onReady).toHaveBeenCalledTimes(2), { timeout: SUPERDOC_READY_WAIT_TIMEOUT });
         expect(ref.current?.getInstance()).not.toBe(instanceBefore);
+      },
+      SUPERDOC_READY_TEST_TIMEOUT,
+    );
+
+    it(
+      'keeps the live editor when locale or translations change and warns that they apply on the next mount',
+      async () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        const ref = createRef<SuperDocRef>();
+        const onReady = vi.fn();
+        const onEditorDestroy = vi.fn();
+        const translations = { 'pt-BR': { 'toolbar.bold': 'Negrito (B)' } };
+        const languageWarnings = () =>
+          warn.mock.calls.filter(([message]) => String(message).includes('`locale` and `translations`'));
+
+        const { rerender, unmount } = render(
+          <SuperDocEditor
+            ref={ref}
+            locale={['pt-BR', 'en']}
+            translations={translations}
+            onReady={onReady}
+            onEditorDestroy={onEditorDestroy}
+          />,
+        );
+
+        await waitFor(() => expect(onReady).toHaveBeenCalled(), { timeout: SUPERDOC_READY_WAIT_TIMEOUT });
+        const instanceBefore = ref.current?.getInstance();
+        expect(instanceBefore?.config.locale).toEqual(['pt-BR', 'en']);
+        expect(instanceBefore?.config.translations).toEqual(translations);
+
+        rerender(
+          <SuperDocEditor
+            ref={ref}
+            locale={['pt-BR', 'en']}
+            translations={{ 'pt-BR': { 'toolbar.bold': 'Negrito (B)' } }}
+            onReady={onReady}
+            onEditorDestroy={onEditorDestroy}
+          />,
+        );
+        expect(languageWarnings()).toHaveLength(0);
+
+        rerender(
+          <SuperDocEditor
+            ref={ref}
+            locale='en'
+            translations={translations}
+            onReady={onReady}
+            onEditorDestroy={onEditorDestroy}
+          />,
+        );
+        expect(languageWarnings()).toHaveLength(1);
+
+        rerender(
+          <SuperDocEditor
+            ref={ref}
+            locale='en'
+            translations={{ en: { 'toolbar.bold': 'Strong' } }}
+            onReady={onReady}
+            onEditorDestroy={onEditorDestroy}
+          />,
+        );
+        expect(languageWarnings()).toHaveLength(2);
+        expect(onEditorDestroy).not.toHaveBeenCalled();
+        expect(onReady).toHaveBeenCalledTimes(1);
+        expect(ref.current?.getInstance()).toBe(instanceBefore);
+        expect(ref.current?.getInstance()?.config.locale).toEqual(['pt-BR', 'en']);
+        unmount();
+
+        const remountedRef = createRef<SuperDocRef>();
+        const onRemountReady = vi.fn();
+        render(
+          <SuperDocEditor
+            ref={remountedRef}
+            locale='en'
+            translations={{ en: { 'toolbar.bold': 'Strong' } }}
+            onReady={onRemountReady}
+          />,
+        );
+        await waitFor(() => expect(onRemountReady).toHaveBeenCalled(), { timeout: SUPERDOC_READY_WAIT_TIMEOUT });
+        expect(remountedRef.current?.getInstance()?.config.locale).toBe('en');
+        expect(remountedRef.current?.getInstance()?.config.translations).toEqual({ en: { 'toolbar.bold': 'Strong' } });
+        expect(languageWarnings()).toHaveLength(2);
+      },
+      SUPERDOC_READY_TEST_TIMEOUT,
+    );
+
+    it(
+      'rebuilds with the latest locale when a rebuilding prop changes, without a language warning',
+      async () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        const ref = createRef<SuperDocRef>();
+        const onReady = vi.fn();
+
+        const { rerender } = render(<SuperDocEditor ref={ref} role='editor' locale='pt-BR' onReady={onReady} />);
+        await waitFor(() => expect(onReady).toHaveBeenCalled(), { timeout: SUPERDOC_READY_WAIT_TIMEOUT });
+
+        rerender(<SuperDocEditor ref={ref} role='viewer' locale='en' onReady={onReady} />);
+        await waitFor(() => expect(onReady).toHaveBeenCalledTimes(2), { timeout: SUPERDOC_READY_WAIT_TIMEOUT });
+        expect(ref.current?.getInstance()?.config.locale).toBe('en');
+        expect(warn.mock.calls.filter(([message]) => String(message).includes('`locale` and `translations`'))).toEqual(
+          [],
+        );
       },
       SUPERDOC_READY_TEST_TIMEOUT,
     );

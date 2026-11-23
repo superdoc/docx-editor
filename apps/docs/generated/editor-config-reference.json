@@ -57,6 +57,20 @@
       "group": "other"
     },
     {
+      "name": "locale",
+      "type": "string | readonly string[]",
+      "required": false,
+      "description": "Language of the built-in interface for this viewer: a BCP 47 tag, or tags in order of preference, as accepted by `Intl` (so `navigator.languages` works). Each tag is matched to a bundled language by exact tag, then without its region, then by language and script; invalid or unmatched tags are skipped. Bundled languages: `en` and `pt-BR`. Defaults to `'en'`. The locale belongs to this viewer only. It is not shared with collaborators and never changes the document.",
+      "group": "other"
+    },
+    {
+      "name": "translations",
+      "type": "{ [language in 'en' | 'pt-BR']?: { [key in SuperDocStringKey]?: string } }",
+      "required": false,
+      "description": "Replace individual built-in interface strings per bundled language, keyed like `'toolbar.bold'`: `{ 'pt-BR': { 'toolbar.search': 'Buscar no contrato' } }`. Only the entry for the language `locale` resolves to is used; with no `locale`, or when that language cannot load, the `en` entry is used. A string here wins over the bundled language and English; surface options such as `ui.toolbar.strings` still win over it. `{name}` placeholders are filled as in the built-in string, and an `undefined` value keeps the built-in string.",
+      "group": "other"
+    },
+    {
       "name": "viewing",
       "type": "{\n  comments?: boolean;\n  trackedChanges?: \"original\" | \"markup\" | \"final\";\n}",
       "typeName": "ViewingOptions",

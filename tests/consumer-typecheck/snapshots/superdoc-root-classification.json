@@ -1,13 +1,13 @@
 {
   "generatedAt": "2026-09-02T00:00:00.000Z",
   "summary": {
-    "total": 331,
+    "total": 332,
     "byBucket": {
       "legacy-root": 3,
-      "supported-root": 328
+      "supported-root": 329
     },
     "byConfidence": {
-      "high": 281,
+      "high": 282,
       "medium": 50
     }
   },
@@ -2405,6 +2405,17 @@
       "rationale": "v2 SuperDoc extension authoring API (defineSuperDocExtension contract). Customer-facing public type exported from src/public/index.ts; reachable through Config.extensions and the activeEditor.extensions facet.",
       "confidence": "high",
       "source": "core",
+      "inDts": true,
+      "inDcts": true,
+      "inEsm": false,
+      "inCjs": false
+    },
+    {
+      "name": "SuperDocTranslations",
+      "bucket": "supported-root",
+      "rationale": "Typed per-language string overrides used by Config.translations.",
+      "confidence": "high",
+      "source": "config-supported",
       "inDts": true,
       "inDcts": true,
       "inEsm": false,

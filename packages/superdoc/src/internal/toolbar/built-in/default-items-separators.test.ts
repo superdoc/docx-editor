@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vite-plus/test';
 import { makeDefaultItems } from './default-items.js';
 import { toolbarIcons } from './toolbarIcons.js';
 import { toolbarTexts } from './toolbarTexts.js';
+import { ENGLISH_I18N } from '../../../core/i18n/create-i18n.js';
 
 const superToolbar = { config: { mode: 'docx' }, ui: {} };
 
@@ -29,6 +30,7 @@ describe('built-in toolbar separator normalization', () => {
       superToolbar,
       toolbarIcons,
       toolbarTexts,
+      t: ENGLISH_I18N.t,
       hideButtons: false,
       excludedItemNames: new Set(['fontFamily', 'fontSize']),
     });
@@ -43,6 +45,7 @@ describe('built-in toolbar separator normalization', () => {
       superToolbar,
       toolbarIcons,
       toolbarTexts,
+      t: ENGLISH_I18N.t,
       hideButtons: false,
       // `color` is the color button's item name -- its local variable is `colorButton`.
       excludedItemNames: new Set(['bold', 'italic', 'underline', 'strikethrough', 'color', 'highlight']),
@@ -64,6 +67,7 @@ describe('built-in toolbar separator normalization', () => {
       superToolbar,
       toolbarIcons,
       toolbarTexts,
+      t: ENGLISH_I18N.t,
       hideButtons: false,
       excludedItemNames: new Set(['zoom', 'fontFamily']),
     });
@@ -78,6 +82,7 @@ describe('built-in toolbar separator normalization', () => {
       superToolbar,
       toolbarIcons,
       toolbarTexts,
+      t: ENGLISH_I18N.t,
       hideButtons: true,
       availableWidth: 1300,
     });
@@ -95,6 +100,7 @@ describe('built-in toolbar separator normalization', () => {
       superToolbar,
       toolbarIcons,
       toolbarTexts,
+      t: ENGLISH_I18N.t,
       hideButtons: false,
     });
 

@@ -60,12 +60,15 @@ import { makeDefaultItems, withLinkHref } from './built-in/default-items.js';
 import { useToolbarItem } from './built-in/use-toolbar-item.js';
 import type { ToolbarItem, ToolbarItemOption } from './built-in/use-toolbar-item.js';
 import { toolbarIcons } from './built-in/toolbarIcons.js';
-import { toolbarTexts } from './built-in/toolbarTexts.js';
+import { localizedToolbarTexts, toolbarTexts } from './built-in/toolbarTexts.js';
 import { mapFontFamilyOptionsToToolbar, TOOLBAR_FONTS } from './built-in/constants.js';
 import { normalizeFontOption } from './built-in/font-options.js';
 import { renderColorOptions } from './built-in/color-dropdown-helpers.js';
 import { findElementBySelector } from './built-in/general.js';
 import { HIGH_CONTRAST_MODE_KEY, type HighContrastMode } from '../../composables/use-high-contrast-mode.js';
+import { SUPERDOC_I18N_KEY } from '../../composables/use-superdoc-i18n.js';
+import type { SuperDocI18n } from '../../core/i18n/create-i18n.js';
+import { mergeDefined } from '../../core/config/merge-defined.js';
 
 export type { ToolbarItem, ToolbarItemOption };
 
@@ -145,6 +148,7 @@ type BuiltInToolbarOptions = {
   responsiveToContainer?: boolean;
   uiDisplayFallbackFont?: string;
   highContrastMode: HighContrastMode;
+  i18n: SuperDocI18n;
   [option: string]: unknown;
 };
 
@@ -346,9 +350,12 @@ export class BuiltInToolbar extends EventEmitter {
 
   readonly #highContrastMode: HighContrastMode;
 
+  readonly #i18n: SuperDocI18n;
+
   constructor(config: BuiltInToolbarOptions) {
     super();
     this.#highContrastMode = config.highContrastMode;
+    this.#i18n = config.i18n;
 
     this.config = { ...this.config, ...config };
     this.toolbarItems = [];
@@ -359,7 +366,7 @@ export class BuiltInToolbar extends EventEmitter {
     this.toolbarContainer = null;
 
     this.config.icons = { ...toolbarIcons, ...this.config.icons };
-    this.config.texts = { ...toolbarTexts, ...this.config.texts };
+    this.config.texts = mergeDefined(localizedToolbarTexts(this.#i18n.t), config.texts);
     this.config.hideButtons = config.hideButtons ?? true;
     this.config.responsiveToContainer = config.responsiveToContainer ?? false;
 
@@ -433,6 +440,7 @@ export class BuiltInToolbar extends EventEmitter {
       this.app.directive('click-outside', vClickOutside);
       this.app.config.globalProperties.$toolbar = this;
       this.app.provide(HIGH_CONTRAST_MODE_KEY, this.#highContrastMode);
+      this.app.provide(SUPERDOC_I18N_KEY, this.#i18n);
       this.toolbar = this.app.mount(this.toolbarContainer);
 
       this.updateToolbarState();
@@ -643,6 +651,7 @@ export class BuiltInToolbar extends EventEmitter {
       superToolbar: this,
       toolbarIcons: this.config.icons,
       toolbarTexts: this.config.texts,
+      t: this.#i18n.t,
       toolbarFonts: this.#resolveToolbarFonts(this.config.fonts),
       hideButtons: this.config.hideButtons,
       availableWidth,
@@ -937,18 +946,19 @@ export class BuiltInToolbar extends EventEmitter {
     const mode = String(snapshotMode || 'editing').toLowerCase();
     const texts = this.config.texts || {};
     const icons = this.config.icons || {};
+    const { t } = this.#i18n;
     const editing: DocumentModeUi = {
-      label: nonEmptyString(texts.documentEditingMode) ?? 'Editing',
+      label: nonEmptyString(texts.documentEditingMode) ?? t('toolbar.documentEditingMode'),
       icon: nonEmptyString(icons.documentEditingMode) ?? nonEmptyString(icons.documentMode),
     };
     const map: Readonly<Record<string, DocumentModeUi | undefined>> = {
       editing,
       suggesting: {
-        label: nonEmptyString(texts.documentSuggestingMode) ?? 'Suggesting',
+        label: nonEmptyString(texts.documentSuggestingMode) ?? t('toolbar.documentSuggestingMode'),
         icon: nonEmptyString(icons.documentSuggestingMode) ?? nonEmptyString(icons.documentMode),
       },
       viewing: {
-        label: nonEmptyString(texts.documentViewingMode) ?? 'Viewing',
+        label: nonEmptyString(texts.documentViewingMode) ?? t('toolbar.documentViewingMode'),
         icon: nonEmptyString(icons.documentViewingMode) ?? nonEmptyString(icons.documentMode),
       },
     };
@@ -1014,9 +1024,10 @@ export class BuiltInToolbar extends EventEmitter {
         item.selectedValue.value = layout.requested;
         const effectiveLabel =
           layout.effective === 'sidebar'
-            ? (nonEmptyString(this.config.texts.commentsLayoutSidebar) ?? 'Sidebar')
-            : (nonEmptyString(this.config.texts.commentsLayoutInline) ?? 'Inline');
-        const autoLabel = nonEmptyString(this.config.texts.commentsLayoutAuto) ?? 'Auto';
+            ? (nonEmptyString(this.config.texts.commentsLayoutSidebar) ?? this.#i18n.t('toolbar.commentsLayoutSidebar'))
+            : (nonEmptyString(this.config.texts.commentsLayoutInline) ?? this.#i18n.t('toolbar.commentsLayoutInline'));
+        const autoLabel =
+          nonEmptyString(this.config.texts.commentsLayoutAuto) ?? this.#i18n.t('toolbar.commentsLayoutAuto');
         item.label.value = layout.requested === 'auto' ? `${autoLabel} (${effectiveLabel})` : effectiveLabel;
       }
       return true;
@@ -1047,7 +1058,7 @@ export class BuiltInToolbar extends EventEmitter {
     const commandState = this.snapshot?.commands?.[commandId];
     if (commandState?.reason === 'deleted-text-formatting-unsupported') {
       if (!this.#formattingRefusalTooltips.has(item)) this.#formattingRefusalTooltips.set(item, item.tooltip.value);
-      item.tooltip.value = 'Select kept text, or accept or reject the deletion before formatting.';
+      item.tooltip.value = this.#i18n.t('toolbar.deletedTextFormattingUnsupported');
     } else if (this.#formattingRefusalTooltips.has(item)) {
       item.tooltip.value = this.#formattingRefusalTooltips.get(item);
       this.#formattingRefusalTooltips.delete(item);
@@ -1133,7 +1144,7 @@ export class BuiltInToolbar extends EventEmitter {
           typeof value === 'string' ? value : styleValue && 'styleId' in styleValue ? styleValue.styleId : undefined;
         const styleName = styleValue ? ('styleName' in styleValue ? styleValue.styleName : undefined) : null;
         if (styleId) item.activate({ styleId, styleName });
-        else item.label.value = nonEmptyString(this.config.texts?.formatText) ?? 'Format text';
+        else item.label.value = nonEmptyString(this.config.texts?.formatText) ?? this.#i18n.t('toolbar.formatText');
       },
       list: () => {
         if (commandState?.active) {

@@ -35,6 +35,8 @@ type ManagedConfigKeys =
   | 'users'
   | 'modules'
   | 'ui'
+  | 'locale'
+  | 'translations'
   | 'contained'
   | 'onReady'
   | 'onEditorCreate'

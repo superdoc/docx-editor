@@ -4,6 +4,7 @@ import { ref, computed, nextTick, watch, getCurrentInstance } from 'vue';
 import type { ComponentPublicInstance, MaybeRef, PropType, Ref, StyleValue } from 'vue';
 import { toolbarIcons } from './toolbarIcons.js';
 import { useHighContrastMode } from '../../../composables/use-high-contrast-mode';
+import { useSuperDocI18n } from '../../../composables/use-superdoc-i18n.js';
 import type { BuiltInToolbar } from '../built-in-toolbar.js';
 
 interface ToolbarButtonItem {
@@ -34,6 +35,7 @@ const emit = defineEmits<{
   mainClick: [];
 }>();
 const proxy: ToolbarButtonProxy | null | undefined = getCurrentInstance()?.proxy;
+const { t } = useSuperDocI18n();
 
 const props = defineProps({
   iconColor: {
@@ -284,7 +286,11 @@ const caretIcon = computed(() => {
         :data-item="`btn-${name || ''}-main`"
         @click="handleSplitMainClick($event)"
       >
-        <span v-if="attributes.ariaBusy && isSplit" role="status" aria-label="Applying list" style="font-weight: 700"
+        <span
+          v-if="attributes.ariaBusy && isSplit"
+          role="status"
+          :aria-label="t('toolbar.applyingListAriaLabel')"
+          style="font-weight: 700"
           >…</span
         >
         <ToolbarButtonIcon v-if="icon" :color="iconColor" class="sd-toolbar-icon" :icon="icon" :name="name">
@@ -297,14 +303,20 @@ const caretIcon = computed(() => {
         v-if="isSplit"
         class="sd-toolbar-button__caret"
         :data-item="`btn-${name || ''}-caret`"
-        :aria-label="`${attributes.ariaLabel} options`"
+        :aria-label="t('toolbar.optionsAriaLabel', { label: attributes.ariaLabel ?? '' })"
         role="button"
       >
         <div class="sd-dropdown-caret" v-html="caretIcon" :style="{ opacity: disabled ? 0.6 : 1 }"></div>
       </div>
 
       <template v-else>
-        <span v-if="attributes.ariaBusy" role="status" aria-label="Applying list" style="font-weight: 700">…</span>
+        <span
+          v-if="attributes.ariaBusy"
+          role="status"
+          :aria-label="t('toolbar.applyingListAriaLabel')"
+          style="font-weight: 700"
+          >…</span
+        >
         <ToolbarButtonIcon v-if="icon" :color="iconColor" class="sd-toolbar-icon" :icon="icon" :name="name">
         </ToolbarButtonIcon>
 

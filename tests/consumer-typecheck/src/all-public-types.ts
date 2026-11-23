@@ -276,6 +276,7 @@ import type {
   SuperDocTelemetryConfig,
   SuperDocTextAddress,
   SuperDocTextTarget,
+  SuperDocTranslations,
   SuperDocUI,
   SuperDocViewportChangePayload,
   SuperDocViewportMetrics,
@@ -579,6 +580,7 @@ const _real_SuperDocInlineBoxOptions: AssertNotAny<SuperDocInlineBoxOptions> = t
 const _real_SuperDocTelemetryConfig: AssertNotAny<SuperDocTelemetryConfig> = true;
 const _real_SuperDocTextAddress: AssertNotAny<SuperDocTextAddress> = true;
 const _real_SuperDocTextTarget: AssertNotAny<SuperDocTextTarget> = true;
+const _real_SuperDocTranslations: AssertNotAny<SuperDocTranslations> = true;
 const _real_SuperDocUI: AssertNotAny<SuperDocUI> = true;
 const _real_SuperDocViewportChangePayload: AssertNotAny<SuperDocViewportChangePayload> = true;
 const _real_SuperDocViewportMetrics: AssertNotAny<SuperDocViewportMetrics> = true;

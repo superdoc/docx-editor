@@ -11,6 +11,8 @@ import { useCommentsStore } from '../../stores/comments-store.js';
 import { useSuperdocStore } from '../../stores/superdoc-store.js';
 import { makeV2CommentsAdapter, makeV2TrackedChangesAdapter } from '../../test-support/v2-review-adapters.js';
 import { getSuperDocUiOwnerId } from '../../core/superdoc-ui-owner.js';
+import { SUPERDOC_I18N_KEY } from '../../composables/use-superdoc-i18n.js';
+import { ENGLISH_I18N, loadSuperDocI18n } from '../../core/i18n/create-i18n.js';
 
 const DOCX_TYPE = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 const COMMENT_DIALOG_SOURCE = CommentDialogSource;
@@ -22,7 +24,13 @@ describe('CommentDialog', () => {
   let superdocStore;
   let superdocStub;
 
-  const mountComments = (component, props = {}, stubs = {}, directives = { 'click-outside': {} }) =>
+  const mountComments = (
+    component,
+    props = {},
+    stubs = {},
+    directives = { 'click-outside': {} },
+    i18n = ENGLISH_I18N,
+  ) =>
     mount(component, {
       attachTo: document.body,
       props,
@@ -33,6 +41,7 @@ describe('CommentDialog', () => {
           },
         },
         directives,
+        provide: { [SUPERDOC_I18N_KEY]: i18n },
         stubs: {
           CommentHeader: true,
           CommentInput: true,
@@ -1808,6 +1817,33 @@ describe('CommentDialog', () => {
     } finally {
       wrapper.unmount();
     }
+  });
+
+  it('marks only a localized resolution time with the interface lang', async () => {
+    const comment = useComment({
+      commentId: 'resolved-with-time',
+      fileId: 'doc-1',
+      commentText: 'Resolved comment',
+      resolvedTime: Date.UTC(2025, 0, 5, 15, 5),
+      resolvedByName: 'Alice',
+    });
+    commentsStore.commentsList = [comment];
+    const portuguese = await loadSuperDocI18n({ locale: 'pt-BR' });
+    const langs = [ENGLISH_I18N, portuguese].map((i18n) => {
+      const wrapper = mountComments(CommentDialog, { comment }, {}, undefined, i18n);
+      const badge = wrapper.find('.resolved-badge');
+      const result = {
+        badge: badge.attributes('lang'),
+        actor: badge.find('[data-resolution-actor]').attributes('lang'),
+        time: badge.find('[data-resolution-time]').attributes('lang'),
+      };
+      wrapper.unmount();
+      return result;
+    });
+    expect(langs).toEqual([
+      { badge: undefined, actor: undefined, time: undefined },
+      { badge: undefined, actor: undefined, time: 'pt-BR' },
+    ]);
   });
 
   it('routes a resolved linked ordinary v2 comment through resolved-comment focus suppression', async () => {

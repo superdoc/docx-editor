@@ -1,0 +1,59 @@
+import type { Config, SuperDocTranslations } from 'superdoc';
+
+declare const preferredLanguages: readonly string[];
+
+const single: Config = {
+  selector: '#editor',
+  locale: 'pt-BR',
+  translations: {
+    en: { 'toolbar.search': 'Find in contract' },
+    'pt-BR': { 'toolbar.search': 'Buscar no contrato', 'toolbar.bold': undefined },
+  },
+};
+
+const preferred: Config = { selector: '#editor', locale: preferredLanguages, translations: {} };
+
+const shared: SuperDocTranslations = { 'pt-BR': { 'toolbar.search': 'Buscar no contrato' } };
+const fromConfig: Config['translations'] = shared;
+const toConfig: SuperDocTranslations | undefined = single.translations;
+const portuguese: string | undefined = toConfig?.['pt-BR']?.['toolbar.search'];
+const unknownLanguageAlias: SuperDocTranslations = {
+  // @ts-expect-error SuperDocTranslations is keyed by a bundled language
+  fr: { 'toolbar.bold': 'Gras' },
+};
+
+const unknownLanguage: Config = {
+  selector: '#editor',
+  // @ts-expect-error translations are keyed by a bundled language
+  translations: { fr: { 'toolbar.bold': 'Gras' } },
+};
+
+const unknownKey: Config = {
+  selector: '#editor',
+  // @ts-expect-error translations reject a key SuperDoc does not define
+  translations: { en: { 'toolbar.bolt': 'Bold' } },
+};
+
+const nonStringValue: Config = {
+  selector: '#editor',
+  // @ts-expect-error translation values are strings
+  translations: { en: { 'toolbar.bold': 42 } },
+};
+
+const removedUiStrings: Config = {
+  selector: '#editor',
+  // @ts-expect-error ui.strings was replaced by translations
+  ui: { strings: { 'toolbar.bold': 'Bold' } },
+};
+
+export const configLocaleTranslations = [
+  single,
+  preferred,
+  fromConfig,
+  portuguese,
+  unknownLanguageAlias,
+  unknownLanguage,
+  unknownKey,
+  nonStringValue,
+  removedUiStrings,
+];

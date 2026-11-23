@@ -41,6 +41,7 @@
  * real `SuperDoc` always exposes `ui`, so this does not reach an application,
  * but it is a real difference and `#initController` documents the choice.
  */
+import { ENGLISH_I18N } from '../../core/i18n/create-i18n.js';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -205,7 +206,11 @@ describe('custom-UI behaviour parity with v2', () => {
     const trace: Array<Snap> = [];
 
     const ui = createSuperDocUI({ superdoc: host as never });
-    const toolbar = new BuiltInToolbar({ highContrastMode: createHighContrastMode(), superdoc: host as never });
+    const toolbar = new BuiltInToolbar({
+      highContrastMode: createHighContrastMode(),
+      i18n: ENGLISH_I18N,
+      superdoc: host as never,
+    });
 
     checkpoint(trace, 'mounted', () => readSemanticState(ui, toolbar));
 

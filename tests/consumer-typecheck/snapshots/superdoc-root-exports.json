@@ -261,6 +261,7 @@
         "SuperDocTelemetryConfig",
         "SuperDocTextAddress",
         "SuperDocTextTarget",
+        "SuperDocTranslations",
         "SuperDocUI",
         "SuperDocViewportChangePayload",
         "SuperDocViewportMetrics",
@@ -600,6 +601,7 @@
         "SuperDocTelemetryConfig",
         "SuperDocTextAddress",
         "SuperDocTextTarget",
+        "SuperDocTranslations",
         "SuperDocUI",
         "SuperDocViewportChangePayload",
         "SuperDocViewportMetrics",
@@ -729,11 +731,11 @@
     }
   },
   "counts": {
-    "types.import": 333,
-    "types.require": 333,
+    "types.import": 334,
+    "types.require": 334,
     "import": 13,
     "require": 13,
-    "union": 333
+    "union": 334
   },
   "divergences": {
     "typesImportVsRequire": {
@@ -987,6 +989,7 @@
         "SuperDocTelemetryConfig",
         "SuperDocTextAddress",
         "SuperDocTextTarget",
+        "SuperDocTranslations",
         "SuperDocUI",
         "SuperDocViewportChangePayload",
         "SuperDocViewportMetrics",

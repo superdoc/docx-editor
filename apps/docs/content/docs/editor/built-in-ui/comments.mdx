@@ -88,6 +88,41 @@ cancels the open, which then resolves `{ ok: false, reason: 'operation-unavailab
 To create the comment from your own text field instead, use `ui.comments.createFromSelection()` or
 `createFromCapture()` from the [custom comments guide](/editor/custom-ui/comments).
 
+## Show every comment and change in your panel
+
+`superdoc.addCommentsList(element)` renders a list of every comment and tracked change in an element you provide. It
+returns `true` when it mounts the list, and `false`, mounting nothing, for a viewer or when comments are turned off.
+`superdoc.removeCommentsList()` removes the list.
+
+`comments-list-change`, or `onCommentsListChange` when creating the Editor, reports `{ isRendered: true }` when the
+list is mounted and `{ isRendered: false }` when it is removed:
+
+```ts
+const panel = document.getElementById('review-panel')!;
+superdoc.on('comments-list-change', ({ isRendered }) => {
+  panel.hidden = !isRendered;
+});
+panel.hidden = !superdoc.addCommentsList(panel);
+```
+
+The list appears before it has loaded the document's comments and changes. To know when they have loaded, observe
+`superdoc.ui.comments` and `superdoc.ui.trackChanges` and wait until both snapshots report `listStatus: 'ready'`. The
+list is still loading while either is `'pending'` or `'stale'`. [Build a custom comments panel](/editor/custom-ui/comments)
+and [Build a custom review panel](/editor/custom-ui/tracked-changes) cover `observe()`:
+
+```ts
+const ready = { comments: false, trackChanges: false };
+const showLoading = () => panel.toggleAttribute('data-loading', !ready.comments || !ready.trackChanges);
+superdoc.ui.comments.observe(({ listStatus }) => {
+  ready.comments = listStatus === 'ready';
+  showLoading();
+});
+superdoc.ui.trackChanges.observe(({ listStatus }) => {
+  ready.trackChanges = listStatus === 'ready';
+  showLoading();
+});
+```
+
 ## Verify the round trip
 
 1. Create a comment and reply to it.

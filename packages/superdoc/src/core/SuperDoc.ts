@@ -3359,17 +3359,17 @@ export class SuperDoc extends EventEmitter<SuperDocEventMap> {
   }
 
   /**
-   * Add a comments list to the superdoc
-   * Requires the comments module to be enabled
+   * Mount the built-in comments list. Returns `false`, mounting nothing, for viewers or when comments are off.
    * @param element The DOM element to render the comments list in
    */
-  addCommentsList(element: HTMLElement) {
-    if (!this.config?.modules?.comments || this.config.role === 'viewer') return;
+  addCommentsList(element: HTMLElement): boolean {
+    if (!this.config?.modules?.comments || this.config.role === 'viewer') return false;
     this.commentsList?.close();
     if (element) this.config.modules.comments.element = element;
     this.commentsList = new SuperComments(this.config.modules?.comments, this);
     if (this.config.onCommentsListChange) this.config.onCommentsListChange({ isRendered: true });
     this.emit('comments-list-change', { isRendered: true });
+    return true;
   }
 
   /**

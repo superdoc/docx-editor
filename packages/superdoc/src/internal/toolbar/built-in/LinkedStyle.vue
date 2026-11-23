@@ -38,6 +38,18 @@ const props = defineProps({
     type: String,
     default: 'Update to match selection',
   },
+  loading: {
+    type: Boolean,
+    default: false,
+  },
+  loadingLabel: {
+    type: String,
+    default: 'Loading styles…',
+  },
+  emptyLabel: {
+    type: String,
+    default: 'No styles available',
+  },
 });
 
 const select = (style: LinkedStyleOption) => {
@@ -109,7 +121,14 @@ watch(
 </script>
 
 <template>
-  <div class="linked-style-buttons" data-editor-ui-surface>
+  <div class="linked-style-buttons" data-editor-ui-surface :aria-busy="props.loading || undefined">
+    <div
+      v-if="props.styles.length === 0"
+      class="style-status"
+      :data-item="props.loading ? 'btn-linkedStyles-loading' : 'btn-linkedStyles-empty'"
+    >
+      {{ props.loading ? props.loadingLabel : props.emptyLabel }}
+    </div>
     <div
       v-for="(style, index) in props.styles"
       :key="style.id ?? index"
@@ -141,6 +160,12 @@ watch(
 <style scoped>
 .style-item {
   position: relative;
+}
+
+.style-status {
+  padding: 16px 10px;
+  color: var(--sd-ui-dropdown-text, #47484a);
+  cursor: default;
 }
 
 .style-name {

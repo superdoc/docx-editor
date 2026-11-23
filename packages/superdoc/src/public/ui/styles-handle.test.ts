@@ -7,6 +7,7 @@ import {
   createStyleReads,
   createStylesHandle,
   documentDefaultParagraphStyleId,
+  STYLE_CATALOG_READ_FAILED,
   styleCatalogReadKey,
   WORD_DEFAULT_PARAGRAPH_STYLE_ID,
   type StyleReadsDeps,
@@ -60,6 +61,7 @@ function setupReads(
     catalog?: (input: unknown) => unknown;
     noDoc?: boolean;
     noEditor?: boolean;
+    entries?: Record<string, AsyncReadEntry>;
   } = {},
 ) {
   const blocks = options.blocks ?? { P1: 'Heading1' };
@@ -85,6 +87,7 @@ function setupReads(
       status: 'ready' as const,
     }),
     readNodeById,
+    readAsyncEntry: (key) => options.entries?.[key],
   };
   return { reads: createStyleReads(deps), getCatalog, readNodeById, doc, stylesApi };
 }
@@ -243,6 +246,25 @@ describe('styles slice', () => {
     expect(slice.diagnostics[0]?.code).toBe('catalog-unavailable');
     expect(slice.status).toBe('stale');
     expect(slice.quickGallery).toEqual([]);
+  });
+
+  it('reports a failed catalogue read for the current content only', () => {
+    const failedEntry = (failedToken: string): AsyncReadEntry => ({
+      token: null,
+      value: null,
+      hasSettled: false,
+      inflightToken: null,
+      failedToken,
+    });
+    const key = styleCatalogReadKey({ includePreview: true });
+    const codes = (entries: Record<string, AsyncReadEntry>) =>
+      setupReads({ catalog: () => null, entries })
+        .reads.computeSlice(selectionOf(['P1']))
+        .diagnostics.map(({ code }) => code);
+
+    expect(codes({ [key]: failedEntry('token-1') })).toContain(STYLE_CATALOG_READ_FAILED);
+    expect(codes({ [key]: failedEntry('token-0') })).not.toContain(STYLE_CATALOG_READ_FAILED);
+    expect(codes({})).not.toContain(STYLE_CATALOG_READ_FAILED);
   });
 });
 

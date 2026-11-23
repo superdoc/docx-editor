@@ -62,4 +62,6 @@ export const toolbarTexts = {
   documentViewingModeDescription: 'View clean version of document only',
   linkedStyles: 'Linked styles',
   updateLinkedStyle: 'Update to match selection',
+  linkedStylesLoading: 'Loading styles…',
+  linkedStylesEmpty: 'No styles available',
 } satisfies Record<string, string>;

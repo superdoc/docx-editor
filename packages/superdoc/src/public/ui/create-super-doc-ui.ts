@@ -4875,6 +4875,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     contentToken,
     readAsync,
     readNodeById,
+    readAsyncEntry: (key) => asyncReads.get(key),
   });
 
   const computeStateSnapshot = (reason: string): SuperDocUIState => {

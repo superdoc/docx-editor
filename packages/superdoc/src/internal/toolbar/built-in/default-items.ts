@@ -48,6 +48,7 @@ type DefaultItemsToolbar = Pick<
   | 'emitCommand'
   | 'isCommandEnabled'
   | 'getLinkedStyleOptions'
+  | 'isLinkedStyleOptionsLoading'
   | 'getActiveLinkedStyleId'
   | 'updateLinkedStyleToMatchSelection'
 >;
@@ -1347,6 +1348,9 @@ export const makeDefaultItems = ({
           return h('div', {}, [
             h(LinkedStyle as Component, {
               styles: superToolbar.getLinkedStyleOptions?.() ?? [],
+              loading: superToolbar.isLinkedStyleOptionsLoading?.() ?? false,
+              loadingLabel: toolbarTexts.linkedStylesLoading,
+              emptyLabel: toolbarTexts.linkedStylesEmpty,
               onSelect: handleSelect,
               onUpdate: handleUpdate,
               updateLabel: toolbarTexts.updateLinkedStyle,

@@ -27,6 +27,7 @@ import type {
 } from './types.js';
 
 export const WORD_DEFAULT_PARAGRAPH_STYLE_ID = 'Normal';
+export const STYLE_CATALOG_READ_FAILED = 'catalog-read-failed';
 
 export type StyleCatalogCache = {
   full: StylesGetCatalogResult;
@@ -55,6 +56,7 @@ export interface StyleReadsDeps {
   contentToken: () => string;
   readAsync: <T>(key: string, token: string, run: () => unknown, normalize: (raw: unknown) => T | null) => AsyncRead<T>;
   readNodeById: (doc: LooseRecord | null, blockId: string, story: LooseRecord) => AsyncRead<LooseRecord>;
+  readAsyncEntry: (key: string) => AsyncReadEntry | undefined;
 }
 
 export interface StyleReads {
@@ -314,10 +316,23 @@ export function createStyleReads(deps: StyleReadsDeps): StyleReads {
   const activeParagraphStyle = (selection: SelectionSlice): ActiveParagraphStyleRead =>
     resolveActiveParagraphStyle(selection, catalog().cache);
 
+  const catalogReadFailed = (): boolean =>
+    deps.readAsyncEntry(styleCatalogReadKey({ includePreview: true }))?.failedToken === deps.contentToken();
+
   const computeSlice = (selection: SelectionSlice): StylesSlice => {
     if (!deps.hasEditor()) return emptySlice;
     const { cache, status: catalogStatus } = catalog();
     const { style: active, status: activeStatus } = resolveActiveParagraphStyle(selection, cache);
+    const readFailure: StyleCatalogDiagnostic[] =
+      !cache && catalogReadFailed()
+        ? [
+            {
+              severity: 'error',
+              code: STYLE_CATALOG_READ_FAILED,
+              message: 'Reading the style catalogue failed. It is retried in the background.',
+            },
+          ]
+        : [];
     const diagnostics: readonly StyleCatalogDiagnostic[] = cache
       ? catalogDiagnosticsWith(cache.full.diagnostics, active.diagnostics)
       : [
@@ -327,6 +342,7 @@ export function createStyleReads(deps: StyleReadsDeps): StyleReads {
             message:
               'The style catalogue is unavailable: the Document API styles surface is not reachable (e.g. viewing mode or a worker-backed editor).',
           },
+          ...readFailure,
           ...active.diagnostics,
         ];
     return {

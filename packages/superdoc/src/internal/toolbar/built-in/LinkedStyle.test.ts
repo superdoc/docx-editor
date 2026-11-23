@@ -52,4 +52,25 @@ describe('LinkedStyle', () => {
 
     wrapper.unmount();
   });
+
+  it('shows a busy loading row while styles load, then an empty row when none exist', async () => {
+    const wrapper = mount(LinkedStyle, {
+      props: { styles: [], loading: true, loadingLabel: 'Loading styles…', emptyLabel: 'No styles available' },
+    });
+
+    expect(wrapper.find('.linked-style-buttons').attributes('aria-busy')).toBe('true');
+    expect(wrapper.find('[data-item="btn-linkedStyles-loading"]').text()).toBe('Loading styles…');
+    expect(wrapper.find('[data-item="btn-linkedStyles-option"]').exists()).toBe(false);
+
+    await wrapper.setProps({ loading: false });
+    expect(wrapper.find('.linked-style-buttons').attributes('aria-busy')).toBeUndefined();
+    expect(wrapper.find('[data-item="btn-linkedStyles-loading"]').exists()).toBe(false);
+    expect(wrapper.find('[data-item="btn-linkedStyles-empty"]').text()).toBe('No styles available');
+
+    await wrapper.setProps({ styles: [{ id: 'Heading1', name: 'Heading 1' }] });
+    expect(wrapper.find('[data-item="btn-linkedStyles-empty"]').exists()).toBe(false);
+    expect(wrapper.find('[data-item="btn-linkedStyles-option"]').text()).toBe('Heading 1');
+
+    wrapper.unmount();
+  });
 });

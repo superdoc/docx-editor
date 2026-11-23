@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import { nextTick } from 'vue';
+import { DOMWrapper } from '@vue/test-utils';
 import { BuiltInToolbar } from './built-in-toolbar.js';
 import { useToolbarItem } from './built-in/use-toolbar-item.js';
 import { createSuperDocUI, registerFirstPartyCommandMutation } from '../../public/ui/create-super-doc-ui.js';
@@ -2340,6 +2341,121 @@ describe('BuiltInToolbar', () => {
     await nextTick();
     await nextTick();
     toolbar.destroy();
+  });
+
+  it('shows a loading row in the open linked-styles dropdown until the style catalogue settles', async () => {
+    const toolbarContainer = document.createElement('div');
+    document.body.append(toolbarContainer);
+    const catalogReads: Array<() => void> = [];
+    const getCatalog = vi.fn(
+      (input?: { view?: string }) =>
+        new Promise((resolve) => {
+          catalogReads.push(() =>
+            resolve({
+              version: 'style-catalog/v1',
+              revision: 'rev-1',
+              view: input?.view ?? 'all',
+              defaults: { paragraphStyleId: 'Normal', characterStyleId: null, tableStyleId: null },
+              items: input?.view === 'quickGallery' ? [{ id: 'Heading1', name: 'Heading 1' }] : [],
+              styles: [{ id: 'Heading1', name: 'Heading 1', visibility: { quickGallery: true } }],
+              sourceStatus: null,
+              diagnostics: [],
+            }),
+          );
+        }),
+    );
+    const toolbar = new BuiltInToolbar({
+      highContrastMode: createHighContrastMode(),
+      superdoc: makeHost({
+        activeEditor: {
+          id: 'editor-1',
+          doc: { styles: { getCatalog, paragraph: { setStyle: vi.fn() } } },
+          host: {
+            getDocumentLoadingSnapshot: () => ({ sourceStage: 'complete' }),
+            subscribeDocumentLoading: () => () => {},
+            getForegroundMutationState: () => ({ active: 0, pending: 0 }),
+            events: { subscribe: () => () => {} },
+          },
+        },
+      }),
+      selector: toolbarContainer,
+      groups: { center: ['linkedStyles'] },
+      hideButtons: false,
+    });
+    const toolbarNotifications = vi.fn();
+    const unsubscribe = toolbar.ui?.toolbar.subscribe(toolbarNotifications);
+
+    const trigger = toolbarContainer.querySelector<HTMLElement>('[data-item="btn-linkedStyles"]');
+    expect(trigger).not.toBeNull();
+    if (trigger) await new DOMWrapper(trigger).trigger('click');
+    const loadingRow = await vi.waitFor(() => {
+      const row = document.querySelector<HTMLElement>('[data-item="btn-linkedStyles-loading"]');
+      expect(row?.textContent?.trim()).toBe('Loading styles…');
+      return row;
+    });
+    expect(loadingRow?.closest('.linked-style-buttons')?.getAttribute('aria-busy')).toBe('true');
+    expect(document.querySelector('[aria-label="Linked style - Heading1"]')).toBeNull();
+    await vi.waitFor(() => expect(getCatalog).toHaveBeenCalledWith({ includePreview: true }));
+
+    toolbarNotifications.mockClear();
+    for (const settle of catalogReads.splice(0)) settle();
+    await vi.waitFor(() => expect(getCatalog).toHaveBeenCalledWith({ view: 'quickGallery', includePreview: true }));
+    for (const settle of catalogReads.splice(0)) settle();
+
+    await vi.waitFor(() => {
+      expect(document.querySelector('[aria-label="Linked style - Heading1"]')).not.toBeNull();
+    });
+    expect(toolbarNotifications).not.toHaveBeenCalled();
+    expect(document.querySelector('[data-item="btn-linkedStyles-loading"]')).toBeNull();
+    expect(document.querySelector('.linked-style-buttons')?.hasAttribute('aria-busy')).toBe(false);
+    unsubscribe?.();
+    const linkedStyles = toolbar.getToolbarItemByName('linkedStyles');
+    if (linkedStyles) linkedStyles.expand.value = false;
+    await nextTick();
+    toolbar.destroy();
+    toolbarContainer.remove();
+  });
+
+  it('shows the empty row instead of loading when the style catalogue read fails', async () => {
+    const toolbarContainer = document.createElement('div');
+    document.body.append(toolbarContainer);
+    const getCatalog = vi.fn(() => Promise.reject(new Error('catalog unavailable')));
+    const toolbar = new BuiltInToolbar({
+      highContrastMode: createHighContrastMode(),
+      superdoc: makeHost({
+        activeEditor: {
+          id: 'editor-1',
+          doc: { styles: { getCatalog, paragraph: { setStyle: vi.fn() } } },
+          host: {
+            getDocumentLoadingSnapshot: () => ({ sourceStage: 'complete' }),
+            subscribeDocumentLoading: () => () => {},
+            getForegroundMutationState: () => ({ active: 0, pending: 0 }),
+            events: { subscribe: () => () => {} },
+          },
+        },
+      }),
+      selector: toolbarContainer,
+      groups: { center: ['linkedStyles'] },
+      hideButtons: false,
+    });
+
+    const trigger = toolbarContainer.querySelector<HTMLElement>('[data-item="btn-linkedStyles"]');
+    expect(trigger).not.toBeNull();
+    if (trigger) await new DOMWrapper(trigger).trigger('click');
+    await vi.waitFor(() => expect(getCatalog).toHaveBeenCalled());
+
+    await vi.waitFor(() => {
+      expect(document.querySelector('[data-item="btn-linkedStyles-empty"]')?.textContent?.trim()).toBe(
+        'No styles available',
+      );
+    });
+    expect(document.querySelector('[data-item="btn-linkedStyles-loading"]')).toBeNull();
+    expect(document.querySelector('.linked-style-buttons')?.hasAttribute('aria-busy')).toBe(false);
+    const linkedStyles = toolbar.getToolbarItemByName('linkedStyles');
+    if (linkedStyles) linkedStyles.expand.value = false;
+    await nextTick();
+    toolbar.destroy();
+    toolbarContainer.remove();
   });
 
   it('routes a selected linked-style catalogue item through the linked-style command as a style id', async () => {

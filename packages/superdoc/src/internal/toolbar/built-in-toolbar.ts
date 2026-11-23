@@ -24,6 +24,7 @@
  */
 import { EventEmitter } from 'eventemitter3';
 import { executeFirstPartyCommandAsync } from '../../public/ui/create-super-doc-ui.js';
+import { STYLE_CATALOG_READ_FAILED } from '../../public/ui/styles-handle.js';
 import { createApp, shallowRef } from 'vue';
 import type { App, Component, ComponentPublicInstance } from 'vue';
 import { vClickOutside } from '@superdoc/common';
@@ -330,11 +331,13 @@ export class BuiltInToolbar extends EventEmitter {
   toolbar: ComponentPublicInstance | null = null;
   _detachFontsChanged: (() => void) | null = null;
   _linkedStyleOptions = shallowRef<readonly StyleCatalogItem[]>([]);
+  _linkedStyleOptionsLoading = shallowRef(false);
   declare app?: App | null;
   declare activeEditor: Editor | null;
   declare ui: BorrowedSuperDocUI | null;
   declare snapshot: Partial<Pick<ToolbarSnapshotSlice, 'commands' | 'copyFormatActive'>> | null;
   declare _unsubscribeController: (() => void) | null;
+  declare _unsubscribeStyles: (() => void) | null;
   declare _detachFormatPainterModeChange: (() => void) | null;
   declare _detachCommentsLayout: (() => void) | null;
   declare _customCommandRegs: Map<string, CustomCommandRegistrationResult<CustomButtonPayload>>;
@@ -369,6 +372,7 @@ export class BuiltInToolbar extends EventEmitter {
     this.snapshot = null;
     /** Controller subscription unsubscribe handle. */
     this._unsubscribeController = null;
+    this._unsubscribeStyles = null;
     /** Format-painter mode subscription unsubscribe handle. */
     this._detachFormatPainterModeChange = null;
     this._detachCommentsLayout = null;
@@ -460,11 +464,10 @@ export class BuiltInToolbar extends EventEmitter {
     this.snapshot = ui.toolbar.getSnapshot();
     this._unsubscribeController = ui.toolbar.subscribe(() => {
       this.snapshot = ui.toolbar.getSnapshot();
-      if (this.getToolbarItemByName('linkedStyles')?.expand.value) {
-        this.#refreshLinkedStyleOptions();
-      }
+      this.#refreshOpenLinkedStyleOptions();
       this.updateToolbarState();
     });
+    this._unsubscribeStyles = ui.styles.subscribe(() => this.#refreshOpenLinkedStyleOptions());
     this._detachFormatPainterModeChange = ui.formatPainter.onModeChange((mode) => {
       if (mode === 'armed' || mode === 'persistent') {
         this.#armFormatPainterListeners();
@@ -481,6 +484,8 @@ export class BuiltInToolbar extends EventEmitter {
   #destroyController() {
     this._unsubscribeController?.();
     this._unsubscribeController = null;
+    this._unsubscribeStyles?.();
+    this._unsubscribeStyles = null;
     this._detachFormatPainterModeChange?.();
     this._detachFormatPainterModeChange = null;
     this._detachCommentsLayout?.();
@@ -819,10 +824,25 @@ export class BuiltInToolbar extends EventEmitter {
     return this._linkedStyleOptions.value;
   }
 
+  isLinkedStyleOptionsLoading(): boolean {
+    return this._linkedStyleOptionsLoading.value;
+  }
+
+  #refreshOpenLinkedStyleOptions() {
+    if (this.getToolbarItemByName('linkedStyles')?.expand.value) this.#refreshLinkedStyleOptions();
+  }
+
   #refreshLinkedStyleOptions() {
     const allStyles = this.ui?.styles?.getCatalog?.({ includePreview: true });
     const catalog = this.ui?.styles?.getCatalog?.({ view: 'quickGallery', includePreview: true });
     const options = catalog?.items ?? this.ui?.styles?.getQuickGallery?.() ?? [];
+    const stylesSlice = this.ui?.styles?.getSnapshot?.();
+    const catalogReadFailed = stylesSlice?.diagnostics.some(({ code }) => code === STYLE_CATALOG_READ_FAILED);
+    this._linkedStyleOptionsLoading.value =
+      options.length === 0 &&
+      !catalog &&
+      !catalogReadFailed &&
+      (stylesSlice?.status === 'pending' || stylesSlice?.status === 'stale');
     const activeStyleId = this.ui?.styles?.getActiveParagraphStyle?.()?.styleId;
     const activeStyle =
       activeStyleId && !options.some((style) => style.id === activeStyleId)

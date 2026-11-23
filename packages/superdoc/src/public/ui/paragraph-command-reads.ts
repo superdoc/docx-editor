@@ -6,6 +6,8 @@ import { readParagraphLeftIndent, readResolvedParagraphFind } from './paragraph-
 import type { listItemTarget, paragraphTarget, selectionCellParagraphScope } from './selection-targets.js';
 import type { CommandExecutionResult } from './types.js';
 
+const MAX_ATOMIC_PLAN_ENTRIES = 1000;
+
 export type ResolvedBlockListState = {
   isListItem: boolean | null;
   seed: 'bullet' | 'ordered' | null;
@@ -17,7 +19,7 @@ type ParagraphIndentPlan =
       kind: 'paragraph';
       routeToCall: string;
       opToCall: AnyFn;
-      input: LooseRecord;
+      input: { target: LooseRecord; left: number };
     };
 
 type IndentReadAttempt = {
@@ -29,7 +31,6 @@ type IndentReadAttempt = {
 type HybridIndentContext = {
   doc: LooseRecord | null;
   mode: ListCommandSpec['mode'] | undefined;
-  increasing: boolean;
   listRoute: string;
   listOp: AnyFn;
   targetStory: unknown;
@@ -52,6 +53,7 @@ type HybridIndentContext = {
 };
 
 type ParagraphCommandReadHelpers = {
+  batchLimits: { targets: number; writes: number; payloadBytes: number };
   resolveDocOperation: typeof resolveDocOperation;
   hostMethod: typeof hostMethod;
   storyLocatorSignature: typeof storyLocatorSignature;
@@ -68,6 +70,7 @@ type ParagraphCommandReadHelpers = {
 };
 
 export function createParagraphCommandReads({
+  batchLimits,
   resolveDocOperation,
   hostMethod,
   storyLocatorSignature,
@@ -328,7 +331,6 @@ export function createParagraphCommandReads({
   const executeHybridIndent = async ({
     doc,
     mode,
-    increasing,
     listRoute,
     listOp,
     targetStory,
@@ -350,6 +352,7 @@ export function createParagraphCommandReads({
     readDocumentMode,
   }: HybridIndentContext): Promise<CommandExecutionResult> => {
     type IndentPlan = ParagraphIndentPlan | { kind: 'list'; blockId: string };
+    const increasing = mode === 'indent';
     let plans: (IndentPlan | null)[];
     const originalAddressShape = selectionAddressShape(selectionAddress);
     for (let attempt = 0; ; attempt++) {
@@ -411,6 +414,75 @@ export function createParagraphCommandReads({
           );
         } catch {
           return false;
+        }
+      }
+    }
+    if (
+      plans.length > 1 &&
+      plans.length <= batchLimits.writes &&
+      !cell &&
+      story.storyType === 'body' &&
+      readDocumentMode() === 'editing' &&
+      plans.every((plan) => plan?.kind === 'paragraph' || plan?.kind === 'noop')
+    ) {
+      const execute = resolveDocOperation(doc, 'plan.execute');
+      const capabilities = resolveDocOperation(doc, 'capabilities.get');
+      const getProtection = resolveDocOperation(doc, 'protection.get');
+      if (execute && capabilities && getProtection) {
+        const sourceToken = contentToken();
+        const selectionToken = currentSelectionToken();
+        const read = (operation: () => unknown) =>
+          Promise.resolve()
+            .then(operation)
+            .catch(() => null);
+        const [available, protection] = await Promise.all([read(capabilities), read(() => getProtection({}))]);
+        if (
+          !ownerAndSelectionAreCurrent() ||
+          contentToken() !== sourceToken ||
+          selectionAddressKey() !== selectionAddress ||
+          currentSelectionToken() !== selectionToken ||
+          readDocumentMode() !== 'editing' ||
+          hasInactiveTextSelection()
+        )
+          return false;
+        const advertised = readRecord(readRecord(available)?.operations);
+        const restriction = readRecord(readRecord(protection)?.editingRestriction);
+        if (
+          readRecord(advertised?.['format.paragraph.applyBatch'])?.available === true &&
+          restriction?.runtimeEnforced === false
+        ) {
+          const byLeft = new Map<number, LooseRecord[]>();
+          for (const plan of plans) {
+            if (plan?.kind !== 'paragraph') continue;
+            const { target, left } = plan.input;
+            const targets = byLeft.get(left);
+            if (targets) targets.push(target);
+            else byLeft.set(left, [target]);
+          }
+          const entries = [];
+          for (const [left, targets] of byLeft) {
+            const operations = [{ operationId: 'format.paragraph.setIndentation', input: { left } }];
+            for (let start = 0; start < targets.length; start += batchLimits.targets) {
+              entries.push({
+                operationId: 'format.paragraph.applyBatch',
+                input: { targets: targets.slice(start, start + batchLimits.targets), operations },
+              });
+            }
+          }
+          if (!entries.length) return true;
+          if (
+            entries.length <= MAX_ATOMIC_PLAN_ENTRIES &&
+            new TextEncoder().encode(JSON.stringify(entries)).byteLength <= batchLimits.payloadBytes
+          ) {
+            return settleMutation(
+              'plan.execute',
+              async (input) => {
+                const result = readRecord(await execute(input));
+                return !!result && !result.failure;
+              },
+              { atomic: true, entries },
+            );
+          }
         }
       }
     }

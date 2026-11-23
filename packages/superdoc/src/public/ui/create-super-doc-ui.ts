@@ -7139,6 +7139,11 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
   const loadParagraphCommandReads = async () => {
     const { createParagraphCommandReads } = await import('./paragraph-command-reads.js');
     return createParagraphCommandReads({
+      batchLimits: {
+        targets: PARAGRAPH_BATCH_MAX_TARGETS,
+        writes: PARAGRAPH_BATCH_MAX_EXPANDED_WRITES,
+        payloadBytes: PARAGRAPH_BATCH_MAX_PAYLOAD_BYTES,
+      },
       resolveDocOperation,
       hostMethod,
       storyLocatorSignature,
@@ -7261,7 +7266,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     const selection = context?.selection ?? state.selection;
     const mutate = context?.mutate ?? callEditorMutation;
     const mode = descriptor.list?.mode;
-    const increasing = mode === 'indent';
     const listRoute = descriptor.docRoute ?? '';
     const targetStory = context ? selectionCellParagraphScope(selection)?.story : selectionStoryLocator(selection);
     const story = readRecord(targetStory) ?? selectionStory(selection);
@@ -7273,6 +7277,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
       const { captureState: _captureState, ...address } = target;
       return selectionKey({ selectionTarget: address });
     };
+    const currentSelectionToken = () => selectionKey(state.selection);
     const selectionAddress = selectionAddressKey();
     const selectionGeneration = selectionRequestGeneration();
     const ownerAndSelectionAreCurrent = () =>
@@ -7298,7 +7303,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
         sawScopedMutation = false;
         relevantMutation = false;
         const sourceToken = contentToken();
-        const selectionToken = selectionKey(state.selection);
+        const selectionToken = currentSelectionToken();
         const listStates = Promise.all(blockIds.map((blockId) => resolveListStateForBlock(doc, blockId, story)));
         return { sourceToken, selectionToken, listStates };
       };
@@ -7318,10 +7323,10 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
           ownerAndSelectionAreCurrent() &&
           contentToken() === firstAttempt.sourceToken &&
           selectionAddressKey() === selectionAddress &&
-          selectionKey(state.selection) === firstAttempt.selectionToken
+          currentSelectionToken() === firstAttempt.selectionToken
         ) {
           const preserveFirstItemLevel = blockIds.length === 1;
-          const rangeRoute = increasing ? 'lists.indentRange' : 'lists.outdentRange';
+          const rangeRoute = mode === 'indent' ? 'lists.indentRange' : 'lists.outdentRange';
           const rangeOp = resolveDocOperation(doc, rangeRoute);
           if (rangeOp && (preserveFirstItemLevel || readDocumentMode() !== 'suggesting')) {
             stopObserving();
@@ -7340,7 +7345,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
         return await reader.executeHybridIndent({
           doc,
           mode,
-          increasing,
           listRoute,
           listOp,
           targetStory,
@@ -7351,7 +7355,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
           firstAttempt,
           readAttempt,
           contentToken,
-          currentSelectionToken: () => selectionKey(state.selection),
+          currentSelectionToken,
           selectionAddress,
           selectionAddressKey,
           selectionGeneration,

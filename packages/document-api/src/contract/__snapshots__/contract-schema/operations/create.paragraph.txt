@@ -1,6 +1,6 @@
 {
   "definition": {
-    "description": "Create a standalone paragraph at the target position. To add a list item, use lists.insert instead.",
+    "description": "Create a standalone paragraph at the target position. Tracked creation accepts per-call display author, ISO date, and one exact revisionId. To add a list item, use lists.insert instead.",
     "expectedResult": "Returns a CreateParagraphResult with the new paragraph block ID and address.",
     "intentAction": "paragraph",
     "intentGroup": "create",
@@ -11,6 +11,7 @@
       "mutates": true,
       "possibleFailureCodes": [
         "INVALID_TARGET",
+        "PRECONDITION_FAILED",
         "CAPABILITY_UNAVAILABLE"
       ],
       "supportsDryRun": true,
@@ -45,6 +46,7 @@
             "code": {
               "enum": [
                 "INVALID_TARGET",
+                "PRECONDITION_FAILED",
                 "CAPABILITY_UNAVAILABLE"
               ]
             },
@@ -202,6 +204,7 @@
                 "code": {
                   "enum": [
                     "INVALID_TARGET",
+                    "PRECONDITION_FAILED",
                     "CAPABILITY_UNAVAILABLE"
                   ]
                 },

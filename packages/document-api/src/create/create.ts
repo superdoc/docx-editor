@@ -1,5 +1,9 @@
-import type { MutationOptions } from '../write/write.js';
-import { normalizeMutationOptions } from '../write/write.js';
+import type { InsertionMutationOptions, MutationOptions } from '../write/write.js';
+import {
+  normalizeMutationOptions,
+  normalizeTrackedInsertionOptions,
+  assertTrackedInsertionSupported,
+} from '../write/write.js';
 import type {
   CreateParagraphInput,
   CreateParagraphResult,
@@ -30,7 +34,7 @@ import { validateStoryLocator } from '../validation/story-validator.js';
 const VALID_HEADING_LEVELS: ReadonlySet<number> = new Set([1, 2, 3, 4, 5, 6]);
 
 export interface CreateApi {
-  paragraph(input: CreateParagraphInput, options?: MutationOptions): CreateParagraphResult;
+  paragraph(input: CreateParagraphInput, options?: InsertionMutationOptions): CreateParagraphResult;
   heading(input: CreateHeadingInput, options?: MutationOptions): CreateHeadingResult;
   table(input: CreateTableInput, options?: MutationOptions): CreateTableResult;
   sectionBreak(input: CreateSectionBreakInput, options?: MutationOptions): CreateSectionBreakResult;
@@ -39,7 +43,7 @@ export interface CreateApi {
   contentControl(input: CreateContentControlInput, options?: MutationOptions): ContentControlMutationResult;
 }
 
-export type CreateAdapter = CreateApi;
+export type CreateAdapter = CreateApi & { readonly supportsTrackedInsertionProvenance?: boolean };
 
 /**
  * Validates target-only create locations (paragraph, heading, section break)
@@ -231,7 +235,7 @@ export function normalizeCreateParagraphInput(input: CreateParagraphInput): Crea
 export function executeCreateParagraph(
   adapter: CreateAdapter,
   input: CreateParagraphInput,
-  options?: MutationOptions,
+  options?: InsertionMutationOptions,
 ): CreateParagraphResult {
   if (!isRecord(input as unknown)) {
     throw new DocumentApiValidationError('INVALID_INPUT', 'create.paragraph input must be a non-null object.');
@@ -247,7 +251,9 @@ export function executeCreateParagraph(
     ...(input.in ? { in: input.in } : {}),
     ...(input.styleId ? { styleId: input.styleId } : {}),
   };
-  return adapter.paragraph(normalized, normalizeMutationOptions(options));
+  const normalizedOptions = normalizeTrackedInsertionOptions(options);
+  assertTrackedInsertionSupported(adapter, normalizedOptions, true);
+  return adapter.paragraph(normalized, normalizedOptions);
 }
 
 export function executeCreateHeading(

@@ -177,7 +177,14 @@ export function isOoxmlContentSource<T>(input: T): input is T & OoxmlContentSour
 }
 
 export function validateOoxmlContentSource(input: Record<string, unknown>): void {
+  if (input.preserveRevisionIds !== undefined && typeof input.preserveRevisionIds !== 'boolean')
+    throw new DocumentApiValidationError('INVALID_INPUT', 'preserveRevisionIds must be a boolean.');
   const capture = input.capture;
+  if (capture !== undefined && input.preserveRevisionIds !== undefined)
+    throw new DocumentApiValidationError(
+      'INVALID_INPUT',
+      'preserveRevisionIds requires explicit native XML; captures retain copy semantics.',
+    );
   const source = capture === undefined ? input : capture;
   if (!isRecord(source)) throw new DocumentApiValidationError('INVALID_INPUT', 'capture must be an OOXML manifest.');
   if (

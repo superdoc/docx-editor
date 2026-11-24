@@ -960,7 +960,7 @@ export const OPERATION_DEFINITIONS = {
       'text-based (value + type) inserts inline content at a SelectionTarget or ref position within an existing block; ' +
       'structural SDFragment (content) inserts one or more blocks as siblings relative to a BlockNodeAddress target. ' +
       'When target/ref is omitted, content appends at the end of the document, except in a mounted browser when content is a single {kind:"break", break:{type:"page"}} node or a one-element array containing it, with target, ref, placement, and in all omitted. That page break inserts at the current collapsed text caret in an ordinary body paragraph, preserves surrounding text, and leaves the caret after the native Word page break. ' +
-      'Text mode supports text (default), markdown, and html. Native type:ooxml accepts namespaces and dependency manifests, or capture accepts a portable selection.extractOoxml result. Native copies remap package and review identities and require direct mode. ' +
+      'Text mode supports text (default), markdown, and html. Tracked plain text accepts per-call display author, ISO date, and an exact revisionId for one independent insertion. Native type:ooxml accepts namespaces and dependency manifests, or capture accepts a portable selection.extractOoxml result. Native copies remap package and review identities and require direct mode; optional preserveRevisionIds:true on raw OOXML preserves incoming revision IDs and attribution subject to collision checks. ' +
       'Rich markdown/html and structural modes use `placement` (before/after/insideStart/insideEnd) to position relative to a block target.',
     expectedResult:
       'Returns an SDMutationReceipt with applied status for ordinary inserts; resolution reports the resolved insertion point/target. Created visible text and structural blocks are reported through effects.insertedText and effects.insertedBlocks when available. Receipt reports NO_OP if the insertion point is invalid or content is empty. For the mounted-browser current-caret page-break path, a committed mutation returns a public receipt with success:true, outcome:"preserved", txId, and the evaluated revisions; a successful dryRun leaves the evaluated revisions unchanged and omits txId. A range, table selection, or unavailable text caret returns a failure.',
@@ -1017,7 +1017,7 @@ export const OPERATION_DEFINITIONS = {
       'For explicit single-paragraph text selections, expectedText rejects mismatches with PRECONDITION_FAILED before mutation. ' +
       'Tracked text replacements accept replacementGranularity: word (default), phrase (join neighboring edits separated only by spaces), or range (replace the complete selection). This requires an explicit single-paragraph text selection. ' +
       'Rich string path accepts HTML or Markdown plus a BlockNodeAddress, SelectionTarget, or ref. ' +
-      'Structural path accepts the same locator forms plus SDFragment content. ' +
+      'Structural path accepts the same locator forms plus SDFragment content. Native raw OOXML accepts preserveRevisionIds:true to retain incoming revision IDs and attribution subject to collision checks. ' +
       "A single-paragraph rich replacement may overlap pending insertions: tracked mode drops the covered part of your own insertion, nests a deletion inside another author's insertion, and adds the content as a new insertion; direct mode removes the covered part and leaves the rest pending. " +
       'A tracked rich replacement spanning paragraphs that crosses a pending insertion, or a range that mixes pending insertions with comment, bookmark, field, or content-control markup, rejects without changes; capabilities.check reports the same result. ' +
       "An explicit {kind:'story', storyType:'body'} target replaces the complete main body in direct mode while preserving the destination DOCX package.",
@@ -1398,14 +1398,15 @@ export const OPERATION_DEFINITIONS = {
   },
   'create.paragraph': {
     memberPath: 'create.paragraph',
-    description: 'Create a standalone paragraph at the target position. To add a list item, use lists.insert instead.',
+    description:
+      'Create a standalone paragraph at the target position. Tracked creation accepts per-call display author, ISO date, and one exact revisionId. To add a list item, use lists.insert instead.',
     expectedResult: 'Returns a CreateParagraphResult with the new paragraph block ID and address.',
     requiresDocumentContext: true,
     metadata: mutationOperation({
       idempotency: 'non-idempotent',
       supportsDryRun: true,
       trackedSupport: 'always',
-      possibleFailureCodes: ['INVALID_TARGET'],
+      possibleFailureCodes: ['INVALID_TARGET', 'PRECONDITION_FAILED', 'CAPABILITY_UNAVAILABLE'],
       throws: [...T_NOT_FOUND_CAPABLE, 'INVALID_TARGET', 'AMBIGUOUS_TARGET', ...T_STORY],
     }),
     referenceDocPath: 'create/paragraph.mdx',
@@ -6356,7 +6357,7 @@ export const OPERATION_DEFINITIONS = {
   'clipboard.insert': {
     memberPath: 'clipboard.insert',
     description:
-      'Insert a parsed clipboard plan, v2 fragment, or raw ClipboardPayload through the v2 pasteFragment kernel operation.',
+      'Insert a parsed clipboard plan, v2 fragment, or raw ClipboardPayload through the v2 pasteFragment kernel operation. Tracked insertion accepts per-call display author and ISO date; one independent text insertion also accepts an exact revisionId.',
     expectedResult:
       'Returns a ClipboardInsertResult with inserted refs, diagnostics, and one paste transaction receipt, or a named fail-closed reason.',
     requiresDocumentContext: true,

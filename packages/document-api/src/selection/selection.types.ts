@@ -192,12 +192,13 @@ export interface SelectionInfo {
 export type OoxmlContentSource =
   | {
       type: 'ooxml';
+      preserveRevisionIds?: boolean;
       value: string;
       namespaces: Record<string, string>;
       dependencies?: SelectionOoxmlDependency[];
       sourcePartUri?: string;
     }
-  | { capture: SelectionExtractOoxmlResult };
+  | { capture: SelectionExtractOoxmlResult; preserveRevisionIds?: never };
 export interface SelectionReleaseSnapshotInput {
   snapshotId: string;
 }

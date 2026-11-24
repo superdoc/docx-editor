@@ -6,11 +6,11 @@
  * method. This keeps direct methods and `invoke()` on one TypeScript contract.
  */
 import type { DocumentApiSurface } from '../index.js';
-import type { InsertInput } from '../insert/insert.js';
+import type { InsertInput, PlainTextInsertInput } from '../insert/insert.js';
 import type { ReplaceInput, TrackedReplaceMutationOptions } from '../replace/replace.js';
 import type { BodyStoryLocator } from '../types/story.types.js';
 import type { OperationCancellation } from '../write/operation-cancellation.js';
-import type { TrackedRichContentMutationOptions } from '../write/write.js';
+import type { TrackedInsertionMutationOptions, TrackedRichContentMutationOptions } from '../write/write.js';
 import { OPERATION_DEFINITIONS } from './operation-definitions.js';
 import type { OperationId } from './types.js';
 
@@ -72,7 +72,13 @@ type MethodInvokeRequest<T extends OperationId> = OperationRegistry[T]['options'
 // MethodArguments projects the last direct overload. Preserve the earlier
 // attributed overload's input/options correlation so only tracked writes carry an author or date.
 type AttributedInvokeRequest<T extends OperationId> = T extends 'insert'
-  ? { operationId: T; input: InsertInput; options: TrackedRichContentMutationOptions & OperationCancellation }
+  ?
+      | {
+          operationId: T;
+          input: PlainTextInsertInput;
+          options: TrackedInsertionMutationOptions & OperationCancellation;
+        }
+      | { operationId: T; input: InsertInput; options: TrackedRichContentMutationOptions & OperationCancellation }
   : T extends 'replace'
     ? {
         operationId: T;

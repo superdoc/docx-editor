@@ -232,7 +232,7 @@ import {
   type ClearContentAdapter,
   type ClearContentInput,
 } from './clear-content/clear-content.js';
-import type { InsertInput } from './insert/insert.js';
+import type { InsertInput, PlainTextInsertInput } from './insert/insert.js';
 import { executeDelete } from './delete/delete.js';
 import { executeResolveRange } from './ranges/resolve.js';
 import type { ResolveRangeInput, ResolveRangeOutput } from './ranges/ranges.types.js';
@@ -463,6 +463,7 @@ import {
   executeTrackChangesList,
   executeTrackChangesDecide,
 } from './track-changes/track-changes.js';
+export { normalizeTrackedInsertionOptions } from './write/write.js';
 export {
   executeTrackChangesGet,
   executeTrackChangesList,
@@ -470,6 +471,8 @@ export {
 } from './track-changes/track-changes.js';
 import type {
   MutationOptions,
+  InsertionMutationOptions,
+  TrackedInsertionMutationOptions,
   RevisionGuardOptions,
   RichContentMutationOptions,
   TrackedRichContentMutationOptions,
@@ -1249,6 +1252,8 @@ export type {
   TrackedAttribution,
   TrackedRichContentMutationOptions,
   TrackedTextMutationOptions,
+  TrackedInsertionMutationOptions,
+  InsertionMutationOptions,
   TextMutationOptions,
 } from './write/write.js';
 export type { OperationCancellation, OperationCancellationCode } from './write/operation-cancellation.js';
@@ -2186,6 +2191,10 @@ export interface DocumentApiSurface {
    * Insert content at a target location.
    * If target is omitted, inserts at the end of the document.
    */
+  insert(
+    input: PlainTextInsertInput,
+    options: TrackedInsertionMutationOptions & OperationCancellation,
+  ): SDMutationReceipt;
   insert(input: InsertInput, options: TrackedRichContentMutationOptions & OperationCancellation): SDMutationReceipt;
   insert(input: InsertInput, options?: RichContentMutationOptions & OperationCancellation): SDMutationReceipt;
   /**
@@ -2841,7 +2850,7 @@ export function createDocumentApi(adapters: DocumentApiAdapters): DocumentApi {
     },
     insert(
       input: InsertInput,
-      options?: (RichContentMutationOptions | TrackedRichContentMutationOptions) & OperationCancellation,
+      options?: (RichContentMutationOptions | TrackedInsertionMutationOptions) & OperationCancellation,
     ): SDMutationReceipt {
       return executeInsert(adapters.selectionMutation, adapters.write, input, options);
     },
@@ -3015,7 +3024,7 @@ export function createDocumentApi(adapters: DocumentApiAdapters): DocumentApi {
       },
     },
     create: {
-      paragraph(input: CreateParagraphInput, options?: MutationOptions): CreateParagraphResult {
+      paragraph(input: CreateParagraphInput, options?: InsertionMutationOptions): CreateParagraphResult {
         return executeCreateParagraph(adapters.create, input, options);
       },
       heading(input: CreateHeadingInput, options?: MutationOptions): CreateHeadingResult {
@@ -3993,7 +4002,7 @@ export function createDocumentApi(adapters: DocumentApiAdapters): DocumentApi {
       parse(payload: ClipboardPayload, options?: ClipboardParseOptions): ClipboardParseResult {
         return executeClipboardParse(requireAdapter(adapters.clipboard, 'clipboard'), payload, options);
       },
-      insert(input: ClipboardInsertInput, options?: MutationOptions): ClipboardInsertResult {
+      insert(input: ClipboardInsertInput, options?: InsertionMutationOptions): ClipboardInsertResult {
         return executeClipboardInsert(requireAdapter(adapters.clipboard, 'clipboard'), input, options);
       },
       serializeSelection(input?: ClipboardSerializeInput): ClipboardSerializeResult {

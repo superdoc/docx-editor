@@ -1,6 +1,6 @@
 {
   "definition": {
-    "description": "Insert a parsed clipboard plan, v2 fragment, or raw ClipboardPayload through the v2 pasteFragment kernel operation.",
+    "description": "Insert a parsed clipboard plan, v2 fragment, or raw ClipboardPayload through the v2 pasteFragment kernel operation. Tracked insertion accepts per-call display author and ISO date; one independent text insertion also accepts an exact revisionId.",
     "expectedResult": "Returns a ClipboardInsertResult with inserted refs, diagnostics, and one paste transaction receipt, or a named fail-closed reason.",
     "memberPath": "clipboard.insert",
     "metadata": {

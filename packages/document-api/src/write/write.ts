@@ -122,6 +122,51 @@ export type TrackedRichContentMutationOptions = TrackedTextMutationOptions &
 
 export type TextMutationOptions = (MutationOptions & { author?: never; date?: never }) | TrackedTextMutationOptions;
 
+export type TrackedInsertionMutationOptions = TrackedRichContentMutationOptions & { revisionId?: string };
+export type InsertionMutationOptions = TextMutationOptions | TrackedInsertionMutationOptions;
+
+export function assertTrackedInsertionSupported(
+  adapter: { readonly supportsTrackedInsertionProvenance?: boolean },
+  options: unknown,
+  includeAttribution = false,
+): void {
+  if (!isRecord(options)) return;
+  const requested =
+    options.revisionId !== undefined ||
+    (includeAttribution && (options.author !== undefined || options.date !== undefined));
+  if (requested && !adapter.supportsTrackedInsertionProvenance)
+    throw new DocumentApiValidationError(
+      'CAPABILITY_UNAVAILABLE',
+      'This runtime does not support explicit tracked insertion provenance.',
+    );
+}
+
+export function normalizeTrackedInsertionOptions(
+  options?: unknown,
+  supportCheckOperation?: 'insert',
+): RichContentMutationOptions | TrackedInsertionMutationOptions {
+  if (options !== undefined && !isRecord(options))
+    throw new DocumentApiValidationError('INVALID_INPUT', 'Mutation options must be an object.');
+  const { revisionId, ...rest } = options ?? {};
+  validateChangeMode(rest.changeMode);
+  const changeMode = rest.changeMode === 'tracked' ? 'tracked' : 'direct';
+  const normalized = normalizeRichMutationOptions({ ...rest, changeMode }, supportCheckOperation);
+  if (revisionId === undefined) return normalized;
+  if (
+    changeMode !== 'tracked' ||
+    typeof revisionId !== 'string' ||
+    !/^(0|[1-9]\d*)$/.test(revisionId) ||
+    !Number.isSafeInteger(Number(revisionId)) ||
+    Number(revisionId) > 2147483647
+  ) {
+    throw new DocumentApiValidationError(
+      'INVALID_INPUT',
+      'revisionId requires tracked insertion and a canonical non-negative 32-bit Word revision ID string.',
+    );
+  }
+  return { ...normalized, changeMode: 'tracked', revisionId };
+}
+
 export function normalizeTextMutationOptions(
   options?: RichContentMutationOptions | TextMutationOptions,
 ): RichContentMutationOptions | TrackedTextMutationOptions {
@@ -197,9 +242,11 @@ export type WriteRequest = InsertWriteRequest;
  * `SelectionMutationAdapter` instead.
  */
 export interface WriteAdapter {
+  readonly supportsTrackedInsertionProvenance?: boolean;
+  readonly supportsPreservedRevisionIds?: boolean;
   readonly supportsParagraphContents?: boolean;
   readonly supportsNativeOoxml?: boolean;
-  write(request: InsertWriteRequest, options?: TextMutationOptions): TextMutationReceipt;
+  write(request: InsertWriteRequest, options?: InsertionMutationOptions): TextMutationReceipt;
   /** Structured insert for SDFragment or markdown/html content. Returns SDMutationReceipt. */
   insertStructured(
     input: InsertInput,
@@ -219,7 +266,9 @@ export function normalizeMutationOptions(
   if (
     options &&
     typeof options === 'object' &&
-    ((options as { author?: unknown }).author !== undefined || (options as { date?: unknown }).date !== undefined)
+    ((options as { author?: unknown }).author !== undefined ||
+      (options as { date?: unknown }).date !== undefined ||
+      ('revisionId' in options && options.revisionId !== undefined))
   ) {
     throw new DocumentApiValidationError(
       'INVALID_INPUT',
@@ -297,7 +346,7 @@ function validateSupportCheckGuard(value: unknown, operation: 'insert' | 'replac
 export function executeWrite(
   adapter: WriteAdapter,
   request: InsertWriteRequest,
-  options?: TextMutationOptions,
+  options?: InsertionMutationOptions,
 ): TextMutationReceipt {
-  return adapter.write(request, normalizeTextMutationOptions(options));
+  return adapter.write(request, normalizeTrackedInsertionOptions(options));
 }

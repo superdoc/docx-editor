@@ -265,6 +265,7 @@ export function validateReplaceInput(input: unknown, options?: ReplaceExecutionO
         'target',
         'in',
         'nestingPolicy',
+        'preserveRevisionIds',
         ...('capture' in input ? ['capture'] : ['value', 'type', 'namespaces', 'dependencies', 'sourcePartUri']),
       ]),
       'replace',

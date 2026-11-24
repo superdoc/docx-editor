@@ -3281,6 +3281,11 @@ const selectionOoxmlCaptureSchema: JsonSchema = objectSchema(
   ['formatVersion', 'at', 'evaluatedRevision', 'fragment', 'source', 'context', 'dependencies', 'diagnostics'],
 );
 const nativeOoxmlProperties: Record<string, JsonSchema> = {
+  preserveRevisionIds: {
+    type: 'boolean',
+    description:
+      'Preserve supplied Word revision IDs instead of minting copy identities. Requires document-unique source IDs.',
+  },
   value: { type: 'string' },
   type: { const: 'ooxml' },
   namespaces: { type: 'object', additionalProperties: { type: 'string' } },

@@ -4,9 +4,10 @@ import {
   executeWrite,
   validateContentWriteHistoryOptions,
   normalizeRichMutationOptions,
-  normalizeTextMutationOptions,
+  assertTrackedInsertionSupported,
+  normalizeTrackedInsertionOptions,
   type RichContentMutationOptions,
-  type TextMutationOptions,
+  type InsertionMutationOptions,
   type TrackedRichContentMutationOptions,
   type WriteAdapter,
 } from '../write/write.js';
@@ -163,6 +164,7 @@ export function validateInsertInput(input: unknown): asserts input is InsertInpu
         'target',
         'placement',
         'in',
+        'preserveRevisionIds',
         ...('capture' in input ? ['capture'] : ['value', 'type', 'namespaces', 'dependencies', 'sourcePartUri']),
       ]),
       'insert',
@@ -352,12 +354,18 @@ export function executeInsert(
   selectionAdapter: SelectionMutationAdapter,
   writeAdapter: WriteAdapter,
   input: InsertInput,
-  options?: (RichContentMutationOptions | TrackedRichContentMutationOptions | TextMutationOptions) &
+  options?: (RichContentMutationOptions | TrackedRichContentMutationOptions | InsertionMutationOptions) &
     OperationCancellation,
 ): SDMutationReceipt {
   assertOperationCanStart(options);
   validateContentWriteHistoryOptions('insert', input, options);
   validateInsertInput(input);
+  assertTrackedInsertionSupported(writeAdapter, options);
+  if (isOoxmlContentSource(input) && input.preserveRevisionIds && !writeAdapter.supportsPreservedRevisionIds)
+    throw new DocumentApiValidationError(
+      'CAPABILITY_UNAVAILABLE',
+      'This runtime does not support preserving native revision IDs.',
+    );
   if (isOoxmlContentSource(input) && !writeAdapter.supportsNativeOoxml)
     throw new DocumentApiValidationError(
       'CAPABILITY_UNAVAILABLE',
@@ -385,7 +393,7 @@ export function executeInsert(
     const request = target
       ? { kind: 'insert' as const, target, text: value, ...(storyIn ? { in: storyIn } : {}) }
       : { kind: 'insert' as const, ref: ref!, text: value, ...(storyIn ? { in: storyIn } : {}) };
-    const textReceipt = selectionAdapter.execute(request, normalizeTextMutationOptions(options));
+    const textReceipt = selectionAdapter.execute(request, normalizeTrackedInsertionOptions(options));
     return textReceiptToSDReceipt(textReceipt);
   }
 

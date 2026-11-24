@@ -85,6 +85,11 @@ onReady: async ({ superdoc }) => {
 },
 ```
 
+With the v2 editor, a retained Document API handle belongs to the owning
+SuperDoc instance. After `superdoc.destroy()`, document reads and exports
+through that handle fail with `error.code === 'host-disposed'`. Pending reads
+and exports that are canceled by teardown report the same code.
+
 ### Add a comment
 
 Every edit changes the document revision, so query again after an edit instead

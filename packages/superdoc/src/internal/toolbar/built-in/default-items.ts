@@ -263,6 +263,7 @@ export const makeDefaultItems = ({
   const bold = useToolbarItem({
     type: 'button',
     name: 'bold',
+    pressable: true,
     command: 'toggleBold',
     icon: toolbarIcons.bold,
     tooltip: toolbarTexts.bold,
@@ -447,6 +448,7 @@ export const makeDefaultItems = ({
   const italic = useToolbarItem({
     type: 'button',
     name: 'italic',
+    pressable: true,
     command: 'toggleItalic',
     icon: toolbarIcons.italic,
     tooltip: toolbarTexts.italic,
@@ -458,6 +460,7 @@ export const makeDefaultItems = ({
   const underline = useToolbarItem({
     type: 'button',
     name: 'underline',
+    pressable: true,
     command: 'toggleUnderline',
     icon: toolbarIcons.underline,
     tooltip: toolbarTexts.underline,
@@ -469,6 +472,7 @@ export const makeDefaultItems = ({
   const strikethrough = useToolbarItem({
     type: 'button',
     name: 'strike',
+    pressable: true,
     command: 'toggleStrike',
     icon: toolbarIcons.strikethrough,
     tooltip: toolbarTexts.strikethrough,
@@ -495,7 +499,7 @@ export const makeDefaultItems = ({
       {
         key: 'color',
         type: 'render',
-        render: () => renderColorOptions(superToolbar, highlight, [], true),
+        render: () => renderColorOptions(superToolbar, highlight, t, true),
       },
     ],
     onActivate: ({ color }) => {
@@ -521,7 +525,7 @@ export const makeDefaultItems = ({
       {
         key: 'color',
         type: 'render',
-        render: () => renderColorOptions(superToolbar, colorButton),
+        render: () => renderColorOptions(superToolbar, colorButton, t),
       },
     ],
     onActivate: ({ color }) => {
@@ -1205,6 +1209,7 @@ export const makeDefaultItems = ({
   const copyFormat = useToolbarItem({
     type: 'button',
     name: 'copyFormat',
+    pressable: true,
     tooltip: toolbarTexts.copyFormat,
     icon: toolbarIcons.copyFormat,
     command: 'copyFormat',
@@ -1295,6 +1300,7 @@ export const makeDefaultItems = ({
   const ruler = useToolbarItem({
     type: 'button',
     name: 'ruler',
+    pressable: true,
     command: 'toggleRuler',
     allowWithoutEditor: true,
     icon: toolbarIcons.ruler,
@@ -1307,6 +1313,7 @@ export const makeDefaultItems = ({
   const formattingMarks = useToolbarItem({
     type: 'button',
     name: 'formattingMarks',
+    pressable: true,
     command: 'toggleFormattingMarks',
     allowWithoutEditor: true,
     icon: toolbarIcons.formattingMarks,

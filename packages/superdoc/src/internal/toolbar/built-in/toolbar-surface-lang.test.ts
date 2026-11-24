@@ -88,7 +88,8 @@ function linkedStyleLangs(i18n: SuperDocI18n) {
   wrappers.push(wrapper);
   return {
     list: wrapper.get('.linked-style-buttons').attributes('lang'),
-    name: wrapper.get('.style-name').attributes('lang'),
+    row: wrapper.get('.style-item').attributes('lang'),
+    updateAction: wrapper.get('.style-update').attributes('lang'),
   };
 }
 
@@ -110,7 +111,7 @@ describe('toolbar popup surfaces', () => {
   });
 
   it('keep document style names unknown inside a localized dropdown', () => {
-    expect(linkedStyleLangs(ENGLISH_I18N)).toEqual({ list: undefined, name: undefined });
-    expect(linkedStyleLangs(portuguese)).toEqual({ list: undefined, name: '' });
+    expect(linkedStyleLangs(ENGLISH_I18N)).toEqual({ list: undefined, row: undefined, updateAction: undefined });
+    expect(linkedStyleLangs(portuguese)).toEqual({ list: undefined, row: '', updateAction: 'pt-BR' });
   });
 });

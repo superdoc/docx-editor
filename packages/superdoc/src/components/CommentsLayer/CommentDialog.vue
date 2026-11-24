@@ -2138,7 +2138,7 @@ watch(isV2WriteDisabled, (isDisabled) => {
               <img
                 class="tracked-change-image-preview__image"
                 :src="comment.trackedChangeImagePreview.src"
-                :alt="comment.trackedChangeImagePreview.alt || 'Tracked image preview'"
+                :alt="comment.trackedChangeImagePreview.alt || t('trackChanges.imagePreviewAlt')"
                 :lang="comment.trackedChangeImagePreview.alt ? uiLang.documentText : undefined"
                 :style="trackedChangeImagePreviewStyle(comment.trackedChangeImagePreview)"
                 loading="lazy"

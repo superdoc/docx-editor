@@ -144,15 +144,11 @@ watch(
       @keydown="(event) => handleKeyDown(event, index, style)"
       :class="{ selected: selectedOption === style.id }"
       :aria-label="styleLabel(style)"
+      :lang="isBuiltInStyle(style) ? undefined : uiLang.documentText"
       :data-linked-style-id="style.id"
       ref="styleRefs"
     >
-      <div
-        class="style-name"
-        data-item="btn-linkedStyles-option"
-        :lang="isBuiltInStyle(style) ? undefined : uiLang.documentText"
-        :style="previewStyle(style)"
-      >
+      <div class="style-name" data-item="btn-linkedStyles-option" :style="previewStyle(style)">
         {{ styleLabel(style) }}
       </div>
       <button
@@ -161,6 +157,7 @@ watch(
         data-item="btn-linkedStyles-update"
         :title="props.updateLabel"
         :aria-label="`${props.updateLabel}: ${styleLabel(style)}`"
+        :lang="isBuiltInStyle(style) ? undefined : uiLang.surface"
         @click.stop="update(style)"
         @keydown.stop
       >

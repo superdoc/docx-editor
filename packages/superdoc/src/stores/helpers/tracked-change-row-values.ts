@@ -89,14 +89,14 @@ export const normalizeTrackedChangeImagePreview = (preview: unknown): TrackedCha
   const role = typeof preview.role === 'string' ? preview.role : null;
   const width = positiveDimension(preview.width);
   const height = positiveDimension(preview.height);
-  const alt = typeof preview.alt === 'string' && preview.alt.length > 0 ? preview.alt : 'Tracked image preview';
+  const alt = typeof preview.alt === 'string' && preview.alt.length > 0 ? preview.alt : null;
   return {
     src,
     ...(contentType ? { contentType } : {}),
     ...(role ? { role } : {}),
     ...(width ? { width } : {}),
     ...(height ? { height } : {}),
-    alt,
+    ...(alt ? { alt } : {}),
   };
 };
 

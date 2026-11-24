@@ -29,6 +29,7 @@ const PUBLIC_UI_AREAS = [
   'pageNumber',
   'trackChanges',
   'common',
+  'colors',
   'styles',
 ];
 
@@ -43,6 +44,7 @@ const ENGINE_UI_AREAS = [
   'linkInput',
   'tableProperties',
   'cellBackground',
+  'colors',
   'bookmark',
   'crossReference',
   'splitCell',
@@ -62,9 +64,10 @@ describe('message catalogs', () => {
   });
 
   it('shares an area between the two only by re-exporting the same strings', () => {
-    expect(PUBLIC_UI_AREAS.filter((name) => ENGINE_UI_AREAS.includes(name))).toEqual(['linkInput', 'common']);
+    expect(PUBLIC_UI_AREAS.filter((name) => ENGINE_UI_AREAS.includes(name))).toEqual(['linkInput', 'common', 'colors']);
     expect(ENGLISH_MESSAGES.linkInput).toBe(uiStrings.linkInput);
     expect(ENGLISH_MESSAGES.common).toBe(uiStrings.common);
+    expect(ENGLISH_MESSAGES.colors).toBe(uiStrings.colors);
   });
 
   it('loads the bundled English as the en pack', async () => {

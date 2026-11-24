@@ -15,6 +15,23 @@ const PORTUGUESE = await loadSuperDocI18n({ locale: 'pt-BR' });
 
 const addedText = trackedChangeLabel('addedText');
 
+const IMAGE_SRC = 'data:image/png;base64,iVBORw0KGgo=';
+
+const fontColorComment = () =>
+  useComment({
+    commentId: 'tc-font-color',
+    fileId: 'doc-1',
+    commentText: '',
+    trackedChange: true,
+    trackedChangeType: 'trackFormat',
+    trackedChangeDisplayType: 'format',
+    trackedChangeText: 'Font color: Red',
+    trackedChangeLabel: 'Formatted: Font color: Red',
+    trackedChangeLabelMessage: trackedChangeLabel('formatted', {
+      details: trackedChangeLabel('formatFontColor', { color: trackedChangeLabel('colorRed') }),
+    }),
+  });
+
 const addedRowComment = () =>
   useComment({
     commentId: 'tc-row-add',
@@ -121,6 +138,74 @@ describe('CommentDialog tracked-change labels in the viewer locale', () => {
           }),
         }),
     },
+    { name: 'font-color', comment: fontColorComment },
+    {
+      name: 'run-formatting',
+      comment: () =>
+        useComment({
+          commentId: 'tc-run-format',
+          fileId: 'doc-1',
+          commentText: '',
+          trackedChange: true,
+          trackedChangeType: 'trackFormat',
+          trackedChangeDisplayType: 'format',
+          trackedChangeText: 'font family Arial, bold',
+          trackedChangeLabel: 'Format: Font (Default) Arial, Bold',
+          trackedChangeLabelMessage: trackedChangeLabel('formatFont', {
+            details: trackedChangeLabel('formattingList', {
+              first: trackedChangeLabel('formatDefaultFont', { font: 'Arial' }),
+              rest: trackedChangeLabel('formatBold'),
+            }),
+          }),
+        }),
+    },
+    {
+      name: 'merged-cells',
+      comment: () =>
+        useComment({
+          commentId: 'tc-merge',
+          fileId: 'doc-1',
+          commentText: '',
+          trackedChange: true,
+          trackedChangeType: 'trackFormat',
+          trackedChangeDisplayType: 'format',
+          trackedChangeText: 'Merged cells',
+          trackedChangeLabel: 'Format: Merged cells',
+          trackedChangeLabelMessage: trackedChangeLabel('formatDetails', {
+            details: trackedChangeLabel('mergedCells'),
+          }),
+        }),
+    },
+    {
+      name: 'image-preview',
+      comment: () =>
+        useComment({
+          commentId: 'tc-image',
+          fileId: 'doc-1',
+          commentText: '',
+          trackedChange: true,
+          trackedChangeType: 'trackInsert',
+          trackedChangeDisplayType: 'tableInsert',
+          trackedChangeLabel: 'Added image',
+          trackedChangeLabelMessage: trackedChangeLabel('addedImage'),
+          trackedChangeImagePreview: { src: IMAGE_SRC },
+        }),
+    },
+    {
+      name: 'image-preview-with-alt',
+      comment: () =>
+        useComment({
+          commentId: 'tc-image-alt',
+          fileId: 'doc-1',
+          commentText: '',
+          trackedChange: true,
+          trackedChangeType: 'trackInsert',
+          trackedChangeDisplayType: 'tableInsert',
+          trackedChangeLabel: 'Added image',
+          trackedChangeLabelMessage: trackedChangeLabel('addedImage'),
+          trackedChangeImagePreview: { src: IMAGE_SRC, alt: 'Company logo' },
+        }),
+    },
   ];
 
   it.each(
@@ -154,5 +239,19 @@ describe('CommentDialog tracked-change labels in the viewer locale', () => {
       trackedChangeLabelMessage: { code: 'addedRow' },
     });
     expect(shared).not.toContain('Linha inserida');
+  });
+
+  it('keeps the shared formatting values in English while each viewer reads its own summary', () => {
+    const comment = fontColorComment();
+    const shared = JSON.stringify(comment.getValues());
+    expect(renderCard(comment, ENGLISH_I18N).label).toBe('Formatted: Font color: Red');
+    expect(renderCard(comment, PORTUGUESE).label).toBe('Formatado: Cor da fonte: Vermelho');
+    expect(JSON.stringify(comment.getValues())).toBe(shared);
+    expect(comment.getValues()).toMatchObject({
+      trackedChangeText: 'Font color: Red',
+      trackedChangeLabel: 'Formatted: Font color: Red',
+      trackedChangeLabelMessage: { code: 'formatted' },
+    });
+    expect(shared).not.toMatch(/Formatado|Vermelho/);
   });
 });

@@ -23,6 +23,7 @@ interface ToolbarButtonItem {
   style: Ref<StyleValue | undefined>;
   attributes: Ref<{ className?: unknown; ariaLabel?: string; ariaBusy?: boolean }>;
   nestedOptions?: Ref<{ label?: string }[]>;
+  pressable?: boolean;
 }
 
 type ToolbarHost = Pick<BuiltInToolbar, 'ui' | 'superdoc' | 'pendingSelectionCapture'>;
@@ -95,6 +96,7 @@ const {
   hasInlineTextInput,
   style,
   attributes,
+  pressable,
 } = props.toolbarItem;
 
 const isSplit = computed(() => Boolean(splitButton?.value) && Boolean(hasCaret?.value));
@@ -258,8 +260,9 @@ const caretIcon = computed(() => {
   <div
     :class="['sd-toolbar-item', attributes.className]"
     :style="style"
-    :role="isOverflowItem ? 'menuitem' : 'button'"
+    :role="isOverflowItem && !pressable ? 'menuitem' : 'button'"
     :aria-label="attributes.ariaLabel"
+    :aria-pressed="pressable ? Boolean(active) : undefined"
     :aria-disabled="disabled ? 'true' : undefined"
     :aria-busy="attributes.ariaBusy || undefined"
     data-sd-part="toolbar-item"
@@ -372,10 +375,6 @@ const caretIcon = computed(() => {
           :style="{ opacity: disabled ? 0.6 : 1 }"
         ></div>
       </template>
-
-      <div aria-live="polite" class="sd-visually-hidden">
-        {{ `${attributes.ariaLabel} ${active ? 'selected' : 'unset'}` }}
-      </div>
     </div>
   </div>
 </template>

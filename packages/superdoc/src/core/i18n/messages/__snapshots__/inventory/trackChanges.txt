@@ -94,6 +94,192 @@ trackChanges.movedWithText
 trackChanges.movedInsertion
   en:    Moved (insertion)
   pt-BR: Movido (inserção)
+trackChanges.formatted
+  en:    Formatted: {details}
+  pt-BR: Formatado: {details}
+trackChanges.formattedTable
+  en:    Formatted Table
+  pt-BR: Tabela formatada
+trackChanges.formatFont
+  en:    Format: Font {details}
+  pt-BR: Formatado: Fonte: {details}
+trackChanges.formatDetails
+  en:    Format: {details}
+  pt-BR: Formatado: {details}
+trackChanges.formattingList
+  en:    {first}, {rest}
+  pt-BR: {first}, {rest}
+trackChanges.formattingDetail
+  en:    {detail}
+  pt-BR: {detail}
+trackChanges.formatDefaultFont
+  en:    (Default) {font}
+  pt-BR: (Padrão) {font}
+trackChanges.formatBold
+  en:    Bold
+  pt-BR: Negrito
+trackChanges.formatBoldOff
+  en:    Bold off
+  pt-BR: Sem negrito
+trackChanges.formatItalic
+  en:    Italic
+  pt-BR: Itálico
+trackChanges.formatItalicOff
+  en:    Italic off
+  pt-BR: Sem itálico
+trackChanges.formatUnderline
+  en:    Underline
+  pt-BR: Sublinhado
+trackChanges.formatUnderlineOff
+  en:    Underline off
+  pt-BR: Sem sublinhado
+trackChanges.formatUnderlineStyle
+  en:    Underline {style}
+  pt-BR: Sublinhado {style}
+trackChanges.formatStrikethrough
+  en:    Strikethrough
+  pt-BR: Tachado
+trackChanges.formatStrikethroughOff
+  en:    Strikethrough off
+  pt-BR: Sem tachado
+trackChanges.formatFontColor
+  en:    Font color: {color}
+  pt-BR: Cor da fonte: {color}
+trackChanges.colorRed
+  en:    Red
+  pt-BR: Vermelho
+trackChanges.colorYellow
+  en:    Yellow
+  pt-BR: Amarelo
+trackChanges.colorGreen
+  en:    Green
+  pt-BR: Verde
+trackChanges.colorBlue
+  en:    Blue
+  pt-BR: Azul
+trackChanges.colorBlack
+  en:    Black
+  pt-BR: Preto
+trackChanges.colorWhite
+  en:    White
+  pt-BR: Branco
+trackChanges.formatHighlight
+  en:    Highlight {value}
+  pt-BR: Realce {value}
+trackChanges.formatAlignment
+  en:    Alignment {value}
+  pt-BR: Alinhamento {value}
+trackChanges.formatStyle
+  en:    Style {value}
+  pt-BR: Estilo {value}
+trackChanges.formatSpaceBefore
+  en:    Space before {value}
+  pt-BR: Espaço antes {value}
+trackChanges.formatSpaceAfter
+  en:    Space after {value}
+  pt-BR: Espaço depois {value}
+trackChanges.formatLineSpacing
+  en:    Line spacing {value}
+  pt-BR: Espaçamento entre linhas {value}
+trackChanges.formatLeftIndent
+  en:    Left indent {value}
+  pt-BR: Recuo à esquerda {value}
+trackChanges.formatRightIndent
+  en:    Right indent {value}
+  pt-BR: Recuo à direita {value}
+trackChanges.formatHighlightInline
+  en:    highlight {value}
+  pt-BR: realce {value}
+trackChanges.formatAlignmentInline
+  en:    alignment {value}
+  pt-BR: alinhamento {value}
+trackChanges.formatStyleInline
+  en:    style {value}
+  pt-BR: estilo {value}
+trackChanges.formatSpaceBeforeInline
+  en:    space before {value}
+  pt-BR: espaço antes {value}
+trackChanges.formatSpaceAfterInline
+  en:    space after {value}
+  pt-BR: espaço depois {value}
+trackChanges.formatLineSpacingInline
+  en:    line spacing {value}
+  pt-BR: espaçamento entre linhas {value}
+trackChanges.formatLeftIndentInline
+  en:    left indent {value}
+  pt-BR: recuo à esquerda {value}
+trackChanges.formatRightIndentInline
+  en:    right indent {value}
+  pt-BR: recuo à direita {value}
+trackChanges.alignmentLeft
+  en:    left
+  pt-BR: à esquerda
+trackChanges.alignmentCenter
+  en:    center
+  pt-BR: centralizado
+trackChanges.alignmentRight
+  en:    right
+  pt-BR: à direita
+trackChanges.alignmentBoth
+  en:    both
+  pt-BR: justificado
+trackChanges.alignmentStart
+  en:    start
+  pt-BR: no início
+trackChanges.alignmentEnd
+  en:    end
+  pt-BR: no fim
+trackChanges.alignmentDistribute
+  en:    distribute
+  pt-BR: distribuído
+trackChanges.indentLeft
+  en:    Indent: Left: {value}
+  pt-BR: Recuo: À esquerda: {value}
+trackChanges.indentRight
+  en:    Indent: Right: {value}
+  pt-BR: Recuo: À direita: {value}
+trackChanges.spaceBefore
+  en:    Space before: {value}
+  pt-BR: Espaço antes: {value}
+trackChanges.spaceAfter
+  en:    Space after: {value}
+  pt-BR: Espaço depois: {value}
+trackChanges.lineSpacing
+  en:    Line spacing: {value}
+  pt-BR: Espaçamento entre linhas: {value}
+trackChanges.lineSpacingExactly
+  en:    Exactly {value}
+  pt-BR: Exatamente {value}
+trackChanges.lineSpacingAtLeast
+  en:    At least {value}
+  pt-BR: Pelo menos {value}
+trackChanges.lineSpacingSingle
+  en:    Single
+  pt-BR: Simples
+trackChanges.lineSpacingDouble
+  en:    Double
+  pt-BR: Duplo
+trackChanges.lineSpacingLines
+  en:    {count} lines
+  pt-BR: {count} linhas
+trackChanges.mergedCells
+  en:    Merged cells
+  pt-BR: Células mescladas
+trackChanges.splitCells
+  en:    Split cells
+  pt-BR: Dividir células
+trackChanges.splitTable
+  en:    Split table
+  pt-BR: Tabela dividida
+trackChanges.tableCellMergeCaption
+  en:    table cell merge
+  pt-BR: células da tabela mescladas
+trackChanges.cellMergeCaption
+  en:    cell merge
+  pt-BR: células mescladas
+trackChanges.tableCellSplitCaption
+  en:    table cell split
+  pt-BR: células da tabela divididas
 trackChanges.mergedListItems
   en:    Merged list items
   pt-BR: Itens de lista mesclados
@@ -199,3 +385,6 @@ trackChanges.cardDeleted
 trackChanges.cardAdded
   en:    Added {text}
   pt-BR: Inserido: {text}
+trackChanges.imagePreviewAlt
+  en:    Tracked image preview
+  pt-BR: Pré-visualização da imagem alterada

@@ -5,19 +5,11 @@ import ToolbarButton from './ToolbarButton.vue';
 import { makeDefaultItems } from './default-items.js';
 import { toolbarIcons } from './toolbarIcons.js';
 import { toolbarTexts } from './toolbarTexts.js';
-import { ENGLISH_I18N } from '../../../core/i18n/create-i18n.js';
+import { ENGLISH_I18N, loadSuperDocI18n } from '../../../core/i18n/create-i18n.js';
+import { recordSurfaceText } from '../../../test-support/surface-text.js';
 
-/**
- * The Link control's accessible name survives its own state changes.
- *
- * `attributes` mixes the transient `href` with the item's static configuration,
- * `ariaLabel` among it. The activate/deactivate handlers used to replace that
- * object wholesale to record an href, which dropped the label. Because the
- * toolbar calls `deactivate()` on every state sync, the control lost its
- * accessible name on the first refresh and never recovered: `ToolbarButton.vue`
- * renders `` `${attributes.ariaLabel} ${active ? 'selected' : 'unset'}` `` into
- * an `aria-live` region, so screen readers announced "undefined unset".
- */
+const PORTUGUESE = await loadSuperDocI18n({ locale: 'pt-BR' });
+
 describe('built-in toolbar — link accessible name', () => {
   const mounted: Array<{ unmount: () => void }> = [];
   afterEach(() => {
@@ -42,7 +34,7 @@ describe('built-in toolbar — link accessible name', () => {
     return async () => {
       await nextTick();
       const root = wrapper.find('[data-sd-part="toolbar-item"]');
-      return { name: root.attributes('aria-label'), live: wrapper.find('[aria-live="polite"]').text() };
+      return { name: root.attributes('aria-label'), pressed: root.attributes('aria-pressed') };
     };
   };
 
@@ -50,7 +42,7 @@ describe('built-in toolbar — link accessible name', () => {
     const link = findLink();
     const announced = mountLink(link);
     expect(link.attributes.value.ariaLabel).toBe('Link dropdown');
-    expect(await announced()).toEqual({ name: 'Link dropdown', live: 'Link dropdown unset' });
+    expect(await announced()).toEqual({ name: 'Link dropdown', pressed: undefined });
   });
 
   it('keeps the name when activated with an href', async () => {
@@ -59,7 +51,7 @@ describe('built-in toolbar — link accessible name', () => {
     link.activate({ href: 'https://example.com' });
     expect(link.attributes.value.ariaLabel).toBe('Link dropdown');
     expect(link.attributes.value.href).toBe('https://example.com');
-    expect(await announced()).toEqual({ name: 'Link dropdown', live: 'Link dropdown selected' });
+    expect(await announced()).toEqual({ name: 'Link dropdown', pressed: undefined });
   });
 
   it('keeps the name when activated without an href', async () => {
@@ -68,7 +60,7 @@ describe('built-in toolbar — link accessible name', () => {
     link.activate({});
     expect(link.attributes.value.ariaLabel).toBe('Link dropdown');
     expect(link.attributes.value.href).toBeUndefined();
-    expect(await announced()).toEqual({ name: 'Link dropdown', live: 'Link dropdown selected' });
+    expect(await announced()).toEqual({ name: 'Link dropdown', pressed: undefined });
   });
 
   it('keeps the name across deactivation — the toolbar sync path that broke it', async () => {
@@ -79,7 +71,7 @@ describe('built-in toolbar — link accessible name', () => {
     expect(link.attributes.value.ariaLabel).toBe('Link dropdown');
     // The href must still clear; preserving the label must not pin a stale link.
     expect(link.attributes.value.href).toBeUndefined();
-    expect(await announced()).toEqual({ name: 'Link dropdown', live: 'Link dropdown unset' });
+    expect(await announced()).toEqual({ name: 'Link dropdown', pressed: undefined });
   });
 
   // The handlers must carry the whole attributes object forward, not re-list the
@@ -105,9 +97,52 @@ describe('built-in toolbar — link accessible name', () => {
     const announced = mountLink(link);
     for (let i = 0; i < 5; i += 1) {
       link.activate({ href: `https://example.com/${i}` });
-      expect(await announced()).toEqual({ name: 'Link dropdown', live: 'Link dropdown selected' });
+      expect(await announced()).toEqual({ name: 'Link dropdown', pressed: undefined });
       link.deactivate();
-      expect(await announced()).toEqual({ name: 'Link dropdown', live: 'Link dropdown unset' });
+      expect(await announced()).toEqual({ name: 'Link dropdown', pressed: undefined });
     }
+  });
+});
+
+describe('built-in toolbar — toggle state', () => {
+  const defaultItem = (i18n, name) => {
+    const { defaultItems, overflowItems } = makeDefaultItems({
+      superToolbar: { config: {}, ui: {} },
+      toolbarIcons,
+      toolbarTexts,
+      t: i18n.t,
+    });
+    const item = [...defaultItems, ...overflowItems].find((candidate) => candidate.name.value === name);
+    if (!item) throw new Error(`expected a default ${name} item`);
+    return item;
+  };
+
+  const record = (item, isOverflowItem = false) => {
+    const wrapper = mount(ToolbarButton, { props: { toolbarItem: item, isOverflowItem } });
+    try {
+      return recordSurfaceText(wrapper.element);
+    } finally {
+      wrapper.unmount();
+    }
+  };
+
+  it.each([
+    { locale: 'en', i18n: ENGLISH_I18N },
+    { locale: 'pt-BR', i18n: PORTUGUESE },
+  ])('records toggle and command buttons with their state in $locale', async ({ locale, i18n }) => {
+    const sections = ['bold', 'italic', 'copyFormat', 'clearFormatting', 'link'].flatMap((name) => {
+      const item = defaultItem(i18n, name);
+      const off = record(item);
+      item.activate();
+      return [
+        `${name} inactive`,
+        off,
+        `${name} active`,
+        record(item),
+        `${name} active in the overflow menu`,
+        record(item, true),
+      ];
+    });
+    await expect(sections.join('\n')).toMatchFileSnapshot(`./__snapshots__/ToolbarButton/states.${locale}.txt`);
   });
 });

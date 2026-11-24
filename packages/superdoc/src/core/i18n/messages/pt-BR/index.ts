@@ -13,6 +13,7 @@ import { loading } from './loading.js';
 import { headerFooter } from './headerFooter.js';
 import { tableProperties } from './tableProperties.js';
 import { cellBackground } from './cellBackground.js';
+import { colors } from './colors.js';
 import { bookmark } from './bookmark.js';
 import { crossReference } from './crossReference.js';
 import { splitCell } from './splitCell.js';
@@ -40,6 +41,7 @@ export const ptBR = {
   headerFooter,
   tableProperties,
   cellBackground,
+  colors,
   bookmark,
   crossReference,
   splitCell,

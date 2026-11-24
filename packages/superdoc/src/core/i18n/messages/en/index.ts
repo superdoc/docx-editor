@@ -7,6 +7,7 @@ import { linkInput } from './linkInput.js';
 import { pageNumber } from './pageNumber.js';
 import { trackChanges } from './trackChanges.js';
 import { common } from './common.js';
+import { colors } from './colors.js';
 import { styles } from './styles.js';
 
 export const en = {
@@ -19,5 +20,6 @@ export const en = {
   pageNumber,
   trackChanges,
   common,
+  colors,
   styles,
 };

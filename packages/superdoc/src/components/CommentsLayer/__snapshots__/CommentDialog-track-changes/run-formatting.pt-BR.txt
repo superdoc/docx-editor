@@ -1,0 +1,2 @@
+div.comments-dialog lang="pt-BR" role="dialog" aria-label="Formatado: Fonte: (Padrão) Arial, Negrito"
+  span.change-type "Formatado: Fonte: (Padrão) Arial, Negrito"

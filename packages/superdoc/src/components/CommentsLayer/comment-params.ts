@@ -20,7 +20,7 @@ export type TrackedChangeRowImagePreview = {
   role?: string;
   width?: number;
   height?: number;
-  alt: string;
+  alt?: string;
 };
 
 export type CommentSelectionParams = {

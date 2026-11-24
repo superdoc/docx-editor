@@ -43,6 +43,14 @@ const SAMPLE_PARAMS: Readonly<Record<string, TrackedChangeLabelParam>> = {
   text: { excerpt: 'Oi' },
   from: trackedChangeLabel('listStyleNumbers'),
   to: trackedChangeLabel('listStyleBullets'),
+  details: trackedChangeLabel('formatFontColor', { color: trackedChangeLabel('colorRed') }),
+  first: trackedChangeLabel('formatBold'),
+  rest: trackedChangeLabel('formatItalic'),
+  detail: 'vertAlign superscript',
+  font: 'Arial',
+  style: 'double',
+  color: trackedChangeLabel('colorBlue'),
+  value: '12 pt',
 };
 
 function isLabelCode(code: string): code is TrackedChangeLabelCode {

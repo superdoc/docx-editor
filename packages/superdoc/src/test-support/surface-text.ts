@@ -3,6 +3,8 @@ const RECORDED_ATTRIBUTES = [
   'role',
   'aria-label',
   'aria-roledescription',
+  'aria-pressed',
+  'aria-checked',
   'title',
   'placeholder',
   'alt',

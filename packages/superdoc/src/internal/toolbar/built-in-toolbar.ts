@@ -977,7 +977,9 @@ export class BuiltInToolbar extends EventEmitter {
     if (!highlightItem) return;
     let options = this.#highlightOptions.get(highlightItem);
     if (!options) {
-      options = [{ key: 'color', type: 'render', render: () => renderColorOptions(this, highlightItem, [], true) }];
+      options = [
+        { key: 'color', type: 'render', render: () => renderColorOptions(this, highlightItem, this.#i18n.t, true) },
+      ];
       this.#highlightOptions.set(highlightItem, options);
     }
     highlightItem.nestedOptions.value = options;

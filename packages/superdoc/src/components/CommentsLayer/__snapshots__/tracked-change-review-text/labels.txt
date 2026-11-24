@@ -94,6 +94,192 @@ movedWithText {"move":{"code":"movedUp"},"text":{"excerpt":"Oi"}}
 movedInsertion {}
   en:    Moved (insertion)
   pt-BR: Movido (inserção)
+formatted {"details":{"code":"formatFontColor","params":{"color":{"code":"colorRed"}}}}
+  en:    Formatted: Font color: Red
+  pt-BR: Formatado: Cor da fonte: Vermelho
+formattedTable {}
+  en:    Formatted Table
+  pt-BR: Tabela formatada
+formatFont {"details":{"code":"formatFontColor","params":{"color":{"code":"colorRed"}}}}
+  en:    Format: Font Font color: Red
+  pt-BR: Formatado: Fonte: Cor da fonte: Vermelho
+formatDetails {"details":{"code":"formatFontColor","params":{"color":{"code":"colorRed"}}}}
+  en:    Format: Font color: Red
+  pt-BR: Formatado: Cor da fonte: Vermelho
+formattingList {"first":{"code":"formatBold"},"rest":{"code":"formatItalic"}}
+  en:    Bold, Italic
+  pt-BR: Negrito, Itálico
+formattingDetail {"detail":"vertAlign superscript"}
+  en:    vertAlign superscript
+  pt-BR: vertAlign superscript
+formatDefaultFont {"font":"Arial"}
+  en:    (Default) Arial
+  pt-BR: (Padrão) Arial
+formatBold {}
+  en:    Bold
+  pt-BR: Negrito
+formatBoldOff {}
+  en:    Bold off
+  pt-BR: Sem negrito
+formatItalic {}
+  en:    Italic
+  pt-BR: Itálico
+formatItalicOff {}
+  en:    Italic off
+  pt-BR: Sem itálico
+formatUnderline {}
+  en:    Underline
+  pt-BR: Sublinhado
+formatUnderlineOff {}
+  en:    Underline off
+  pt-BR: Sem sublinhado
+formatUnderlineStyle {"style":"double"}
+  en:    Underline double
+  pt-BR: Sublinhado double
+formatStrikethrough {}
+  en:    Strikethrough
+  pt-BR: Tachado
+formatStrikethroughOff {}
+  en:    Strikethrough off
+  pt-BR: Sem tachado
+formatFontColor {"color":{"code":"colorBlue"}}
+  en:    Font color: Blue
+  pt-BR: Cor da fonte: Azul
+colorRed {}
+  en:    Red
+  pt-BR: Vermelho
+colorYellow {}
+  en:    Yellow
+  pt-BR: Amarelo
+colorGreen {}
+  en:    Green
+  pt-BR: Verde
+colorBlue {}
+  en:    Blue
+  pt-BR: Azul
+colorBlack {}
+  en:    Black
+  pt-BR: Preto
+colorWhite {}
+  en:    White
+  pt-BR: Branco
+formatHighlight {"value":"12 pt"}
+  en:    Highlight 12 pt
+  pt-BR: Realce 12 pt
+formatAlignment {"value":"12 pt"}
+  en:    Alignment 12 pt
+  pt-BR: Alinhamento 12 pt
+formatStyle {"value":"12 pt"}
+  en:    Style 12 pt
+  pt-BR: Estilo 12 pt
+formatSpaceBefore {"value":"12 pt"}
+  en:    Space before 12 pt
+  pt-BR: Espaço antes 12 pt
+formatSpaceAfter {"value":"12 pt"}
+  en:    Space after 12 pt
+  pt-BR: Espaço depois 12 pt
+formatLineSpacing {"value":"12 pt"}
+  en:    Line spacing 12 pt
+  pt-BR: Espaçamento entre linhas 12 pt
+formatLeftIndent {"value":"12 pt"}
+  en:    Left indent 12 pt
+  pt-BR: Recuo à esquerda 12 pt
+formatRightIndent {"value":"12 pt"}
+  en:    Right indent 12 pt
+  pt-BR: Recuo à direita 12 pt
+formatHighlightInline {"value":"12 pt"}
+  en:    highlight 12 pt
+  pt-BR: realce 12 pt
+formatAlignmentInline {"value":"12 pt"}
+  en:    alignment 12 pt
+  pt-BR: alinhamento 12 pt
+formatStyleInline {"value":"12 pt"}
+  en:    style 12 pt
+  pt-BR: estilo 12 pt
+formatSpaceBeforeInline {"value":"12 pt"}
+  en:    space before 12 pt
+  pt-BR: espaço antes 12 pt
+formatSpaceAfterInline {"value":"12 pt"}
+  en:    space after 12 pt
+  pt-BR: espaço depois 12 pt
+formatLineSpacingInline {"value":"12 pt"}
+  en:    line spacing 12 pt
+  pt-BR: espaçamento entre linhas 12 pt
+formatLeftIndentInline {"value":"12 pt"}
+  en:    left indent 12 pt
+  pt-BR: recuo à esquerda 12 pt
+formatRightIndentInline {"value":"12 pt"}
+  en:    right indent 12 pt
+  pt-BR: recuo à direita 12 pt
+alignmentLeft {}
+  en:    left
+  pt-BR: à esquerda
+alignmentCenter {}
+  en:    center
+  pt-BR: centralizado
+alignmentRight {}
+  en:    right
+  pt-BR: à direita
+alignmentBoth {}
+  en:    both
+  pt-BR: justificado
+alignmentStart {}
+  en:    start
+  pt-BR: no início
+alignmentEnd {}
+  en:    end
+  pt-BR: no fim
+alignmentDistribute {}
+  en:    distribute
+  pt-BR: distribuído
+indentLeft {"value":"12 pt"}
+  en:    Indent: Left: 12 pt
+  pt-BR: Recuo: À esquerda: 12 pt
+indentRight {"value":"12 pt"}
+  en:    Indent: Right: 12 pt
+  pt-BR: Recuo: À direita: 12 pt
+spaceBefore {"value":"12 pt"}
+  en:    Space before: 12 pt
+  pt-BR: Espaço antes: 12 pt
+spaceAfter {"value":"12 pt"}
+  en:    Space after: 12 pt
+  pt-BR: Espaço depois: 12 pt
+lineSpacing {"value":"12 pt"}
+  en:    Line spacing: 12 pt
+  pt-BR: Espaçamento entre linhas: 12 pt
+lineSpacingExactly {"value":"12 pt"}
+  en:    Exactly 12 pt
+  pt-BR: Exatamente 12 pt
+lineSpacingAtLeast {"value":"12 pt"}
+  en:    At least 12 pt
+  pt-BR: Pelo menos 12 pt
+lineSpacingSingle {}
+  en:    Single
+  pt-BR: Simples
+lineSpacingDouble {}
+  en:    Double
+  pt-BR: Duplo
+lineSpacingLines {"count":3}
+  en:    3 lines
+  pt-BR: 3 linhas
+mergedCells {}
+  en:    Merged cells
+  pt-BR: Células mescladas
+splitCells {}
+  en:    Split cells
+  pt-BR: Dividir células
+splitTable {}
+  en:    Split table
+  pt-BR: Tabela dividida
+tableCellMergeCaption {}
+  en:    table cell merge
+  pt-BR: células da tabela mescladas
+cellMergeCaption {}
+  en:    cell merge
+  pt-BR: células mescladas
+tableCellSplitCaption {}
+  en:    table cell split
+  pt-BR: células da tabela divididas
 mergedListItems {}
   en:    Merged list items
   pt-BR: Itens de lista mesclados

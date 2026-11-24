@@ -317,12 +317,13 @@ export const useCommentsStore = defineStore('comments', () => {
   const superdocStore: CommentsSuperdocStore = useSuperdocStore();
   const findDocument = (documentId: unknown) =>
     typeof documentId === 'string' ? superdocStore.getDocument(documentId) : undefined;
-  const commentsConfig: CommentsStoreConfig = reactive({
+  const defaultCommentsConfig = (): CommentsStoreConfig => ({
     name: 'comments',
     readOnly: false,
     allowResolve: true,
     showResolved: false,
   });
+  const commentsConfig: CommentsStoreConfig = reactive(defaultCommentsConfig());
   const readOnlyMutationOutcome = () => ({ ok: false, reason: 'read-only-document' });
   // `allowResolve: false` is a policy, not a presentation choice: the built-in
   // dialog and header already hide the affordance, but a custom comment UI
@@ -4173,7 +4174,19 @@ export const useCommentsStore = defineStore('comments', () => {
     }
   };
 
+  const release = () => {
+    for (const timer of Object.values(debounceTimers)) clearTimeout(timer);
+    committedReviewPresentations.value = {};
+    commentsList.value = [];
+    reviewDirectoryList.value = [];
+    pendingComment.value = null;
+    commentsParentElement.value = null;
+    for (const key of Object.keys(commentsConfig)) Reflect.deleteProperty(commentsConfig, key);
+    Object.assign(commentsConfig, defaultCommentsConfig());
+  };
+
   return {
+    release,
     COMMENT_EVENTS,
     hasSyncedCollaborationComments,
     editingCommentId,

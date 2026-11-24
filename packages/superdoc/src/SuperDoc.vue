@@ -606,7 +606,6 @@ const {
 } = commentsStore;
 const { proxy, superdoc } = useSuperDocInstance();
 const commentsLayoutBridge = getCommentsLayoutBridge(superdoc);
-(commentsStore as ShellCommentsStoreActions & { proxy?: typeof proxy }).proxy = proxy;
 const documentOpenTelemetry = createDocumentOpenTelemetry(superdoc.config);
 
 // Resolve the single v2 integration object. superdoc@2 source-resolves the

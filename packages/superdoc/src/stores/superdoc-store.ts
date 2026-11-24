@@ -125,6 +125,15 @@ export const useSuperdocStore = defineStore('superdoc', () => {
     measurementUnit.value = DEFAULT_MEASUREMENT_UNIT;
   };
 
+  const release = () => {
+    // SD-8234: computed values that returned this list keep the array itself, so empty it before replacing it.
+    documents.value.splice(0);
+    reset();
+    for (const key of Object.keys(modules)) Reflect.deleteProperty(modules, key);
+    currentConfig.value = null;
+    exceptionHandler = null;
+  };
+
   const documentScroll = reactive({
     scrollTop: 0,
     scrollLeft: 0,
@@ -240,7 +249,8 @@ export const useSuperdocStore = defineStore('superdoc', () => {
           activeScope.onFailure((error) => {
             loadFailureReported = true;
             pendingLoads.delete(activeScope);
-            documents.value = documents.value.filter((entry) => entry.loadScope !== activeScope);
+            const documentIndex = documents.value.findIndex((entry) => entry.loadScope === activeScope);
+            if (documentIndex !== -1) documents.value.splice(documentIndex, 1);
             emitException({ error, code: error.code, stage: 'document-init', document: doc, documentId: doc.id });
           });
           activeScope.assertActive();
@@ -461,6 +471,7 @@ export const useSuperdocStore = defineStore('superdoc', () => {
     init,
     setExceptionHandler,
     reset,
+    release,
     handlePageReady,
     getDocument,
     removeDocument,

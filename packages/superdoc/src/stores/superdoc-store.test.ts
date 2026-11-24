@@ -1,10 +1,13 @@
 import { describe, it, expect, beforeEach, afterEach, vi, type MockInstance } from 'vite-plus/test';
 import { createPinia, setActivePinia } from 'pinia';
+import { computed } from 'vue';
 import { useSuperdocStore } from './superdoc-store.js';
+import { useCommentsStore } from './comments-store.js';
 import { DOCX, PDF, HTML, getFileObject } from '@superdoc/common';
 import { normalizeDocumentEntry } from '../core/helpers/file.js';
 import { DocumentLoadError } from '../core/helpers/document-load.js';
 import type { Document, InternalConfig, RuntimeDocument, SuperDocExceptionPayload } from '../core/types/index.js';
+import { collectGarbage } from '../test-support/collect-garbage.js';
 
 vi.mock('@superdoc/common', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@superdoc/common')>();
@@ -473,5 +476,90 @@ describe('opt-in initial load lifetime', () => {
     expect(failures).toHaveLength(1);
     if (!('code' in failures[0])) throw new Error('expected a coded failure');
     expect(failures[0].code).toBe('DOCUMENT_LOAD_TIMEOUT');
+  });
+});
+
+describe('SuperDoc Store - release (SD-8234)', () => {
+  const holdOwner = async (store: ReturnType<typeof useSuperdocStore>) => {
+    const owner = { exceptions: 0 };
+    await store.init(
+      createTestConfig([{ data: new File(['x'], 'test.docx', { type: DOCX }), name: 'test.docx', type: DOCX }], {
+        onException: () => {
+          owner.exceptions += 1;
+        },
+        modules: {
+          comments: {
+            permissionResolver: () => {
+              owner.exceptions += 1;
+              return true;
+            },
+          },
+        },
+      }),
+    );
+    store.setExceptionHandler(() => {
+      owner.exceptions += 1;
+    });
+    return new WeakRef(owner);
+  };
+
+  beforeEach(() => {
+    setActivePinia(createPinia());
+  });
+
+  it('keeps the owner of its config after reset() while a computed still holds the documents', async () => {
+    const store = useSuperdocStore();
+    const owner = await holdOwner(store);
+    const documents = computed(() => store.documents);
+    expect(documents.value).toHaveLength(1);
+
+    store.reset();
+    await collectGarbage();
+
+    expect(owner.deref()).toBeDefined();
+  });
+
+  it('clears the sidebar document list when the load exception callback releases the store', async () => {
+    const store = useSuperdocStore();
+    const comments = useCommentsStore();
+    const controller = new AbortController();
+    const remaining: RuntimeDocument['id'][][] = [];
+    const onException = vi.fn(() => {
+      remaining.push(store.documents.map(({ id }) => id));
+      store.release();
+    });
+    const first = { id: 'first', type: DOCX, data: new File(['x'], 'first.docx', { type: DOCX }) };
+    const cancelled = {
+      id: 'cancelled',
+      type: DOCX,
+      data: new File(['x'], 'cancelled.docx', { type: DOCX }),
+      load: { signal: controller.signal },
+    };
+    await store.init(createTestConfig([first, cancelled], { onException }));
+    const sidebarDocuments = comments.documentsWithConverations;
+    expect(sidebarDocuments.map(({ id }) => id)).toEqual(['first', 'cancelled']);
+
+    controller.abort();
+
+    expect(onException).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ code: 'DOCUMENT_LOAD_CANCELLED', documentId: 'cancelled' }),
+    );
+    expect(remaining).toEqual([['first']]);
+    expect(sidebarDocuments).toHaveLength(0);
+    expect(store.documents).toHaveLength(0);
+  });
+
+  it('frees the owner of its config after release() even while a computed still holds the documents', async () => {
+    const store = useSuperdocStore();
+    const owner = await holdOwner(store);
+    const documents = computed(() => store.documents);
+    const previousDocuments = documents.value;
+    expect(previousDocuments).toHaveLength(1);
+
+    store.release();
+    await collectGarbage();
+
+    expect(previousDocuments).toHaveLength(0);
+    expect(owner.deref()).toBeUndefined();
   });
 });

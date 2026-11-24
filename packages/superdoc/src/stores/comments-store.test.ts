@@ -6,6 +6,7 @@ import { useCommentsStore } from './comments-store.js';
 import { useSuperdocStore } from './superdoc-store.js';
 import { makeV2CommentsAdapter, makeV2TrackedChangesAdapter } from '../test-support/v2-review-adapters.js';
 import useComment from '../components/CommentsLayer/use-comment.js';
+import { collectGarbage } from '../test-support/collect-garbage.js';
 
 const ONE_BY_ONE_PNG =
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4//8/AwAI/AL+KD0aVQAAAABJRU5ErkJggg==';
@@ -5724,5 +5725,45 @@ describe('comments-store deleted comment change entries', () => {
     expect(store.commentsList).toEqual([]);
     expect(superdoc.emit).not.toHaveBeenCalled();
     expect(superdoc.ydoc.getArray('comments').toJSON()).toEqual([{ commentId: 'tc-stale' }]);
+  });
+});
+
+describe('comments-store release (SD-8234)', () => {
+  const holdDocument = (store: ReturnType<typeof useCommentsStore>) => {
+    const document = { contextUpdates: 0 };
+    const moduleConfig = {
+      permissionResolver: () => {
+        document.contextUpdates += 1;
+        return true;
+      },
+    };
+    store.init(moduleConfig);
+    store.committedReviewPresentations = {
+      'doc-1': {
+        groupOrder: { open: [], resolved: [] },
+        updateContext: () => {
+          document.contextUpdates += 1;
+        },
+      },
+    };
+    store.commentsList = [useComment(makeOpenRow())];
+    return new WeakRef(document);
+  };
+
+  beforeEach(() => {
+    setActivePinia(createPinia());
+  });
+
+  it('frees a closed document held by its review presentation after release()', async () => {
+    const store = useCommentsStore();
+    const document = holdDocument(store);
+
+    store.release();
+    await collectGarbage();
+
+    expect(document.deref()).toBeUndefined();
+    expect(store.commentsList).toEqual([]);
+    expect(store.committedReviewPresentations).toEqual({});
+    expect(store.getConfig).toEqual({ name: 'comments', readOnly: false, allowResolve: true, showResolved: false });
   });
 });

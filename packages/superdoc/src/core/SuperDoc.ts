@@ -4366,7 +4366,8 @@ export class SuperDoc extends EventEmitter<SuperDocEventMap> {
       this.#log('[superdoc] Unmounting app');
       // `superdocStore` is populated in `#initVueApp` alongside `this.app`,
       // so the guard above also asserts the store is ready.
-      this.superdocStore?.reset();
+      this.superdocStore?.release();
+      this.commentsStore?.release();
       this.app.unmount();
       this.removeAllListeners();
       delete this.app.config.globalProperties.$config;

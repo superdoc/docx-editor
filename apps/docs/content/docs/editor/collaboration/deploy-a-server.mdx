@@ -186,6 +186,14 @@ accepted attribution stamp and advances its Yjs clock. Apply, persist, and relay
 queue as other admitted updates so the writer's next update has all its dependencies. Derive permissions from
 your application's authentication and authorization policy.
 
+A tracked insertion from the typed client also records two revision claim entries for the inserted revision under
+the writer's client ID. The validator accepts them as part of the suggestion when they name that revision and that
+writer. When the session closes, the client sends one more packet that marks its claim entries as retired, so the
+revision ID is no longer reserved for that writer's history. The validator reports this packet as `attribution`
+with the reason `revision-claims-retired`. It accepts only claim entries that the writer itself wrote, whether still
+active or already released by another peer's settlement, each replaced by its retired form, with no other change.
+Admit, persist, and relay it like the attribution refresh.
+
 The validator covers committed typed SuperDoc room schema 2.0, story schema 1.2, and package unit schema 1.0. It
 targets the canonical `/word/document.xml` main story with no table records. A supported target is an ordinary native
 paragraph with unformatted text, empty paragraph properties, no source-run boundaries, and no existing inline or
@@ -224,7 +232,7 @@ updates only the matching story actor entry.
 | `comment`      | `anchored-comment-created`                                                                                                                                                        |
 | `suggestion`   | `tracked-text-inserted`                                                                                                                                                           |
 | `edit`         | `direct-text-inserted` or `mixed-operations`                                                                                                                                      |
-| `attribution`  | `story-attribution-refreshed`. Use the application's room write permission.                                                                                                       |
+| `attribution`  | `story-attribution-refreshed` or `revision-claims-retired`. Use the application's room write permission.                                                                          |
 | `noop`         | `no-new-effects`. Drop an empty packet or replay.                                                                                                                                 |
 | `invalid`      | `malformed-update` or `malformed-structure`. Deny.                                                                                                                                |
 | `unverifiable` | `baseline-has-pending`, `pending-structs`, `pending-deletions`, `overlapping-structs`, `unsupported-baseline`, or `room-mismatch`. Deny and recover from your trusted room state. |

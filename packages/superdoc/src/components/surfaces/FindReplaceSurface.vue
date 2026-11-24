@@ -2,6 +2,7 @@
 import { ref, onMounted, computed } from 'vue';
 import type { PropType } from 'vue';
 import type { FindReplaceHandle, SurfaceComponentProps, SurfaceMode, SurfaceRequest } from '../../core/types/index.js';
+import { useUiLang } from '../../composables/use-ui-lang.js';
 
 const props = defineProps({
   // Reserved surface props (injected by SurfaceFloating)
@@ -14,6 +15,7 @@ const props = defineProps({
   findReplace: { type: Object as PropType<FindReplaceHandle>, required: true },
 });
 
+const uiLang = useUiLang();
 const findInputRef = ref<HTMLInputElement | null>(null);
 
 // Replace controls are disabled when there are no matches, a replace is in
@@ -136,7 +138,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="sd-find-replace" @keydown.esc.stop="handleClose">
+  <div class="sd-find-replace" :lang="uiLang.surface" @keydown.esc.stop="handleClose">
     <!-- Find row -->
     <div class="sd-find-replace__row">
       <button

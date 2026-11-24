@@ -4,6 +4,8 @@ import { nextTick, ref, computed } from 'vue';
 import FindReplaceSurface from './FindReplaceSurface.vue';
 import { surfaceRequest } from '../../test-support/surface-request.js';
 import type { FindReplaceHandle, ResolvedFindReplaceTexts } from '../../core/types/index.js';
+import { ENGLISH_I18N, loadSuperDocI18n, type SuperDocI18n } from '../../core/i18n/create-i18n.js';
+import { SUPERDOC_I18N_KEY } from '../../composables/use-superdoc-i18n.js';
 
 const DEFAULT_TEXTS: ResolvedFindReplaceTexts = {
   findPlaceholder: 'Find',
@@ -74,8 +76,9 @@ function createHandle(overrides: { stealFocusInto?: HTMLElement; handle?: Partia
   } satisfies FindReplaceHandle;
 }
 
-function mountSurface(handle: FindReplaceHandle) {
+function mountSurface(handle: FindReplaceHandle, i18n: SuperDocI18n = ENGLISH_I18N) {
   return mount(FindReplaceSurface, {
+    global: { provide: { [SUPERDOC_I18N_KEY]: i18n } },
     attachTo: document.body,
     props: {
       surfaceId: 'fr-1',
@@ -388,5 +391,24 @@ describe('FindReplaceSurface — keyboard focus (SD-3045)', () => {
     } finally {
       stealTarget.remove();
     }
+  });
+});
+
+describe('FindReplaceSurface — interface lang', () => {
+  it('adds no lang with no locale', () => {
+    const wrapper = mountSurface(createHandle({ handle: { showReplace: ref(true) } }));
+    expect(wrapper.findAll('[lang]')).toHaveLength(0);
+    wrapper.unmount();
+  });
+
+  it('tags the surface root once; controls, count and inputs inherit it', async () => {
+    const portuguese = await loadSuperDocI18n({ locale: 'pt-BR' });
+    const wrapper = mountSurface(createHandle({ handle: { showReplace: ref(true) } }), portuguese);
+    expect(wrapper.findAll('[lang]').map((element) => element.classes()[0])).toEqual(['sd-find-replace']);
+    expect(wrapper.attributes('lang')).toBe('pt-BR');
+    for (const element of wrapper.findAll('button, input, .sd-find-replace__count')) {
+      expect(element.element.closest('[lang]')?.getAttribute('lang')).toBe('pt-BR');
+    }
+    wrapper.unmount();
   });
 });

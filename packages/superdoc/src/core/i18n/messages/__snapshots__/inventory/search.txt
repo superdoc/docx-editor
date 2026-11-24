@@ -1,1 +1,69 @@
-(no strings)
+search.findPlaceholder
+  en:    Find
+  pt-BR: Localizar
+search.findAriaLabel
+  en:    Find text
+  pt-BR: Texto a localizar
+search.replacePlaceholder
+  en:    Replace
+  pt-BR: Substituir
+search.replaceAriaLabel
+  en:    Replace text
+  pt-BR: Texto de substituição
+search.noResultsLabel
+  en:    No results
+  pt-BR: Nenhum resultado
+search.matchCount
+  en:    {current} of {total}
+  pt-BR: {current} de {total}
+search.previousMatchLabel
+  en:    Previous match (Shift+Enter)
+  pt-BR: Resultado anterior (Shift+Enter)
+search.previousMatchAriaLabel
+  en:    Previous match
+  pt-BR: Resultado anterior
+search.nextMatchLabel
+  en:    Next match (Enter)
+  pt-BR: Próximo resultado (Enter)
+search.nextMatchAriaLabel
+  en:    Next match
+  pt-BR: Próximo resultado
+search.closeLabel
+  en:    Close (Escape)
+  pt-BR: Fechar (Esc)
+search.closeAriaLabel
+  en:    Close find and replace
+  pt-BR: Fechar localizar e substituir
+search.replaceLabel
+  en:    Replace
+  pt-BR: Substituir
+search.replaceAllLabel
+  en:    All
+  pt-BR: Tudo
+search.toggleReplaceLabel
+  en:    Toggle replace
+  pt-BR: Mostrar ou ocultar substituição
+search.toggleReplaceAriaLabel
+  en:    Toggle replace
+  pt-BR: Mostrar ou ocultar substituição
+search.matchCaseLabel
+  en:    Aa
+  pt-BR: Aa
+search.matchCaseAriaLabel
+  en:    Match case
+  pt-BR: Diferenciar maiúsculas e minúsculas
+search.regexLabel
+  en:    .*
+  pt-BR: .*
+search.regexAriaLabel
+  en:    Use regular expression
+  pt-BR: Usar expressão regular
+search.invalidPatternLabel
+  en:    Invalid pattern
+  pt-BR: Padrão inválido
+search.ignoreDiacriticsLabel
+  en:    ä≡a
+  pt-BR: ä≡a
+search.ignoreDiacriticsAriaLabel
+  en:    Ignore diacritics
+  pt-BR: Ignorar acentos

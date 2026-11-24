@@ -21,7 +21,7 @@ type HeaderCommentsStore = { pendingComment: object | null };
 
 const emit = defineEmits(['resolve', 'reject', 'reopen', 'overflow-select']);
 const commentsStore: HeaderCommentsStore = useCommentsStore();
-const { formatCommentDate } = useSuperDocI18n();
+const { formatCommentDate, t } = useSuperDocI18n();
 const uiLang = useUiLang();
 
 const props = defineProps({
@@ -134,8 +134,8 @@ const trackedChangeThreadParentId = computed(() => trackedChangeThreadParentIdFo
 const { uiFontFamily } = useUiFontFamily();
 
 const OVERFLOW_OPTIONS = Object.freeze({
-  edit: { label: 'Edit', key: 'edit' },
-  delete: { label: 'Delete', key: 'delete' },
+  edit: { label: t('comments.edit'), key: 'edit' },
+  delete: { label: t('comments.delete'), key: 'delete' },
 });
 
 type OverflowOption = (typeof OVERFLOW_OPTIONS)[keyof typeof OVERFLOW_OPTIONS];
@@ -327,7 +327,8 @@ const getCurrentUser = computed(() => {
       <Avatar :user="getCurrentUser" class="avatar" />
       <div class="user-info">
         <div class="user-name" :lang="uiLang.documentText">
-          {{ getCurrentUser.name }}<span v-if="isImported" class="imported-tag" :lang="uiLang.surface">IMPORTED</span>
+          {{ getCurrentUser.name
+          }}<span v-if="isImported" class="imported-tag" :lang="uiLang.surface">{{ t('comments.imported') }}</span>
         </div>
         <div class="user-timestamp" v-if="props.comment.createdTime">
           {{ formatCommentDate(props.comment.createdTime) }}
@@ -337,27 +338,31 @@ const getCurrentUser = computed(() => {
 
     <!-- Action buttons — visible on card hover and when active -->
     <div class="overflow-menu" :class="{ 'is-visible': props.isActive }">
-      <div
+      <button
+        type="button"
         v-if="allowResolve"
         class="overflow-menu__icon"
         data-comment-action="resolve"
         :class="{ 'sd-is-disabled': Boolean(resolveDisabledReason) }"
         :data-disabled-reason="resolveDisabledReason || null"
         :aria-disabled="Boolean(resolveDisabledReason)"
+        :aria-label="props.comment.trackedChange ? t('comments.acceptChange') : t('comments.resolve')"
         v-html="superdocIcons.markDone"
         @click.stop.prevent="handleResolve"
-      ></div>
+      ></button>
 
-      <div
+      <button
+        type="button"
         v-if="allowReject"
         class="overflow-menu__icon"
         data-comment-action="reject"
         :class="{ 'sd-is-disabled': Boolean(rejectDisabledReason) }"
         :data-disabled-reason="rejectDisabledReason || null"
         :aria-disabled="Boolean(rejectDisabledReason)"
+        :aria-label="t('comments.rejectChange')"
         v-html="superdocIcons.rejectChange"
         @click.stop.prevent="handleReject"
-      ></div>
+      ></button>
 
       <div
         v-if="allowReopen"
@@ -366,7 +371,7 @@ const getCurrentUser = computed(() => {
         :data-disabled-reason="reopenDisabledReason || null"
         :data-comment-reopen="true"
         :aria-disabled="Boolean(reopenDisabledReason)"
-        title="Reopen comment"
+        :title="t('comments.reopen')"
         v-html="superdocIcons.reopen"
         @click.stop.prevent="handleReopen"
       ></div>
@@ -435,7 +440,8 @@ const getCurrentUser = computed(() => {
   pointer-events: none;
   transition: opacity 150ms ease;
 }
-.overflow-menu.is-visible {
+.overflow-menu.is-visible,
+.overflow-menu:focus-within {
   opacity: 1;
   pointer-events: auto;
 }
@@ -449,6 +455,9 @@ const getCurrentUser = computed(() => {
   height: 14px;
   padding: 3px;
   border-radius: 50%;
+  border: 0;
+  background-color: transparent;
+  font: inherit;
   color: var(--sd-ui-text, #47484a);
   cursor: pointer;
   transition: all 250ms ease;

@@ -207,7 +207,7 @@ const emit = defineEmits<{
   'dialog-exit': [];
   resize: [];
 }>();
-const { formatCommentDate } = useSuperDocI18n();
+const { formatCommentDate, t } = useSuperDocI18n();
 const uiLang = useUiLang();
 
 const props = defineProps({
@@ -553,8 +553,8 @@ const isDialogActive = computed(() => {
 /* ── Step 1: Resolved badge ── */
 const resolvedBadgeLabel = computed(() => {
   if (!isCommentResolved(props.comment)) return null;
-  if (!props.comment.trackedChange) return 'Resolved';
-  return props.comment.trackedChangeDecision === 'reject' ? 'Rejected' : 'Accepted';
+  if (!props.comment.trackedChange) return t('comments.resolved');
+  return props.comment.trackedChangeDecision === 'reject' ? t('comments.rejected') : t('comments.accepted');
 });
 
 const resolutionActor = computed(() => {
@@ -633,13 +633,13 @@ watch(
 );
 const commentSaveFailure = ref('');
 const commentSaveFailureMessage = (outcome?: MutationOutcome, hasDraft = true) => {
-  const reason =
+  const failure =
     outcome?.detail === 'document-mode-read-only'
-      ? ' because the document or connection is read-only'
+      ? t('comments.saveFailedReadOnly')
       : outcome?.code === 'PERMISSION_DENIED'
-        ? ' because you do not have permission'
-        : '';
-  return `Your comment could not be saved${reason}.${hasDraft ? ' Your draft is still here. Try again or cancel.' : ' Try again.'}`;
+        ? t('comments.saveFailedPermission')
+        : t('comments.saveFailed');
+  return `${failure} ${hasDraft ? t('comments.saveFailedDraftKept') : t('comments.saveFailedTryAgain')}`;
 };
 const publishReplySession = (session: CommentReplySession, submissionOnly = false) => {
   if (
@@ -750,8 +750,10 @@ const handleDialogClick = (event: MouseEvent) => {
 
 const dialogAccessibleLabel = computed(() => {
   if (props.comment.trackedChangeLabel) return props.comment.trackedChangeLabel;
-  if (props.comment.trackedChange) return 'Tracked change discussion';
-  return props.comment.creatorName ? `Comment by ${props.comment.creatorName}` : 'Comment thread';
+  if (props.comment.trackedChange) return t('comments.trackedChangeThread');
+  return props.comment.creatorName
+    ? t('comments.commentThreadBy', { name: props.comment.creatorName })
+    : t('comments.commentThread');
 });
 
 /* ── Step 2: Text truncation ── */
@@ -1387,11 +1389,11 @@ const clearTrackedChangeDecisionFailure = () => {
 const trackedChangeDecisionFailureMessage = computed(() => {
   const failure = trackedChangeDecisionFailure.value;
   if (!failure) return null;
-  const action = failure.decision === 'reject' ? 'reject' : 'accept';
+  const rejected = failure.decision === 'reject';
   if (failure.reason === 'stale-catalog') {
-    return `Couldn't ${action} this change because the review list is stale.`;
+    return rejected ? t('comments.rejectFailedStale') : t('comments.acceptFailedStale');
   }
-  return `Couldn't ${action} this change.`;
+  return rejected ? t('comments.rejectFailed') : t('comments.acceptFailed');
 });
 
 const retryTrackedChangeDecision = () => {
@@ -1948,16 +1950,20 @@ watch(isV2WriteDisabled, (isDisabled) => {
           :include-header="false"
         />
       </div>
-      <p v-if="commentSaveFailure" class="tracked-change-decision-alert" role="alert">{{ commentSaveFailure }}</p>
+      <p v-if="commentSaveFailure" class="tracked-change-decision-alert" role="alert">
+        {{ commentSaveFailure }}
+      </p>
       <div class="reply-actions">
-        <button class="sd-button reply-btn-cancel" @click.stop.prevent="handleCancel">Cancel</button>
+        <button class="sd-button reply-btn-cancel" @click.stop.prevent="handleCancel">
+          {{ t('comments.cancel') }}
+        </button>
         <button
           class="sd-button primary reply-btn-primary"
           @click.stop.prevent="handleAddComment"
           :disabled="!hasTextContent || isSubmittingNewComment"
           :class="{ 'sd-is-disabled': !hasTextContent || isSubmittingNewComment }"
         >
-          Comment
+          {{ t('comments.addComment') }}
         </button>
       </div>
     </template>
@@ -1969,7 +1975,8 @@ watch(isV2WriteDisabled, (isDisabled) => {
         <span class="resolved-badge__icon" v-html="superdocIcons.markDone"></span>
         {{ resolvedBadgeLabel }}
         <template v-if="resolutionActor"
-          >by <span data-resolution-actor :lang="uiLang.documentText">{{ resolutionActor }}</span></template
+          >{{ t('comments.resolvedBy') }}
+          <span data-resolution-actor :lang="uiLang.documentText">{{ resolutionActor }}</span></template
         >
         <time v-if="resolutionTime" data-resolution-time :datetime="resolutionTime.datetime">{{
           resolutionTime.text
@@ -1986,7 +1993,9 @@ watch(isV2WriteDisabled, (isDisabled) => {
         />
       </div>
 
-      <p v-if="commentSaveFailure" class="tracked-change-decision-alert" role="alert">{{ commentSaveFailure }}</p>
+      <p v-if="commentSaveFailure" class="tracked-change-decision-alert" role="alert">
+        {{ commentSaveFailure }}
+      </p>
 
       <!-- Comments and their threaded (sub) comments are rendered here -->
       <div v-for="(comment, index) in visibleComments" :key="comment.commentId" class="conversation-item">
@@ -2109,14 +2118,14 @@ watch(isV2WriteDisabled, (isDisabled) => {
             class="show-more-toggle"
             @click.stop.prevent="toggleTruncation"
           >
-            Show more
+            {{ t('comments.showMore') }}
           </div>
           <div
             v-if="textExpanded && isTextOverflowing && index === 0"
             class="show-more-toggle"
             @click.stop.prevent="toggleTruncation"
           >
-            Show less
+            {{ t('comments.showLess') }}
           </div>
         </div>
 
@@ -2141,7 +2150,9 @@ watch(isV2WriteDisabled, (isDisabled) => {
               />
             </div>
             <div class="reply-actions">
-              <button class="sd-button reply-btn-cancel" @click.stop.prevent="handleCancel">Cancel</button>
+              <button class="sd-button reply-btn-cancel" @click.stop.prevent="handleCancel">
+                {{ t('comments.cancel') }}
+              </button>
               <button
                 class="sd-button primary reply-btn-primary"
                 @click.stop.prevent="handleCommentUpdate(comment)"
@@ -2149,7 +2160,7 @@ watch(isV2WriteDisabled, (isDisabled) => {
                 :class="{ 'sd-is-disabled': !hasTextContent || isV2WriteDisabled }"
                 :data-disabled-reason="isV2WriteDisabled ? (v2WriteCapability?.reason ?? null) : null"
               >
-                Update
+                {{ t('comments.update') }}
               </button>
             </div>
           </div>
@@ -2158,14 +2169,14 @@ watch(isV2WriteDisabled, (isDisabled) => {
             class="show-more-toggle"
             @click.stop.prevent="toggleTruncation"
           >
-            Show more
+            {{ t('comments.showMore') }}
           </div>
           <div
             v-if="textExpanded && isTextOverflowing && index === 0 && !isEditingThisComment(comment)"
             class="show-more-toggle"
             @click.stop.prevent="toggleTruncation"
           >
-            Show less
+            {{ t('comments.showLess') }}
           </div>
         </div>
 
@@ -2181,7 +2192,11 @@ watch(isV2WriteDisabled, (isDisabled) => {
                 class="mini-avatar"
               />
             </div>
-            <span>{{ collapsedReplyCount }} more {{ collapsedReplyCount === 1 ? 'reply' : 'replies' }}</span>
+            <span>{{
+              t(collapsedReplyCount === 1 ? 'comments.moreReply' : 'comments.moreReplies', {
+                count: collapsedReplyCount,
+              })
+            }}</span>
           </div>
         </template>
 
@@ -2196,7 +2211,7 @@ watch(isV2WriteDisabled, (isDisabled) => {
           class="sd-button tracked-change-decision-alert__retry"
           @click.stop.prevent="retryTrackedChangeDecision"
         >
-          Retry
+          {{ t('comments.retry') }}
         </button>
       </div>
 
@@ -2211,7 +2226,7 @@ watch(isV2WriteDisabled, (isDisabled) => {
           :class="{ 'sd-is-disabled': isV2WriteDisabled }"
           :data-disabled-reason="isV2WriteDisabled ? (v2WriteCapability?.reason ?? null) : null"
         >
-          Reply or add others with @
+          {{ t('comments.replyPrompt') }}
         </button>
         <div v-else class="reply-expanded">
           <div class="reply-input-wrapper">
@@ -2224,7 +2239,9 @@ watch(isV2WriteDisabled, (isDisabled) => {
             />
           </div>
           <div class="reply-actions">
-            <button class="sd-button reply-btn-cancel" @click.stop.prevent="handleCancel">Cancel</button>
+            <button class="sd-button reply-btn-cancel" @click.stop.prevent="handleCancel">
+              {{ t('comments.cancel') }}
+            </button>
             <button
               class="sd-button primary reply-btn-primary"
               @click.stop.prevent="handleAddComment"
@@ -2232,7 +2249,7 @@ watch(isV2WriteDisabled, (isDisabled) => {
               :class="{ 'sd-is-disabled': !hasTextContent || isV2WriteDisabled || isSubmittingReply }"
               :data-disabled-reason="v2ReplyDisabledReason"
             >
-              Reply
+              {{ t('comments.addReply') }}
             </button>
           </div>
         </div>
@@ -2488,9 +2505,6 @@ watch(isV2WriteDisabled, (isDisabled) => {
   box-shadow: none;
   outline: none;
 }
-.new-comment-input-wrapper :deep(.sd-editor-placeholder::before) {
-  content: 'Comment or add others with @';
-}
 
 /* ── Reply pill & expanded input ── */
 .reply-pill {
@@ -2550,9 +2564,6 @@ watch(isV2WriteDisabled, (isDisabled) => {
   border: none;
   box-shadow: none;
   outline: none;
-}
-.reply-input-wrapper :deep(.sd-editor-placeholder::before) {
-  content: 'Reply or add others with @';
 }
 .reply-actions {
   display: flex;

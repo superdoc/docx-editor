@@ -41,6 +41,7 @@ vi.mock('./CommentsDropdown.vue', () => ({
 import CommentHeader from './CommentHeader.vue';
 import { SUPERDOC_I18N_KEY } from '../../composables/use-superdoc-i18n.js';
 import { ENGLISH_I18N, loadSuperDocI18n } from '../../core/i18n/create-i18n.js';
+import { recordSurfaceText } from '../../test-support/surface-text.js';
 
 const CREATED_TIME = 1767225600000;
 
@@ -523,5 +524,54 @@ describe('CommentHeader.vue', () => {
       await reopen.trigger('click');
       expect(wrapper.emitted('reopen')).toBeFalsy();
     });
+  });
+
+  describe('locale', () => {
+    const otherUser = { id: 'bob-id', email: 'bob@example.com', name: 'Bob' };
+    const owner = { id: 'alice-id', name: 'Alice', email: 'shared@example.com' };
+
+    it('makes the accept and reject actions native buttons', () => {
+      allowedPermissions = [PERMISSIONS.RESOLVE_OTHER, PERMISSIONS.REJECT_OTHER];
+      const { wrapper } = mountHeader({ currentUser: otherUser, comment: makeComment({ trackedChange: true }) });
+      for (const action of ['resolve', 'reject']) {
+        const element = wrapper.find(`[data-comment-action="${action}"]`).element;
+        expect(element instanceof HTMLButtonElement && element.type).toBe('button');
+      }
+    });
+
+    const LOCAL_TIME = new Date(2026, 0, 5, 15, 5).getTime();
+
+    const SCENARIOS = [
+      {
+        name: 'tracked-change-from-another-user',
+        permissions: [PERMISSIONS.RESOLVE_OTHER, PERMISSIONS.REJECT_OTHER],
+        currentUser: otherUser,
+        comment: () => makeComment({ trackedChange: true, createdTime: LOCAL_TIME }),
+      },
+      {
+        name: 'own-comment',
+        permissions: [PERMISSIONS.RESOLVE_OWN, PERMISSIONS.COMMENTS_DELETE_OWN],
+        currentUser: owner,
+        comment: () => makeComment({ createdTime: LOCAL_TIME }),
+      },
+      {
+        name: 'imported-comment',
+        permissions: [PERMISSIONS.RESOLVE_OTHER],
+        currentUser: otherUser,
+        comment: () => makeComment({ origin: 'word', createdTime: LOCAL_TIME }),
+      },
+    ];
+
+    it.each(SCENARIOS.flatMap((scenario) => ['en', 'pt-BR'].map((locale) => ({ ...scenario, locale }))))(
+      'records the $name header in $locale',
+      async ({ name, permissions, currentUser, comment, locale }) => {
+        allowedPermissions = permissions;
+        const i18n = locale === 'en' ? ENGLISH_I18N : await loadSuperDocI18n({ locale });
+        const { wrapper } = mountHeader({ currentUser, comment: comment(), i18n });
+        await expect(recordSurfaceText(wrapper.element)).toMatchFileSnapshot(
+          `./__snapshots__/CommentHeader/locale/${name}.${locale}.txt`,
+        );
+      },
+    );
   });
 });

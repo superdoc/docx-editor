@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, defineComponent, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import type { CSSProperties, PropType, VNodeChild } from 'vue';
+import { useUiLang } from '../../composables/use-ui-lang.js';
 
 type CommentsDropdownOption = {
   key: string;
@@ -26,6 +27,7 @@ const props = defineProps({
 });
 
 const emit = defineEmits(['select']);
+const uiLang = useUiLang();
 
 const isOpen = ref(false);
 const triggerRef = ref<HTMLElement | null>(null);
@@ -154,7 +156,7 @@ onBeforeUnmount(() => {
     </div>
 
     <Teleport to="body">
-      <div v-if="isOpen" ref="menuRef" class="comments-dropdown__menu" :style="menuStyle">
+      <div v-if="isOpen" ref="menuRef" class="comments-dropdown__menu" :style="menuStyle" :lang="uiLang.surface">
         <div
           v-for="option in options"
           :key="option.key"

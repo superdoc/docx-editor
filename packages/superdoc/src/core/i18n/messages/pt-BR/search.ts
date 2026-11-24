@@ -1,3 +1,27 @@
 import type { search as english } from '../en/search.js';
 
-export const search = {} satisfies Partial<Record<keyof typeof english, string>>;
+export const search = {
+  findPlaceholder: 'Localizar',
+  findAriaLabel: 'Texto a localizar',
+  replacePlaceholder: 'Substituir',
+  replaceAriaLabel: 'Texto de substituição',
+  noResultsLabel: 'Nenhum resultado',
+  matchCount: '{current} de {total}',
+  previousMatchLabel: 'Resultado anterior (Shift+Enter)',
+  previousMatchAriaLabel: 'Resultado anterior',
+  nextMatchLabel: 'Próximo resultado (Enter)',
+  nextMatchAriaLabel: 'Próximo resultado',
+  closeLabel: 'Fechar (Esc)',
+  closeAriaLabel: 'Fechar localizar e substituir',
+  replaceLabel: 'Substituir',
+  replaceAllLabel: 'Tudo',
+  toggleReplaceLabel: 'Mostrar ou ocultar substituição',
+  toggleReplaceAriaLabel: 'Mostrar ou ocultar substituição',
+  matchCaseLabel: 'Aa',
+  matchCaseAriaLabel: 'Diferenciar maiúsculas e minúsculas',
+  regexLabel: '.*',
+  regexAriaLabel: 'Usar expressão regular',
+  invalidPatternLabel: 'Padrão inválido',
+  ignoreDiacriticsLabel: 'ä≡a',
+  ignoreDiacriticsAriaLabel: 'Ignorar acentos',
+} satisfies Partial<Record<keyof typeof english, string>>;

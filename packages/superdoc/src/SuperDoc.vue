@@ -782,6 +782,7 @@ const findReplace = useFindReplace({
   // V2 find/replace routes through the shared UI controller's search slice,
   // which is backed by the single host search session (`host.search`).
   getSuperDocUI,
+  translate: i18n.t,
 });
 const getLinkPopoverSurfaceManager = (): Pick<SurfaceManager, 'open'> | null => {
   if (surfaceManager) return surfaceManager;

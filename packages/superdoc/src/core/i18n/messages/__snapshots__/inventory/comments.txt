@@ -1,3 +1,117 @@
+comments.addComment
+  en:    Comment
+  pt-BR: Comentar
+comments.addReply
+  en:    Reply
+  pt-BR: Responder
+comments.cancel
+  en:    Cancel
+  pt-BR: Cancelar
+comments.update
+  en:    Update
+  pt-BR: Atualizar
+comments.retry
+  en:    Retry
+  pt-BR: Tentar novamente
+comments.showMore
+  en:    Show more
+  pt-BR: Mostrar mais
+comments.showLess
+  en:    Show less
+  pt-BR: Mostrar menos
 comments.inputPlaceholder
   en:    Add a comment
   pt-BR: Adicionar um comentário
+comments.replyPrompt
+  en:    Reply or add others with @
+  pt-BR: Responda ou mencione outras pessoas com @
+comments.resolved
+  en:    Resolved
+  pt-BR: Resolvido
+comments.accepted
+  en:    Accepted
+  pt-BR: Aceito
+comments.rejected
+  en:    Rejected
+  pt-BR: Rejeitado
+comments.resolvedBy
+  en:    by
+  pt-BR: por
+comments.resolvedSection
+  en:    Resolved
+  pt-BR: Resolvidos
+comments.moreReply
+  en:    {count} more reply
+  pt-BR: Mais {count} resposta
+comments.moreReplies
+  en:    {count} more replies
+  pt-BR: Mais {count} respostas
+comments.saveFailed
+  en:    Your comment could not be saved.
+  pt-BR: Não foi possível salvar o comentário.
+comments.saveFailedReadOnly
+  en:    Your comment could not be saved because the document or connection is read-only.
+  pt-BR: Não foi possível salvar o comentário porque o documento ou a conexão está somente leitura.
+comments.saveFailedPermission
+  en:    Your comment could not be saved because you do not have permission.
+  pt-BR: Não foi possível salvar o comentário porque você não tem permissão.
+comments.saveFailedDraftKept
+  en:    Your draft is still here. Try again or cancel.
+  pt-BR: Seu rascunho foi mantido. Tente novamente ou cancele.
+comments.saveFailedTryAgain
+  en:    Try again.
+  pt-BR: Tente novamente.
+comments.acceptFailed
+  en:    Couldn't accept this change.
+  pt-BR: Não foi possível aceitar esta alteração.
+comments.rejectFailed
+  en:    Couldn't reject this change.
+  pt-BR: Não foi possível rejeitar esta alteração.
+comments.acceptFailedStale
+  en:    Couldn't accept this change because the review list is stale.
+  pt-BR: Não foi possível aceitar esta alteração porque a lista de revisão está desatualizada.
+comments.rejectFailedStale
+  en:    Couldn't reject this change because the review list is stale.
+  pt-BR: Não foi possível rejeitar esta alteração porque a lista de revisão está desatualizada.
+comments.trackedChangeThread
+  en:    Tracked change discussion
+  pt-BR: Discussão sobre alteração controlada
+comments.commentThreadBy
+  en:    Comment by {name}
+  pt-BR: Comentário de {name}
+comments.commentThread
+  en:    Comment thread
+  pt-BR: Conversa de comentários
+comments.edit
+  en:    Edit
+  pt-BR: Editar
+comments.delete
+  en:    Delete
+  pt-BR: Excluir
+comments.imported
+  en:    IMPORTED
+  pt-BR: IMPORTADO
+comments.resolve
+  en:    Resolve comment
+  pt-BR: Resolver comentário
+comments.acceptChange
+  en:    Accept change
+  pt-BR: Aceitar alteração
+comments.rejectChange
+  en:    Reject change
+  pt-BR: Rejeitar alteração
+comments.reopen
+  en:    Reopen comment
+  pt-BR: Reabrir comentário
+comments.internal
+  en:    Internal
+  pt-BR: Interno
+comments.external
+  en:    External
+  pt-BR: Externo
+comments.reviewItem
+  en:    Review item
+  pt-BR: Item de revisão
+comments.analysingChanges
+  en:    Analysing changes… {done} of {total}
+  pt-BR: Analisando alterações… {done} de {total}

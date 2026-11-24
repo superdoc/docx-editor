@@ -3,6 +3,7 @@ import { markRawComponent } from '../helpers/mark-raw-component.js';
 import { isThenable } from '../helpers/object-guards.js';
 import { createReplaceContinuation } from './replace-continuation.js';
 import type { SurfaceManager } from '../core/surface-manager.js';
+import { ENGLISH_I18N, type SuperDocTranslate } from '../core/i18n/create-i18n.js';
 import type {
   Editor,
   FindReplaceConfig,
@@ -55,32 +56,35 @@ type UseFindReplaceOptions = {
    * slice is the single find/replace session authority.
    */
   getSuperDocUI?: () => { search?: FindReplaceSearch | null } | null | undefined;
+  translate?: SuperDocTranslate;
 };
 
-const DEFAULT_TEXTS: ResolvedFindReplaceTexts = {
-  findPlaceholder: 'Find',
-  findAriaLabel: 'Find text',
-  replacePlaceholder: 'Replace',
-  replaceAriaLabel: 'Replace text',
-  noResultsLabel: 'No results',
-  previousMatchLabel: 'Previous match (Shift+Enter)',
-  previousMatchAriaLabel: 'Previous match',
-  nextMatchLabel: 'Next match (Enter)',
-  nextMatchAriaLabel: 'Next match',
-  closeLabel: 'Close (Escape)',
-  closeAriaLabel: 'Close find and replace',
-  replaceLabel: 'Replace',
-  replaceAllLabel: 'All',
-  toggleReplaceLabel: 'Toggle replace',
-  toggleReplaceAriaLabel: 'Toggle replace',
-  matchCaseLabel: 'Aa',
-  matchCaseAriaLabel: 'Match case',
-  regexLabel: '.*',
-  regexAriaLabel: 'Use regular expression',
-  invalidPatternLabel: 'Invalid pattern',
-  ignoreDiacriticsLabel: '\u00e4\u2261a',
-  ignoreDiacriticsAriaLabel: 'Ignore diacritics',
-};
+function localizedFindReplaceTexts(t: SuperDocTranslate): ResolvedFindReplaceTexts {
+  return {
+    findPlaceholder: t('search.findPlaceholder'),
+    findAriaLabel: t('search.findAriaLabel'),
+    replacePlaceholder: t('search.replacePlaceholder'),
+    replaceAriaLabel: t('search.replaceAriaLabel'),
+    noResultsLabel: t('search.noResultsLabel'),
+    previousMatchLabel: t('search.previousMatchLabel'),
+    previousMatchAriaLabel: t('search.previousMatchAriaLabel'),
+    nextMatchLabel: t('search.nextMatchLabel'),
+    nextMatchAriaLabel: t('search.nextMatchAriaLabel'),
+    closeLabel: t('search.closeLabel'),
+    closeAriaLabel: t('search.closeAriaLabel'),
+    replaceLabel: t('search.replaceLabel'),
+    replaceAllLabel: t('search.replaceAllLabel'),
+    toggleReplaceLabel: t('search.toggleReplaceLabel'),
+    toggleReplaceAriaLabel: t('search.toggleReplaceAriaLabel'),
+    matchCaseLabel: t('search.matchCaseLabel'),
+    matchCaseAriaLabel: t('search.matchCaseAriaLabel'),
+    regexLabel: t('search.regexLabel'),
+    regexAriaLabel: t('search.regexAriaLabel'),
+    invalidPatternLabel: t('search.invalidPatternLabel'),
+    ignoreDiacriticsLabel: t('search.ignoreDiacriticsLabel'),
+    ignoreDiacriticsAriaLabel: t('search.ignoreDiacriticsAriaLabel'),
+  };
+}
 
 /**
  * Composable that manages a find/replace floating surface.
@@ -95,7 +99,10 @@ export function useFindReplace({
   activeEditorRef,
   getFindReplaceConfig,
   getSuperDocUI,
+  translate = ENGLISH_I18N.t,
 }: UseFindReplaceOptions) {
+  const defaultTexts = localizedFindReplaceTexts(translate);
+
   // ---- internal state -------------------------------------------------------
 
   let currentSurfaceHandle: SurfaceHandle | null = null;
@@ -143,12 +150,12 @@ export function useFindReplace({
   const searchError = ref<string | null>(null);
 
   /** Current resolved texts — updated on each open(). */
-  let currentTexts = DEFAULT_TEXTS;
+  let currentTexts = defaultTexts;
 
   const matchLabel = computed(() => {
     if (!findQuery.value) return '';
     if (matchCount.value === 0) return currentTexts.noResultsLabel;
-    return `${activeMatchIndex.value + 1} of ${matchCount.value}`;
+    return translate('search.matchCount', { current: activeMatchIndex.value + 1, total: matchCount.value });
   });
 
   const hasMatches = computed(() => matchCount.value > 0);
@@ -386,11 +393,11 @@ export function useFindReplace({
     const raw = typeof getFindReplaceConfig === 'function' ? getFindReplaceConfig() : undefined;
 
     if (raw === false || raw == null) {
-      return { enabled: false, texts: DEFAULT_TEXTS, replaceEnabled: true };
+      return { enabled: false, texts: defaultTexts, replaceEnabled: true };
     }
 
     if (raw === true) {
-      return { enabled: true, texts: DEFAULT_TEXTS, replaceEnabled: true };
+      return { enabled: true, texts: defaultTexts, replaceEnabled: true };
     }
 
     const cfg: FindReplaceConfig = typeof raw === 'object' ? raw : {};
@@ -400,28 +407,28 @@ export function useFindReplace({
     }
 
     const texts: ResolvedFindReplaceTexts = {
-      findPlaceholder: cfg.findPlaceholder ?? DEFAULT_TEXTS.findPlaceholder,
-      findAriaLabel: cfg.findAriaLabel ?? DEFAULT_TEXTS.findAriaLabel,
-      replacePlaceholder: cfg.replacePlaceholder ?? DEFAULT_TEXTS.replacePlaceholder,
-      replaceAriaLabel: cfg.replaceAriaLabel ?? DEFAULT_TEXTS.replaceAriaLabel,
-      noResultsLabel: cfg.noResultsLabel ?? DEFAULT_TEXTS.noResultsLabel,
-      previousMatchLabel: cfg.previousMatchLabel ?? DEFAULT_TEXTS.previousMatchLabel,
-      previousMatchAriaLabel: cfg.previousMatchAriaLabel ?? DEFAULT_TEXTS.previousMatchAriaLabel,
-      nextMatchLabel: cfg.nextMatchLabel ?? DEFAULT_TEXTS.nextMatchLabel,
-      nextMatchAriaLabel: cfg.nextMatchAriaLabel ?? DEFAULT_TEXTS.nextMatchAriaLabel,
-      closeLabel: cfg.closeLabel ?? DEFAULT_TEXTS.closeLabel,
-      closeAriaLabel: cfg.closeAriaLabel ?? DEFAULT_TEXTS.closeAriaLabel,
-      replaceLabel: cfg.replaceLabel ?? DEFAULT_TEXTS.replaceLabel,
-      replaceAllLabel: cfg.replaceAllLabel ?? DEFAULT_TEXTS.replaceAllLabel,
-      toggleReplaceLabel: cfg.toggleReplaceLabel ?? DEFAULT_TEXTS.toggleReplaceLabel,
-      toggleReplaceAriaLabel: cfg.toggleReplaceAriaLabel ?? DEFAULT_TEXTS.toggleReplaceAriaLabel,
-      matchCaseLabel: cfg.matchCaseLabel ?? DEFAULT_TEXTS.matchCaseLabel,
-      matchCaseAriaLabel: cfg.matchCaseAriaLabel ?? DEFAULT_TEXTS.matchCaseAriaLabel,
-      regexLabel: cfg.regexLabel ?? DEFAULT_TEXTS.regexLabel,
-      regexAriaLabel: cfg.regexAriaLabel ?? DEFAULT_TEXTS.regexAriaLabel,
-      invalidPatternLabel: cfg.invalidPatternLabel ?? DEFAULT_TEXTS.invalidPatternLabel,
-      ignoreDiacriticsLabel: cfg.ignoreDiacriticsLabel ?? DEFAULT_TEXTS.ignoreDiacriticsLabel,
-      ignoreDiacriticsAriaLabel: cfg.ignoreDiacriticsAriaLabel ?? DEFAULT_TEXTS.ignoreDiacriticsAriaLabel,
+      findPlaceholder: cfg.findPlaceholder ?? defaultTexts.findPlaceholder,
+      findAriaLabel: cfg.findAriaLabel ?? defaultTexts.findAriaLabel,
+      replacePlaceholder: cfg.replacePlaceholder ?? defaultTexts.replacePlaceholder,
+      replaceAriaLabel: cfg.replaceAriaLabel ?? defaultTexts.replaceAriaLabel,
+      noResultsLabel: cfg.noResultsLabel ?? defaultTexts.noResultsLabel,
+      previousMatchLabel: cfg.previousMatchLabel ?? defaultTexts.previousMatchLabel,
+      previousMatchAriaLabel: cfg.previousMatchAriaLabel ?? defaultTexts.previousMatchAriaLabel,
+      nextMatchLabel: cfg.nextMatchLabel ?? defaultTexts.nextMatchLabel,
+      nextMatchAriaLabel: cfg.nextMatchAriaLabel ?? defaultTexts.nextMatchAriaLabel,
+      closeLabel: cfg.closeLabel ?? defaultTexts.closeLabel,
+      closeAriaLabel: cfg.closeAriaLabel ?? defaultTexts.closeAriaLabel,
+      replaceLabel: cfg.replaceLabel ?? defaultTexts.replaceLabel,
+      replaceAllLabel: cfg.replaceAllLabel ?? defaultTexts.replaceAllLabel,
+      toggleReplaceLabel: cfg.toggleReplaceLabel ?? defaultTexts.toggleReplaceLabel,
+      toggleReplaceAriaLabel: cfg.toggleReplaceAriaLabel ?? defaultTexts.toggleReplaceAriaLabel,
+      matchCaseLabel: cfg.matchCaseLabel ?? defaultTexts.matchCaseLabel,
+      matchCaseAriaLabel: cfg.matchCaseAriaLabel ?? defaultTexts.matchCaseAriaLabel,
+      regexLabel: cfg.regexLabel ?? defaultTexts.regexLabel,
+      regexAriaLabel: cfg.regexAriaLabel ?? defaultTexts.regexAriaLabel,
+      invalidPatternLabel: cfg.invalidPatternLabel ?? defaultTexts.invalidPatternLabel,
+      ignoreDiacriticsLabel: cfg.ignoreDiacriticsLabel ?? defaultTexts.ignoreDiacriticsLabel,
+      ignoreDiacriticsAriaLabel: cfg.ignoreDiacriticsAriaLabel ?? defaultTexts.ignoreDiacriticsAriaLabel,
     };
 
     return {

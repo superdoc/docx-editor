@@ -6,6 +6,8 @@ import { useCommentsStore } from '../../../stores/comments-store';
 import CommentDialog from '../CommentDialog.vue';
 import type { CommentModel } from '../use-comment';
 import { isFiniteNumber } from '../../../helpers/is-finite-number.js';
+import { useSuperDocI18n } from '../../../composables/use-superdoc-i18n.js';
+import { useUiLang } from '../../../composables/use-ui-lang.js';
 
 export type PositionEntry = {
   pageIndex?: number | null;
@@ -37,6 +39,8 @@ const props = defineProps({
 const emit = defineEmits(['focus-item', 'navigate']);
 
 const commentsStore = useCommentsStore();
+const { t } = useSuperDocI18n();
+const uiLang = useUiLang();
 const { activeComment, editingCommentId, pendingComment }: ReviewDirectoryItemStoreRefs = storeToRefs(commentsStore);
 const shell = ref<HTMLElement | null>(null);
 const measuredHeight = ref(112);
@@ -67,16 +71,18 @@ const materialized = computed(() => intersects.value || isPinned.value);
 const placeholderStyle = computed(() =>
   materialized.value ? undefined : { minHeight: `${Math.max(1, measuredHeight.value)}px` },
 );
+const summaryText = (text: unknown): string =>
+  String(text)
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 160);
 const accessibleSummary = computed(() => {
   const comment = props.item.comment;
-  const text = comment?.trackedChangeLabel ?? comment?.commentText ?? comment?.trackedChangeText ?? 'Review item';
-  return (
-    String(text)
-      .replace(/<[^>]*>/g, ' ')
-      .replace(/\s+/g, ' ')
-      .trim()
-      .slice(0, 160) || 'Review item'
-  );
+  const label = comment?.trackedChangeLabel;
+  const source = label ?? comment?.commentText ?? comment?.trackedChangeText;
+  const text = source == null ? '' : summaryText(source);
+  return text ? { text, documentText: label == null } : { text: t('comments.reviewItem'), documentText: false };
 });
 
 const measure = () => {
@@ -140,7 +146,8 @@ onBeforeUnmount(() => {
     :tabindex="tabIndex"
     :aria-posinset="index + 1"
     :aria-setsize="total"
-    :aria-label="accessibleSummary"
+    :aria-label="accessibleSummary.text"
+    :lang="accessibleSummary.documentText ? uiLang.documentText : undefined"
     :style="placeholderStyle"
     :data-comment-instance-id="item.floatingInstanceId ?? ''"
     :data-comment-thread-id="item.comment.commentId ?? ''"

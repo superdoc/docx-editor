@@ -1,0 +1,5 @@
+div.avatar-stub "Alice"
+div.user-name "Alice"
+div.user-timestamp "3:05PM Jan 5"
+button.overflow-menu__icon aria-label="Resolve comment"
+span.options-labels "Edit,Delete"

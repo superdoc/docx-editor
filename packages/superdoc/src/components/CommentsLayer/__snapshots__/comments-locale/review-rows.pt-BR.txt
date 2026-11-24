@@ -1,0 +1,2 @@
+div.comment-item lang="" role="listitem" aria-label="Review clause 4"
+div.comment-item role="listitem" aria-label="Item de revisão"

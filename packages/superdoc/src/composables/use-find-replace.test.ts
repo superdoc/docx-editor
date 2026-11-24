@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach, type Mock } from 'vite-plus/test';
 import { ref, shallowRef, nextTick, type Ref } from 'vue';
 import { useFindReplace, type FindReplaceSearch } from './use-find-replace.js';
+import { loadSuperDocI18n, type SuperDocStringOverrides } from '../core/i18n/create-i18n.js';
+import { normalizeUiConfig } from '../core/config/normalize-ui-config.js';
 import type {
   DirectSurfaceRequest,
   Editor,
@@ -1007,6 +1009,64 @@ describe('useFindReplace', () => {
         includeTrackedDeletions: false,
       });
       expect(capturedCtx?.findReplace.matchCount).toBe(2);
+    });
+  });
+
+  describe('locale', () => {
+    const openLocalized = async (
+      strings: SuperDocStringOverrides | undefined,
+      config: boolean | FindReplaceConfig = true,
+    ) => {
+      const i18n = await loadSuperDocI18n({
+        locale: 'pt-BR',
+        translations: strings ? { 'pt-BR': strings } : undefined,
+      });
+      const localized = useFindReplace({
+        getSurfaceManager: () => manager,
+        getActiveEditor: () => editor,
+        activeEditorRef,
+        getFindReplaceConfig: () => config,
+        getSuperDocUI: () => ({ search }),
+        translate: i18n.t,
+      });
+      await localized.open();
+      await vi.dynamicImportSettled();
+      return manager.open.mock.calls[0][0].props!.findReplace;
+    };
+
+    it('keeps the English texts and match count with no translate option', async () => {
+      await findReplace.open();
+      await vi.dynamicImportSettled();
+      const handle = manager.open.mock.calls[0][0].props!.findReplace;
+      expect(handle.texts.findPlaceholder).toBe('Find');
+      expect(handle.texts.closeLabel).toBe('Close (Escape)');
+      handle.findQuery.value = 'test';
+      handle.matchCount.value = 3;
+      handle.activeMatchIndex.value = 0;
+      expect(handle.matchLabel.value).toBe('1 of 3');
+    });
+
+    it('translates the built-in texts and the match count in pt-BR', async () => {
+      const handle = await openLocalized(undefined);
+      expect(handle.texts.findPlaceholder).toBe('Localizar');
+      expect(handle.texts.matchCaseAriaLabel).toBe('Diferenciar maiúsculas e minúsculas');
+      handle.findQuery.value = 'test';
+      expect(handle.matchLabel.value).toBe('Nenhum resultado');
+      handle.matchCount.value = 3;
+      handle.activeMatchIndex.value = 1;
+      expect(handle.matchLabel.value).toBe('2 de 3');
+    });
+
+    it('lets translations replace a pack text', async () => {
+      const handle = await openLocalized({ 'search.findPlaceholder': 'Buscar no contrato' });
+      expect(handle.texts.findPlaceholder).toBe('Buscar no contrato');
+      expect(handle.texts.replacePlaceholder).toBe('Substituir');
+    });
+
+    it('lets ui.search.strings win over translations', async () => {
+      const { options } = normalizeUiConfig({ ui: { search: { strings: { noResults: 'Sem ocorrências' } } } }).search;
+      const handle = await openLocalized({ 'search.noResultsLabel': 'from translations' }, options);
+      expect(handle.texts.noResultsLabel).toBe('Sem ocorrências');
     });
   });
 });

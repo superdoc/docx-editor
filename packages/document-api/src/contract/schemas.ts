@@ -569,6 +569,7 @@ const SHARED_DEFS: Record<string, JsonSchema> = {
     oneOf: [
       objectSchema(
         {
+          story: ref('StoryLocator'),
           nodeType: { enum: [...BLOCK_NODE_TYPES] },
           output: ref('Range'),
           parentBlockId: { type: 'string' },
@@ -581,6 +582,7 @@ const SHARED_DEFS: Record<string, JsonSchema> = {
       ),
       objectSchema(
         {
+          story: ref('StoryLocator'),
           nodeType: { enum: [...BLOCK_NODE_TYPES] },
           output: ref('Range'),
           parentBlockId: { type: 'string' },
@@ -632,6 +634,7 @@ const SHARED_DEFS: Record<string, JsonSchema> = {
     oneOf: [
       objectSchema(
         {
+          story: ref('StoryLocator'),
           kind: { const: 'synthetic' },
           output: ref('Range'),
           role: { enum: ['listLabel', 'placeholder'] },
@@ -644,6 +647,7 @@ const SHARED_DEFS: Record<string, JsonSchema> = {
       ),
       objectSchema(
         {
+          story: ref('StoryLocator'),
           kind: { const: 'synthetic' },
           output: ref('Range'),
           role: { enum: ['listLabel', 'placeholder'] },
@@ -669,6 +673,7 @@ const SHARED_DEFS: Record<string, JsonSchema> = {
   ),
   SDProjectionAnnotation: objectSchema(
     {
+      story: ref('StoryLocator'),
       kind: { enum: ['trackedChange', 'comment'] },
       id: { type: 'string' },
       blockIds: arraySchema({ type: 'string' }),
@@ -3449,6 +3454,7 @@ const supportCheckProjectionInputSchema = objectSchema({
   reviewMode: ref('SDProjectionReviewMode'),
   scope: ref('SDProjectionScope'),
   includeSourceMap: { type: 'boolean' },
+  includeTextboxes: { type: 'boolean' },
 });
 const supportCheckInputSchema: JsonSchema = {
   oneOf: [
@@ -3534,6 +3540,7 @@ const supportCheckOutputSchema: JsonSchema = {
             story: storyLocatorSchema,
             scope: ref('SDResolvedProjectionScope'),
             includeSourceMap: { type: 'boolean' },
+            includeTextboxes: { type: 'boolean' },
           },
           ['reviewMode', 'story', 'scope', 'includeSourceMap'],
         ),
@@ -5340,6 +5347,7 @@ const operationSchemas: Record<OperationId, OperationSchemaSet> = {
       reviewMode: ref('SDProjectionReviewMode'),
       scope: ref('SDProjectionScope'),
       includeSourceMap: { type: 'boolean' },
+      includeTextboxes: { type: 'boolean' },
     }),
     output: {
       allOf: [ref('SDContentProjectionResult'), { type: 'object', properties: { format: { const: 'markdown' } } }],
@@ -5352,6 +5360,7 @@ const operationSchemas: Record<OperationId, OperationSchemaSet> = {
       reviewMode: ref('SDProjectionReviewMode'),
       scope: ref('SDProjectionScope'),
       includeSourceMap: { type: 'boolean' },
+      includeTextboxes: { type: 'boolean' },
     }),
     output: {
       allOf: [ref('SDContentProjectionResult'), { type: 'object', properties: { format: { const: 'html' } } }],

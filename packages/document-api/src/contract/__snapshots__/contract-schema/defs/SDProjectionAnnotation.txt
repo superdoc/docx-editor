@@ -46,6 +46,9 @@
         "partiallyEmitted",
         "omitted"
       ]
+    },
+    "story": {
+      "$ref": "#/$defs/StoryLocator"
     }
   },
   "required": [

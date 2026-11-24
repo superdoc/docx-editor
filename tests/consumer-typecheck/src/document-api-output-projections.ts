@@ -28,6 +28,10 @@ const markdownInput: ProjectMarkdownInput = {
   includeSourceMap: true,
 };
 
+const combinedHtml: Promise<HtmlProjectionResult> = doc.projectHtml({ includeTextboxes: true, includeSourceMap: true });
+const combinedMarkdown: Promise<MarkdownProjectionResult> = doc.projectMarkdown({ includeTextboxes: true });
+void [combinedHtml, combinedMarkdown];
+
 const htmlProjection: Promise<HtmlProjectionResult> = doc.projectHtml(htmlInput);
 const markdownProjection: Promise<MarkdownProjectionResult> = doc.projectMarkdown(markdownInput);
 const invokedHtmlProjection: Promise<HtmlProjectionResult> = doc.invoke<'projectHtml'>({

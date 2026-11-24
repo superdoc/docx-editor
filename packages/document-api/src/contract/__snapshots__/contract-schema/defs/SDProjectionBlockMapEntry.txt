@@ -39,6 +39,9 @@
         },
         "parentBlockId": {
           "type": "string"
+        },
+        "story": {
+          "$ref": "#/$defs/StoryLocator"
         }
       },
       "required": [
@@ -88,6 +91,9 @@
         },
         "parentBlockId": {
           "type": "string"
+        },
+        "story": {
+          "$ref": "#/$defs/StoryLocator"
         }
       },
       "required": [

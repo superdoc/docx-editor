@@ -2,7 +2,7 @@ import { DocumentApiValidationError } from '../errors.js';
 import { validateOptionalBoolean, validateProjectionReadInput } from '../content-projection/validation.js';
 import type { ProjectHtmlInput, SDContentProjectionResult } from '../types/content-projection.js';
 
-const PROJECT_HTML_FIELDS = new Set(['in', 'reviewMode', 'scope', 'styling', 'includeSourceMap']);
+const PROJECT_HTML_FIELDS = new Set(['in', 'reviewMode', 'scope', 'styling', 'includeSourceMap', 'includeTextboxes']);
 
 export interface ProjectHtmlAdapter {
   projectHtml(input: ProjectHtmlInput): Promise<SDContentProjectionResult<'html'>>;
@@ -16,6 +16,7 @@ export function executeProjectHtml(
   if (input.styling !== undefined && input.styling !== 'inline')
     throw new DocumentApiValidationError('INVALID_INPUT', 'styling must be inline.', { operation: 'projectHtml' });
   validateOptionalBoolean(input.includeSourceMap, 'includeSourceMap', 'projectHtml');
+  validateOptionalBoolean(input.includeTextboxes, 'includeTextboxes', 'projectHtml');
   if (!adapter) {
     throw new DocumentApiValidationError(
       'CAPABILITY_UNAVAILABLE',

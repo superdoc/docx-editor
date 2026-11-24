@@ -106,6 +106,30 @@ Range projection fails closed when a boundary would cut through a table, field, 
 serialization would be misleading. Invalid or missing targets remain typed input/address errors; the projection does not
 clip them into a different range.
 
+## Include textbox text
+
+Use `includeTextboxes: true` on a detailed HTML or Markdown read to include supported body-anchored textbox stories in
+anchor order. The default remains body-only. The result's `story` and `scope` describe the body; textbox text entries in
+`sourceMap` and textbox block entries identify their own story. Shape geometry remains a diagnosed drawing placeholder.
+
+```ts
+const projection = await doc.projectMarkdown({ includeTextboxes: true, includeSourceMap: true });
+```
+
+Combined reads require the whole body. Passing a non-body `in` is invalid, and passing `scope` is unsupported. The
+runtime must uniquely match each visible textbox carrier to its current story and represent its enclosing structure.
+With a nonresident body part, a combined read can return body content only after verifying that no visible textbox
+requires a story. A visible textbox requires resident source bytes to verify its source identity.
+
+The typed runtime can encounter a `txbxContent` element in a foreign namespace directly inside a DrawingML or VML
+textbox. A combined read refuses that case if the element inherits its namespace binding from outside the retained
+drawing or VML picture and the runtime cannot verify the carrier.
+
+Combined reads currently require that textbox content have no tracked changes. Textbox comments require agreement
+with public targets, which some runtimes cannot establish. These capability failures return `CAPABILITY_UNAVAILABLE`
+and leave the document unchanged. An explicit textbox story remains available without this option, subject to its own
+capabilities.
+
 ## Inspect status and fidelity
 
 Check `outcome`, `status`, `lossy`, and `diagnostics` before consuming `content`. `outcome` distinguishes preserved,

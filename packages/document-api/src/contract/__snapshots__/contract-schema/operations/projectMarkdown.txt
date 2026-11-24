@@ -42,6 +42,9 @@
         "includeSourceMap": {
           "type": "boolean"
         },
+        "includeTextboxes": {
+          "type": "boolean"
+        },
         "reviewMode": {
           "$ref": "#/$defs/SDProjectionReviewMode"
         },

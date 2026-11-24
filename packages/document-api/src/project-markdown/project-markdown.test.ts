@@ -19,7 +19,7 @@ const RESULT = {
 describe('executeProjectMarkdown', () => {
   it('validates and delegates a detailed projection read', async () => {
     const adapter: ProjectMarkdownAdapter = { projectMarkdown: mock(async () => RESULT) };
-    const input = { reviewMode: 'original', includeSourceMap: true } as const;
+    const input = { reviewMode: 'original', includeSourceMap: true, includeTextboxes: true } as const;
     await expect(executeProjectMarkdown(adapter, input)).resolves.toBe(RESULT);
     expect(adapter.projectMarkdown).toHaveBeenCalledWith(input);
   });
@@ -37,6 +37,9 @@ describe('executeProjectMarkdown', () => {
     const adapter: ProjectMarkdownAdapter = { projectMarkdown: mock(async () => RESULT) };
     expect(() => executeProjectMarkdown(adapter, null as any)).toThrow(/non-null object/);
     expect(() => executeProjectMarkdown(adapter, { extra: true } as any)).toThrow(/Unknown field/);
+    expect(() => Reflect.apply(executeProjectMarkdown, undefined, [adapter, { includeTextboxes: 'yes' }])).toThrow(
+      /boolean/,
+    );
     expect(adapter.projectMarkdown).not.toHaveBeenCalled();
   });
 });

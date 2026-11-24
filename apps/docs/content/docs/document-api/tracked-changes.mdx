@@ -264,3 +264,38 @@ export and sink-save results report numeric normalization as `revision-id-normal
 byte-only save methods return the DOCX bytes without export warnings.
 
 For a complete code-to-human handoff, follow [Review tracked changes](/agents/workflows/review-tracked-changes). The generated [`trackChanges` reference](/document-api/reference/track-changes) covers range, side, bulk, and story-specific targets.
+
+## Finish a review saved with SuperDoc 2.29.0
+
+A paragraph insertion listed as one change in 2.29.0 can appear as several changes after an upgrade. A rewrite can also acquire a different ID. To finish a pending decision on the original file, use the ID, the review-preserving DOCX, and its SHA-256 digest recorded together when the ID was saved. The digest ties the decision to the specific document version the reviewer saw. On that snapshot, the 2.29.0 runtime can resolve a saved member ID such as `imported:5` to the listed change that owns it. Accepting or rejecting that change settles the whole group.
+
+In a separate Node.js project, install the exact runtime shipped with SuperDoc 2.29.0 using `npm install --save-exact @superdoc/docx-engine@0.28.0`. The following function applies one decision to that snapshot and writes a new DOCX. Open the result with the upgraded application and list the remaining changes to obtain their current IDs.
+
+```js
+import { createHash } from 'node:crypto';
+import { readFile, writeFile } from 'node:fs/promises';
+import { openDocumentRuntime } from '@superdoc/docx-engine/document-runtime';
+
+export async function finishSavedDecision({ input, output, sha256, id, decision }) {
+  if (decision !== 'accept' && decision !== 'reject') throw new Error('Choose accept or reject.');
+  const bytes = await readFile(input);
+  if (createHash('sha256').update(bytes).digest('hex') !== sha256) {
+    throw new Error('The file differs from the saved review snapshot.');
+  }
+
+  const runtime = await openDocumentRuntime({ bytes });
+  try {
+    await runtime.runWithDocumentApi(async (doc) => {
+      const change = await doc.trackChanges.get({ id });
+      const result = await doc.trackChanges.decide({ decision, target: { kind: 'id', id: change.id } });
+      if (!result.success) throw new Error(result.failure.message);
+    });
+    const saved = await runtime.save({ mode: 'review-preserving' });
+    await writeFile(output, saved.bytes, { flag: 'wx' });
+  } finally {
+    await runtime.close();
+  }
+}
+```
+
+This produces a separate version based on the saved snapshot. If editing continued elsewhere, keep the newer document and review its current changes there. When the original snapshot or its binding to the saved ID is missing, list the changes in the current document and have the reviewer select the intended change again. Author, list position, and paragraph IDs can coincide across different proposals.

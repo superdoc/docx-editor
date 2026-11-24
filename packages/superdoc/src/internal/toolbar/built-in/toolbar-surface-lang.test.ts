@@ -39,12 +39,12 @@ async function dropdownMenuLang(i18n: SuperDocI18n) {
   return document.querySelector('.toolbar-dropdown-menu')?.getAttribute('lang');
 }
 
-async function tooltipLang(i18n: SuperDocI18n) {
+async function tooltipLang(i18n?: SuperDocI18n) {
   const wrapper = mount(SdTooltip, {
     props: { delay: 0 },
     slots: { trigger: '<button type="button">Aa</button>', default: 'Fonte' },
     attachTo: document.body,
-    global: provideI18n(i18n),
+    global: i18n ? provideI18n(i18n) : {},
   });
   wrappers.push(wrapper);
   await wrapper.get('.sd-tooltip-trigger').trigger('mouseenter');
@@ -103,6 +103,8 @@ describe('toolbar popup surfaces', () => {
       unmountAll();
       return result;
     };
+    expect(await tooltipLang()).toBeNull();
+    unmountAll();
     expect(await langs(ENGLISH_I18N)).toEqual({ dropdown: null, tooltip: null, fontListbox: null });
     expect(await langs(portuguese)).toEqual({ dropdown: 'pt-BR', tooltip: 'pt-BR', fontListbox: 'pt-BR' });
   });

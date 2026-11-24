@@ -1,58 +1,36 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { resolveLocale } from './resolve-locale.js';
+import { resolveLocale, type RequestedLocale } from './resolve-locale.js';
 
 const BUNDLED = ['en', 'pt-BR'];
 
+const CASES: readonly { readonly requested: RequestedLocale; readonly available: readonly string[] }[] = [
+  { requested: undefined, available: BUNDLED },
+  { requested: [], available: BUNDLED },
+  { requested: 'pt-BR', available: BUNDLED },
+  { requested: 'PT-br', available: BUNDLED },
+  { requested: 'en-GB', available: BUNDLED },
+  { requested: 'pt', available: BUNDLED },
+  { requested: 'pt-PT', available: BUNDLED },
+  { requested: 'pt-BR-u-ca-gregory', available: BUNDLED },
+  { requested: ['fr-FR', 'pt-BR', 'en'], available: BUNDLED },
+  { requested: ['en-US', 'pt-BR'], available: BUNDLED },
+  { requested: ['en-Shaw', 'pt-BR'], available: BUNDLED },
+  { requested: ['', 'not a tag', 'pt-BR'], available: BUNDLED },
+  { requested: 'xx-invalid-tag-!!', available: BUNDLED },
+  { requested: Object.freeze(['de-DE', 'pt-BR']), available: BUNDLED },
+  { requested: 'zh-Hant-TW', available: ['en', 'zh-Hant', 'zh-Hans'] },
+  { requested: 'zh-TW', available: ['en', 'zh-Hans', 'zh-Hant'] },
+  { requested: 'zh-Hant-TW', available: ['en', 'zh-Hans'] },
+  { requested: 'sr-Cyrl', available: ['en', 'sr-Latn'] },
+];
+
 describe('resolveLocale', () => {
-  it('defaults to English when no locale is requested', () => {
-    expect(resolveLocale(undefined, BUNDLED)).toEqual({ packLocale: 'en', formatLocale: 'en' });
-    expect(resolveLocale([], BUNDLED)).toEqual({ packLocale: 'en', formatLocale: 'en' });
-  });
-
-  it('matches an exact pack after canonicalizing the tag', () => {
-    expect(resolveLocale('pt-BR', BUNDLED)).toEqual({ packLocale: 'pt-BR', formatLocale: 'pt-BR' });
-    expect(resolveLocale('PT-br', BUNDLED)).toEqual({ packLocale: 'pt-BR', formatLocale: 'pt-BR' });
-  });
-
-  it('strips the region and falls back to the base language', () => {
-    expect(resolveLocale('en-GB', BUNDLED)).toEqual({ packLocale: 'en', formatLocale: 'en-GB' });
-  });
-
-  it('resolves pt and pt-PT to the only Portuguese pack', () => {
-    expect(resolveLocale('pt', BUNDLED).packLocale).toBe('pt-BR');
-    expect(resolveLocale('pt-PT', BUNDLED)).toEqual({ packLocale: 'pt-BR', formatLocale: 'pt-PT' });
-  });
-
-  it('keeps the script when stripping the region', () => {
-    expect(resolveLocale('zh-Hant-TW', ['en', 'zh-Hant', 'zh-Hans']).packLocale).toBe('zh-Hant');
-    expect(resolveLocale('zh-TW', ['en', 'zh-Hans', 'zh-Hant']).packLocale).toBe('zh-Hant');
-  });
-
-  it('does not match a pack written in another script', () => {
-    expect(resolveLocale('zh-Hant-TW', ['en', 'zh-Hans']).packLocale).toBe('en');
-  });
-
-  it('skips a tag whose script no pack is written in, even when its language matches', () => {
-    expect(resolveLocale(['en-Shaw', 'pt-BR'], BUNDLED).packLocale).toBe('pt-BR');
-    expect(resolveLocale('sr-Cyrl', ['en', 'sr-Latn']).packLocale).toBe('en');
-  });
-
-  it('tries each requested tag in order', () => {
-    expect(resolveLocale(['fr-FR', 'pt-BR', 'en'], BUNDLED).packLocale).toBe('pt-BR');
-    expect(resolveLocale(['en-US', 'pt-BR'], BUNDLED).packLocale).toBe('en');
-  });
-
-  it('skips invalid tags without throwing', () => {
-    expect(resolveLocale(['', 'not a tag', 'pt-BR'], BUNDLED).packLocale).toBe('pt-BR');
-    expect(resolveLocale('xx-invalid-tag-!!', BUNDLED).packLocale).toBe('en');
-  });
-
-  it('ignores Unicode extensions when matching', () => {
-    expect(resolveLocale('pt-BR-u-ca-gregory', BUNDLED)).toEqual({ packLocale: 'pt-BR', formatLocale: 'pt-BR' });
-  });
-
-  it('accepts navigator.languages', () => {
-    const languages: readonly string[] = Object.freeze(['de-DE', 'pt-BR']);
-    expect(resolveLocale(languages, BUNDLED).packLocale).toBe('pt-BR');
+  it('records the pack and format locale chosen for each request', async () => {
+    const lines = CASES.map(({ requested, available }) => {
+      const { packLocale, formatLocale } = resolveLocale(requested, available);
+      const request = requested === undefined ? 'undefined' : JSON.stringify(requested);
+      return `${request} from ${JSON.stringify(available)} -> pack ${packLocale}, format ${formatLocale}`;
+    });
+    await expect(`${lines.join('\n')}\n`).toMatchFileSnapshot('./__snapshots__/resolve-locale.txt');
   });
 });

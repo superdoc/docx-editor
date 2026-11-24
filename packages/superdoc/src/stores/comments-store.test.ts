@@ -3033,7 +3033,7 @@ describe('comments-store v2 tracked-change hydration', () => {
     store.commentsList = [makeTrackedChangeRow({ commentId: 'tc-1' })];
     store.setV2CommentsAdapter(adapter);
 
-    store.reconcileCommentsFromV2({ superdoc, adapter, documentId: 'doc-1', items });
+    store.reconcileCommentsFromV2({ superdoc, adapter, documentId: 'doc-1', items, pruneStale: true });
 
     expect(store.commentsList.map((comment) => comment.commentId).sort()).toEqual(['6', 'tc-1']);
     const reply = store.commentsList.find((comment) => comment.commentId === '6');
@@ -3060,7 +3060,7 @@ describe('comments-store v2 tracked-change hydration', () => {
     store.commentsList = [makeTrackedChangeRow({ commentId: 'tc-1' })];
     store.setV2CommentsAdapter(adapter);
 
-    store.reconcileCommentsFromV2({ superdoc, adapter, documentId: 'doc-1', items });
+    store.reconcileCommentsFromV2({ superdoc, adapter, documentId: 'doc-1', items, pruneStale: true });
 
     expect(store.commentsList.map((comment) => comment.commentId).sort()).toEqual(['0', 'tc-1']);
     expect(store.commentsList.find((comment) => comment.commentId === '0').commentText).toBe('<TODO>');
@@ -3080,7 +3080,7 @@ describe('comments-store v2 tracked-change hydration', () => {
     store.commentsList = [makeTrackedChangeRow({ commentId: 'tc-1' })];
     store.setV2CommentsAdapter(adapter);
 
-    store.reconcileCommentsFromV2({ superdoc, adapter, documentId: 'doc-1', items });
+    store.reconcileCommentsFromV2({ superdoc, adapter, documentId: 'doc-1', items, pruneStale: true });
 
     const parentIds = store.getGroupedComments.parentComments.map((comment) => comment.commentId).sort();
     expect(parentIds).toEqual(['tc-1', 'word-comment']);
@@ -5016,7 +5016,7 @@ describe('comments-store v2 pending document comments', () => {
       store.currentCommentText = 'First root';
       const pending = store.addComment({ superdoc, comment: store.pendingComment });
 
-      store.reconcileCommentsFromV2({ superdoc, adapter, documentId: 'doc-1', items: [root] });
+      store.reconcileCommentsFromV2({ superdoc, adapter, documentId: 'doc-1', items: [root], pruneStale: true });
       store.setActiveComment(superdoc, '0');
       store.setActiveFloatingCommentInstance(instance);
       creation.resolve({ ok: true, createdCommentId: '0', items: [root] });
@@ -5382,7 +5382,7 @@ describe('comments-store v2 pending document comments', () => {
     };
     const neighbour = { commentId: 'c3', fileId: 'doc-1', commentText: 'Another concurrent comment' };
     const settle = async () => {
-      store.reconcileCommentsFromV2({ superdoc, adapter, documentId: 'doc-1', items: [root, owned] });
+      store.reconcileCommentsFromV2({ superdoc, adapter, documentId: 'doc-1', items: [root, owned], pruneStale: true });
       return { ok: true, complete: false, createdCommentId: 'c2', items: [root, owned, neighbour] };
     };
     const adapter = makeV2CommentsAdapter({

@@ -209,7 +209,7 @@ export type ReconcileCommentsInput = {
   items?: readonly unknown[] | null;
   preparedInputs?: CommentInputParams[] | null;
   completeThreadRoots?: ReadonlySet<string>;
-  pruneStale?: boolean;
+  pruneStale: boolean;
   hydrationGeneration?: unknown;
 };
 
@@ -2585,9 +2585,9 @@ export const useCommentsStore = defineStore('comments', () => {
     items,
     preparedInputs = null,
     completeThreadRoots,
-    pruneStale = true,
+    pruneStale,
     hydrationGeneration,
-  }: ReconcileCommentsInput = {}): ReconcileResult =>
+  }: ReconcileCommentsInput): ReconcileResult =>
     withInteractionSpan(
       'store.comments.reconcile',
       'store-reconciliation',

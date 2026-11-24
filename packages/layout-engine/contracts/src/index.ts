@@ -4028,3 +4028,22 @@ export * as Engines from './engines/index.js';
 
 export { trackedChangeListPresentation } from './tracked-change-list-presentation.js';
 export type { ListReviewDetailLine, ListReviewPresentation } from './tracked-change-list-presentation.js';
+export {
+  TRACKED_CHANGE_LIST_LABELS,
+  TRACKED_CHANGE_ROW_LABELS,
+  formatTrackedChangeLabel,
+  formatTrackedChangeListLabel,
+  isTrackedChangeLabelMessage,
+  trackedChangeLabel,
+  trackedChangeLabelMessagesEqual,
+  trackedChangeLabelQuotesDocument,
+  translateTrackedChangeLabel,
+} from './tracked-change-labels.js';
+export type {
+  TrackedChangeDocumentExcerpt,
+  TrackedChangeLabelCode,
+  TrackedChangeLabelLookup,
+  TrackedChangeLabelMessage,
+  TrackedChangeLabelParam,
+  TrackedChangeListLabelCode,
+} from './tracked-change-labels.js';

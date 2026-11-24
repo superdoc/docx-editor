@@ -65,6 +65,8 @@ import {
   shallowEqual,
   trackedChangeCustomAttributesEqual,
   trackedChangeDetailLinesEqual,
+  normalizeTrackedChangeLabelMessage,
+  trackedChangeLabelMessageEqual,
 } from './helpers/tracked-change-row-values.js';
 import {
   BODY_TRACKED_CHANGE_STORY,
@@ -661,6 +663,7 @@ export const useCommentsStore = defineStore('comments', () => {
         semanticColor,
         deletedText,
         trackedChangeLabel,
+        trackedChangeLabelMessage,
         trackedChangeDetailLines,
         trackedChangeImagePreview,
         customAttributes,
@@ -715,6 +718,7 @@ export const useCommentsStore = defineStore('comments', () => {
             : buildBodyTrackedChangeAnchorKey(normalizedChangeId);
       const normalizedTrackedChangeLabel =
         typeof trackedChangeLabel === 'string' && trackedChangeLabel.length > 0 ? trackedChangeLabel : null;
+      const normalizedTrackedChangeLabelMessage = normalizeTrackedChangeLabelMessage(trackedChangeLabelMessage);
       const normalizedTrackedChangeDetailLines = normalizeTrackedChangeDetailLines(trackedChangeDetailLines);
       const normalizedTrackedChangeImagePreview = normalizeTrackedChangeImagePreview(trackedChangeImagePreview);
 
@@ -733,6 +737,7 @@ export const useCommentsStore = defineStore('comments', () => {
         semanticColor,
         deletedText,
         trackedChangeLabel: normalizedTrackedChangeLabel,
+        trackedChangeLabelMessage: normalizedTrackedChangeLabelMessage,
         trackedChangeDetailLines: normalizedTrackedChangeDetailLines,
         trackedChangeImagePreview: normalizedTrackedChangeImagePreview,
         ...(hasCustomAttributes ? { customAttributes: normalizedCustomAttributes } : {}),
@@ -928,6 +933,13 @@ export const useCommentsStore = defineStore('comments', () => {
         }
         // Detail lines are rebuilt arrays on every refresh pass; compare
         // element-wise so unchanged payloads never rebroadcast the sidebar.
+        if (
+          target &&
+          !trackedChangeLabelMessageEqual(target.trackedChangeLabelMessage, normalizedTrackedChangeLabelMessage)
+        ) {
+          target.trackedChangeLabelMessage = normalizedTrackedChangeLabelMessage;
+          didChange = true;
+        }
         if (
           target &&
           !(target.trackedChangeDetailLines == null && normalizedTrackedChangeDetailLines == null) &&
@@ -1903,6 +1915,7 @@ export const useCommentsStore = defineStore('comments', () => {
         typeof params.trackedChangeLabel === 'string' && params.trackedChangeLabel.length > 0
           ? params.trackedChangeLabel
           : null,
+      trackedChangeLabelMessage: normalizeTrackedChangeLabelMessage(params.trackedChangeLabelMessage),
       trackedChangeDetailLines: normalizeTrackedChangeDetailLines(params.trackedChangeDetailLines),
       trackedChangeImagePreview: normalizeTrackedChangeImagePreview(params.trackedChangeImagePreview),
       ...(Object.prototype.hasOwnProperty.call(params, 'customAttributes')

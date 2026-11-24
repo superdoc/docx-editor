@@ -1,0 +1,35 @@
+card {"trackedChangeDisplayType":"hyperlinkAdded","trackedChangeText":"site"}
+  en:    "Added hyperlink " + "\"site\"" (document text, tracked-change-text is-inserted)
+  pt-BR: "Hiperlink inserido: " + "\"site\"" (document text, tracked-change-text is-inserted)
+card {"trackedChangeDisplayType":"hyperlinkModified","trackedChangeText":"site"}
+  en:    "Changed hyperlink to " + "\"site\"" (document text, tracked-change-text is-inserted)
+  pt-BR: "Hiperlink alterado para " + "\"site\"" (document text, tracked-change-text is-inserted)
+card {"trackedChangeDisplayType":"paragraphSplit"}
+  en:    "Added new line"
+  pt-BR: "Nova linha inserida"
+card {"trackedChangeDisplayType":"tableInsert"}
+  en:    "Added table"
+  pt-BR: "Tabela inserida"
+card {"trackedChangeDisplayType":"tableDelete"}
+  en:    "Deleted table"
+  pt-BR: "Tabela excluída"
+card {"trackedChangeType":"trackFormat","trackedChangeText":"bold"}
+  en:    "Format: " + "bold" (document text, tracked-change-text)
+  pt-BR: "Formatado: " + "bold" (document text, tracked-change-text)
+card {"trackedChangeType":"both","deletedText":"old","trackedChangeText":"new"}
+  en:    "Replaced " + "\"old\"" (document text, tracked-change-text is-deleted) + " with " + "\"new\"" (document text, tracked-change-text is-inserted)
+  pt-BR: "Substituído: " + "\"old\"" (document text, tracked-change-text is-deleted) + " por " + "\"new\"" (document text, tracked-change-text is-inserted)
+card {"deletedText":"\n"}
+  en:    "Deleted line break"
+  pt-BR: "Quebra de linha excluída"
+card {"trackedChangeText":"\n"}
+  en:    "Added line break"
+  pt-BR: "Quebra de linha inserida"
+card {"deletedText":"gone"}
+  en:    "Deleted " + "\"gone\"" (document text, tracked-change-text is-deleted)
+  pt-BR: "Excluído: " + "\"gone\"" (document text, tracked-change-text is-deleted)
+card {"trackedChangeText":"here"}
+  en:    "Added " + "\"here\"" (document text, tracked-change-text is-inserted)
+  pt-BR: "Inserido: " + "\"here\"" (document text, tracked-change-text is-inserted)
+card {}
+  en:    (no summary)

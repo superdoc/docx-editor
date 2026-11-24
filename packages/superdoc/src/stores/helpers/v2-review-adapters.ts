@@ -85,6 +85,7 @@ export type V2TrackedChangeCommentParams = {
   semanticColor?: string | null;
   deletedText?: string | null;
   trackedChangeLabel?: string | null;
+  trackedChangeLabelMessage?: unknown;
   trackedChangeDetailLines?: unknown;
   trackedChangeImagePreview?: unknown;
   customAttributes?: unknown;

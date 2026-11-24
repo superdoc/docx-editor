@@ -1,0 +1,168 @@
+addedSectionBreak {}
+  en:    Added section break
+  pt-BR: Quebra de seção inserida
+deletedSectionBreak {}
+  en:    Deleted section break
+  pt-BR: Quebra de seção excluída
+addedField {}
+  en:    Added field
+  pt-BR: Campo inserido
+deletedField {}
+  en:    Deleted field
+  pt-BR: Campo excluído
+addedLink {}
+  en:    Added link
+  pt-BR: Link inserido
+deletedLink {}
+  en:    Deleted link
+  pt-BR: Link excluído
+addedFootnote {}
+  en:    Added footnote
+  pt-BR: Nota de rodapé inserida
+deletedFootnote {}
+  en:    Deleted footnote
+  pt-BR: Nota de rodapé excluída
+addedEndnote {}
+  en:    Added endnote
+  pt-BR: Nota de fim inserida
+deletedEndnote {}
+  en:    Deleted endnote
+  pt-BR: Nota de fim excluída
+addedContentControl {}
+  en:    Added content control
+  pt-BR: Controle de conteúdo inserido
+deletedContentControl {}
+  en:    Deleted content control
+  pt-BR: Controle de conteúdo excluído
+addedRow {}
+  en:    Added row
+  pt-BR: Linha inserida
+addedColumn {}
+  en:    Added column
+  pt-BR: Coluna inserida
+addedCell {}
+  en:    Added cell
+  pt-BR: Célula inserida
+deletedRow {}
+  en:    Deleted row
+  pt-BR: Linha excluída
+deletedColumn {}
+  en:    Deleted column
+  pt-BR: Coluna excluída
+deletedCell {}
+  en:    Deleted cell
+  pt-BR: Célula excluída
+addedImage {}
+  en:    Added image
+  pt-BR: Imagem inserida
+deletedImage {}
+  en:    Deleted image
+  pt-BR: Imagem excluída
+changedImage {}
+  en:    Changed image
+  pt-BR: Imagem alterada
+addedText {}
+  en:    Added text
+  pt-BR: Texto inserido
+deletedText {}
+  en:    Deleted text
+  pt-BR: Texto excluído
+linkText {}
+  en:    Link text
+  pt-BR: Texto do link
+deletedPageBreak {}
+  en:    Deleted page break
+  pt-BR: Quebra de página excluída
+deletedParagraphBreak {}
+  en:    Deleted paragraph break
+  pt-BR: Quebra de parágrafo excluída
+deletedParagraphMarks {"marks":"¶"}
+  en:    Deleted: ¶
+  pt-BR: Excluído: ¶
+moved {}
+  en:    Moved
+  pt-BR: Movido
+movedUp {}
+  en:    Moved up
+  pt-BR: Movido para cima
+movedDown {}
+  en:    Moved down
+  pt-BR: Movido para baixo
+movedWithText {"move":{"code":"movedUp"},"text":{"excerpt":"Oi"}}
+  en:    Moved up: Oi (document text)
+  pt-BR: Movido para cima: Oi (document text)
+movedInsertion {}
+  en:    Moved (insertion)
+  pt-BR: Movido (inserção)
+mergedListItems {}
+  en:    Merged list items
+  pt-BR: Itens de lista mesclados
+splitListItem {}
+  en:    Split list item
+  pt-BR: Item de lista dividido
+addedToList {}
+  en:    Added to list
+  pt-BR: Adicionado à lista
+addedItemsToList {"count":3}
+  en:    Added 3 items to a list
+  pt-BR: 3 itens adicionados a uma lista
+removedFromList {}
+  en:    Removed from list
+  pt-BR: Removido da lista
+removedItemsFromList {"count":3}
+  en:    Removed 3 items from list
+  pt-BR: 3 itens removidos da lista
+indentedItem {}
+  en:    Indented item
+  pt-BR: Recuo do item aumentado
+indentedItems {"count":3}
+  en:    Indented 3 items
+  pt-BR: Recuo de 3 itens aumentado
+outdentedItem {}
+  en:    Outdented item
+  pt-BR: Recuo do item diminuído
+outdentedItems {"count":3}
+  en:    Outdented 3 items
+  pt-BR: Recuo de 3 itens diminuído
+changedListLevel {}
+  en:    Changed list level
+  pt-BR: Nível da lista alterado
+changedListStyle {}
+  en:    Changed list style
+  pt-BR: Estilo da lista alterado
+changedListStyleFromTo {"from":{"code":"listStyleNumbers"},"to":{"code":"listStyleBullets"}}
+  en:    Changed list style: numbers → bullets
+  pt-BR: Estilo da lista alterado: números → marcadores
+listStyleBullets {}
+  en:    bullets
+  pt-BR: marcadores
+listStyleNumbers {}
+  en:    numbers
+  pt-BR: números
+listStyleLetters {}
+  en:    letters
+  pt-BR: letras
+listStyleRomanNumerals {}
+  en:    roman numerals
+  pt-BR: algarismos romanos
+listStyleOther {}
+  en:    list
+  pt-BR: lista
+restartedNumbering {}
+  en:    Restarted numbering
+  pt-BR: Numeração reiniciada
+restartedNumberingAt {"start":2}
+  en:    Restarted numbering at 2
+  pt-BR: Numeração reiniciada em 2
+changedIndent {}
+  en:    Changed indent
+  pt-BR: Recuo alterado
+changedFormatting {}
+  en:    Changed formatting
+  pt-BR: Formatação alterada
+changedListFormattingOneItem {}
+  en:    Changed list formatting (1 item)
+  pt-BR: Formatação da lista alterada (1 item)
+changedListFormattingItems {"count":3}
+  en:    Changed list formatting (3 items)
+  pt-BR: Formatação da lista alterada (3 itens)

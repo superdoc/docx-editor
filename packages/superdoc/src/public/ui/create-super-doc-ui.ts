@@ -116,7 +116,12 @@ import type {
 } from './types.js';
 import { collectDecorationProvidersFromChain } from './entity-at.js';
 
-import { getParagraphInlineDirection, trackedChangeListPresentation } from '@superdoc/contracts';
+import {
+  getParagraphInlineDirection,
+  trackedChangeListPresentation,
+  translateTrackedChangeLabel,
+} from '@superdoc/contracts';
+import type { SuperDocStringLookup } from '../../core/i18n/create-i18n.js';
 import { isPlainObject } from '../../helpers/object-guards.js';
 import { isFiniteNumber } from '../../helpers/is-finite-number.js';
 import type { SurfaceHandle } from '../../core/types/index.js';
@@ -364,10 +369,13 @@ function documentChangeFromHostEvent(event: LooseRecord): DocumentChangeFacts | 
   };
 }
 
-function projectTrackChangesItem(item: unknown): TrackChangesItem | null {
+function projectTrackChangesItemFor(item: unknown, lookup: SuperDocStringLookup | undefined): TrackChangesItem | null {
   if (!isPlainObject(item)) return null;
   const change = isPlainObject(item.change) ? item.change : item;
-  const listLabel = trackedChangeListPresentation(change)?.label;
+  const listPresentation = trackedChangeListPresentation(change);
+  const translatedListLabel =
+    listPresentation && lookup ? translateTrackedChangeLabel(listPresentation.labelMessage, lookup) : undefined;
+  const listLabel = translatedListLabel ?? listPresentation?.label;
   const projected: Record<string, unknown> = {
     ...item,
     id: item.id ?? change.id,
@@ -388,6 +396,8 @@ const DEFAULT_COMMENTS_LAYOUT_STATE: CommentsLayoutState = Object.freeze({
 
 export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
   const superdoc = options.superdoc as unknown as LooseRecord;
+  const projectTrackChangesItem = (item: unknown): TrackChangesItem | null =>
+    projectTrackChangesItemFor(item, superDocI18nOf(superdoc)?.lookup);
   const optimisticInlineValues = new Map<ProjectedInlineSelectionValueKey, OptimisticInlineSelectionValue>();
   const optimisticInlineToggles = new Map<string, OptimisticInlineToggle>();
   let optimisticParagraphAlignment: OptimisticParagraphAlignment | null = null;

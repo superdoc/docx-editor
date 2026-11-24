@@ -264,8 +264,8 @@ export type TrackChangesItem = TrackChangeInfo & {
   /**
    * The label SuperDoc's built-in review card shows for a list change, such as
    * `Split list item`, `Merged list items`, `Added to list`, `Removed from list`,
-   * `Indented item` or `Changed list style: numbers → bullets`. Absent for
-   * other changes.
+   * `Indented item` or `Changed list style: numbers → bullets`, in the
+   * viewer's `locale` (English by default). Absent for other changes.
    */
   listLabel?: string;
 };

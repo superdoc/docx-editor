@@ -28,6 +28,7 @@ row fields not listed below match this blank row
   trackedChangePositionAliases=[]
   trackedChangeDecision=null
   trackedChangeLabel=null
+  trackedChangeLabelMessage=null
   trackedChangeDetailLines=null
   trackedChangeImagePreview=null
   customAttributes=null
@@ -40,6 +41,7 @@ row fields not listed below match this blank row
   getValues.commentElement=undefined
   getValues.isFocused=undefined
   getValues.floatingPosition=undefined
+  getValues.trackedChangeLabelMessage=undefined
 
 version 1: apply prepared rows prepared-3 prepared-4 prepared-5 prepared-6 prepared-7 prepared-8 prepared-9 prepared-10
   result.ok: true

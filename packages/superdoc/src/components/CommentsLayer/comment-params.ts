@@ -1,4 +1,5 @@
 import type { TrackChangeCustomAttribute } from '@superdoc/document-api';
+import type { TrackedChangeLabelMessage } from '@superdoc/contracts';
 import type { StoryLocator } from '../../core/types/index.js';
 
 export type TrackedChangeDecision = 'accept' | 'reject';
@@ -11,7 +12,7 @@ export type CommentMention = { name?: string | null; email?: string | null };
 
 export type CommentAuthor = { name?: string | null; email?: string | null };
 
-export type TrackedChangeDetailLine = { excerpt: string; label: string };
+export type TrackedChangeDetailLine = { excerpt: string; label: string; labelMessage?: TrackedChangeLabelMessage };
 
 export type TrackedChangeRowImagePreview = {
   src: string;
@@ -71,6 +72,7 @@ export type CommentInputParams = CommentIdentity & {
   trackedChangePositionAliases?: string[];
   deletedText?: string | null;
   trackedChangeLabel?: string | null;
+  trackedChangeLabelMessage?: TrackedChangeLabelMessage | null;
   trackedChangeDetailLines?: TrackedChangeDetailLine[] | null;
   trackedChangeImagePreview?: TrackedChangeRowImagePreview | null;
   customAttributes?: readonly TrackChangeCustomAttribute[] | null;

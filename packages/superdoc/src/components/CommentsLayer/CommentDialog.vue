@@ -47,9 +47,10 @@ import InternalDropdown from './InternalDropdown.vue';
 import CommentHeader from './CommentHeader.vue';
 import CommentInput from './CommentInput.vue';
 import { COMMENT_RECONCILIATION_TOKEN, type CommentModel } from './use-comment';
-import { isCommentResolved } from './comment-params';
+import { isCommentResolved, type TrackedChangeDetailLine } from './comment-params';
 import { useSuperDocI18n } from '../../composables/use-superdoc-i18n.js';
 import { useUiLang } from '../../composables/use-ui-lang.js';
+import { trackedChangeCardSummary, trackedChangeLabelText } from './tracked-change-review-text.js';
 import Avatar from '../general/Avatar.vue';
 import { renderCommentHtml } from './comment-urls.js';
 import { commentBodyAsHtml } from './comment-text-html.js';
@@ -742,6 +743,12 @@ const renderedCommentTexts = computed(
   () => new Map(comments.value.map((comment) => [comment.commentId, renderCommentHtml(commentBodyAsHtml(comment))])),
 );
 
+const i18n = useSuperDocI18n();
+const trackedChangeLabelFor = (comment: CommentModel) =>
+  trackedChangeLabelText(i18n, comment.trackedChangeLabelMessage, comment.trackedChangeLabel);
+const detailLineLabelFor = (line: TrackedChangeDetailLine) =>
+  trackedChangeLabelText(i18n, line.labelMessage, line.label);
+
 const handleDialogClick = (event: MouseEvent) => {
   if (event.target instanceof Element && event.target.closest('.comment a[href]')) return;
   event.preventDefault();
@@ -749,7 +756,7 @@ const handleDialogClick = (event: MouseEvent) => {
 };
 
 const dialogAccessibleLabel = computed(() => {
-  if (props.comment.trackedChangeLabel) return props.comment.trackedChangeLabel;
+  if (props.comment.trackedChangeLabel) return trackedChangeLabelFor(props.comment)?.text;
   if (props.comment.trackedChange) return t('comments.trackedChangeThread');
   return props.comment.creatorName
     ? t('comments.commentThreadBy', { name: props.comment.creatorName })
@@ -2027,7 +2034,11 @@ watch(isV2WriteDisabled, (isDisabled) => {
                  `Added new line`, no deletion phrasing). Optional per-member
                  detail lines render under the summary. -->
             <div v-if="comment.trackedChangeLabel">
-              <span class="change-type tracked-change-label">{{ comment.trackedChangeLabel }}</span>
+              <span
+                class="change-type tracked-change-label"
+                :lang="trackedChangeLabelFor(comment)?.documentText ? uiLang.documentText : undefined"
+                >{{ trackedChangeLabelFor(comment)?.text }}</span
+              >
               <div
                 v-if="comment.trackedChangeDetailLines && comment.trackedChangeDetailLines.length"
                 class="tracked-change-detail-lines"
@@ -2040,61 +2051,21 @@ watch(isV2WriteDisabled, (isDisabled) => {
                   <span v-if="line.excerpt" class="tracked-change-text" :lang="uiLang.documentText"
                     >"{{ line.excerpt }}"</span
                   ><span v-if="line.excerpt" class="change-type"> — </span
-                  ><span class="change-type">{{ line.label }}</span>
+                  ><span
+                    class="change-type"
+                    :lang="detailLineLabelFor(line)?.documentText ? uiLang.documentText : undefined"
+                    >{{ detailLineLabelFor(line)?.text }}</span
+                  >
                 </div>
               </div>
             </div>
-            <div v-else-if="comment.trackedChangeDisplayType === 'hyperlinkAdded'">
-              <span class="change-type">Added hyperlink </span>
-              <span class="tracked-change-text is-inserted" :lang="uiLang.documentText"
-                >"{{ comment.trackedChangeText }}"</span
-              >
-            </div>
-            <div v-else-if="comment.trackedChangeDisplayType === 'hyperlinkModified'">
-              <span class="change-type">Changed hyperlink to </span>
-              <span class="tracked-change-text is-inserted" :lang="uiLang.documentText"
-                >"{{ comment.trackedChangeText }}"</span
-              >
-            </div>
-            <div v-else-if="comment.trackedChangeDisplayType === 'paragraphSplit'">
-              <span class="change-type">Added new line</span>
-            </div>
-            <div v-else-if="comment.trackedChangeDisplayType === 'tableInsert'">
-              <span class="change-type">Added table</span>
-            </div>
-            <div v-else-if="comment.trackedChangeDisplayType === 'tableDelete'">
-              <span class="change-type">Deleted table</span>
-            </div>
-            <div v-else-if="comment.trackedChangeType === 'trackFormat'">
-              <span class="change-type">Format: </span>
-              <span class="tracked-change-text" :lang="uiLang.documentText">{{ comment.trackedChangeText }}</span>
-            </div>
-            <div v-else-if="comment.trackedChangeType === 'both'">
-              <span class="change-type">Replaced </span>
-              <span class="tracked-change-text is-deleted" :lang="uiLang.documentText"
-                >"{{ comment.deletedText }}"</span
-              >
-              <span class="change-type"> with </span>
-              <span class="tracked-change-text is-inserted" :lang="uiLang.documentText"
-                >"{{ comment.trackedChangeText }}"</span
-              >
-            </div>
-            <div v-else-if="comment.deletedText && comment.deletedText === '\n'">
-              <span class="change-type">Deleted line break</span>
-            </div>
-            <div v-else-if="comment.trackedChangeText && comment.trackedChangeText === '\n'">
-              <span class="change-type">Added line break</span>
-            </div>
-            <div v-else-if="comment.deletedText">
-              <span class="change-type">Deleted </span>
-              <span class="tracked-change-text is-deleted" :lang="uiLang.documentText"
-                >"{{ comment.deletedText }}"</span
-              >
-            </div>
-            <div v-else-if="comment.trackedChangeText">
-              <span class="change-type">Added </span>
-              <span class="tracked-change-text is-inserted" :lang="uiLang.documentText"
-                >"{{ comment.trackedChangeText }}"</span
+            <div v-else-if="trackedChangeCardSummary(i18n, comment)">
+              <span
+                v-for="(part, partIndex) in trackedChangeCardSummary(i18n, comment)"
+                :key="partIndex"
+                :class="part.className"
+                :lang="part.documentText ? uiLang.documentText : undefined"
+                >{{ part.text }}</span
               >
             </div>
             <div

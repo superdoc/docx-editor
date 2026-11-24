@@ -1,4 +1,10 @@
 import { isPlainObject } from './ooxml-z-index.js';
+import {
+  formatTrackedChangeListLabel,
+  trackedChangeLabel,
+  type TrackedChangeLabelCode,
+  type TrackedChangeLabelMessage,
+} from './tracked-change-labels.js';
 
 type ListDeltaKind =
   | 'list-add'
@@ -29,19 +35,19 @@ type ListDeltaSummary = {
   counts: Partial<Record<ListDeltaKind, number>>;
 };
 
-export type ListReviewDetailLine = { excerpt: string; label: string };
+export type ListReviewDetailLine = { excerpt: string; label: string; labelMessage: TrackedChangeLabelMessage };
 
-export type ListReviewPresentation = { label: string; detailLines: ListReviewDetailLine[] | null };
+export type ListReviewPresentation = {
+  label: string;
+  labelMessage: TrackedChangeLabelMessage;
+  detailLines: ListReviewDetailLine[] | null;
+};
 
 type ListReviewPresentationInput = {
   listDeltas?: unknown;
   listDeltaSummary?: unknown;
   memberExcerpts?: readonly string[];
 };
-
-const MERGED_LIST_ITEMS_LABEL = 'Merged list items';
-
-const SPLIT_LIST_ITEM_LABEL = 'Split list item';
 
 const LIST_SEMANTIC_KINDS: ReadonlySet<string> = new Set([
   'list-add',
@@ -51,54 +57,73 @@ const LIST_SEMANTIC_KINDS: ReadonlySet<string> = new Set([
   'list-restart',
 ]);
 
-const STYLE_KIND_NOUNS: Readonly<Record<string, string>> = Object.freeze({
-  bullet: 'bullets',
-  number: 'numbers',
-  letter: 'letters',
-  roman: 'roman numerals',
-  other: 'list',
+const STYLE_KIND_NOUNS: Readonly<Record<string, TrackedChangeLabelCode>> = Object.freeze({
+  bullet: 'listStyleBullets',
+  number: 'listStyleNumbers',
+  letter: 'listStyleLetters',
+  roman: 'listStyleRomanNumerals',
+  other: 'listStyleOther',
 });
 
-function styleKindNoun(styleKind: string | null | undefined): string | null {
+function styleKindNoun(styleKind: string | null | undefined): TrackedChangeLabelCode | null {
   if (typeof styleKind !== 'string') return null;
   return STYLE_KIND_NOUNS[styleKind] ?? null;
 }
 
-function listStyleLabel(deltas: readonly ListMemberDelta[]): string {
+function presentation(labelMessage: TrackedChangeLabelMessage): ListReviewPresentation {
+  return { label: formatTrackedChangeListLabel(labelMessage), labelMessage, detailLines: null };
+}
+
+function listStyleLabel(deltas: readonly ListMemberDelta[]): TrackedChangeLabelMessage {
   const fromKinds = new Set(deltas.map((delta) => delta.from?.styleKind ?? null));
   const toKinds = new Set(deltas.map((delta) => delta.to?.styleKind ?? null));
-  if (fromKinds.size !== 1 || toKinds.size !== 1) return 'Changed list style';
+  if (fromKinds.size !== 1 || toKinds.size !== 1) return trackedChangeLabel('changedListStyle');
   const fromNoun = styleKindNoun(fromKinds.values().next().value);
   const toNoun = styleKindNoun(toKinds.values().next().value);
-  if (!fromNoun || !toNoun || fromNoun === toNoun) return 'Changed list style';
-  return `Changed list style: ${fromNoun} → ${toNoun}`;
+  if (!fromNoun || !toNoun || fromNoun === toNoun) return trackedChangeLabel('changedListStyle');
+  return trackedChangeLabel('changedListStyleFromTo', {
+    from: trackedChangeLabel(fromNoun),
+    to: trackedChangeLabel(toNoun),
+  });
 }
 
-function listRestartLabel(deltas: readonly ListMemberDelta[]): string {
+function listRestartLabel(deltas: readonly ListMemberDelta[]): TrackedChangeLabelMessage {
   const restartValues = new Set(deltas.map((delta) => (typeof delta.restartAt === 'number' ? delta.restartAt : null)));
   const only = restartValues.size === 1 ? restartValues.values().next().value : null;
-  return only === null ? 'Restarted numbering' : `Restarted numbering at ${only}`;
+  return only == null
+    ? trackedChangeLabel('restartedNumbering')
+    : trackedChangeLabel('restartedNumberingAt', { start: only });
 }
 
-function listMemberVerb(delta: ListMemberDelta): string {
+function listMemberVerb(delta: ListMemberDelta): TrackedChangeLabelMessage {
   switch (delta?.kind) {
     case 'list-add':
-      return 'Added to list';
+      return trackedChangeLabel('addedToList');
     case 'list-remove':
-      return 'Removed from list';
+      return trackedChangeLabel('removedFromList');
     case 'list-level':
-      if (delta.levelDirection === 'outdent') return 'Outdented item';
-      if (delta.levelDirection === 'indent') return 'Indented item';
-      return 'Changed list level';
+      if (delta.levelDirection === 'outdent') return trackedChangeLabel('outdentedItem');
+      if (delta.levelDirection === 'indent') return trackedChangeLabel('indentedItem');
+      return trackedChangeLabel('changedListLevel');
     case 'list-style':
       return listStyleLabel([delta]);
     case 'list-restart':
       return listRestartLabel([delta]);
     case 'indent':
-      return 'Changed indent';
+      return trackedChangeLabel('changedIndent');
     default:
-      return 'Changed formatting';
+      return trackedChangeLabel('changedFormatting');
   }
+}
+
+function countedLabel(
+  memberCount: number,
+  single: TrackedChangeLabelCode,
+  many: TrackedChangeLabelCode,
+): ListReviewPresentation {
+  return presentation(
+    memberCount === 1 ? trackedChangeLabel(single) : trackedChangeLabel(many, { count: memberCount }),
+  );
 }
 
 function buildListReviewPresentation(
@@ -120,36 +145,17 @@ function buildListReviewPresentation(
       ? summary.uniformKind
       : null;
 
-  if (uniformKind === 'list-add') {
-    return {
-      label: memberCount === 1 ? 'Added to list' : `Added ${memberCount} items to a list`,
-      detailLines: null,
-    };
-  }
-  if (uniformKind === 'list-remove') {
-    return {
-      label: memberCount === 1 ? 'Removed from list' : `Removed ${memberCount} items from list`,
-      detailLines: null,
-    };
-  }
+  if (uniformKind === 'list-add') return countedLabel(memberCount, 'addedToList', 'addedItemsToList');
+  if (uniformKind === 'list-remove') return countedLabel(memberCount, 'removedFromList', 'removedItemsFromList');
   if (uniformKind === 'list-level') {
     const directions = new Set(deltas.map((delta) => delta.levelDirection ?? null));
     const direction = directions.size === 1 ? directions.values().next().value : null;
-    if (direction === 'indent' || direction === 'outdent') {
-      const verb = direction === 'indent' ? 'Indented' : 'Outdented';
-      return {
-        label: memberCount === 1 ? `${verb} item` : `${verb} ${memberCount} items`,
-        detailLines: null,
-      };
-    }
+    if (direction === 'indent') return countedLabel(memberCount, 'indentedItem', 'indentedItems');
+    if (direction === 'outdent') return countedLabel(memberCount, 'outdentedItem', 'outdentedItems');
     return buildMixedPresentation(deltas, safe.memberExcerpts);
   }
-  if (uniformKind === 'list-style') {
-    return { label: listStyleLabel(deltas), detailLines: null };
-  }
-  if (uniformKind === 'list-restart') {
-    return { label: listRestartLabel(deltas), detailLines: null };
-  }
+  if (uniformKind === 'list-style') return presentation(listStyleLabel(deltas));
+  if (uniformKind === 'list-restart') return presentation(listRestartLabel(deltas));
 
   return buildMixedPresentation(deltas, safe.memberExcerpts);
 }
@@ -159,12 +165,21 @@ function buildMixedPresentation(
   memberExcerpts: readonly string[] | undefined,
 ): ListReviewPresentation {
   const excerpts = Array.isArray(memberExcerpts) ? memberExcerpts : [];
+  const labelMessage =
+    deltas.length === 1
+      ? trackedChangeLabel('changedListFormattingOneItem')
+      : trackedChangeLabel('changedListFormattingItems', { count: deltas.length });
   return {
-    label: `Changed list formatting (${deltas.length} ${deltas.length === 1 ? 'item' : 'items'})`,
-    detailLines: deltas.map((delta, index) => ({
-      excerpt: typeof excerpts[index] === 'string' ? excerpts[index] : '',
-      label: listMemberVerb(delta),
-    })),
+    label: formatTrackedChangeListLabel(labelMessage),
+    labelMessage,
+    detailLines: deltas.map((delta, index) => {
+      const lineMessage = listMemberVerb(delta);
+      return {
+        excerpt: typeof excerpts[index] === 'string' ? excerpts[index] : '',
+        label: formatTrackedChangeListLabel(lineMessage),
+        labelMessage: lineMessage,
+      };
+    }),
   };
 }
 
@@ -173,13 +188,13 @@ export function trackedChangeListPresentation(change: unknown): ListReviewPresen
   const { type, subtype } = change;
   const mergesItems = change.listActionKind === 'merge-items';
   if ((type === 'deletion' || type === 'delete') && mergesItems && subtype !== 'page-break-deletion') {
-    return { label: MERGED_LIST_ITEMS_LABEL, detailLines: null };
+    return presentation(trackedChangeLabel('mergedListItems'));
   }
   if (type === 'structural' && subtype === 'paragraph-mark-deletion' && mergesItems) {
-    return { label: MERGED_LIST_ITEMS_LABEL, detailLines: null };
+    return presentation(trackedChangeLabel('mergedListItems'));
   }
   if (type === 'structural' && subtype === 'paragraph-mark-insertion' && change.targetIsListItem === true) {
-    return { label: SPLIT_LIST_ITEM_LABEL, detailLines: null };
+    return presentation(trackedChangeLabel('splitListItem'));
   }
   if (type === 'formatting' || type === 'format') {
     return buildListReviewPresentation({

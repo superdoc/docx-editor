@@ -127,6 +127,7 @@ export default function useComment(params: UseCommentParams) {
   // (`[{ excerpt, label }]`) for list tracked changes (TCS-LIST-005). When
   // absent the dialog keeps its legacy per-variant copy.
   const trackedChangeLabel = ref(params.trackedChangeLabel || null);
+  const trackedChangeLabelMessage = ref(params.trackedChangeLabelMessage ?? null);
   const trackedChangeDetailLines = ref(params.trackedChangeDetailLines || null);
   const trackedChangeImagePreview = ref(params.trackedChangeImagePreview || null);
   const customAttributes = ref(params.customAttributes ?? null);
@@ -331,6 +332,7 @@ export default function useComment(params: UseCommentParams) {
       trackedChangePositionAliases: trackedChangePositionAliases.value,
       trackedChangeDecision: trackedChangeDecision.value,
       trackedChangeLabel: trackedChangeLabel.value,
+      ...(trackedChangeLabelMessage.value ? { trackedChangeLabelMessage: trackedChangeLabelMessage.value } : {}),
       trackedChangeDetailLines: trackedChangeDetailLines.value,
       trackedChangeImagePreview: trackedChangeImagePreview.value,
       customAttributes: customAttributes.value,
@@ -386,6 +388,7 @@ export default function useComment(params: UseCommentParams) {
     trackedChangePositionAliases,
     trackedChangeDecision,
     trackedChangeLabel,
+    trackedChangeLabelMessage,
     trackedChangeDetailLines,
     trackedChangeImagePreview,
     customAttributes,

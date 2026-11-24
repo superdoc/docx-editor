@@ -1,0 +1,5 @@
+div.comments-dialog lang="pt-BR" role="dialog" aria-label="Discussão sobre alteração controlada"
+  span.change-type "Substituído:"
+  span.tracked-change-text lang="" "\"old\""
+  span.change-type "por"
+  span.tracked-change-text lang="" "\"new\""

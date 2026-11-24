@@ -28,6 +28,7 @@ row fields not listed below match this blank row
   trackedChangePositionAliases=[]
   trackedChangeDecision=null
   trackedChangeLabel=null
+  trackedChangeLabelMessage=null
   trackedChangeDetailLines=null
   trackedChangeImagePreview=null
   customAttributes=null
@@ -40,6 +41,7 @@ row fields not listed below match this blank row
   getValues.commentElement=undefined
   getValues.isFocused=undefined
   getValues.floatingPosition=undefined
+  getValues.trackedChangeLabelMessage=undefined
 
 step 0: apply rows row-7 row-8 row-9 row-10 row-11 row-12, comments comment-7
   result.ok: true

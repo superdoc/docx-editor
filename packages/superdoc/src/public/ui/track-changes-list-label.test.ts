@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it } from 'vite-plus/test';
 import { createSuperDocUI } from './create-super-doc-ui.js';
+import { loadSuperDocI18n } from '../../core/i18n/create-i18n.js';
+import { bindSuperDocI18n } from '../../core/i18n/instance-i18n.js';
 
 const rows = [
   { id: 'split', type: 'structural', subtype: 'paragraph-mark-insertion', targetIsListItem: true },
@@ -25,7 +27,7 @@ const rows = [
 const mounted: ReturnType<typeof createSuperDocUI>[] = [];
 afterEach(() => mounted.splice(0).forEach((ui) => ui.destroy()));
 
-function mount(surface: 'window' | 'directory') {
+async function mount(surface: 'window' | 'directory', locale?: string) {
   const listeners = new Map<string, Set<() => void>>();
   const editor = {
     editorVersion: 2,
@@ -49,6 +51,7 @@ function mount(surface: 'window' | 'directory') {
       listeners.get(event)?.delete(listener);
     },
   };
+  if (locale) bindSuperDocI18n(superdoc, await loadSuperDocI18n({ locale }));
   const ui = createSuperDocUI({ superdoc: superdoc as never });
   mounted.push(ui);
   return ui;
@@ -60,7 +63,7 @@ async function settle() {
 
 describe('ui.trackChanges listLabel', () => {
   it.each(['window', 'directory'] as const)('labels list changes like the review card (%s)', async (surface) => {
-    const ui = mount(surface);
+    const ui = await mount(surface);
     let snapshot = ui.trackChanges.getSnapshot();
     const stop = ui.trackChanges.observe((value) => {
       snapshot = value;
@@ -74,6 +77,23 @@ describe('ui.trackChanges listLabel', () => {
       ['typed', undefined],
     ]);
     expect(snapshot.items.find(({ id }) => id === 'typed')).not.toHaveProperty('listLabel');
+    stop();
+  });
+
+  it.each(['window', 'directory'] as const)('labels list changes in the viewer locale (%s)', async (surface) => {
+    const ui = await mount(surface, 'pt-BR');
+    let snapshot = ui.trackChanges.getSnapshot();
+    const stop = ui.trackChanges.observe((value) => {
+      snapshot = value;
+    });
+    await settle();
+    expect(snapshot.items.map(({ id, listLabel }) => [id, listLabel])).toEqual([
+      ['split', 'Item de lista dividido'],
+      ['plain-split', undefined],
+      ['merge', 'Itens de lista mesclados'],
+      ['removed', 'Removido da lista'],
+      ['typed', undefined],
+    ]);
     stop();
   });
 });

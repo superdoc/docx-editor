@@ -8,6 +8,7 @@ import type { CommentModel } from '../use-comment';
 import { isFiniteNumber } from '../../../helpers/is-finite-number.js';
 import { useSuperDocI18n } from '../../../composables/use-superdoc-i18n.js';
 import { useUiLang } from '../../../composables/use-ui-lang.js';
+import { trackedChangeLabelText } from '../tracked-change-review-text.js';
 
 export type PositionEntry = {
   pageIndex?: number | null;
@@ -39,7 +40,8 @@ const props = defineProps({
 const emit = defineEmits(['focus-item', 'navigate']);
 
 const commentsStore = useCommentsStore();
-const { t } = useSuperDocI18n();
+const i18n = useSuperDocI18n();
+const { t } = i18n;
 const uiLang = useUiLang();
 const { activeComment, editingCommentId, pendingComment }: ReviewDirectoryItemStoreRefs = storeToRefs(commentsStore);
 const shell = ref<HTMLElement | null>(null);
@@ -79,10 +81,13 @@ const summaryText = (text: unknown): string =>
     .slice(0, 160);
 const accessibleSummary = computed(() => {
   const comment = props.item.comment;
-  const label = comment?.trackedChangeLabel;
-  const source = label ?? comment?.commentText ?? comment?.trackedChangeText;
+  const label = comment
+    ? trackedChangeLabelText(i18n, comment.trackedChangeLabelMessage, comment.trackedChangeLabel)
+    : null;
+  const source = label?.text ?? comment?.commentText ?? comment?.trackedChangeText;
   const text = source == null ? '' : summaryText(source);
-  return text ? { text, documentText: label == null } : { text: t('comments.reviewItem'), documentText: false };
+  if (!text) return { text: t('comments.reviewItem'), documentText: false };
+  return { text, documentText: label ? label.documentText === true : true };
 });
 
 const measure = () => {

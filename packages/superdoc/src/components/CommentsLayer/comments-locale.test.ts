@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
+import { trackedChangeLabel } from '@superdoc/contracts';
 import { createPinia, setActivePinia } from 'pinia';
 import { mount, type VueWrapper } from '@vue/test-utils';
 import CommentDialog from './CommentDialog.vue';
@@ -103,6 +104,25 @@ function mountCommentsList(host: HTMLElement, i18n: SuperDocI18n) {
 const REVIEW_ROWS: readonly (() => CommentModel)[] = [
   () => useComment({ commentId: 'row-body', fileId: 'doc-1', commentText: 'Review clause 4' }),
   () => useComment({ commentId: 'row-empty', fileId: 'doc-1' }),
+  () =>
+    useComment({
+      commentId: 'row-coded',
+      fileId: 'doc-1',
+      trackedChange: true,
+      trackedChangeLabel: 'Added row',
+      trackedChangeLabelMessage: trackedChangeLabel('addedRow'),
+    }),
+  () =>
+    useComment({
+      commentId: 'row-quoting',
+      fileId: 'doc-1',
+      trackedChange: true,
+      trackedChangeLabel: 'Moved up: Oi',
+      trackedChangeLabelMessage: trackedChangeLabel('movedWithText', {
+        move: trackedChangeLabel('movedUp'),
+        text: { excerpt: 'Oi' },
+      }),
+    }),
 ];
 
 function mountReviewRows(host: HTMLElement, i18n: SuperDocI18n) {

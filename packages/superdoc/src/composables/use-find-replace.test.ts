@@ -1049,7 +1049,7 @@ describe('useFindReplace', () => {
     it('translates the built-in texts and the match count in pt-BR', async () => {
       const handle = await openLocalized(undefined);
       expect(handle.texts.findPlaceholder).toBe('Localizar');
-      expect(handle.texts.matchCaseAriaLabel).toBe('Diferenciar maiúsculas e minúsculas');
+      expect(handle.texts.matchCaseAriaLabel).toBe('Diferenciar maiúsculas de minúsculas');
       handle.findQuery.value = 'test';
       expect(handle.matchLabel.value).toBe('Nenhum resultado');
       handle.matchCount.value = 3;

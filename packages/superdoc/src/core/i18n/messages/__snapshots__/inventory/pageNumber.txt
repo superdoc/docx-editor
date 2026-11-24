@@ -1,15 +1,15 @@
 pageNumber.title
   en:    Page numbers
-  pt-BR: Números de página
+  pt-BR: Números de Página
 pageNumber.positionAriaLabel
   en:    Position
   pt-BR: Posição
 pageNumber.topOfPage
   en:    Top of page
-  pt-BR: Início da página
+  pt-BR: Início da Página
 pageNumber.bottomOfPage
   en:    Bottom of page
-  pt-BR: Fim da página
+  pt-BR: Fim da Página
 pageNumber.alignLeft
   en:    left
   pt-BR: esquerda
@@ -42,13 +42,13 @@ pageNumber.remove
   pt-BR: Remover
 pageNumber.removeAriaLabel
   en:    Remove page numbers
-  pt-BR: Remover números de página
+  pt-BR: Remover Números de Página
 pageNumber.apply
   en:    Apply
   pt-BR: Aplicar
 pageNumber.add
   en:    Add page numbers
-  pt-BR: Adicionar números de página
+  pt-BR: Adicionar Números de Página
 pageNumber.insertAtCursor
   en:    Insert at cursor
   pt-BR: Inserir no cursor

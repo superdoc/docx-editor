@@ -92,6 +92,20 @@ describe('message catalogs', () => {
       const english = flatten(ENGLISH);
       expect([...flatten((await load?.()) ?? {}).keys()].filter((key) => !english.has(key))).toEqual([]);
     });
+
+    it('translates the same English phrase the same way in every area', async () => {
+      const translated = flatten((await load?.()) ?? {});
+      const wordingsByPhrase = new Map<string, Set<string>>();
+      for (const [key, source] of flatten(ENGLISH)) {
+        const phrase = String(source);
+        if (!phrase.includes(' ')) continue;
+        const wordings = wordingsByPhrase.get(phrase) ?? new Set<string>();
+        wordings.add(String(translated.get(key)));
+        wordingsByPhrase.set(phrase, wordings);
+      }
+      const inconsistent = [...wordingsByPhrase].filter(([, wordings]) => wordings.size > 1);
+      expect(inconsistent).toEqual([]);
+    });
   });
 });
 

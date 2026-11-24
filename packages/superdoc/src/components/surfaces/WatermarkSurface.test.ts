@@ -346,7 +346,7 @@ describe('WatermarkSurface', () => {
   it('shows the automatic font size in the active language and reads it back as auto', async () => {
     const portuguese = await loadSuperDocI18n({ locale: 'pt-BR' });
     const { wrapper, state } = createSurface({}, portuguese);
-    const size = control(wrapper, 'Tamanho da fonte');
+    const size = control(wrapper, 'Tamanho da Fonte');
     expect(size.element.value).toBe('Automático');
     await size.setValue('42');
     expect(state().draft.fontSize).toBe(42);

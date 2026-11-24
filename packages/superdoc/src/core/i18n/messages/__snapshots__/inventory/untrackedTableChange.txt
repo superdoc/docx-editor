@@ -3,10 +3,10 @@ untrackedTableChange.label
   pt-BR: Alteração de tabela não controlada
 untrackedTableChange.mergeTitle
   en:    Merge cells
-  pt-BR: Mesclar células
+  pt-BR: Mesclar Células
 untrackedTableChange.splitTitle
   en:    Split cell
-  pt-BR: Dividir célula
+  pt-BR: Dividir Célula
 untrackedTableChange.message
   en:    This change will not be tracked. It cannot be accepted or rejected as a suggestion. Continue?
   pt-BR: Esta alteração não será controlada. Ela não poderá ser aceita nem rejeitada como sugestão. Continuar?

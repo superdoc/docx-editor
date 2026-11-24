@@ -24,7 +24,7 @@ toolbar.aiAriaLabel
   pt-BR: IA
 toolbar.fontSize
   en:    Font size
-  pt-BR: Tamanho da fonte
+  pt-BR: Tamanho da Fonte
 toolbar.italic
   en:    Italic
   pt-BR: Itálico
@@ -42,7 +42,7 @@ toolbar.strikethrough
   pt-BR: Tachado
 toolbar.color
   en:    Text color
-  pt-BR: Cor da fonte
+  pt-BR: Cor do Texto
 toolbar.colorAriaLabel
   en:    Color
   pt-BR: Cor
@@ -72,67 +72,67 @@ toolbar.pageNumberOptions
   pt-BR: Opções de número de página
 toolbar.table
   en:    Insert table
-  pt-BR: Inserir tabela
+  pt-BR: Inserir Tabela
 toolbar.tableAriaLabel
   en:    Table
   pt-BR: Tabela
 toolbar.tableActions
   en:    Table options
-  pt-BR: Opções de tabela
+  pt-BR: Opções de Tabela
 toolbar.tableActionsAriaLabel
   en:    Table actions
   pt-BR: Ações de tabela
 toolbar.addRowBefore
   en:    Insert row above
-  pt-BR: Inserir linha acima
+  pt-BR: Inserir Linha Acima
 toolbar.addRowBeforeAriaLabel
   en:    Add row before
   pt-BR: Inserir linha antes
 toolbar.addRowAfter
   en:    Insert row below
-  pt-BR: Inserir linha abaixo
+  pt-BR: Inserir Linha Abaixo
 toolbar.addRowAfterAriaLabel
   en:    Add row after
   pt-BR: Inserir linha depois
 toolbar.addColumnBefore
   en:    Insert column left
-  pt-BR: Inserir coluna à esquerda
+  pt-BR: Inserir Coluna à Esquerda
 toolbar.addColumnBeforeAriaLabel
   en:    Add column before
   pt-BR: Inserir coluna antes
 toolbar.addColumnAfter
   en:    Insert column right
-  pt-BR: Inserir coluna à direita
+  pt-BR: Inserir Coluna à Direita
 toolbar.addColumnAfterAriaLabel
   en:    Add column after
   pt-BR: Inserir coluna depois
 toolbar.deleteRow
   en:    Delete row
-  pt-BR: Excluir linha
+  pt-BR: Excluir Linha
 toolbar.deleteColumn
   en:    Delete column
-  pt-BR: Excluir coluna
+  pt-BR: Excluir Coluna
 toolbar.deleteTable
   en:    Delete table
-  pt-BR: Excluir tabela
+  pt-BR: Excluir Tabela
 toolbar.removeBorders
   en:    Remove borders
-  pt-BR: Remover bordas
+  pt-BR: Remover Bordas
 toolbar.removeBordersAriaLabel
   en:    Delete cell and table borders
   pt-BR: Remover bordas da célula e da tabela
 toolbar.mergeCells
   en:    Merge cells
-  pt-BR: Mesclar células
+  pt-BR: Mesclar Células
 toolbar.splitCell
   en:    Split cell
-  pt-BR: Dividir célula
+  pt-BR: Dividir Célula
 toolbar.splitCellAriaLabel
   en:    Split cells
   pt-BR: Dividir células
 toolbar.fixTables
   en:    Fix tables
-  pt-BR: Corrigir tabelas
+  pt-BR: Corrigir Tabelas
 toolbar.textAlign
   en:    Alignment
   pt-BR: Alinhamento
@@ -144,13 +144,13 @@ toolbar.bulletList
   pt-BR: Lista com marcadores
 toolbar.numberedList
   en:    Numbered list
-  pt-BR: Lista numerada
+  pt-BR: Lista Numerada
 toolbar.indentLeft
   en:    Left indent
-  pt-BR: Diminuir recuo
+  pt-BR: Diminuir Recuo
 toolbar.indentRight
   en:    Right indent
-  pt-BR: Aumentar recuo
+  pt-BR: Aumentar Recuo
 toolbar.directionLtr
   en:    Left-to-right
   pt-BR: Da esquerda para a direita
@@ -192,7 +192,7 @@ toolbar.redo
   pt-BR: Refazer
 toolbar.trackChanges
   en:    Track Changes
-  pt-BR: Controlar alterações
+  pt-BR: Controlar Alterações
 toolbar.trackChangesAccept
   en:    Accept changes under selection
   pt-BR: Aceitar alterações na seleção
@@ -213,10 +213,10 @@ toolbar.trackChangesFinal
   pt-BR: Mostrar ou ocultar a versão final
 toolbar.clearFormatting
   en:    Clear formatting
-  pt-BR: Limpar formatação
+  pt-BR: Limpar Formatação
 toolbar.copyFormat
   en:    Format painter
-  pt-BR: Pincel de formatação
+  pt-BR: Pincel de Formatação
 toolbar.copyFormatAriaLabel
   en:    Copy formatting
   pt-BR: Copiar formatação
@@ -228,22 +228,22 @@ toolbar.lineHeight
   pt-BR: Espaçamento entre linhas
 toolbar.formatText
   en:    Format text
-  pt-BR: Formatar texto
+  pt-BR: Formatar Texto
 toolbar.ruler
   en:    Show or hide ruler
-  pt-BR: Mostrar ou ocultar a régua
+  pt-BR: Mostrar ou Ocultar Régua
 toolbar.rulerAriaLabel
   en:    Ruler
   pt-BR: Régua
 toolbar.formattingMarks
   en:    Show or hide formatting marks
-  pt-BR: Mostrar ou ocultar marcas de formatação
+  pt-BR: Mostrar ou Ocultar Marcas de Formatação
 toolbar.formattingMarksAriaLabel
   en:    Formatting marks
-  pt-BR: Marcas de formatação
+  pt-BR: Marcas de Formatação
 toolbar.pageBreak
   en:    Insert page break
-  pt-BR: Inserir quebra de página
+  pt-BR: Inserir Quebra de Página
 toolbar.documentModeAriaLabel
   en:    Document mode
   pt-BR: Modo do documento
@@ -255,7 +255,7 @@ toolbar.documentSuggestingMode
   pt-BR: Sugerindo
 toolbar.documentViewingMode
   en:    Viewing
-  pt-BR: Visualizando
+  pt-BR: Exibindo
 toolbar.documentEditingModeDescription
   en:    Edit document directly
   pt-BR: Editar o documento diretamente
@@ -270,7 +270,7 @@ toolbar.linkedStyles
   pt-BR: Estilos vinculados
 toolbar.updateLinkedStyle
   en:    Update to match selection
-  pt-BR: Atualizar para corresponder à seleção
+  pt-BR: Atualizar para Corresponder à Seleção
 toolbar.linkedStylesLoading
   en:    Loading styles…
   pt-BR: Carregando estilos…
@@ -312,16 +312,16 @@ toolbar.colorNoneAriaLabel
   pt-BR: Limpar a seleção de cor
 toolbar.customColors
   en:    Custom colors
-  pt-BR: Cores personalizadas
+  pt-BR: Cores Personalizadas
 toolbar.alignLeft
   en:    Align left
-  pt-BR: Alinhar à esquerda
+  pt-BR: Alinhar à Esquerda
 toolbar.alignCenter
   en:    Align center
   pt-BR: Centralizar
 toolbar.alignRight
   en:    Align right
-  pt-BR: Alinhar à direita
+  pt-BR: Alinhar à Direita
 toolbar.alignJustify
   en:    Justify
   pt-BR: Justificar

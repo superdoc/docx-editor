@@ -6,22 +6,22 @@ headerFooter.footer
   pt-BR: Rodapé
 headerFooter.firstPageHeader
   en:    First Page Header
-  pt-BR: Cabeçalho da Primeira Página
+  pt-BR: Cabeçalho da primeira página
 headerFooter.firstPageFooter
   en:    First Page Footer
-  pt-BR: Rodapé da Primeira Página
+  pt-BR: Rodapé da primeira página
 headerFooter.evenPageHeader
   en:    Even Page Header
-  pt-BR: Cabeçalho de Página Par
+  pt-BR: Cabeçalho das páginas pares
 headerFooter.evenPageFooter
   en:    Even Page Footer
-  pt-BR: Rodapé de Página Par
+  pt-BR: Rodapé das páginas pares
 headerFooter.oddPageHeader
   en:    Odd Page Header
-  pt-BR: Cabeçalho de Página Ímpar
+  pt-BR: Cabeçalho das páginas ímpares
 headerFooter.oddPageFooter
   en:    Odd Page Footer
-  pt-BR: Rodapé de Página Ímpar
+  pt-BR: Rodapé das páginas ímpares
 headerFooter.sectionLabel
   en:    {label} -Section {n}-
   pt-BR: {label} -Seção {n}-
@@ -36,7 +36,7 @@ headerFooter.options
   pt-BR: Opções
 headerFooter.close
   en:    Close header and footer
-  pt-BR: Fechar cabeçalho e rodapé
+  pt-BR: Fechar Cabeçalho e Rodapé
 headerFooter.differentFirstPage
   en:    Different First Page
   pt-BR: Primeira Página Diferente
@@ -45,7 +45,7 @@ headerFooter.differentOddEven
   pt-BR: Páginas Pares e Ímpares Diferentes
 headerFooter.headerFromTop
   en:    Header from Top
-  pt-BR: Cabeçalho a partir da parte superior
+  pt-BR: Cabeçalho de Cima para Baixo
 headerFooter.footerFromBottom
   en:    Footer from Bottom
-  pt-BR: Rodapé a partir da parte inferior
+  pt-BR: Rodapé de Baixo para Cima

@@ -1,36 +1,36 @@
 tableActions.insertRowAbove
   en:    Insert row above
-  pt-BR: Inserir linha acima
+  pt-BR: Inserir Linha Acima
 tableActions.insertRowBelow
   en:    Insert row below
-  pt-BR: Inserir linha abaixo
+  pt-BR: Inserir Linha Abaixo
 tableActions.insertColumnLeft
   en:    Insert column left
-  pt-BR: Inserir coluna à esquerda
+  pt-BR: Inserir Coluna à Esquerda
 tableActions.insertColumnRight
   en:    Insert column right
-  pt-BR: Inserir coluna à direita
+  pt-BR: Inserir Coluna à Direita
 tableActions.deleteRow
   en:    Delete row
-  pt-BR: Excluir linha
+  pt-BR: Excluir Linha
 tableActions.deleteColumn
   en:    Delete column
-  pt-BR: Excluir coluna
+  pt-BR: Excluir Coluna
 tableActions.deleteTable
   en:    Delete table
-  pt-BR: Excluir tabela
+  pt-BR: Excluir Tabela
 tableActions.removeBorders
   en:    Remove borders
-  pt-BR: Remover bordas
+  pt-BR: Remover Bordas
 tableActions.mergeCells
   en:    Merge cells
-  pt-BR: Mesclar células
+  pt-BR: Mesclar Células
 tableActions.splitCell
   en:    Split cell
-  pt-BR: Dividir célula
+  pt-BR: Dividir Célula
 tableActions.fixTables
   en:    Fix tables
-  pt-BR: Corrigir tabelas
+  pt-BR: Corrigir Tabelas
 tableActions.cellsChanged
   en:    The document changed. Reopen the menu and select the cells again.
   pt-BR: O documento foi alterado. Abra o menu novamente e selecione as células de novo.

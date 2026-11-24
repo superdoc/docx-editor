@@ -1,9 +1,9 @@
 contextMenu.acceptChange
   en:    Accept change
-  pt-BR: Aceitar alteração
+  pt-BR: Aceitar Alteração
 contextMenu.rejectChange
   en:    Reject change
-  pt-BR: Rejeitar alteração
+  pt-BR: Rejeitar Alteração
 contextMenu.comment
   en:    Comment
   pt-BR: Comentar
@@ -21,55 +21,55 @@ contextMenu.redo
   pt-BR: Refazer
 contextMenu.insertBookmark
   en:    Create bookmark
-  pt-BR: Criar indicador
+  pt-BR: Criar Indicador
 contextMenu.insertCrossReference
   en:    Insert cross-reference
-  pt-BR: Inserir referência cruzada
+  pt-BR: Inserir Referência Cruzada
 contextMenu.insertLink
   en:    Insert link
-  pt-BR: Inserir link
+  pt-BR: Inserir Link
 contextMenu.insertTable
   en:    Insert table
-  pt-BR: Inserir tabela
+  pt-BR: Inserir Tabela
 contextMenu.insertFootnote
   en:    Insert footnote
-  pt-BR: Inserir nota de rodapé
+  pt-BR: Inserir Nota de Rodapé
 contextMenu.updateField
   en:    Update Field
-  pt-BR: Atualizar campo
+  pt-BR: Atualizar Campo
 contextMenu.updateTableOfContents
   en:    Update table of contents
-  pt-BR: Atualizar sumário
+  pt-BR: Atualizar Sumário
 contextMenu.insertTextAi
   en:    Insert text
-  pt-BR: Inserir texto
+  pt-BR: Inserir Texto
 contextMenu.editTable
   en:    Edit table
-  pt-BR: Editar tabela
+  pt-BR: Editar Tabela
 contextMenu.tableProperties
   en:    Table Properties…
-  pt-BR: Propriedades da tabela…
+  pt-BR: Propriedades da Tabela…
 contextMenu.cellBackground
   en:    Cell background
-  pt-BR: Cor de fundo da célula
+  pt-BR: Cor de Fundo da Célula
 contextMenu.listRestartNumbering
   en:    Restart numbering
-  pt-BR: Reiniciar numeração
+  pt-BR: Reiniciar Numeração
 contextMenu.listContinueNumbering
   en:    Continue numbering
-  pt-BR: Continuar numeração
+  pt-BR: Continuar Numeração
 contextMenu.listDecreaseIndent
   en:    Decrease indent
-  pt-BR: Diminuir recuo
+  pt-BR: Diminuir Recuo
 contextMenu.listIncreaseIndent
   en:    Increase indent
-  pt-BR: Aumentar recuo
+  pt-BR: Aumentar Recuo
 contextMenu.commentTitle
   en:    Comment
   pt-BR: Comentário
 contextMenu.commentPlaceholder
   en:    Add a comment
-  pt-BR: Adicione um comentário
+  pt-BR: Adicionar um comentário
 contextMenu.insertTableSize
   en:    Insert table size
   pt-BR: Tamanho da nova tabela

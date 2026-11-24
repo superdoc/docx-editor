@@ -1,5 +1,5 @@
 div.link-input-ctn lang="pt-BR"
-  div.link-title "Adicionar link"
+  div.link-title "Adicionar Link"
   div.input-icon "T"
   input placeholder="Texto"
   input placeholder="Digite ou cole um link"

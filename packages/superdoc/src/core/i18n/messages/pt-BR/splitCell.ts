@@ -1,7 +1,7 @@
 import type { splitCell as english } from '@superdoc/common/ui-strings/splitCell';
 
 export const splitCell = {
-  title: 'Dividir célula',
+  title: 'Dividir Célula',
   columns: 'Número de colunas',
   rows: 'Número de linhas',
   submit: 'Dividir',

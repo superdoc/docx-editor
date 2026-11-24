@@ -4,7 +4,7 @@ lang: pt-BR
 lookup toolbar.bold: Negrito
 lookup toolbar.italic: Itálico
 lookup contextMenu.copy: Copiar
-lookup tableProperties.title: Propriedades da tabela
+lookup tableProperties.title: Propriedades da Tabela
 warnings:
   [SuperDoc] Ignoring translations["pt_br"]: it is not a valid BCP 47 language tag.
   [SuperDoc] Ignoring translations["fr"]: SuperDoc bundles only en, pt-BR.

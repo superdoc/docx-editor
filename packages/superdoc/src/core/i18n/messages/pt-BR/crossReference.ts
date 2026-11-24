@@ -1,7 +1,7 @@
 import type { crossReference as english } from '@superdoc/common/ui-strings/crossReference';
 
 export const crossReference = {
-  title: 'Inserir referência cruzada',
+  title: 'Inserir Referência Cruzada',
   description: 'Crie um link para um título ou indicador deste documento.',
   close: 'Fechar referência cruzada',
   searchLabel: 'Encontrar um destino',

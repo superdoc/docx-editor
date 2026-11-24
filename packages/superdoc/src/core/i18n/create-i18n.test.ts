@@ -100,7 +100,7 @@ describe('createSuperDocI18n', () => {
 
   it('looks up untyped keys for the engine and reports unknown keys as undefined', async () => {
     const i18n = await loadSuperDocI18n({ locale: 'pt-BR' });
-    expect(i18n.lookup('contextMenu.updateTableOfContents')).toBe('Atualizar sumário');
+    expect(i18n.lookup('contextMenu.updateTableOfContents')).toBe('Atualizar Sumário');
     expect(i18n.lookup('contextMenu.notAKey')).toBeUndefined();
   });
 

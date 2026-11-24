@@ -1,6 +1,6 @@
 bookmark.title
   en:    Create bookmark
-  pt-BR: Criar indicador
+  pt-BR: Criar Indicador
 bookmark.description
   en:    Name a place in this document to link to later.
   pt-BR: Dê nome a um local deste documento para criar um link para ele depois.

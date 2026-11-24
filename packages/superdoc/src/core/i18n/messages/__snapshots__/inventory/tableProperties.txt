@@ -1,6 +1,6 @@
 tableProperties.title
   en:    Table Properties
-  pt-BR: Propriedades da tabela
+  pt-BR: Propriedades da Tabela
 tableProperties.description
   en:    Only changed settings are applied.
   pt-BR: Apenas as configurações alteradas são aplicadas.
@@ -18,7 +18,7 @@ tableProperties.table
   pt-BR: Tabela
 tableProperties.close
   en:    Close Table Properties
-  pt-BR: Fechar propriedades da tabela
+  pt-BR: Fechar Propriedades da Tabela
 tableProperties.border
   en:    Border
   pt-BR: Borda
@@ -36,7 +36,7 @@ tableProperties.sameAsStyle
   pt-BR: Igual ao estilo
 tableProperties.noBorders
   en:    No borders
-  pt-BR: Sem bordas
+  pt-BR: Sem Bordas
 tableProperties.mixedBorders
   en:    Mixed borders
   pt-BR: Bordas mistas
@@ -45,13 +45,13 @@ tableProperties.chooseEdges
   pt-BR: Escolher lados
 tableProperties.allBorders
   en:    All borders
-  pt-BR: Todas as bordas
+  pt-BR: Todas as Bordas
 tableProperties.outsideBorders
   en:    Outside borders
-  pt-BR: Bordas externas
+  pt-BR: Bordas Externas
 tableProperties.insideBorders
   en:    Inside borders
-  pt-BR: Bordas internas
+  pt-BR: Bordas Internas
 tableProperties.top
   en:    Top
   pt-BR: Superior
@@ -105,7 +105,7 @@ tableProperties.useColor
   pt-BR: Usar {color}
 tableProperties.moreColors
   en:    More colors…
-  pt-BR: Mais cores…
+  pt-BR: Mais Cores…
 tableProperties.customBorderColor
   en:    Choose custom border color
   pt-BR: Escolher cor personalizada da borda
@@ -129,7 +129,7 @@ tableProperties.customFillColor
   pt-BR: Escolher cor personalizada do preenchimento
 tableProperties.cellMargins
   en:    Cell margins
-  pt-BR: Margens da célula
+  pt-BR: Margens da Célula
 tableProperties.inches
   en:    in
   pt-BR: pol
@@ -138,7 +138,7 @@ tableProperties.sameAsWholeTable
   pt-BR: Igual à tabela inteira
 tableProperties.marginInInches
   en:    {side} margin in inches
-  pt-BR: Margem {side} em polegadas
+  pt-BR: {side}: margem em polegadas
 tableProperties.marginsRange
   en:    Margins must be between 0 and 2 in.
   pt-BR: As margens devem estar entre 0 e 2 pol.

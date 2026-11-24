@@ -81,7 +81,7 @@ watermark.size
   pt-BR: Tamanho (pt)
 watermark.fontSizeAriaLabel
   en:    Font size
-  pt-BR: Tamanho da fonte
+  pt-BR: Tamanho da Fonte
 watermark.sizeAuto
   en:    Auto
   pt-BR: Automático
@@ -93,7 +93,7 @@ watermark.italic
   pt-BR: Itálico
 watermark.fontColor
   en:    Font color
-  pt-BR: Cor da fonte
+  pt-BR: Cor da Fonte
 watermark.chooseFontColor
   en:    Choose font color
   pt-BR: Escolher a cor da fonte
@@ -135,7 +135,7 @@ watermark.preserveAspectRatio
   pt-BR: Manter a proporção
 watermark.washout
   en:    Washout
-  pt-BR: Desbotar
+  pt-BR: Desbotado
 watermark.washoutHint
   en:    Lighten the picture's colors.
   pt-BR: Clareia as cores da imagem.

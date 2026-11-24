@@ -1,10 +1,10 @@
 import type { pageNumber as english } from '../en/pageNumber.js';
 
 export const pageNumber = {
-  title: 'Números de página',
+  title: 'Números de Página',
   positionAriaLabel: 'Posição',
-  topOfPage: 'Início da página',
-  bottomOfPage: 'Fim da página',
+  topOfPage: 'Início da Página',
+  bottomOfPage: 'Fim da Página',
   alignLeft: 'esquerda',
   alignCenter: 'centro',
   alignRight: 'direita',
@@ -15,9 +15,9 @@ export const pageNumber = {
   startAt: 'Iniciar em',
   firstPageNumberAriaLabel: 'Número da primeira página',
   remove: 'Remover',
-  removeAriaLabel: 'Remover números de página',
+  removeAriaLabel: 'Remover Números de Página',
   apply: 'Aplicar',
-  add: 'Adicionar números de página',
+  add: 'Adicionar Números de Página',
   insertAtCursor: 'Inserir no cursor',
   atCursorReady: 'No cabeçalho ou rodapé que você está editando',
   atCursorCollapse: 'Posicione o cursor sem selecionar texto',

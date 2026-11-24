@@ -4,5 +4,5 @@ lang: pt-BR
 lookup toolbar.bold: Negrito (B)
 lookup toolbar.italic: Itálico
 lookup contextMenu.copy: Copiar seleção
-lookup tableProperties.title: Propriedades da tabela
+lookup tableProperties.title: Propriedades da Tabela
 warnings: (none)

@@ -1,6 +1,6 @@
 splitCell.title
   en:    Split cell
-  pt-BR: Dividir célula
+  pt-BR: Dividir Célula
 splitCell.columns
   en:    Number of columns
   pt-BR: Número de colunas

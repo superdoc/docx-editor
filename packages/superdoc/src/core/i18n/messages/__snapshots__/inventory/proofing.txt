@@ -6,7 +6,7 @@ proofing.suggestionsUnavailable
   pt-BR: Sugestões indisponíveis
 proofing.noSuggestions
   en:    No suggestions
-  pt-BR: Nenhuma sugestão
+  pt-BR: Sem sugestões
 proofing.ignore
   en:    Ignore
   pt-BR: Ignorar

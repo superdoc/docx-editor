@@ -1,6 +1,6 @@
 crossReference.title
   en:    Insert cross-reference
-  pt-BR: Inserir referência cruzada
+  pt-BR: Inserir Referência Cruzada
 crossReference.description
   en:    Link to a heading or bookmark in this document.
   pt-BR: Crie um link para um título ou indicador deste documento.

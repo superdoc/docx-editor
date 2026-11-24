@@ -96,7 +96,7 @@ comments.commentThreadBy
   pt-BR: Comentário de {name}
 comments.commentThread
   en:    Comment thread
-  pt-BR: Conversa de comentários
+  pt-BR: Thread de comentários
 comments.edit
   en:    Edit
   pt-BR: Editar
@@ -108,16 +108,16 @@ comments.imported
   pt-BR: IMPORTADO
 comments.resolve
   en:    Resolve comment
-  pt-BR: Resolver comentário
+  pt-BR: Resolver Comentário
 comments.acceptChange
   en:    Accept change
-  pt-BR: Aceitar alteração
+  pt-BR: Aceitar Alteração
 comments.rejectChange
   en:    Reject change
-  pt-BR: Rejeitar alteração
+  pt-BR: Rejeitar Alteração
 comments.reopen
   en:    Reopen comment
-  pt-BR: Reabrir comentário
+  pt-BR: Reabrir Comentário
 comments.internal
   en:    Internal
   pt-BR: Interno

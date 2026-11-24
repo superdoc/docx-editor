@@ -1,7 +1,7 @@
 import type { bookmark as english } from '@superdoc/common/ui-strings/bookmark';
 
 export const bookmark = {
-  title: 'Criar indicador',
+  title: 'Criar Indicador',
   description: 'Dê nome a um local deste documento para criar um link para ele depois.',
   close: 'Fechar indicador',
   name: 'Nome do indicador',

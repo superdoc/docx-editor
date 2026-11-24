@@ -1,9 +1,9 @@
 linkInput.addLinkTitle
   en:    Add link
-  pt-BR: Adicionar link
+  pt-BR: Adicionar Link
 linkInput.editLinkTitle
   en:    Edit link
-  pt-BR: Editar link
+  pt-BR: Editar Link
 linkInput.textPlaceholder
   en:    Text
   pt-BR: Texto
@@ -12,7 +12,7 @@ linkInput.urlPlaceholder
   pt-BR: Digite ou cole um link
 linkInput.openLink
   en:    Open link
-  pt-BR: Abrir link
+  pt-BR: Abrir Link
 linkInput.remove
   en:    Remove
   pt-BR: Remover

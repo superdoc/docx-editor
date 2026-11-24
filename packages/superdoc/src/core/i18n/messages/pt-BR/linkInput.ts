@@ -1,11 +1,11 @@
 import type { linkInput as english } from '@superdoc/common/ui-strings/linkInput';
 
 export const linkInput = {
-  addLinkTitle: 'Adicionar link',
-  editLinkTitle: 'Editar link',
+  addLinkTitle: 'Adicionar Link',
+  editLinkTitle: 'Editar Link',
   textPlaceholder: 'Texto',
   urlPlaceholder: 'Digite ou cole um link',
-  openLink: 'Abrir link',
+  openLink: 'Abrir Link',
   remove: 'Remover',
   apply: 'Aplicar',
   multiBlockUnsupported: 'Não é possível criar um link em uma seleção com vários blocos',

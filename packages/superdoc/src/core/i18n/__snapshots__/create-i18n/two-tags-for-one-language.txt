@@ -4,6 +4,6 @@ lang: pt-BR
 lookup toolbar.bold: second
 lookup toolbar.italic: Itálico
 lookup contextMenu.copy: Copiar
-lookup tableProperties.title: Propriedades da tabela
+lookup tableProperties.title: Propriedades da Tabela
 warnings:
   [SuperDoc] translations has more than one entry for pt-BR; using translations["PT-br"].

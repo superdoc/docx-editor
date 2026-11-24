@@ -1,7 +1,7 @@
 {
   "definition": {
     "description": "Get detailed information about a specific bookmark.",
-    "expectedResult": "Returns a BookmarkInfo object with the bookmark's name, range, and optional table-column data.",
+    "expectedResult": "Returns a BookmarkInfo object with the bookmark's name, range, optional table-column data and, when requested, the logical pending change IDs within an ordinary bookmark.",
     "memberPath": "bookmarks.get",
     "metadata": {
       "deterministicTargetResolution": true,
@@ -13,6 +13,7 @@
       "throws": {
         "postApplyForbidden": true,
         "preApply": [
+          "INVALID_INPUT",
           "TARGET_NOT_FOUND",
           "CAPABILITY_UNAVAILABLE"
         ]
@@ -27,6 +28,9 @@
     "input": {
       "additionalProperties": false,
       "properties": {
+        "includeLogicalChanges": {
+          "type": "boolean"
+        },
         "target": {
           "additionalProperties": false,
           "properties": {

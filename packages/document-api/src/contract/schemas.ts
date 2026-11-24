@@ -11521,7 +11521,7 @@ const operationSchemas: Record<OperationId, OperationSchemaSet> = {
     output: discoveryOutputSchema,
   },
   'bookmarks.get': {
-    input: objectSchema({ target: bookmarkAddressSchema }, ['target']),
+    input: objectSchema({ target: bookmarkAddressSchema, includeLogicalChanges: { type: 'boolean' } }, ['target']),
     output: { type: 'object' },
   },
   'bookmarks.insert': {

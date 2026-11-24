@@ -1011,9 +1011,9 @@ export interface ViewportRect {
 }
 
 /**
- * Address the viewport layer can resolve to painted geometry: a v2 text /
- * selection target (resolved through the v2 host geometry surface), or an
- * entity / content-control address (legacy entity-rect path).
+ * A text or selection target, a comment or tracked-change address with a
+ * resolvable text anchor, or a content-control address. Measurement requires
+ * the target's current layout to be painted.
  */
 export type ViewportGetRectTarget = SelectionTarget | TextAddress | TextTarget | ViewportEntityAddress;
 

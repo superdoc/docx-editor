@@ -6181,10 +6181,11 @@ export const OPERATION_DEFINITIONS = {
   'bookmarks.get': {
     memberPath: 'bookmarks.get',
     description: 'Get detailed information about a specific bookmark.',
-    expectedResult: "Returns a BookmarkInfo object with the bookmark's name, range, and optional table-column data.",
+    expectedResult:
+      "Returns a BookmarkInfo object with the bookmark's name, range, optional table-column data and, when requested, the logical pending change IDs within an ordinary bookmark.",
     requiresDocumentContext: true,
     metadata: readOperation({
-      throws: T_NOT_FOUND_CAPABLE,
+      throws: ['INVALID_INPUT', ...T_NOT_FOUND_CAPABLE],
     }),
     referenceDocPath: 'bookmarks/get.mdx',
     referenceGroup: 'bookmarks',

@@ -39,6 +39,7 @@ export interface BookmarkListInput {
 
 export interface BookmarkGetInput {
   target: BookmarkAddress;
+  includeLogicalChanges?: boolean;
 }
 
 export interface BookmarkInsertInput {
@@ -74,6 +75,7 @@ export interface BookmarkRemoveInput {
 // ---------------------------------------------------------------------------
 
 export interface BookmarkInfo {
+  logicalChangeIds?: readonly string[];
   address: BookmarkAddress;
   name: string;
   bookmarkId: string;

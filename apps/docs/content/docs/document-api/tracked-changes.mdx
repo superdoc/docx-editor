@@ -131,6 +131,25 @@ pass either span's `data-track-change-id` to `doc.trackChanges.get({ id })`. Fro
 This also works in shared rooms. Revisions with explicitly stored IDs (RSIDs) can resolve to individual
 sides. A legacy `imported:N` alias resolves when it identifies a unique listed change.
 
+For an ordinary bookmark, read its pending logical changes without moving the live selection.
+
+```ts
+const bookmark = await doc.bookmarks.get({ target: bookmarkAddress, includeLogicalChanges: true });
+if (!bookmark.logicalChangeIds) throw new Error('Bookmark review inventory is unavailable');
+const pendingChangeIds = bookmark.logicalChangeIds;
+```
+
+A bookmark’s visible endpoints may be shared by multiple pending deletions. The inventory uses the bookmark
+markers, so it includes deleted text inside the bookmark and excludes deletions just outside. It includes intersecting formatting and structural changes, such as a paragraph mark crossed by the
+bookmark. IDs are the same ones returned by `trackChanges.list()`; a partly covered change appears once.
+An empty bookmark returns an empty array. A table-column bookmark or one with unresolved endpoints reports
+`CAPABILITY_UNAVAILABLE`. Read the inventory again after a document change.
+
+For an explicit text range, [redline projection annotations](/document-api/output-projections#handle-comments-and-tracked-change-annotations)
+describe changes represented in that excerpt. Use tracked coordinates to address deleted text and check the
+projection status before using its annotations. For a complete live-selection inventory, including structural
+and property changes, use [the logical selection inventory](/document-api/selection-ooxml#find-every-selected-revision).
+
 ### Quote a replacement safely
 
 A tracked replacement is one logical change with two sides, and the API always keeps them in separate fields. A `trackChanges.list` entry carries `insertedText` (the new text) and `deletedText` (the struck text). `trackChanges.get({ id })` returns the full `TrackChangeInfo`, which adds `replacement.inserted.excerpt` and `replacement.deleted.excerpt` for grouped replacements. None of these fields ever contains the other side.

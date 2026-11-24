@@ -13,7 +13,10 @@ import {
   LIST_PRESET_IDS,
   PARAGRAPH_BATCH_MAX_EXPANDED_WRITES,
   PARAGRAPH_BATCH_MAX_PAYLOAD_BYTES,
+  type StoryLocator,
+  type TextTarget,
 } from '@superdoc/document-api';
+import { isPlainObject } from '../helpers/object-guards.js';
 import { BuiltInToolbar } from '../internal/toolbar/built-in-toolbar.js';
 import { createHighContrastMode } from '../composables/use-high-contrast-mode.js';
 import { bulletStyleButtons, numberedStyleButtons } from '../internal/toolbar/built-in/list-style-buttons.js';
@@ -3669,6 +3672,36 @@ describe('public ui — viewport + metadata geometry', () => {
       expect(get).toHaveBeenCalledWith({ id: CHANGE_ID });
       expect(getTargetRects).toHaveBeenLastCalledWith({ target: TEXT_TARGET });
       expect(result).toMatchObject({ found: true, rect: { top: 20 } });
+    });
+
+    it.each(['run', 'paragraph', 'list'])('forwards the exact range of a %s formatting change', async (subtype) => {
+      const story: StoryLocator = { kind: 'story', storyType: 'headerFooterPart', refId: 'rId8' };
+      const geometry: TextTarget = {
+        kind: 'text',
+        segments: [{ blockId: 'P2', range: { start: 17, end: 40 } }],
+        coordinateSpace: 'tracked',
+        story,
+      };
+      const formatting = { ...geometry, kind: 'formatting', subtype, address: ADDRESS };
+      const { superdoc, getTargetRects } = trackChangesSuperdoc(() =>
+        Promise.resolve({ id: CHANGE_ID, target: formatting }),
+      );
+      getTargetRects.mockImplementation((input) =>
+        isPlainObject(input) &&
+        isPlainObject(input.target) &&
+        (input.target.kind === 'text' || input.target.kind === 'formatting')
+          ? { success: true, rects: [RECT] }
+          : { success: false, reason: 'invalid-target' },
+      );
+      const ui = createSuperDocUI({ superdoc });
+
+      const exactText = ui.viewport.getRect({ target: geometry });
+      expect(exactText).toMatchObject({ found: true, rect: { top: 20 } });
+      expect(ui.viewport.getRect({ target: ADDRESS })).toMatchObject({ found: false, reason: 'not-ready' });
+      await settle();
+
+      expect(ui.viewport.getRect({ target: ADDRESS })).toEqual(exactText);
+      expect(getTargetRects).toHaveBeenLastCalledWith({ target: formatting });
     });
 
     it('reads each change once per document revision, however often it is measured', async () => {

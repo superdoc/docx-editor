@@ -190,6 +190,39 @@ scroll-position snapshot. Unsubscribe when the overlay is removed. Use `ui.zoom.
 to read and change zoom. Use the awaited `ui.viewport.scrollIntoView({ target })` to reveal a document range; check its
 `success` result.
 
+### Measure a comment, tracked change, or bookmark
+
+Pass the address returned by `doc.comments.list()` or `doc.trackChanges.list()` to `ui.viewport.getRect()`. A tracked
+change with exact text geometry can be measured by address, including run, paragraph and list formatting. A change
+with only a navigation anchor has no rectangle. If the first call returns `not-ready`, use `ui.viewport.observe()`
+to measure after the asynchronous target lookup.
+
+`getRect()` measures the current painted window. For an unpainted text target, await
+`ui.viewport.scrollIntoView({ target })` and measure again after a successful reveal. The reveal may mount the target
+page and scroll the editor. An unsuccessful result means geometry is unavailable for that request.
+
+Read an ordinary bookmark with `doc.bookmarks.get({ target: address })`. For a bookmark within one paragraph, use
+its range to reveal and measure the text without moving the live selection:
+
+```ts
+const bookmark = await doc.bookmarks.get({ target: address });
+const { from, to } = bookmark.range;
+if (!bookmark.tableColumn && from.blockId === to.blockId) {
+  const target = {
+    kind: 'text' as const,
+    blockId: from.blockId,
+    range: { start: from.offset, end: to.offset },
+    ...(bookmark.address.story ? { story: bookmark.address.story } : {}),
+  };
+  const reveal = await ui.viewport.scrollIntoView({ target, behavior: 'instant' });
+  if (reveal.success) renderOverlay(ui.viewport.getRect({ target }));
+}
+```
+
+For a contiguous bookmark spanning paragraphs, use its endpoints as a selection target for measurement and reveal
+the start with a text target. Limit these text-range recipes to ordinary bookmarks. Use `ui.bookmarks.navigateTo()`
+when you want to reveal and select a supported body bookmark.
+
 ### Pinned toolbars and rulers
 
 If your application pins a toolbar, ruler or other chrome over the top of the document's scroll area, declare the

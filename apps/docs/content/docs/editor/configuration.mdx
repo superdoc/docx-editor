@@ -32,14 +32,24 @@ authentication. `satisfies` checks the field names and values during typecheckin
 
 ## Set the user
 
-In your application, set `user` from the signed-in person and give it a non-empty `name`. If you omit `user`, or give
-it no `name` (left out, `null`, `undefined`, or blank), SuperDoc uses
-`{ id: null, name: 'Default SuperDoc user', email: null }` and keeps any other fields you passed.
+In your application, set `user` from the signed-in person and give it a non-empty `name`. SuperDoc trims the name. If
+you omit `user`, SuperDoc uses `{ id: null, name: 'Default SuperDoc user', email: null }`. If you pass a `user` with no
+`name` (left out, `null`, `undefined`, or blank), SuperDoc uses the name `Default SuperDoc user`, keeps your `id` and
+other fields, and logs one warning in the console. `setUser` follows the same rule.
 
 SuperDoc then credits new comments, replies, resolved comments, and tracked changes to `Default SuperDoc user`. Other
 people in a collaboration room see that name on those comments and changes. Their built-in cursor label shows your
 `email` instead, or `Anonymous` without one. An exported DOCX stores the name as the author of comments and tracked
 changes. The DOCX does not store who resolved a comment.
+
+If the profile is still loading, omit `user`, then call `setUser` once SuperDoc is ready and the profile has arrived.
+Until then, new changes are credited to `Default SuperDoc user`:
+
+```ts
+const superdoc = new SuperDoc({ selector: '#editor', document });
+// After onReady, once the profile loads:
+await superdoc.setUser({ id: session.userId, name: profile.name });
+```
 
 Give each person their own email, or their own name if you don't set emails. People who share an email, or who share a
 name and have no email, count as one author of tracked changes.

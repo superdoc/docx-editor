@@ -42,7 +42,11 @@ import { SurfaceManager } from './surface-manager.js';
 import { createDeprecatedEditorProxy, warnOnce } from '../helpers/deprecation.js';
 import { normalizeTrackChangesConfig } from './helpers/normalize-track-changes-config.js';
 import { resolveV2DocxExportOptions } from './helpers/resolve-docx-export.js';
-import { DEFAULT_SUPERDOC_USER as DEFAULT_USER, normalizeSuperDocUser } from './helpers/normalize-user.js';
+import {
+  BLANK_USER_NAME_WARNING,
+  DEFAULT_SUPERDOC_USER as DEFAULT_USER,
+  normalizeSuperDocUser,
+} from './helpers/normalize-user.js';
 import { normalizeUiConfig } from './config/normalize-ui-config.js';
 import { normalizeInteractionConfig } from './config/normalize-interaction-config.js';
 import { normalizeSurfacesConfig } from './config/normalize-surfaces-config.js';
@@ -691,6 +695,12 @@ export class SuperDoc extends EventEmitter<SuperDocEventMap> {
   static allowedTypes = [DOCX, PDF];
 
   #destroyed = false;
+  #warnedBlankUserName = false;
+  #warnBlankUserName = (): void => {
+    if (this.#warnedBlankUserName) return;
+    this.#warnedBlankUserName = true;
+    console.warn(BLANK_USER_NAME_WARNING);
+  };
   #diagnostics!: SuperDocDiagnostics;
 
   #pendingUpgrade: {
@@ -1123,7 +1133,7 @@ export class SuperDoc extends EventEmitter<SuperDocEventMap> {
       throw new Error('SuperDoc: selector must be a valid CSS selector string or DOM element');
     }
 
-    const user = normalizeSuperDocUser(config.user);
+    const user = normalizeSuperDocUser(config.user, this.#warnBlankUserName);
     this.#diagnostics = createInteractionHistory(this, config, () => this.version, container);
 
     // SurfaceManager must exist before `#init` returns control to the
@@ -2543,11 +2553,10 @@ export class SuperDoc extends EventEmitter<SuperDocEventMap> {
 
   setUser(user: User): Promise<void> {
     this.#requireReady('setUser');
-    const name = typeof user?.name === 'string' ? user.name.trim() : '';
-    if (!name) return Promise.reject(new TypeError('SuperDoc.setUser requires a non-empty user name.'));
+    if (!user || typeof user !== 'object') return Promise.reject(new TypeError('SuperDoc.setUser requires a user.'));
     let next: User;
     try {
-      next = normalizeSuperDocUser({ ...user, name });
+      next = normalizeSuperDocUser(user, this.#warnBlankUserName);
     } catch (error) {
       return Promise.reject(error);
     }

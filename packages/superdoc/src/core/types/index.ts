@@ -477,14 +477,10 @@ export interface V2AuthoringFacade {
 /**
  * The current user of this superdoc.
  *
- * Every field is optional on input. `SuperDoc.#init` normalizes a
- * missing or partial `user` by spreading `DEFAULT_USER` over consumer
- * input, so `name` and `email` always have a value at runtime even
- * when the consumer omits them.
- *
- * `User` does NOT carry the collab-awareness `color` field; that is on
- * the internal `AwarenessUser` (see below), assigned by SuperDoc's
- * `#assignUserColor()` after `#init`.
+ * Every field is optional on input. Construction and `setUser` trim `name`.
+ * A supplied user with a missing or blank `name` gets `Default SuperDoc user`,
+ * keeps its other fields, and logs one warning per instance. An omitted user
+ * gets `Default SuperDoc user` without a warning.
  */
 export interface User {
   commentIdentity?: { providerId: string; userId: string } | null;
@@ -493,11 +489,16 @@ export interface User {
   name?: string | null;
   email?: string | null;
   image?: string | null;
+  /** Initials written with this user's comments and tracked changes. */
+  initials?: string | null;
+  /** Collaboration cursor color. SuperDoc assigns one from `colors` when omitted. */
+  color?: string;
   /**
    * Opaque identity claim published with this session's change records, such as
    * a JWT your server signs. SuperDoc never verifies it.
    */
   claim?: UserClaim;
+  /** @deprecated Unknown keys will be a type error. removeIn=v3.0 */
   [key: string]: unknown;
 }
 
@@ -1042,12 +1043,8 @@ export interface SuperDocFontsApi {
 }
 
 /**
- * Internal post-`#init` shape of the active user. Extends the public
- * `User` with the collab-awareness `color` field assigned by
- * `SuperDoc.#assignUserColor()` and read by the presence system. Not
- * part of the consumer-facing surface; consumers continue to pass
- * `User` via `Config.user`, and SuperDoc widens to `AwarenessUser`
- * internally once it has computed the color.
+ * The active user after SuperDoc has assigned its collaboration `color`.
+ * It has the same fields as {@link User}.
  */
 export interface AwarenessUser extends User {
   /**
@@ -4570,17 +4567,16 @@ export interface Config {
   /** Documents to load. */
   documents?: Document[];
   /**
-   * The current user of this SuperDoc. Typed as `AwarenessUser` (an
-   * extension of `User` with the optional `color` field) so consumers
-   * can pass an explicit awareness color and have the runtime honor it
-   * as an override - `SuperDoc#assignUserColor()` skips its hash-based
-   * assignment when `user.color` is already set.
+   * The current user of this SuperDoc. An explicit `color` overrides the
+   * collaboration color SuperDoc would assign.
    *
-   * Set `user` to the signed-in person, with a non-empty `name`. If you
-   * omit `user`, or give it no `name` (left out, `null`, `undefined`, or
-   * blank), SuperDoc uses
-   * `{ id: null, name: 'Default SuperDoc user', email: null }` and keeps
-   * any other fields you passed. New comments, replies, resolved comments
+   * Set `user` to the signed-in person, with a non-empty `name`. SuperDoc
+   * trims the name. If you omit `user`, SuperDoc uses
+   * `{ id: null, name: 'Default SuperDoc user', email: null }`. If you
+   * give it no `name` (left out, `null`, `undefined`, or blank), SuperDoc
+   * uses the name `Default SuperDoc user`, keeps any other fields you
+   * passed, and logs one console warning. `setUser` follows the same rule.
+   * New comments, replies, resolved comments
    * and tracked changes are then credited to `Default SuperDoc user`,
    * collaborators see that name on those comments and changes, and
    * exported DOCX files store it as the comment and tracked-change author.

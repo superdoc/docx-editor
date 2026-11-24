@@ -1,5 +1,9 @@
 import type { DocumentApi, OperationId, TrackChangeType } from '@superdoc/document-api';
-import { HISTORY_EXCLUSION_UNSUPPORTED_OPERATIONS, validateContentWriteHistoryOptions } from '@superdoc/document-api';
+import {
+  HISTORY_EXCLUSION_UNSUPPORTED_OPERATIONS,
+  validateContentControlLockHistory,
+  validateContentWriteHistoryOptions,
+} from '@superdoc/document-api';
 
 type Assert<T extends true> = T;
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
@@ -19,6 +23,8 @@ type _HistoryValidationInput = Assert<
   Equal<Parameters<typeof validateContentWriteHistoryOptions>, [string, unknown, unknown]>
 >;
 type _HistoryValidationResult = Assert<Equal<ReturnType<typeof validateContentWriteHistoryOptions>, void>>;
+type _LockHistoryValidationParameters = Assert<Equal<Parameters<typeof validateContentControlLockHistory>, [unknown]>>;
+type _LockHistoryValidationResult = Assert<Equal<ReturnType<typeof validateContentControlLockHistory>, void>>;
 type _HistoryExclusionOperations = Assert<
   Equal<typeof HISTORY_EXCLUSION_UNSUPPORTED_OPERATIONS, ReadonlySet<OperationId>>
 >;

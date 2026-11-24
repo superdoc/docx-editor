@@ -1257,7 +1257,11 @@ export type {
   TextMutationOptions,
 } from './write/write.js';
 export type { OperationCancellation, OperationCancellationCode } from './write/operation-cancellation.js';
-export { HISTORY_EXCLUSION_UNSUPPORTED_OPERATIONS, validateContentWriteHistoryOptions } from './write/write.js';
+export {
+  HISTORY_EXCLUSION_UNSUPPORTED_OPERATIONS,
+  validateContentControlLockHistory,
+  validateContentWriteHistoryOptions,
+} from './write/write.js';
 export {
   OperationCancellationError,
   assertOperationCanStart,

@@ -5,7 +5,11 @@
  * before calling the adapter. The adapter is implemented by the engine layer.
  */
 
-import { validateContentWriteHistoryOptions, type MutationOptions } from '../write/write.js';
+import {
+  validateContentControlLockHistory,
+  validateContentWriteHistoryOptions,
+  type MutationOptions,
+} from '../write/write.js';
 import { DocumentApiValidationError } from '../errors.js';
 import { isInteger } from '../validation-primitives.js';
 import { isRecord } from '../object-guards.js';
@@ -565,13 +569,7 @@ export function executeContentControlsSetLockMode(
 ): ContentControlMutationResult {
   validateCCInput(input, 'contentControls.setLockMode');
   validateCCTarget(input.target, 'contentControls.setLockMode');
-  if (input.addToHistory !== undefined && typeof input.addToHistory !== 'boolean') {
-    throw new DocumentApiValidationError(
-      'INVALID_INPUT',
-      'contentControls.setLockMode addToHistory must be a boolean.',
-      { field: 'addToHistory', value: input.addToHistory },
-    );
-  }
+  validateContentControlLockHistory(input);
   if (!VALID_LOCK_MODES.has(input.lockMode as string)) {
     throw new DocumentApiValidationError(
       'INVALID_INPUT',

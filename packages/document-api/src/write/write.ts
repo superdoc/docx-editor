@@ -16,6 +16,20 @@ export const HISTORY_EXCLUSION_UNSUPPORTED_OPERATIONS: ReadonlySet<OperationId> 
   'replace',
 ]);
 
+export function validateContentControlLockHistory(input: unknown): void {
+  const value =
+    isRecord(input) || Array.isArray(input) || typeof input === 'function'
+      ? Reflect.get(input, 'addToHistory')
+      : undefined;
+  if (value !== undefined && typeof value !== 'boolean') {
+    throw new DocumentApiValidationError(
+      'INVALID_INPUT',
+      'contentControls.setLockMode addToHistory must be a boolean.',
+      { field: 'addToHistory', value },
+    );
+  }
+}
+
 export function validateContentWriteHistoryOptions(operation: string, input: unknown, options: unknown): void {
   if (isRecord(input) && 'addToHistory' in input) {
     throw new DocumentApiValidationError(

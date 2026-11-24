@@ -1,4 +1,5 @@
 import { describe, expect, it, mock } from 'bun:test';
+import { validateContentControlLockHistory } from '../write/write.js';
 import {
   executeContentControlsGet,
   executeContentControlsList,
@@ -416,6 +417,44 @@ describe('patch validates appearance enum', () => {
     executeContentControlsPatch(adapter, { target: validTarget, appearance: null });
     expect(adapter.patch).toHaveBeenCalled();
   });
+});
+
+describe('setLockMode validates history flags', () => {
+  it('rejects invalid flags on object-like inputs before other validation', () => {
+    for (const input of [
+      Object.assign([], { addToHistory: 'false' }),
+      Object.assign(() => {}, { addToHistory: 'false' }),
+    ]) {
+      expect(() => validateContentControlLockHistory(input)).toThrow('addToHistory must be a boolean');
+    }
+  });
+
+  for (const value of ['false', null, 0, {}, []]) {
+    it(`rejects ${JSON.stringify(value)} without dispatch`, () => {
+      const adapter = stubAdapter();
+      const input = { target: validTarget, lockMode: 'contentLocked', addToHistory: value };
+      let error: unknown;
+      try {
+        Reflect.apply(executeContentControlsSetLockMode, undefined, [adapter, input]);
+      } catch (caught) {
+        error = caught;
+      }
+      expect(error).toMatchObject({
+        code: 'INVALID_INPUT',
+        message: 'contentControls.setLockMode addToHistory must be a boolean.',
+        details: { field: 'addToHistory', value },
+      });
+      expect(adapter.setLockMode).not.toHaveBeenCalled();
+    });
+  }
+  for (const value of [undefined, true, false]) {
+    it(`accepts ${String(value)}`, () => {
+      const adapter = stubAdapter();
+      const input = { target: validTarget, lockMode: 'contentLocked' as const, addToHistory: value };
+      executeContentControlsSetLockMode(adapter, input);
+      expect(adapter.setLockMode).toHaveBeenCalledWith(input, undefined);
+    });
+  }
 });
 
 describe('setLockMode validates enum', () => {

@@ -22,3 +22,18 @@ linkInput.apply
 linkInput.multiBlockUnsupported
   en:    Multi-block link selection is unsupported
   pt-BR: Não é possível criar um link em uma seleção com vários blocos
+linkInput.pageAnchorTitle
+  en:    Page anchor
+  pt-BR: Âncora da página
+linkInput.linkDetailsTitle
+  en:    Link details
+  pt-BR: Detalhes do link
+linkInput.applyFailed
+  en:    Could not apply link. Check the selection and try again.
+  pt-BR: Não foi possível aplicar o link. Verifique a seleção e tente novamente.
+linkInput.goToAnchor
+  en:    Go to {anchor}
+  pt-BR: Ir para {anchor}
+linkInput.anchorUnavailable
+  en:    Reference target is unavailable
+  pt-BR: O destino da referência não está disponível

@@ -1,0 +1,6 @@
+en:    Opaque circle
+en:    Outline circle
+en:    Opaque square
+pt-BR: Círculo preenchido
+pt-BR: Círculo vazado
+pt-BR: Quadrado preenchido

@@ -4,8 +4,11 @@ import type { PropType } from 'vue';
 import { toolbarIcons } from './toolbarIcons.js';
 import { useUiLang } from '../../../composables/use-ui-lang.js';
 import type { StyleCatalogItem } from '../../../public/ui/types.js';
+import { useSuperDocI18n } from '../../../composables/use-superdoc-i18n.js';
 
 type LinkedStyleOption = Partial<Pick<StyleCatalogItem, 'id' | 'name' | 'preview'>>;
+
+const { t } = useSuperDocI18n();
 
 /**
  * Built-in linked-styles (quick format) dropdown list.
@@ -139,7 +142,7 @@ watch(
       @click="select(style)"
       @keydown="(event) => handleKeyDown(event, index, style)"
       :class="{ selected: selectedOption === style.id }"
-      :aria-label="`Linked style - ${style.id ?? styleLabel(style)}`"
+      :aria-label="t('toolbar.linkedStyleAriaLabel', { name: style.id ?? styleLabel(style) })"
       ref="styleRefs"
     >
       <div

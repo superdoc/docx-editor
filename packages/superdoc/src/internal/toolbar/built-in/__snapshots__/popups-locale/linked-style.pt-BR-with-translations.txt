@@ -1,0 +1,6 @@
+div.style-item aria-label="Estilo vinculado - Heading1"
+  div.style-name lang="" "Heading 1"
+  button.style-update aria-label="Update to match selection: Heading 1" title="Update to match selection"
+div.style-item aria-label="Estilo vinculado - ContractClause"
+  div.style-name lang="" "Contract clause"
+  button.style-update aria-label="Update to match selection: Contract clause" title="Update to match selection"

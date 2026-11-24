@@ -1,1 +1,87 @@
-(no strings)
+pageNumber.title
+  en:    Page numbers
+  pt-BR: Números de página
+pageNumber.positionAriaLabel
+  en:    Position
+  pt-BR: Posição
+pageNumber.topOfPage
+  en:    Top of page
+  pt-BR: Início da página
+pageNumber.bottomOfPage
+  en:    Bottom of page
+  pt-BR: Fim da página
+pageNumber.alignLeft
+  en:    left
+  pt-BR: esquerda
+pageNumber.alignCenter
+  en:    center
+  pt-BR: centro
+pageNumber.alignRight
+  en:    right
+  pt-BR: direita
+pageNumber.tileLabel
+  en:    {position}, {alignment}
+  pt-BR: {position}, {alignment}
+pageNumber.formatHebrewAlphabet
+  en:    א, ב, ג (alphabet)
+  pt-BR: א, ב, ג (alfabeto)
+pageNumber.showOnFirstPage
+  en:    Show on first page
+  pt-BR: Mostrar na primeira página
+pageNumber.format
+  en:    Format
+  pt-BR: Formato
+pageNumber.startAt
+  en:    Start at
+  pt-BR: Iniciar em
+pageNumber.firstPageNumberAriaLabel
+  en:    First page number
+  pt-BR: Número da primeira página
+pageNumber.remove
+  en:    Remove
+  pt-BR: Remover
+pageNumber.removeAriaLabel
+  en:    Remove page numbers
+  pt-BR: Remover números de página
+pageNumber.apply
+  en:    Apply
+  pt-BR: Aplicar
+pageNumber.add
+  en:    Add page numbers
+  pt-BR: Adicionar números de página
+pageNumber.insertAtCursor
+  en:    Insert at cursor
+  pt-BR: Inserir no cursor
+pageNumber.atCursorReady
+  en:    In the header or footer you’re editing
+  pt-BR: No cabeçalho ou rodapé que você está editando
+pageNumber.atCursorCollapse
+  en:    Place the cursor without selecting text
+  pt-BR: Posicione o cursor sem selecionar texto
+pageNumber.atCursorOutside
+  en:    Click into a header or footer first
+  pt-BR: Clique primeiro em um cabeçalho ou rodapé
+pageNumber.unavailableSuggesting
+  en:    Page numbers can’t be changed as a suggestion. Switch to Editing to change them.
+  pt-BR: Não é possível alterar os números de página como sugestão. Mude para o modo Editando para alterá-los.
+pageNumber.unavailable
+  en:    Page numbers can’t be changed right now.
+  pt-BR: Não é possível alterar os números de página agora.
+pageNumber.sharedLineHeader
+  en:    A page number shares its line with other text. Edit the header directly to change it.
+  pt-BR: Um número de página está na mesma linha que outro texto. Edite o cabeçalho diretamente para alterá-lo.
+pageNumber.sharedLineFooter
+  en:    A page number shares its line with other text. Edit the footer directly to change it.
+  pt-BR: Um número de página está na mesma linha que outro texto. Edite o rodapé diretamente para alterá-lo.
+pageNumber.alreadyNumbered
+  en:    This section already has page numbers.
+  pt-BR: Esta seção já tem números de página.
+pageNumber.removeFailed
+  en:    Page numbers couldn’t be removed. Try again.
+  pt-BR: Não foi possível remover os números de página. Tente novamente.
+pageNumber.changeFailed
+  en:    Page numbers couldn’t be changed. Try again.
+  pt-BR: Não foi possível alterar os números de página. Tente novamente.
+pageNumber.addFailed
+  en:    Page numbers couldn’t be added. Try again.
+  pt-BR: Não foi possível adicionar os números de página. Tente novamente.

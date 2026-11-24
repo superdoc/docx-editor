@@ -4,6 +4,8 @@ import type { PropType, Ref } from 'vue';
 import { sanitizeHref } from './url-safety.js';
 import { toolbarIcons } from './toolbarIcons.js';
 import { useHighContrastMode } from '../../../composables/use-high-contrast-mode';
+import { useSuperDocI18n } from '../../../composables/use-superdoc-i18n.js';
+import { useUiLang } from '../../../composables/use-ui-lang.js';
 import { executeFirstPartyCommandAsync } from '../../../public/ui/create-super-doc-ui.js';
 import type { CommandExecutionResult, SuperDocUI } from '../../../public/ui/types.js';
 
@@ -119,6 +121,8 @@ const props = defineProps({
   },
 });
 const { isHighContrastMode } = useHighContrastMode();
+const { t } = useSuperDocI18n();
+const uiLang = useUiLang();
 
 const urlError = ref(false);
 const commandError = ref('');
@@ -210,12 +214,12 @@ const applyLinkCommand = async (payload: LinkCommandPayload) => {
   try {
     const result = await runLinkCommand(payload);
     if (result === false || result == null || (typeof result === 'object' && result.success === false)) {
-      commandError.value = 'Could not apply link. Check the selection and try again.';
+      commandError.value = t('linkInput.applyFailed');
       return;
     }
     props.closePopover();
   } catch {
-    commandError.value = 'Could not apply link. Check the selection and try again.';
+    commandError.value = t('linkInput.applyFailed');
   } finally {
     isSubmitting.value = false;
   }
@@ -265,19 +269,19 @@ const navigationError = ref('');
 const navigateToAnchor = async (anchorUrl: string) => {
   navigationError.value = '';
   try {
-    if ((await props.goToAnchor?.(anchorUrl)) === false) navigationError.value = 'Reference target is unavailable';
+    if ((await props.goToAnchor?.(anchorUrl)) === false) navigationError.value = t('linkInput.anchorUnavailable');
   } catch {
-    navigationError.value = 'Reference target is unavailable';
+    navigationError.value = t('linkInput.anchorUnavailable');
   }
 };
 </script>
 
 <template>
-  <div class="link-input-ctn" :class="{ 'high-contrast': isHighContrastMode }">
-    <div class="link-title" v-if="isAnchor">Page anchor</div>
-    <div class="link-title" v-else-if="isViewingMode">Link details</div>
-    <div class="link-title" v-else-if="isEditing">Edit link</div>
-    <div class="link-title" v-else>Add link</div>
+  <div class="link-input-ctn" :class="{ 'high-contrast': isHighContrastMode }" :lang="uiLang.surface">
+    <div class="link-title" v-if="isAnchor">{{ t('linkInput.pageAnchorTitle') }}</div>
+    <div class="link-title" v-else-if="isViewingMode">{{ t('linkInput.linkDetailsTitle') }}</div>
+    <div class="link-title" v-else-if="isEditing">{{ t('linkInput.editLinkTitle') }}</div>
+    <div class="link-title" v-else>{{ t('linkInput.addLinkTitle') }}</div>
 
     <div v-if="showInput && !isAnchor" class="link-input-wrapper">
       <!-- Text input -->
@@ -286,7 +290,7 @@ const navigateToAnchor = async (anchorUrl: string) => {
         <input
           type="text"
           name="text"
-          placeholder="Text"
+          :placeholder="t('linkInput.textPlaceholder')"
           v-model="text"
           :readonly="isViewingMode"
           @keydown.enter.stop.prevent="handleSubmit"
@@ -299,7 +303,7 @@ const navigateToAnchor = async (anchorUrl: string) => {
         <input
           type="text"
           name="link"
-          placeholder="Type or paste a link"
+          :placeholder="t('linkInput.urlPlaceholder')"
           :class="{ 'sd-error': urlError }"
           v-model="rawUrl"
           :readonly="isViewingMode"
@@ -325,7 +329,7 @@ const navigateToAnchor = async (anchorUrl: string) => {
           data-item="btn-link-remove"
         >
           <div class="remove-btn__icon" v-html="toolbarIcons.removeLink"></div>
-          Remove
+          {{ t('linkInput.remove') }}
         </button>
         <button
           class="sd-submit-btn"
@@ -334,16 +338,16 @@ const navigateToAnchor = async (anchorUrl: string) => {
           :disabled="isSubmitting"
           data-item="btn-link-apply"
         >
-          Apply
+          {{ t('linkInput.apply') }}
         </button>
       </div>
       <div v-if="commandError" role="alert" class="sd-error">{{ commandError }}</div>
     </div>
 
     <div v-else-if="isAnchor" class="input-row go-to-anchor clickable">
-      <a @click.stop.prevent="navigateToAnchor(rawUrl)"
-        >Go to {{ rawUrl.startsWith('#_') ? rawUrl.substring(2) : rawUrl }}</a
-      >
+      <a @click.stop.prevent="navigateToAnchor(rawUrl)">{{
+        t('linkInput.goToAnchor', { anchor: rawUrl.startsWith('#_') ? rawUrl.substring(2) : rawUrl })
+      }}</a>
     </div>
     <div v-if="navigationError" role="status" class="sd-error">{{ navigationError }}</div>
   </div>

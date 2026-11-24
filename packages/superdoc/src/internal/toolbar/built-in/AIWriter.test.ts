@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import AIWriter from './AIWriter.vue';
+import { loadSuperDocI18n, type SuperDocI18n } from '../../../core/i18n/create-i18n.js';
+import { SUPERDOC_I18N_KEY } from '../../../composables/use-superdoc-i18n.js';
 
 type AIWriterDoc = InstanceType<typeof AIWriter>['$props']['doc'];
 
@@ -15,8 +17,12 @@ const respondWith = (payload: unknown) =>
     text: async () => JSON.stringify(payload),
   }));
 
-const submit = async (doc: AIWriterDoc, handleClose = vi.fn()) => {
-  wrapper = mount(AIWriter, { props: { doc, handleClose }, attachTo: document.body });
+const submit = async (doc: AIWriterDoc, handleClose = vi.fn(), i18n?: SuperDocI18n) => {
+  wrapper = mount(AIWriter, {
+    props: { doc, handleClose },
+    attachTo: document.body,
+    global: { provide: i18n ? { [SUPERDOC_I18N_KEY]: i18n } : {} },
+  });
   await wrapper.find('textarea').setValue('write a greeting');
   await wrapper.find('form').trigger('submit');
   await flushPromises();
@@ -58,4 +64,15 @@ describe('AIWriter', () => {
       expect(wrapper!.find('[role="alert"]').text()).toBe('Unable to insert generated text.');
     },
   );
+
+  it('shows its own failures in the interface language', async () => {
+    const portuguese = await loadSuperDocI18n({ locale: 'pt-BR' });
+    await submit({ insert: vi.fn(() => ({ success: false })) }, vi.fn(), portuguese);
+    expect(wrapper!.find('[role="alert"]').text()).toBe('Não foi possível inserir o texto gerado.');
+
+    wrapper!.unmount();
+    vi.stubGlobal('fetch', respondWith({}));
+    await submit({ insert: vi.fn() }, vi.fn(), portuguese);
+    expect(wrapper!.find('[role="alert"]').text()).toBe('A IA não retornou nenhum texto.');
+  });
 });

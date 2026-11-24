@@ -1,0 +1,5 @@
+div.link-title "Add link"
+div.input-icon "T"
+input placeholder="Text"
+input placeholder="Type or paste a link"
+button.sd-submit-btn "Apply"

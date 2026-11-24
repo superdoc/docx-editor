@@ -1,0 +1,7 @@
+div.link-input-ctn lang="pt-BR"
+  div.link-title "Editar link"
+  div.input-icon "T"
+  input placeholder="Texto"
+  input placeholder="Digite ou cole um link"
+  button.remove-btn "Remover"
+  button.sd-submit-btn "Salvar link"

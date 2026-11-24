@@ -8,9 +8,10 @@ import {
   type PublicUiStringKey,
   type SuperDocStringKey,
 } from './messages/index.js';
+import { interpolate, type SuperDocMessageParams } from './interpolate.js';
 import { DEFAULT_LOCALE, resolveLocale, type RequestedLocale, type ResolvedLocale } from './resolve-locale.js';
 
-export type SuperDocMessageParams = Readonly<Record<string, string | number>>;
+export type { SuperDocMessageParams };
 
 export type SuperDocTranslate = (key: PublicUiStringKey, params?: SuperDocMessageParams) => string;
 
@@ -34,8 +35,6 @@ export interface SuperDocI18nOptions {
 }
 
 type StringTable = ReadonlyMap<string, string>;
-
-const PLACEHOLDER = /\{(\w+)\}/g;
 
 function flattenMessages(messages: MessagePack): ReadonlyMap<string, string> {
   const flat = new Map<string, string>();
@@ -84,13 +83,6 @@ function readTranslations(translations: unknown): ReadonlyMap<string, StringTabl
     byLocale.set(locale, readStrings(strings));
   }
   return byLocale;
-}
-
-function interpolate(template: string, params: SuperDocMessageParams | undefined): string {
-  if (!params) return template;
-  return template.replace(PLACEHOLDER, (placeholder, name: string) =>
-    Object.prototype.hasOwnProperty.call(params, name) ? String(params[name]) : placeholder,
-  );
 }
 
 const ENGLISH_STRINGS = flattenMessages(ENGLISH_MESSAGES);

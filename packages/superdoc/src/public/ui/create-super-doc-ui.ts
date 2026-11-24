@@ -27,6 +27,7 @@ import { shallowEqual } from './equality.js';
 import { stepFontSize } from './font-size-steps.js';
 import { fileToDataUri, isSupportedImageFile } from '../../internal/toolbar/image-upload.js';
 import { createWatermarkController } from './watermark-controller.js';
+import { superDocI18nOf } from '../../core/i18n/instance-i18n.js';
 import { sdRunPropsToInlineRunPatch, selectionKey } from './format-painter-helpers.js';
 import {
   getV2TrackedChangeMutationImpact,
@@ -11858,6 +11859,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     getMode: readDocumentMode,
     getFonts: () => fonts.getFamilyOptions(),
     getContainer: () => (superdoc.element ?? null) as HTMLElement | null,
+    getStrings: () => superDocI18nOf(superdoc),
     openSurface: openWatermarkSurface ? (request) => openWatermarkSurface(request) as SurfaceHandle : null,
   });
   documentResetHooks.push(watermark.close);

@@ -14,7 +14,7 @@ import { useToolbarItem } from './use-toolbar-item';
 import type { ToolbarItemAttributes, ToolbarItemOption } from './use-toolbar-item';
 import AlignmentButtons from './AlignmentButtons.vue';
 import StyleButtonsList from './StyleButtonsList.vue';
-import { bulletStyleButtons, numberedStyleButtons } from './list-style-buttons.js';
+import { localizedBulletStyleButtons, numberedStyleButtons } from './list-style-buttons.js';
 import DocumentMode from './DocumentMode.vue';
 import LinkedStyle from './LinkedStyle.vue';
 import LinkInput from './LinkInput.vue';
@@ -967,7 +967,7 @@ export const makeDefaultItems = ({
             superToolbar.emitCommand({ item, argument: style });
           };
           return h(StyleButtonsList as Component, {
-            buttons: bulletStyleButtons,
+            buttons: localizedBulletStyleButtons(t),
             iconSize: 25,
             selectedStyle: bulletedList.selectedValue.value,
             onSelect: handleSelect,

@@ -1,0 +1,6 @@
+div.none-option role="menuitem" aria-label="Limpar a seleção de cor" "Nenhuma"
+div.sd-option-row role="group"
+  div.sd-option role="menuitem" aria-label="black"
+span.option-grid-ctn__subtitle "Cores personalizadas"
+div.sd-option-row role="group"
+  div.sd-option role="menuitem" aria-label="black"

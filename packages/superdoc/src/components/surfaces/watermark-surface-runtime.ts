@@ -6,7 +6,7 @@ export function createWatermarkSurfaceRuntime(getContainer?: () => HTMLElement |
   component: unknown;
   captureFocusReturn(): (isCurrent: () => boolean) => Promise<void>;
   mount(): void;
-  announce(message: string): void;
+  announce(message: string, lang?: string): void;
   destroy(): void;
 } {
   let status: HTMLDivElement | null = null;
@@ -59,8 +59,11 @@ export function createWatermarkSurfaceRuntime(getContainer?: () => HTMLElement |
       });
       container.appendChild(status);
     },
-    announce(message: string) {
-      if (!disposed && status) status.textContent = message;
+    announce(message: string, lang?: string) {
+      if (disposed || !status) return;
+      if (lang) status.setAttribute('lang', lang);
+      else status.removeAttribute('lang');
+      status.textContent = message;
     },
     destroy() {
       disposed = true;

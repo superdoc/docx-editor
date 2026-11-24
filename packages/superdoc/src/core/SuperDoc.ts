@@ -24,6 +24,7 @@ import { computeAppliedFitZoom, resolveFitWidthOptions } from '../composables/us
 import { createHighContrastMode, type HighContrastMode } from '../composables/use-high-contrast-mode.js';
 import { createSuperdocVueApp } from './create-app.js';
 import { ENGLISH_I18N, loadSuperDocI18n, type SuperDocI18n } from './i18n/create-i18n.js';
+import { bindSuperDocI18n } from './i18n/instance-i18n.js';
 import { createDownload, cleanName } from './helpers/export.js';
 import { initCollaborationComments } from './collaboration/helpers.js';
 import { createCollaborationException } from './collaboration/collaboration-exception.js';
@@ -1320,6 +1321,7 @@ export class SuperDoc extends EventEmitter<SuperDocEventMap> {
     // Initialize collaboration if configured
     await this.#initCollaboration(this.config.modules);
     this.#i18n = await i18nLoad;
+    bindSuperDocI18n(this, this.#i18n);
 
     // Check if destroy() was called while we were initializing
     if (this.#destroyed) {

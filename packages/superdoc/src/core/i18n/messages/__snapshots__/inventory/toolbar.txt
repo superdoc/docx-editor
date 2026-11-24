@@ -277,3 +277,63 @@ toolbar.linkedStylesLoading
 toolbar.linkedStylesEmpty
   en:    No styles available
   pt-BR: Nenhum estilo disponível
+toolbar.aiPromptUpdate
+  en:    Insert prompt to update text
+  pt-BR: Digite um comando para atualizar o texto
+toolbar.aiPromptGenerate
+  en:    Insert prompt to generate text
+  pt-BR: Digite um comando para gerar texto
+toolbar.aiGenerate
+  en:    Generate
+  pt-BR: Gerar
+toolbar.aiGenerating
+  en:    Generating
+  pt-BR: Gerando
+toolbar.aiRequestFailed
+  en:    AI request failed with {status}
+  pt-BR: A solicitação de IA falhou com {status}
+toolbar.aiNoText
+  en:    AI returned no text.
+  pt-BR: A IA não retornou nenhum texto.
+toolbar.aiDocumentUnavailable
+  en:    Document API is unavailable.
+  pt-BR: A API do documento não está disponível.
+toolbar.aiInsertUnavailable
+  en:    Document text insertion is unavailable.
+  pt-BR: A inserção de texto no documento não está disponível.
+toolbar.aiInsertFailed
+  en:    Unable to insert generated text.
+  pt-BR: Não foi possível inserir o texto gerado.
+toolbar.colorNone
+  en:    None
+  pt-BR: Nenhuma
+toolbar.colorNoneAriaLabel
+  en:    Clear color selection
+  pt-BR: Limpar a seleção de cor
+toolbar.customColors
+  en:    Custom colors
+  pt-BR: Cores personalizadas
+toolbar.alignLeft
+  en:    Align left
+  pt-BR: Alinhar à esquerda
+toolbar.alignCenter
+  en:    Align center
+  pt-BR: Centralizar
+toolbar.alignRight
+  en:    Align right
+  pt-BR: Alinhar à direita
+toolbar.alignJustify
+  en:    Justify
+  pt-BR: Justificar
+toolbar.bulletDisc
+  en:    Opaque circle
+  pt-BR: Círculo preenchido
+toolbar.bulletCircle
+  en:    Outline circle
+  pt-BR: Círculo vazado
+toolbar.bulletSquare
+  en:    Opaque square
+  pt-BR: Quadrado preenchido
+toolbar.linkedStyleAriaLabel
+  en:    Linked style - {name}
+  pt-BR: Estilo vinculado - {name}

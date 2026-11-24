@@ -1,0 +1,301 @@
+---
+title: Localize the Editor UI
+navTitle: Localization
+description: Show SuperDoc's built-in UI in the reader's language, and replace any built-in label with your own text.
+---
+
+Set `locale` to show SuperDoc's built-in UI in the reader's language. Use `translations` to replace any built-in label
+with your own text, per language.
+
+`locale` changes SuperDoc's interface: toolbar labels, menus, dialogs, comment and review cards, and timestamps. It never
+changes text that is already in the document.
+
+## Set the language
+
+Pass a language tag when you create the Editor:
+
+```ts
+new SuperDoc({ selector: '#editor', document: '/sample.docx', locale: 'pt-BR' });
+```
+
+`locale` accepts one [BCP 47](https://www.rfc-editor.org/info/bcp47) language tag or a list of them in order of
+preference, the same shape as the `locales` argument of `Intl`. It defaults to `'en'`. Invalid tags are skipped; they
+never throw.
+
+When `locale` is set, SuperDoc puts the chosen language in the `lang` attribute of each built-in UI surface, so screen
+readers pronounce its labels in that language. Text that comes from the document or from other people, such as comment
+bodies, author names, tracked-change excerpts, and custom style names, gets `lang=""` (unknown). Without `locale`,
+SuperDoc adds no `lang` attribute.
+
+## Choose the language
+
+Every source of a reader's language produces a tag. Pass that tag, or a list of them, to `locale`.
+
+### The browser
+
+`navigator.languages` lists the browser's languages in order of preference. Pass it directly:
+
+```ts
+new SuperDoc({ selector: '#editor', document: '/sample.docx', locale: navigator.languages });
+```
+
+SuperDoc uses the first tag in the list that it has a language pack for.
+
+### Clerk
+
+Clerk does not store a UI language on its `User` object. Keep the language your application saves for the user in
+[user metadata](https://clerk.com/docs/guides/users/extending), for example `publicMetadata.language`, and fall back to
+the browser.
+
+Read the value on the server, where it is current, and pass it to the page:
+
+```tsx
+import { currentUser } from '@clerk/nextjs/server';
+
+const user = await currentUser();
+const saved = user?.publicMetadata.language;
+const locale = typeof saved === 'string' ? saved : undefined;
+```
+
+`language` is a key your application chooses. Set it from your backend with
+[`updateUserMetadata()`](https://clerk.com/docs/reference/backend/user/update-user-metadata). In the browser,
+`useUser()` keeps the metadata from when the session loaded, so call `await user.reload()` after you change the value.
+
+If you also translate Clerk's own components with `@clerk/localizations`, pass `enUS` explicitly when the reader
+switches back to English.
+
+### next-intl
+
+```tsx
+import { useLocale } from 'next-intl';
+
+const locale = useLocale();
+```
+
+### i18next and react-i18next
+
+```tsx
+import { useTranslation } from 'react-i18next';
+
+const { i18n } = useTranslation();
+const locale = i18n.language;
+```
+
+Without React, read `i18next.language`.
+
+### vue-i18n
+
+```ts
+import { useI18n } from 'vue-i18n';
+
+const { locale } = useI18n();
+```
+
+Pass `locale.value` when you create the Editor.
+
+### The server
+
+On the server, read the request's `Accept-Language` header and send the tags to the page:
+
+```ts
+const locale = (request.headers.get('accept-language') ?? '')
+  .split(',')
+  .map((entry) => entry.split(';')[0].trim())
+  .filter(Boolean);
+```
+
+This keeps the header's order and ignores its `q` weights. Browsers list languages from most to least preferred, so the
+order is usually enough. SuperDoc skips entries that are not language tags, such as `*`.
+
+## Replace built-in text
+
+Set `translations` to replace built-in labels. The outer keys are the languages SuperDoc ships, `en` and `pt-BR`. The
+inner keys are flat and dotted, such as `'toolbar.bold'` or `'comments.replyPrompt'`:
+
+<include>../../../snippets/editor/localization.ts</include>
+
+SuperDoc applies the entry for the language it chose: a reader with `locale: 'pt-PT'` gets the `pt-BR` pack and the
+`pt-BR` entry. Without `locale`, SuperDoc uses `translations.en`. If the `pt-BR` pack cannot load, SuperDoc shows English
+and applies `translations.en`.
+
+`translations` is typed as `SuperDocTranslations`, exported from `superdoc` and `@superdoc/react`. Your editor
+autocompletes the keys, and a misspelled key or a language SuperDoc does not ship fails type checking. At runtime,
+SuperDoc ignores an entry for any other language and logs a warning.
+
+### Use your own translation files
+
+If your application already translates its UI, feed SuperDoc's labels from the same files. Build each language's labels
+with `satisfies`, so TypeScript checks every key:
+
+<include>../../../snippets/editor/localization-translation-files.ts</include>
+
+With i18next, pass `(language, key) => i18next.getFixedT(language)(key)`.
+
+Avoid loading SuperDoc keys from a JSON file. TypeScript does not check the keys of a JSON import against
+`SuperDocTranslations`, so a misspelled key would be silently ignored.
+
+### Which value wins
+
+For each label, SuperDoc uses the first value that is set:
+
+1. The surface's own option, such as `ui.toolbar.strings`, `ui.toolbar.texts`, or `ui.search.strings`, for the text
+   that option controls.
+2. `translations` for the chosen language.
+3. The language pack for `locale`.
+4. English.
+
+A surface option covers only the text it controls. For most toolbar buttons, such as Bold, `ui.toolbar.strings` and
+`ui.toolbar.texts` set only the tooltip, and the accessible name still comes from `translations` or the pack; to change
+both for Bold, set `toolbar.bold` in `translations`. The Watermark, Page number, and Comments layout buttons use the
+toolbar text for both, so a `ui.toolbar.strings` value for them also wins for their accessible name.
+
+Existing per-surface options keep working unchanged. Use `translations` when you want one place for labels across
+surfaces.
+
+A watermark preset inserts the text its button shows, so a `translations` value for `watermark.presetDraft`,
+`watermark.presetConfidential`, or `watermark.presetDoNotCopy` also changes the text the preset inserts. See
+[Watermarks](/editor/built-in-ui/watermarks).
+
+## Dates and numbers
+
+Comment timestamps and numbers in the built-in UI are formatted with `Intl` for the chosen language. With `'en'` they
+keep SuperDoc's existing English format.
+
+## Collaboration
+
+The language belongs to each reader, not to the document. In a collaboration room, each person can open the same
+document with their own `locale`: one reviewer sees the toolbar in English while another sees it in Portuguese. Each
+reviewer sees tracked-change labels in their own language.
+
+SuperDoc never stores `locale` in the DOCX and never shares it with other people in the room. Comment text, author names,
+and tracked changes appear as each author wrote them.
+
+## What is not translated
+
+`locale` changes SuperDoc's interface, not the document. These stay exactly as the DOCX stores them:
+
+- Text already in the document, including watermark text inserted earlier, in any language.
+- Content-control placeholder text.
+- Field results, such as page numbers, dates, and cross-references.
+
+Watermark presets insert their text in the language of the current `locale`, as Word inserts them in its editing
+language. Once inserted, the text is document content.
+
+The document's own language is a separate setting. Word stores the language of each run of text in the DOCX (`w:lang`).
+`proofing.defaultLanguage` is the language SuperDoc passes to your [proofing provider](/editor/platform/proofing) for
+text without one. `locale` changes neither.
+
+## React and Vue
+
+The React and Vue wrappers accept `locale` and `translations` as props. They compare both by content, so an inline
+object with the same entries neither restarts the Editor nor warns; a change to its entries applies on the next mount.
+
+<FrameworkExampleTabs>
+  <FrameworkExample filename='src/main.ts' framework='Vanilla'>
+    <include>../../../snippets/editor/localization.ts</include>
+  </FrameworkExample>
+  <FrameworkExample filename='src/App.tsx' framework='React'>
+    <include>../../../snippets/editor/react-localization.tsx</include>
+  </FrameworkExample>
+</FrameworkExampleTabs>
+
+In Vue:
+
+```vue
+<script setup lang="ts">
+import { SuperDocEditor } from '@superdoc/vue';
+import '@superdoc/vue/style.css';
+import type { SuperDocTranslations } from 'superdoc';
+
+defineProps<{ locale: string }>();
+
+const translations = {
+  en: { 'toolbar.search': 'Find in contract' },
+  'pt-BR': { 'toolbar.search': 'Buscar no contrato' },
+} satisfies SuperDocTranslations;
+</script>
+
+<template>
+  <SuperDocEditor document="/sample.docx" :locale="locale" :translations="translations" />
+</template>
+```
+
+### Change the language
+
+SuperDoc reads `locale` and `translations` once, when the Editor is created. There is no method to change them on a
+running Editor.
+
+In React and Vue, a later change to either prop keeps the open Editor and its unsaved edits, logs a warning, and applies
+the next time the component mounts.
+
+To switch right away, export the document first, then open the exported copy in a new Editor with the new `locale`. If
+you remount without exporting, unsaved edits are lost. Reloading the page also applies the new language, after you have
+saved the document.
+
+- In React, change the component's `key` to remount it with the exported file, as the React example above does.
+- In Vanilla, export, call `destroy()`, and create a new `SuperDoc`:
+
+<include>../../../snippets/editor/localization-switch.ts</include>
+
+The [localization example](https://go.superdoc.dev/examples/localization) switches languages
+this way, and its edits survive the switch.
+
+## Supported languages
+
+| Language            | Pack    | Used for                                         |
+| ------------------- | ------- | ------------------------------------------------ |
+| English             | `en`    | `en` and any `en-*` tag; the fallback for all    |
+| Portuguese (Brazil) | `pt-BR` | `pt-BR`, `pt`, `pt-PT`, and any other `pt-*` tag |
+
+Language packs ship inside the `superdoc` package. There is nothing extra to install or load.
+
+SuperDoc matches each tag in `locale`, in order:
+
+1. A pack for the exact tag, such as `pt-BR`.
+2. A pack for the tag without its region, keeping the script: `zh-Hant-TW` matches `zh-Hant`.
+3. A pack for the base language: `pt-PT` matches `pt`.
+
+If no pack matches a tag, SuperDoc tries the next one. If none match, it uses English. A language SuperDoc does not ship
+shows the built-in UI in English, and `translations` accepts only the shipped languages. Support for adding your own
+language is planned.
+
+If a pack has no text for a label, SuperDoc shows the English text for that label.
+
+### Coverage
+
+| Area                                                   | Follows `locale` |
+| ------------------------------------------------------ | ---------------- |
+| Toolbar, its dropdowns, and the style list             | Yes              |
+| Link, page-number, and AI writer popups                | Yes              |
+| Watermark dialog and presets                           | Yes              |
+| Context menu and its panels                            | Yes              |
+| Comments, the comments list, and comment timestamps    | Yes              |
+| Search and replace                                     | Yes              |
+| Table, bookmark, and cross-reference dialogs           | Yes              |
+| Loading screen and header and footer labels            | Yes              |
+| Tracked-change labels in review cards and lists        | Yes              |
+| Accessible names of links, text boxes, and line breaks | Yes              |
+
+These still appear in English in every language: the names of the toolbar's color swatches and the "selected" and
+"unset" state the toolbar announces to screen readers.
+
+Built-in style names follow `locale`, as Word shows them: `heading 1` appears as **Título 1** in Portuguese. Custom
+style names stay as the document stores them.
+
+## Contribute a language
+
+Each language is a set of message files, one per area, inside the `superdoc` package. English lives in two places:
+
+- `packages/superdoc/src/core/i18n/messages/en/<area>.ts` for the editor's own surfaces.
+- `shared/common/ui-strings/<area>.ts` for the menus, dialogs, and labels the document engine renders.
+
+A translation lives in `packages/superdoc/src/core/i18n/messages/<language>/<area>.ts` and covers both. To add a
+language:
+
+1. Copy the `pt-BR` folder and name it after the language tag, such as `fr` or `es-MX`.
+2. Translate each value. Keep `{placeholders}` such as `{name}` unchanged.
+3. Register the folder in `packages/superdoc/src/core/i18n/messages/index.ts`.
+4. Run the package tests. They check that every pack covers every English key and keeps the same placeholders.
+
+Read the [contributing guide](https://github.com/superdoc/docx-editor/blob/main/CONTRIBUTING.md) before you open a pull
+request.

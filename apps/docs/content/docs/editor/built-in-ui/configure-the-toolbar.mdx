@@ -89,6 +89,11 @@ your application provides an external toolbar container.
 Use `items` for a focused allowlist, `excludeItems` to remove a few controls from the default toolbar, and `customItems`
 to add application actions. Controls listed in `items` render in the order given within each region.
 
+To translate the toolbar, set `locale`. To relabel built-in controls across the toolbar, menus, and dialogs from one
+place, use `translations`. `ui.toolbar.strings` still wins for toolbar tooltips. Most buttons, such as Bold, take their
+accessible name from `translations`; Watermark, Page number, and Comments layout use the toolbar text for both. See
+[Localization](/editor/localization).
+
 For a custom item, use `command` when it can run one built-in action directly. Use `onSelect` for registered commands or
 workflows that need more input; its context includes `execute` and `executeAsync`.
 

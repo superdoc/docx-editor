@@ -57,6 +57,9 @@ Choose a group, then choose a field. Each entry shows its type, default, and a c
 
 <SearchConfigReference />
 
+`ui.search.strings` relabels only the Search surface and wins over `translations`. To set labels for every built-in surface
+in one place, or to show them in the reader's language, see [Localization](/editor/localization).
+
 `replaceControls: false` changes only the built-in UI. It does not disable `superdoc.ui.search.replace()` or enforce a
 permission. Keep application-owned replacement controls synchronized with `canReplace` from
 `superdoc.ui.search.observe()`.

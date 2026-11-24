@@ -22,6 +22,7 @@
     "examples/custom-ui": { "path": "examples/custom-ui" },
     "examples/document-comparison": { "path": "examples/document-comparison" },
     "examples/document-modes": { "path": "examples/document-modes" },
+    "examples/localization": { "path": "examples/localization" },
     "examples/proofing": { "path": "examples/proofing" },
     "examples/react": { "path": "examples/react" },
     "examples/search": { "path": "examples/search" },

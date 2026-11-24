@@ -1,0 +1,23 @@
+{
+  "name": "@superdoc-examples/localization",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@11.24.0",
+  "scripts": {
+    "dev": "vite",
+    "typecheck": "tsc --noEmit",
+    "build": "vite build",
+    "test": "playwright test",
+    "browsers": "playwright install chromium",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "superdoc": "^2.29.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.57.0",
+    "@types/node": "^22.0.0",
+    "typescript": "^5.9.2",
+    "vite": "^7.2.7"
+  }
+}

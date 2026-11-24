@@ -7,8 +7,25 @@ description: Show SuperDoc's built-in UI in the reader's language, and replace a
 Set `locale` to show SuperDoc's built-in UI in the reader's language. Use `translations` to replace any built-in label
 with your own text, per language.
 
+The same document, opened with `locale: 'en'`:
+
+![The Editor in English: a context menu with Cut, Copy, and Insert link, a comment, and a review card that reads Replaced "30" with "60".](./_media/localization/editor-en.webp)
+
+And with `locale: 'pt-BR'`:
+
+![The same Editor in Brazilian Portuguese: the context menu reads Recortar, Copiar, and Inserir Link, the comment timestamp reads 24 de nov., and the review card reads Substituído: "30" por "60". The document text and the comment stay as written.](./_media/localization/editor-pt-br.webp)
+
 `locale` changes SuperDoc's interface: toolbar labels, menus, dialogs, comment and review cards, and timestamps. It never
-changes text that is already in the document.
+changes text that is already in the document. Each reader picks their own language, even in the same live document.
+
+## Quick start
+
+```ts
+new SuperDoc({ selector: '#editor', document: '/sample.docx', locale: navigator.languages });
+```
+
+SuperDoc uses the first language in the reader's list that it has a pack for, English or Brazilian Portuguese. If none
+match, it shows English.
 
 ## Set the language
 
@@ -138,6 +155,8 @@ Avoid loading SuperDoc keys from a JSON file. TypeScript does not check the keys
 
 For each label, SuperDoc uses the first value that is set:
 
+![Four sources checked in order: the surface option, such as ui.toolbar.strings; translations for the chosen language; the language pack chosen from locale; and English.](./_media/localization/label-precedence.svg)
+
 1. The surface's own option, such as `ui.toolbar.strings`, `ui.toolbar.texts`, or `ui.search.strings`, for the text
    that option controls.
 2. `translations` for the chosen language.
@@ -265,6 +284,8 @@ language is planned.
 If a pack has no text for a label, SuperDoc shows the English text for that label.
 
 ### Coverage
+
+![A sketch of the Editor that numbers each surface that follows locale: toolbar, popups, search, context menu, comments, tracked-change labels, dialogs, and header and footer labels.](./_media/localization/translated-surfaces.svg)
 
 | Area                                                   | Follows `locale` |
 | ------------------------------------------------------ | ---------------- |

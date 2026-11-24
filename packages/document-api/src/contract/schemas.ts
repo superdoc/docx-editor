@@ -2869,8 +2869,20 @@ const trackChangeComparisonHunkReviewGroupSchema = objectSchema(
   },
   ['kind', 'groupOrigin', 'role', 'childChangeIds', 'members'],
 );
+const trackChangeSectionTopologyReviewGroupSchema = objectSchema(
+  {
+    ...trackChangeRewriteReviewGroupSchema.properties,
+    kind: { const: 'section-topology' },
+    decisionPolicy: { const: 'atomic' },
+  },
+  [...(trackChangeRewriteReviewGroupSchema.required ?? []), 'decisionPolicy'],
+);
 const trackChangeReviewGroupSchema: JsonSchema = {
-  oneOf: [trackChangeRewriteReviewGroupSchema, trackChangeComparisonHunkReviewGroupSchema],
+  oneOf: [
+    trackChangeRewriteReviewGroupSchema,
+    trackChangeComparisonHunkReviewGroupSchema,
+    trackChangeSectionTopologyReviewGroupSchema,
+  ],
 };
 const trackChangeInfoSchema = objectSchema(
   {

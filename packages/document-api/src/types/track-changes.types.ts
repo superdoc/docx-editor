@@ -93,13 +93,14 @@ export interface TrackChangeComparisonHunkReviewGroup {
     sourceIds: TrackChangeSourceIds;
   }[];
 }
-/**
- * Public review-group union (spec SD-5189 CASE-3). Only the two producer
- * kinds this contract covers today; whether the kernel's other internal
- * review-group kinds (formatting/structural/list-delta variants) also need
- * public projection is an open question left to whoever owns those surfaces.
- */
-export type TrackChangeReviewGroup = TrackChangeRewriteReviewGroup | TrackChangeComparisonHunkReviewGroup;
+export type TrackChangeSectionTopologyReviewGroup = Omit<TrackChangeRewriteReviewGroup, 'kind'> & {
+  kind: 'section-topology';
+  decisionPolicy: 'atomic';
+};
+export type TrackChangeReviewGroup =
+  | TrackChangeRewriteReviewGroup
+  | TrackChangeComparisonHunkReviewGroup
+  | TrackChangeSectionTopologyReviewGroup;
 /**
  * Canonical multi-side source provenance per spec §3 / §4. Each value is
  * raw, source-format identity (Word `w:id`, `w:rsidR` / `w:rsidDel`, future

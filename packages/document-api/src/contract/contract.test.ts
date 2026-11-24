@@ -583,6 +583,24 @@ describe('document-api contract catalog', () => {
     }
   });
 
+  it('declares atomic section topology membership on list and get', () => {
+    const schemas = buildInternalContractSchemas();
+    const groups = schemas.operations['trackChanges.get'].output.properties?.reviewGroup;
+    expect(schemas.operations['trackChanges.list'].output.properties?.items).toMatchObject({
+      items: { properties: { reviewGroup: groups } },
+    });
+    const section = groups?.oneOf?.find((group) => group.properties?.kind?.const === 'section-topology');
+    expect(section?.required).toEqual(
+      expect.arrayContaining(['kind', 'groupOrigin', 'role', 'childChangeIds', 'members', 'decisionPolicy']),
+    );
+    expect(section?.properties).toMatchObject({
+      kind: { const: 'section-topology' },
+      decisionPolicy: { const: 'atomic' },
+      members: { items: { required: ['id', 'type', 'subtype', 'sourceIds'] } },
+    });
+    expect(section?.additionalProperties).toBe(false);
+  });
+
   it('accepts custom tracked-change attributes on list and get while rejecting unknown fields', () => {
     const schemas = buildInternalContractSchemas();
     const getOutput = schemas.operations['trackChanges.get'].output as ContractTestSchemaShape;

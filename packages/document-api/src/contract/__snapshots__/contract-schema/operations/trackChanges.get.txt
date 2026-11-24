@@ -1068,6 +1068,107 @@
                 "members"
               ],
               "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "childChangeIds": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "decisionPolicy": {
+                  "const": "atomic"
+                },
+                "groupOrigin": {
+                  "const": "authored-operation"
+                },
+                "kind": {
+                  "const": "section-topology"
+                },
+                "members": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "sourceIds": {
+                        "additionalProperties": false,
+                        "description": "Canonical multi-side source provenance. Provenance metadata only; never the canonical SuperDoc tracked-change id.",
+                        "properties": {
+                          "rsids": {
+                            "description": "Word revision-save ids (`w:rsidR` / `w:rsidDel`) seen on contributing wrappers.",
+                            "items": {
+                              "type": "string"
+                            },
+                            "type": "array"
+                          },
+                          "wordIdDelete": {
+                            "description": "Word `w:id` value from the deletion side of this logical change.",
+                            "type": "string"
+                          },
+                          "wordIdInsert": {
+                            "description": "Word `w:id` value from the insertion side of this logical change.",
+                            "type": "string"
+                          },
+                          "wordIdOther": {
+                            "description": "Word `w:id` values from other wrappers (for example moveFrom/moveTo).",
+                            "items": {
+                              "type": "string"
+                            },
+                            "type": "array"
+                          }
+                        },
+                        "type": "object"
+                      },
+                      "subtype": {
+                        "type": "string"
+                      },
+                      "type": {
+                        "enum": [
+                          "insertion",
+                          "deletion",
+                          "replacement",
+                          "formatting",
+                          "move",
+                          "structural",
+                          "insert",
+                          "delete",
+                          "format"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "type",
+                      "subtype",
+                      "sourceIds"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "parentId": {
+                  "type": "string"
+                },
+                "role": {
+                  "enum": [
+                    "parent",
+                    "child"
+                  ]
+                }
+              },
+              "required": [
+                "kind",
+                "groupOrigin",
+                "role",
+                "childChangeIds",
+                "members",
+                "decisionPolicy"
+              ],
+              "type": "object"
             }
           ]
         },

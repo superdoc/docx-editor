@@ -461,6 +461,7 @@ type V2RulerPageLayout = {
     | null
     | undefined;
   subscribeActiveRulerContext?: (listener: (context: { pageIndex?: number } | null | undefined) => void) => () => void;
+  getViewedRulerPage?: () => unknown;
 };
 type V2EditorFailedPayload = {
   documentId?: string | null;
@@ -3982,7 +3983,8 @@ const shouldShowV2Ruler = (doc: ShellDocument) => {
 // `syncRulerOffset` but anchors to the active v2 page instead of a
 // v1-specific viewport class.
 const v2RulerHostStyle = ref<{ paddingLeft?: string; paddingRight?: string }>({});
-const v2RulerPageRect = ref<{ left: number; top: number; width: number; height: number } | null>(null);
+const v2ViewedRulerPage = shallowRef<unknown>(null);
+let v2ViewedRulerFrame = 0;
 let v2RulerEditorObserver: ResizeObserver | null = null;
 let v2RulerContainerObserver: ResizeObserver | null = null;
 let v2RulerObservedLayers: HTMLElement | null = null;
@@ -4078,23 +4080,29 @@ const getV2VisiblePageRect = () => {
   return nearest;
 };
 
+const scheduleV2ViewedRulerPage = () => {
+  if (v2ViewedRulerFrame || !v2RulerContextPageLayout || typeof window === 'undefined') return;
+  v2ViewedRulerFrame = window.requestAnimationFrame(() => {
+    v2ViewedRulerFrame = 0;
+    v2ViewedRulerPage.value = v2RulerContextPageLayout?.getViewedRulerPage?.() ?? null;
+  });
+};
+
 const syncV2RulerOffset = () => {
   if (!isV2Mode.value) {
     if (Object.keys(v2RulerHostStyle.value).length) v2RulerHostStyle.value = {};
-    if (v2RulerPageRect.value !== null) v2RulerPageRect.value = null;
     return;
   }
+  scheduleV2ViewedRulerPage();
   const alignmentContainer = resolveV2RulerAlignmentContainer();
   if (!alignmentContainer) {
     if (Object.keys(v2RulerHostStyle.value).length) v2RulerHostStyle.value = {};
-    if (v2RulerPageRect.value !== null) v2RulerPageRect.value = null;
     return;
   }
   const activePageRect = getV2ActivePageRect();
   const pageRect = activePageRect ?? getV2VisiblePageRect();
   if (!pageRect) {
     if (Object.keys(v2RulerHostStyle.value).length) v2RulerHostStyle.value = {};
-    if (v2RulerPageRect.value !== null) v2RulerPageRect.value = null;
     return;
   }
   const containerRect = alignmentContainer.getBoundingClientRect();
@@ -4110,25 +4118,6 @@ const syncV2RulerOffset = () => {
   if (v2RulerHostStyle.value.paddingLeft !== left || v2RulerHostStyle.value.paddingRight !== right) {
     v2RulerHostStyle.value = { paddingLeft: left, paddingRight: right };
   }
-  if (!activePageRect) {
-    if (v2RulerPageRect.value !== null) v2RulerPageRect.value = null;
-    return;
-  }
-  const previousRect = v2RulerPageRect.value;
-  if (
-    !previousRect ||
-    previousRect.left !== pageRect.left ||
-    previousRect.top !== pageRect.top ||
-    previousRect.width !== pageRect.width ||
-    previousRect.height !== pageRect.height
-  ) {
-    v2RulerPageRect.value = {
-      left: pageRect.left,
-      top: pageRect.top,
-      width: pageRect.width,
-      height: pageRect.height,
-    };
-  }
 };
 
 const cleanupV2RulerContextSubscription = () => {
@@ -4136,6 +4125,9 @@ const cleanupV2RulerContextSubscription = () => {
   unsubscribeV2RulerContext = null;
   v2RulerContextPageLayout = null;
   v2RulerActivePageIndex = 0;
+  if (v2ViewedRulerFrame) window.cancelAnimationFrame(v2ViewedRulerFrame);
+  v2ViewedRulerFrame = 0;
+  v2ViewedRulerPage.value = null;
   try {
     unsubscribe?.();
   } catch {
@@ -4152,6 +4144,7 @@ const setupV2RulerContextSubscription = (pageLayout: V2RulerPageLayout | null | 
     unsubscribeV2RulerContext =
       pageLayout.subscribeActiveRulerContext?.((context: { pageIndex?: number } | null | undefined) => {
         if (v2RulerContextPageLayout !== pageLayout) return;
+        scheduleV2ViewedRulerPage();
         const pageIndex = context?.pageIndex ?? 0;
         if (pageIndex === v2RulerActivePageIndex) return;
         v2RulerActivePageIndex = pageIndex;
@@ -4186,7 +4179,12 @@ const syncV2RulerActiveEditor = () => {
 };
 
 const cleanupV2RulerObservers = () => {
-  if (typeof window !== 'undefined') window.removeEventListener('scroll', syncV2RulerOffset, true);
+  if (typeof window !== 'undefined') {
+    window.removeEventListener('scroll', syncV2RulerOffset, true);
+    window.removeEventListener('resize', scheduleV2ViewedRulerPage);
+    window.visualViewport?.removeEventListener('scroll', scheduleV2ViewedRulerPage);
+    window.visualViewport?.removeEventListener('resize', scheduleV2ViewedRulerPage);
+  }
   try {
     v2RulerEditorObserver?.disconnect();
   } catch {
@@ -4210,7 +4208,12 @@ const setupV2RulerObservers = () => {
   cleanupV2RulerObservers();
   v2RulerObservedLayers = layersEl;
   v2RulerObservedContainer = alignmentContainer;
-  if (typeof window !== 'undefined') window.addEventListener('scroll', syncV2RulerOffset, true);
+  if (typeof window !== 'undefined') {
+    window.addEventListener('scroll', syncV2RulerOffset, true);
+    window.addEventListener('resize', scheduleV2ViewedRulerPage);
+    window.visualViewport?.addEventListener('scroll', scheduleV2ViewedRulerPage);
+    window.visualViewport?.addEventListener('resize', scheduleV2ViewedRulerPage);
+  }
   if (typeof ResizeObserver === 'undefined') return;
   if (layersEl) {
     v2RulerEditorObserver = new ResizeObserver(() => syncV2RulerOffset());
@@ -4451,7 +4454,7 @@ const whiteboardInteractive = computed(() => whiteboardEnabled.value);
                 <V2Ruler
                   :page-layout="(proxy.$superdoc.activeEditor as V2ActiveEditorView).pageLayout"
                   :measurement-unit="measurementUnit"
-                  :active-page-rect="v2RulerPageRect"
+                  :viewed-page="v2ViewedRulerPage"
                   @page-margins-change="(event: V2PageMarginsChangeEvent) => handleV2PageMarginsChange(doc, event)"
                 />
               </div>
@@ -4460,7 +4463,7 @@ const whiteboardInteractive = computed(() => whiteboardEnabled.value);
               <V2Ruler
                 :page-layout="(proxy.$superdoc.activeEditor as V2ActiveEditorView).pageLayout"
                 :measurement-unit="measurementUnit"
-                :active-page-rect="v2RulerPageRect"
+                :viewed-page="v2ViewedRulerPage"
                 @page-margins-change="(event: V2PageMarginsChangeEvent) => handleV2PageMarginsChange(doc, event)"
               />
             </div>

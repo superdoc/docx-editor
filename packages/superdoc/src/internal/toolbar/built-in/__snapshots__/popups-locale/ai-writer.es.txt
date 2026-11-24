@@ -1,0 +1,2 @@
+textarea.sd-ai-writer__input placeholder="Escriba una instrucción para generar texto"
+button.sd-ai-writer__submit "Generar"

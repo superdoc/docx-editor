@@ -1,0 +1,5 @@
+div.avatar-stub "Alice"
+div.user-name lang="" "Alice"
+div.user-timestamp "15:05 5 ene"
+button.overflow-menu__icon aria-label="Resolver el comentario"
+span.options-labels "Editar,Eliminar"

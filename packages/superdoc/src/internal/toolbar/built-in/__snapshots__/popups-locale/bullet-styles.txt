@@ -4,3 +4,6 @@ en:    Opaque square
 pt-BR: Círculo preenchido
 pt-BR: Círculo vazado
 pt-BR: Quadrado preenchido
+es:    Círculo relleno
+es:    Círculo sin relleno
+es:    Cuadrado relleno

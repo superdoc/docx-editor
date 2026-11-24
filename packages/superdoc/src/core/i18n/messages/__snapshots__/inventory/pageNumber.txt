@@ -1,87 +1,116 @@
 pageNumber.title
   en:    Page numbers
   pt-BR: Números de Página
+  es:    Números de página
 pageNumber.positionAriaLabel
   en:    Position
   pt-BR: Posição
+  es:    Posición
 pageNumber.topOfPage
   en:    Top of page
   pt-BR: Início da Página
+  es:    Principio de página
 pageNumber.bottomOfPage
   en:    Bottom of page
   pt-BR: Fim da Página
+  es:    Final de página
 pageNumber.alignLeft
   en:    left
   pt-BR: esquerda
+  es:    izquierda
 pageNumber.alignCenter
   en:    center
   pt-BR: centro
+  es:    centro
 pageNumber.alignRight
   en:    right
   pt-BR: direita
+  es:    derecha
 pageNumber.tileLabel
   en:    {position}, {alignment}
   pt-BR: {position}, {alignment}
+  es:    {position}, {alignment}
 pageNumber.formatHebrewAlphabet
   en:    א, ב, ג (alphabet)
   pt-BR: א, ב, ג (alfabeto)
+  es:    א, ב, ג (alfabeto)
 pageNumber.showOnFirstPage
   en:    Show on first page
   pt-BR: Mostrar na primeira página
+  es:    Número en la primera página
 pageNumber.format
   en:    Format
   pt-BR: Formato
+  es:    Formato
 pageNumber.startAt
   en:    Start at
   pt-BR: Iniciar em
+  es:    Iniciar en
 pageNumber.firstPageNumberAriaLabel
   en:    First page number
   pt-BR: Número da primeira página
+  es:    Número de la primera página
 pageNumber.remove
   en:    Remove
   pt-BR: Remover
+  es:    Quitar
 pageNumber.removeAriaLabel
   en:    Remove page numbers
   pt-BR: Remover Números de Página
+  es:    Quitar números de página
 pageNumber.apply
   en:    Apply
   pt-BR: Aplicar
+  es:    Aplicar
 pageNumber.add
   en:    Add page numbers
   pt-BR: Adicionar Números de Página
+  es:    Agregar números de página
 pageNumber.insertAtCursor
   en:    Insert at cursor
   pt-BR: Inserir no cursor
+  es:    Insertar en el cursor
 pageNumber.atCursorReady
   en:    In the header or footer you’re editing
   pt-BR: No cabeçalho ou rodapé que você está editando
+  es:    En el encabezado o pie de página que está editando
 pageNumber.atCursorCollapse
   en:    Place the cursor without selecting text
   pt-BR: Posicione o cursor sem selecionar texto
+  es:    Coloque el cursor sin seleccionar texto
 pageNumber.atCursorOutside
   en:    Click into a header or footer first
   pt-BR: Clique primeiro em um cabeçalho ou rodapé
+  es:    Haga clic primero en un encabezado o pie de página
 pageNumber.unavailableSuggesting
   en:    Page numbers can’t be changed as a suggestion. Switch to Editing to change them.
   pt-BR: Não é possível alterar os números de página como sugestão. Mude para o modo Editando para alterá-los.
+  es:    Los números de página no se pueden cambiar como sugerencia. Cambie al modo Edición para modificarlos.
 pageNumber.unavailable
   en:    Page numbers can’t be changed right now.
   pt-BR: Não é possível alterar os números de página agora.
+  es:    Los números de página no se pueden cambiar en este momento.
 pageNumber.sharedLineHeader
   en:    A page number shares its line with other text. Edit the header directly to change it.
   pt-BR: Um número de página está na mesma linha que outro texto. Edite o cabeçalho diretamente para alterá-lo.
+  es:    Un número de página comparte la línea con otro texto. Edite el encabezado directamente para cambiarlo.
 pageNumber.sharedLineFooter
   en:    A page number shares its line with other text. Edit the footer directly to change it.
   pt-BR: Um número de página está na mesma linha que outro texto. Edite o rodapé diretamente para alterá-lo.
+  es:    Un número de página comparte la línea con otro texto. Edite el pie de página directamente para cambiarlo.
 pageNumber.alreadyNumbered
   en:    This section already has page numbers.
   pt-BR: Esta seção já tem números de página.
+  es:    Esta sección ya tiene números de página.
 pageNumber.removeFailed
   en:    Page numbers couldn’t be removed. Try again.
   pt-BR: Não foi possível remover os números de página. Tente novamente.
+  es:    No se pudieron quitar los números de página. Inténtelo de nuevo.
 pageNumber.changeFailed
   en:    Page numbers couldn’t be changed. Try again.
   pt-BR: Não foi possível alterar os números de página. Tente novamente.
+  es:    No se pudieron cambiar los números de página. Inténtelo de nuevo.
 pageNumber.addFailed
   en:    Page numbers couldn’t be added. Try again.
   pt-BR: Não foi possível adicionar os números de página. Tente novamente.
+  es:    No se pudieron agregar los números de página. Inténtelo de nuevo.

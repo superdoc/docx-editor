@@ -126,7 +126,7 @@ order is usually enough. SuperDoc skips entries that are not language tags, such
 
 ## Replace built-in text
 
-Set `translations` to replace built-in labels. The outer keys are the languages SuperDoc ships, `en` and `pt-BR`. The
+Set `translations` to replace built-in labels. The outer keys are the languages SuperDoc ships: `en`, `pt-BR` and `es`. The
 inner keys are flat and dotted, such as `'toolbar.bold'` or `'comments.replyPrompt'`:
 
 <include>../../../snippets/editor/localization.ts</include>
@@ -296,10 +296,11 @@ this way, and its edits survive the switch.
 
 ## Supported languages
 
-| Language            | Pack    | Used for                                         |
-| ------------------- | ------- | ------------------------------------------------ |
-| English             | `en`    | `en` and any `en-*` tag; the fallback for all    |
-| Portuguese (Brazil) | `pt-BR` | `pt-BR`, `pt`, `pt-PT`, and any other `pt-*` tag |
+| Language            | Pack    | Used for                                                   |
+| ------------------- | ------- | ---------------------------------------------------------- |
+| English             | `en`    | `en` and any `en-*` tag; the fallback for all              |
+| Portuguese (Brazil) | `pt-BR` | `pt-BR`, `pt`, `pt-PT`, and any other `pt-*` tag           |
+| Spanish             | `es`    | `es`, `es-ES`, `es-MX`, `es-419`, and any other `es-*` tag |
 
 Language packs ship inside the `superdoc` package. There is nothing extra to install or load.
 
@@ -332,8 +333,10 @@ If a pack has no text for a label, SuperDoc shows the English text for that labe
 | Tracked-change labels in review cards and lists        | Yes              |
 | Accessible names of links, text boxes, and line breaks | Yes              |
 
-Built-in style names follow `locale`, as Word shows them: `heading 1` appears as **Título 1** in Portuguese. Custom
-style names stay as the document stores them.
+Built-in style names follow `locale`, as Word shows them: `heading 1` appears as **Título 1** in Portuguese and
+Spanish. Custom style names stay as the document stores them.
+
+Spanish uses the terms of Word's international Spanish (Spain) interface, the Spanish Office ships first.
 
 ## Contribute a language
 
@@ -344,10 +347,12 @@ Each language is a set of message files, one per area. English, the source for e
 1. Copy the `pt-BR` folder and name it after the language tag, such as `fr` or `es-MX`.
 2. Translate each value with the terms Microsoft Word uses in that language. Keep `{placeholders}` such as `{name}`
    unchanged. For a `{count, plural, ...}` value, write a form for every plural category the language uses for whole
-   numbers, such as `one`, `few`, and `many` in Russian.
+   numbers, such as `one`, `few`, and `many` in Russian. List the Word terms you used, and where Word shows them, in
+   the folder's `GLOSSARY.md`.
 3. Register the folder in `packages/superdoc/src/core/i18n/messages/index.ts`.
 4. Run the package tests. They check that the folder and its `index.ts` cover every English area, that every key is
-   translated, that placeholders match, and that each plural has the language's forms.
+   translated, that placeholders match, and that each plural has the language's forms. The string inventory records
+   every key in each language for review.
 
 Read the [contributing guide](https://github.com/superdoc/docx-editor/blob/main/CONTRIBUTING.md) before you open a pull
 request.

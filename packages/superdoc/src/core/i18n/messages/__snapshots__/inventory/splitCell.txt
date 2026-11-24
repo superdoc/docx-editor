@@ -1,27 +1,36 @@
 splitCell.title
   en:    Split cell
   pt-BR: Dividir Célula
+  es:    Dividir celdas
 splitCell.columns
   en:    Number of columns
   pt-BR: Número de colunas
+  es:    Número de columnas
 splitCell.rows
   en:    Number of rows
   pt-BR: Número de linhas
+  es:    Número de filas
 splitCell.submit
   en:    Split
   pt-BR: Dividir
+  es:    Dividir
 splitCell.dimensionRange
   en:    Enter a whole number from 1 to {max} for each dimension.
   pt-BR: Digite um número inteiro de 1 a {max} para cada dimensão.
+  es:    Escriba un número entero entre 1 y {max} para cada dimensión.
 splitCell.maxCells
   en:    {max, plural, one {Choose a subdivision with at most # cell.} other {Choose a subdivision with at most # cells.}}
   pt-BR: {max, plural, one {Escolha uma divisão com no máximo # célula.} other {Escolha uma divisão com no máximo # células.}}
+  es:    {max, plural, one {Elija una división con un máximo de # celda.} other {Elija una división con un máximo de # celdas.}}
 splitCell.verticallyMerged
   en:    This vertically merged cell cannot be split here.
   pt-BR: Esta célula mesclada verticalmente não pode ser dividida aqui.
+  es:    Esta celda combinada verticalmente no se puede dividir aquí.
 splitCell.mergedCellRestorable
   en:    This merged cell can be restored to 1 row and {columns, plural, one {# column} other {# columns}}.
   pt-BR: Esta célula mesclada pode voltar a ter 1 linha e {columns, plural, one {# coluna} other {# colunas}}.
+  es:    Esta celda combinada se puede restaurar a 1 fila y {columns, plural, one {# columna} other {# columnas}}.
 splitCell.failed
   en:    This cell cannot be split into those rows and columns.
   pt-BR: Esta célula não pode ser dividida nessas linhas e colunas.
+  es:    Esta celda no se puede dividir en esas filas y columnas.

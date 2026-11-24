@@ -1,51 +1,68 @@
 headerFooter.header
   en:    Header
   pt-BR: Cabeçalho
+  es:    Encabezado
 headerFooter.footer
   en:    Footer
   pt-BR: Rodapé
+  es:    Pie de página
 headerFooter.firstPageHeader
   en:    First Page Header
   pt-BR: Cabeçalho da primeira página
+  es:    Encabezado de primera página
 headerFooter.firstPageFooter
   en:    First Page Footer
   pt-BR: Rodapé da primeira página
+  es:    Pie de página de primera página
 headerFooter.evenPageHeader
   en:    Even Page Header
   pt-BR: Cabeçalho das páginas pares
+  es:    Encabezado de página par
 headerFooter.evenPageFooter
   en:    Even Page Footer
   pt-BR: Rodapé das páginas pares
+  es:    Pie de página de página par
 headerFooter.oddPageHeader
   en:    Odd Page Header
   pt-BR: Cabeçalho das páginas ímpares
+  es:    Encabezado de página impar
 headerFooter.oddPageFooter
   en:    Odd Page Footer
   pt-BR: Rodapé das páginas ímpares
+  es:    Pie de página de página impar
 headerFooter.sectionLabel
   en:    {label} -Section {n}-
   pt-BR: {label} -Seção {n}-
+  es:    {label} -Sección {n}-
 headerFooter.controls
   en:    Header and footer controls
   pt-BR: Controles de cabeçalho e rodapé
+  es:    Controles de encabezado y pie de página
 headerFooter.optionsTitle
   en:    Header and footer options
   pt-BR: Opções de cabeçalho e rodapé
+  es:    Opciones de encabezado y pie de página
 headerFooter.options
   en:    Options
   pt-BR: Opções
+  es:    Opciones
 headerFooter.close
   en:    Close header and footer
   pt-BR: Fechar Cabeçalho e Rodapé
+  es:    Cerrar encabezado y pie de página
 headerFooter.differentFirstPage
   en:    Different First Page
   pt-BR: Primeira Página Diferente
+  es:    Primera página diferente
 headerFooter.differentOddEven
   en:    Different Odd & Even Pages
   pt-BR: Páginas Pares e Ímpares Diferentes
+  es:    Páginas pares e impares diferentes
 headerFooter.headerFromTop
   en:    Header from Top
   pt-BR: Cabeçalho de Cima para Baixo
+  es:    Encabezado desde arriba
 headerFooter.footerFromBottom
   en:    Footer from Bottom
   pt-BR: Rodapé de Baixo para Cima
+  es:    Pie de página desde abajo

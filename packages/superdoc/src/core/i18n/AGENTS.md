@@ -25,8 +25,22 @@ engine's English to the public bundle. The public `t()` accepts only
    or index misses.
 
 Recorded output covers every string: `src/core/i18n/messages/__snapshots__/inventory/`
-and the per-surface recordings next to the locale tests. Read each changed
+records each key in English and every bundled language, and so do the
+per-surface recordings next to the locale tests. Read each changed
 recording before you accept it; a change you did not intend is a bug.
+
+Run the catalog tests from `packages/superdoc` with
+`pnpm exec vp test run src/core/i18n`. That folder holds no surface
+recordings. To record a new language everywhere, run each recorder with `-u`:
+the files that `git grep -l bundled-locales` lists, from `packages/superdoc`
+for the public ones and from `superdoc/v2/v2-host` and
+`superdoc/v2/v2-browser-shell` for the engine ones, each package with its own
+`pnpm exec vp test run <files> -u`. Set `TZ=UTC`, as CI does: some comment
+recordings show local times. A new language adds its own lines and leaves
+every existing translation unchanged; a tag longer than every registered tag
+also re-aligns the labels on existing lines. The runs
+need an engine prepared for the current commit: after a commit, rebase or
+pull, run `pnpm run prepare:engine` from the Orbit root first.
 
 ## Write a count
 
@@ -95,20 +109,34 @@ format their parser reads.
 
 ## Add a language
 
-1. Create `src/core/i18n/messages/<tag>/` with one file per English area and
-   an `index.ts` that composes them and `satisfies LocaleMessages`.
-2. Add one entry to `BUNDLED_PACKS` in `src/core/i18n/messages/index.ts`
+1. Create `src/core/i18n/messages/<tag>/` with one file per English area.
+   Copy the pt-BR files: each one type-imports its English area and ends with
+   `satisfies Partial<Record<keyof typeof english, string>>`.
+2. Write `index.ts` to compose the areas into one object named after the tag
+   in camelCase (`ptBR`, `es`) that `satisfies LocaleMessages`.
+3. Add one entry to `BUNDLED_PACKS` in `src/core/i18n/messages/index.ts`
    that imports the folder lazily, so each language stays its own chunk.
    The CDN build is one IIFE file that inlines every language, so each pack
    grows `dist-cdn/superdoc.min.js` by about 37 KB (11 KB gzip). The budget
    lives in `scripts/audit-cdn-separation.cjs`.
-3. Take every term from Microsoft Word in that language (commands, dialogs,
+4. Take every term from Microsoft Word in that language (commands, dialogs,
    built-in style names as Word displays them) or Microsoft's terminology. Do
-   not invent terms. A native speaker reviews the pack before it merges.
-4. Add a `GLOSSARY.md` to the folder: a table of English term, the term in
-   that language and its source, like `src/core/i18n/messages/pt-BR/GLOSSARY.md`.
-   `messages.test.ts` fails when a bundled language has none or a row lacks a
-   source.
+   not invent terms. Record them on a Wordbox exploration VM with the Office
+   language pack and that display language, and list them in the folder's
+   `GLOSSARY.md` (English, Word's term, where Word shows it). Name the Word
+   variant you followed, such as Spanish (Spain) for `es`. A native speaker
+   reviews the pack before it merges.
+5. Add the language to the lists kept by hand: the `locale` comment in
+   `src/core/types/index.ts`, a `translations` case for the language in
+   `tests/consumer-typecheck/src/config-locale-translations.ts`, the `translations`
+   type override in `apps/docs/scripts/generate-config-reference.ts` and the
+   matching lines of `apps/docs/generated/editor-config-reference.json`, and
+   the supported-languages table and `translations` sentence in
+   `apps/docs/content/docs/editor/localization.mdx`. The generator reorders
+   unrelated unions, so edit only those lines of its JSON output.
+
+`messages.test.ts` fails when a bundled language has no `GLOSSARY.md` or a
+table row lacks one of its three cells.
 
 The catalog tests and the string and surface recordings run for every
 language in `BUNDLED_PACKS` without edits (`src/test-support/bundled-locales.ts`).

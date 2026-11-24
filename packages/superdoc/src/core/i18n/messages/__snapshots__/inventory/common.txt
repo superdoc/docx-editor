@@ -1,3 +1,4 @@
 common.cancel
   en:    Cancel
   pt-BR: Cancelar
+  es:    Cancelar

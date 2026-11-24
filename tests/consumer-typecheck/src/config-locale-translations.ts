@@ -13,6 +13,13 @@ const single: Config = {
 
 const preferred: Config = { selector: '#editor', locale: preferredLanguages, translations: {} };
 
+const spanish: Config = {
+  selector: '#editor',
+  locale: 'es',
+  translations: { es: { 'toolbar.search': 'Buscar en el contrato' } },
+};
+const spanishSearch: string | undefined = spanish.translations?.es?.['toolbar.search'];
+
 const shared: SuperDocTranslations = { 'pt-BR': { 'toolbar.search': 'Buscar no contrato' } };
 const fromConfig: Config['translations'] = shared;
 const toConfig: SuperDocTranslations | undefined = single.translations;
@@ -49,6 +56,8 @@ const removedUiStrings: Config = {
 export const configLocaleTranslations = [
   single,
   preferred,
+  spanish,
+  spanishSearch,
   fromConfig,
   portuguese,
   unknownLanguageAlias,

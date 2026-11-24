@@ -1,45 +1,60 @@
 bookmark.title
   en:    Create bookmark
   pt-BR: Criar Indicador
+  es:    Crear marcador
 bookmark.description
   en:    Name a place in this document to link to later.
   pt-BR: Dê nome a um local deste documento para criar um link para ele depois.
+  es:    Asigne un nombre a un lugar de este documento para vincularlo más adelante.
 bookmark.close
   en:    Close bookmark
   pt-BR: Fechar indicador
+  es:    Cerrar marcador
 bookmark.name
   en:    Bookmark name
   pt-BR: Nome do indicador
+  es:    Nombre del marcador
 bookmark.nameHint
   en:    Start with a letter. Use letters, combining marks, digits or underscores.
   pt-BR: Comece com uma letra. Use letras, marcas combinatórias, dígitos ou sublinhados.
+  es:    Empiece por una letra. Use letras, marcas diacríticas combinables, dígitos o guiones bajos.
 bookmark.checking
   en:    Checking the selected position…
   pt-BR: Verificando a posição selecionada…
+  es:    Comprobando la posición seleccionada…
 bookmark.create
   en:    Create
   pt-BR: Criar
+  es:    Crear
 bookmark.selectPosition
   en:    Select a bookmark position within one paragraph.
   pt-BR: Selecione uma posição para o indicador dentro de um único parágrafo.
+  es:    Seleccione una posición para el marcador dentro de un párrafo.
 bookmark.bodyOnly
   en:    Bookmarks can be created in the document body. Return to the body and try again.
   pt-BR: Indicadores podem ser criados no corpo do documento. Volte ao corpo e tente novamente.
+  es:    Los marcadores se pueden crear en el cuerpo del documento. Vuelva al cuerpo e inténtelo de nuevo.
 bookmark.documentChanged
   en:    The document changed. Reopen the menu and select the bookmark position again.
   pt-BR: O documento foi alterado. Abra o menu novamente e selecione de novo a posição do indicador.
+  es:    El documento ha cambiado. Vuelva a abrir el menú y seleccione de nuevo la posición del marcador.
 bookmark.permissionDenied
   en:    You do not have permission to create a bookmark at this position.
   pt-BR: Você não tem permissão para criar um indicador nesta posição.
+  es:    No tiene permiso para crear un marcador en esta posición.
 bookmark.nameExists
   en:    This bookmark name already exists. Choose another name.
   pt-BR: Já existe um indicador com esse nome. Escolha outro nome.
+  es:    Este nombre de marcador ya existe. Elija otro nombre.
 bookmark.invalidName
   en:    Start the name with a letter or underscore, use only letters, combining marks, digits or underscores, and keep it to 40 characters. Some letters count as two.
   pt-BR: Comece o nome com uma letra ou sublinhado, use apenas letras, marcas combinatórias, dígitos ou sublinhados e no máximo 40 caracteres. Algumas letras contam como duas.
+  es:    Empiece el nombre por una letra o un guion bajo, use solo letras, marcas diacríticas combinables, dígitos o guiones bajos, y no supere los 40 caracteres. Algunas letras cuentan como dos.
 bookmark.invalidPosition
   en:    This position cannot contain a bookmark. Reopen the menu and select a position within one paragraph.
   pt-BR: Esta posição não pode conter um indicador. Abra o menu novamente e selecione uma posição dentro de um único parágrafo.
+  es:    Esta posición no puede contener un marcador. Vuelva a abrir el menú y seleccione una posición dentro de un párrafo.
 bookmark.createFailed
   en:    Could not create the bookmark. Reopen the menu and select the bookmark position again.
   pt-BR: Não foi possível criar o indicador. Abra o menu novamente e selecione de novo a posição do indicador.
+  es:    No se pudo crear el marcador. Vuelva a abrir el menú y seleccione de nuevo la posición del marcador.

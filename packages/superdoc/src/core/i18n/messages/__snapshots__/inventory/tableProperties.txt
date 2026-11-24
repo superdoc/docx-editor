@@ -1,186 +1,248 @@
 tableProperties.title
   en:    Table Properties
   pt-BR: Propriedades da Tabela
+  es:    Propiedades de tabla
 tableProperties.description
   en:    Only changed settings are applied.
   pt-BR: Apenas as configurações alteradas são aplicadas.
+  es:    Solo se aplican las opciones que se cambian.
 tableProperties.applyTo
   en:    Apply to
   pt-BR: Aplicar a
+  es:    Aplicar a
 tableProperties.applyToGroup
   en:    Apply changes to
   pt-BR: Aplicar alterações a
+  es:    Aplicar cambios a
 tableProperties.cell
   en:    Cell
   pt-BR: Célula
+  es:    Celda
 tableProperties.table
   en:    Table
   pt-BR: Tabela
+  es:    Tabla
 tableProperties.close
   en:    Close Table Properties
   pt-BR: Fechar Propriedades da Tabela
+  es:    Cerrar Propiedades de tabla
 tableProperties.border
   en:    Border
   pt-BR: Borda
+  es:    Borde
 tableProperties.edges
   en:    Edges
   pt-BR: Lados
+  es:    Bordes
 tableProperties.borderEdges
   en:    Border edges
   pt-BR: Lados da borda
+  es:    Bordes del contorno
 tableProperties.sameAsTable
   en:    Same as table
   pt-BR: Igual à tabela
+  es:    Igual que la tabla
 tableProperties.sameAsStyle
   en:    Same as style
   pt-BR: Igual ao estilo
+  es:    Igual que el estilo
 tableProperties.noBorders
   en:    No borders
   pt-BR: Sem Bordas
+  es:    Sin bordes
 tableProperties.mixedBorders
   en:    Mixed borders
   pt-BR: Bordas mistas
+  es:    Bordes mixtos
 tableProperties.chooseEdges
   en:    Choose edges
   pt-BR: Escolher lados
+  es:    Elegir bordes
 tableProperties.allBorders
   en:    All borders
   pt-BR: Todas as Bordas
+  es:    Todos los bordes
 tableProperties.outsideBorders
   en:    Outside borders
   pt-BR: Bordas Externas
+  es:    Bordes externos
 tableProperties.insideBorders
   en:    Inside borders
   pt-BR: Bordas Internas
+  es:    Bordes internos
 tableProperties.top
   en:    Top
   pt-BR: Superior
+  es:    Superior
 tableProperties.bottom
   en:    Bottom
   pt-BR: Inferior
+  es:    Inferior
 tableProperties.left
   en:    Left
   pt-BR: Esquerda
+  es:    Izquierda
 tableProperties.right
   en:    Right
   pt-BR: Direita
+  es:    Derecha
 tableProperties.insideHorizontal
   en:    Inside horizontal
   pt-BR: Horizontal interna
+  es:    Horizontal interno
 tableProperties.insideVertical
   en:    Inside vertical
   pt-BR: Vertical interna
+  es:    Vertical interno
 tableProperties.style
   en:    Style
   pt-BR: Estilo
+  es:    Estilo
 tableProperties.single
   en:    Single
   pt-BR: Simples
+  es:    Sencillo
 tableProperties.dotted
   en:    Dotted
   pt-BR: Pontilhada
+  es:    Punteado
 tableProperties.dashed
   en:    Dashed
   pt-BR: Tracejada
+  es:    Con guiones
 tableProperties.double
   en:    Double
   pt-BR: Dupla
+  es:    Doble
 tableProperties.width
   en:    Width
   pt-BR: Largura
+  es:    Ancho
 tableProperties.points
   en:    {value} pt
   pt-BR: {value} pt
+  es:    {value} pto
 tableProperties.color
   en:    Color
   pt-BR: Cor
+  es:    Color
 tableProperties.openBorderPalette
   en:    Open border color palette
   pt-BR: Abrir paleta de cores da borda
+  es:    Abrir la paleta de colores del borde
 tableProperties.borderColorHex
   en:    Border color hex
   pt-BR: Cor da borda em hexadecimal
+  es:    Color hexadecimal del borde
 tableProperties.useColor
   en:    Use {color}
   pt-BR: Usar {color}
+  es:    Usar {color}
 tableProperties.moreColors
   en:    More colors…
   pt-BR: Mais Cores…
+  es:    Más colores…
 tableProperties.customBorderColor
   en:    Choose custom border color
   pt-BR: Escolher cor personalizada da borda
+  es:    Elegir un color de borde personalizado
 tableProperties.fill
   en:    Fill
   pt-BR: Preenchimento
+  es:    Relleno
 tableProperties.mode
   en:    Mode
   pt-BR: Modo
+  es:    Modo
 tableProperties.noFill
   en:    No fill
   pt-BR: Sem preenchimento
+  es:    Sin relleno
 tableProperties.openFillPalette
   en:    Open fill color palette
   pt-BR: Abrir paleta de cores do preenchimento
+  es:    Abrir la paleta de colores de relleno
 tableProperties.fillColorHex
   en:    Fill color hex
   pt-BR: Cor do preenchimento em hexadecimal
+  es:    Color hexadecimal del relleno
 tableProperties.customFillColor
   en:    Choose custom fill color
   pt-BR: Escolher cor personalizada do preenchimento
+  es:    Elegir un color de relleno personalizado
 tableProperties.cellMargins
   en:    Cell margins
   pt-BR: Margens da Célula
+  es:    Márgenes de celda
 tableProperties.inches
   en:    in
   pt-BR: pol
+  es:    pulg.
 tableProperties.sameAsWholeTable
   en:    Same as the whole table
   pt-BR: Igual à tabela inteira
+  es:    Igual que toda la tabla
 tableProperties.marginInInches
   en:    {side} margin in inches
   pt-BR: {side}: margem em polegadas
+  es:    {side}: margen en pulgadas
 tableProperties.marginsRange
   en:    Margins must be between 0 and 2 in.
   pt-BR: As margens devem estar entre 0 e 2 pol.
+  es:    Los márgenes deben estar entre 0 y 2 pulg.
 tableProperties.cellAlignment
   en:    Cell alignment
   pt-BR: Alinhamento da célula
+  es:    Alineación de celda
 tableProperties.alignTopLeft
   en:    top left
   pt-BR: superior à esquerda
+  es:    superior izquierda
 tableProperties.alignTopCenter
   en:    top center
   pt-BR: superior centralizado
+  es:    superior centro
 tableProperties.alignTopRight
   en:    top right
   pt-BR: superior à direita
+  es:    superior derecha
 tableProperties.alignCenterLeft
   en:    center left
   pt-BR: centro à esquerda
+  es:    centro izquierda
 tableProperties.alignCenterCenter
   en:    center center
   pt-BR: centro centralizado
+  es:    centro centro
 tableProperties.alignCenterRight
   en:    center right
   pt-BR: centro à direita
+  es:    centro derecha
 tableProperties.alignBottomLeft
   en:    bottom left
   pt-BR: inferior à esquerda
+  es:    inferior izquierda
 tableProperties.alignBottomCenter
   en:    bottom center
   pt-BR: inferior centralizado
+  es:    inferior centro
 tableProperties.alignBottomRight
   en:    bottom right
   pt-BR: inferior à direita
+  es:    inferior derecha
 tableProperties.preview
   en:    Preview
   pt-BR: Visualização
+  es:    Vista previa
 tableProperties.previewText
   en:    Text
   pt-BR: Texto
+  es:    Texto
 tableProperties.previewHint
   en:    Reflects the edges, fill, and alignment selected above.
   pt-BR: Mostra as bordas, o preenchimento e o alinhamento selecionados acima.
+  es:    Refleja los bordes, el relleno y la alineación seleccionados arriba.
 tableProperties.save
   en:    Save
   pt-BR: Salvar
+  es:    Guardar

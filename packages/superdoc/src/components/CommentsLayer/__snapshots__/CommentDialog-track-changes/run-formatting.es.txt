@@ -1,0 +1,2 @@
+div.comments-dialog lang="es" role="dialog" aria-label="Con formato: Fuente: (Predeterminada) Arial, Negrita"
+  span.change-type "Con formato: Fuente: (Predeterminada) Arial, Negrita"

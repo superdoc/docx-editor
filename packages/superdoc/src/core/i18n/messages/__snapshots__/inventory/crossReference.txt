@@ -1,96 +1,128 @@
 crossReference.title
   en:    Insert cross-reference
   pt-BR: Inserir Referência Cruzada
+  es:    Insertar referencias cruzadas
 crossReference.description
   en:    Link to a heading or bookmark in this document.
   pt-BR: Crie um link para um título ou indicador deste documento.
+  es:    Vincule a un título o un marcador de este documento.
 crossReference.close
   en:    Close cross-reference
   pt-BR: Fechar referência cruzada
+  es:    Cerrar referencia cruzada
 crossReference.searchLabel
   en:    Find a destination
   pt-BR: Encontrar um destino
+  es:    Buscar un destino
 crossReference.searchPlaceholder
   en:    Search headings and bookmarks
   pt-BR: Pesquisar títulos e indicadores
+  es:    Buscar títulos y marcadores
 crossReference.loading
   en:    Loading destinations…
   pt-BR: Carregando destinos…
+  es:    Cargando destinos…
 crossReference.destinations
   en:    Reference destinations
   pt-BR: Destinos da referência
+  es:    Destinos de referencia
 crossReference.untitledHeading
   en:    Untitled heading
   pt-BR: Título sem nome
+  es:    Título sin nombre
 crossReference.heading
   en:    Heading
   pt-BR: Título
+  es:    Título
 crossReference.bookmark
   en:    Bookmark
   pt-BR: Indicador
+  es:    Marcador
 crossReference.empty
   en:    No destinations found.
   pt-BR: Nenhum destino encontrado.
+  es:    No se encontraron destinos.
 crossReference.hint
   en:    Reference text stays as inserted.
   pt-BR: O texto da referência permanece como foi inserido.
+  es:    El texto de la referencia se mantiene tal como se insertó.
 crossReference.insert
   en:    Insert
   pt-BR: Inserir
+  es:    Insertar
 crossReference.documentChanged
   en:    The document changed. Reopen the menu and select the insertion point again.
   pt-BR: O documento foi alterado. Abra o menu novamente e selecione de novo o ponto de inserção.
+  es:    El documento ha cambiado. Vuelva a abrir el menú y seleccione de nuevo el punto de inserción.
 crossReference.loadFailed
   en:    Could not load reference destinations.
   pt-BR: Não foi possível carregar os destinos da referência.
+  es:    No se pudieron cargar los destinos de referencia.
 crossReference.unavailable
   en:    Reference authoring is unavailable. Reopen the document and try again.
   pt-BR: A criação de referências não está disponível. Abra o documento novamente e tente outra vez.
+  es:    La creación de referencias no está disponible. Vuelva a abrir el documento e inténtelo de nuevo.
 crossReference.insertFailed
   en:    Could not insert the reference.
   pt-BR: Não foi possível inserir a referência.
+  es:    No se pudo insertar la referencia.
 crossReference.targetUnavailable
   en:    Reference target is unavailable. Reopen the menu to choose a current destination.
   pt-BR: O destino da referência não está disponível. Abra o menu novamente para escolher um destino atual.
+  es:    El destino de la referencia no está disponible. Vuelva a abrir el menú para elegir un destino actual.
 crossReference.selectText
   en:    Select text within one paragraph to insert a reference.
   pt-BR: Selecione um texto dentro de um único parágrafo para inserir uma referência.
+  es:    Seleccione texto dentro de un párrafo para insertar una referencia.
 crossReference.bodyOnly
   en:    Cross-references can be inserted in the document body. Return to the body and try again.
   pt-BR: Referências cruzadas podem ser inseridas no corpo do documento. Volte ao corpo e tente novamente.
+  es:    Las referencias cruzadas se pueden insertar en el cuerpo del documento. Vuelva al cuerpo e inténtelo de nuevo.
 crossReference.changedWhileChoosing
   en:    The document changed while choosing a reference. Reopen the menu, select the insertion point, and try again.
   pt-BR: O documento foi alterado enquanto você escolhia uma referência. Abra o menu novamente, selecione o ponto de inserção e tente outra vez.
+  es:    El documento cambió mientras elegía una referencia. Vuelva a abrir el menú, seleccione el punto de inserción e inténtelo de nuevo.
 crossReference.permissionDenied
   en:    You do not have permission to insert a reference at this position.
   pt-BR: Você não tem permissão para inserir uma referência nesta posição.
+  es:    No tiene permiso para insertar una referencia en esta posición.
 crossReference.overlapsLink
   en:    References cannot overlap an existing link. Choose another position.
   pt-BR: Referências não podem se sobrepor a um link existente. Escolha outra posição.
+  es:    Las referencias no pueden superponerse a un vínculo existente. Elija otra posición.
 crossReference.paragraphHasFields
   en:    This paragraph contains fields. Choose another paragraph for the reference.
   pt-BR: Este parágrafo contém campos. Escolha outro parágrafo para a referência.
+  es:    Este párrafo contiene campos. Elija otro párrafo para la referencia.
 crossReference.paragraphHasReview
   en:    This paragraph contains tracked changes or comments. Choose another paragraph for the reference.
   pt-BR: Este parágrafo contém alterações controladas ou comentários. Escolha outro parágrafo para a referência.
+  es:    Este párrafo contiene cambios con seguimiento o comentarios. Elija otro párrafo para la referencia.
 crossReference.unsupportedRange
   en:    Choose a supported text position within one paragraph.
   pt-BR: Escolha uma posição de texto compatível dentro de um único parágrafo.
+  es:    Elija una posición de texto admitida dentro de un párrafo.
 crossReference.unsupportedPosition
   en:    This position cannot contain a reference. Choose another paragraph.
   pt-BR: Esta posição não pode conter uma referência. Escolha outro parágrafo.
+  es:    Esta posición no puede contener una referencia. Elija otro párrafo.
 crossReference.noAuthor
   en:    Your editing identity is unavailable. Reopen the document and try again.
   pt-BR: Sua identidade de edição não está disponível. Abra o documento novamente e tente outra vez.
+  es:    Su identidad de edición no está disponible. Vuelva a abrir el documento e inténtelo de nuevo.
 crossReference.headingDestinationFailed
   en:    Could not create a heading destination.
   pt-BR: Não foi possível criar um destino de título.
+  es:    No se pudo crear un destino de título.
 crossReference.headingCreatedReopen
   en:    The heading destination was created. Reopen the menu and select the insertion point to insert its reference.
   pt-BR: O destino de título foi criado. Abra o menu novamente e selecione o ponto de inserção para inserir a referência.
+  es:    Se creó el destino de título. Vuelva a abrir el menú y seleccione el punto de inserción para insertar su referencia.
 crossReference.headingCreatedInsertFailed
   en:    The heading destination was created, but the reference could not be inserted. Reopen the menu, select the insertion point, and try again.
   pt-BR: O destino de título foi criado, mas não foi possível inserir a referência. Abra o menu novamente, selecione o ponto de inserção e tente outra vez.
+  es:    Se creó el destino de título, pero no se pudo insertar la referencia. Vuelva a abrir el menú, seleccione el punto de inserción e inténtelo de nuevo.
 crossReference.insertCheck
   en:    Could not insert the reference. Check the destination and selection.
   pt-BR: Não foi possível inserir a referência. Verifique o destino e a seleção.
+  es:    No se pudo insertar la referencia. Compruebe el destino y la selección.

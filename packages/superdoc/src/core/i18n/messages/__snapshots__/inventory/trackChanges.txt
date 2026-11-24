@@ -1,387 +1,516 @@
 trackChanges.addedSectionBreak
   en:    Added section break
   pt-BR: Quebra de seção inserida
+  es:    Salto de sección insertado
 trackChanges.deletedSectionBreak
   en:    Deleted section break
   pt-BR: Quebra de seção excluída
+  es:    Salto de sección eliminado
 trackChanges.addedField
   en:    Added field
   pt-BR: Campo inserido
+  es:    Campo insertado
 trackChanges.deletedField
   en:    Deleted field
   pt-BR: Campo excluído
+  es:    Campo eliminado
 trackChanges.addedLink
   en:    Added link
   pt-BR: Link inserido
+  es:    Vínculo insertado
 trackChanges.deletedLink
   en:    Deleted link
   pt-BR: Link excluído
+  es:    Vínculo eliminado
 trackChanges.addedFootnote
   en:    Added footnote
   pt-BR: Nota de rodapé inserida
+  es:    Nota al pie insertada
 trackChanges.deletedFootnote
   en:    Deleted footnote
   pt-BR: Nota de rodapé excluída
+  es:    Nota al pie eliminada
 trackChanges.addedEndnote
   en:    Added endnote
   pt-BR: Nota de fim inserida
+  es:    Nota al final insertada
 trackChanges.deletedEndnote
   en:    Deleted endnote
   pt-BR: Nota de fim excluída
+  es:    Nota al final eliminada
 trackChanges.addedContentControl
   en:    Added content control
   pt-BR: Controle de conteúdo inserido
+  es:    Control de contenido insertado
 trackChanges.deletedContentControl
   en:    Deleted content control
   pt-BR: Controle de conteúdo excluído
+  es:    Control de contenido eliminado
 trackChanges.addedRow
   en:    Added row
   pt-BR: Linha inserida
+  es:    Fila insertada
 trackChanges.addedColumn
   en:    Added column
   pt-BR: Coluna inserida
+  es:    Columna insertada
 trackChanges.addedCell
   en:    Added cell
   pt-BR: Célula inserida
+  es:    Celda insertada
 trackChanges.deletedRow
   en:    Deleted row
   pt-BR: Linha excluída
+  es:    Fila eliminada
 trackChanges.deletedColumn
   en:    Deleted column
   pt-BR: Coluna excluída
+  es:    Columna eliminada
 trackChanges.deletedCell
   en:    Deleted cell
   pt-BR: Célula excluída
+  es:    Celda eliminada
 trackChanges.addedImage
   en:    Added image
   pt-BR: Imagem inserida
+  es:    Imagen insertada
 trackChanges.deletedImage
   en:    Deleted image
   pt-BR: Imagem excluída
+  es:    Imagen eliminada
 trackChanges.changedImage
   en:    Changed image
   pt-BR: Imagem alterada
+  es:    Imagen cambiada
 trackChanges.addedText
   en:    Added text
   pt-BR: Texto inserido
+  es:    Texto insertado
 trackChanges.deletedText
   en:    Deleted text
   pt-BR: Texto excluído
+  es:    Texto eliminado
 trackChanges.linkText
   en:    Link text
   pt-BR: Texto do link
+  es:    Texto del vínculo
 trackChanges.deletedPageBreak
   en:    Deleted page break
   pt-BR: Quebra de página excluída
+  es:    Salto de página eliminado
 trackChanges.deletedParagraphBreak
   en:    Deleted paragraph break
   pt-BR: Quebra de parágrafo excluída
+  es:    Marca de párrafo eliminada
 trackChanges.deletedParagraphMarks
   en:    Deleted: {marks}
   pt-BR: Excluído: {marks}
+  es:    Eliminado: {marks}
 trackChanges.moved
   en:    Moved
   pt-BR: Movido
+  es:    Movido
 trackChanges.movedUp
   en:    Moved up
   pt-BR: Movido para cima
+  es:    Subido
 trackChanges.movedDown
   en:    Moved down
   pt-BR: Movido para baixo
+  es:    Bajado
 trackChanges.movedWithText
   en:    {move}: {text}
   pt-BR: {move}: {text}
+  es:    {move}: {text}
 trackChanges.movedInsertion
   en:    Moved (insertion)
   pt-BR: Movido (inserção)
+  es:    Movido (inserción)
 trackChanges.formatted
   en:    Formatted: {details}
   pt-BR: Formatado: {details}
+  es:    Con formato: {details}
 trackChanges.formattedTable
   en:    Formatted Table
   pt-BR: Tabela formatada
+  es:    Tabla con formato
 trackChanges.formatFont
   en:    Format: Font {details}
   pt-BR: Formatado: Fonte: {details}
+  es:    Con formato: Fuente: {details}
 trackChanges.formatDetails
   en:    Format: {details}
   pt-BR: Formatado: {details}
+  es:    Con formato: {details}
 trackChanges.formattingList
   en:    {first}, {rest}
   pt-BR: {first}, {rest}
+  es:    {first}, {rest}
 trackChanges.formattingDetail
   en:    {detail}
   pt-BR: {detail}
+  es:    {detail}
 trackChanges.formatDefaultFont
   en:    (Default) {font}
   pt-BR: (Padrão) {font}
+  es:    (Predeterminada) {font}
 trackChanges.formatBold
   en:    Bold
   pt-BR: Negrito
+  es:    Negrita
 trackChanges.formatBoldOff
   en:    Bold off
   pt-BR: Sem negrito
+  es:    Sin Negrita
 trackChanges.formatItalic
   en:    Italic
   pt-BR: Itálico
+  es:    Cursiva
 trackChanges.formatItalicOff
   en:    Italic off
   pt-BR: Sem itálico
+  es:    Sin Cursiva
 trackChanges.formatUnderline
   en:    Underline
   pt-BR: Sublinhado
+  es:    Subrayado
 trackChanges.formatUnderlineOff
   en:    Underline off
   pt-BR: Sem sublinhado
+  es:    Sin Subrayado
 trackChanges.formatUnderlineStyle
   en:    Underline {style}
   pt-BR: Sublinhado {style}
+  es:    Subrayado {style}
 trackChanges.formatStrikethrough
   en:    Strikethrough
   pt-BR: Tachado
+  es:    Tachado
 trackChanges.formatStrikethroughOff
   en:    Strikethrough off
   pt-BR: Sem tachado
+  es:    Sin Tachado
 trackChanges.formatFontColor
   en:    Font color: {color}
   pt-BR: Cor da fonte: {color}
+  es:    Color de fuente: {color}
 trackChanges.colorRed
   en:    Red
   pt-BR: Vermelho
+  es:    Rojo
 trackChanges.colorYellow
   en:    Yellow
   pt-BR: Amarelo
+  es:    Amarillo
 trackChanges.colorGreen
   en:    Green
   pt-BR: Verde
+  es:    Verde
 trackChanges.colorBlue
   en:    Blue
   pt-BR: Azul
+  es:    Azul
 trackChanges.colorBlack
   en:    Black
   pt-BR: Preto
+  es:    Negro
 trackChanges.colorWhite
   en:    White
   pt-BR: Branco
+  es:    Blanco
 trackChanges.formatHighlight
   en:    Highlight {value}
   pt-BR: Realce {value}
+  es:    Resaltado {value}
 trackChanges.formatAlignment
   en:    Alignment {value}
   pt-BR: Alinhamento {value}
+  es:    Alineación {value}
 trackChanges.formatStyle
   en:    Style {value}
   pt-BR: Estilo {value}
+  es:    Estilo {value}
 trackChanges.formatSpaceBefore
   en:    Space before {value}
   pt-BR: Espaço antes {value}
+  es:    Espacio antes {value}
 trackChanges.formatSpaceAfter
   en:    Space after {value}
   pt-BR: Espaço depois {value}
+  es:    Espacio después {value}
 trackChanges.formatLineSpacing
   en:    Line spacing {value}
   pt-BR: Espaçamento entre linhas {value}
+  es:    Interlineado {value}
 trackChanges.formatLeftIndent
   en:    Left indent {value}
   pt-BR: Recuo à esquerda {value}
+  es:    Sangría izquierda {value}
 trackChanges.formatRightIndent
   en:    Right indent {value}
   pt-BR: Recuo à direita {value}
+  es:    Sangría derecha {value}
 trackChanges.formatHighlightInline
   en:    highlight {value}
   pt-BR: realce {value}
+  es:    resaltado {value}
 trackChanges.formatAlignmentInline
   en:    alignment {value}
   pt-BR: alinhamento {value}
+  es:    alineación {value}
 trackChanges.formatStyleInline
   en:    style {value}
   pt-BR: estilo {value}
+  es:    estilo {value}
 trackChanges.formatSpaceBeforeInline
   en:    space before {value}
   pt-BR: espaço antes {value}
+  es:    espacio antes {value}
 trackChanges.formatSpaceAfterInline
   en:    space after {value}
   pt-BR: espaço depois {value}
+  es:    espacio después {value}
 trackChanges.formatLineSpacingInline
   en:    line spacing {value}
   pt-BR: espaçamento entre linhas {value}
+  es:    interlineado {value}
 trackChanges.formatLeftIndentInline
   en:    left indent {value}
   pt-BR: recuo à esquerda {value}
+  es:    sangría izquierda {value}
 trackChanges.formatRightIndentInline
   en:    right indent {value}
   pt-BR: recuo à direita {value}
+  es:    sangría derecha {value}
 trackChanges.alignmentLeft
   en:    left
   pt-BR: à esquerda
+  es:    izquierda
 trackChanges.alignmentCenter
   en:    center
   pt-BR: centralizado
+  es:    centrada
 trackChanges.alignmentRight
   en:    right
   pt-BR: à direita
+  es:    derecha
 trackChanges.alignmentBoth
   en:    both
   pt-BR: justificado
+  es:    justificada
 trackChanges.alignmentStart
   en:    start
   pt-BR: no início
+  es:    inicio
 trackChanges.alignmentEnd
   en:    end
   pt-BR: no fim
+  es:    final
 trackChanges.alignmentDistribute
   en:    distribute
   pt-BR: distribuído
+  es:    distribuida
 trackChanges.indentLeft
   en:    Indent: Left: {value}
   pt-BR: Recuo: À esquerda: {value}
+  es:    Sangría: Izquierda: {value}
 trackChanges.indentRight
   en:    Indent: Right: {value}
   pt-BR: Recuo: À direita: {value}
+  es:    Sangría: Derecha: {value}
 trackChanges.spaceBefore
   en:    Space before: {value}
   pt-BR: Espaço antes: {value}
+  es:    Espacio Antes: {value}
 trackChanges.spaceAfter
   en:    Space after: {value}
   pt-BR: Espaço depois: {value}
+  es:    Espacio Después: {value}
 trackChanges.lineSpacing
   en:    Line spacing: {value}
   pt-BR: Espaçamento entre linhas: {value}
+  es:    Interlineado: {value}
 trackChanges.lineSpacingExactly
   en:    Exactly {value}
   pt-BR: Exatamente {value}
+  es:    Exacto {value}
 trackChanges.lineSpacingAtLeast
   en:    At least {value}
   pt-BR: Pelo menos {value}
+  es:    Mínimo {value}
 trackChanges.lineSpacingSingle
   en:    Single
   pt-BR: Simples
+  es:    Sencillo
 trackChanges.lineSpacingDouble
   en:    Double
   pt-BR: Duplo
+  es:    Doble
 trackChanges.lineSpacingLines
   en:    {count, plural, one {# line} other {# lines}}
   pt-BR: {count, plural, one {# linha} other {# linhas}}
+  es:    {count, plural, one {# línea} other {# líneas}}
 trackChanges.mergedCells
   en:    Merged cells
   pt-BR: Células mescladas
+  es:    Celdas combinadas
 trackChanges.splitCells
   en:    Split cells
   pt-BR: Dividir células
+  es:    Dividir celdas
 trackChanges.splitTable
   en:    Split table
   pt-BR: Tabela dividida
+  es:    Tabla dividida
 trackChanges.tableCellMergeCaption
   en:    table cell merge
   pt-BR: células da tabela mescladas
+  es:    combinación de celdas de tabla
 trackChanges.cellMergeCaption
   en:    cell merge
   pt-BR: células mescladas
+  es:    combinación de celdas
 trackChanges.tableCellSplitCaption
   en:    table cell split
   pt-BR: células da tabela divididas
+  es:    división de celdas de tabla
 trackChanges.mergedListItems
   en:    Merged list items
   pt-BR: Itens de lista mesclados
+  es:    Elementos de lista combinados
 trackChanges.splitListItem
   en:    Split list item
   pt-BR: Item de lista dividido
+  es:    Elemento de lista dividido
 trackChanges.addedToList
   en:    Added to list
   pt-BR: Adicionado à lista
+  es:    Agregado a la lista
 trackChanges.addedItemsToList
   en:    {count, plural, one {Added # item to a list} other {Added # items to a list}}
   pt-BR: {count, plural, one {# item adicionado a uma lista} other {# itens adicionados a uma lista}}
+  es:    {count, plural, one {# elemento agregado a una lista} other {# elementos agregados a una lista}}
 trackChanges.removedFromList
   en:    Removed from list
   pt-BR: Removido da lista
+  es:    Quitado de la lista
 trackChanges.removedItemsFromList
   en:    {count, plural, one {Removed # item from list} other {Removed # items from list}}
   pt-BR: {count, plural, one {# item removido da lista} other {# itens removidos da lista}}
+  es:    {count, plural, one {# elemento quitado de la lista} other {# elementos quitados de la lista}}
 trackChanges.indentedItem
   en:    Indented item
   pt-BR: Recuo do item aumentado
+  es:    Sangría del elemento aumentada
 trackChanges.indentedItems
   en:    {count, plural, one {Indented # item} other {Indented # items}}
   pt-BR: Recuo de {count, plural, one {# item} other {# itens}} aumentado
+  es:    Sangría de {count, plural, one {# elemento} other {# elementos}} aumentada
 trackChanges.outdentedItem
   en:    Outdented item
   pt-BR: Recuo do item diminuído
+  es:    Sangría del elemento disminuida
 trackChanges.outdentedItems
   en:    {count, plural, one {Outdented # item} other {Outdented # items}}
   pt-BR: Recuo de {count, plural, one {# item} other {# itens}} diminuído
+  es:    Sangría de {count, plural, one {# elemento} other {# elementos}} disminuida
 trackChanges.changedListLevel
   en:    Changed list level
   pt-BR: Nível da lista alterado
+  es:    Nivel de lista cambiado
 trackChanges.changedListStyle
   en:    Changed list style
   pt-BR: Estilo da lista alterado
+  es:    Estilo de lista cambiado
 trackChanges.changedListStyleFromTo
   en:    Changed list style: {from} → {to}
   pt-BR: Estilo da lista alterado: {from} → {to}
+  es:    Estilo de lista cambiado: {from} → {to}
 trackChanges.listStyleBullets
   en:    bullets
   pt-BR: marcadores
+  es:    viñetas
 trackChanges.listStyleNumbers
   en:    numbers
   pt-BR: números
+  es:    números
 trackChanges.listStyleLetters
   en:    letters
   pt-BR: letras
+  es:    letras
 trackChanges.listStyleRomanNumerals
   en:    roman numerals
   pt-BR: algarismos romanos
+  es:    números romanos
 trackChanges.listStyleOther
   en:    list
   pt-BR: lista
+  es:    lista
 trackChanges.restartedNumbering
   en:    Restarted numbering
   pt-BR: Numeração reiniciada
+  es:    Numeración reiniciada
 trackChanges.restartedNumberingAt
   en:    Restarted numbering at {start}
   pt-BR: Numeração reiniciada em {start}
+  es:    Numeración reiniciada en {start}
 trackChanges.changedIndent
   en:    Changed indent
   pt-BR: Recuo alterado
+  es:    Sangría cambiada
 trackChanges.changedFormatting
   en:    Changed formatting
   pt-BR: Formatação alterada
+  es:    Formato cambiado
 trackChanges.changedListFormattingItems
   en:    Changed list formatting ({count, plural, one {# item} other {# items}})
   pt-BR: Formatação da lista alterada ({count, plural, one {# item} other {# itens}})
+  es:    Formato de lista cambiado ({count, plural, one {# elemento} other {# elementos}})
 trackChanges.cardAddedHyperlink
   en:    Added hyperlink {text}
   pt-BR: Hiperlink inserido: {text}
+  es:    Hipervínculo insertado: {text}
 trackChanges.cardChangedHyperlink
   en:    Changed hyperlink to {text}
   pt-BR: Hiperlink alterado para {text}
+  es:    Hipervínculo cambiado a {text}
 trackChanges.cardAddedNewLine
   en:    Added new line
   pt-BR: Nova linha inserida
+  es:    Nueva línea insertada
 trackChanges.cardAddedTable
   en:    Added table
   pt-BR: Tabela inserida
+  es:    Tabla insertada
 trackChanges.cardDeletedTable
   en:    Deleted table
   pt-BR: Tabela excluída
+  es:    Tabla eliminada
 trackChanges.cardFormat
   en:    Format: {text}
   pt-BR: Formatado: {text}
+  es:    Con formato: {text}
 trackChanges.cardReplaced
   en:    Replaced {deleted} with {inserted}
   pt-BR: Substituído: {deleted} por {inserted}
+  es:    Reemplazado: {deleted} por {inserted}
 trackChanges.cardDeletedLineBreak
   en:    Deleted line break
   pt-BR: Quebra de linha excluída
+  es:    Salto de línea eliminado
 trackChanges.cardAddedLineBreak
   en:    Added line break
   pt-BR: Quebra de linha inserida
+  es:    Salto de línea insertado
 trackChanges.cardDeleted
   en:    Deleted {text}
   pt-BR: Excluído: {text}
+  es:    Eliminado: {text}
 trackChanges.cardAdded
   en:    Added {text}
   pt-BR: Inserido: {text}
+  es:    Insertado: {text}
 trackChanges.imagePreviewAlt
   en:    Tracked image preview
   pt-BR: Pré-visualização da imagem alterada
+  es:    Vista previa de la imagen con seguimiento

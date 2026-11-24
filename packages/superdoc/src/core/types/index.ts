@@ -4528,7 +4528,7 @@ export interface Config {
    * in order of preference, as accepted by `Intl` (so `navigator.languages`
    * works). Each tag is matched to a bundled language by exact tag, then
    * without its region, then by language and script; invalid or unmatched tags
-   * are skipped. Bundled languages: `en` and `pt-BR`. Defaults to `'en'`.
+   * are skipped. Bundled languages: `en`, `pt-BR` and `es`. Defaults to `'en'`.
    *
    * The locale belongs to this viewer only. It is not shared with
    * collaborators and never changes the document.

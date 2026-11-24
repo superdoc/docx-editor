@@ -1,90 +1,120 @@
 loading.title
   en:    Loading document
   pt-BR: Carregando documento
+  es:    Cargando documento
 loading.openingMessage
   en:    Opening document...
   pt-BR: Abrindo documento...
+  es:    Abriendo documento...
 loading.preparingMessage
   en:    Preparing first pages...
   pt-BR: Preparando as primeiras páginas...
+  es:    Preparando las primeras páginas...
 loading.almostReadyMessage
   en:    Almost ready. Your document will appear shortly...
   pt-BR: Quase pronto. Seu documento aparecerá em instantes...
+  es:    Casi listo. El documento aparecerá en breve...
 loading.renderingMoreMessage
   en:    Rendering the rest of the document...
   pt-BR: Renderizando o restante do documento...
+  es:    Representando el resto del documento...
 loading.progress
   en:    Progress
   pt-BR: Progresso
+  es:    Progreso
 loading.progressLabel
   en:    Document loading progress
   pt-BR: Progresso do carregamento do documento
+  es:    Progreso de carga del documento
 loading.progressComplete
   en:    {title}. {message}. {percent}% complete.
   pt-BR: {title}. {message}. {percent}% concluído.
+  es:    {title}. {message}. {percent} % completado.
 loading.failureTitle
   en:    Couldn't open document
   pt-BR: Não foi possível abrir o documento
+  es:    No se pudo abrir el documento
 loading.failureLabel
   en:    {title}. {message}
   pt-BR: {title}. {message}
+  es:    {title}. {message}
 loading.failureCollaborationAccessDenied
   en:    The collaboration server rejected access to this room.
   pt-BR: O servidor de colaboração recusou o acesso a esta sala.
+  es:    El servidor de colaboración denegó el acceso a esta sala.
 loading.failureCollaborationConnectionFailed
   en:    The collaboration connection failed.
   pt-BR: A conexão de colaboração falhou.
+  es:    Error en la conexión de colaboración.
 loading.failureCollaborationSyncTimeout
   en:    The collaboration room did not finish synchronizing in time.
   pt-BR: A sala de colaboração não terminou de sincronizar a tempo.
+  es:    La sala de colaboración no terminó de sincronizarse a tiempo.
 loading.failureWorkerInitFailed
   en:    The background document worker could not start, so this document cannot be opened here.
   pt-BR: O processo do documento em segundo plano não pôde ser iniciado, então este documento não pode ser aberto aqui.
+  es:    No se pudo iniciar el proceso de documentos en segundo plano, por lo que este documento no se puede abrir aquí.
 loading.failureCollaborationUnsupportedHugeDocument
   en:    Large documents cannot be opened with collaboration enabled yet.
   pt-BR: Ainda não é possível abrir documentos grandes com a colaboração ativada.
+  es:    Todavía no se pueden abrir documentos grandes con la colaboración habilitada.
 loading.failureCollaborationV1ConfigUnsupported
   en:    This setup uses the SuperDoc v1 collaboration API and cannot be opened by SuperDoc v2.
   pt-BR: Esta configuração usa a API de colaboração do SuperDoc v1 e não pode ser aberta pelo SuperDoc v2.
+  es:    Esta configuración usa la API de colaboración de SuperDoc v1 y no se puede abrir con SuperDoc v2.
 loading.failureCollaborationRoomFormatUnsupported
   en:    This collaboration state is not stored in the SuperDoc v2 room format.
   pt-BR: Este estado de colaboração não está armazenado no formato de sala do SuperDoc v2.
+  es:    Este estado de colaboración no está almacenado en el formato de sala de SuperDoc v2.
 loading.failureCollaborationRoomFormatConflict
   en:    This room contains conflicting collaboration formats and was not opened.
   pt-BR: Esta sala contém formatos de colaboração conflitantes e não foi aberta.
+  es:    Esta sala contiene formatos de colaboración en conflicto y no se abrió.
 loading.failureCollaborationRoomCorrupt
   en:    This collaboration room is structurally invalid and was not opened.
   pt-BR: Esta sala de colaboração tem uma estrutura inválida e não foi aberta.
+  es:    La estructura de esta sala de colaboración no es válida y no se abrió.
 loading.failureCollaborationV2RoomMissing
   en:    No v2-format collaborative document was found in this room.
   pt-BR: Nenhum documento colaborativo no formato v2 foi encontrado nesta sala.
+  es:    No se encontró ningún documento colaborativo con formato v2 en esta sala.
 loading.failureCollaborationV2RoomAlreadyExists
   en:    This collaboration room already exists and must be joined instead of created.
   pt-BR: Esta sala de colaboração já existe; entre nela em vez de criá-la.
+  es:    Esta sala de colaboración ya existe; únase a ella en lugar de crearla.
 loading.failureCollaborationV2RoomInitializing
   en:    This collaboration room is still initializing.
   pt-BR: Esta sala de colaboração ainda está sendo inicializada.
+  es:    Esta sala de colaboración todavía se está inicializando.
 loading.failureCollaborationV2RoomBootstrapStalled
   en:    This collaboration room bootstrap appears stalled. Preserve the room data if a create retry cannot recover it.
   pt-BR: A inicialização desta sala de colaboração parece ter travado. Preserve os dados da sala caso uma nova tentativa de criação não consiga recuperá-la.
+  es:    La inicialización de esta sala de colaboración parece detenida. Conserve los datos de la sala si un nuevo intento de creación no puede recuperarla.
 loading.failureCollaborationOpenIntentInvalid
   en:    The collaboration room mode is invalid.
   pt-BR: O modo da sala de colaboração é inválido.
+  es:    El modo de la sala de colaboración no es válido.
 loading.failureCollaborationConfigInvalid
   en:    The collaboration configuration is invalid.
   pt-BR: A configuração de colaboração é inválida.
+  es:    La configuración de colaboración no es válida.
 loading.failureSourceLoadFailed
   en:    The document source could not be prepared.
   pt-BR: Não foi possível preparar a origem do documento.
+  es:    No se pudo preparar el origen del documento.
 loading.failureUnsupportedCdnV2Editor
   en:    This build does not include the document editor runtime.
   pt-BR: Esta versão não inclui o mecanismo do editor de documentos.
+  es:    Esta compilación no incluye el entorno de ejecución del editor de documentos.
 loading.failureEditingMountRequired
   en:    The document editor could not attach to the page.
   pt-BR: O editor de documentos não pôde ser anexado à página.
+  es:    El editor de documentos no se pudo adjuntar a la página.
 loading.failureInputTooLargeForInlineReview
   en:    This document is too large to open without the background document worker.
   pt-BR: Este documento é grande demais para ser aberto sem o processo do documento em segundo plano.
+  es:    Este documento es demasiado grande para abrirlo sin el proceso de documentos en segundo plano.
 loading.failureDefault
   en:    Something went wrong while opening this document.
   pt-BR: Algo deu errado ao abrir este documento.
+  es:    Se produjo un error al abrir este documento.

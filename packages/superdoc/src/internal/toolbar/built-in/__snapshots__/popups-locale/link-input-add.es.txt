@@ -1,0 +1,6 @@
+div.link-input-ctn lang="es"
+  div.link-title "Agregar vínculo"
+  div.input-icon "T"
+  input placeholder="Texto"
+  input placeholder="Escriba o pegue un vínculo"
+  button.sd-submit-btn "Aplicar"

@@ -1,87 +1,116 @@
 editor.lineBreak
   en:    Line break
   pt-BR: Quebra de linha
+  es:    Salto de línea
 editor.invalidLink
   en:    Invalid link - not clickable
   pt-BR: Link inválido: não é clicável
+  es:    Vínculo no válido: no se puede hacer clic
 editor.externalLink
   en:    {text} - external link
   pt-BR: {text} - link externo
+  es:    {text}: vínculo externo
 editor.opensInNewTab
   en:    {text} (opens in new tab)
   pt-BR: {text} (abre em uma nova guia)
+  es:    {text} (se abre en una pestaña nueva)
 editor.compositionInput
   en:    Text composition input
   pt-BR: Entrada de composição de texto
+  es:    Entrada de composición de texto
 editor.textBox
   en:    Text box object
   pt-BR: Objeto de caixa de texto
+  es:    Objeto de cuadro de texto
 editor.moveTextBoxTop
   en:    Move text box (top border)
   pt-BR: Mover caixa de texto (borda superior)
+  es:    Mover cuadro de texto (borde superior)
 editor.moveTextBoxRight
   en:    Move text box (right border)
   pt-BR: Mover caixa de texto (borda direita)
+  es:    Mover cuadro de texto (borde derecho)
 editor.moveTextBoxBottom
   en:    Move text box (bottom border)
   pt-BR: Mover caixa de texto (borda inferior)
+  es:    Mover cuadro de texto (borde inferior)
 editor.moveTextBoxLeft
   en:    Move text box (left border)
   pt-BR: Mover caixa de texto (borda esquerda)
+  es:    Mover cuadro de texto (borde izquierdo)
 editor.resizeTextBoxTopLeft
   en:    Resize text box (top-left corner)
   pt-BR: Redimensionar caixa de texto (canto superior esquerdo)
+  es:    Cambiar el tamaño del cuadro de texto (esquina superior izquierda)
 editor.resizeTextBoxTop
   en:    Resize text box (top border)
   pt-BR: Redimensionar caixa de texto (borda superior)
+  es:    Cambiar el tamaño del cuadro de texto (borde superior)
 editor.resizeTextBoxTopRight
   en:    Resize text box (top-right corner)
   pt-BR: Redimensionar caixa de texto (canto superior direito)
+  es:    Cambiar el tamaño del cuadro de texto (esquina superior derecha)
 editor.resizeTextBoxRight
   en:    Resize text box (right border)
   pt-BR: Redimensionar caixa de texto (borda direita)
+  es:    Cambiar el tamaño del cuadro de texto (borde derecho)
 editor.resizeTextBoxBottomRight
   en:    Resize text box (bottom-right corner)
   pt-BR: Redimensionar caixa de texto (canto inferior direito)
+  es:    Cambiar el tamaño del cuadro de texto (esquina inferior derecha)
 editor.resizeTextBoxBottom
   en:    Resize text box (bottom border)
   pt-BR: Redimensionar caixa de texto (borda inferior)
+  es:    Cambiar el tamaño del cuadro de texto (borde inferior)
 editor.resizeTextBoxBottomLeft
   en:    Resize text box (bottom-left corner)
   pt-BR: Redimensionar caixa de texto (canto inferior esquerdo)
+  es:    Cambiar el tamaño del cuadro de texto (esquina inferior izquierda)
 editor.resizeTextBoxLeft
   en:    Resize text box (left border)
   pt-BR: Redimensionar caixa de texto (borda esquerda)
+  es:    Cambiar el tamaño del cuadro de texto (borde izquierdo)
 editor.textBoxWidth
   en:    Width: {value}
   pt-BR: Largura: {value}
+  es:    Ancho: {value}
 editor.textBoxHeight
   en:    Height: {value}
   pt-BR: Altura: {value}
+  es:    Alto: {value}
 editor.textBoxLeft
   en:    Left: {value}
   pt-BR: Esquerda: {value}
+  es:    Izquierda: {value}
 editor.textBoxTop
   en:    Top: {value}
   pt-BR: Topo: {value}
+  es:    Superior: {value}
 editor.measurementInches
   en:    {value} in
   pt-BR: {value} pol
+  es:    {value} pulg.
 editor.measurementCentimeters
   en:    {value} cm
   pt-BR: {value} cm
+  es:    {value} cm
 editor.unitInches
   en:    in
   pt-BR: pol
+  es:    pulg.
 editor.unitCentimeters
   en:    cm
   pt-BR: cm
+  es:    cm
 editor.moveTable
   en:    Move table
   pt-BR: Mover tabela
+  es:    Mover tabla
 editor.imageWidth
   en:    Width: {value}
   pt-BR: Largura: {value}
+  es:    Ancho: {value}
 editor.imageHeight
   en:    Height: {value}
   pt-BR: Altura: {value}
+  es:    Alto: {value}

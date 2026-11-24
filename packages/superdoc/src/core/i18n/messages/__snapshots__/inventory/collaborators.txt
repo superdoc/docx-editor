@@ -1,3 +1,4 @@
 collaborators.anonymous
   en:    Anonymous
   pt-BR: Anônimo
+  es:    Anónimo

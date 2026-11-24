@@ -8,6 +8,7 @@ export const ENGLISH_MESSAGES: MessagePack = publicUiEnglish;
 const BUNDLED_PACKS = {
   en: () => Promise.resolve(publicUiEnglish),
   'pt-BR': () => import('./pt-BR/index.js').then((pack) => pack.ptBR),
+  es: () => import('./es/index.js').then((pack) => pack.es),
 } satisfies Record<string, () => Promise<MessagePack>>;
 
 export type BundledLocale = keyof typeof BUNDLED_PACKS;

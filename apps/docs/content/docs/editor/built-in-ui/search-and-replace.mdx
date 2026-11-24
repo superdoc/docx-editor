@@ -57,9 +57,6 @@ Choose a group, then choose a field. Each entry shows its type, default, and a c
 
 <SearchConfigReference />
 
-`ui.search.strings` relabels only the Search surface and wins over `translations`. To set labels for every built-in surface
-in one place, or to show them in the reader's language, see [Localization](/editor/localization).
-
 `replaceControls: false` changes only the built-in UI. It does not disable `superdoc.ui.search.replace()` or enforce a
 permission. Keep application-owned replacement controls synchronized with `canReplace` from
 `superdoc.ui.search.observe()`.
@@ -74,3 +71,30 @@ flow from [Load and save](/editor/load-and-save-documents) to persist them.
 
 Use [custom search controls](/editor/custom-ui/search) when your application should render the search surface. Use
 [Document API queries](/document-api/query-content) when code needs document targets instead of a visual search session.
+
+## Change search text
+
+Set `locale` to show Search in the reader's language. To replace a built-in label, pass `translations` to
+`new SuperDoc()`. It sets text for Search, the toolbar, menus, dialogs, and comments in one place, per language.
+
+These entries set the no-results text in English and Portuguese:
+
+<include>../../../../snippets/editor/search-translations.ts</include>
+
+Pass `translations` next to `ui`, not inside it: `new SuperDoc({ translations, ui: { search: true } })`. In React, pass it as
+the `translations` prop.
+
+`ui.search.strings` is the older, Search-only option. It still works, and it wins over `translations` in every language
+for the text it controls. Its keys are named differently: `ui.search.strings.noResults` sets the same text as
+`translations.en['search.noResultsLabel']`. Don't set both for one label. With `strings: { noResults: 'No matches' }`, a
+`pt-BR` reader still sees `No matches`. When you move a label to `translations`, remove it from `ui.search.strings`.
+
+To find the `translations` key for a `ui.search.strings` key, add the `search.` prefix, then:
+
+- Keep keys that end in `Placeholder` or `AriaLabel`: `findAriaLabel` becomes `search.findAriaLabel`.
+- Replace a final `Title` with `Label`: `closeTitle` becomes `search.closeLabel`.
+- Add `Label` to every other key: `noResults` becomes `search.noResultsLabel`, and `replaceAll` becomes
+  `search.replaceAllLabel`.
+
+`translations` also sets `search.matchCount`, the `{current} of {total}` counter, which `ui.search.strings` has no key
+for. See [Localization](/editor/localization) for the full order.

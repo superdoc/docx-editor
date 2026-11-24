@@ -89,11 +89,6 @@ your application provides an external toolbar container.
 Use `items` for a focused allowlist, `excludeItems` to remove a few controls from the default toolbar, and `customItems`
 to add application actions. Controls listed in `items` render in the order given within each region.
 
-To translate the toolbar, set `locale`. To relabel built-in controls across the toolbar, menus, and dialogs from one
-place, use `translations`. `ui.toolbar.strings` still wins for toolbar tooltips. Most buttons, such as Bold, take their
-accessible name from `translations`; Watermark, Page number, and Comments layout use the toolbar text for both. See
-[Localization](/editor/localization).
-
 For a custom item, use `command` when it can run one built-in action directly. Use `onSelect` for registered commands or
 workflows that need more input; its context includes `execute` and `executeAsync`.
 
@@ -112,6 +107,52 @@ const sidebarOption = {
 Keep `satisfies ToolbarConfig` from the examples. It checks control IDs, icon and string slots, font options, and custom
 item shapes without widening the object. Prefer one composition strategy instead of combining a long `items` allowlist
 with a long `excludeItems` list.
+
+## Change toolbar text
+
+Set `locale` to show the toolbar in the reader's language. To replace a built-in label, pass `translations` to
+`new SuperDoc()`. It sets text for the toolbar, menus, dialogs, comments, and search in one place, per language.
+
+These entries set the Font family label in English and Portuguese:
+
+<include>../../../../snippets/editor/toolbar-translations.ts</include>
+
+Pass `translations` next to `ui`, not inside it: `new SuperDoc({ translations, ui: { toolbar } })`. In React, pass it as
+the `translations` prop.
+
+`ui.toolbar.strings` is the older, toolbar-only option. It still works, and it wins over `translations` in every
+language for the text it controls. It names a control by its toolbar ID: `ui.toolbar.strings['font-family']` sets the
+same tooltip as `translations.en['toolbar.fontFamily']`. Don't set both for one control. With
+`strings: { 'font-family': 'Typeface' }`, a `pt-BR` reader still sees the tooltip `Typeface`. When you move a label to
+`translations`, remove it from `ui.toolbar.strings`.
+
+To find a `translations` key, add the `toolbar.` prefix to the ID in camel case, so `'line-height'` becomes
+`toolbar.lineHeight`. These IDs use a different name:
+
+| `ui.toolbar.strings` key           | `translations` key                 |
+| ---------------------------------- | ---------------------------------- |
+| `'highlight-color'`                | `'toolbar.highlight'`              |
+| `'text-color'`                     | `'toolbar.color'`                  |
+| `'insert-row-before'`              | `'toolbar.addRowBefore'`           |
+| `'insert-row-after'`               | `'toolbar.addRowAfter'`            |
+| `'insert-column-before'`           | `'toolbar.addColumnBefore'`        |
+| `'insert-column-after'`            | `'toolbar.addColumnAfter'`         |
+| `'indent-decrease'`                | `'toolbar.indentLeft'`             |
+| `'indent-increase'`                | `'toolbar.indentRight'`            |
+| `'track-changes-accept-selection'` | `'toolbar.trackChangesAccept'`     |
+| `'track-changes-reject-selection'` | `'toolbar.trackChangesReject'`     |
+| `'document-mode-editing'`          | `'toolbar.documentEditingMode'`    |
+| `'document-mode-suggesting'`       | `'toolbar.documentSuggestingMode'` |
+| `'document-mode-viewing'`          | `'toolbar.documentViewingMode'`    |
+| `'linked-style'`                   | `'toolbar.linkedStyles'`           |
+| `'linked-style-label'`             | `'toolbar.formatText'`             |
+
+The document mode descriptions follow the same pattern: `'document-mode-editing-description'` becomes
+`'toolbar.documentEditingModeDescription'`.
+
+For most buttons, such as Bold and Font family, `ui.toolbar.strings` sets only the tooltip. The accessible name comes
+from `translations` or the language pack, so set the `translations` key to change both. Watermark, Page number, and
+Comments layout use the toolbar text for both. See [Localization](/editor/localization) for the full order.
 
 ## Use Word highlight choices
 

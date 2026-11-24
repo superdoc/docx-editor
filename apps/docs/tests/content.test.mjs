@@ -4064,7 +4064,7 @@ test('the Comments configuration explorer keeps layout and actions in their cano
 
   assert.deepEqual(
     generatedCommentsConfig.fields.map((candidate) => candidate.name),
-    ['panel', 'highlights', 'layout', 'responsive'],
+    ['onAction', 'panel', 'highlights', 'layout', 'responsive'],
   );
   assert.deepEqual(
     generatedCommentsResponsiveConfig.fields.map((candidate) => candidate.name),
@@ -4077,6 +4077,7 @@ test('the Comments configuration explorer keeps layout and actions in their cano
   assert.deepEqual(
     commentsConfigExplorer.fields.map((candidate) => candidate.name),
     [
+      'ui.comments.onAction',
       'ui.comments.panel',
       'ui.comments.highlights',
       'ui.comments.layout',

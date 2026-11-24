@@ -150,7 +150,10 @@ both for Bold, set `toolbar.bold` in `translations`. The Watermark, Page number,
 toolbar text for both, so a `ui.toolbar.strings` value for them also wins for their accessible name.
 
 Existing per-surface options keep working unchanged. Use `translations` when you want one place for labels across
-surfaces.
+surfaces. The per-surface options use different keys for the same text: `ui.toolbar.strings['font-family']` and
+`translations.en['toolbar.fontFamily']` set the same tooltip. The
+[Toolbar](/editor/built-in-ui/configure-the-toolbar#change-toolbar-text) and
+[Search](/editor/built-in-ui/search-and-replace#change-search-text) pages list how their keys map.
 
 A watermark preset inserts the text its button shows, so a `translations` value for `watermark.presetDraft`,
 `watermark.presetConfidential`, or `watermark.presetDoNotCopy` also changes the text the preset inserts. See

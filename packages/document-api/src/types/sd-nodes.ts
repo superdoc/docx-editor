@@ -57,10 +57,16 @@ export interface SDParagraphLikeBase extends SDNodeBase {
 // Content nodes: block-level
 // ---------------------------------------------------------------------------
 
+export interface SDParagraphBreak {
+  kind: 'line' | 'page' | 'column';
+  offset: number;
+}
+
 export interface SDParagraph extends SDParagraphLikeBase {
   kind: 'paragraph';
   paragraph: {
     inlines: SDInlineNode[];
+    breaks?: SDParagraphBreak[];
     styleRef?: string;
     props?: SDParagraphProps;
     resolved?: Partial<SDParagraphProps>;
@@ -73,6 +79,7 @@ export interface SDHeading extends SDParagraphLikeBase {
   heading: {
     level: SemanticHeadingLevel;
     inlines: SDInlineNode[];
+    breaks?: SDParagraphBreak[];
     styleRef?: string;
     props?: SDParagraphProps;
     resolved?: Partial<SDParagraphProps>;

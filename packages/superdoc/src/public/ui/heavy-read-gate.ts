@@ -19,13 +19,13 @@ function snapshotField(snapshot: unknown, field: string): unknown {
   return snapshot === null || snapshot === undefined ? undefined : Reflect.get(Object(snapshot), field, snapshot);
 }
 
-function sourceStageOf(snapshot: unknown): unknown {
-  return snapshotField(snapshot, 'sourceStage');
-}
-
-function surfaceStillOpening(snapshot: unknown): boolean {
+function sourceLoadPhaseOf(snapshot: unknown): SourceLoadPhase {
+  const stage = snapshotField(snapshot, 'sourceStage');
   const phase = snapshotField(snapshot, 'phase');
-  return (phase === 'opening' || phase === 'preparing') && snapshotField(snapshot, 'terminal') !== 'failed';
+  const preparing = (phase === 'opening' || phase === 'preparing') && snapshotField(snapshot, 'terminal') !== 'failed';
+  if (preparing || SOURCE_STAGES_STILL_LOADING.has(stage)) return 'loading';
+  if (SOURCE_STAGES_TERMINAL.has(stage) || phase === 'hidden') return 'complete';
+  return 'unknown';
 }
 
 export interface HeavyReadGateDeps {
@@ -85,11 +85,7 @@ export function createHeavyReadGate(deps: HeavyReadGateDeps): HeavyReadGate {
     const read = host?.getDocumentLoadingSnapshot;
     if (typeof read !== 'function') return 'unknown';
     const snapshot = safeCall<unknown>((): unknown => read.call(host), null);
-    if (surfaceStillOpening(snapshot)) return 'loading';
-    const stage = sourceStageOf(snapshot);
-    if (SOURCE_STAGES_STILL_LOADING.has(stage)) return 'loading';
-    if (SOURCE_STAGES_TERMINAL.has(stage)) return 'complete';
-    return 'unknown';
+    return sourceLoadPhaseOf(snapshot);
   };
 
   const demandHeavyDocRead = (key: string): void => {
@@ -193,10 +189,14 @@ export function createHeavyReadGate(deps: HeavyReadGateDeps): HeavyReadGate {
       return;
     }
     try {
+      let sourceFinished = false;
       const handleLoadingSnapshot = (snapshot: unknown): void => {
-        if (!SOURCE_STAGES_TERMINAL.has(sourceStageOf(snapshot)) && snapshotField(snapshot, 'phase') !== 'hidden')
-          return;
+        const complete = sourceLoadPhaseOf(snapshot) === 'complete';
+        if (sourceFinished === complete) return;
+        sourceFinished = complete;
+        if (!complete) return;
         noteSourceComplete();
+        deps.scheduleAsyncRefresh();
         lastEditableActivityAtMs = Math.max(lastEditableActivityAtMs, Date.now());
         scheduleHeavyReadCompletionRecompute();
       };
@@ -224,7 +224,9 @@ export function createHeavyReadGate(deps: HeavyReadGateDeps): HeavyReadGate {
       armSourceLoadCompletionRecompute();
       return true;
     }
-    if (heavyReadsHeldUntilIdle || typingIsRecent()) {
+    const typing = typingIsRecent();
+    if (!typing && key.startsWith('styles:catalog:') && !deps.readAsyncEntry(key)?.hasSettled) return false;
+    if (heavyReadsHeldUntilIdle || typing) {
       heavyReadsHeldUntilIdle = true;
       scheduleHeavyReadCompletionRecompute();
       return true;

@@ -165,6 +165,27 @@ describe('createHeavyReadGate', () => {
     expect(ctx.gate.holdsHeavyRead('comments', 'tok-1')).toBe(false);
   });
 
+  it('starts the first passive style catalog read after opening without releasing other heavy reads', () => {
+    const ctx = setup();
+    const loading = loadingHost('source-loading');
+    const styleKey = 'styles:catalog:{"includePreview":true}';
+    ctx.setHost(loading.host);
+    expect(ctx.gate.holdsHeavyRead(styleKey, 'tok-1')).toBe(true);
+    expect(ctx.deps.scheduleAsyncRefresh).not.toHaveBeenCalled();
+
+    loading.emit('source-complete');
+    expect(ctx.deps.scheduleAsyncRefresh).toHaveBeenCalledTimes(1);
+    expect(ctx.gate.holdsHeavyRead(styleKey, 'tok-1')).toBe(false);
+    expect(ctx.gate.holdsHeavyRead('comments', 'tok-1')).toBe(true);
+
+    ctx.gate.noteTypingBurst();
+    expect(ctx.gate.holdsHeavyRead(styleKey, 'tok-1')).toBe(true);
+    ctx.entries.set(styleKey, settled('tok-1', {}));
+    ctx.setToken('tok-2');
+    vi.setSystemTime(100_000 + HEAVY_READ_IDLE_MS);
+    expect(ctx.gate.holdsHeavyRead(styleKey, 'tok-2')).toBe(true);
+  });
+
   it('keeps polling while a foreground mutation is active', () => {
     const ctx = setup();
     ctx.setForegroundActive(true);

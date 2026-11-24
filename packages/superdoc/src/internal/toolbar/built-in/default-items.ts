@@ -37,6 +37,8 @@ import { isPlainObject } from '../../../helpers/object-guards.js';
 import { isCommentsLayout } from '../../../helpers/comment-small-screen.js';
 import { toolbarIcons as builtInToolbarIcons } from './toolbarIcons.js';
 import { toolbarTexts as builtInToolbarTexts } from './toolbarTexts.js';
+import { labelGrowthPx } from './label-growth.js';
+import { styleDisplayName } from '../../../core/i18n/style-display-name.js';
 import type { SuperDocTranslate } from '../../../core/i18n/create-i18n.js';
 
 type DefaultItemsToolbar = Pick<
@@ -100,6 +102,7 @@ interface DocumentModeOption {
 }
 
 const SEPARATOR_WIDTH = 20;
+const LINKED_STYLES_WIDTH = 140;
 const DEFAULT_CONTROL_WIDTH = 32;
 
 const controlSizes: ReadonlyMap<string, number> = new Map([
@@ -110,7 +113,6 @@ const controlSizes: ReadonlyMap<string, number> = new Map([
   ['fontFamily', 118],
   ['fontSize', 57],
   ['textAlign', 40],
-  ['linkedStyles', 142],
   ['documentMode', 47],
   ['default', DEFAULT_CONTROL_WIDTH],
 ]);
@@ -1314,6 +1316,8 @@ export const makeDefaultItems = ({
     },
   });
 
+  const linkedStylesWidth =
+    LINKED_STYLES_WIDTH + labelGrowthPx(toolbarTexts.formatText ?? '', builtInToolbarTexts.formatText ?? '');
   const linkedStyles = useToolbarItem({
     type: 'dropdown',
     name: 'linkedStyles',
@@ -1324,7 +1328,8 @@ export const makeDefaultItems = ({
     label: toolbarTexts.formatText,
     hasCaret: true,
     isWide: true,
-    style: { width: '140px' },
+    layoutWidth: linkedStylesWidth + 2,
+    style: { width: `${linkedStylesWidth}px` },
     suppressActiveHighlight: true,
     disabled: false,
     attributes: {
@@ -1368,8 +1373,9 @@ export const makeDefaultItems = ({
       },
     ],
     onActivate: ({ styleId, styleName }) => {
-      const label = styleName || styleId;
-      linkedStyles.label.value = styleId && styleId !== 'Normal' ? String(label) : toolbarTexts.formatText;
+      const id = typeof styleId === 'string' ? styleId : null;
+      const name = typeof styleName === 'string' && styleName ? styleName : null;
+      linkedStyles.label.value = id && id !== 'Normal' ? styleDisplayName({ id, name }, t) : toolbarTexts.formatText;
       linkedStyles.disabled.value = false;
     },
     onDeactivate: () => {

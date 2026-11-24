@@ -2439,7 +2439,7 @@ describe('BuiltInToolbar', () => {
     toolbarContainer.querySelector<HTMLElement>('[data-item="btn-linkedStyles"]')?.click();
     let headingOption: HTMLElement | null = null;
     await vi.waitFor(() => {
-      headingOption = document.querySelector('[aria-label="Linked style - Heading1"]');
+      headingOption = document.querySelector('[data-linked-style-id="Heading1"]');
       expect(headingOption).not.toBeNull();
     });
     expect(document.activeElement).toBe(headingOption);
@@ -2504,7 +2504,7 @@ describe('BuiltInToolbar', () => {
       return row;
     });
     expect(loadingRow?.closest('.linked-style-buttons')?.getAttribute('aria-busy')).toBe('true');
-    expect(document.querySelector('[aria-label="Linked style - Heading1"]')).toBeNull();
+    expect(document.querySelector('[data-linked-style-id="Heading1"]')).toBeNull();
     await vi.waitFor(() => expect(getCatalog).toHaveBeenCalledWith({ includePreview: true }));
 
     toolbarNotifications.mockClear();
@@ -2513,7 +2513,7 @@ describe('BuiltInToolbar', () => {
     for (const settle of catalogReads.splice(0)) settle();
 
     await vi.waitFor(() => {
-      expect(document.querySelector('[aria-label="Linked style - Heading1"]')).not.toBeNull();
+      expect(document.querySelector('[data-linked-style-id="Heading1"]')).not.toBeNull();
     });
     expect(toolbarNotifications).not.toHaveBeenCalled();
     expect(document.querySelector('[data-item="btn-linkedStyles-loading"]')).toBeNull();

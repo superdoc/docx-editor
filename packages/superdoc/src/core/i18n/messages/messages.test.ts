@@ -29,6 +29,7 @@ const PUBLIC_UI_AREAS = [
   'pageNumber',
   'trackChanges',
   'common',
+  'styles',
 ];
 
 const ENGINE_UI_AREAS = [

@@ -5,6 +5,7 @@ import { toolbarIcons } from './toolbarIcons.js';
 import { useUiLang } from '../../../composables/use-ui-lang.js';
 import type { StyleCatalogItem } from '../../../public/ui/types.js';
 import { useSuperDocI18n } from '../../../composables/use-superdoc-i18n.js';
+import { isBuiltInStyle, styleDisplayName } from '../../../core/i18n/style-display-name.js';
 
 type LinkedStyleOption = Partial<Pick<StyleCatalogItem, 'id' | 'name' | 'preview'>>;
 
@@ -97,7 +98,7 @@ const handleKeyDown = (event: KeyboardEvent, index: number, style: LinkedStyleOp
   }
 };
 
-const styleLabel = (style: LinkedStyleOption) => style?.name ?? style?.id ?? '';
+const styleLabel = (style: LinkedStyleOption) => styleDisplayName(style, t);
 
 // Optional resolved preview tokens from the v2 catalogue item
 // (`StyleCatalogItem.preview.css`). Absent on documents/passes without preview
@@ -142,13 +143,14 @@ watch(
       @click="select(style)"
       @keydown="(event) => handleKeyDown(event, index, style)"
       :class="{ selected: selectedOption === style.id }"
-      :aria-label="t('toolbar.linkedStyleAriaLabel', { name: style.id ?? styleLabel(style) })"
+      :aria-label="styleLabel(style)"
+      :data-linked-style-id="style.id"
       ref="styleRefs"
     >
       <div
         class="style-name"
         data-item="btn-linkedStyles-option"
-        :lang="uiLang.documentText"
+        :lang="isBuiltInStyle(style) ? undefined : uiLang.documentText"
         :style="previewStyle(style)"
       >
         {{ styleLabel(style) }}

@@ -7,6 +7,7 @@ import { linkInput } from './linkInput.js';
 import { pageNumber } from './pageNumber.js';
 import { trackChanges } from './trackChanges.js';
 import { common } from './common.js';
+import { styles } from './styles.js';
 
 export const en = {
   toolbar,
@@ -18,4 +19,5 @@ export const en = {
   pageNumber,
   trackChanges,
   common,
+  styles,
 };

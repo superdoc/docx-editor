@@ -334,6 +334,3 @@ toolbar.bulletCircle
 toolbar.bulletSquare
   en:    Opaque square
   pt-BR: Quadrado preenchido
-toolbar.linkedStyleAriaLabel
-  en:    Linked style - {name}
-  pt-BR: Estilo vinculado - {name}

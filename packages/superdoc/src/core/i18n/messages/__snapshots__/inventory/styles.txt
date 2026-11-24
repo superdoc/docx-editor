@@ -1,0 +1,174 @@
+styles.normal
+  en:    Normal
+  pt-BR: Normal
+styles.noSpacing
+  en:    No Spacing
+  pt-BR: Sem Espaçamento
+styles.heading1
+  en:    Heading 1
+  pt-BR: Título 1
+styles.heading2
+  en:    Heading 2
+  pt-BR: Título 2
+styles.heading3
+  en:    Heading 3
+  pt-BR: Título 3
+styles.heading4
+  en:    Heading 4
+  pt-BR: Título 4
+styles.heading5
+  en:    Heading 5
+  pt-BR: Título 5
+styles.heading6
+  en:    Heading 6
+  pt-BR: Título 6
+styles.heading7
+  en:    Heading 7
+  pt-BR: Título 7
+styles.heading8
+  en:    Heading 8
+  pt-BR: Título 8
+styles.heading9
+  en:    Heading 9
+  pt-BR: Título 9
+styles.title
+  en:    Title
+  pt-BR: Título
+styles.subtitle
+  en:    Subtitle
+  pt-BR: Subtítulo
+styles.subtleEmphasis
+  en:    Subtle Emphasis
+  pt-BR: Ênfase Sutil
+styles.emphasis
+  en:    Emphasis
+  pt-BR: Ênfase
+styles.intenseEmphasis
+  en:    Intense Emphasis
+  pt-BR: Ênfase Intensa
+styles.strong
+  en:    Strong
+  pt-BR: Forte
+styles.quote
+  en:    Quote
+  pt-BR: Citação
+styles.intenseQuote
+  en:    Intense Quote
+  pt-BR: Citação Intensa
+styles.subtleReference
+  en:    Subtle Reference
+  pt-BR: Referência Sutil
+styles.intenseReference
+  en:    Intense Reference
+  pt-BR: Referência Intensa
+styles.bookTitle
+  en:    Book Title
+  pt-BR: Título do Livro
+styles.listParagraph
+  en:    List Paragraph
+  pt-BR: Parágrafo da Lista
+styles.caption
+  en:    Caption
+  pt-BR: Legenda
+styles.tocHeading
+  en:    TOC Heading
+  pt-BR: Cabeçalho do Sumário
+styles.toc1
+  en:    TOC 1
+  pt-BR: Sumário 1
+styles.toc2
+  en:    TOC 2
+  pt-BR: Sumário 2
+styles.toc3
+  en:    TOC 3
+  pt-BR: Sumário 3
+styles.toc4
+  en:    TOC 4
+  pt-BR: Sumário 4
+styles.toc5
+  en:    TOC 5
+  pt-BR: Sumário 5
+styles.toc6
+  en:    TOC 6
+  pt-BR: Sumário 6
+styles.toc7
+  en:    TOC 7
+  pt-BR: Sumário 7
+styles.toc8
+  en:    TOC 8
+  pt-BR: Sumário 8
+styles.toc9
+  en:    TOC 9
+  pt-BR: Sumário 9
+styles.header
+  en:    Header
+  pt-BR: Cabeçalho
+styles.footer
+  en:    Footer
+  pt-BR: Rodapé
+styles.hyperlink
+  en:    Hyperlink
+  pt-BR: Hyperlink
+styles.followedHyperlink
+  en:    FollowedHyperlink
+  pt-BR: HiperlinkVisitado
+styles.footnoteText
+  en:    Footnote Text
+  pt-BR: Texto de nota de rodapé
+styles.footnoteReference
+  en:    Footnote Reference
+  pt-BR: Ref. de nota de rodapé
+styles.endnoteText
+  en:    Endnote Text
+  pt-BR: Texto de nota de fim
+styles.endnoteReference
+  en:    Endnote Reference
+  pt-BR: Ref. de nota de fim
+styles.commentText
+  en:    Comment Text
+  pt-BR: Texto de comentário
+styles.commentReference
+  en:    Comment Reference
+  pt-BR: Ref. de comentário
+styles.defaultParagraphFont
+  en:    Default Paragraph Font
+  pt-BR: Fonte parág. padrão
+styles.normalTable
+  en:    Normal Table
+  pt-BR: Tabela normal
+styles.tableGrid
+  en:    Table Grid
+  pt-BR: Tabela com grade
+styles.bibliography
+  en:    Bibliography
+  pt-BR: Bibliografia
+styles.bodyText
+  en:    Body Text
+  pt-BR: Corpo de texto
+styles.plainText
+  en:    Plain Text
+  pt-BR: Texto sem Formatação
+styles.blockText
+  en:    Block Text
+  pt-BR: Texto em bloco
+styles.listBullet
+  en:    List Bullet
+  pt-BR: Com marcadores
+styles.listNumber
+  en:    List Number
+  pt-BR: Numerada
+styles.pageNumber
+  en:    Page Number
+  pt-BR: Número de página
+styles.lineNumber
+  en:    Line Number
+  pt-BR: Número de linha
+styles.tableOfFigures
+  en:    Table of Figures
+  pt-BR: Índice de ilustrações
+styles.indexHeading
+  en:    Index Heading
+  pt-BR: Título de índice remissivo
+styles.macroText
+  en:    Macro Text
+  pt-BR: Texto de macro

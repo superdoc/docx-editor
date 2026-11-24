@@ -113,5 +113,4 @@ export const toolbar = {
   bulletDisc: 'Círculo preenchido',
   bulletCircle: 'Círculo vazado',
   bulletSquare: 'Quadrado preenchido',
-  linkedStyleAriaLabel: 'Estilo vinculado - {name}',
 } satisfies Partial<Record<keyof typeof english, string>>;

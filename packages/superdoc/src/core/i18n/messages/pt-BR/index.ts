@@ -21,6 +21,7 @@ import { collaborators } from './collaborators.js';
 import { editor } from './editor.js';
 import { trackChanges } from './trackChanges.js';
 import { common } from './common.js';
+import { styles } from './styles.js';
 import type { LocaleMessages } from '../types.js';
 
 export const ptBR = {
@@ -47,4 +48,5 @@ export const ptBR = {
   editor,
   trackChanges,
   common,
+  styles,
 } satisfies LocaleMessages;

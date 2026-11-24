@@ -334,7 +334,9 @@ const dropdownOptions = (item: ToolbarGroupItem) => {
 const getDropdownAttributes = (option: DropdownOption, item: ToolbarGroupItem) => {
   return {
     role: 'menuitem',
-    'aria-label': `${item.attributes.value.ariaLabel} - ${option.label}`,
+    'aria-label': option.label
+      ? `${item.attributes.value.ariaLabel} - ${option.label}`
+      : item.attributes.value.ariaLabel,
   };
 };
 

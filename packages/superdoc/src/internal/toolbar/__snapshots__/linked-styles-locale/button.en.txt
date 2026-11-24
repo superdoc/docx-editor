@@ -1,0 +1,6 @@
+characters measure 8px
+initially: label=Format text style={"width":"140px"} layoutWidth=142
+after {"styleId":"Heading1","styleName":"heading 1"}: label=Heading 1 style={"width":"140px"} layoutWidth=142
+after {"styleId":"ContractClause","styleName":"Contract clause"}: label=Contract clause style={"width":"140px"} layoutWidth=142
+after {"styleId":"Heading2","styleName":null}: label=Heading2 style={"width":"140px"} layoutWidth=142
+after {"styleId":"Normal","styleName":"Normal"}: label=Format text style={"width":"140px"} layoutWidth=142

@@ -44,11 +44,20 @@ const pageNumberProps = {
 
 const color = { label: 'black', icon: '', value: '#111111', style: {} };
 
-const SURFACES: readonly {
-  readonly name: string;
-  readonly component: Component;
-  readonly props?: Record<string, unknown>;
-}[] = [
+const LINKED_STYLES = [
+  { id: 'Normal', name: 'Normal' },
+  { id: 'Heading1', name: 'heading 1' },
+  { id: 'ListParagraph', name: 'List Paragraph' },
+  { id: 'ContractClause', name: 'Contract clause' },
+];
+
+type SurfaceProps = Record<string, unknown> | ((i18n: SuperDocI18n) => Record<string, unknown>);
+
+function propsFor(props: SurfaceProps | undefined, i18n: SuperDocI18n): Record<string, unknown> {
+  return typeof props === 'function' ? props(i18n) : (props ?? {});
+}
+
+const SURFACES: readonly { readonly name: string; readonly component: Component; readonly props?: SurfaceProps }[] = [
   { name: 'link-input-add', component: LinkInput },
   { name: 'link-input-edit', component: LinkInput, props: { href: 'https://superdoc.dev' } },
   { name: 'link-input-anchor', component: LinkInput, props: { href: '#_Toc1' } },
@@ -58,12 +67,7 @@ const SURFACES: readonly {
   {
     name: 'linked-style',
     component: LinkedStyle,
-    props: {
-      styles: [
-        { id: 'Heading1', name: 'Heading 1' },
-        { id: 'ContractClause', name: 'Contract clause' },
-      ],
-    },
+    props: (i18n) => ({ styles: LINKED_STYLES, updateLabel: i18n.t('toolbar.updateLinkedStyle') }),
   },
   { name: 'ai-writer', component: AIWriter, props: { handleClose: vi.fn() } },
 ];
@@ -80,7 +84,7 @@ const CASES = SURFACES.flatMap((surface) =>
 
 describe('toolbar popup locale', () => {
   it.each(CASES)('records $title', async ({ surface, locale, title }) => {
-    const wrapper = render(surface.component, locale.i18n, surface.props);
+    const wrapper = render(surface.component, locale.i18n, propsFor(surface.props, locale.i18n));
     await nextTick();
     await expect(recordSurfaceText(wrapper.element.parentElement ?? wrapper.element)).toMatchFileSnapshot(
       `./__snapshots__/popups-locale/${title}.txt`,
@@ -88,7 +92,7 @@ describe('toolbar popup locale', () => {
   });
 
   it.each(SURFACES)('adds no lang to $name without a locale', async ({ component, props }) => {
-    const wrapper = render(component, ENGLISH_I18N, props);
+    const wrapper = render(component, ENGLISH_I18N, propsFor(props, ENGLISH_I18N));
     await nextTick();
     expect((wrapper.element.parentElement ?? wrapper.element).querySelectorAll('[lang]')).toHaveLength(0);
   });
@@ -99,5 +103,13 @@ describe('toolbar popup locale', () => {
       ...localizedBulletStyleButtons(portuguese.t).map((button) => `pt-BR: ${button.ariaLabel}`),
     ];
     await expect(`${lines.join('\n')}\n`).toMatchFileSnapshot('./__snapshots__/popups-locale/bullet-styles.txt');
+  });
+
+  it('selects and updates the stored style, not the displayed name', async () => {
+    const wrapper = render(LinkedStyle, portuguese, { styles: LINKED_STYLES });
+    await wrapper.findAll('[data-item="btn-linkedStyles-option"]')[1]?.trigger('click');
+    await wrapper.findAll('[data-item="btn-linkedStyles-update"]')[2]?.trigger('click');
+    expect(wrapper.emitted('select')).toEqual([[{ id: 'Heading1', name: 'heading 1' }]]);
+    expect(wrapper.emitted('update')).toEqual([[{ id: 'ListParagraph', name: 'List Paragraph' }]]);
   });
 });

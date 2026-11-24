@@ -111,5 +111,4 @@ export const toolbar = {
   bulletDisc: 'Opaque circle',
   bulletCircle: 'Outline circle',
   bulletSquare: 'Opaque square',
-  linkedStyleAriaLabel: 'Linked style - {name}',
 };

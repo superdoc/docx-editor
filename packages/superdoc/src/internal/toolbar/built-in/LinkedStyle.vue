@@ -2,6 +2,7 @@
 import { ref, onMounted, nextTick, watch } from 'vue';
 import type { PropType } from 'vue';
 import { toolbarIcons } from './toolbarIcons.js';
+import { useUiLang } from '../../../composables/use-ui-lang.js';
 import type { StyleCatalogItem } from '../../../public/ui/types.js';
 
 type LinkedStyleOption = Partial<Pick<StyleCatalogItem, 'id' | 'name' | 'preview'>>;
@@ -25,6 +26,8 @@ const emit = defineEmits<{
   update: [style: LinkedStyleOption];
 }>();
 const styleRefs = ref<HTMLElement[]>([]);
+const uiLang = useUiLang();
+
 const props = defineProps({
   styles: {
     type: Array as PropType<LinkedStyleOption[]>,
@@ -139,7 +142,12 @@ watch(
       :aria-label="`Linked style - ${style.id ?? styleLabel(style)}`"
       ref="styleRefs"
     >
-      <div class="style-name" data-item="btn-linkedStyles-option" :style="previewStyle(style)">
+      <div
+        class="style-name"
+        data-item="btn-linkedStyles-option"
+        :lang="uiLang.documentText"
+        :style="previewStyle(style)"
+      >
         {{ styleLabel(style) }}
       </div>
       <button

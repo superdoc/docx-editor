@@ -9,6 +9,8 @@ import { storeToRefs } from 'pinia';
 import { useCommentsStore } from '../../stores/comments-store';
 import type { User } from '../../core/types/index.js';
 import CommentHeader from './CommentHeader.vue';
+import { useUiLang } from '../../composables/use-ui-lang.js';
+import { useSuperDocI18n } from '../../composables/use-superdoc-i18n.js';
 import { commentTextToHtml } from './comment-text-html.js';
 import type { CommentModel } from './use-comment';
 
@@ -27,6 +29,10 @@ const TEXTAREA_MIN_HEIGHT = 28;
 const TEXTAREA_MAX_HEIGHT = 132;
 
 const emit = defineEmits(['focus']);
+const uiLang = useUiLang();
+const { t } = useSuperDocI18n();
+const inputLabel = t('comments.inputPlaceholder');
+
 const props = defineProps({
   users: {
     type: Array as PropType<readonly MentionUser[]>,
@@ -221,7 +227,8 @@ defineExpose({ focus });
           :aria-activedescendant="activeMentionOptionId"
           data-sd-comment-mention-input
           data-sd-comment-text
-          placeholder="Add a comment"
+          :placeholder="inputLabel"
+          :aria-label="inputLabel"
           rows="1"
           @input="onInput"
           @keydown="onKeydown"
@@ -245,6 +252,7 @@ defineExpose({ focus });
             role="option"
             :aria-selected="index === highlightedMentionIndex"
             :data-sd-comment-mention-option="userKey(user)"
+            :lang="uiLang.documentText"
             @mousedown.prevent="selectMention(user)"
           >
             <span class="comment-mention-option__name">{{ displayName(user) }}</span>

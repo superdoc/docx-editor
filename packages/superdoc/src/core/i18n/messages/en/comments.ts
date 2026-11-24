@@ -1,1 +1,3 @@
-export const comments = {};
+export const comments = {
+  inputPlaceholder: 'Add a comment',
+};

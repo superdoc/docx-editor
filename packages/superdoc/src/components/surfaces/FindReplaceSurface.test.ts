@@ -109,6 +109,16 @@ describe('FindReplaceSurface — typing', () => {
     expect(handle.replaceText.value).toBe('dolor');
     wrapper.unmount();
   });
+
+  it('turns spell checking off for the literal find and replace text', () => {
+    const wrapper = mountSurface(createHandle({ handle: { showReplace: ref(true) } }));
+
+    expect(wrapper.findAll('input[type="text"]').map((input) => input.attributes('spellcheck'))).toEqual([
+      'false',
+      'false',
+    ]);
+    wrapper.unmount();
+  });
 });
 
 describe('FindReplaceSurface — keyboard focus (SD-3045)', () => {

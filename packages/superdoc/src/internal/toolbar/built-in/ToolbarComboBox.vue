@@ -5,6 +5,7 @@ import { toolbarIcons } from './toolbarIcons.js';
 import { useHighContrastMode } from '../../../composables/use-high-contrast-mode';
 import { computeTypeahead, findPrefixMatchIndex } from './font-typeahead.js';
 import { useSuperDocI18n } from '../../../composables/use-superdoc-i18n.js';
+import { useUiLang } from '../../../composables/use-ui-lang.js';
 
 export interface ComboBoxOption {
   key: string;
@@ -38,7 +39,8 @@ export type ComboBoxTabOut = KeyboardEvent | TabOutTarget;
 
 type TypeaheadInputEvent = Event & Partial<Pick<InputEvent, 'inputType'>>;
 
-const { lang, t } = useSuperDocI18n();
+const { t } = useSuperDocI18n();
+const uiLang = useUiLang();
 
 const props = defineProps({
   item: {
@@ -583,7 +585,7 @@ watch(
       <div
         v-if="isOpen"
         ref="popupRef"
-        :lang="lang"
+        :lang="uiLang.surface"
         role="listbox"
         data-sd-part="dropdown-menu"
         :data-superdoc-ui-owner="toolbarOwnerId"

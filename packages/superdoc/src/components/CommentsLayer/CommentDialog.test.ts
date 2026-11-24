@@ -1819,7 +1819,7 @@ describe('CommentDialog', () => {
     }
   });
 
-  it('marks only a localized resolution time with the interface lang', async () => {
+  it('tags the comment card with the interface lang once and keeps people and comment text unknown', async () => {
     const comment = useComment({
       commentId: 'resolved-with-time',
       fileId: 'doc-1',
@@ -1831,19 +1831,99 @@ describe('CommentDialog', () => {
     const portuguese = await loadSuperDocI18n({ locale: 'pt-BR' });
     const langs = [ENGLISH_I18N, portuguese].map((i18n) => {
       const wrapper = mountComments(CommentDialog, { comment }, {}, undefined, i18n);
-      const badge = wrapper.find('.resolved-badge');
       const result = {
-        badge: badge.attributes('lang'),
-        actor: badge.find('[data-resolution-actor]').attributes('lang'),
-        time: badge.find('[data-resolution-time]').attributes('lang'),
+        card: wrapper.find('.comments-dialog').attributes('lang'),
+        badge: wrapper.find('.resolved-badge').attributes('lang'),
+        actor: wrapper.find('[data-resolution-actor]').attributes('lang'),
+        time: wrapper.find('[data-resolution-time]').attributes('lang'),
+        body: wrapper.find('.comment').attributes('lang'),
       };
       wrapper.unmount();
       return result;
     });
     expect(langs).toEqual([
-      { badge: undefined, actor: undefined, time: undefined },
-      { badge: undefined, actor: undefined, time: 'pt-BR' },
+      { card: undefined, badge: undefined, actor: undefined, time: undefined, body: undefined },
+      { card: 'pt-BR', badge: undefined, actor: '', time: undefined, body: '' },
     ]);
+  });
+
+  it('lets the reply field inherit the interface lang inside an English host page', async () => {
+    const comment = useComment({
+      commentId: 'reply-lang',
+      fileId: 'doc-1',
+      commentText: 'Comentário original',
+      isInternal: false,
+    });
+    commentsStore.commentsList = [comment];
+    commentsStore.activeComment = comment.commentId;
+    superdocStub.users = [{ name: 'Ana Souza', email: 'ana@example.com' }];
+    document.documentElement.lang = 'en';
+    const rendered = [];
+    try {
+      for (const i18n of [ENGLISH_I18N, await loadSuperDocI18n({ locale: 'pt-BR' })]) {
+        const wrapper = mountComments(CommentDialog, { comment }, { CommentInput: false }, undefined, i18n);
+        await wrapper.find('.reply-pill').trigger('click');
+        const field = wrapper.get('textarea');
+        await field.setValue('@Ana');
+        const container = wrapper.element.parentElement;
+        rendered.push({
+          fieldLang: field.element.closest('[lang]')?.getAttribute('lang'),
+          fieldOwnLang: field.attributes('lang'),
+          fieldName: field.attributes('aria-label'),
+          placeholder: field.attributes('placeholder'),
+          body: wrapper.get('.comment').attributes('lang'),
+          mention: wrapper.get('[role="option"]').attributes('lang'),
+          langValues: [
+            ...new Set([...(container?.querySelectorAll('[lang]') ?? [])].map((el) => el.getAttribute('lang'))),
+          ],
+        });
+        wrapper.unmount();
+      }
+    } finally {
+      document.documentElement.removeAttribute('lang');
+    }
+    expect(rendered).toEqual([
+      {
+        fieldLang: 'en',
+        fieldOwnLang: undefined,
+        fieldName: 'Add a comment',
+        placeholder: 'Add a comment',
+        body: undefined,
+        mention: undefined,
+        langValues: [],
+      },
+      {
+        fieldLang: 'pt-BR',
+        fieldOwnLang: undefined,
+        fieldName: 'Adicionar um comentário',
+        placeholder: 'Adicionar um comentário',
+        body: '',
+        mention: '',
+        langValues: ['pt-BR', ''],
+      },
+    ]);
+  });
+
+  it('keeps tracked-change excerpts unknown inside a localized card', async () => {
+    const comment = useComment({
+      commentId: 'tracked-replace',
+      fileId: 'doc-1',
+      trackedChange: true,
+      trackedChangeType: 'both',
+      trackedChangeText: 'novo',
+      deletedText: 'old',
+    });
+    commentsStore.commentsList = [comment];
+    const wrapper = mountComments(
+      CommentDialog,
+      { comment },
+      {},
+      undefined,
+      await loadSuperDocI18n({ locale: 'pt-BR' }),
+    );
+    expect(wrapper.findAll('.tracked-change-text').map((excerpt) => excerpt.attributes('lang'))).toEqual(['', '']);
+    expect(wrapper.findAll('.change-type').every((label) => label.attributes('lang') === undefined)).toBe(true);
+    wrapper.unmount();
   });
 
   it('routes a resolved linked ordinary v2 comment through resolved-comment focus suppression', async () => {

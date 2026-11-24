@@ -174,6 +174,7 @@ onMounted(() => {
           @input="handleFindInput"
           type="text"
           class="sd-find-replace__input sd-find-replace__input--search"
+          spellcheck="false"
           data-sd-autofocus
           :placeholder="findReplace.texts.findPlaceholder"
           :aria-label="findReplace.texts.findAriaLabel"
@@ -293,6 +294,7 @@ onMounted(() => {
           @input="handleReplaceInput"
           type="text"
           class="sd-find-replace__input"
+          spellcheck="false"
           :placeholder="findReplace.texts.replacePlaceholder"
           :aria-label="findReplace.texts.replaceAriaLabel"
           @keydown.enter.prevent="findReplace.replaceCurrent()"

@@ -149,15 +149,21 @@ describe('CommentHeader.vue', () => {
     expect(wrapper.find('.user-timestamp').text()).toBe('3:05PM Jan 5');
   });
 
-  it('marks only a localized timestamp with the interface lang', async () => {
-    const currentUser = { id: 'alice-id', name: 'Alice', email: 'shared@example.com' };
-    const comment = makeComment({ createdTime: '2025-01-05T15:05:00' });
+  it('keeps the author name unknown and the IMPORTED tag in the interface lang', async () => {
+    const currentUser = { id: 'bob-id', name: 'Bob', email: 'bob@example.com' };
+    const comment = makeComment({ createdTime: '2025-01-05T15:05:00', importedAuthor: { name: 'Bruno' } });
     const english = mountHeader({ currentUser, comment }).wrapper;
     const portuguese = mountHeader({ currentUser, comment, i18n: await loadSuperDocI18n({ locale: 'pt-BR' }) }).wrapper;
-    expect(english.find('.user-timestamp').attributes('lang')).toBeUndefined();
+    const langs = (wrapper) => ({
+      name: wrapper.find('.user-name').attributes('lang'),
+      imported: wrapper.find('.imported-tag').attributes('lang'),
+      timestamp: wrapper.find('.user-timestamp').attributes('lang'),
+    });
     expect(portuguese.find('.user-timestamp').text()).toBe('15:05 5 de jan.');
-    expect(portuguese.find('.user-timestamp').attributes('lang')).toBe('pt-BR');
-    expect(portuguese.find('.user-name').attributes('lang')).toBeUndefined();
+    expect([langs(english), langs(portuguese)]).toEqual([
+      { name: undefined, imported: undefined, timestamp: undefined },
+      { name: '', imported: 'pt-BR', timestamp: undefined },
+    ]);
   });
 
   it('does not treat same-email different-id comments as own comments', async () => {

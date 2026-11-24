@@ -49,6 +49,7 @@ import CommentInput from './CommentInput.vue';
 import { COMMENT_RECONCILIATION_TOKEN, type CommentModel } from './use-comment';
 import { isCommentResolved } from './comment-params';
 import { useSuperDocI18n } from '../../composables/use-superdoc-i18n.js';
+import { useUiLang } from '../../composables/use-ui-lang.js';
 import Avatar from '../general/Avatar.vue';
 import { renderCommentHtml } from './comment-urls.js';
 import { commentBodyAsHtml } from './comment-text-html.js';
@@ -206,7 +207,8 @@ const emit = defineEmits<{
   'dialog-exit': [];
   resize: [];
 }>();
-const { formatCommentDate, lang } = useSuperDocI18n();
+const { formatCommentDate } = useSuperDocI18n();
+const uiLang = useUiLang();
 
 const props = defineProps({
   comment: {
@@ -1915,6 +1917,7 @@ watch(isV2WriteDisabled, (isDisabled) => {
     ref="commentDialogElement"
     role="dialog"
     :aria-label="dialogAccessibleLabel"
+    :lang="uiLang.surface"
     data-sd-part="comment-thread"
     data-editor-ui-surface
     :data-comment-instance-id="props.floatingInstanceId ?? ''"
@@ -1966,9 +1969,9 @@ watch(isV2WriteDisabled, (isDisabled) => {
         <span class="resolved-badge__icon" v-html="superdocIcons.markDone"></span>
         {{ resolvedBadgeLabel }}
         <template v-if="resolutionActor"
-          >by <span data-resolution-actor>{{ resolutionActor }}</span></template
+          >by <span data-resolution-actor :lang="uiLang.documentText">{{ resolutionActor }}</span></template
         >
-        <time v-if="resolutionTime" data-resolution-time :datetime="resolutionTime.datetime" :lang="lang">{{
+        <time v-if="resolutionTime" data-resolution-time :datetime="resolutionTime.datetime">{{
           resolutionTime.text
         }}</time>
       </div>
@@ -2025,7 +2028,8 @@ watch(isV2WriteDisabled, (isDisabled) => {
                   :key="lineIndex"
                   class="tracked-change-detail-line"
                 >
-                  <span v-if="line.excerpt" class="tracked-change-text">"{{ line.excerpt }}"</span
+                  <span v-if="line.excerpt" class="tracked-change-text" :lang="uiLang.documentText"
+                    >"{{ line.excerpt }}"</span
                   ><span v-if="line.excerpt" class="change-type"> — </span
                   ><span class="change-type">{{ line.label }}</span>
                 </div>
@@ -2033,11 +2037,15 @@ watch(isV2WriteDisabled, (isDisabled) => {
             </div>
             <div v-else-if="comment.trackedChangeDisplayType === 'hyperlinkAdded'">
               <span class="change-type">Added hyperlink </span>
-              <span class="tracked-change-text is-inserted">"{{ comment.trackedChangeText }}"</span>
+              <span class="tracked-change-text is-inserted" :lang="uiLang.documentText"
+                >"{{ comment.trackedChangeText }}"</span
+              >
             </div>
             <div v-else-if="comment.trackedChangeDisplayType === 'hyperlinkModified'">
               <span class="change-type">Changed hyperlink to </span>
-              <span class="tracked-change-text is-inserted">"{{ comment.trackedChangeText }}"</span>
+              <span class="tracked-change-text is-inserted" :lang="uiLang.documentText"
+                >"{{ comment.trackedChangeText }}"</span
+              >
             </div>
             <div v-else-if="comment.trackedChangeDisplayType === 'paragraphSplit'">
               <span class="change-type">Added new line</span>
@@ -2050,13 +2058,17 @@ watch(isV2WriteDisabled, (isDisabled) => {
             </div>
             <div v-else-if="comment.trackedChangeType === 'trackFormat'">
               <span class="change-type">Format: </span>
-              <span class="tracked-change-text">{{ comment.trackedChangeText }}</span>
+              <span class="tracked-change-text" :lang="uiLang.documentText">{{ comment.trackedChangeText }}</span>
             </div>
             <div v-else-if="comment.trackedChangeType === 'both'">
               <span class="change-type">Replaced </span>
-              <span class="tracked-change-text is-deleted">"{{ comment.deletedText }}"</span>
+              <span class="tracked-change-text is-deleted" :lang="uiLang.documentText"
+                >"{{ comment.deletedText }}"</span
+              >
               <span class="change-type"> with </span>
-              <span class="tracked-change-text is-inserted">"{{ comment.trackedChangeText }}"</span>
+              <span class="tracked-change-text is-inserted" :lang="uiLang.documentText"
+                >"{{ comment.trackedChangeText }}"</span
+              >
             </div>
             <div v-else-if="comment.deletedText && comment.deletedText === '\n'">
               <span class="change-type">Deleted line break</span>
@@ -2066,11 +2078,15 @@ watch(isV2WriteDisabled, (isDisabled) => {
             </div>
             <div v-else-if="comment.deletedText">
               <span class="change-type">Deleted </span>
-              <span class="tracked-change-text is-deleted">"{{ comment.deletedText }}"</span>
+              <span class="tracked-change-text is-deleted" :lang="uiLang.documentText"
+                >"{{ comment.deletedText }}"</span
+              >
             </div>
             <div v-else-if="comment.trackedChangeText">
               <span class="change-type">Added </span>
-              <span class="tracked-change-text is-inserted">"{{ comment.trackedChangeText }}"</span>
+              <span class="tracked-change-text is-inserted" :lang="uiLang.documentText"
+                >"{{ comment.trackedChangeText }}"</span
+              >
             </div>
             <div
               v-if="comment.trackedChangeImagePreview?.src"
@@ -2081,6 +2097,7 @@ watch(isV2WriteDisabled, (isDisabled) => {
                 class="tracked-change-image-preview__image"
                 :src="comment.trackedChangeImagePreview.src"
                 :alt="comment.trackedChangeImagePreview.alt || 'Tracked image preview'"
+                :lang="comment.trackedChangeImagePreview.alt ? uiLang.documentText : undefined"
                 :style="trackedChangeImagePreviewStyle(comment.trackedChangeImagePreview)"
                 loading="lazy"
                 decoding="async"
@@ -2108,6 +2125,7 @@ watch(isV2WriteDisabled, (isDisabled) => {
           <div
             v-if="!isEditingThisComment(comment)"
             class="comment"
+            :lang="uiLang.documentText"
             :class="index === 0 ? bodyOverflowClass : undefined"
             :ref="index === 0 ? setParentBodyRef : undefined"
             v-html="renderedCommentTexts.get(comment.commentId)"

@@ -20,6 +20,7 @@ import { resolveToolbarCommandId } from '../compatibility-catalog.js';
 import type { BuiltInToolbar, ToolbarCommandItem } from '../built-in-toolbar.js';
 import type { SelectionCapture } from '../../../public/ui/types.js';
 import { useSuperDocI18n } from '../../../composables/use-superdoc-i18n.js';
+import { useUiLang } from '../../../composables/use-ui-lang.js';
 
 type ToolbarHost = Pick<
   BuiltInToolbar,
@@ -59,6 +60,7 @@ function resolveToolbar(): ToolbarHost {
 }
 const toolbar = resolveToolbar();
 const i18n = useSuperDocI18n();
+const uiLang = useUiLang();
 provide('sdToolbarOwnerId', getSuperDocUiOwnerId(toolbar.superdoc));
 const emit = defineEmits(['command', 'toggle', 'select']);
 
@@ -240,7 +242,7 @@ const handleToolbarMousedown = (e: MouseEvent) => {
     :key="toolbarKey"
     role="toolbar"
     :aria-label="i18n.t('toolbar.toolbarAriaLabel')"
-    :lang="i18n.lang"
+    :lang="uiLang.surface"
     data-sd-part="toolbar"
     data-editor-ui-surface
     :data-superdoc-ui-owner="getSuperDocUiOwnerId(toolbar.superdoc)"

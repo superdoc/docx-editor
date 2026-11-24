@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useSuperDocI18n } from '../../composables/use-superdoc-i18n.js';
+import { useUiLang } from '../../composables/use-ui-lang.js';
 import { superdocIcons } from '../../icons.js';
 import { computed } from 'vue';
 import type { PropType } from 'vue';
@@ -20,7 +21,8 @@ type HeaderCommentsStore = { pendingComment: object | null };
 
 const emit = defineEmits(['resolve', 'reject', 'reopen', 'overflow-select']);
 const commentsStore: HeaderCommentsStore = useCommentsStore();
-const { formatCommentDate, lang } = useSuperDocI18n();
+const { formatCommentDate } = useSuperDocI18n();
+const uiLang = useUiLang();
 
 const props = defineProps({
   timestamp: {
@@ -324,10 +326,10 @@ const getCurrentUser = computed(() => {
     <div class="comment-header-left">
       <Avatar :user="getCurrentUser" class="avatar" />
       <div class="user-info">
-        <div class="user-name">
-          {{ getCurrentUser.name }}<span v-if="isImported" class="imported-tag">IMPORTED</span>
+        <div class="user-name" :lang="uiLang.documentText">
+          {{ getCurrentUser.name }}<span v-if="isImported" class="imported-tag" :lang="uiLang.surface">IMPORTED</span>
         </div>
-        <div class="user-timestamp" v-if="props.comment.createdTime" :lang="lang">
+        <div class="user-timestamp" v-if="props.comment.createdTime">
           {{ formatCommentDate(props.comment.createdTime) }}
         </div>
       </div>

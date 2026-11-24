@@ -4193,8 +4193,9 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     const pending = pendingInlineActive(descriptor);
     if (pending !== null) return pending;
     const optimistic = optimisticInlineToggles.get(descriptor.id);
-    const selectionSignature = selectionInlineValueSignature(selection);
-    if (selectionSignature && optimistic?.selectionSignature === selectionSignature) return optimistic.active;
+    if (optimistic && optimistic.selectionSignature === selectionInlineValueSignature(selection)) {
+      return optimistic.active;
+    }
     // Cascade-resolved mark state (SD-3860): a style-inherited bold/italic/
     // underline/strikethrough must show active even with no direct rPr on the
     // run, and must NOT show active when a direct override turns off a
@@ -4220,9 +4221,8 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
       if (pending !== undefined) return pending;
       const projected = projectedInlineValues[descriptor.inline.key];
       if (projected !== undefined) return projected;
-      const signature = selectionInlineValueSignature(selection);
-      const cached = signature ? optimisticInlineValues.get(descriptor.inline.key) : undefined;
-      if (signature && cached?.selectionSignature === signature) return cached.value;
+      const cached = optimisticInlineValues.get(descriptor.inline.key);
+      if (cached && cached.selectionSignature === selectionInlineValueSignature(selection)) return cached.value;
     }
     if (descriptor.id === 'linked-style') {
       const { style: active } = styleReads.activeParagraphStyle(selection);

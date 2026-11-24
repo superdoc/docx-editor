@@ -1,4 +1,4 @@
-import type { contextMenu as english } from '../en/contextMenu.js';
+import type { contextMenu as english } from '@superdoc/common/ui-strings/contextMenu';
 
 export const contextMenu = {
   acceptChange: 'Aceitar alteração',
@@ -23,4 +23,7 @@ export const contextMenu = {
   listContinueNumbering: 'Continuar numeração',
   listDecreaseIndent: 'Diminuir recuo',
   listIncreaseIndent: 'Aumentar recuo',
+  commentTitle: 'Comentário',
+  commentPlaceholder: 'Adicione um comentário',
+  insertTableSize: 'Tamanho da nova tabela',
 } satisfies Partial<Record<keyof typeof english, string>>;

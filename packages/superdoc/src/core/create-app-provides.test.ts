@@ -10,7 +10,7 @@ vi.mock('../SuperDoc.vue', () => ({
     setup() {
       const { isHighContrastMode } = useHighContrastMode();
       const { t } = useSuperDocI18n();
-      return () => h('span', { title: t('contextMenu.copy') }, isHighContrastMode.value ? 'high contrast' : 'standard');
+      return () => h('span', { title: t('toolbar.bold') }, isHighContrastMode.value ? 'high contrast' : 'standard');
     },
   }),
 }));
@@ -41,6 +41,6 @@ describe('createSuperdocVueApp provides', () => {
       i18n: await loadSuperDocI18n({ locale: 'pt-BR' }),
     }).app;
     app.mount(element);
-    expect(element.querySelector('span')?.title).toBe('Copiar');
+    expect(element.querySelector('span')?.title).toBe('Negrito');
   });
 });

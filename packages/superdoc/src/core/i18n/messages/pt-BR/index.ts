@@ -9,9 +9,16 @@ import { contextMenu } from './contextMenu.js';
 import { tableActions } from './tableActions.js';
 import { pasteOptions } from './pasteOptions.js';
 import { proofing } from './proofing.js';
-import { dialogs } from './dialogs.js';
 import { loading } from './loading.js';
 import { headerFooter } from './headerFooter.js';
+import { tableProperties } from './tableProperties.js';
+import { cellBackground } from './cellBackground.js';
+import { bookmark } from './bookmark.js';
+import { crossReference } from './crossReference.js';
+import { splitCell } from './splitCell.js';
+import { untrackedTableChange } from './untrackedTableChange.js';
+import { collaborators } from './collaborators.js';
+import { editor } from './editor.js';
 import { trackChanges } from './trackChanges.js';
 import { common } from './common.js';
 import type { LocaleMessages } from '../types.js';
@@ -28,9 +35,16 @@ export const ptBR = {
   tableActions,
   pasteOptions,
   proofing,
-  dialogs,
   loading,
   headerFooter,
+  tableProperties,
+  cellBackground,
+  bookmark,
+  crossReference,
+  splitCell,
+  untrackedTableChange,
+  collaborators,
+  editor,
   trackChanges,
   common,
 } satisfies LocaleMessages;

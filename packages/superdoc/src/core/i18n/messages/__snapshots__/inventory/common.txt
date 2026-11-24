@@ -1,0 +1,3 @@
+common.cancel
+  en:    Cancel
+  pt-BR: Cancelar

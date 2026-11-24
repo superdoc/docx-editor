@@ -1,0 +1,69 @@
+editor.lineBreak
+  en:    Line break
+  pt-BR: Quebra de linha
+editor.invalidLink
+  en:    Invalid link - not clickable
+  pt-BR: Link inválido: não é clicável
+editor.externalLink
+  en:    {text} - external link
+  pt-BR: {text} - link externo
+editor.opensInNewTab
+  en:    {text} (opens in new tab)
+  pt-BR: {text} (abre em uma nova guia)
+editor.compositionInput
+  en:    Text composition input
+  pt-BR: Entrada de composição de texto
+editor.textBox
+  en:    Text box object
+  pt-BR: Objeto de caixa de texto
+editor.moveTextBoxTop
+  en:    Move text box (top border)
+  pt-BR: Mover caixa de texto (borda superior)
+editor.moveTextBoxRight
+  en:    Move text box (right border)
+  pt-BR: Mover caixa de texto (borda direita)
+editor.moveTextBoxBottom
+  en:    Move text box (bottom border)
+  pt-BR: Mover caixa de texto (borda inferior)
+editor.moveTextBoxLeft
+  en:    Move text box (left border)
+  pt-BR: Mover caixa de texto (borda esquerda)
+editor.resizeTextBoxTopLeft
+  en:    Resize text box (top-left corner)
+  pt-BR: Redimensionar caixa de texto (canto superior esquerdo)
+editor.resizeTextBoxTop
+  en:    Resize text box (top border)
+  pt-BR: Redimensionar caixa de texto (borda superior)
+editor.resizeTextBoxTopRight
+  en:    Resize text box (top-right corner)
+  pt-BR: Redimensionar caixa de texto (canto superior direito)
+editor.resizeTextBoxRight
+  en:    Resize text box (right border)
+  pt-BR: Redimensionar caixa de texto (borda direita)
+editor.resizeTextBoxBottomRight
+  en:    Resize text box (bottom-right corner)
+  pt-BR: Redimensionar caixa de texto (canto inferior direito)
+editor.resizeTextBoxBottom
+  en:    Resize text box (bottom border)
+  pt-BR: Redimensionar caixa de texto (borda inferior)
+editor.resizeTextBoxBottomLeft
+  en:    Resize text box (bottom-left corner)
+  pt-BR: Redimensionar caixa de texto (canto inferior esquerdo)
+editor.resizeTextBoxLeft
+  en:    Resize text box (left border)
+  pt-BR: Redimensionar caixa de texto (borda esquerda)
+editor.textBoxWidth
+  en:    Width: {value}
+  pt-BR: Largura: {value}
+editor.textBoxHeight
+  en:    Height: {value}
+  pt-BR: Altura: {value}
+editor.textBoxLeft
+  en:    Left: {value}
+  pt-BR: Esquerda: {value}
+editor.textBoxTop
+  en:    Top: {value}
+  pt-BR: Topo: {value}
+editor.moveTable
+  en:    Move table
+  pt-BR: Mover tabela

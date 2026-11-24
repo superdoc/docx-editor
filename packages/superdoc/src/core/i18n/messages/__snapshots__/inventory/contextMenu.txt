@@ -1,0 +1,75 @@
+contextMenu.acceptChange
+  en:    Accept change
+  pt-BR: Aceitar alteração
+contextMenu.rejectChange
+  en:    Reject change
+  pt-BR: Rejeitar alteração
+contextMenu.comment
+  en:    Comment
+  pt-BR: Comentar
+contextMenu.cut
+  en:    Cut
+  pt-BR: Recortar
+contextMenu.copy
+  en:    Copy
+  pt-BR: Copiar
+contextMenu.undo
+  en:    Undo
+  pt-BR: Desfazer
+contextMenu.redo
+  en:    Redo
+  pt-BR: Refazer
+contextMenu.insertBookmark
+  en:    Create bookmark
+  pt-BR: Criar indicador
+contextMenu.insertCrossReference
+  en:    Insert cross-reference
+  pt-BR: Inserir referência cruzada
+contextMenu.insertLink
+  en:    Insert link
+  pt-BR: Inserir link
+contextMenu.insertTable
+  en:    Insert table
+  pt-BR: Inserir tabela
+contextMenu.insertFootnote
+  en:    Insert footnote
+  pt-BR: Inserir nota de rodapé
+contextMenu.updateField
+  en:    Update Field
+  pt-BR: Atualizar campo
+contextMenu.updateTableOfContents
+  en:    Update table of contents
+  pt-BR: Atualizar sumário
+contextMenu.insertTextAi
+  en:    Insert text
+  pt-BR: Inserir texto
+contextMenu.editTable
+  en:    Edit table
+  pt-BR: Editar tabela
+contextMenu.tableProperties
+  en:    Table Properties…
+  pt-BR: Propriedades da tabela…
+contextMenu.cellBackground
+  en:    Cell background
+  pt-BR: Cor de fundo da célula
+contextMenu.listRestartNumbering
+  en:    Restart numbering
+  pt-BR: Reiniciar numeração
+contextMenu.listContinueNumbering
+  en:    Continue numbering
+  pt-BR: Continuar numeração
+contextMenu.listDecreaseIndent
+  en:    Decrease indent
+  pt-BR: Diminuir recuo
+contextMenu.listIncreaseIndent
+  en:    Increase indent
+  pt-BR: Aumentar recuo
+contextMenu.commentTitle
+  en:    Comment
+  pt-BR: Comentário
+contextMenu.commentPlaceholder
+  en:    Add a comment
+  pt-BR: Adicione um comentário
+contextMenu.insertTableSize
+  en:    Insert table size
+  pt-BR: Tamanho da nova tabela

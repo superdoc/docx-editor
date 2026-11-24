@@ -1,0 +1,3 @@
+collaborators.anonymous
+  en:    Anonymous
+  pt-BR: Anônimo

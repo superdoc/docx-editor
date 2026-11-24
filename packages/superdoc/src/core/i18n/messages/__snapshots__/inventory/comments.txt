@@ -1,0 +1,3 @@
+comments.inputPlaceholder
+  en:    Add a comment
+  pt-BR: Adicionar um comentário

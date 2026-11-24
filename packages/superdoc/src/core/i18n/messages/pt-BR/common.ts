@@ -1,3 +1,5 @@
-import type { common as english } from '../en/common.js';
+import type { common as english } from '@superdoc/common/ui-strings/common';
 
-export const common = {} satisfies Partial<Record<keyof typeof english, string>>;
+export const common = {
+  cancel: 'Cancelar',
+} satisfies Partial<Record<keyof typeof english, string>>;

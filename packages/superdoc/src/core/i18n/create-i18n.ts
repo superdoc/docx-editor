@@ -4,14 +4,15 @@ import {
   ENGLISH_MESSAGES,
   LOCALE_PACK_LOADERS,
   type BundledLocale,
-  type LocaleMessages,
+  type MessagePack,
+  type PublicUiStringKey,
   type SuperDocStringKey,
 } from './messages/index.js';
 import { DEFAULT_LOCALE, resolveLocale, type RequestedLocale, type ResolvedLocale } from './resolve-locale.js';
 
 export type SuperDocMessageParams = Readonly<Record<string, string | number>>;
 
-export type SuperDocTranslate = (key: SuperDocStringKey, params?: SuperDocMessageParams) => string;
+export type SuperDocTranslate = (key: PublicUiStringKey, params?: SuperDocMessageParams) => string;
 
 export type SuperDocStringLookup = (key: string, params?: SuperDocMessageParams) => string | undefined;
 
@@ -36,7 +37,7 @@ type StringTable = ReadonlyMap<string, string>;
 
 const PLACEHOLDER = /\{(\w+)\}/g;
 
-function flattenMessages(messages: LocaleMessages): ReadonlyMap<string, string> {
+function flattenMessages(messages: MessagePack): ReadonlyMap<string, string> {
   const flat = new Map<string, string>();
   for (const [area, entries] of Object.entries(messages)) {
     for (const [name, value] of Object.entries(entries)) {
@@ -100,7 +101,7 @@ function createSuperDocI18n(
   requestedLocale: RequestedLocale,
   translations: ReadonlyMap<string, StringTable>,
   { packLocale, formatLocale }: ResolvedLocale,
-  pack: LocaleMessages,
+  pack: MessagePack,
 ): SuperDocI18n {
   const packStrings = pack === ENGLISH_MESSAGES ? ENGLISH_STRINGS : flattenMessages(pack);
   const overrides = translations.get(packLocale) ?? new Map<string, string>();

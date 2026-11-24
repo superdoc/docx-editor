@@ -21,4 +21,7 @@ export const contextMenu = {
   listContinueNumbering: 'Continue numbering',
   listDecreaseIndent: 'Decrease indent',
   listIncreaseIndent: 'Increase indent',
+  commentTitle: 'Comment',
+  commentPlaceholder: 'Add a comment',
+  insertTableSize: 'Insert table size',
 };

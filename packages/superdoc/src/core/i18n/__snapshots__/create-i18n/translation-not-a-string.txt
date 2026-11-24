@@ -1,0 +1,8 @@
+options: {"locale":"pt-BR","translations":{"pt-BR":{"toolbar.bold":42}}}
+locale: pt-BR
+lang: pt-BR
+lookup toolbar.bold: Negrito
+lookup toolbar.italic: Itálico
+lookup contextMenu.copy: Copiar
+lookup tableProperties.title: Propriedades da tabela
+warnings: (none)

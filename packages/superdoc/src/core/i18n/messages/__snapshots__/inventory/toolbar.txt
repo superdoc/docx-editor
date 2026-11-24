@@ -1,0 +1,279 @@
+toolbar.toolbarAriaLabel
+  en:    Toolbar
+  pt-BR: Barra de ferramentas
+toolbar.separatorAriaLabel
+  en:    Toolbar separator
+  pt-BR: Separador da barra de ferramentas
+toolbar.optionsAriaLabel
+  en:    {label} options
+  pt-BR: Opções de {label}
+toolbar.applyingListAriaLabel
+  en:    Applying list
+  pt-BR: Aplicando lista
+toolbar.bold
+  en:    Bold
+  pt-BR: Negrito
+toolbar.fontFamily
+  en:    Font family
+  pt-BR: Fonte
+toolbar.ai
+  en:    AI text generation
+  pt-BR: Geração de texto com IA
+toolbar.aiAriaLabel
+  en:    AI
+  pt-BR: IA
+toolbar.fontSize
+  en:    Font size
+  pt-BR: Tamanho da fonte
+toolbar.italic
+  en:    Italic
+  pt-BR: Itálico
+toolbar.underline
+  en:    Underline
+  pt-BR: Sublinhado
+toolbar.highlight
+  en:    Highlight color
+  pt-BR: Cor de realce
+toolbar.highlightAriaLabel
+  en:    Highlight
+  pt-BR: Realce
+toolbar.strikethrough
+  en:    Strikethrough
+  pt-BR: Tachado
+toolbar.color
+  en:    Text color
+  pt-BR: Cor da fonte
+toolbar.colorAriaLabel
+  en:    Color
+  pt-BR: Cor
+toolbar.search
+  en:    Search
+  pt-BR: Localizar
+toolbar.link
+  en:    Link
+  pt-BR: Link
+toolbar.linkAriaLabel
+  en:    Link dropdown
+  pt-BR: Menu de link
+toolbar.image
+  en:    Image
+  pt-BR: Imagem
+toolbar.tableOfContents
+  en:    Table of contents
+  pt-BR: Sumário
+toolbar.watermark
+  en:    Watermark
+  pt-BR: Marca d'água
+toolbar.pageNumber
+  en:    Page number
+  pt-BR: Número de página
+toolbar.pageNumberOptions
+  en:    Page number options
+  pt-BR: Opções de número de página
+toolbar.table
+  en:    Insert table
+  pt-BR: Inserir tabela
+toolbar.tableAriaLabel
+  en:    Table
+  pt-BR: Tabela
+toolbar.tableActions
+  en:    Table options
+  pt-BR: Opções de tabela
+toolbar.tableActionsAriaLabel
+  en:    Table actions
+  pt-BR: Ações de tabela
+toolbar.addRowBefore
+  en:    Insert row above
+  pt-BR: Inserir linha acima
+toolbar.addRowBeforeAriaLabel
+  en:    Add row before
+  pt-BR: Inserir linha antes
+toolbar.addRowAfter
+  en:    Insert row below
+  pt-BR: Inserir linha abaixo
+toolbar.addRowAfterAriaLabel
+  en:    Add row after
+  pt-BR: Inserir linha depois
+toolbar.addColumnBefore
+  en:    Insert column left
+  pt-BR: Inserir coluna à esquerda
+toolbar.addColumnBeforeAriaLabel
+  en:    Add column before
+  pt-BR: Inserir coluna antes
+toolbar.addColumnAfter
+  en:    Insert column right
+  pt-BR: Inserir coluna à direita
+toolbar.addColumnAfterAriaLabel
+  en:    Add column after
+  pt-BR: Inserir coluna depois
+toolbar.deleteRow
+  en:    Delete row
+  pt-BR: Excluir linha
+toolbar.deleteColumn
+  en:    Delete column
+  pt-BR: Excluir coluna
+toolbar.deleteTable
+  en:    Delete table
+  pt-BR: Excluir tabela
+toolbar.removeBorders
+  en:    Remove borders
+  pt-BR: Remover bordas
+toolbar.removeBordersAriaLabel
+  en:    Delete cell and table borders
+  pt-BR: Remover bordas da célula e da tabela
+toolbar.mergeCells
+  en:    Merge cells
+  pt-BR: Mesclar células
+toolbar.splitCell
+  en:    Split cell
+  pt-BR: Dividir célula
+toolbar.splitCellAriaLabel
+  en:    Split cells
+  pt-BR: Dividir células
+toolbar.fixTables
+  en:    Fix tables
+  pt-BR: Corrigir tabelas
+toolbar.textAlign
+  en:    Alignment
+  pt-BR: Alinhamento
+toolbar.textAlignAriaLabel
+  en:    Text align
+  pt-BR: Alinhamento do texto
+toolbar.bulletList
+  en:    Bullet list
+  pt-BR: Lista com marcadores
+toolbar.numberedList
+  en:    Numbered list
+  pt-BR: Lista numerada
+toolbar.indentLeft
+  en:    Left indent
+  pt-BR: Diminuir recuo
+toolbar.indentRight
+  en:    Right indent
+  pt-BR: Aumentar recuo
+toolbar.directionLtr
+  en:    Left-to-right
+  pt-BR: Da esquerda para a direita
+toolbar.directionRtl
+  en:    Right-to-left
+  pt-BR: Da direita para a esquerda
+toolbar.overflowAriaLabel
+  en:    Overflow items
+  pt-BR: Mais itens
+toolbar.zoom
+  en:    Zoom
+  pt-BR: Zoom
+toolbar.measurementUnit
+  en:    Measurement unit
+  pt-BR: Unidade de medida
+toolbar.measurementUnitInches
+  en:    Inches
+  pt-BR: Polegadas
+toolbar.measurementUnitCentimeters
+  en:    Centimeters
+  pt-BR: Centímetros
+toolbar.commentsLayout
+  en:    Comments layout
+  pt-BR: Exibição dos comentários
+toolbar.commentsLayoutSidebar
+  en:    Sidebar
+  pt-BR: Barra lateral
+toolbar.commentsLayoutInline
+  en:    Inline
+  pt-BR: No texto
+toolbar.commentsLayoutAuto
+  en:    Auto
+  pt-BR: Automático
+toolbar.undo
+  en:    Undo
+  pt-BR: Desfazer
+toolbar.redo
+  en:    Redo
+  pt-BR: Refazer
+toolbar.trackChanges
+  en:    Track Changes
+  pt-BR: Controlar alterações
+toolbar.trackChangesAccept
+  en:    Accept changes under selection
+  pt-BR: Aceitar alterações na seleção
+toolbar.trackChangesAcceptAriaLabel
+  en:    Accept tracked changes
+  pt-BR: Aceitar alterações controladas
+toolbar.trackChangesReject
+  en:    Reject changes under selection
+  pt-BR: Rejeitar alterações na seleção
+toolbar.trackChangesRejectAriaLabel
+  en:    Reject tracked changes
+  pt-BR: Rejeitar alterações controladas
+toolbar.trackChangesOriginal
+  en:    Toggle Show Original
+  pt-BR: Mostrar ou ocultar o original
+toolbar.trackChangesFinal
+  en:    Toggle Show Final
+  pt-BR: Mostrar ou ocultar a versão final
+toolbar.clearFormatting
+  en:    Clear formatting
+  pt-BR: Limpar formatação
+toolbar.copyFormat
+  en:    Format painter
+  pt-BR: Pincel de formatação
+toolbar.copyFormatAriaLabel
+  en:    Copy formatting
+  pt-BR: Copiar formatação
+toolbar.deletedTextFormattingUnsupported
+  en:    Select kept text, or accept or reject the deletion before formatting.
+  pt-BR: Selecione um texto mantido ou aceite ou rejeite a exclusão antes de formatar.
+toolbar.lineHeight
+  en:    Line height
+  pt-BR: Espaçamento entre linhas
+toolbar.formatText
+  en:    Format text
+  pt-BR: Formatar texto
+toolbar.ruler
+  en:    Show or hide ruler
+  pt-BR: Mostrar ou ocultar a régua
+toolbar.rulerAriaLabel
+  en:    Ruler
+  pt-BR: Régua
+toolbar.formattingMarks
+  en:    Show or hide formatting marks
+  pt-BR: Mostrar ou ocultar marcas de formatação
+toolbar.formattingMarksAriaLabel
+  en:    Formatting marks
+  pt-BR: Marcas de formatação
+toolbar.pageBreak
+  en:    Insert page break
+  pt-BR: Inserir quebra de página
+toolbar.documentModeAriaLabel
+  en:    Document mode
+  pt-BR: Modo do documento
+toolbar.documentEditingMode
+  en:    Editing
+  pt-BR: Editando
+toolbar.documentSuggestingMode
+  en:    Suggesting
+  pt-BR: Sugerindo
+toolbar.documentViewingMode
+  en:    Viewing
+  pt-BR: Visualizando
+toolbar.documentEditingModeDescription
+  en:    Edit document directly
+  pt-BR: Editar o documento diretamente
+toolbar.documentSuggestingModeDescription
+  en:    Edits become suggestions
+  pt-BR: As edições se tornam sugestões
+toolbar.documentViewingModeDescription
+  en:    View clean version of document only
+  pt-BR: Ver apenas a versão final do documento
+toolbar.linkedStyles
+  en:    Linked styles
+  pt-BR: Estilos vinculados
+toolbar.updateLinkedStyle
+  en:    Update to match selection
+  pt-BR: Atualizar para corresponder à seleção
+toolbar.linkedStylesLoading
+  en:    Loading styles…
+  pt-BR: Carregando estilos…
+toolbar.linkedStylesEmpty
+  en:    No styles available
+  pt-BR: Nenhum estilo disponível

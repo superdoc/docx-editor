@@ -1,0 +1,24 @@
+linkInput.addLinkTitle
+  en:    Add link
+  pt-BR: Adicionar link
+linkInput.editLinkTitle
+  en:    Edit link
+  pt-BR: Editar link
+linkInput.textPlaceholder
+  en:    Text
+  pt-BR: Texto
+linkInput.urlPlaceholder
+  en:    Type or paste a link
+  pt-BR: Digite ou cole um link
+linkInput.openLink
+  en:    Open link
+  pt-BR: Abrir link
+linkInput.remove
+  en:    Remove
+  pt-BR: Remover
+linkInput.apply
+  en:    Apply
+  pt-BR: Aplicar
+linkInput.multiBlockUnsupported
+  en:    Multi-block link selection is unsupported
+  pt-BR: Não é possível criar um link em uma seleção com vários blocos

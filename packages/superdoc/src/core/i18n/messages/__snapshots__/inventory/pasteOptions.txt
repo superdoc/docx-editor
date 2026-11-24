@@ -1,0 +1,9 @@
+pasteOptions.keepSourceFormatting
+  en:    Keep Source Formatting
+  pt-BR: Manter Formatação Original
+pasteOptions.matchDestinationFormatting
+  en:    Match Destination Formatting
+  pt-BR: Mesclar Formatação
+pasteOptions.keepTextOnly
+  en:    Keep Text Only
+  pt-BR: Manter Somente Texto

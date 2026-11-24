@@ -1,0 +1,186 @@
+tableProperties.title
+  en:    Table Properties
+  pt-BR: Propriedades da tabela
+tableProperties.description
+  en:    Only changed settings are applied.
+  pt-BR: Apenas as configurações alteradas são aplicadas.
+tableProperties.applyTo
+  en:    Apply to
+  pt-BR: Aplicar a
+tableProperties.applyToGroup
+  en:    Apply changes to
+  pt-BR: Aplicar alterações a
+tableProperties.cell
+  en:    Cell
+  pt-BR: Célula
+tableProperties.table
+  en:    Table
+  pt-BR: Tabela
+tableProperties.close
+  en:    Close Table Properties
+  pt-BR: Fechar propriedades da tabela
+tableProperties.border
+  en:    Border
+  pt-BR: Borda
+tableProperties.edges
+  en:    Edges
+  pt-BR: Lados
+tableProperties.borderEdges
+  en:    Border edges
+  pt-BR: Lados da borda
+tableProperties.sameAsTable
+  en:    Same as table
+  pt-BR: Igual à tabela
+tableProperties.sameAsStyle
+  en:    Same as style
+  pt-BR: Igual ao estilo
+tableProperties.noBorders
+  en:    No borders
+  pt-BR: Sem bordas
+tableProperties.mixedBorders
+  en:    Mixed borders
+  pt-BR: Bordas mistas
+tableProperties.chooseEdges
+  en:    Choose edges
+  pt-BR: Escolher lados
+tableProperties.allBorders
+  en:    All borders
+  pt-BR: Todas as bordas
+tableProperties.outsideBorders
+  en:    Outside borders
+  pt-BR: Bordas externas
+tableProperties.insideBorders
+  en:    Inside borders
+  pt-BR: Bordas internas
+tableProperties.top
+  en:    Top
+  pt-BR: Superior
+tableProperties.bottom
+  en:    Bottom
+  pt-BR: Inferior
+tableProperties.left
+  en:    Left
+  pt-BR: Esquerda
+tableProperties.right
+  en:    Right
+  pt-BR: Direita
+tableProperties.insideHorizontal
+  en:    Inside horizontal
+  pt-BR: Horizontal interna
+tableProperties.insideVertical
+  en:    Inside vertical
+  pt-BR: Vertical interna
+tableProperties.style
+  en:    Style
+  pt-BR: Estilo
+tableProperties.single
+  en:    Single
+  pt-BR: Simples
+tableProperties.dotted
+  en:    Dotted
+  pt-BR: Pontilhada
+tableProperties.dashed
+  en:    Dashed
+  pt-BR: Tracejada
+tableProperties.double
+  en:    Double
+  pt-BR: Dupla
+tableProperties.width
+  en:    Width
+  pt-BR: Largura
+tableProperties.points
+  en:    {value} pt
+  pt-BR: {value} pt
+tableProperties.color
+  en:    Color
+  pt-BR: Cor
+tableProperties.openBorderPalette
+  en:    Open border color palette
+  pt-BR: Abrir paleta de cores da borda
+tableProperties.borderColorHex
+  en:    Border color hex
+  pt-BR: Cor da borda em hexadecimal
+tableProperties.useColor
+  en:    Use {color}
+  pt-BR: Usar {color}
+tableProperties.moreColors
+  en:    More colors…
+  pt-BR: Mais cores…
+tableProperties.customBorderColor
+  en:    Choose custom border color
+  pt-BR: Escolher cor personalizada da borda
+tableProperties.fill
+  en:    Fill
+  pt-BR: Preenchimento
+tableProperties.mode
+  en:    Mode
+  pt-BR: Modo
+tableProperties.noFill
+  en:    No fill
+  pt-BR: Sem preenchimento
+tableProperties.openFillPalette
+  en:    Open fill color palette
+  pt-BR: Abrir paleta de cores do preenchimento
+tableProperties.fillColorHex
+  en:    Fill color hex
+  pt-BR: Cor do preenchimento em hexadecimal
+tableProperties.customFillColor
+  en:    Choose custom fill color
+  pt-BR: Escolher cor personalizada do preenchimento
+tableProperties.cellMargins
+  en:    Cell margins
+  pt-BR: Margens da célula
+tableProperties.inches
+  en:    in
+  pt-BR: pol
+tableProperties.sameAsWholeTable
+  en:    Same as the whole table
+  pt-BR: Igual à tabela inteira
+tableProperties.marginInInches
+  en:    {side} margin in inches
+  pt-BR: Margem {side} em polegadas
+tableProperties.marginsRange
+  en:    Margins must be between 0 and 2 in.
+  pt-BR: As margens devem estar entre 0 e 2 pol.
+tableProperties.cellAlignment
+  en:    Cell alignment
+  pt-BR: Alinhamento da célula
+tableProperties.alignTopLeft
+  en:    top left
+  pt-BR: superior à esquerda
+tableProperties.alignTopCenter
+  en:    top center
+  pt-BR: superior centralizado
+tableProperties.alignTopRight
+  en:    top right
+  pt-BR: superior à direita
+tableProperties.alignCenterLeft
+  en:    center left
+  pt-BR: centro à esquerda
+tableProperties.alignCenterCenter
+  en:    center center
+  pt-BR: centro centralizado
+tableProperties.alignCenterRight
+  en:    center right
+  pt-BR: centro à direita
+tableProperties.alignBottomLeft
+  en:    bottom left
+  pt-BR: inferior à esquerda
+tableProperties.alignBottomCenter
+  en:    bottom center
+  pt-BR: inferior centralizado
+tableProperties.alignBottomRight
+  en:    bottom right
+  pt-BR: inferior à direita
+tableProperties.preview
+  en:    Preview
+  pt-BR: Visualização
+tableProperties.previewText
+  en:    Text
+  pt-BR: Texto
+tableProperties.previewHint
+  en:    Reflects the edges, fill, and alignment selected above.
+  pt-BR: Mostra as bordas, o preenchimento e o alinhamento selecionados acima.
+tableProperties.save
+  en:    Save
+  pt-BR: Salvar

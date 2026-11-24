@@ -1,0 +1,51 @@
+headerFooter.header
+  en:    Header
+  pt-BR: Cabeçalho
+headerFooter.footer
+  en:    Footer
+  pt-BR: Rodapé
+headerFooter.firstPageHeader
+  en:    First Page Header
+  pt-BR: Cabeçalho da Primeira Página
+headerFooter.firstPageFooter
+  en:    First Page Footer
+  pt-BR: Rodapé da Primeira Página
+headerFooter.evenPageHeader
+  en:    Even Page Header
+  pt-BR: Cabeçalho de Página Par
+headerFooter.evenPageFooter
+  en:    Even Page Footer
+  pt-BR: Rodapé de Página Par
+headerFooter.oddPageHeader
+  en:    Odd Page Header
+  pt-BR: Cabeçalho de Página Ímpar
+headerFooter.oddPageFooter
+  en:    Odd Page Footer
+  pt-BR: Rodapé de Página Ímpar
+headerFooter.sectionLabel
+  en:    {label} -Section {n}-
+  pt-BR: {label} -Seção {n}-
+headerFooter.controls
+  en:    Header and footer controls
+  pt-BR: Controles de cabeçalho e rodapé
+headerFooter.optionsTitle
+  en:    Header and footer options
+  pt-BR: Opções de cabeçalho e rodapé
+headerFooter.options
+  en:    Options
+  pt-BR: Opções
+headerFooter.close
+  en:    Close header and footer
+  pt-BR: Fechar cabeçalho e rodapé
+headerFooter.differentFirstPage
+  en:    Different First Page
+  pt-BR: Primeira Página Diferente
+headerFooter.differentOddEven
+  en:    Different Odd & Even Pages
+  pt-BR: Páginas Pares e Ímpares Diferentes
+headerFooter.headerFromTop
+  en:    Header from Top
+  pt-BR: Cabeçalho a partir da parte superior
+headerFooter.footerFromBottom
+  en:    Footer from Bottom
+  pt-BR: Rodapé a partir da parte inferior

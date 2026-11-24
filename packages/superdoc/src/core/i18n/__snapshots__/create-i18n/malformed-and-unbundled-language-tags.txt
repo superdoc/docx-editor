@@ -1,0 +1,10 @@
+options: {"locale":"pt-BR","translations":{"pt_br":{"toolbar.bold":"malformed"},"fr":{"toolbar.bold":"Gras"}}}
+locale: pt-BR
+lang: pt-BR
+lookup toolbar.bold: Negrito
+lookup toolbar.italic: Itálico
+lookup contextMenu.copy: Copiar
+lookup tableProperties.title: Propriedades da tabela
+warnings:
+  [SuperDoc] Ignoring translations["pt_br"]: it is not a valid BCP 47 language tag.
+  [SuperDoc] Ignoring translations["fr"]: SuperDoc bundles only en, pt-BR.

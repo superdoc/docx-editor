@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { findUnlocalizedText, isUnlocalized, pseudoLocalize } from './pseudo-locale.js';
+import { parseUiMessage } from '@superdoc/common/helpers/format-ui-message';
+import { PSEUDO_STRINGS, findUnlocalizedText, isUnlocalized, pseudoLocalize } from './pseudo-locale.js';
 
 describe('pseudoLocalize', () => {
   it('rewrites letters, keeps placeholders and ICU arguments, and lengthens by about 40%', () => {
@@ -8,6 +9,14 @@ describe('pseudoLocalize', () => {
     expect(pseudoLocalize('{count, plural, one {# row} other {# rows}}')).toBe(
       '⟦{count, plural, one {# ŕöŵ} other {# ŕöŵš}}···⟧',
     );
+  });
+
+  it('keeps every catalog string a valid message', () => {
+    const malformed = Object.entries(PSEUDO_STRINGS).flatMap(([key, text]) => {
+      const message = parseUiMessage(text);
+      return message instanceof Error ? [`${key}: ${message.message}`] : [];
+    });
+    expect(malformed).toEqual([]);
   });
 });
 

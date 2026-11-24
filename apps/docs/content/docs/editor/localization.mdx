@@ -139,6 +139,32 @@ and applies `translations.en`.
 autocompletes the keys, and a misspelled key or a language SuperDoc does not ship fails type checking. At runtime,
 SuperDoc ignores an entry for any other language and logs a warning.
 
+### Labels with a count
+
+Some labels include a number, such as `comments.moreReplies` ("3 more replies") and the tracked-change labels for list
+items. Their values use ICU plural syntax, so each language chooses the right word form for the count:
+
+```ts
+const translations = {
+  'pt-BR': {
+    'comments.moreReplies': '{count, plural, =0 {Sem respostas} one {Mais # resposta} other {Mais # respostas}}',
+  },
+} satisfies SuperDocTranslations;
+```
+
+- `{count, plural, ...}` lists one form per plural category: `zero`, `one`, `two`, `few`, `many`, and `other`. The
+  browser's `Intl.PluralRules` picks the category with the rules of the language the text is written in: a label
+  that falls back to English uses English rules. Every plural needs an `other` form. A form the language never uses,
+  such as `few` in Portuguese, logs a warning and is kept.
+- `=0`, `=1`, `=1.5`, and other `=N` forms match one exact number and take precedence over the category.
+- `#` is the count, formatted for the language: `1.000` in Portuguese. Inside a form, `#` always means the count.
+- A form can contain other `{placeholders}`, such as `{name}`.
+- Apostrophes are plain text; SuperDoc does not use ICU's apostrophe quoting. Braces that do not start a placeholder,
+  such as `{INTERNAL USE}`, are also plain text; inside a form, open and close them in pairs.
+
+SuperDoc supports `plural` only, not `select`, `selectordinal`, or number and date formats. If a `translations` value is
+not valid plural syntax, SuperDoc ignores it, logs a warning, and shows the pack's text.
+
 ### Use your own translation files
 
 If your application already translates its UI, feed SuperDoc's labels from the same files. Build each language's labels
@@ -317,10 +343,11 @@ Each language is a set of message files, one per area. English, the source for e
 
 1. Copy the `pt-BR` folder and name it after the language tag, such as `fr` or `es-MX`.
 2. Translate each value with the terms Microsoft Word uses in that language. Keep `{placeholders}` such as `{name}`
-   unchanged.
+   unchanged. For a `{count, plural, ...}` value, write a form for every plural category the language uses for whole
+   numbers, such as `one`, `few`, and `many` in Russian.
 3. Register the folder in `packages/superdoc/src/core/i18n/messages/index.ts`.
 4. Run the package tests. They check that the folder and its `index.ts` cover every English area, that every key is
-   translated, and that placeholders match.
+   translated, that placeholders match, and that each plural has the language's forms.
 
 Read the [contributing guide](https://github.com/superdoc/docx-editor/blob/main/CONTRIBUTING.md) before you open a pull
 request.

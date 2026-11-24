@@ -260,8 +260,8 @@ trackChanges.lineSpacingDouble
   en:    Double
   pt-BR: Duplo
 trackChanges.lineSpacingLines
-  en:    {count} lines
-  pt-BR: {count} linhas
+  en:    {count, plural, one {# line} other {# lines}}
+  pt-BR: {count, plural, one {# linha} other {# linhas}}
 trackChanges.mergedCells
   en:    Merged cells
   pt-BR: Células mescladas
@@ -290,26 +290,26 @@ trackChanges.addedToList
   en:    Added to list
   pt-BR: Adicionado à lista
 trackChanges.addedItemsToList
-  en:    Added {count} items to a list
-  pt-BR: {count} itens adicionados a uma lista
+  en:    {count, plural, one {Added # item to a list} other {Added # items to a list}}
+  pt-BR: {count, plural, one {# item adicionado a uma lista} other {# itens adicionados a uma lista}}
 trackChanges.removedFromList
   en:    Removed from list
   pt-BR: Removido da lista
 trackChanges.removedItemsFromList
-  en:    Removed {count} items from list
-  pt-BR: {count} itens removidos da lista
+  en:    {count, plural, one {Removed # item from list} other {Removed # items from list}}
+  pt-BR: {count, plural, one {# item removido da lista} other {# itens removidos da lista}}
 trackChanges.indentedItem
   en:    Indented item
   pt-BR: Recuo do item aumentado
 trackChanges.indentedItems
-  en:    Indented {count} items
-  pt-BR: Recuo de {count} itens aumentado
+  en:    {count, plural, one {Indented # item} other {Indented # items}}
+  pt-BR: Recuo de {count, plural, one {# item} other {# itens}} aumentado
 trackChanges.outdentedItem
   en:    Outdented item
   pt-BR: Recuo do item diminuído
 trackChanges.outdentedItems
-  en:    Outdented {count} items
-  pt-BR: Recuo de {count} itens diminuído
+  en:    {count, plural, one {Outdented # item} other {Outdented # items}}
+  pt-BR: Recuo de {count, plural, one {# item} other {# itens}} diminuído
 trackChanges.changedListLevel
   en:    Changed list level
   pt-BR: Nível da lista alterado
@@ -346,12 +346,9 @@ trackChanges.changedIndent
 trackChanges.changedFormatting
   en:    Changed formatting
   pt-BR: Formatação alterada
-trackChanges.changedListFormattingOneItem
-  en:    Changed list formatting (1 item)
-  pt-BR: Formatação da lista alterada (1 item)
 trackChanges.changedListFormattingItems
-  en:    Changed list formatting ({count} items)
-  pt-BR: Formatação da lista alterada ({count} itens)
+  en:    Changed list formatting ({count, plural, one {# item} other {# items}})
+  pt-BR: Formatação da lista alterada ({count, plural, one {# item} other {# itens}})
 trackChanges.cardAddedHyperlink
   en:    Added hyperlink {text}
   pt-BR: Hiperlink inserido: {text}

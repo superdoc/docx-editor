@@ -2225,11 +2225,7 @@ watch(isV2WriteDisabled, (isDisabled) => {
                 class="mini-avatar"
               />
             </div>
-            <span>{{
-              t(collapsedReplyCount === 1 ? 'comments.moreReply' : 'comments.moreReplies', {
-                count: collapsedReplyCount,
-              })
-            }}</span>
+            <span>{{ t('comments.moreReplies', { count: collapsedReplyCount }) }}</span>
           </div>
         </template>
 

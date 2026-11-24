@@ -28,6 +28,26 @@ Recorded output covers every string: `src/core/i18n/messages/__snapshots__/inven
 and the per-surface recordings next to the locale tests. Read each changed
 recording before you accept it; a change you did not intend is a bug.
 
+## Write a count
+
+A string that shows a number of things uses ICU plural syntax, never a second
+key for one:
+
+```ts
+moreReplies: '{count, plural, one {# more reply} other {# more replies}}',
+```
+
+`#` is the count, formatted for the language. `=0` or `=1` forms match an exact
+number. Inside a form, other `{placeholders}` work. Only `plural` is supported:
+no `select`, `selectordinal`, or number skeletons. Write every form the
+language uses for whole numbers, as `Intl.PluralRules` reports them
+(`one`/`other` in English and Portuguese, `one`/`few`/`many` in Russian, `one`/
+`two`/`other` in Hebrew). `src/core/i18n/messages/messages.test.ts` rejects
+malformed syntax, a missing form, a form the language lacks, and changed
+argument names; `messages/__snapshots__/plurals.txt` records each plural at
+several counts. The formatter is `@superdoc/common/helpers/format-ui-message`,
+shared by the public UI, the engine and `@superdoc/contracts`.
+
 ## No interface English outside the catalog
 
 Two checks fail on text a surface renders without the catalog:

@@ -8,15 +8,15 @@ import {
   type PublicUiStringKey,
   type SuperDocStringKey,
 } from './messages/index.js';
+import { formatUiMessage, parseUiMessage, type UiMessage } from '@superdoc/common/helpers/format-ui-message';
 import {
   DEPRECATED_KEY_ALIASES,
   type DeprecatedKeyAliases,
   type DeprecatedStringKey,
 } from './messages/deprecated-keys.js';
-import { interpolate, type SuperDocMessageParams } from './interpolate.js';
 import { DEFAULT_LOCALE, resolveLocale, type RequestedLocale, type ResolvedLocale } from './resolve-locale.js';
 
-export type { SuperDocMessageParams };
+export type SuperDocMessageParams = Readonly<Record<string, string | number>>;
 
 export type SuperDocTranslate = (key: PublicUiStringKey, params?: SuperDocMessageParams) => string;
 
@@ -55,6 +55,12 @@ function flattenMessages(messages: MessagePack): ReadonlyMap<string, string> {
   return flat;
 }
 
+function pluralForms(message: UiMessage): string[] {
+  return message.flatMap((part) =>
+    part.kind === 'plural' ? [...part.branches.keys(), ...[...part.branches.values()].flatMap(pluralForms)] : [],
+  );
+}
+
 export function resolveDeprecatedKeys(
   table: ReadonlyMap<string, string>,
   aliases: DeprecatedKeyAliases,
@@ -72,11 +78,24 @@ export function resolveDeprecatedKeys(
   return resolved;
 }
 
-function readStrings(strings: unknown, tag: string): StringTable {
+function readStrings(tag: string, locale: string, strings: unknown): StringTable {
+  const categories = new Set<string>(new Intl.PluralRules(locale).resolvedOptions().pluralCategories);
   const table = new Map<string, string>();
   if (!isPlainObject(strings)) return table;
   for (const [key, value] of Object.entries(strings)) {
-    if (typeof value === 'string') table.set(key, value);
+    if (typeof value !== 'string') continue;
+    const message = parseUiMessage(value);
+    if (message instanceof Error) {
+      console.warn(`[SuperDoc] Ignoring translations["${tag}"]["${key}"]: ${message.message}.`);
+      continue;
+    }
+    const unused = pluralForms(message).filter((form) => !form.startsWith('=') && !categories.has(form));
+    if (unused.length > 0) {
+      console.warn(
+        `[SuperDoc] translations["${tag}"]["${key}"] has plural forms ${locale} never uses: ${unused.join(', ')}.`,
+      );
+    }
+    table.set(key, value);
   }
   return resolveDeprecatedKeys(table, DEPRECATED_KEY_ALIASES, tag);
 }
@@ -106,7 +125,7 @@ function readTranslations(translations: unknown): ReadonlyMap<string, StringTabl
     if (byLocale.has(locale)) {
       console.warn(`[SuperDoc] translations has more than one entry for ${locale}; using translations["${tag}"].`);
     }
-    byLocale.set(locale, readStrings(strings, tag));
+    byLocale.set(locale, readStrings(tag, locale, strings));
   }
   return byLocale;
 }
@@ -125,8 +144,10 @@ function createSuperDocI18n(
   const overrides = translations.get(packLocale) ?? new Map<string, string>();
 
   const lookup: SuperDocStringLookup = (key, params) => {
-    const template = overrides.get(key) ?? packStrings.get(key) ?? ENGLISH_STRINGS.get(key);
-    return template === undefined ? undefined : interpolate(template, params);
+    const translated = overrides.get(key) ?? packStrings.get(key);
+    if (translated !== undefined) return formatUiMessage(translated, params, packLocale);
+    const english = ENGLISH_STRINGS.get(key);
+    return english === undefined ? undefined : formatUiMessage(english, params, DEFAULT_LOCALE);
   };
 
   const i18n: SuperDocI18n = {

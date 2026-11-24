@@ -14,14 +14,14 @@ splitCell.dimensionRange
   en:    Enter a whole number from 1 to {max} for each dimension.
   pt-BR: Digite um número inteiro de 1 a {max} para cada dimensão.
 splitCell.maxCells
-  en:    Choose a subdivision with at most {max} cells.
-  pt-BR: Escolha uma divisão com no máximo {max} células.
+  en:    {max, plural, one {Choose a subdivision with at most # cell.} other {Choose a subdivision with at most # cells.}}
+  pt-BR: {max, plural, one {Escolha uma divisão com no máximo # célula.} other {Escolha uma divisão com no máximo # células.}}
 splitCell.verticallyMerged
   en:    This vertically merged cell cannot be split here.
   pt-BR: Esta célula mesclada verticalmente não pode ser dividida aqui.
 splitCell.mergedCellRestorable
-  en:    This merged cell can be restored to 1 row and {columns} columns.
-  pt-BR: Esta célula mesclada pode voltar a ter 1 linha e {columns} colunas.
+  en:    This merged cell can be restored to 1 row and {columns, plural, one {# column} other {# columns}}.
+  pt-BR: Esta célula mesclada pode voltar a ter 1 linha e {columns, plural, one {# coluna} other {# colunas}}.
 splitCell.failed
   en:    This cell cannot be split into those rows and columns.
   pt-BR: Esta célula não pode ser dividida nessas linhas e colunas.

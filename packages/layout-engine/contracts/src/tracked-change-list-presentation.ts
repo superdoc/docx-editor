@@ -165,10 +165,7 @@ function buildMixedPresentation(
   memberExcerpts: readonly string[] | undefined,
 ): ListReviewPresentation {
   const excerpts = Array.isArray(memberExcerpts) ? memberExcerpts : [];
-  const labelMessage =
-    deltas.length === 1
-      ? trackedChangeLabel('changedListFormattingOneItem')
-      : trackedChangeLabel('changedListFormattingItems', { count: deltas.length });
+  const labelMessage = trackedChangeLabel('changedListFormattingItems', { count: deltas.length });
   return {
     label: formatTrackedChangeListLabel(labelMessage),
     labelMessage,

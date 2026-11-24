@@ -2,15 +2,54 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vite-plus/test';
 import { uiStrings } from '@superdoc/common/ui-strings';
+import { formatUiMessage, parseUiMessage, type UiMessage } from '@superdoc/common/helpers/format-ui-message';
 import { ENGLISH_MESSAGES, LOCALE_PACK_LOADERS, type MessagePack } from './index.js';
 import { loadBundledLocales, localeLabel } from '../../../test-support/bundled-locales.js';
 
 const ENGLISH: MessagePack = uiStrings;
 
-const PLACEHOLDER = /\{(\w+)\}/g;
+type PluralShape = { readonly name: string; readonly selectors: readonly string[] };
 
-function placeholders(text: string): string[] {
-  return [...text.matchAll(PLACEHOLDER)].map((match) => match[1] ?? '').sort();
+type MessageShape = { readonly arguments: readonly string[]; readonly plurals: readonly PluralShape[] };
+
+function collectShape(message: UiMessage, names: Set<string>, plurals: PluralShape[]): void {
+  for (const part of message) {
+    if (part.kind === 'argument') names.add(part.name);
+    if (part.kind !== 'plural') continue;
+    names.add(part.name);
+    plurals.push({ name: part.name, selectors: [...part.branches.keys()] });
+    for (const branch of part.branches.values()) collectShape(branch, names, plurals);
+  }
+}
+
+function messageShape(text: string): MessageShape | string {
+  const message = parseUiMessage(text);
+  if (message instanceof Error) return `malformed: ${message.message}`;
+  const names = new Set<string>();
+  const plurals: PluralShape[] = [];
+  collectShape(message, names, plurals);
+  return { arguments: [...names].sort(), plurals };
+}
+
+const EXACT_SELECTOR = /^=\d+$/;
+
+function pluralProblems(locale: string, plurals: readonly PluralShape[]): string[] {
+  const rules = new Intl.PluralRules(locale);
+  const categories = new Set<string>(rules.resolvedOptions().pluralCategories);
+  const wholeNumberForms = new Set(Array.from({ length: 1000 }, (_, count) => rules.select(count)));
+  return plurals.flatMap(({ name, selectors }) => [
+    ...selectors
+      .filter((selector) => !categories.has(selector) && !EXACT_SELECTOR.test(selector))
+      .map((selector) => `{${name}}: ${locale} has no "${selector}" form`),
+    ...[...wholeNumberForms]
+      .filter((form) => !selectors.includes(form))
+      .map((form) => `{${name}}: missing the "${form}" form ${locale} uses for whole numbers`),
+  ]);
+}
+
+function argumentNames(text: string): readonly string[] | string {
+  const shape = messageShape(text);
+  return typeof shape === 'string' ? shape : shape.arguments;
 }
 
 function flatten(messages: MessagePack): Map<string, string | undefined> {
@@ -91,6 +130,15 @@ describe('message catalogs', () => {
     }
   });
 
+  it('writes every English string as a valid message with the forms English needs', () => {
+    const problems = [...flatten(ENGLISH)].flatMap(([key, source]) => {
+      const shape = messageShape(String(source));
+      if (typeof shape === 'string') return [`${key}: ${shape}`];
+      return pluralProblems('en', shape.plurals).map((problem) => `${key} ${problem}`);
+    });
+    expect(problems).toEqual([]);
+  });
+
   it('loads the bundled English as the en pack', async () => {
     expect(await LOCALE_PACK_LOADERS.get('en')?.()).toBe(ENGLISH_MESSAGES);
   });
@@ -126,8 +174,17 @@ describe('message catalogs', () => {
       for (const [key, source] of flatten(ENGLISH)) {
         const value = translated.get(key);
         expect(typeof value, `${locale} ${key}`).toBe('string');
-        expect(placeholders(String(value)), `${locale} ${key}`).toEqual(placeholders(String(source)));
+        expect(argumentNames(String(value)), `${locale} ${key}`).toEqual(argumentNames(String(source)));
       }
+    });
+
+    it('writes every plural with the forms the language uses', async () => {
+      const problems = [...flatten(await load())].flatMap(([key, value]) => {
+        const shape = messageShape(String(value));
+        if (typeof shape === 'string') return [`${key}: ${shape}`];
+        return pluralProblems(locale, shape.plurals).map((problem) => `${key} ${problem}`);
+      });
+      expect(problems).toEqual([]);
     });
 
     it('defines no keys English lacks', async () => {
@@ -148,6 +205,29 @@ describe('message catalogs', () => {
       const inconsistent = [...wordingsByPhrase].filter(([, wordings]) => wordings.size > 1);
       expect(inconsistent).toEqual([]);
     });
+  });
+});
+
+describe('plural forms', () => {
+  it('records every plural message in every bundled language at counts that take different forms', async () => {
+    const locales = await loadBundledLocales();
+    const lines = [...flatten(ENGLISH)].flatMap(([key, source]) => {
+      const shape = messageShape(String(source));
+      if (typeof shape === 'string' || shape.plurals.length === 0) return [];
+      return [
+        key,
+        ...[0, 1, 2, 5, 21, 1000].flatMap((count) => {
+          const params = Object.fromEntries(shape.arguments.map((name) => [name, count]));
+          return locales.map(
+            ({ name: locale, i18n }) =>
+              `  ${count} ${localeLabel(locale)}${
+                locale === 'en' ? formatUiMessage(String(source), params, 'en') : i18n.lookup(key, params)
+              }`,
+          );
+        }),
+      ];
+    });
+    await expect(`${lines.join('\n')}\n`).toMatchFileSnapshot('./__snapshots__/plurals.txt');
   });
 });
 

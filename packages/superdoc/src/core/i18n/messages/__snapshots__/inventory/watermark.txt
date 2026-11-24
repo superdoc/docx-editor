@@ -35,8 +35,8 @@ watermark.addWatermark
   en:    Add watermark
   pt-BR: Adicionar marca d'água
 watermark.multipleSelectedNotice
-  en:    Applying uses the settings below for all {count} selected copies.
-  pt-BR: Ao aplicar, as configurações abaixo serão usadas em todas as {count} cópias selecionadas.
+  en:    {count, plural, one {Applying uses the settings below for the selected copy.} other {Applying uses the settings below for all # selected copies.}}
+  pt-BR: {count, plural, one {Ao aplicar, as configurações abaixo serão usadas na cópia selecionada.} other {Ao aplicar, as configurações abaixo serão usadas em todas as # cópias selecionadas.}}
 watermark.settingsLegend
   en:    Watermark settings
   pt-BR: Configurações da marca d'água
@@ -188,8 +188,8 @@ watermark.previewCaption
   en:    Preview at the selected page size
   pt-BR: Visualização no tamanho de página selecionado
 watermark.viewAffectedLocations
-  en:    View {count} affected locations
-  pt-BR: Ver {count} locais afetados
+  en:    {count, plural, one {View # affected location} other {View # affected locations}}
+  pt-BR: {count, plural, one {Ver # local afetado} other {Ver # locais afetados}}
 watermark.staleFallback
   en:    The document changed. Review the latest state before applying.
   pt-BR: O documento foi alterado. Revise o estado mais recente antes de aplicar.
@@ -275,8 +275,8 @@ watermark.impactChanges
   en:    Changes: {locations}. Other locations stay as they are.
   pt-BR: Alterações: {locations}. Os demais locais continuam como estão.
 watermark.impactLocationCount
-  en:    {count} page locations
-  pt-BR: {count} locais de página
+  en:    {count, plural, one {# page location} other {# page locations}}
+  pt-BR: {count, plural, one {# local de página} other {# locais de página}}
 watermark.impactNone
   en:    No matching watermark will change.
   pt-BR: Nenhuma marca d'água correspondente será alterada.

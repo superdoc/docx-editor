@@ -65,6 +65,28 @@ const SCENARIOS: readonly Scenario[] = [
   },
   { name: 'translations-not-an-object', options: { locale: 'pt-BR', translations: 'pt-BR' } },
   { name: 'translation-not-a-string', options: { locale: 'pt-BR', translations: { 'pt-BR': { 'toolbar.bold': 42 } } } },
+  {
+    name: 'plural-forms-the-language-never-uses',
+    options: {
+      locale: 'pt-BR',
+      translations: {
+        'pt-BR': { 'toolbar.bold': '{count, plural, one {Negrito} few {Negritos} =2 {Dois} other {Negritos}}' },
+      },
+    },
+  },
+  {
+    name: 'malformed-plural-translations',
+    options: {
+      locale: 'pt-BR',
+      translations: {
+        'pt-BR': {
+          'toolbar.bold': '{count, plural, one {Negrito}}',
+          'toolbar.italic': '{count, select, other {Itálico}}',
+          'contextMenu.copy': '{count, plural',
+        },
+      },
+    },
+  },
 ];
 
 function recordI18n(options: unknown, i18n: SuperDocI18n, warnings: readonly string[]): string {
@@ -104,6 +126,39 @@ describe('createSuperDocI18n', () => {
     expect(i18n.t('toolbar.bold')).toBe('Bold {who} {missing}');
   });
 
+  it('chooses plural forms with the rules of the interface language', async () => {
+    const english = await loadSuperDocI18n({ locale: 'en' });
+    const portuguese = await loadSuperDocI18n({ locale: 'pt-BR' });
+    expect([0, 1, 2].map((count) => english.t('comments.moreReplies', { count }))).toEqual([
+      '0 more replies',
+      '1 more reply',
+      '2 more replies',
+    ]);
+    expect([0, 1, 2, 1000].map((count) => portuguese.t('comments.moreReplies', { count }))).toEqual([
+      'Mais 0 resposta',
+      'Mais 1 resposta',
+      'Mais 2 respostas',
+      'Mais 1.000 respostas',
+    ]);
+  });
+
+  it('formats plural syntax in translations, with exact matches and nested placeholders', async () => {
+    const i18n = await loadSuperDocI18n({
+      locale: 'pt-BR',
+      translations: {
+        'pt-BR': {
+          'comments.moreReplies':
+            '{count, plural, =0 {Sem respostas} one {Mais uma resposta de {name}} other {Mais # respostas de {name}}}',
+        },
+      },
+    });
+    expect([0, 1, 3].map((count) => i18n.t('comments.moreReplies', { count, name: 'Ana' }))).toEqual([
+      'Sem respostas',
+      'Mais uma resposta de Ana',
+      'Mais 3 respostas de Ana',
+    ]);
+  });
+
   it('looks up untyped keys for the engine and reports unknown keys as undefined', async () => {
     const i18n = await loadSuperDocI18n({ locale: 'pt-BR' });
     expect(i18n.lookup('contextMenu.updateTableOfContents')).toBe('Atualizar Sumário');
@@ -135,6 +190,18 @@ describe('createSuperDocI18n', () => {
 
   it('is immutable', async () => {
     expect(Object.isFrozen(await loadSuperDocI18n({ locale: 'pt-BR' }))).toBe(true);
+  });
+
+  it('formats a string that fell back to English with English plural rules', async () => {
+    vi.resetModules();
+    vi.doMock('./messages/pt-BR/index.js', () => ({ ptBR: { comments: {} } }));
+    const { loadSuperDocI18n: loadPartialPack } = await import('./create-i18n.js');
+    const i18n = await loadPartialPack({
+      locale: 'pt-BR',
+      translations: { 'pt-BR': { 'toolbar.bold': '{count, plural, one {# negrito} other {# negritos}}' } },
+    });
+    expect(i18n.t('toolbar.bold', { count: 0 })).toBe('0 negrito');
+    expect(i18n.t('comments.moreReplies', { count: 0 })).toBe('0 more replies');
   });
 
   it('records the English fallback when a pack cannot be loaded', async () => {

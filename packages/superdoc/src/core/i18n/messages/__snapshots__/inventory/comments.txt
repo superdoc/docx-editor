@@ -40,12 +40,9 @@ comments.resolvedBy
 comments.resolvedSection
   en:    Resolved
   pt-BR: Resolvidos
-comments.moreReply
-  en:    {count} more reply
-  pt-BR: Mais {count} resposta
 comments.moreReplies
-  en:    {count} more replies
-  pt-BR: Mais {count} respostas
+  en:    {count, plural, one {# more reply} other {# more replies}}
+  pt-BR: {count, plural, one {Mais # resposta} other {Mais # respostas}}
 comments.saveFailed
   en:    Your comment could not be saved.
   pt-BR: Não foi possível salvar o comentário.

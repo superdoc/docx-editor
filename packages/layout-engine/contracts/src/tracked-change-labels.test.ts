@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test';
+import { formatUiMessage } from '@superdoc/common/helpers/format-ui-message';
 import {
   formatTrackedChangeLabel,
   formatTrackedChangeListLabel,
@@ -17,17 +18,23 @@ const PORTUGUESE: Readonly<Record<string, string>> = {
   'trackChanges.changedListStyleFromTo': 'Estilo da lista alterado: {from} → {to}',
   'trackChanges.listStyleNumbers': 'números',
   'trackChanges.listStyleBullets': 'marcadores',
-  'trackChanges.addedItemsToList': '{count} itens adicionados a uma lista',
+  'trackChanges.addedItemsToList':
+    '{count, plural, one {# item adicionado a uma lista} other {# itens adicionados a uma lista}}',
 };
 
-const portuguese: TrackedChangeLabelLookup = (key, params = {}) =>
-  PORTUGUESE[key]?.replace(/\{(\w+)\}/g, (placeholder, name: string) => String(params[name] ?? placeholder));
+const portuguese: TrackedChangeLabelLookup = (key, params) => {
+  const template = PORTUGUESE[key];
+  return template === undefined ? undefined : formatUiMessage(template, params, 'pt-BR');
+};
 
 describe('tracked-change labels', () => {
   it('formats English from the code without a lookup', () => {
     expect(formatTrackedChangeLabel(trackedChangeLabel('addedRow'))).toBe('Added row');
     expect(formatTrackedChangeLabel(trackedChangeLabel('addedItemsToList', { count: 3 }))).toBe(
       'Added 3 items to a list',
+    );
+    expect(formatTrackedChangeLabel(trackedChangeLabel('addedItemsToList', { count: 1 }))).toBe(
+      'Added 1 item to a list',
     );
   });
 

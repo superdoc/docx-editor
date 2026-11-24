@@ -847,6 +847,10 @@ importers:
   packages/layout-engine: {}
 
   packages/layout-engine/contracts:
+    dependencies:
+      '@superdoc/common':
+        specifier: workspace:*
+        version: link:../../../shared/common
     devDependencies:
       vite-plus:
         specifier: 'catalog:'

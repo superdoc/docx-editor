@@ -346,9 +346,6 @@ changedIndent {}
 changedFormatting {}
   en:    Changed formatting
   pt-BR: Formatação alterada
-changedListFormattingOneItem {}
-  en:    Changed list formatting (1 item)
-  pt-BR: Formatação da lista alterada (1 item)
 changedListFormattingItems {"count":3}
   en:    Changed list formatting (3 items)
   pt-BR: Formatação da lista alterada (3 itens)

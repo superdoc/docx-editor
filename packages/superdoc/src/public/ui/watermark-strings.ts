@@ -1,5 +1,6 @@
 import { watermark as englishWatermark } from '@superdoc/common/ui-strings/watermark';
-import { interpolate, type SuperDocMessageParams } from '../../core/i18n/interpolate.js';
+import { formatUiMessage } from '@superdoc/common/helpers/format-ui-message';
+import type { SuperDocMessageParams } from '../../core/i18n/create-i18n.js';
 
 export type WatermarkStringKey = `watermark.${Extract<keyof typeof englishWatermark, string>}`;
 
@@ -13,5 +14,5 @@ const ENGLISH_TEMPLATES: ReadonlyMap<string, string> = new Map(Object.entries(en
 
 export const ENGLISH_WATERMARK_STRINGS: WatermarkStrings = {
   lang: undefined,
-  t: (key, params) => interpolate(ENGLISH_TEMPLATES.get(key.slice(AREA_PREFIX.length)) ?? key, params),
+  t: (key, params) => formatUiMessage(ENGLISH_TEMPLATES.get(key.slice(AREA_PREFIX.length)) ?? key, params, 'en'),
 };

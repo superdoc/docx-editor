@@ -61,7 +61,7 @@ function isLabelCode(code: string): code is TrackedChangeLabelCode {
 
 function sampleParams(template: string): Record<string, TrackedChangeLabelParam> {
   return Object.fromEntries(
-    [...template.matchAll(/\{(\w+)\}/g)].flatMap(([, name]) => {
+    [...template.matchAll(/\{(\w+)[},]/g)].flatMap(([, name]) => {
       const value = name ? SAMPLE_PARAMS[name] : undefined;
       return name && value !== undefined ? [[name, value]] : [];
     }),

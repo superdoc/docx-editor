@@ -1,14 +1,16 @@
+import { formatUiMessage } from '@superdoc/common/helpers/format-ui-message';
+
 export const TRACKED_CHANGE_LIST_LABELS = {
   mergedListItems: 'Merged list items',
   splitListItem: 'Split list item',
   addedToList: 'Added to list',
-  addedItemsToList: 'Added {count} items to a list',
+  addedItemsToList: '{count, plural, one {Added # item to a list} other {Added # items to a list}}',
   removedFromList: 'Removed from list',
-  removedItemsFromList: 'Removed {count} items from list',
+  removedItemsFromList: '{count, plural, one {Removed # item from list} other {Removed # items from list}}',
   indentedItem: 'Indented item',
-  indentedItems: 'Indented {count} items',
+  indentedItems: '{count, plural, one {Indented # item} other {Indented # items}}',
   outdentedItem: 'Outdented item',
-  outdentedItems: 'Outdented {count} items',
+  outdentedItems: '{count, plural, one {Outdented # item} other {Outdented # items}}',
   changedListLevel: 'Changed list level',
   changedListStyle: 'Changed list style',
   changedListStyleFromTo: 'Changed list style: {from} → {to}',
@@ -21,8 +23,7 @@ export const TRACKED_CHANGE_LIST_LABELS = {
   restartedNumberingAt: 'Restarted numbering at {start}',
   changedIndent: 'Changed indent',
   changedFormatting: 'Changed formatting',
-  changedListFormattingOneItem: 'Changed list formatting (1 item)',
-  changedListFormattingItems: 'Changed list formatting ({count} items)',
+  changedListFormattingItems: 'Changed list formatting ({count, plural, one {# item} other {# items}})',
 } as const;
 
 export const TRACKED_CHANGE_ROW_LABELS = {
@@ -113,7 +114,7 @@ export const TRACKED_CHANGE_ROW_LABELS = {
   lineSpacingAtLeast: 'At least {value}',
   lineSpacingSingle: 'Single',
   lineSpacingDouble: 'Double',
-  lineSpacingLines: '{count} lines',
+  lineSpacingLines: '{count, plural, one {# line} other {# lines}}',
   mergedCells: 'Merged cells',
   splitCells: 'Split cells',
   splitTable: 'Split table',
@@ -142,13 +143,7 @@ export type TrackedChangeLabelLookup = (
 
 const TRACKED_CHANGE_LABEL_AREA = 'trackChanges';
 
-const PLACEHOLDER = /\{(\w+)\}/g;
-
-function fillTemplate(template: string, params: Readonly<Record<string, string | number>>): string {
-  return template.replace(PLACEHOLDER, (placeholder, name: string) =>
-    Object.prototype.hasOwnProperty.call(params, name) ? String(params[name]) : placeholder,
-  );
-}
+const ENGLISH_LOCALE = 'en';
 
 function isDocumentExcerpt(param: TrackedChangeLabelParam): param is TrackedChangeDocumentExcerpt {
   return typeof param === 'object' && 'excerpt' in param;
@@ -170,7 +165,7 @@ function fillTrackedChangeLabel(
   const translated = lookup?.(`${TRACKED_CHANGE_LABEL_AREA}.${message.code}`, params);
   if (translated !== undefined) return translated;
   const template = english(message.code);
-  return template === undefined ? undefined : fillTemplate(template, params);
+  return template === undefined ? undefined : formatUiMessage(template, params, ENGLISH_LOCALE);
 }
 
 export function trackedChangeLabel(

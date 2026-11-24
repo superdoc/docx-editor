@@ -1,16 +1,17 @@
-import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
+import { afterEach, describe, expect, it } from 'vite-plus/test';
 import { mount, type VueWrapper } from '@vue/test-utils';
 import { nextTick, type Component } from 'vue';
 import { ENGLISH_I18N, loadSuperDocI18n, type SuperDocI18n } from '../../../core/i18n/create-i18n.js';
 import { recordSurfaceText } from '../../../test-support/surface-text.js';
 import { SUPERDOC_I18N_KEY } from '../../../composables/use-superdoc-i18n.js';
-import LinkInput from './LinkInput.vue';
-import PageNumberMenu from './PageNumberMenu.vue';
-import IconGrid from './IconGrid.vue';
-import AlignmentButtons from './AlignmentButtons.vue';
 import LinkedStyle from './LinkedStyle.vue';
-import AIWriter from './AIWriter.vue';
 import { localizedBulletStyleButtons } from './list-style-buttons.js';
+import {
+  LINKED_STYLES,
+  TOOLBAR_POPUP_SURFACES as SURFACES,
+  propsFor,
+} from '../../../test-support/toolbar-popup-surfaces.js';
+import { loadBundledLocales, localeLabel } from '../../../test-support/bundled-locales.js';
 
 const portuguese = await loadSuperDocI18n({ locale: 'pt-BR' });
 const portugueseWithOverride = await loadSuperDocI18n({
@@ -34,47 +35,8 @@ function render(component: Component, i18n: SuperDocI18n | null, props: Record<s
   return wrapper;
 }
 
-const pageNumberProps = {
-  pageNumbersState: { enabled: true, disabled: false },
-  applyPageNumbers: vi.fn(async () => true),
-  removePageNumbers: vi.fn(async () => true),
-  insertAtCursor: vi.fn(async () => true),
-  close: vi.fn(),
-};
-
-const color = { label: 'black', icon: '', value: '#111111', style: {} };
-
-const LINKED_STYLES = [
-  { id: 'Normal', name: 'Normal' },
-  { id: 'Heading1', name: 'heading 1' },
-  { id: 'ListParagraph', name: 'List Paragraph' },
-  { id: 'ContractClause', name: 'Contract clause' },
-];
-
-type SurfaceProps = Record<string, unknown> | ((i18n: SuperDocI18n) => Record<string, unknown>);
-
-function propsFor(props: SurfaceProps | undefined, i18n: SuperDocI18n): Record<string, unknown> {
-  return typeof props === 'function' ? props(i18n) : (props ?? {});
-}
-
-const SURFACES: readonly { readonly name: string; readonly component: Component; readonly props?: SurfaceProps }[] = [
-  { name: 'link-input-add', component: LinkInput },
-  { name: 'link-input-edit', component: LinkInput, props: { href: 'https://superdoc.dev' } },
-  { name: 'link-input-anchor', component: LinkInput, props: { href: '#_Toc1' } },
-  { name: 'page-number-menu', component: PageNumberMenu, props: pageNumberProps },
-  { name: 'color-grid', component: IconGrid, props: { icons: [[color]], customIcons: [[color]], hasNoneIcon: true } },
-  { name: 'alignment', component: AlignmentButtons },
-  {
-    name: 'linked-style',
-    component: LinkedStyle,
-    props: (i18n) => ({ styles: LINKED_STYLES, updateLabel: i18n.t('toolbar.updateLinkedStyle') }),
-  },
-  { name: 'ai-writer', component: AIWriter, props: { handleClose: vi.fn() } },
-];
-
 const LOCALES: readonly { readonly name: string; readonly i18n: SuperDocI18n }[] = [
-  { name: 'en', i18n: ENGLISH_I18N },
-  { name: 'pt-BR', i18n: portuguese },
+  ...(await loadBundledLocales()),
   { name: 'pt-BR-with-translations', i18n: portugueseWithOverride },
 ];
 
@@ -98,10 +60,9 @@ describe('toolbar popup locale', () => {
   });
 
   it('records the bullet style names', async () => {
-    const lines = [
-      ...localizedBulletStyleButtons(ENGLISH_I18N.t).map((button) => `en:    ${button.ariaLabel}`),
-      ...localizedBulletStyleButtons(portuguese.t).map((button) => `pt-BR: ${button.ariaLabel}`),
-    ];
+    const lines = (await loadBundledLocales()).flatMap(({ name, i18n }) =>
+      localizedBulletStyleButtons(i18n.t).map((button) => `${localeLabel(name)}${button.ariaLabel}`),
+    );
     await expect(`${lines.join('\n')}\n`).toMatchFileSnapshot('./__snapshots__/popups-locale/bullet-styles.txt');
   });
 

@@ -1,4 +1,5 @@
 export const toolbar = {
+  disabledSuffix: '(disabled)',
   toolbarAriaLabel: 'Toolbar',
   separatorAriaLabel: 'Toolbar separator',
   optionsAriaLabel: '{label} options',

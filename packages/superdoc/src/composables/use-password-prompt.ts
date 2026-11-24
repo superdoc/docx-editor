@@ -10,24 +10,27 @@ import type {
   ResolvedPasswordPromptTexts,
   SurfaceHandle,
 } from '../core/types/index.js';
+import { ENGLISH_I18N, type SuperDocTranslate } from '../core/i18n/create-i18n.js';
 
 const RECOVERABLE_CODES = ['DOCX_PASSWORD_REQUIRED', 'DOCX_PASSWORD_INVALID'];
 
 const SIGNAL_TIMEOUT_MS = 30_000;
 
-const DEFAULT_TEXTS: ResolvedPasswordPromptTexts = {
-  title: 'Password Required',
-  invalidTitle: 'Incorrect Password',
-  description: 'This document is password protected. Enter the password to open it.',
-  placeholder: 'Enter password',
-  inputAriaLabel: 'Document password',
-  submitLabel: 'Open',
-  cancelLabel: 'Cancel',
-  busyLabel: 'Decrypting…',
-  invalidMessage: 'Incorrect password. Please try again.',
-  timeoutMessage: 'Timed out while decrypting. Please try again.',
-  genericErrorMessage: 'Unable to decrypt this document.',
-};
+export function localizedPasswordPromptTexts(t: SuperDocTranslate): ResolvedPasswordPromptTexts {
+  return {
+    title: t('passwordPrompt.title'),
+    invalidTitle: t('passwordPrompt.invalidTitle'),
+    description: t('passwordPrompt.description'),
+    placeholder: t('passwordPrompt.placeholder'),
+    inputAriaLabel: t('passwordPrompt.inputAriaLabel'),
+    submitLabel: t('passwordPrompt.submitLabel'),
+    cancelLabel: t('passwordPrompt.cancelLabel'),
+    busyLabel: t('passwordPrompt.busyLabel'),
+    invalidMessage: t('passwordPrompt.invalidMessage'),
+    timeoutMessage: t('passwordPrompt.timeoutMessage'),
+    genericErrorMessage: t('passwordPrompt.genericErrorMessage'),
+  };
+}
 
 export interface PasswordPromptDocument {
   id: string;
@@ -52,6 +55,7 @@ export interface UsePasswordPromptOptions {
    * Receives the original exception payload so the host can re-emit it unchanged.
    */
   onUnhandled?: (doc: PasswordPromptDocument, errorCode: string, originalException?: PasswordPromptException) => void;
+  translate?: SuperDocTranslate;
 }
 
 interface QueueEntry {
@@ -93,7 +97,9 @@ export function usePasswordPrompt({
   getSurfaceManager,
   getPasswordPromptConfig,
   onUnhandled,
+  translate = ENGLISH_I18N.t,
 }: UsePasswordPromptOptions) {
+  const defaultTexts = localizedPasswordPromptTexts(translate);
   /**
    * Pending password-prompt requests waiting for a free `activePrompt` slot.
    * `originalException` is preserved so `onUnhandled` can re-emit the host's
@@ -306,7 +312,7 @@ export function usePasswordPrompt({
     const raw = getPasswordPromptConfig();
 
     if (raw === false) {
-      return { enabled: false, texts: DEFAULT_TEXTS };
+      return { enabled: false, texts: defaultTexts };
     }
 
     const cfg: PasswordPromptConfig = typeof raw === 'object' && raw !== null ? raw : {};
@@ -318,17 +324,17 @@ export function usePasswordPrompt({
     }
 
     const texts: ResolvedPasswordPromptTexts = {
-      title: cfg.title ?? DEFAULT_TEXTS.title,
-      invalidTitle: cfg.invalidTitle ?? DEFAULT_TEXTS.invalidTitle,
-      description: cfg.description ?? DEFAULT_TEXTS.description,
-      placeholder: cfg.placeholder ?? DEFAULT_TEXTS.placeholder,
-      inputAriaLabel: cfg.inputAriaLabel ?? DEFAULT_TEXTS.inputAriaLabel,
-      submitLabel: cfg.submitLabel ?? DEFAULT_TEXTS.submitLabel,
-      cancelLabel: cfg.cancelLabel ?? DEFAULT_TEXTS.cancelLabel,
-      busyLabel: cfg.busyLabel ?? DEFAULT_TEXTS.busyLabel,
-      invalidMessage: cfg.invalidMessage ?? DEFAULT_TEXTS.invalidMessage,
-      timeoutMessage: cfg.timeoutMessage ?? DEFAULT_TEXTS.timeoutMessage,
-      genericErrorMessage: cfg.genericErrorMessage ?? DEFAULT_TEXTS.genericErrorMessage,
+      title: cfg.title ?? defaultTexts.title,
+      invalidTitle: cfg.invalidTitle ?? defaultTexts.invalidTitle,
+      description: cfg.description ?? defaultTexts.description,
+      placeholder: cfg.placeholder ?? defaultTexts.placeholder,
+      inputAriaLabel: cfg.inputAriaLabel ?? defaultTexts.inputAriaLabel,
+      submitLabel: cfg.submitLabel ?? defaultTexts.submitLabel,
+      cancelLabel: cfg.cancelLabel ?? defaultTexts.cancelLabel,
+      busyLabel: cfg.busyLabel ?? defaultTexts.busyLabel,
+      invalidMessage: cfg.invalidMessage ?? defaultTexts.invalidMessage,
+      timeoutMessage: cfg.timeoutMessage ?? defaultTexts.timeoutMessage,
+      genericErrorMessage: cfg.genericErrorMessage ?? defaultTexts.genericErrorMessage,
     };
 
     return {

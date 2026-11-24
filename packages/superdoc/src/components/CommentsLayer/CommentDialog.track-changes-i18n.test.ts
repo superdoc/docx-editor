@@ -10,8 +10,10 @@ import { SUPERDOC_I18N_KEY } from '../../composables/use-superdoc-i18n.js';
 import { ENGLISH_I18N, loadSuperDocI18n, type SuperDocI18n } from '../../core/i18n/create-i18n.js';
 import { globalPropertiesWith } from '../../test-support/global-properties.js';
 import { recordSurfaceText } from '../../test-support/surface-text.js';
+import { loadBundledLocales } from '../../test-support/bundled-locales.js';
 
 const PORTUGUESE = await loadSuperDocI18n({ locale: 'pt-BR' });
+const BUNDLED_LOCALES = await loadBundledLocales();
 
 const addedText = trackedChangeLabel('addedText');
 
@@ -208,25 +210,21 @@ describe('CommentDialog tracked-change labels in the viewer locale', () => {
     },
   ];
 
-  it.each(
-    CARDS.flatMap((card) =>
-      [
-        { locale: 'en', i18n: ENGLISH_I18N },
-        { locale: 'pt-BR', i18n: PORTUGUESE },
-      ].map((locale) => ({ ...card, ...locale })),
-    ),
-  )('records the $name card in $locale', async ({ name, comment, locale, i18n }) => {
-    const host = document.body.appendChild(document.createElement('div'));
-    const wrapper = mountCard(comment(), i18n, host);
-    try {
-      await expect(recordSurfaceText(host)).toMatchFileSnapshot(
-        `./__snapshots__/CommentDialog-track-changes/${name}.${locale}.txt`,
-      );
-    } finally {
-      wrapper.unmount();
-      host.remove();
-    }
-  });
+  it.each(CARDS.flatMap((card) => BUNDLED_LOCALES.map(({ name, i18n }) => ({ ...card, locale: name, i18n }))))(
+    'records the $name card in $locale',
+    async ({ name, comment, locale, i18n }) => {
+      const host = document.body.appendChild(document.createElement('div'));
+      const wrapper = mountCard(comment(), i18n, host);
+      try {
+        await expect(recordSurfaceText(host)).toMatchFileSnapshot(
+          `./__snapshots__/CommentDialog-track-changes/${name}.${locale}.txt`,
+        );
+      } finally {
+        wrapper.unmount();
+        host.remove();
+      }
+    },
+  );
 
   it('shows two viewers their own label for the same shared change without changing its values', () => {
     const comment = addedRowComment();

@@ -6,6 +6,7 @@ import SurfaceHost from '../../components/surfaces/SurfaceHost.vue';
 import { createWatermarkController } from './watermark-controller.js';
 import { recordSurfaceText } from '../../test-support/surface-text.js';
 import { loadSuperDocI18n } from '../../core/i18n/create-i18n.js';
+import { TRANSLATED_LOCALES } from '../../test-support/bundled-locales.js';
 
 const section = {
   address: { kind: 'section', sectionId: 'section-0' },
@@ -426,7 +427,7 @@ describe('watermark dialog locale', () => {
 
   it.each([
     { name: 'en', load: async () => undefined },
-    { name: 'pt-BR', load: () => loadSuperDocI18n({ locale: 'pt-BR' }) },
+    ...TRANSLATED_LOCALES.map((locale) => ({ name: locale, load: () => loadSuperDocI18n({ locale }) })),
   ])('records the dialog, its sections, impact and announcement in $name', async ({ name, load }) => {
     const { h, host } = await openDialog(await load());
     const ariaLabel = h.manager.activeDialog.value?.request.ariaLabel ?? '(closed)';

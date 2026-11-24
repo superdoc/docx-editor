@@ -22,4 +22,6 @@ export const editor = {
   textBoxLeft: 'Left: {value}',
   textBoxTop: 'Top: {value}',
   moveTable: 'Move table',
+  imageWidth: 'Width: {value}',
+  imageHeight: 'Height: {value}',
 };

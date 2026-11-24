@@ -67,3 +67,9 @@ editor.textBoxTop
 editor.moveTable
   en:    Move table
   pt-BR: Mover tabela
+editor.imageWidth
+  en:    Width: {value}
+  pt-BR: Largura: {value}
+editor.imageHeight
+  en:    Height: {value}
+  pt-BR: Altura: {value}

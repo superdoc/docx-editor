@@ -550,10 +550,12 @@ const {
 const { handlePageReady, modules, user, getDocument } = superdocStore;
 
 // Password prompt coordinator — uses surfaces to show a dialog for encrypted DOCX files.
+const i18n = useSuperDocI18n();
 const surfaceManager = inject<SurfaceManager | null>('surfaceManager', null);
 const passwordPrompt = usePasswordPrompt({
   getSurfaceManager: () => surfaceManager,
   getPasswordPromptConfig: () => proxy.$superdoc?.config?.modules?.surfaces?.passwordPrompt,
+  translate: i18n.t,
   onUnhandled: (doc, errorCode, originalException) => {
     // The password prompt initially claimed this error but could not show a dialog
     // (resolver returned { type: 'none' }, config was invalid, or resolver threw).
@@ -624,7 +626,6 @@ const floatingComments = computed(() => {
 });
 
 const { isHighContrastMode } = useHighContrastMode();
-const i18n = useSuperDocI18n();
 const { uiFontFamily } = useUiFontFamily();
 
 // Review visibility reads the comments-store reactive authority

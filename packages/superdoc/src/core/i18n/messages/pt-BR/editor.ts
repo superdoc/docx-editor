@@ -24,4 +24,6 @@ export const editor = {
   textBoxLeft: 'Esquerda: {value}',
   textBoxTop: 'Topo: {value}',
   moveTable: 'Mover tabela',
+  imageWidth: 'Largura: {value}',
+  imageHeight: 'Altura: {value}',
 } satisfies Partial<Record<keyof typeof english, string>>;

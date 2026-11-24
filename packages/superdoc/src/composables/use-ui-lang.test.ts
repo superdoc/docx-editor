@@ -45,6 +45,38 @@ function sfcLangViolations(source: string): string[] {
   return nodeLangViolations(parse(source).descriptor.template?.ast?.children ?? []);
 }
 
+const LITERAL_TEXT_ATTRIBUTES = new Set([
+  'title',
+  'placeholder',
+  'alt',
+  'aria-label',
+  'aria-roledescription',
+  'aria-description',
+]);
+const READABLE_TEXT = /\p{L}{2,}/u;
+const HTML_COMMENT = '<!--';
+const DEVELOPMENT_APP = 'dev/';
+
+function nodeLiteralText(nodes: readonly TemplateNode[]): string[] {
+  return nodes.flatMap((node) => {
+    if ('content' in node && typeof node.content === 'string') {
+      const isText = !node.loc.source.startsWith(HTML_COMMENT) && READABLE_TEXT.test(node.content);
+      return isText ? [JSON.stringify(node.content.trim())] : [];
+    }
+    if (!('tag' in node)) return [];
+    const attributes = node.props.flatMap((prop) =>
+      !('modifiers' in prop) && LITERAL_TEXT_ATTRIBUTES.has(prop.name) && READABLE_TEXT.test(prop.value?.content ?? '')
+        ? [prop.loc.source]
+        : [],
+    );
+    return [...attributes, ...nodeLiteralText(node.children)];
+  });
+}
+
+function sfcLiteralText(source: string): string[] {
+  return nodeLiteralText(parse(source).descriptor.template?.ast?.children ?? []);
+}
+
 function langBindingViolations(template: string): string[] {
   return sfcLangViolations(`<template>${template}</template>`);
 }
@@ -109,5 +141,24 @@ describe('interface lang bindings', () => {
       );
     });
     expect(violations).toEqual([]);
+  });
+});
+
+describe('interface text in templates', () => {
+  it('finds readable literal text and text attributes', () => {
+    expect(
+      sfcLiteralText(
+        '<template><span>Save</span><b title="Close">{{ t(\'x\') }}</b><i aria-label="…">1.5</i><input :placeholder="p" /></template>',
+      ),
+    ).toEqual(['"Save"', 'title="Close"']);
+  });
+
+  it('takes every built-in template string from the catalog', () => {
+    const literals = vueFiles()
+      .filter((file) => !relative(SRC_ROOT, file).startsWith(DEVELOPMENT_APP))
+      .flatMap((file) =>
+        sfcLiteralText(readFileSync(file, 'utf8')).map((text) => `${relative(SRC_ROOT, file)}: ${text}`),
+      );
+    expect(literals).toEqual([]);
   });
 });

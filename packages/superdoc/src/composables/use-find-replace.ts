@@ -59,7 +59,7 @@ type UseFindReplaceOptions = {
   translate?: SuperDocTranslate;
 };
 
-function localizedFindReplaceTexts(t: SuperDocTranslate): ResolvedFindReplaceTexts {
+export function localizedFindReplaceTexts(t: SuperDocTranslate): ResolvedFindReplaceTexts {
   return {
     findPlaceholder: t('search.findPlaceholder'),
     findAriaLabel: t('search.findAriaLabel'),

@@ -1,9 +1,9 @@
-import { readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vite-plus/test';
 import { uiStrings } from '@superdoc/common/ui-strings';
-import { loadSuperDocI18n } from '../create-i18n.js';
 import { ENGLISH_MESSAGES, LOCALE_PACK_LOADERS, type MessagePack } from './index.js';
+import { loadBundledLocales, localeLabel } from '../../../test-support/bundled-locales.js';
 
 const ENGLISH: MessagePack = uiStrings;
 
@@ -55,6 +55,19 @@ function areaDifference(composed: Iterable<string>, expected: readonly string[])
 const ENGLISH_AREAS = areaFiles(ENGLISH_FOLDER);
 const NO_DIFFERENCE = { missing: [], extra: [] };
 
+function glossaryRows(markdown: string): string[][] {
+  return markdown
+    .split('\n')
+    .filter((line) => line.startsWith('|') && !/^\|[\s|:-]+\|$/.test(line))
+    .slice(1)
+    .map((line) =>
+      line
+        .slice(1, -1)
+        .split('|')
+        .map((cell) => cell.trim()),
+    );
+}
+
 const TRANSLATIONS = [...LOCALE_PACK_LOADERS]
   .filter(([locale]) => locale !== 'en')
   .map(([locale, load]) => ({ locale, load }));
@@ -96,6 +109,14 @@ describe('message catalogs', () => {
       );
     });
 
+    it('ships a GLOSSARY.md that names a source for every term', () => {
+      const glossary = join(__dirname, locale, 'GLOSSARY.md');
+      expect(existsSync(glossary), `${locale}/GLOSSARY.md`).toBe(true);
+      const rows = glossaryRows(readFileSync(glossary, 'utf8'));
+      expect(rows.length, `${locale}/GLOSSARY.md terms`).toBeGreaterThan(0);
+      expect(rows.filter((row) => row.length !== 3 || row.some((cell) => cell === ''))).toEqual([]);
+    });
+
     it('composes every English area in its index.ts', async () => {
       expect(areaDifference(Object.keys(await load()), ENGLISH_AREAS), `${locale}/index.ts`).toEqual(NO_DIFFERENCE);
     });
@@ -135,11 +156,15 @@ describe('string inventory', () => {
     .sort(([left], [right]) => left.localeCompare(right))
     .map(([area, strings]) => ({ area, strings: strings ?? {} }));
 
-  it.each(areas)('records every $area string in en and pt-BR', async ({ area, strings }) => {
-    const portuguese = await loadSuperDocI18n({ locale: 'pt-BR' });
+  it.each(areas)('records every $area string in every bundled language', async ({ area, strings }) => {
+    const locales = await loadBundledLocales();
     const entries = Object.entries(strings).map(([name, english]) => {
       const key = `${area}.${name}`;
-      return `${key}\n  en:    ${english}\n  pt-BR: ${portuguese.lookup(key) ?? '(missing)'}`;
+      const lines = locales.map(
+        ({ name: locale, i18n }) =>
+          `  ${localeLabel(locale)}${locale === 'en' ? english : (i18n.lookup(key) ?? '(missing)')}`,
+      );
+      return [key, ...lines].join('\n');
     });
     await expect(`${entries.length ? entries.join('\n') : '(no strings)'}\n`).toMatchFileSnapshot(
       `./__snapshots__/inventory/${area}.txt`,

@@ -5,10 +5,11 @@ import ToolbarButton from './ToolbarButton.vue';
 import { makeDefaultItems } from './default-items.js';
 import { toolbarIcons } from './toolbarIcons.js';
 import { toolbarTexts } from './toolbarTexts.js';
-import { ENGLISH_I18N, loadSuperDocI18n } from '../../../core/i18n/create-i18n.js';
+import { ENGLISH_I18N } from '../../../core/i18n/create-i18n.js';
 import { recordSurfaceText } from '../../../test-support/surface-text.js';
+import { loadBundledLocales } from '../../../test-support/bundled-locales.js';
 
-const PORTUGUESE = await loadSuperDocI18n({ locale: 'pt-BR' });
+const BUNDLED_LOCALES = await loadBundledLocales();
 
 describe('built-in toolbar — link accessible name', () => {
   const mounted: Array<{ unmount: () => void }> = [];
@@ -126,23 +127,23 @@ describe('built-in toolbar — toggle state', () => {
     }
   };
 
-  it.each([
-    { locale: 'en', i18n: ENGLISH_I18N },
-    { locale: 'pt-BR', i18n: PORTUGUESE },
-  ])('records toggle and command buttons with their state in $locale', async ({ locale, i18n }) => {
-    const sections = ['bold', 'italic', 'copyFormat', 'clearFormatting', 'link'].flatMap((name) => {
-      const item = defaultItem(i18n, name);
-      const off = record(item);
-      item.activate();
-      return [
-        `${name} inactive`,
-        off,
-        `${name} active`,
-        record(item),
-        `${name} active in the overflow menu`,
-        record(item, true),
-      ];
-    });
-    await expect(sections.join('\n')).toMatchFileSnapshot(`./__snapshots__/ToolbarButton/states.${locale}.txt`);
-  });
+  it.each(BUNDLED_LOCALES.map(({ name, i18n }) => ({ locale: name, i18n })))(
+    'records toggle and command buttons with their state in $locale',
+    async ({ locale, i18n }) => {
+      const sections = ['bold', 'italic', 'copyFormat', 'clearFormatting', 'link'].flatMap((name) => {
+        const item = defaultItem(i18n, name);
+        const off = record(item);
+        item.activate();
+        return [
+          `${name} inactive`,
+          off,
+          `${name} active`,
+          record(item),
+          `${name} active in the overflow menu`,
+          record(item, true),
+        ];
+      });
+      await expect(sections.join('\n')).toMatchFileSnapshot(`./__snapshots__/ToolbarButton/states.${locale}.txt`);
+    },
+  );
 });

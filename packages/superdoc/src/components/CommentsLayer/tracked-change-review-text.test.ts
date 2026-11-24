@@ -9,8 +9,10 @@ import {
 import { ENGLISH_I18N, loadSuperDocI18n } from '../../core/i18n/create-i18n.js';
 import { trackChanges as englishTrackChanges } from '@superdoc/common/ui-strings/trackChanges';
 import { trackedChangeCardSummary, trackedChangeLabelText } from './tracked-change-review-text.js';
+import { loadBundledLocales, localeLabel } from '../../test-support/bundled-locales.js';
 
 const PORTUGUESE = await loadSuperDocI18n({ locale: 'pt-BR' });
+const BUNDLED_LOCALES = await loadBundledLocales();
 
 const CARDS = [
   { trackedChangeDisplayType: 'hyperlinkAdded', trackedChangeText: 'site' },
@@ -73,17 +75,18 @@ describe('tracked-change review text', () => {
     }
   });
 
-  it('records every card summary in English and pt-BR, marking document text', async () => {
+  it('records every card summary in every bundled language, marking document text', async () => {
     const lines = CARDS.flatMap((card) => [
       `card ${JSON.stringify(card)}`,
-      `  en:    ${describeParts(trackedChangeCardSummary(ENGLISH_I18N, card))}`,
-      `  pt-BR: ${describeParts(trackedChangeCardSummary(PORTUGUESE, card))}`,
+      ...BUNDLED_LOCALES.map(
+        ({ name, i18n }) => `  ${localeLabel(name)}${describeParts(trackedChangeCardSummary(i18n, card))}`,
+      ),
     ]);
-    lines.push('card {}', `  en:    ${describeParts(trackedChangeCardSummary(ENGLISH_I18N, {}))}`);
+    lines.push('card {}', `  ${localeLabel('en')}${describeParts(trackedChangeCardSummary(ENGLISH_I18N, {}))}`);
     await expect(`${lines.join('\n')}\n`).toMatchFileSnapshot('./__snapshots__/tracked-change-review-text/cards.txt');
   });
 
-  it('records every coded label in English and pt-BR', async () => {
+  it('records every coded label in every bundled language', async () => {
     const lines = Object.entries({ ...TRACKED_CHANGE_ROW_LABELS, ...TRACKED_CHANGE_LIST_LABELS }).flatMap(
       ([code, english]) => {
         if (!isLabelCode(code)) return [`${code}: not a label code`];
@@ -94,8 +97,7 @@ describe('tracked-change review text', () => {
         };
         return [
           `${code} ${JSON.stringify(message.params ?? {})}`,
-          `  en:    ${describe(ENGLISH_I18N)}`,
-          `  pt-BR: ${describe(PORTUGUESE)}`,
+          ...BUNDLED_LOCALES.map(({ name, i18n }) => `  ${localeLabel(name)}${describe(i18n)}`),
         ];
       },
     );

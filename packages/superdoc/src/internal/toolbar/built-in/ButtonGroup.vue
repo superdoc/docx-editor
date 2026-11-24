@@ -10,6 +10,7 @@ import FontSizeCombobox from './FontSizeCombobox.vue';
 import SdTooltip from './SdTooltip.vue';
 import { refocusEditorSurface } from './toolbar-focus-helpers.js';
 import { useHighContrastMode } from '../../../composables/use-high-contrast-mode';
+import { useSuperDocI18n } from '../../../composables/use-superdoc-i18n.js';
 import type { BuiltInToolbar, ToolbarItem, ToolbarItemOption as DropdownOption } from '../built-in-toolbar.js';
 import type { ComboBoxCommand, ComboBoxItem, ComboBoxTabOut } from './ToolbarComboBox.vue';
 
@@ -106,6 +107,7 @@ const props = defineProps({
 
 const currentItem = ref<ToolbarGroupItem | null>(null);
 const { isHighContrastMode } = useHighContrastMode();
+const { t } = useSuperDocI18n();
 // Matches media query from SuperDoc.vue
 const isMobile = window.matchMedia('(max-width: 768px)').matches;
 
@@ -538,7 +540,7 @@ onBeforeUnmount(() => {
         </template>
         <div>
           {{ item.tooltip }}
-          <span v-if="item.disabled.value">(disabled)</span>
+          <span v-if="item.disabled.value">{{ t('toolbar.disabledSuffix') }}</span>
         </div>
       </SdTooltip>
 
@@ -562,7 +564,7 @@ onBeforeUnmount(() => {
         </template>
         <div>
           {{ item.tooltip }}
-          <span v-if="item.disabled.value">(disabled)</span>
+          <span v-if="item.disabled.value">{{ t('toolbar.disabledSuffix') }}</span>
         </div>
       </SdTooltip>
 
@@ -604,7 +606,7 @@ onBeforeUnmount(() => {
             </template>
             <div>
               {{ item.tooltip }}
-              <span v-if="item.disabled.value">(disabled)</span>
+              <span v-if="item.disabled.value">{{ t('toolbar.disabledSuffix') }}</span>
             </div>
           </SdTooltip>
         </template>
@@ -626,7 +628,7 @@ onBeforeUnmount(() => {
         </template>
         <div v-if="item.tooltip">
           {{ item.tooltip }}
-          <span v-if="item.disabled.value">(disabled)</span>
+          <span v-if="item.disabled.value">{{ t('toolbar.disabledSuffix') }}</span>
         </div>
       </SdTooltip>
 

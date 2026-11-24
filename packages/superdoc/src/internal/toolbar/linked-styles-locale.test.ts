@@ -6,11 +6,12 @@ import ButtonGroup from './built-in/ButtonGroup.vue';
 import { SUPERDOC_I18N_KEY } from '../../composables/use-superdoc-i18n.js';
 import { globalPropertiesWith } from '../../test-support/global-properties.js';
 import { normalizeUiConfig } from '../../core/config/normalize-ui-config.js';
-import { ENGLISH_I18N, loadSuperDocI18n, type SuperDocI18n } from '../../core/i18n/create-i18n.js';
+import type { SuperDocI18n } from '../../core/i18n/create-i18n.js';
 import { createHighContrastMode } from '../../composables/use-high-contrast-mode.js';
 import type { Config } from '../../core/types/index.js';
 import type { StyleCatalogItem } from '../../public/ui/types.js';
 import { recordSurfaceText } from '../../test-support/surface-text.js';
+import { loadBundledLocales } from '../../test-support/bundled-locales.js';
 
 const PX_PER_CHARACTER = 8;
 
@@ -46,12 +47,7 @@ function linkedStyles(i18n: SuperDocI18n, config: Omit<Config, 'selector'> = {})
   return toolbarWith(i18n, config).item;
 }
 
-const portuguese = await loadSuperDocI18n({ locale: 'pt-BR' });
-
-const LOCALES = [
-  { name: 'en', i18n: ENGLISH_I18N },
-  { name: 'pt-BR', i18n: portuguese },
-] as const;
+const LOCALES = await loadBundledLocales();
 
 const ACTIVATIONS = [
   { styleId: 'Heading1', styleName: 'heading 1' },

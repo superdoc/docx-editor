@@ -28,6 +28,29 @@ Recorded output covers every string: `src/core/i18n/messages/__snapshots__/inven
 and the per-surface recordings next to the locale tests. Read each changed
 recording before you accept it; a change you did not intend is a bug.
 
+## No interface English outside the catalog
+
+Two checks fail on text a surface renders without the catalog:
+
+- The pseudo-locale check renders every built-in surface with a test-only
+  pack that rewrites each catalog string (`Save` becomes `⟦Šàṽé··⟧`) and fails
+  on any readable text, accessible name, `title`, `placeholder` or `alt`
+  that is not rewritten. Text under `lang=""` (the `documentText` helper) is
+  skipped. `src/core/i18n/pseudo-locale.test.ts` covers the public UI and
+  `superdoc/v2/v2-browser-shell/src/vue/engine-ui-i18n.test.ts` the engine UI.
+  The same tests fail when a component that binds `uiLang.surface` is not
+  rendered by them, so a new surface must be added to its pseudo-locale check,
+  with its loading, empty and error states. Open the state that shows the text
+  and assert it exists before checking. An engine surface that needs its own
+  interaction fixture is checked in its test file and listed in
+  `PSEUDO_CHECKED_IN_OWN_TEST`.
+  Text that is the same in every language (font names, numbering samples,
+  key names) goes in `ALLOWED_TEXT` in `src/test-support/pseudo-locale.ts`
+  with its reason.
+- The template tests next to the `lang` checks reject literal text and
+  literal `title`, `placeholder`, `alt` and `aria-*` text in built-in Vue
+  templates.
+
 ## Add a language
 
 1. Create `src/core/i18n/messages/<tag>/` with one file per English area and
@@ -37,10 +60,15 @@ recording before you accept it; a change you did not intend is a bug.
 3. Take every term from Microsoft Word in that language (commands, dialogs,
    built-in style names as Word displays them) or Microsoft's terminology. Do
    not invent terms. A native speaker reviews the pack before it merges.
+4. Add a `GLOSSARY.md` to the folder: a table of English term, the term in
+   that language and its source, like `src/core/i18n/messages/pt-BR/GLOSSARY.md`.
+   `messages.test.ts` fails when a bundled language has none or a row lacks a
+   source.
 
-The catalog tests run for every registered language without edits. The
-locale-resolution recordings in `src/core/i18n/__snapshots__/create-i18n/`
-list the bundled languages, so read and accept the ones that change.
+The catalog tests and the string and surface recordings run for every
+language in `BUNDLED_PACKS` without edits (`src/test-support/bundled-locales.ts`).
+Read and accept the new recordings, and the locale-resolution recordings in
+`src/core/i18n/__snapshots__/create-i18n/` that list the bundled languages.
 
 ## `lang` on translated text
 

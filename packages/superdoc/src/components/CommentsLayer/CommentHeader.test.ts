@@ -42,6 +42,7 @@ import CommentHeader from './CommentHeader.vue';
 import { SUPERDOC_I18N_KEY } from '../../composables/use-superdoc-i18n.js';
 import { ENGLISH_I18N, loadSuperDocI18n } from '../../core/i18n/create-i18n.js';
 import { recordSurfaceText } from '../../test-support/surface-text.js';
+import { TRANSLATED_LOCALES } from '../../test-support/bundled-locales.js';
 
 const CREATED_TIME = 1767225600000;
 
@@ -562,7 +563,7 @@ describe('CommentHeader.vue', () => {
       },
     ];
 
-    it.each(SCENARIOS.flatMap((scenario) => ['en', 'pt-BR'].map((locale) => ({ ...scenario, locale }))))(
+    it.each(SCENARIOS.flatMap((scenario) => ['en', ...TRANSLATED_LOCALES].map((locale) => ({ ...scenario, locale }))))(
       'records the $name header in $locale',
       async ({ name, permissions, currentUser, comment, locale }) => {
         allowedPermissions = permissions;

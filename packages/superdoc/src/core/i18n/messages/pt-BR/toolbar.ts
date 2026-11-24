@@ -1,6 +1,7 @@
 import type { toolbar as english } from '@superdoc/common/ui-strings/toolbar';
 
 export const toolbar = {
+  disabledSuffix: '(desabilitado)',
   toolbarAriaLabel: 'Barra de ferramentas',
   separatorAriaLabel: 'Separador da barra de ferramentas',
   optionsAriaLabel: 'Opções de {label}',

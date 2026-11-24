@@ -1,3 +1,6 @@
+toolbar.disabledSuffix
+  en:    (disabled)
+  pt-BR: (desabilitado)
 toolbar.toolbarAriaLabel
   en:    Toolbar
   pt-BR: Barra de ferramentas

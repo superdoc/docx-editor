@@ -104,6 +104,15 @@ export type {
  */
 export function computeWordParagraphLayout(input: WordParagraphLayoutInput): WordParagraphLayoutOutput {
   const { paragraph, markerRun, listRenderingAttrs } = input;
+  const numberingTabPositions = new Set<number>();
+  for (const tab of paragraph.tabs ?? []) {
+    if (tab.numbering && Number.isFinite(tab.pos)) {
+      numberingTabPositions.add(tab.pos);
+    } else {
+      numberingTabPositions.delete(tab.pos);
+    }
+  }
+  const numberingTabsPx = Array.from(numberingTabPositions, twipsToPixels).sort((a, b) => a - b);
 
   const layout: WordParagraphLayoutOutput = {
     indentLeftPx: paragraph.indent?.left ?? 0,
@@ -114,6 +123,7 @@ export function computeWordParagraphLayout(input: WordParagraphLayoutInput): Wor
         ?.filter((tab) => tab.val !== 'clear' && tab.val !== 'bar')
         .map((tab) => twipsToPixels(tab.pos))
         .sort((a, b) => a - b) ?? [],
+    ...(numberingTabsPx.length ? { numberingTabsPx } : {}),
     textStartPx: paragraph.indent?.left ?? 0,
     marker: undefined,
     defaultTabIntervalPx: paragraph.tabIntervalTwips,

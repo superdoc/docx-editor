@@ -2583,6 +2583,7 @@ export const markerRunSignature = (run: WordLayoutMarker['run'] | undefined): st
  */
 export type WordLayoutConfig = {
   textStartMode?: 'paragraph';
+  numberingTabsPx?: number[];
   /**
    * Whether this list uses first-line indent mode (true for input-rule-created lists).
    * When true, text positioning uses textStartPx instead of standard hanging indent calculations.

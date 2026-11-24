@@ -2569,6 +2569,26 @@ const wrapMarkParagraph = (
   return { kind: 'table', id: kind, rows: [{ id: 'row', cells: [{ id: 'cell', blocks: [cellBlock] }] }] };
 };
 
+it.each(['paragraph', 'list', 'table', 'nested-table'] as const)(
+  '%s remeasures when an authored numbering tab becomes an inline tab at the same position',
+  (kind) => {
+    const cache = new MeasureCache();
+    const paragraph = numberedMarkParagraph();
+    const position = 1637 / 15;
+    const wordLayout = { ...paragraph.attrs?.wordLayout, tabsPx: [position] };
+    const inlineTab = { ...paragraph, attrs: { ...paragraph.attrs, wordLayout } };
+    const numberingTab = {
+      ...paragraph,
+      attrs: { ...paragraph.attrs, wordLayout: { ...wordLayout, numberingTabsPx: [position] } },
+    };
+    const measure = { kind: 'paragraph' as const, lines: [], totalHeight: 20 };
+
+    cache.set(wrapMarkParagraph(numberingTab, kind), 300, 500, measure);
+    expect(cache.get(wrapMarkParagraph(structuredClone(numberingTab), kind), 300, 500)).toEqual(measure);
+    expect(cache.get(wrapMarkParagraph(inlineTab, kind), 300, 500)).toBeUndefined();
+  },
+);
+
 describe('SD-5988 marker measurement identity', () => {
   it.each(['paragraph', 'list', 'table', 'nested-table'] as const)(
     '%s misses changed marker metrics and reuses equal inputs',

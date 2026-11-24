@@ -264,6 +264,7 @@ function mapTabStops(stops: ParagraphTabStop[] | undefined): ParagraphAttrs['tab
     const entry: NonNullable<ParagraphAttrs['tabs']>[number] = {
       val,
       pos: tab.pos,
+      ...(tab.tabType === 'num' ? { numbering: true } : {}),
     };
     const leader = mapTabLeader(tab.leader);
     if (leader) entry.leader = leader;

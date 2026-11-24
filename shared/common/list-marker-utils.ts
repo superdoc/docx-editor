@@ -115,6 +115,7 @@ export type MinimalWordLayout = {
   indentLeftPx?: number;
   /** Array of tab stop positions in pixels (for firstLineIndentMode) */
   tabsPx?: number[];
+  numberingTabsPx?: number[];
   /** Marker information */
   marker?: MinimalMarker;
 };
@@ -390,12 +391,12 @@ export function resolveListMarkerGeometry(
   // contract. Until they are, this unconditionally assumes the default Word mode.
   // That is correct for the vast majority of documents.
   const wordTextStartPx = getFiniteNumber(wordLayout?.textStartPx);
-  const explicitSuffixTabPx = resolveExplicitStandardSuffixTabPx(
-    wordLayout?.tabsPx,
-    markerContentEndPx,
-    wordTextStartPx,
-    markerOffsetX,
-  );
+  const hasNoIndent = indentLeft === 0 && firstLine === 0 && hanging === 0;
+  const explicitSuffixTabPx =
+    resolveExplicitStandardSuffixTabPx(wordLayout?.tabsPx, markerContentEndPx, wordTextStartPx, markerOffsetX) ??
+    (!hasNoIndent && wordTextStartPx != null && wordTextStartPx >= 0 && wordTextStartPx <= markerContentEndPx
+      ? wordLayout?.numberingTabsPx?.find((tabStopPx) => Number.isFinite(tabStopPx) && tabStopPx > markerContentEndPx)
+      : undefined);
   if (explicitSuffixTabPx != null) {
     return {
       markerStartPx,
@@ -419,7 +420,7 @@ export function resolveListMarkerGeometry(
   // numbering suffix stop. There is no hanging-indent text start to prefer in
   // this shape, so falling back to the default 0.5-inch stop creates a much
   // larger marker gap than Word (for example, 284 twips / 18.93 px).
-  if (indentLeft === 0 && firstLine === 0 && hanging === 0) {
+  if (hasNoIndent) {
     const explicitNumberingTabPx = wordLayout?.tabsPx?.find(
       (tabStopPx) => Number.isFinite(tabStopPx) && tabStopPx > markerContentEndPx,
     );
@@ -523,6 +524,12 @@ export function isMinimalWordLayout(value: unknown): value is MinimalWordLayout 
     if (typeof obj.textStartPx !== 'number') {
       return false;
     }
+  }
+  if (
+    obj.numberingTabsPx !== undefined &&
+    (!Array.isArray(obj.numberingTabsPx) || obj.numberingTabsPx.some((tab) => !Number.isFinite(tab)))
+  ) {
+    return false;
   }
   if (obj.tabsPx !== undefined) {
     if (!Array.isArray(obj.tabsPx)) {

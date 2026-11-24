@@ -30,6 +30,7 @@ export type ResolvedTabStop = {
 type TabStop = {
   val: 'start' | 'end' | 'center' | 'decimal' | 'bar' | 'clear';
   pos: number; // Twips from paragraph start (after left indent)
+  numbering?: true;
   leader?: 'none' | 'dot' | 'hyphen' | 'heavy' | 'underscore' | 'middleDot';
 };
 
@@ -107,6 +108,7 @@ export type WordParagraphLayoutOutput = {
   hangingPx: number;
   firstLinePx?: number;
   tabsPx: number[];
+  numberingTabsPx?: number[];
   textStartPx: number;
   marker?: WordListMarkerLayout;
   defaultTabIntervalPx?: number;

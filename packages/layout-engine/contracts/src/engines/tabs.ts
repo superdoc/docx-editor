@@ -27,6 +27,7 @@ export interface TabStop {
   leader?: 'none' | 'dot' | 'hyphen' | 'heavy' | 'underscore' | 'middleDot';
   source?: 'explicit' | 'default';
   implicitIndent?: true;
+  numbering?: true;
 }
 
 /**

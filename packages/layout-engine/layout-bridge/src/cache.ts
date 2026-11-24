@@ -505,6 +505,7 @@ const writeTableHash = (tableBlock: TableBlock, write: HashWriter, capabilities?
               wordLayout.firstLinePx,
               wordLayout.hangingPx,
               wordLayout.tabsPx,
+              wordLayout.numberingTabsPx,
             ]),
           );
         }
@@ -717,6 +718,8 @@ const hashRuns = (block: FlowBlock, capabilities?: FontMeasureCapabilities): str
 
     // Build a deterministic hash of visual paragraph attributes
     const parts: string[] = [];
+    const numberingTabs = attrs.wordLayout?.numberingTabsPx;
+    if (numberingTabs?.length) parts.push(`numTabs:${numberingTabs.join(',')}`);
 
     // Alignment (most common change via toolbar)
     if (attrs.alignment) parts.push(`al:${attrs.alignment}`);

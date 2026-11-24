@@ -25,11 +25,11 @@
     "firstParty": 2
   },
   "public/ui/create-super-doc-ui.ts": {
-    "host": 59,
-    "handles": 16,
+    "host": 57,
+    "handles": 14,
     "editCommands": 11,
     "reviewBridge": 21,
-    "firstParty": 45
+    "firstParty": 41
   },
   "public/ui/watermark-controller.ts": {
     "host": 3

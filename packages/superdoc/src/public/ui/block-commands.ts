@@ -1,5 +1,5 @@
 import { readRecord, type LooseRecord } from './loose-record.js';
-import type { TableCommandSpec } from './commands.js';
+import type { TableCommandAction } from './commands.js';
 
 export interface ResolvedTableContext {
   canMerge: boolean;
@@ -7,6 +7,7 @@ export interface ResolvedTableContext {
   rowIndex: number;
   columnIndex: number;
   cellNodeId: string | null;
+  splitCellRows?: 1 | 2 | null;
   mergeRange: {
     start: { rowIndex: number; columnIndex: number };
     end: { rowIndex: number; columnIndex: number };
@@ -31,10 +32,7 @@ export function readMergeRange(
   return { start, end };
 }
 
-export function buildTableCommandInput(
-  action: TableCommandSpec['action'],
-  context: ResolvedTableContext,
-): LooseRecord | null {
+export function buildTableCommandInput(action: TableCommandAction, context: ResolvedTableContext): LooseRecord | null {
   const { tableNodeId: nodeId, rowIndex, columnIndex, cellNodeId, mergeRange } = context;
   switch (action) {
     case 'insert-row-before':
@@ -59,8 +57,11 @@ export function buildTableCommandInput(
       };
       return { nodeId, start: range.start, end: range.end, keepAllContent: true };
     }
-    case 'split-cell':
-      return cellNodeId ? { nodeId: cellNodeId, rows: 1, columns: 2 } : null;
+    case 'split-cell': {
+      if (!cellNodeId || context.splitCellRows === null) return null;
+      const rows = context.splitCellRows ?? 1;
+      return { nodeId: cellNodeId, rows, columns: rows === 1 ? 2 : 1 };
+    }
     case 'remove-borders':
       return { nodeId, mode: 'applyTo', applyTo: 'all', border: null };
     default: {

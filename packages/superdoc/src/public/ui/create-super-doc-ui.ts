@@ -805,7 +805,13 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     const mergeRange = readMergeRange(range);
     const metadata = snapshot.tableSelection as SelectionInfo['tableSelection'];
     const canMerge = metadata == null || (metadata.selectionMode === 'cells' && metadata.isRectangular === true);
-    return { tableNodeId, rowIndex, columnIndex, cellNodeId, mergeRange, canMerge };
+    const selected = metadata?.cells?.find((selected) => selected.nodeId === cellNodeId);
+    let splitCellRows: ResolvedTableContext['splitCellRows'] = 1;
+    if (selected && selected.rowspan > 1) {
+      if (selected.rowspan !== 2 || selected.colspan !== 1) splitCellRows = null;
+      else if (readDocumentMode() !== 'suggesting') splitCellRows = 2;
+    }
+    return { tableNodeId, rowIndex, columnIndex, cellNodeId, mergeRange, canMerge, splitCellRows };
   };
 
   // -- consumer-registered commands -----------------------------------------
@@ -4834,11 +4840,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     // resolved cell for split). Report it before the route-availability check so
     // a custom UI sees the precise, named context reason.
     const context = resolveTableContext();
-    const ready =
-      context != null &&
-      (!descriptor.table!.requiresCell || context.cellNodeId != null) &&
-      (descriptor.table!.action !== 'merge-cells' || context.canMerge);
-    if (!ready) {
+    if (!context || !descriptor.table || !buildTableCommandInput(descriptor.table, context)) {
       return normalizeCommandState(
         { enabled: false, active: false, supported: true, reason: SUPERDOC_UI_REASONS.tableContextUnavailable },
         'builtin',
@@ -6413,7 +6415,9 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
   const unsupportedTrackedMutationReceipt = (route: string): SuperDocUIFailureReceipt =>
     failedReceipt(`Tracked authoring is not supported for ${route}.`);
 
-  const editorMutationOptionsForRoute = (route: string): LooseRecord | SuperDocUIFailureReceipt | undefined => {
+  const editorMutationOptionsForRoute = (
+    route: string,
+  ): { changeMode: 'tracked'; success?: never } | SuperDocUIFailureReceipt | undefined => {
     if (readDocumentMode() !== 'suggesting') return undefined;
     if (UNSUPPORTED_TRACKED_UI_MUTATION_ROUTES.has(route)) return unsupportedTrackedMutationReceipt(route);
     return { changeMode: 'tracked' };
@@ -6423,7 +6427,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
   const clearInlinePatchForMode = (): Readonly<Record<string, null>> =>
     readDocumentMode() === 'suggesting' ? TRACKED_CLEAR_INLINE_PATCH : CLEAR_INLINE_PATCH;
 
-  const callEditorMutation = (route: string, op: AnyFn, input: unknown): unknown => {
+  const callEditorMutation = (route: string, op: AnyFn, input: unknown, expectedRevision?: string): unknown => {
     if (
       (route.startsWith('format.paragraph.') || route.startsWith('lists.') || route.startsWith('styles.paragraph.')) &&
       hasInactiveTextSelection()
@@ -6431,6 +6435,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
       return false;
     const options = editorMutationOptionsForRoute(route);
     if (options && options.success === false) return options;
+    if (expectedRevision !== undefined) return op(input, { ...options, expectedRevision });
     return options ? op(input, options) : op(input);
   };
 
@@ -7916,21 +7921,24 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
   };
 
   /**
-   * Header/footer field commands owned by the host. They insert in the same
-   * lane as typing and leave the caret after the new field. A built-in control
-   * gets the human-attributed handle; a public call gets the code one.
+   * Host editing commands use human attribution for built-in controls and
+   * code attribution when invoked through the public UI handle.
    */
-  const fieldEditingCommands = (): LooseRecord | null => {
+  const hostEditingCommands = (
+    group: 'fields' | 'pageNumbers' | 'tables',
+    codeMethod: 'getCodeFieldEditingCommands' | 'getCodePageNumberEditingCommands' | 'getCodeTableEditingCommands',
+  ): LooseRecord | null => {
     if (firstPartyCommandDoc === null) return null;
     const host = getHost();
     if (!host) return null;
+    let commands: unknown;
     if (firstPartyCommandDoc !== undefined) {
       const handles = hostMethod(host, 'getHandles')?.();
       const editing = isPlainObject(handles) ? handles.editing : undefined;
-      const commands = isPlainObject(editing) ? editing.fields : undefined;
-      return isPlainObject(commands) ? commands : null;
+      commands = isPlainObject(editing) ? editing[group] : undefined;
+    } else {
+      commands = hostMethod(host, codeMethod)?.();
     }
-    const commands = hostMethod(host, 'getCodeFieldEditingCommands')?.();
     return isPlainObject(commands) ? commands : null;
   };
 
@@ -7946,31 +7954,12 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     const input = { instruction: descriptor.field!.instruction };
     try {
       // `getHandles()` throws while the host boots or after it is disposed.
-      const fieldCommands = fieldEditingCommands();
+      const fieldCommands = hostEditingCommands('fields', 'getCodeFieldEditingCommands');
       if (typeof fieldCommands?.insertAtSelection !== 'function') return false;
       return options ? fieldCommands.insertAtSelection(input, options) : fieldCommands.insertAtSelection(input);
     } catch {
       return false;
     }
-  };
-
-  /**
-   * Page numbering owned by the host. It resolves the section under the caret
-   * when it runs. A built-in control gets the human-attributed handle; a public
-   * call gets the code one.
-   */
-  const pageNumberCommands = (): LooseRecord | null => {
-    if (firstPartyCommandDoc === null) return null;
-    const host = getHost();
-    if (!host) return null;
-    if (firstPartyCommandDoc !== undefined) {
-      const handles = hostMethod(host, 'getHandles')?.();
-      const editing = isPlainObject(handles) ? handles.editing : undefined;
-      const commands = isPlainObject(editing) ? editing.pageNumbers : undefined;
-      return isPlainObject(commands) ? commands : null;
-    }
-    const commands = hostMethod(host, 'getCodePageNumberEditingCommands')?.();
-    return isPlainObject(commands) ? commands : null;
   };
 
   /** Route a page-numbers command (`headerFooters.pageNumbers.set` or `.remove` for the caret's section). */
@@ -7981,7 +7970,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     const method = descriptor.pageNumbers!;
     try {
       // `getHandles()` throws while the host boots or after it is disposed.
-      const commands = pageNumberCommands();
+      const commands = hostEditingCommands('pageNumbers', 'getCodePageNumberEditingCommands');
       if (typeof commands?.[method] !== 'function') return false;
       const run = commands[method] as (input: unknown, options?: unknown) => unknown;
       return options ? run(input, options) : run(input);
@@ -7993,26 +7982,12 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
   /** The caret section's page numbers for the built-in popover, or null when unknown. */
   const readPageNumbers = async (): Promise<unknown> => {
     try {
-      const commands = pageNumberCommands();
+      const commands = hostEditingCommands('pageNumbers', 'getCodePageNumberEditingCommands');
       if (typeof commands?.get !== 'function') return null;
       return (await (commands.get as () => unknown)()) ?? null;
     } catch {
       return null;
     }
-  };
-
-  const tableInsertionCommands = (): LooseRecord | null => {
-    if (firstPartyCommandDoc === null) return null;
-    const host = getHost();
-    if (!host) return null;
-    if (firstPartyCommandDoc !== undefined) {
-      const handles = hostMethod(host, 'getHandles')?.();
-      const editing = isPlainObject(handles) ? handles.editing : undefined;
-      const commands = isPlainObject(editing) ? editing.tables : undefined;
-      return isPlainObject(commands) ? commands : null;
-    }
-    const commands = hostMethod(host, 'getCodeTableEditingCommands')?.();
-    return isPlainObject(commands) ? commands : null;
   };
 
   /**
@@ -8022,31 +7997,39 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
    * required cell is missing — never calling the operation with a malformed
    * locator.
    */
-  const executeTableCommand = (descriptor: CommandDescriptor, op: AnyFn): unknown => {
-    const spec = descriptor.table!;
+  const executeTableCommand = (
+    action: Parameters<typeof buildTableCommandInput>[0],
+    route: UiDocRoute,
+    op: AnyFn,
+  ): unknown => {
     const context = resolveTableContext();
     if (!context) return false;
-    if (spec.requiresCell && !context.cellNodeId) return false;
-    const input = buildTableCommandInput(spec.action, context);
+    const input = buildTableCommandInput(action, context);
     if (!input) return false;
     try {
-      if (spec.action === 'insert-row-before' || spec.action === 'insert-row-after') {
-        const tableCommands = tableInsertionCommands();
-        if (typeof tableCommands?.insertRow !== 'function') return false;
-        const options = editorMutationOptionsForRoute(descriptor.docRoute!);
-        if (options && options.success === false) return options;
-        return options ? tableCommands.insertRow(input, options) : tableCommands.insertRow(input);
+      if (route === 'tables.insertRow' || route === 'tables.insertColumn') {
+        const commands = hostEditingCommands('tables', 'getCodeTableEditingCommands');
+        const isRow = route === 'tables.insertRow';
+        const insert = isRow ? commands?.insertRow : commands?.insertColumn;
+        if (typeof insert !== 'function') return false;
+        const options = editorMutationOptionsForRoute(route);
+        if (options?.success === false) return options;
+        const args = isRow ? [input] : [input, context.rowIndex];
+        if (options) args.push(options);
+        return Reflect.apply(insert, commands, args);
       }
-      if (spec.action === 'insert-column-before' || spec.action === 'insert-column-after') {
-        const tableCommands = tableInsertionCommands();
-        if (typeof tableCommands?.insertColumn !== 'function') return false;
-        const options = editorMutationOptionsForRoute(descriptor.docRoute!);
-        if (options && options.success === false) return options;
-        return options
-          ? tableCommands.insertColumn(input, context.rowIndex, options)
-          : tableCommands.insertColumn(input, context.rowIndex);
+      if (action === 'split-cell' && context.splitCellRows === 2) {
+        const token = selectionReadToken();
+        return Promise.resolve(resolveDocOperation(getDoc(), 'info')?.())
+          .then((snapshot: unknown) => {
+            const revision = readRecord(snapshot)?.revision;
+            if (typeof revision !== 'string' || disposed || documentIsReadOnly() || token !== selectionReadToken())
+              return false;
+            return callEditorMutation(route, op, input, revision);
+          })
+          .catch(() => false);
       }
-      return callEditorMutation(descriptor.docRoute!, op, input);
+      return callEditorMutation(route, op, input);
     } catch {
       return false;
     }
@@ -8358,7 +8341,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
       return immediate;
     }
     if (descriptor.table) {
-      const result = executeTableCommand(descriptor, op);
+      const result = executeTableCommand(descriptor.table, route, op);
       return settleCommandExecution(result);
     }
     try {

@@ -233,24 +233,17 @@ interface PageNumbersRemoveCommandInput {
  * snapshot — never from private editor internals. A command with no resolvable
  * table context fails closed with `table-context-unavailable`.
  */
-export interface TableCommandSpec {
-  /** Which table operation this command performs against the current context. */
-  action:
-    | 'insert-row-before'
-    | 'insert-row-after'
-    | 'delete-row'
-    | 'insert-column-before'
-    | 'insert-column-after'
-    | 'delete-column'
-    | 'delete-table'
-    | 'merge-cells'
-    | 'split-cell'
-    | 'remove-borders';
-  /** Document API operation member invoked on `activeEditor.doc.tables`. */
-  op: string;
-  /** Whether this action needs a resolved cell node (split) rather than table + index. */
-  requiresCell?: boolean;
-}
+export type TableCommandAction =
+  | 'insert-row-before'
+  | 'insert-row-after'
+  | 'delete-row'
+  | 'insert-column-before'
+  | 'insert-column-after'
+  | 'delete-column'
+  | 'delete-table'
+  | 'merge-cells'
+  | 'split-cell'
+  | 'remove-borders';
 
 /**
  * Declarative descriptor for a built-in command id. Pure data plus pure
@@ -311,7 +304,7 @@ export interface CommandDescriptor {
    */
   pageNumbers?: 'set' | 'remove';
   /** Table cell-context routing spec (`tables.*` against the live table context). */
-  table?: TableCommandSpec;
+  table?: TableCommandAction;
   /** Controller state slice the command's `value` is read from. */
   valueFrom?: 'zoom' | 'documentMode' | 'ruler' | 'formattingMarks' | 'measurementUnit';
   /** Pure normalizer applied to the payload before routing. */
@@ -531,7 +524,20 @@ function normalizeDocumentModePayload(payload: unknown): unknown {
 // ---------------------------------------------------------------------------
 
 const UNSUPPORTED = SUPERDOC_UI_REASONS.commandUnsupported;
-const TABLE_CONTEXT = SUPERDOC_UI_REASONS.tableContextUnavailable;
+function tableCommand<const Id extends string>(
+  id: Id,
+  docRoute: UiDocRoute,
+  action: TableCommandAction,
+): CommandDescriptor & { id: Id } {
+  return {
+    id,
+    family: 'tables',
+    disposition: 'routed',
+    mutates: true,
+    docRoute,
+    table: action,
+  };
+}
 
 /**
  * The built-in command catalog. Order is documentation-only. Every v1
@@ -919,96 +925,16 @@ export const COMMAND_CATALOG = [
   //     inputs from that snapshot and routes the operation. With no resolvable
   //     table context they still fail closed with the precise, named
   //     `table-context-unavailable` reason (unit + browser coverage).
-  {
-    id: 'table-add-row-before',
-    family: 'tables',
-    disposition: 'routed',
-    mutates: true,
-    docRoute: 'tables.insertRow',
-    table: { action: 'insert-row-before', op: 'insertRow' },
-    reason: TABLE_CONTEXT,
-  },
-  {
-    id: 'table-add-row-after',
-    family: 'tables',
-    disposition: 'routed',
-    mutates: true,
-    docRoute: 'tables.insertRow',
-    table: { action: 'insert-row-after', op: 'insertRow' },
-    reason: TABLE_CONTEXT,
-  },
-  {
-    id: 'table-delete-row',
-    family: 'tables',
-    disposition: 'routed',
-    mutates: true,
-    docRoute: 'tables.deleteRow',
-    table: { action: 'delete-row', op: 'deleteRow' },
-    reason: TABLE_CONTEXT,
-  },
-  {
-    id: 'table-add-column-before',
-    family: 'tables',
-    disposition: 'routed',
-    mutates: true,
-    docRoute: 'tables.insertColumn',
-    table: { action: 'insert-column-before', op: 'insertColumn' },
-    reason: TABLE_CONTEXT,
-  },
-  {
-    id: 'table-add-column-after',
-    family: 'tables',
-    disposition: 'routed',
-    mutates: true,
-    docRoute: 'tables.insertColumn',
-    table: { action: 'insert-column-after', op: 'insertColumn' },
-    reason: TABLE_CONTEXT,
-  },
-  {
-    id: 'table-delete-column',
-    family: 'tables',
-    disposition: 'routed',
-    mutates: true,
-    docRoute: 'tables.deleteColumn',
-    table: { action: 'delete-column', op: 'deleteColumn' },
-    reason: TABLE_CONTEXT,
-  },
-  {
-    id: 'table-delete',
-    family: 'tables',
-    disposition: 'routed',
-    mutates: true,
-    docRoute: 'tables.delete',
-    table: { action: 'delete-table', op: 'delete' },
-    reason: TABLE_CONTEXT,
-  },
-  {
-    id: 'table-merge-cells',
-    family: 'tables',
-    disposition: 'routed',
-    mutates: true,
-    docRoute: 'tables.mergeCells',
-    table: { action: 'merge-cells', op: 'mergeCells' },
-    reason: TABLE_CONTEXT,
-  },
-  {
-    id: 'table-split-cell',
-    family: 'tables',
-    disposition: 'routed',
-    mutates: true,
-    docRoute: 'tables.splitCell',
-    table: { action: 'split-cell', op: 'splitCell', requiresCell: true },
-    reason: TABLE_CONTEXT,
-  },
-  {
-    id: 'table-remove-borders',
-    family: 'tables',
-    disposition: 'routed',
-    mutates: true,
-    docRoute: 'tables.setBorders',
-    table: { action: 'remove-borders', op: 'setBorders' },
-    reason: TABLE_CONTEXT,
-  },
+  tableCommand('table-add-row-before', 'tables.insertRow', 'insert-row-before'),
+  tableCommand('table-add-row-after', 'tables.insertRow', 'insert-row-after'),
+  tableCommand('table-delete-row', 'tables.deleteRow', 'delete-row'),
+  tableCommand('table-add-column-before', 'tables.insertColumn', 'insert-column-before'),
+  tableCommand('table-add-column-after', 'tables.insertColumn', 'insert-column-after'),
+  tableCommand('table-delete-column', 'tables.deleteColumn', 'delete-column'),
+  tableCommand('table-delete', 'tables.delete', 'delete-table'),
+  tableCommand('table-merge-cells', 'tables.mergeCells', 'merge-cells'),
+  tableCommand('table-split-cell', 'tables.splitCell', 'split-cell'),
+  tableCommand('table-remove-borders', 'tables.setBorders', 'remove-borders'),
 
   // --- host-owned UI chrome (phase 2 ownership decision) -------------------
   // `ruler` and `formatting-marks` are built-in / host-owned chrome backed by

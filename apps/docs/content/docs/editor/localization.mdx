@@ -151,6 +151,12 @@ With i18next, pass `(language, key) => i18next.getFixedT(language)(key)`.
 Avoid loading SuperDoc keys from a JSON file. TypeScript does not check the keys of a JSON import against
 `SuperDocTranslations`, so a misspelled key would be silently ignored.
 
+### When keys change
+
+The keys are part of SuperDoc's public API. Within a major version, SuperDoc only adds keys. If a key is renamed, the
+old name keeps working until the next major version, and SuperDoc logs a warning that names the new key. Keys are
+removed only in a major version.
+
 ### Which value wins
 
 For each label, SuperDoc uses the first value that is set:

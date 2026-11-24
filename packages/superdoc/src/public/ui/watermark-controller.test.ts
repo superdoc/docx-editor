@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { mount, flushPromises } from '@vue/test-utils';
 import { nextTick } from 'vue';
 import { SurfaceManager } from '../../core/surface-manager.js';
@@ -213,8 +213,9 @@ describe('watermark dialog workflow', () => {
         expect(host.find('[role="dialog"]').exists()).toBe(true);
         expect(host.get('[aria-label="Watermark text"]').element.value).toBe('PRIVATE');
         expect(host.get('[role="alert"]').text()).toContain(
-          failure === 'exception' ? 'The commit failed.' : 'The document changed',
+          failure === 'exception' ? 'The watermark could not be updated. Try again.' : 'The document changed',
         );
+        expect(host.text()).not.toContain('The commit failed.');
         expect(host.get('button[type="submit"]').attributes('disabled')).toBeDefined();
         expect(h.watermarks.apply.mock.calls.filter(([, options]) => !options.dryRun)).toHaveLength(1);
 
@@ -258,13 +259,22 @@ describe('watermark dialog workflow', () => {
 
   it('never enables apply when preview fails', async () => {
     const h = harness();
-    h.editor.host.watermarkPreview.mockRejectedValue(new Error('The image cannot be previewed.'));
-    h.controller.open();
-    await vi.waitFor(() => expect(h.model().getSnapshot().phase).toBe('editing'));
-    h.model().patchDraft({ kind: 'text' });
-    await vi.waitFor(() => expect(h.model().getSnapshot().error).toBe('The image cannot be previewed.'));
-    expect(h.model().getSnapshot().canApply).toBe(false);
-    h.controller.destroy();
+    const previewError = new Error('The image cannot be previewed.');
+    h.editor.host.watermarkPreview.mockRejectedValue(previewError);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      h.controller.open();
+      await vi.waitFor(() => expect(h.model().getSnapshot().phase).toBe('editing'));
+      h.model().patchDraft({ kind: 'text' });
+      await vi.waitFor(() =>
+        expect(h.model().getSnapshot().error).toBe('The watermark could not be updated. Try again.'),
+      );
+      expect(h.model().getSnapshot().canApply).toBe(false);
+      expect(warn).toHaveBeenCalledWith('[SuperDoc] Watermark operation failed.', previewError);
+    } finally {
+      warn.mockRestore();
+      h.controller.destroy();
+    }
   });
 
   it('does not resurrect a closed dialog when its initial read finishes late', async () => {
@@ -495,6 +505,58 @@ describe('watermark dialog locale', () => {
     const region = document.querySelector('[role="status"][aria-atomic="true"]');
     expect(region?.textContent).toBe("Marca d'água atualizada.");
     expect(region?.getAttribute('lang')).toBe('pt-BR');
+  });
+
+  describe('when the Document API fails', () => {
+    const detail = 'adapter: header part /word/header1.xml is locked';
+    let warn: ReturnType<typeof vi.spyOn>;
+
+    beforeEach(() => {
+      warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    });
+
+    afterEach(() => {
+      warn.mockRestore();
+    });
+
+    it('shows a translated message instead of the failure message and keeps the failure in the console', async () => {
+      const portuguese = await loadSuperDocI18n({ locale: 'pt-BR' });
+      const { h, host } = await openDialog(portuguese);
+      h.model().patchDraft({ kind: 'text', text: 'PRIVADO' });
+      await vi.waitFor(() => expect(h.model().getSnapshot().canApply).toBe(true));
+      const failure = { code: 'CAPABILITY_UNAVAILABLE', message: detail };
+      h.watermarks.apply.mockResolvedValueOnce({ success: false, failure });
+
+      await h.model().apply();
+      await flushPromises();
+
+      expect(host.get('[role="alert"] p').text()).toBe("Não foi possível atualizar a marca d'água.");
+      expect(document.body.textContent).not.toContain(detail);
+      expect(warn).toHaveBeenCalledWith('[SuperDoc] Watermark change was rejected.', failure);
+    });
+
+    it('announces a translated failure when a commit throws after the dialog closed', async () => {
+      const portuguese = await loadSuperDocI18n({ locale: 'pt-BR' });
+      const h = harness(undefined, portuguese);
+      await openText(h);
+      let fail: (error: Error) => void = () => {};
+      h.watermarks.apply.mockImplementationOnce(
+        () =>
+          new Promise((_resolve, reject) => {
+            fail = reject;
+          }),
+      );
+      const applied = h.model().apply();
+      h.controller.close();
+      const error = new Error(detail);
+      fail(error);
+      await applied;
+
+      expect(h.announce).toHaveBeenLastCalledWith("Não foi possível atualizar a marca d'água. Tente novamente.");
+      expect(h.announce).not.toHaveBeenCalledWith(detail);
+      expect(warn).toHaveBeenCalledWith('[SuperDoc] Watermark operation failed.', error);
+      h.controller.destroy();
+    });
   });
 
   it('keeps an invalid draft out of preview when its message is overridden to empty text', async () => {

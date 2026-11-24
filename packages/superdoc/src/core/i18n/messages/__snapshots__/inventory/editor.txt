@@ -64,6 +64,18 @@ editor.textBoxLeft
 editor.textBoxTop
   en:    Top: {value}
   pt-BR: Topo: {value}
+editor.measurementInches
+  en:    {value} in
+  pt-BR: {value} pol
+editor.measurementCentimeters
+  en:    {value} cm
+  pt-BR: {value} cm
+editor.unitInches
+  en:    in
+  pt-BR: pol
+editor.unitCentimeters
+  en:    cm
+  pt-BR: cm
 editor.moveTable
   en:    Move table
   pt-BR: Mover tabela

@@ -22,6 +22,7 @@ const build = (overrides: {
     toolbarIcons: { ...toolbarIcons, ...overrides.icons },
     toolbarTexts: { ...toolbarTexts, ...overrides.texts },
     t: ENGLISH_I18N.t,
+    formatNumber: ENGLISH_I18N.formatNumber,
   } as Parameters<typeof makeDefaultItems>[0]);
 
 const renderLinkInputProps = (items: Items) => {

@@ -31,6 +31,7 @@ describe('built-in toolbar separator normalization', () => {
       toolbarIcons,
       toolbarTexts,
       t: ENGLISH_I18N.t,
+      formatNumber: ENGLISH_I18N.formatNumber,
       hideButtons: false,
       excludedItemNames: new Set(['fontFamily', 'fontSize']),
     });
@@ -46,6 +47,7 @@ describe('built-in toolbar separator normalization', () => {
       toolbarIcons,
       toolbarTexts,
       t: ENGLISH_I18N.t,
+      formatNumber: ENGLISH_I18N.formatNumber,
       hideButtons: false,
       // `color` is the color button's item name -- its local variable is `colorButton`.
       excludedItemNames: new Set(['bold', 'italic', 'underline', 'strikethrough', 'color', 'highlight']),
@@ -68,6 +70,7 @@ describe('built-in toolbar separator normalization', () => {
       toolbarIcons,
       toolbarTexts,
       t: ENGLISH_I18N.t,
+      formatNumber: ENGLISH_I18N.formatNumber,
       hideButtons: false,
       excludedItemNames: new Set(['zoom', 'fontFamily']),
     });
@@ -83,6 +86,7 @@ describe('built-in toolbar separator normalization', () => {
       toolbarIcons,
       toolbarTexts,
       t: ENGLISH_I18N.t,
+      formatNumber: ENGLISH_I18N.formatNumber,
       hideButtons: true,
       availableWidth: 1300,
     });
@@ -101,6 +105,7 @@ describe('built-in toolbar separator normalization', () => {
       toolbarIcons,
       toolbarTexts,
       t: ENGLISH_I18N.t,
+      formatNumber: ENGLISH_I18N.formatNumber,
       hideButtons: false,
     });
 

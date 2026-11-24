@@ -75,4 +75,72 @@ describe('AIWriter', () => {
     await submit({ insert: vi.fn() }, vi.fn(), portuguese);
     expect(wrapper!.find('[role="alert"]').text()).toBe('A IA não retornou nenhum texto.');
   });
+
+  describe('when the provider fails', () => {
+    const providerBody = 'upstream quota exceeded for key sk-123';
+    let warn: ReturnType<typeof vi.spyOn>;
+
+    beforeEach(() => {
+      warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    });
+
+    afterEach(() => {
+      warn.mockRestore();
+    });
+
+    const alertText = () => wrapper?.find('[role="alert"]').text();
+
+    it('shows the status in the interface language and keeps the response body out of the page and the console', async () => {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async () => ({ ok: false, status: 429, text: async () => providerBody })),
+      );
+      await submit({ insert: vi.fn() }, vi.fn(), await loadSuperDocI18n({ locale: 'pt-BR' }));
+
+      expect(alertText()).toBe('A solicitação de IA falhou com 429');
+      expect(document.body.textContent).not.toContain(providerBody);
+      expect(warn.mock.calls).toEqual([['[SuperDoc] AI Writer request failed with status 429.']]);
+    });
+
+    it('shows the English status message without a locale', async () => {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async () => ({ ok: false, status: 500, text: async () => providerBody })),
+      );
+      await submit({ insert: vi.fn() });
+
+      expect(alertText()).toBe('AI request failed with 500');
+    });
+
+    it('reports a thrown insertion as an insertion failure, not a failed request', async () => {
+      const insertError = new Error('stale target');
+      await submit(
+        {
+          insert: vi.fn(() => {
+            throw insertError;
+          }),
+        },
+        vi.fn(),
+        await loadSuperDocI18n({ locale: 'pt-BR' }),
+      );
+
+      expect(alertText()).toBe('Não foi possível inserir o texto gerado.');
+      expect(warn).toHaveBeenCalledWith('[SuperDoc] AI Writer could not insert the generated text.', insertError);
+    });
+
+    it('shows a translated message when the request throws and keeps the error in the console', async () => {
+      const networkError = new TypeError('Failed to fetch');
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async () => {
+          throw networkError;
+        }),
+      );
+      await submit({ insert: vi.fn() }, vi.fn(), await loadSuperDocI18n({ locale: 'pt-BR' }));
+
+      expect(alertText()).toBe('A solicitação de IA falhou. Tente novamente.');
+      expect(document.body.textContent).not.toContain('Failed to fetch');
+      expect(warn).toHaveBeenCalledWith('[SuperDoc] AI Writer failed.', networkError);
+    });
+  });
 });

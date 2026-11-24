@@ -5,7 +5,7 @@ import ToolbarButton from './ToolbarButton.vue';
 import { makeDefaultItems } from './default-items.js';
 import { toolbarIcons } from './toolbarIcons.js';
 import { toolbarTexts } from './toolbarTexts.js';
-import { ENGLISH_I18N } from '../../../core/i18n/create-i18n.js';
+import { ENGLISH_I18N, loadSuperDocI18n } from '../../../core/i18n/create-i18n.js';
 import { recordSurfaceText } from '../../../test-support/surface-text.js';
 import { loadBundledLocales } from '../../../test-support/bundled-locales.js';
 
@@ -23,6 +23,7 @@ describe('built-in toolbar — link accessible name', () => {
       toolbarIcons,
       toolbarTexts,
       t: ENGLISH_I18N.t,
+      formatNumber: ENGLISH_I18N.formatNumber,
     });
     const link = items.defaultItems.find((item) => item.name?.value === 'link');
     if (!link) throw new Error('expected a link item in the default toolbar items');
@@ -112,6 +113,7 @@ describe('built-in toolbar — toggle state', () => {
       toolbarIcons,
       toolbarTexts,
       t: i18n.t,
+      formatNumber: i18n.formatNumber,
     });
     const item = [...defaultItems, ...overflowItems].find((candidate) => candidate.name.value === name);
     if (!item) throw new Error(`expected a default ${name} item`);
@@ -146,4 +148,24 @@ describe('built-in toolbar — toggle state', () => {
       await expect(sections.join('\n')).toMatchFileSnapshot(`./__snapshots__/ToolbarButton/states.${locale}.txt`);
     },
   );
+});
+
+describe('built-in toolbar — line spacing options', () => {
+  const lineSpacingLabels = (i18n) => {
+    const { defaultItems, overflowItems } = makeDefaultItems({
+      superToolbar: { config: {}, ui: {} },
+      toolbarIcons,
+      toolbarTexts,
+      t: i18n.t,
+      formatNumber: i18n.formatNumber,
+    });
+    const item = [...defaultItems, ...overflowItems].find((candidate) => candidate.name.value === 'lineHeight');
+    return item?.nestedOptions.value.map((option) => option.label);
+  };
+
+  it('writes each spacing with the decimal separator of the interface language', async () => {
+    expect(lineSpacingLabels(ENGLISH_I18N)).toEqual(['1.00', '1.15', '1.50', '2.00', '2.50', '3.00']);
+    const portuguese = await loadSuperDocI18n({ locale: 'pt-BR' });
+    expect(lineSpacingLabels(portuguese)).toEqual(['1,00', '1,15', '1,50', '2,00', '2,50', '3,00']);
+  });
 });

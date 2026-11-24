@@ -39,7 +39,7 @@ import { toolbarIcons as builtInToolbarIcons } from './toolbarIcons.js';
 import { toolbarTexts as builtInToolbarTexts } from './toolbarTexts.js';
 import { labelGrowthPx } from './label-growth.js';
 import { styleDisplayName } from '../../../core/i18n/style-display-name.js';
-import type { SuperDocTranslate } from '../../../core/i18n/create-i18n.js';
+import type { SuperDocNumberFormatter, SuperDocTranslate } from '../../../core/i18n/create-i18n.js';
 
 type DefaultItemsToolbar = Pick<
   BuiltInToolbar,
@@ -63,6 +63,7 @@ interface DefaultItemsInput {
   toolbarIcons: Readonly<Record<string, unknown>>;
   toolbarTexts: Readonly<Record<string, unknown>>;
   t: SuperDocTranslate;
+  formatNumber: SuperDocNumberFormatter;
   toolbarFonts?: readonly FontOption[] | null;
   hideButtons: boolean;
   availableWidth: number;
@@ -243,11 +244,14 @@ function aiModuleConfig(superToolbar: DefaultItemsToolbar): unknown {
   return configuredAiModule(superToolbar) ?? superToolbar.superdoc?.config?.modules?.ai ?? {};
 }
 
+const LINE_HEIGHT_LABEL_FORMAT: Intl.NumberFormatOptions = { minimumFractionDigits: 2, maximumFractionDigits: 2 };
+
 export const makeDefaultItems = ({
   superToolbar,
   toolbarIcons: configuredIcons,
   toolbarTexts: configuredTexts,
   t,
+  formatNumber,
   toolbarFonts,
   hideButtons,
   availableWidth,
@@ -1416,7 +1420,7 @@ export const makeDefaultItems = ({
     },
     options: [1, 1.15, 1.5, 2, 2.5, 3].map((lineHeightValue) => {
       return {
-        label: lineHeightValue.toFixed(2),
+        label: formatNumber(lineHeightValue, LINE_HEIGHT_LABEL_FORMAT),
         key: lineHeightValue,
         icon: () => renderIcon(lineHeightValue, lineHeight.selectedValue),
         props: { 'data-item': 'btn-lineHeight-option' },

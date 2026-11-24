@@ -51,12 +51,37 @@ Two checks fail on text a surface renders without the catalog:
   literal `title`, `placeholder`, `alt` and `aria-*` text in built-in Vue
   templates.
 
+## Change or remove a key
+
+Keys are public API: integrators set them in `translations`. Within a major
+version, keys are add-only.
+
+- To rename a key, add the new key and map the old name to it in
+  `DEPRECATED_KEY_ALIASES` (`src/core/i18n/messages/deprecated-keys.ts`). The
+  translator reads a `translations` value under the old name as the new key
+  and logs a warning. The alias stays until the next major.
+- Remove a key or an alias only in a major version.
+- A catalog PR includes the inventory recording diff, and review reads it.
+
+## Errors and numbers
+
+Built-in UI never shows a raw error, failure `message`, or server response.
+Map known error codes to catalog keys and show a translated generic message
+for everything else. Keep the original detail in `console`, events, or
+`onException`. Format numbers the UI shows with `formatNumber` on the i18n
+object (`createMeasurementFormatter` in the engine), never `toFixed()` or
+`toLocaleString()` without the interface locale. Editable values keep the
+format their parser reads.
+
 ## Add a language
 
 1. Create `src/core/i18n/messages/<tag>/` with one file per English area and
    an `index.ts` that composes them and `satisfies LocaleMessages`.
 2. Add one entry to `BUNDLED_PACKS` in `src/core/i18n/messages/index.ts`
    that imports the folder lazily, so each language stays its own chunk.
+   The CDN build is one IIFE file that inlines every language, so each pack
+   grows `dist-cdn/superdoc.min.js` by about 37 KB (11 KB gzip). The budget
+   lives in `scripts/audit-cdn-separation.cjs`.
 3. Take every term from Microsoft Word in that language (commands, dialogs,
    built-in style names as Word displays them) or Microsoft's terminology. Do
    not invent terms. A native speaker reviews the pack before it merges.

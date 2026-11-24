@@ -102,6 +102,7 @@ export const toolbar = {
   aiDocumentUnavailable: 'Document API is unavailable.',
   aiInsertUnavailable: 'Document text insertion is unavailable.',
   aiInsertFailed: 'Unable to insert generated text.',
+  aiFailed: 'The AI request failed. Try again.',
   colorNone: 'None',
   colorNoneAriaLabel: 'Clear color selection',
   customColors: 'Custom colors',

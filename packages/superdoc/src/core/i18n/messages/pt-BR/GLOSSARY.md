@@ -104,6 +104,7 @@ sentences use Word's sentence case.
 | Timed out | Tempo limite atingido | Word message |
 | Decrypt | Descriptografar | Microsoft terminology |
 | Disabled | Desabilitado | Microsoft terminology |
+| in (inches unit) / cm | pol / cm | Microsoft terminology (polegada, abbreviated pol); Word dialog value not yet recorded |
 
 Built-in style names follow Word's displayed name for each style; see
 `src/core/i18n/style-display-name.ts`. "Hyperlink" stays English there, as

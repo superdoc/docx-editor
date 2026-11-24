@@ -63,6 +63,29 @@ if (fs.existsSync(scriptPath)) {
   }
 }
 
+const CDN_SIZE_BUDGETS = [
+  { file: 'superdoc.min.js', soft: 1_572_864, hard: 1_835_008 },
+  { file: 'superdoc.min.css', soft: 153_600, hard: 204_800 },
+];
+
+const minifiedBuild = process.env.SUPERDOC_EVAL_FAST_BUILD !== '1';
+
+for (const budget of CDN_SIZE_BUDGETS) {
+  const filePath = path.join(distRoot, budget.file);
+  if (!fs.existsSync(filePath)) continue;
+  const size = fs.statSync(filePath).size;
+  console.log(`[audit-cdn-separation] dist-cdn/${budget.file} is ${Math.round(size / 1024)} KB`);
+  if (!minifiedBuild) {
+    console.log(`[audit-cdn-separation] budget for dist-cdn/${budget.file} applies to minified builds only`);
+  } else if (size > budget.hard) {
+    failures.push(
+      `dist-cdn/${budget.file} exceeds ${Math.round(budget.hard / 1024)} KB; the IIFE inlines every interface language`,
+    );
+  } else if (size > budget.soft) {
+    console.warn(`[audit-cdn-separation] dist-cdn/${budget.file} is over ${Math.round(budget.soft / 1024)} KB`);
+  }
+}
+
 const stylePath = path.join(distRoot, 'superdoc.min.css');
 if (fs.existsSync(stylePath) && fs.readFileSync(stylePath, 'utf8').includes('v2-document-loading-overlay')) {
   failures.push('dist-cdn/superdoc.min.css contains inlined engine styles');

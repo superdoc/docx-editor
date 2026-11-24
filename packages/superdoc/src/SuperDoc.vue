@@ -62,6 +62,7 @@ import { composeAuthorColorResolver } from '@superdoc/contracts';
 import type { CommentModel } from './components/CommentsLayer/use-comment';
 import { useHighContrastMode } from './composables/use-high-contrast-mode';
 import { useSuperDocI18n } from './composables/use-superdoc-i18n.js';
+import { engineUiI18n } from './core/i18n/create-i18n.js';
 import { useSuperDocInstance } from './composables/use-superdoc-instance';
 import { useCommentSmallScreen } from './composables/use-comment-small-screen.js';
 import { useCommentSidebar } from './composables/use-comment-sidebar.js';
@@ -2934,7 +2935,7 @@ const editorOptions = (doc: ShellDocument) => {
       ? { isInteractionRecording: () => getWorkflowRecording(proxy.$superdoc)?.active === true }
       : {}),
     isDebug: proxy.$superdoc.config.isDebug || false,
-    i18n: { locale: i18n.locale, lang: i18n.lang, lookup: i18n.lookup },
+    i18n: engineUiI18n(i18n),
     documentId: doc.id,
     documentLoadScope: doc.loadScope,
     user: proxy.$superdoc.user,

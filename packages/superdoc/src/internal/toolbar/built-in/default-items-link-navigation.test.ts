@@ -36,6 +36,7 @@ describe('built-in toolbar link navigation', () => {
       toolbarIcons,
       toolbarTexts,
       t: ENGLISH_I18N.t,
+      formatNumber: ENGLISH_I18N.formatNumber,
     });
     const link = items.defaultItems.find((item) => item.name?.value === 'link');
     if (!link) throw new Error('expected a link item in the default toolbar items');

@@ -8,6 +8,11 @@ import {
   type PublicUiStringKey,
   type SuperDocStringKey,
 } from './messages/index.js';
+import {
+  DEPRECATED_KEY_ALIASES,
+  type DeprecatedKeyAliases,
+  type DeprecatedStringKey,
+} from './messages/deprecated-keys.js';
 import { interpolate, type SuperDocMessageParams } from './interpolate.js';
 import { DEFAULT_LOCALE, resolveLocale, type RequestedLocale, type ResolvedLocale } from './resolve-locale.js';
 
@@ -17,16 +22,20 @@ export type SuperDocTranslate = (key: PublicUiStringKey, params?: SuperDocMessag
 
 export type SuperDocStringLookup = (key: string, params?: SuperDocMessageParams) => string | undefined;
 
-export type SuperDocStringOverrides = Readonly<Partial<Record<SuperDocStringKey, string>>>;
+export type SuperDocNumberFormatter = (value: number, options?: Intl.NumberFormatOptions) => string;
+
+export type SuperDocStringOverrides = Readonly<Partial<Record<SuperDocStringKey | DeprecatedStringKey, string>>>;
 
 export type SuperDocTranslations = { readonly [Locale in BundledLocale]?: SuperDocStringOverrides };
 
 export interface SuperDocI18n {
   readonly locale: string;
+  readonly formatLocale: string;
   readonly lang: string | undefined;
   readonly t: SuperDocTranslate;
   readonly lookup: SuperDocStringLookup;
   readonly formatCommentDate: CommentDateFormatter;
+  readonly formatNumber: SuperDocNumberFormatter;
 }
 
 export interface SuperDocI18nOptions {
@@ -46,13 +55,30 @@ function flattenMessages(messages: MessagePack): ReadonlyMap<string, string> {
   return flat;
 }
 
-function readStrings(strings: unknown): StringTable {
+export function resolveDeprecatedKeys(
+  table: ReadonlyMap<string, string>,
+  aliases: DeprecatedKeyAliases,
+  tag: string,
+): StringTable {
+  const resolved = new Map(table);
+  for (const [deprecatedKey, currentKey] of Object.entries(aliases)) {
+    const value = table.get(deprecatedKey);
+    if (value === undefined) continue;
+    console.warn(
+      `[SuperDoc] translations["${tag}"]["${deprecatedKey}"] is deprecated; use "${currentKey}". The old name stops working in the next major version.`,
+    );
+    if (!table.has(currentKey)) resolved.set(currentKey, value);
+  }
+  return resolved;
+}
+
+function readStrings(strings: unknown, tag: string): StringTable {
   const table = new Map<string, string>();
   if (!isPlainObject(strings)) return table;
   for (const [key, value] of Object.entries(strings)) {
     if (typeof value === 'string') table.set(key, value);
   }
-  return table;
+  return resolveDeprecatedKeys(table, DEPRECATED_KEY_ALIASES, tag);
 }
 
 function canonicalTag(tag: string): string | null {
@@ -80,7 +106,7 @@ function readTranslations(translations: unknown): ReadonlyMap<string, StringTabl
     if (byLocale.has(locale)) {
       console.warn(`[SuperDoc] translations has more than one entry for ${locale}; using translations["${tag}"].`);
     }
-    byLocale.set(locale, readStrings(strings));
+    byLocale.set(locale, readStrings(strings, tag));
   }
   return byLocale;
 }
@@ -105,12 +131,25 @@ function createSuperDocI18n(
 
   const i18n: SuperDocI18n = {
     locale: packLocale,
+    formatLocale,
     lang: requestedLocale === undefined ? undefined : packLocale,
     t: (key, params) => lookup(key, params) ?? key,
     lookup,
     formatCommentDate: createCommentDateFormatter(packLocale, formatLocale),
+    formatNumber: (value, options) => new Intl.NumberFormat(formatLocale, options).format(value),
   };
   return Object.freeze(i18n);
+}
+
+export interface EngineUiI18n {
+  readonly locale: string;
+  readonly formatLocale: string;
+  readonly lang: string | undefined;
+  readonly lookup: SuperDocStringLookup;
+}
+
+export function engineUiI18n(i18n: SuperDocI18n): EngineUiI18n {
+  return { locale: i18n.locale, formatLocale: i18n.formatLocale, lang: i18n.lang, lookup: i18n.lookup };
 }
 
 const ENGLISH_LOCALE: ResolvedLocale = { packLocale: DEFAULT_LOCALE, formatLocale: DEFAULT_LOCALE };

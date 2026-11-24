@@ -45,6 +45,8 @@ const props = defineProps({
   },
 });
 
+class AiWriterFailure extends Error {}
+
 const { t } = useSuperDocI18n();
 const promptText = ref('');
 const isLoading = ref(false);
@@ -106,14 +108,14 @@ async function requestAiText(prompt: string) {
   });
 
   if (!response.ok) {
-    const body = await response.text().catch(() => '');
-    throw new Error(body || t('toolbar.aiRequestFailed', { status: response.status }));
+    console.warn(`[SuperDoc] AI Writer request failed with status ${response.status}.`);
+    throw new AiWriterFailure(t('toolbar.aiRequestFailed', { status: response.status }));
   }
 
   const contentType = response.headers.get('content-type') || '';
   const payload = contentType.includes('application/json') ? await response.json() : await response.text();
   const generated = extractGeneratedText(payload).trim();
-  if (!generated) throw new Error(t('toolbar.aiNoText'));
+  if (!generated) throw new AiWriterFailure(t('toolbar.aiNoText'));
   return generated;
 }
 
@@ -125,7 +127,7 @@ function receiptSucceeded(receipt: unknown) {
 
 function insertGeneratedText(text: string) {
   const doc = props.doc;
-  if (!doc) throw new Error(t('toolbar.aiDocumentUnavailable'));
+  if (!doc) throw new AiWriterFailure(t('toolbar.aiDocumentUnavailable'));
 
   props.restoreSelection?.();
 
@@ -142,8 +144,18 @@ function insertGeneratedText(text: string) {
     handled = true;
   }
 
-  if (!handled) throw new Error(t('toolbar.aiInsertUnavailable'));
-  if (!receiptSucceeded(receipt)) throw new Error(t('toolbar.aiInsertFailed'));
+  if (!handled) throw new AiWriterFailure(t('toolbar.aiInsertUnavailable'));
+  if (!receiptSucceeded(receipt)) throw new AiWriterFailure(t('toolbar.aiInsertFailed'));
+}
+
+function insertOrReport(text: string) {
+  try {
+    insertGeneratedText(text);
+  } catch (error) {
+    if (error instanceof AiWriterFailure) throw error;
+    console.warn('[SuperDoc] AI Writer could not insert the generated text.', error);
+    throw new AiWriterFailure(t('toolbar.aiInsertFailed'));
+  }
 }
 
 async function handleSubmit() {
@@ -152,10 +164,15 @@ async function handleSubmit() {
   isLoading.value = true;
   try {
     const generatedText = await requestAiText(promptText.value.trim());
-    insertGeneratedText(generatedText);
+    insertOrReport(generatedText);
     props.handleClose();
   } catch (error) {
-    errorMessage.value = error instanceof Error ? error.message : String(error);
+    if (error instanceof AiWriterFailure) {
+      errorMessage.value = error.message;
+    } else {
+      console.warn('[SuperDoc] AI Writer failed.', error);
+      errorMessage.value = t('toolbar.aiFailed');
+    }
   } finally {
     isLoading.value = false;
   }

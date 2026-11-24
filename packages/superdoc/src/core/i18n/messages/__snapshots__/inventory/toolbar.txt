@@ -307,6 +307,9 @@ toolbar.aiInsertUnavailable
 toolbar.aiInsertFailed
   en:    Unable to insert generated text.
   pt-BR: Não foi possível inserir o texto gerado.
+toolbar.aiFailed
+  en:    The AI request failed. Try again.
+  pt-BR: A solicitação de IA falhou. Tente novamente.
 toolbar.colorNone
   en:    None
   pt-BR: Nenhuma

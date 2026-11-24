@@ -10,6 +10,7 @@ const fontSizeItem = () => {
     toolbarIcons,
     toolbarTexts,
     t: ENGLISH_I18N.t,
+    formatNumber: ENGLISH_I18N.formatNumber,
     hideButtons: false,
   });
   const item = defaultItems.find((candidate) => candidate.name.value === 'fontSize');

@@ -81,8 +81,16 @@ function slotKey(slot: HeaderFooterSlotAddress): string {
   return `${slot.section.sectionId}:${slot.variant}`;
 }
 
+class WatermarkFailure extends Error {}
+
+function errorCode(error: unknown): unknown {
+  return typeof error === 'object' && error !== null && 'code' in error ? error.code : undefined;
+}
+
 function failureMessage(error: unknown, t: WatermarkStrings['t']): string {
-  return error instanceof Error ? error.message : t('watermark.updateFailedRetry');
+  if (error instanceof WatermarkFailure) return error.message;
+  console.warn('[SuperDoc] Watermark operation failed.', error);
+  return errorCode(error) === 'REVISION_MISMATCH' ? t('watermark.stale') : t('watermark.updateFailedRetry');
 }
 
 let titleSequence = 0;
@@ -244,17 +252,18 @@ function createDialogWorkflow(
     const watermark = toWatermarkInput(snapshot.draft);
     if (snapshot.selectedIds.length)
       return { target, action: 'replace', watermarkIds: snapshot.selectedIds, watermark };
-    if ('source' in watermark) throw new Error(t('watermark.pictureReplaceRequired'));
+    if ('source' in watermark) throw new WatermarkFailure(t('watermark.pictureReplaceRequired'));
     return { target, action: 'insert', watermark };
   }
   function rejectReceipt(result: { success: boolean; failure?: { code?: string; message?: string } }): boolean {
     if (result.success) return false;
     const stale = result.failure?.code === 'REVISION_MISMATCH';
+    if (!stale) console.warn('[SuperDoc] Watermark change was rejected.', result.failure);
     publish({
       stale,
       phase: 'editing',
       canApply: false,
-      error: stale ? staleMessage() : (result.failure?.message ?? t('watermark.updateFailed')),
+      error: stale ? staleMessage() : t('watermark.updateFailed'),
     });
     return true;
   }
@@ -331,9 +340,9 @@ function createDialogWorkflow(
         const [marks, sectionList] = await Promise.all([editor.doc.watermarks.list(), editor.doc.sections.list()]);
         if (!current(token)) return;
         if (marks.items.length !== marks.total || sectionList.items.length !== sectionList.total)
-          throw new Error(t('watermark.scopeLoadFailed'));
+          throw new WatermarkFailure(t('watermark.scopeLoadFailed'));
         if (sectionList.evaluatedRevision && sectionList.evaluatedRevision !== marks.evaluatedRevision)
-          throw new Error(staleMessage());
+          throw new WatermarkFailure(staleMessage());
         catalog = marks.items;
         sections = sectionList.items;
         revision = marks.evaluatedRevision;

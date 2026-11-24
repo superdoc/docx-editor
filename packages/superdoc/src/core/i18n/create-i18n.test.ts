@@ -1,5 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
-import { loadSuperDocI18n, ENGLISH_I18N, type SuperDocI18n } from './create-i18n.js';
+import {
+  loadSuperDocI18n,
+  ENGLISH_I18N,
+  engineUiI18n,
+  resolveDeprecatedKeys,
+  type SuperDocI18n,
+} from './create-i18n.js';
 
 const PROBES = ['toolbar.bold', 'toolbar.italic', 'contextMenu.copy', 'tableProperties.title'] as const;
 
@@ -111,6 +117,22 @@ describe('createSuperDocI18n', () => {
     expect(i18n.lookup('tableProperties.title')).toBe('Table settings');
   });
 
+  it('formats numbers with the resolved locale', async () => {
+    const twoDecimals = { minimumFractionDigits: 2, maximumFractionDigits: 2 };
+    expect(ENGLISH_I18N.formatNumber(1234.5, twoDecimals)).toBe('1,234.50');
+    expect((await loadSuperDocI18n({ locale: 'pt-BR' })).formatNumber(1234.5, twoDecimals)).toBe('1.234,50');
+    expect((await loadSuperDocI18n({ locale: 'pt-PT' })).formatNumber(0.5)).toBe('0,5');
+    const southAfricanEnglish = await loadSuperDocI18n({ locale: 'en-ZA' });
+    expect(southAfricanEnglish).toMatchObject({ locale: 'en', formatLocale: 'en-ZA' });
+    expect(southAfricanEnglish.formatNumber(1.15)).toBe(new Intl.NumberFormat('en-ZA').format(1.15));
+  });
+
+  it('hands the engine the pack locale for text and the requested region for numbers', async () => {
+    const germanyEnglish = engineUiI18n(await loadSuperDocI18n({ locale: 'en-DE' }));
+    expect(germanyEnglish).toMatchObject({ locale: 'en', formatLocale: 'en-DE', lang: 'en' });
+    expect(engineUiI18n(ENGLISH_I18N)).toMatchObject({ locale: 'en', formatLocale: 'en', lang: undefined });
+  });
+
   it('is immutable', async () => {
     expect(Object.isFrozen(await loadSuperDocI18n({ locale: 'pt-BR' }))).toBe(true);
   });
@@ -129,6 +151,37 @@ describe('createSuperDocI18n', () => {
     await expect(recordI18n(options, i18n, warnings)).toMatchFileSnapshot(
       './__snapshots__/create-i18n/pack-load-failure.txt',
     );
+  });
+});
+
+describe('resolveDeprecatedKeys', () => {
+  const aliases = { 'toolbar.boldText': 'toolbar.bold' } as const;
+
+  it('reads a value under its deprecated name as the current key and warns once', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const resolved = resolveDeprecatedKeys(new Map([['toolbar.boldText', 'Negrito (B)']]), aliases, 'pt-BR');
+    expect(resolved.get('toolbar.bold')).toBe('Negrito (B)');
+    expect(warn.mock.calls).toEqual([
+      [
+        '[SuperDoc] translations["pt-BR"]["toolbar.boldText"] is deprecated; use "toolbar.bold". The old name stops working in the next major version.',
+      ],
+    ]);
+  });
+
+  it('keeps the current key when both names are given', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const table = new Map([
+      ['toolbar.boldText', 'Old'],
+      ['toolbar.bold', 'New'],
+    ]);
+    expect(resolveDeprecatedKeys(table, aliases, 'pt-BR').get('toolbar.bold')).toBe('New');
+  });
+
+  it('leaves tables without deprecated names unchanged and silent', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const table = new Map([['toolbar.italic', 'Itálico']]);
+    expect([...resolveDeprecatedKeys(table, aliases, 'pt-BR')]).toEqual([...table]);
+    expect(warn).not.toHaveBeenCalled();
   });
 });
 

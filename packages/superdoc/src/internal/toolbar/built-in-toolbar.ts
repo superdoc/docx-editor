@@ -652,6 +652,7 @@ export class BuiltInToolbar extends EventEmitter {
       toolbarIcons: this.config.icons,
       toolbarTexts: this.config.texts,
       t: this.#i18n.t,
+      formatNumber: this.#i18n.formatNumber,
       toolbarFonts: this.#resolveToolbarFonts(this.config.fonts),
       hideButtons: this.config.hideButtons,
       availableWidth,

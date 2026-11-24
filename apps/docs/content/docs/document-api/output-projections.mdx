@@ -119,7 +119,8 @@ warning-bearing, simplified, and rejected projections using the same vocabulary 
 
 Diagnostic codes and structured fields are the stable integration surface. Message prose can change. Each diagnostic
 names the source construct, disposition, story, applicable public IDs, and an output range when one exists. Diagnostics
-do not include document excerpts or raw package markup.
+do not include document excerpts or raw package markup. For a block or range scope, diagnostics and the fidelity
+envelope describe the requested excerpt. Errors and diagnostics without a source block apply to every scope.
 
 The projection contract preserves semantic document content; it is not a DOCX layout renderer or a complete Word-file
 round trip:

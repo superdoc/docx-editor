@@ -1,4 +1,4 @@
-import type { trackChanges as english } from '../en/trackChanges.js';
+import type { trackChanges as english } from '@superdoc/common/ui-strings/trackChanges';
 
 export const trackChanges = {
   addedSectionBreak: 'Quebra de seção inserida',

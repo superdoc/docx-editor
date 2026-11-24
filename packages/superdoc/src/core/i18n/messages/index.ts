@@ -1,12 +1,12 @@
-import { en } from './en/index.js';
+import { publicUiEnglish } from './public-ui-english.js';
 import type { MessagePack } from './types.js';
 
 export type { LocaleMessages, MessagePack, PublicUiStringKey, SuperDocStringKey } from './types.js';
 
-export const ENGLISH_MESSAGES: MessagePack = en;
+export const ENGLISH_MESSAGES: MessagePack = publicUiEnglish;
 
 const BUNDLED_PACKS = {
-  en: () => Promise.resolve(en),
+  en: () => Promise.resolve(publicUiEnglish),
   'pt-BR': () => import('./pt-BR/index.js').then((pack) => pack.ptBR),
 } satisfies Record<string, () => Promise<MessagePack>>;
 

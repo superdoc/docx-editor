@@ -1,4 +1,4 @@
-import type { pageNumber as english } from '../en/pageNumber.js';
+import type { pageNumber as english } from '@superdoc/common/ui-strings/pageNumber';
 
 export const pageNumber = {
   title: 'Números de Página',

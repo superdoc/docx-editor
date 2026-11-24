@@ -1,5 +1,5 @@
 import type { SuperDocTranslate } from './create-i18n.js';
-import { styles } from './messages/en/styles.js';
+import { styles } from '@superdoc/common/ui-strings/styles';
 
 type BuiltInStyleKey = keyof typeof styles;
 

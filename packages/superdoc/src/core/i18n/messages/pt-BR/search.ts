@@ -1,4 +1,4 @@
-import type { search as english } from '../en/search.js';
+import type { search as english } from '@superdoc/common/ui-strings/search';
 
 export const search = {
   findPlaceholder: 'Localizar',

@@ -1,4 +1,4 @@
-import type { styles as english } from '../en/styles.js';
+import type { styles as english } from '@superdoc/common/ui-strings/styles';
 
 export const styles = {
   normal: 'Normal',

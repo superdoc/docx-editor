@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test';
 import { ENGLISH_I18N, loadSuperDocI18n } from './create-i18n.js';
-import { styles } from './messages/en/styles.js';
+import { styles } from '@superdoc/common/ui-strings/styles';
 import { styleDisplayName } from './style-display-name.js';
 
 const portuguese = await loadSuperDocI18n({ locale: 'pt-BR' });

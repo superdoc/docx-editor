@@ -7,7 +7,7 @@ import {
   type TrackedChangeLabelParam,
 } from '@superdoc/contracts';
 import { ENGLISH_I18N, loadSuperDocI18n } from '../../core/i18n/create-i18n.js';
-import { trackChanges as englishTrackChanges } from '../../core/i18n/messages/en/trackChanges.js';
+import { trackChanges as englishTrackChanges } from '@superdoc/common/ui-strings/trackChanges';
 import { trackedChangeCardSummary, trackedChangeLabelText } from './tracked-change-review-text.js';
 
 const PORTUGUESE = await loadSuperDocI18n({ locale: 'pt-BR' });

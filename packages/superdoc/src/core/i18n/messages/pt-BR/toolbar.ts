@@ -1,4 +1,4 @@
-import type { toolbar as english } from '../en/toolbar.js';
+import type { toolbar as english } from '@superdoc/common/ui-strings/toolbar';
 
 export const toolbar = {
   toolbarAriaLabel: 'Barra de ferramentas',

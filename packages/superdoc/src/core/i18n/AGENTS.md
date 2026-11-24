@@ -1,0 +1,64 @@
+# Interface strings
+
+English for every built-in surface lives in one place:
+`shared/common/ui-strings/<area>.ts`, composed by
+`shared/common/ui-strings/index.ts`. Translations live in
+`src/core/i18n/messages/<language>/<area>.ts`.
+
+The public bundle ships only the English areas the public UI renders, listed in
+`src/core/i18n/messages/public-ui-english.ts`. The document engine imports its
+areas from their own files. Import single area files at runtime, never the
+`@superdoc/common/ui-strings` index: it holds every area and would add the
+engine's English to the public bundle. The public `t()` accepts only
+`PublicUiStringKey` for the same reason.
+
+## Add a string
+
+1. Add the English to its area file in `shared/common/ui-strings/`.
+2. Add the key to every bundled language in the same PR, keeping each
+   `{placeholder}`. `src/core/i18n/messages/messages.test.ts` fails on a
+   missing or extra key, a changed placeholder, or one English phrase
+   translated two ways.
+3. For a new area, also compose it in `shared/common/ui-strings/index.ts`,
+   in `src/core/i18n/messages/public-ui-english.ts` when the public UI renders it, and in every
+   language folder and its `index.ts`. The same test names any area a folder
+   or index misses.
+
+Recorded output covers every string: `src/core/i18n/messages/__snapshots__/inventory/`
+and the per-surface recordings next to the locale tests. Read each changed
+recording before you accept it; a change you did not intend is a bug.
+
+## Add a language
+
+1. Create `src/core/i18n/messages/<tag>/` with one file per English area and
+   an `index.ts` that composes them and `satisfies LocaleMessages`.
+2. Add one entry to `BUNDLED_PACKS` in `src/core/i18n/messages/index.ts`
+   that imports the folder lazily, so each language stays its own chunk.
+3. Take every term from Microsoft Word in that language (commands, dialogs,
+   built-in style names as Word displays them) or Microsoft's terminology. Do
+   not invent terms. A native speaker reviews the pack before it merges.
+
+The catalog tests run for every registered language without edits. The
+locale-resolution recordings in `src/core/i18n/__snapshots__/create-i18n/`
+list the bundled languages, so read and accept the ones that change.
+
+## `lang` on translated text
+
+Bind `lang` only through `useUiLang()` in public Vue components and
+`v2UiLang()` in the engine shell. `src/composables/use-ui-lang.test.ts` and
+`superdoc/v2/v2-browser-shell/src/vue/ui-lang-bindings.test.ts` reject any other `lang`.
+
+- `surface` goes on the root of each panel, dialog, or menu.
+- `documentText` goes on text that is not interface text: document content,
+  other people's names and comments. Never put it on an input, textarea,
+  select, or contenteditable element; the viewer types there in their own
+  language.
+
+## Document content
+
+Never translate document content. Text drawn for layout, such as a content
+control's placeholder, shows what the document stores. Text SuperDoc inserts
+into the document is a separate decision per feature, made from what Word
+does: watermark presets insert the active language's text, as Word does.
+Built-in style names keep their stored English `w:name`; only the displayed
+name is translated, in `src/core/i18n/style-display-name.ts`.

@@ -1,4 +1,4 @@
-import { watermark as englishWatermark } from '../../core/i18n/messages/en/watermark.js';
+import { watermark as englishWatermark } from '@superdoc/common/ui-strings/watermark';
 import { interpolate, type SuperDocMessageParams } from '../../core/i18n/interpolate.js';
 
 export type WatermarkStringKey = `watermark.${Extract<keyof typeof englishWatermark, string>}`;

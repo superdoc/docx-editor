@@ -1,4 +1,4 @@
-import type { watermark as english } from '../en/watermark.js';
+import type { watermark as english } from '@superdoc/common/ui-strings/watermark';
 
 export const watermark = {
   dialogTitle: "Marca d'água",

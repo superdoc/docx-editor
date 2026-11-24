@@ -1,9 +1,11 @@
+import { readdirSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vite-plus/test';
 import { uiStrings } from '@superdoc/common/ui-strings';
 import { loadSuperDocI18n } from '../create-i18n.js';
 import { ENGLISH_MESSAGES, LOCALE_PACK_LOADERS, type MessagePack } from './index.js';
 
-const ENGLISH: MessagePack = { ...ENGLISH_MESSAGES, ...uiStrings };
+const ENGLISH: MessagePack = uiStrings;
 
 const PLACEHOLDER = /\{(\w+)\}/g;
 
@@ -33,71 +35,87 @@ const PUBLIC_UI_AREAS = [
   'styles',
 ];
 
-const ENGINE_UI_AREAS = [
-  'common',
-  'contextMenu',
-  'tableActions',
-  'pasteOptions',
-  'proofing',
-  'loading',
-  'headerFooter',
-  'linkInput',
-  'tableProperties',
-  'cellBackground',
-  'colors',
-  'bookmark',
-  'crossReference',
-  'splitCell',
-  'untrackedTableChange',
-  'collaborators',
-  'editor',
-];
+const ENGLISH_FOLDER = join(__dirname, '../../../../../../shared/common/ui-strings');
+
+function areaFiles(folder: string): string[] {
+  return readdirSync(folder)
+    .filter((file) => file.endsWith('.ts') && file !== 'index.ts' && !file.endsWith('.test.ts'))
+    .map((file) => file.slice(0, -'.ts'.length))
+    .sort();
+}
+
+function areaDifference(composed: Iterable<string>, expected: readonly string[]) {
+  const composedAreas = new Set(composed);
+  return {
+    missing: expected.filter((area) => !composedAreas.has(area)),
+    extra: [...composedAreas].filter((area) => !expected.includes(area)).sort(),
+  };
+}
+
+const ENGLISH_AREAS = areaFiles(ENGLISH_FOLDER);
+const NO_DIFFERENCE = { missing: [], extra: [] };
+
+const TRANSLATIONS = [...LOCALE_PACK_LOADERS]
+  .filter(([locale]) => locale !== 'en')
+  .map(([locale, load]) => ({ locale, load }));
 
 describe('message catalogs', () => {
-  it('bundles English and pt-BR', () => {
-    expect([...LOCALE_PACK_LOADERS.keys()]).toEqual(['en', 'pt-BR']);
+  it('registers English', () => {
+    expect(LOCALE_PACK_LOADERS.has('en')).toBe(true);
   });
 
-  it('keeps the public UI English in the bundle and the engine English in its shared module', () => {
+  it('composes every English area file in shared/common/ui-strings/index.ts', () => {
+    expect(areaDifference(Object.keys(uiStrings), ENGLISH_AREAS), 'shared/common/ui-strings/index.ts').toEqual(
+      NO_DIFFERENCE,
+    );
+  });
+
+  it('bundles only the English the public UI renders, taken from the one English home', () => {
     expect(Object.keys(ENGLISH_MESSAGES).sort()).toEqual([...PUBLIC_UI_AREAS].sort());
-    expect(Object.keys(uiStrings).sort()).toEqual([...ENGINE_UI_AREAS].sort());
-  });
-
-  it('shares an area between the two only by re-exporting the same strings', () => {
-    expect(PUBLIC_UI_AREAS.filter((name) => ENGINE_UI_AREAS.includes(name))).toEqual(['linkInput', 'common', 'colors']);
-    expect(ENGLISH_MESSAGES.linkInput).toBe(uiStrings.linkInput);
-    expect(ENGLISH_MESSAGES.common).toBe(uiStrings.common);
-    expect(ENGLISH_MESSAGES.colors).toBe(uiStrings.colors);
+    const englishByArea = new Map(Object.entries(uiStrings));
+    for (const [area, strings] of Object.entries(ENGLISH_MESSAGES)) {
+      expect(strings, area).toBe(englishByArea.get(area));
+    }
   });
 
   it('loads the bundled English as the en pack', async () => {
     expect(await LOCALE_PACK_LOADERS.get('en')?.()).toBe(ENGLISH_MESSAGES);
   });
 
-  describe('pt-BR', () => {
-    const load = LOCALE_PACK_LOADERS.get('pt-BR');
+  it('registers every language folder', () => {
+    const folders = readdirSync(__dirname, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory() && entry.name !== '__snapshots__')
+      .map((entry) => entry.name);
+    expect(folders.sort()).toEqual(TRANSLATIONS.map(({ locale }) => locale).sort());
+  });
 
-    it('has the same areas as English', async () => {
-      const pack = (await load?.()) ?? {};
-      expect(Object.keys(pack).sort()).toEqual(Object.keys(ENGLISH).sort());
+  describe.each(TRANSLATIONS)('$locale', ({ locale, load }) => {
+    it('has one file per English area', () => {
+      expect(areaDifference(areaFiles(join(__dirname, locale)), ENGLISH_AREAS), `${locale}/<area>.ts`).toEqual(
+        NO_DIFFERENCE,
+      );
+    });
+
+    it('composes every English area in its index.ts', async () => {
+      expect(areaDifference(Object.keys(await load()), ENGLISH_AREAS), `${locale}/index.ts`).toEqual(NO_DIFFERENCE);
     });
 
     it('covers every English key with the same placeholders', async () => {
-      const translated = flatten((await load?.()) ?? {});
+      const translated = flatten(await load());
       for (const [key, source] of flatten(ENGLISH)) {
         const value = translated.get(key);
-        expect(typeof value, `pt-BR ${key}`).toBe('string');
-        expect(placeholders(String(value)), `pt-BR ${key}`).toEqual(placeholders(String(source)));
+        expect(typeof value, `${locale} ${key}`).toBe('string');
+        expect(placeholders(String(value)), `${locale} ${key}`).toEqual(placeholders(String(source)));
       }
     });
 
     it('defines no keys English lacks', async () => {
       const english = flatten(ENGLISH);
-      expect([...flatten((await load?.()) ?? {}).keys()].filter((key) => !english.has(key))).toEqual([]);
+      expect([...flatten(await load()).keys()].filter((key) => !english.has(key))).toEqual([]);
     });
 
     it('translates the same English phrase the same way in every area', async () => {
-      const translated = flatten((await load?.()) ?? {});
+      const translated = flatten(await load());
       const wordingsByPhrase = new Map<string, Set<string>>();
       for (const [key, source] of flatten(ENGLISH)) {
         const phrase = String(source);

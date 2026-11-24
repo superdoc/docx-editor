@@ -279,26 +279,21 @@ If a pack has no text for a label, SuperDoc shows the English text for that labe
 | Tracked-change labels in review cards and lists        | Yes              |
 | Accessible names of links, text boxes, and line breaks | Yes              |
 
-These still appear in English in every language: the names of the toolbar's color swatches and the "selected" and
-"unset" state the toolbar announces to screen readers.
-
 Built-in style names follow `locale`, as Word shows them: `heading 1` appears as **Título 1** in Portuguese. Custom
 style names stay as the document stores them.
 
 ## Contribute a language
 
-Each language is a set of message files, one per area, inside the `superdoc` package. English lives in two places:
-
-- `packages/superdoc/src/core/i18n/messages/en/<area>.ts` for the editor's own surfaces.
-- `shared/common/ui-strings/<area>.ts` for the menus, dialogs, and labels the document engine renders.
-
-A translation lives in `packages/superdoc/src/core/i18n/messages/<language>/<area>.ts` and covers both. To add a
-language:
+Each language is a set of message files, one per area. English, the source for every language, lives in
+`shared/common/ui-strings/<area>.ts`. A translation lives in
+`packages/superdoc/src/core/i18n/messages/<language>/<area>.ts`. To add a language:
 
 1. Copy the `pt-BR` folder and name it after the language tag, such as `fr` or `es-MX`.
-2. Translate each value. Keep `{placeholders}` such as `{name}` unchanged.
+2. Translate each value with the terms Microsoft Word uses in that language. Keep `{placeholders}` such as `{name}`
+   unchanged.
 3. Register the folder in `packages/superdoc/src/core/i18n/messages/index.ts`.
-4. Run the package tests. They check that every pack covers every English key and keeps the same placeholders.
+4. Run the package tests. They check that the folder and its `index.ts` cover every English area, that every key is
+   translated, and that placeholders match.
 
 Read the [contributing guide](https://github.com/superdoc/docx-editor/blob/main/CONTRIBUTING.md) before you open a pull
 request.

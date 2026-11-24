@@ -1,4 +1,4 @@
-import type { comments as english } from '../en/comments.js';
+import type { comments as english } from '@superdoc/common/ui-strings/comments';
 
 export const comments = {
   addComment: 'Comentar',

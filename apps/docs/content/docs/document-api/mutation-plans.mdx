@@ -380,7 +380,7 @@ const result = await doc.plan.execute({
 if (result.failure) throw new Error(result.failure.message);
 ```
 
-The atomic route prepares in an isolated copy of the document and commits its changes once to the active session. It preserves existing history and gives the whole batch one Undo unit. A failed entry discards the entire plan, preserving content, selection, revision, and both history stacks. A concurrent document change rejects the staged proposal. Plans accept at most 1,000 entries; mixed plans also require a ready document with at most 1,000 body paragraphs and a source package at most 2 MB. Empty plans and plans that make no changes add no history.
+The atomic route prepares in an isolated copy of the document and commits its changes once to the active session. It preserves existing history and gives the whole batch one Undo unit. A failed entry discards the entire plan, preserving content, selection, revision, and both history stacks. A concurrent document change rejects the staged proposal. Plans accept at most 1,000 entries. Mixed plans require the document to be ready. Empty plans and plans that make no changes add no history.
 
 Supported entries include content-control creation, content replacement, type and property changes, lock changes, adjacent insertion, unwrap and deletion; image creation; text insertion/replacement/deletion; paragraph and inline formatting; paragraph style references; list insertion; tracked-change decisions; comment patches; and existing `mutations.apply` operations. Each operation keeps its own validation, protection, author, and tracking rules. A refused entry discards the complete proposal.
 

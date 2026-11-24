@@ -598,11 +598,12 @@ export function executeContentControlsSetType(
 }
 
 export function executeContentControlsGetContent(
-  adapter: ContentControlsAdapter,
+  adapter: Pick<ContentControlsAdapter, 'getContent'>,
   input: ContentControlsGetContentInput,
 ): ContentControlsGetContentResult {
   validateCCInput(input, 'contentControls.getContent');
   validateCCTarget(input.target, 'contentControls.getContent');
+  if (input.includeRuns !== undefined) requireBoolean(input.includeRuns, 'includeRuns', 'contentControls.getContent');
   return adapter.getContent(input);
 }
 

@@ -3,7 +3,11 @@ import { COMMAND_CATALOG } from './command-catalog.js';
 import { CONTRACT_VERSION, JSON_SCHEMA_DIALECT, OPERATION_IDS, type OperationId } from './types.js';
 import { NODE_TYPES, BLOCK_NODE_TYPES, DELETABLE_BLOCK_NODE_TYPES, INLINE_NODE_TYPES } from '../types/base.js';
 import { SELECTION_EDGE_NODE_TYPES } from '../types/address.js';
-import { INLINE_PROPERTY_REGISTRY, buildInlineRunPatchSchema } from '../format/inline-run-patch.js';
+import {
+  INLINE_PROPERTY_REGISTRY,
+  buildInlineRunPatchSchema,
+  buildInlineRunReadSchema,
+} from '../format/inline-run-patch.js';
 import { CONTENT_CONTROL_INLINE_FORMAT_KEYS } from '../content-controls/content-controls.types.js';
 import { TABLE_COLOR_PATTERN_SOURCE } from '../tables/color-formats.js';
 import { TABLE_PRESET_IDS, TABLE_PRESET_LIST_MAX_LIMIT } from '../tables/table-style-presets.js';
@@ -4428,8 +4432,66 @@ function buildContentControlSchemas(): Record<ContentControlOperationId, Operati
       failure: contentControlMutationFailureSchema,
     },
     'contentControls.getContent': {
-      input: ccTargetInput(),
-      output: objectSchema({ content: { type: 'string' }, format: { enum: ['text', 'html'] } }, ['content', 'format']),
+      input: objectSchema(
+        {
+          target: contentControlTargetSchema,
+          includeRuns: {
+            type: 'boolean',
+            description:
+              'Include current WordprocessingML runs in source order, including empty runs. Defaults to false.',
+          },
+        },
+        ['target'],
+      ),
+      output: objectSchema(
+        {
+          content: { type: 'string' },
+          format: { enum: ['text', 'html'] },
+          runs: {
+            type: 'array',
+            items: objectSchema(
+              {
+                text: { type: 'string', description: 'Run text, tabs, and breaks. For other run content, use source.' },
+                direct: {
+                  ...buildInlineRunReadSchema(),
+                  description:
+                    'Recognized authored run properties. Absent properties are omitted, and explicit off is false. Inherited formatting is excluded.',
+                },
+                paragraphIndex: {
+                  type: 'integer',
+                  minimum: 0,
+                  description: 'Zero-based paragraph position within the control. Inline controls use index zero.',
+                },
+                nestedControlIds: {
+                  type: 'array',
+                  items: { type: 'string' },
+                  description:
+                    'Source IDs of enclosing nested controls in outer-to-inner order. Controls without a source ID are omitted.',
+                },
+                nestedControlPath: {
+                  type: 'array',
+                  items: { oneOf: [{ type: 'string' }, { type: 'integer', minimum: 0 }] },
+                  description:
+                    'Outer-to-inner path when an enclosing nested control lacks a source ID. A string is a source ID. A number is the zero-based ordinal among visible nested controls in source order within the requested control.',
+                },
+                source: objectSchema(
+                  {
+                    xml: { type: 'string', description: 'Source run XML, including properties and non-text content.' },
+                    namespaces: {
+                      type: 'object',
+                      additionalProperties: { type: 'string' },
+                      description: 'In-scope prefix-to-namespace mappings for the source run.',
+                    },
+                  },
+                  ['xml', 'namespaces'],
+                ),
+              },
+              ['text', 'direct', 'paragraphIndex', 'nestedControlIds', 'source'],
+            ),
+          },
+        },
+        ['content', 'format'],
+      ),
     },
     'contentControls.replaceContent': {
       ...ccContentMutation,

@@ -1606,6 +1606,7 @@ export type {
   ContentControlsPatchInput,
   ContentControlsSetLockModeInput,
   ContentControlsSetTypeInput,
+  ContentControlRun,
   ContentControlsGetContentInput,
   ContentControlsGetContentResult,
   ContentControlsReplaceContentInput,
@@ -1980,6 +1981,7 @@ export {
   executeListsRemoveV2,
 } from './lists/lists.js';
 export { DocumentApiValidationError } from './errors.js';
+export { executeContentControlsGetContent } from './content-controls/content-controls.js';
 export { textReceiptToSDReceipt, buildStructuralReceipt } from './receipt-bridge.js';
 export type { MutationReceiptBridgeContext, StructuralReceiptParams } from './receipt-bridge.js';
 export { isBlockNodeAddress } from './validation-primitives.js';

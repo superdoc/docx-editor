@@ -70,6 +70,19 @@ between its data and each document occurrence.
 
 Content controls are stored as `w:sdt` elements in the DOCX. You do not need to edit that XML to use the Document API.
 
+## Read authored run formatting
+
+Call `doc.contentControls.getContent({ target, includeRuns: true })` to get the control's text and its ordered source
+runs. Each run's `direct` object reports supported properties authored on that run. For example, `bold: false` records
+an explicit off value, while an absent `bold` key leaves room for inherited formatting. Highlight and shading are
+reported independently. Expanded reads use visible source text, so their `content` can differ from a text-only read
+for documents containing tracked deletions or aliased XML.
+
+Font sizes, kerning, character spacing and vertical position use points. Fit-text width uses twips and character
+scale uses percent. Each run includes `source.xml` and `source.namespaces` from the current story snapshot. These
+preserve markup outside the direct formatting vocabulary, including unsupported effects, extra theme attributes and
+unrecognized measurement tokens.
+
 ## Update metadata
 
 Use `doc.contentControls.patch({ target, alias: 'Client name' })` to update a control's title.

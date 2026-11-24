@@ -422,11 +422,25 @@ export interface ContentControlsSetTypeInput {
 
 export interface ContentControlsGetContentInput {
   target: ContentControlTarget;
+  includeRuns?: boolean;
+}
+
+export interface ContentControlRun {
+  text: string;
+  direct: InlineRunPatch;
+  paragraphIndex: number;
+  nestedControlIds: string[];
+  nestedControlPath?: Array<string | number>;
+  source: {
+    xml: string;
+    namespaces: Readonly<Record<string, string>>;
+  };
 }
 
 export interface ContentControlsGetContentResult {
   content: string;
   format: 'text' | 'html';
+  runs?: ContentControlRun[];
 }
 
 export interface ContentControlsReplaceContentInput {

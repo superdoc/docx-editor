@@ -15,6 +15,7 @@ import { executeBlocksDelete, executeBlocksMove } from '../blocks/blocks.js';
 import type { BlocksDeleteResult, BlocksMoveResult } from '../types/blocks.types.js';
 import type { TrackChangeTarget } from '../types/track-changes.types.js';
 import type { CommentTrackedChangeLink } from '../comments/comments.types.js';
+import { buildInlineRunPatchSchema } from '../format/inline-run-patch.js';
 
 const TRACK_CHANGES_DECIDE_RECEIPT_FAILURE_CODES = [
   'NO_OP',
@@ -58,6 +59,7 @@ type ContractTestSchemaShape = {
   $ref?: string;
   additionalProperties?: boolean;
   minItems?: number;
+  minProperties?: number;
   pattern?: string;
   required?: string[];
   properties?: Record<string, ContractTestSchemaShape>;
@@ -67,6 +69,26 @@ type ContractTestSchemaShape = {
   enum?: unknown[];
   type?: string;
 };
+
+it('SD-7236 admits empty direct formatting, font attributes and stylistic sets in run reads', () => {
+  const output: ContractTestSchemaShape =
+    buildInternalContractSchemas().operations['contentControls.getContent'].output;
+  const direct = output.properties?.runs?.items?.properties?.direct;
+  const fontObject = direct?.properties?.rFonts?.oneOf?.find((branch) => branch.properties);
+  const stylisticSets = direct?.properties?.stylisticSets?.oneOf?.find((branch) => branch.items);
+  expect(direct).toBeDefined();
+  expect(fontObject).toBeDefined();
+  expect(stylisticSets).toBeDefined();
+  expect([direct?.minProperties ?? 0, fontObject?.minProperties ?? 0, stylisticSets?.minItems ?? 0]).toEqual([0, 0, 0]);
+  const patch: ContractTestSchemaShape = buildInlineRunPatchSchema();
+  expect(patch).toMatchObject({
+    minProperties: 1,
+    properties: {
+      rFonts: { oneOf: [{ minProperties: 1 }, { type: 'null' }] },
+      stylisticSets: { oneOf: [{ minItems: 1 }, { type: 'null' }] },
+    },
+  });
+});
 
 function collectUnknownPropertySchemaErrors(
   schema: ContractTestSchemaShape | undefined,

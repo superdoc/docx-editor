@@ -5619,10 +5619,11 @@ export const OPERATION_DEFINITIONS = {
   },
   'contentControls.getContent': {
     memberPath: 'contentControls.getContent',
-    description: 'Get the text content of a content control.',
-    expectedResult: 'Returns a ContentControlsGetContentResult with the content string and format.',
+    description:
+      'Get the text content of a content control and optionally its ordered source runs and direct formatting.',
+    expectedResult: 'Returns content and format, with source runs when includeRuns is true.',
     requiresDocumentContext: true,
-    metadata: readOperation({ throws: T_CC_READ }),
+    metadata: readOperation({ throws: [...T_CC_READ, 'INVALID_TARGET', 'AMBIGUOUS_TARGET', 'PRECONDITION_FAILED'] }),
     referenceDocPath: 'content-controls/get-content.mdx',
     referenceGroup: 'contentControls',
   },

@@ -17,7 +17,13 @@ import type { DiagnosticsConfig } from './diagnostics.js';
 import type { Doc as YDoc } from 'yjs';
 import type { HocuspocusProviderWebsocket } from '@hocuspocus/provider';
 import type { Ref, ComputedRef } from 'vue';
-import type { HyperlinkTarget, SelectionInfo } from '@superdoc/document-api';
+import type {
+  HyperlinkTarget,
+  SelectionInfo,
+  SelectionTarget,
+  TextTarget,
+  TrackedChangeCommentTarget,
+} from '@superdoc/document-api';
 
 import type {
   DocumentFontOption,
@@ -1428,6 +1434,42 @@ export type CommentsLayout = 'auto' | 'sidebar' | 'inline';
 export type EffectiveCommentsLayout = 'sidebar' | 'inline';
 export type CommentsLayoutState = Readonly<{ requested: CommentsLayout; effective: EffectiveCommentsLayout }>;
 
+export type CommentActionSelection = Readonly<{
+  target: TextTarget | SelectionTarget | TrackedChangeCommentTarget;
+  text: string;
+  expectedText?: string;
+}>;
+
+type CommentActionContext = {
+  actionId: string;
+  documentId: string | null;
+  author: Readonly<{ id?: string; name?: string; email?: string }>;
+};
+
+type CommentActionBody = {
+  text: string;
+  mentions: readonly Readonly<{ id?: string | null; name?: string | null; email?: string | null }>[];
+};
+
+export type CommentAction = Readonly<
+  CommentActionContext &
+    (
+      | (CommentActionBody & { type: 'create'; selection: CommentActionSelection })
+      | (CommentActionBody & {
+          type: 'reply';
+          parentCommentId: string;
+          trackedChangeTarget?: TrackedChangeCommentTarget;
+        })
+      | { type: 'edit'; commentId: string; text: string }
+      | { type: 'delete'; commentId: string }
+    )
+>;
+
+export type CommentActionResult =
+  | { status: 'allow' }
+  | { status: 'cancel' }
+  | { status: 'handled'; commentId?: string };
+
 /** Width settings used when `ui.comments.layout` is `auto`. */
 export interface CommentsResponsiveConfig {
   /**
@@ -1453,6 +1495,7 @@ export interface CommentsResponsiveConfig {
  * `ui.viewport.entityAt` comment hits keep working either way.
  */
 export interface CommentsConfig {
+  onAction?: (action: CommentAction) => CommentActionResult | Promise<CommentActionResult>;
   panel?: boolean;
   highlights?: boolean;
   /**

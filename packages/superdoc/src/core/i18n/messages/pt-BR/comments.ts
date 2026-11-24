@@ -22,6 +22,12 @@ export const comments = {
   saveFailedPermission: 'Não foi possível salvar o comentário porque você não tem permissão.',
   saveFailedDraftKept: 'Seu rascunho foi mantido. Tente novamente ou cancele.',
   saveFailedTryAgain: 'Tente novamente.',
+  actionCancelled: 'O aplicativo cancelou esta ação de comentário.',
+  actionSelectionStale: 'Selecione o texto novamente antes de salvar o comentário.',
+  actionSyncing: 'A ação de comentário foi salva e ainda está sendo sincronizada.',
+  actionEditUnconfirmed:
+    'O aplicativo confirmou o recebimento da edição. A sala ainda não confirmou a alteração. Tente verificar a sala novamente ou feche o rascunho para revisar o comentário atual.',
+  actionDraftKept: 'Seu rascunho foi mantido.',
   acceptFailed: 'Não foi possível aceitar esta alteração.',
   rejectFailed: 'Não foi possível rejeitar esta alteração.',
   acceptFailedStale: 'Não foi possível aceitar esta alteração porque a lista de revisão está desatualizada.',

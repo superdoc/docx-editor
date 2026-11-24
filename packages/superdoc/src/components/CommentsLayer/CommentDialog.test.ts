@@ -391,6 +391,51 @@ describe('CommentDialog', () => {
     }
   });
 
+  it('keeps one application edit pending across dialog relocation', async () => {
+    const rootInput = { commentId: 'app-layout-root', fileId: 'doc-1', commentText: 'Before relocation' };
+    const document = makeHeldCommentDocument([rootInput]);
+    const { calls } = installReviewAdapters({ comments: document.comments });
+    const decision = Promise.withResolvers<{ status: 'allow' }>();
+    const handler = vi.fn(() => decision.promise);
+    superdocStub.config.ui = { comments: { onAction: handler } };
+    const root = useComment(rootInput);
+    commentsStore.commentsList = [root];
+    commentsStore.activeComment = root.commentId;
+    let dialog = mountDialog(root);
+    try {
+      dialog.findComponent({ name: 'CommentHeader' }).vm.$emit('overflow-select', 'edit');
+      await flushPromises();
+      commentsStore.currentCommentText = 'Approved after relocation';
+      await flushPromises();
+      await dialog.find('button.reply-btn-primary').trigger('click');
+      await flushPromises();
+      await vi.waitFor(() => expect(handler).toHaveBeenCalledOnce());
+      expect(calls.filter((call) => call.startsWith('comments.edit'))).toEqual([]);
+
+      dialog.unmount();
+      dialog = mountDialog(root);
+      await flushPromises();
+      const update = dialog.find('button.reply-btn-primary');
+      expect(update.attributes('disabled')).toBeDefined();
+      expect(dialog.find('[role="dialog"]').attributes('aria-busy')).toBe('true');
+      await update.trigger('click');
+      expect(handler).toHaveBeenCalledOnce();
+
+      decision.resolve({ status: 'allow' });
+      await flushPromises();
+      expect(calls.filter((call) => call.startsWith('comments.edit'))).toHaveLength(1);
+      document.commit(0);
+      await flushPromises();
+      expect(commentsStore.editingCommentId).toBeNull();
+      expect(dialog.find('[role="dialog"]').attributes('aria-busy')).toBe('false');
+      expect(dialog.text()).toContain('Approved after relocation');
+    } finally {
+      decision.resolve({ status: 'allow' });
+      document.settleAll();
+      dialog.unmount();
+    }
+  });
+
   it.each(
     [
       { operation: 'reply', identity: 'thread', relocate: false },
@@ -1845,6 +1890,43 @@ describe('CommentDialog', () => {
       { card: undefined, badge: undefined, actor: undefined, time: undefined, body: undefined },
       { card: 'pt-BR', badge: undefined, actor: '', time: undefined, body: '' },
     ]);
+  });
+
+  it.each([false, true])('localizes an acknowledged edit recovery with override=%s', async (override) => {
+    const rootInput = { commentId: 'translated-pending-edit', fileId: 'doc-1', commentText: 'Texto original' };
+    installReviewAdapters();
+    const root = useComment(rootInput);
+    commentsStore.commentsList = [root];
+    commentsStore.activeComment = root.commentId;
+    const recovery = 'Verifique a sala novamente.';
+    const i18n = await loadSuperDocI18n({
+      locale: 'pt-BR',
+      ...(override ? { translations: { 'pt-BR': { 'comments.actionEditUnconfirmed': recovery } } } : {}),
+    });
+    const edit = vi.spyOn(commentsStore, 'editCommentV2').mockResolvedValue({
+      ok: false,
+      committed: true,
+      reason: 'server-comment-edit-unconfirmed',
+      noticeKey: 'comments.actionEditUnconfirmed',
+    });
+    const dialog = mountComments(CommentDialog, { comment: root }, {}, undefined, i18n);
+    try {
+      dialog.findComponent({ name: 'CommentHeader' }).vm.$emit('overflow-select', 'edit');
+      await flushPromises();
+      commentsStore.currentCommentText = 'Rascunho aprovado pelo aplicativo';
+      await flushPromises();
+      await dialog.find('button.reply-btn-primary').trigger('click');
+      await flushPromises();
+      expect(edit).toHaveBeenCalledOnce();
+      expect(dialog.find('[role="alert"]').text()).toContain(
+        override ? recovery : 'A sala ainda não confirmou a alteração.',
+      );
+      expect(dialog.find('[role="alert"]').text()).toContain('Seu rascunho foi mantido.');
+      expect(commentsStore.currentCommentText).toBe('Rascunho aprovado pelo aplicativo');
+    } finally {
+      edit.mockRestore();
+      dialog.unmount();
+    }
   });
 
   it('lets the reply field inherit the interface lang inside an English host page', async () => {

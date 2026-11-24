@@ -7,12 +7,12 @@ Input: tests/consumer-typecheck/snapshots/superdoc-root-classification.json (286
 
 | Bucket | Count |
 |---|---|
-| supported-root | 283 |
+| supported-root | 286 |
 | legacy-root | 3 |
 | move-to-subpath | 0 |
 | internal-candidate | 0 |
 | NEEDS-REVIEW | 0 |
-| **total** | **286** |
+| **total** | **289** |
 
 Confidence: high=238, medium=48, low=0, needs-review=0.
 
@@ -30,6 +30,9 @@ Confidence: high=238, medium=48, low=0, needs-review=0.
 | `BuiltInCommandId` | high | toolbar-config | Exact ids for commands built into the SuperDoc UI controller. Gives consumers autocomplete and a closed type when they do not use registered application commands. |
 | `CanPerformPermissionParams` | high | config-supported | Configuration type for a supported feature. Input shape for SuperDoc#canPerformPermission, promoted from an anonymous inline parameter to a named public type so consumers get IDE help and the contract is stable across migrations. |
 | `CollaborationConfig` | medium | config-supported | Configuration type for a supported feature. |
+| `CommentAction` | high | config-supported | Proposed built-in comment action supplied to the application handler. |
+| `CommentActionResult` | high | config-supported | Decisions the application handler returns for a built-in comment action. |
+| `CommentActionSelection` | high | config-supported | Captured target and quote supplied with a built-in comment creation proposal. |
 | `CommentAddress` | high | doc-api | Document API navigation/address/selection type. Promoted into the root facade by SD-3185. |
 | `CommentInteractionConfig` | high | config-supported | Named client-side comment action policy accepted by InteractionConfig.comments. |
 | `CommentInteractionLevel` | high | config-supported | Canonical comment-interaction policy level used by InteractionConfig.comments and exported for consumers configuring custom comment UI. |

@@ -44,6 +44,9 @@ import type {
   CanPerformPermissionParams,
   CollaborationConfig,
   V2CollaborationConfig,
+  CommentAction,
+  CommentActionResult,
+  CommentActionSelection,
   CommentAddress,
   CommentInteractionConfig,
   CommentInteractionLevel,
@@ -421,7 +424,24 @@ const _real_LayoutFragment: AssertNotAny<LayoutFragment> = true;
 const _real_LayoutMetrics: AssertNotAny<LayoutMetrics> = true;
 const _real_LayoutMode: AssertNotAny<LayoutMode> = true;
 const _real_LayoutPage: AssertNotAny<LayoutPage> = true;
+const _real_CommentAction: AssertNotAny<CommentAction> = true;
+const _real_CommentActionResult: AssertNotAny<CommentActionResult> = true;
+const _real_CommentActionSelection: AssertNotAny<CommentActionSelection> = true;
 const _real_CommentsConfig: AssertNotAny<CommentsConfig> = true;
+type ConfiguredCommentAction = NonNullable<CommentsConfig['onAction']>;
+const _commentActionHandler: ConfiguredCommentAction = async (action: CommentAction): Promise<CommentActionResult> => {
+  if (action.type === 'create') {
+    const selection: CommentActionSelection = action.selection;
+    if ('trackedChangeId' in selection.target) return { status: 'allow' };
+    const proof: string | undefined = selection.target.captureState;
+    return proof ? { status: 'handled', commentId: action.actionId } : { status: 'cancel' };
+  }
+  return { status: 'allow' };
+};
+const _handlerReceivesPublicAction: CommentAction extends Parameters<ConfiguredCommentAction>[0] ? true : never = true;
+const _handlerReturnsPublicDecision: Awaited<ReturnType<ConfiguredCommentAction>> extends CommentActionResult
+  ? true
+  : never = true;
 const _real_ToolbarCustomButton: AssertNotAny<ToolbarCustomButton> = true;
 const _real_ToolbarCustomButtonCommandId: AssertNotAny<ToolbarCustomButtonCommandId> = true;
 const _real_ToolbarConfig: AssertNotAny<ToolbarConfig> = true;

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-18T17:18:36.695Z",
+  "generatedAt": "2026-11-24T07:55:55.133Z",
   "ticket": "SD-3212 PR A0",
   "package": "superdoc",
   "rootExport": {
@@ -31,6 +31,9 @@
         "ChangeRecord",
         "ChangesConfig",
         "CollaborationConfig",
+        "CommentAction",
+        "CommentActionResult",
+        "CommentActionSelection",
         "CommentAddress",
         "CommentInteractionConfig",
         "CommentInteractionLevel",
@@ -371,6 +374,9 @@
         "ChangeRecord",
         "ChangesConfig",
         "CollaborationConfig",
+        "CommentAction",
+        "CommentActionResult",
+        "CommentActionSelection",
         "CommentAddress",
         "CommentInteractionConfig",
         "CommentInteractionLevel",
@@ -731,11 +737,11 @@
     }
   },
   "counts": {
-    "types.import": 334,
-    "types.require": 334,
+    "types.import": 337,
+    "types.require": 337,
     "import": 13,
     "require": 13,
-    "union": 334
+    "union": 337
   },
   "divergences": {
     "typesImportVsRequire": {
@@ -764,6 +770,9 @@
         "ChangeRecord",
         "ChangesConfig",
         "CollaborationConfig",
+        "CommentAction",
+        "CommentActionResult",
+        "CommentActionSelection",
         "CommentAddress",
         "CommentInteractionConfig",
         "CommentInteractionLevel",

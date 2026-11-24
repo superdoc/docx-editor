@@ -1,13 +1,13 @@
 {
   "generatedAt": "2026-09-02T00:00:00.000Z",
   "summary": {
-    "total": 332,
+    "total": 335,
     "byBucket": {
       "legacy-root": 3,
-      "supported-root": 329
+      "supported-root": 332
     },
     "byConfidence": {
-      "high": 282,
+      "high": 285,
       "medium": 50
     }
   },
@@ -127,6 +127,39 @@
       "bucket": "supported-root",
       "rationale": "Configuration type for a supported feature.",
       "confidence": "medium",
+      "source": "config-supported",
+      "inDts": true,
+      "inDcts": true,
+      "inEsm": false,
+      "inCjs": false
+    },
+    {
+      "name": "CommentAction",
+      "bucket": "supported-root",
+      "rationale": "Proposed built-in comment action supplied to the application handler.",
+      "confidence": "high",
+      "source": "config-supported",
+      "inDts": true,
+      "inDcts": true,
+      "inEsm": false,
+      "inCjs": false
+    },
+    {
+      "name": "CommentActionResult",
+      "bucket": "supported-root",
+      "rationale": "Decisions the application handler returns for a built-in comment action.",
+      "confidence": "high",
+      "source": "config-supported",
+      "inDts": true,
+      "inDcts": true,
+      "inEsm": false,
+      "inCjs": false
+    },
+    {
+      "name": "CommentActionSelection",
+      "bucket": "supported-root",
+      "rationale": "Captured target and quote supplied with a built-in comment creation proposal.",
+      "confidence": "high",
       "source": "config-supported",
       "inDts": true,
       "inDcts": true,

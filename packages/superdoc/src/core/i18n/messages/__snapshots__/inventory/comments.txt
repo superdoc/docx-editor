@@ -61,6 +61,21 @@ comments.saveFailedDraftKept
 comments.saveFailedTryAgain
   en:    Try again.
   pt-BR: Tente novamente.
+comments.actionCancelled
+  en:    The application cancelled this comment action.
+  pt-BR: O aplicativo cancelou esta ação de comentário.
+comments.actionSelectionStale
+  en:    Select the text again before saving the comment.
+  pt-BR: Selecione o texto novamente antes de salvar o comentário.
+comments.actionSyncing
+  en:    The comment action was saved and is still syncing.
+  pt-BR: A ação de comentário foi salva e ainda está sendo sincronizada.
+comments.actionEditUnconfirmed
+  en:    The application acknowledged the edit. The room has not confirmed it. Retry to check the room again or close the draft to review the current comment.
+  pt-BR: O aplicativo confirmou o recebimento da edição. A sala ainda não confirmou a alteração. Tente verificar a sala novamente ou feche o rascunho para revisar o comentário atual.
+comments.actionDraftKept
+  en:    Your draft is still here.
+  pt-BR: Seu rascunho foi mantido.
 comments.acceptFailed
   en:    Couldn't accept this change.
   pt-BR: Não foi possível aceitar esta alteração.

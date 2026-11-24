@@ -2,6 +2,7 @@
 type CommentEditSession = {
   owner: object | null;
   submission: symbol | null;
+  applicationPending: { value: boolean };
   thread: object;
   canResume: () => boolean;
   isRecipientCurrent: () => boolean;
@@ -27,7 +28,7 @@ const commentReplySessions = new WeakMap<object, CommentReplySession>();
 </script>
 
 <script setup lang="ts">
-import { computed, ref, onMounted, onBeforeUnmount, nextTick, watch } from 'vue';
+import { computed, ref, shallowRef, onMounted, onBeforeUnmount, nextTick, watch } from 'vue';
 import type { ComponentPublicInstance, PropType, Ref } from 'vue';
 import { storeToRefs } from 'pinia';
 import { useSuperDocInstance } from '../../composables/use-superdoc-instance';
@@ -36,6 +37,7 @@ import type { SuperDoc } from '../../core/SuperDoc.js';
 import type { Editor, User } from '../../core/types/index.js';
 import { useCommentsStore, type CommentsStoreEditor } from '../../stores/comments-store';
 import { useSuperdocStore } from '../../stores/superdoc-store';
+import type { V2CommentMutationOutcome } from '../../stores/helpers/v2-review-adapters.js';
 import { superdocIcons } from '../../icons.js';
 import {
   getPreferredCommentFocusTargetClientY,
@@ -72,6 +74,7 @@ type PositionEntry = {
 };
 
 type MutationOutcome = {
+  noticeKey?: V2CommentMutationOutcome['noticeKey'];
   ok?: boolean;
   success?: boolean;
   reason?: string | null;
@@ -136,11 +139,16 @@ type TrackedChangeDecision = 'accept' | 'reject';
 type TrackedChangeDecisionFailure = { decision: TrackedChangeDecision; reason: string | null };
 
 type DialogCommentsStore = {
-  addComment(params: { superdoc: DialogSuperDoc; comment: CommentModel }): Promise<MutationOutcome> | MutationOutcome;
+  addComment(params: {
+    superdoc: DialogSuperDoc;
+    comment: CommentModel;
+    builtInAction?: boolean;
+  }): Promise<MutationOutcome> | MutationOutcome;
   cancelComment(superdoc: DialogSuperDoc): void;
   deleteComment(params: {
     superdoc: DialogSuperDoc;
     commentId: string | undefined;
+    builtInAction?: boolean;
   }): Promise<MutationOutcome> | MutationOutcome;
   getCommentAliasIds(commentOrId: CommentModel | string): Array<string | null>;
   getCommentDocumentId(comment: CommentModel): string | null;
@@ -169,11 +177,15 @@ type DialogCommentsStore = {
     text: string;
     mentions?: CommentModel['mentions'];
     trackedChangeTarget?: V2TrackedChangeCommentTarget;
+    actionIsCurrent?: () => boolean;
+    actionDraft?: object;
   }): Promise<MutationOutcome>;
   editCommentV2(params: {
     superdoc: DialogSuperDoc;
     commentId: string | undefined;
     text: string;
+    actionIsCurrent?: () => boolean;
+    actionDraft?: object;
   }): Promise<MutationOutcome>;
   resolveCommentV2(params: { superdoc: DialogSuperDoc; commentId: string | undefined }): Promise<MutationOutcome>;
   reopenCommentV2(params: { superdoc: DialogSuperDoc; commentId: string | undefined }): Promise<MutationOutcome>;
@@ -624,6 +636,15 @@ watch(
 );
 const isSubmittingReply = ref(false);
 const isSubmittingNewComment = ref(false);
+const isSubmittingDelete = ref(false);
+const editApplicationPending = shallowRef<CommentEditSession['applicationPending'] | null>(null);
+const isSubmittingApplicationAction = computed(
+  () => isSubmittingDelete.value || (isEditingAnyComment.value && editApplicationPending.value?.value === true),
+);
+const hasApplicationAction = () => {
+  const ui = proxy.$superdoc.config.ui;
+  return Boolean(ui && typeof ui.comments === 'object' && typeof ui.comments?.onAction === 'function');
+};
 watch(
   [currentCommentText, currentCommentMentions],
   () => {
@@ -634,6 +655,9 @@ watch(
 );
 const commentSaveFailure = ref('');
 const commentSaveFailureMessage = (outcome?: MutationOutcome, hasDraft = true) => {
+  if (outcome?.noticeKey) {
+    return `${t(outcome.noticeKey)}${hasDraft ? ` ${t('comments.actionDraftKept')}` : ''}`;
+  }
   const failure =
     outcome?.detail === 'document-mode-read-only'
       ? t('comments.saveFailedReadOnly')
@@ -1169,6 +1193,17 @@ const handleAddComment = async () => {
         text: currentCommentText.value,
         ...(currentCommentMentions.value.length ? { mentions: currentCommentMentions.value } : {}),
         ...(trackedChangeTarget ? { trackedChangeTarget } : {}),
+        actionDraft: session,
+        actionIsCurrent: () =>
+          editorOwner.isCurrent() &&
+          isDialogActive.value &&
+          isReplying.value &&
+          props.comment.commentId === threadId &&
+          props.comment.fileId === fileId &&
+          pendingComment.value === pendingDraft &&
+          editingCommentId.value === edit &&
+          commentReplySessions.get(commentsStore) === session &&
+          session?.draftRevision === draftRevision,
       });
       if (
         !session?.owner ||
@@ -1245,7 +1280,7 @@ const handleAddComment = async () => {
   // Deferred into .then() so a synchronous throw from addComment (e.g. the
   // legacy/v1 branch) rejects instead of escaping before the flag resets.
   Promise.resolve()
-    .then(() => addComment({ superdoc: proxy.$superdoc, comment }))
+    .then(() => addComment({ superdoc: proxy.$superdoc, comment, builtInAction: true }))
     .then((outcome) => {
       if (isPendingNewComment.value && outcome?.ok === false) {
         commentSaveFailure.value = commentSaveFailureMessage(outcome);
@@ -1374,6 +1409,7 @@ const getReopenDisabledReason = () => {
 // can filter both options consistently with the visible resolve/reject
 // disabled treatment.
 const v2OverflowWriteDisabledReason = computed(() => {
+  if (isSubmittingApplicationAction.value) return 'comment-action-pending';
   if (!isV2Mode.value) return null;
   if (!isV2WriteDisabled.value) return null;
   return v2WriteCapability.value?.reason ?? 'v2-write-unavailable';
@@ -1497,6 +1533,7 @@ const handleReject = async () => {
     const outcome = await commentsStore.deleteComment({
       superdoc: proxy.$superdoc,
       commentId: props.comment.commentId,
+      builtInAction: true,
     });
     if (!outcome?.ok) return;
   } else {
@@ -1633,6 +1670,7 @@ const handleReopen = async () => {
 
 const handleOverflowSelect = async (value: string, comment: CommentModel) => {
   if (commentsAreReadOnly()) return readOnlyMutationOutcome();
+  if (isSubmittingApplicationAction.value) return;
 
   switch (value) {
     case 'edit':
@@ -1645,6 +1683,7 @@ const handleOverflowSelect = async (value: string, comment: CommentModel) => {
         const session: CommentEditSession = {
           owner: editSessionOwner,
           submission: null,
+          applicationPending: ref(false),
           thread: props.comment,
           canResume: () =>
             editorOwner !== null &&
@@ -1663,6 +1702,7 @@ const handleOverflowSelect = async (value: string, comment: CommentModel) => {
           },
         };
         commentEditSessions.set(commentsStore, session);
+        editApplicationPending.value = session.applicationPending;
       }
       currentCommentText.value = comment ? commentBodyAsHtml(comment) : '';
       currentCommentMentions.value = Array.isArray(comment?.mentions) ? [...comment.mentions] : [];
@@ -1678,8 +1718,17 @@ const handleOverflowSelect = async (value: string, comment: CommentModel) => {
       break;
     case 'delete':
       {
-        const outcome = await deleteComment({ superdoc: proxy.$superdoc, commentId: comment.commentId });
-        commentSaveFailure.value = outcome?.ok ? '' : commentSaveFailureMessage(outcome, false);
+        isSubmittingDelete.value = hasApplicationAction();
+        try {
+          const outcome = await deleteComment({
+            superdoc: proxy.$superdoc,
+            commentId: comment.commentId,
+            builtInAction: true,
+          });
+          commentSaveFailure.value = outcome?.ok ? '' : commentSaveFailureMessage(outcome, false);
+        } finally {
+          isSubmittingDelete.value = false;
+        }
       }
       break;
   }
@@ -1695,31 +1744,42 @@ const handleCommentUpdate = async (comment: CommentModel) => {
   // text input; we keep both intact on rejection so the user can retry.
   if (isV2Mode.value && v2CommentsAdapter.value) {
     const session = commentEditSessions.get(commentsStore);
+    if (isSubmittingApplicationAction.value || session?.applicationPending.value) {
+      return { ok: false, reason: 'comment-edit-in-flight' };
+    }
     const submission = Symbol('comment-edit-submission');
-    if (session?.owner === editSessionOwner) session.submission = submission;
+    if (session?.owner === editSessionOwner) {
+      session.submission = submission;
+      session.applicationPending.value = hasApplicationAction();
+    }
     const editorOwner = captureCommentEditorOwner();
     const documentId = editorOwner.adapter.documentId;
     const threadId = props.comment.commentId;
     const fileId = props.comment.fileId;
     const draft = currentCommentText.value;
-    const outcome = await commentsStore.editCommentV2({
-      superdoc: proxy.$superdoc,
-      commentId: comment.commentId,
-      text: draft,
-    });
-    if (
-      !session?.owner ||
-      commentEditSessions.get(commentsStore) !== session ||
-      !session.isRecipientCurrent() ||
-      session.submission !== submission ||
-      !editorOwner.isCurrent() ||
-      editorOwner.adapter.documentId !== documentId ||
-      props.comment.commentId !== threadId ||
-      props.comment.fileId !== fileId ||
-      editingCommentId.value !== comment.commentId ||
-      currentCommentText.value !== draft
-    )
-      return outcome;
+    const actionIsCurrent = () =>
+      commentEditSessions.get(commentsStore) === session &&
+      session?.submission === submission &&
+      editorOwner.isCurrent() &&
+      editorOwner.adapter.documentId === documentId &&
+      props.comment.commentId === threadId &&
+      props.comment.fileId === fileId &&
+      editingCommentId.value === comment.commentId &&
+      currentCommentText.value === draft;
+    const outcome = await commentsStore
+      .editCommentV2({
+        superdoc: proxy.$superdoc,
+        commentId: comment.commentId,
+        text: draft,
+        actionIsCurrent,
+        actionDraft: session,
+      })
+      .finally(() => {
+        if (session?.submission === submission) session.applicationPending.value = false;
+      });
+    const ownsDraft = session?.owner && session.isRecipientCurrent() && actionIsCurrent();
+    if (session?.submission === submission) session.submission = null;
+    if (!ownsDraft) return outcome;
     if (!outcome?.ok) {
       session.failure = commentSaveFailureMessage(outcome);
       session.reportFailure(session.failure);
@@ -1787,6 +1847,7 @@ onMounted(() => {
   const session = commentEditSessions.get(commentsStore);
   if (session?.owner === null && session.thread === props.comment && session.canResume() && isDialogActive.value) {
     session.owner = editSessionOwner;
+    editApplicationPending.value = session.applicationPending;
     const threadId = props.comment.commentId;
     const fileId = props.comment.fileId;
     session.isRecipientCurrent = () =>
@@ -1926,6 +1987,7 @@ watch(isV2WriteDisabled, (isDisabled) => {
     ref="commentDialogElement"
     role="dialog"
     :aria-label="dialogAccessibleLabel"
+    :aria-busy="isSubmittingApplicationAction || isSubmittingNewComment || isSubmittingReply"
     :lang="uiLang.surface"
     data-sd-part="comment-thread"
     data-editor-ui-surface
@@ -2127,8 +2189,8 @@ watch(isV2WriteDisabled, (isDisabled) => {
               <button
                 class="sd-button primary reply-btn-primary"
                 @click.stop.prevent="handleCommentUpdate(comment)"
-                :disabled="!hasTextContent || isV2WriteDisabled"
-                :class="{ 'sd-is-disabled': !hasTextContent || isV2WriteDisabled }"
+                :disabled="!hasTextContent || isV2WriteDisabled || isSubmittingApplicationAction"
+                :class="{ 'sd-is-disabled': !hasTextContent || isV2WriteDisabled || isSubmittingApplicationAction }"
                 :data-disabled-reason="isV2WriteDisabled ? (v2WriteCapability?.reason ?? null) : null"
               >
                 {{ t('comments.update') }}

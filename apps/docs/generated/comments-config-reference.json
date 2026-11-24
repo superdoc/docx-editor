@@ -11,6 +11,13 @@
   ],
   "fields": [
     {
+      "name": "onAction",
+      "type": "(action: CommentAction) => CommentActionResult | Promise<CommentActionResult>",
+      "required": false,
+      "description": "",
+      "group": "other"
+    },
+    {
       "name": "panel",
       "type": "boolean",
       "required": false,

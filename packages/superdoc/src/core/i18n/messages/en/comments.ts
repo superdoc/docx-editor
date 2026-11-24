@@ -20,6 +20,12 @@ export const comments = {
   saveFailedPermission: 'Your comment could not be saved because you do not have permission.',
   saveFailedDraftKept: 'Your draft is still here. Try again or cancel.',
   saveFailedTryAgain: 'Try again.',
+  actionCancelled: 'The application cancelled this comment action.',
+  actionSelectionStale: 'Select the text again before saving the comment.',
+  actionSyncing: 'The comment action was saved and is still syncing.',
+  actionEditUnconfirmed:
+    'The application acknowledged the edit. The room has not confirmed it. Retry to check the room again or close the draft to review the current comment.',
+  actionDraftKept: 'Your draft is still here.',
   acceptFailed: "Couldn't accept this change.",
   rejectFailed: "Couldn't reject this change.",
   acceptFailedStale: "Couldn't accept this change because the review list is stale.",

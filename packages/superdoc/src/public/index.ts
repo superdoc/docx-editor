@@ -35,6 +35,7 @@ export type { BookmarkAddress } from '../core/types/index.js';
 export type { BookmarkInfo } from '@superdoc/document-api';
 export type { CanPerformPermissionParams } from '../core/types/index.js';
 export type { CollaborationConfig } from '../core/types/index.js';
+export type { CommentAction, CommentActionResult, CommentActionSelection } from '../core/types/index.js';
 export type { CommentAddress } from '../core/types/index.js';
 export type { CommentsType } from '../core/types/index.js';
 export type { Config } from '../core/types/index.js';

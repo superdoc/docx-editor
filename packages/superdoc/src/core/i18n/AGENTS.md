@@ -134,6 +134,15 @@ format their parser reads.
    `apps/docs` and commit its output: it reads the languages from
    `BUNDLED_PACKS` and the `locale` comment, and the docs content tests fail
    when the committed reference differs from a fresh run.
+6. Add the language's row to `INTERFACE_LANGUAGES` in
+   `superdoc/tests/behavior/tests/surfaces/sd-8644-pt-br-interface.spec.ts`,
+   with the strings Word shows. The file is already selected by the browser
+   config, so it needs no config amendment. Register its five new tests in
+   `test-infra/suites/superdoc/behavior-additional.cases.json` and the
+   `surfaces-package-1` cell of `behavior-additional.contract.json`, with the
+   ids that `playwright test <that spec> --project=chromium --list --reporter=json`
+   prints, and run the spec with `boat-test`. `test-infra/proof-registration.test.mjs`
+   fails when a bundled language has no registered row.
 
 `messages.test.ts` fails when a bundled language has no `GLOSSARY.md` or a
 table row lacks one of its three cells.

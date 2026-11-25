@@ -47,10 +47,61 @@ const SCENARIOS: readonly Scenario[] = [
     options: { locale: 'pt-BR', translations: { 'PT-br': { 'toolbar.bold': 'Negrito (B)' } } },
   },
   {
-    name: 'malformed-and-unbundled-language-tags',
+    name: 'malformed-tag-and-unused-app-language',
     options: {
       locale: 'pt-BR',
       translations: { pt_br: { 'toolbar.bold': 'malformed' }, fr: { 'toolbar.bold': 'Gras' } },
+    },
+  },
+  { name: 'app-language', options: { locale: 'fr', translations: { fr: { 'toolbar.bold': 'Gras' } } } },
+  { name: 'app-language-by-region', options: { locale: 'fr-CA', translations: { fr: { 'toolbar.bold': 'Gras' } } } },
+  {
+    name: 'partial-app-language-before-a-bundled-one',
+    options: { locale: ['fr', 'pt-BR'], translations: { fr: { 'toolbar.bold': 'Gras' } } },
+  },
+  {
+    name: 'app-language-falls-back-to-app-english',
+    options: { locale: 'fr', translations: { fr: { 'toolbar.bold': 'Gras' }, en: { 'toolbar.italic': 'Slanted' } } },
+  },
+  {
+    name: 'app-variant-of-a-bundled-language',
+    options: {
+      locale: 'pt-PT',
+      translations: { 'pt-PT': { 'toolbar.bold': 'Negrito (PT)' }, 'pt-BR': { 'toolbar.italic': 'Itálico (BR)' } },
+    },
+  },
+  {
+    name: 'undefined-app-language-entry',
+    options: { locale: ['fr-FR', 'es-ES'], translations: { fr: undefined } },
+  },
+  {
+    name: 'app-language-entry-not-an-object',
+    options: { locale: ['fr', 'es'], translations: { fr: 'Gras' } },
+  },
+  {
+    name: 'app-language-with-a-tag-extension',
+    options: { locale: 'fr-CA-u-nu-latn', translations: { 'fr-CA-u-nu-latn': { 'toolbar.bold': 'Gras' } } },
+  },
+  {
+    name: 'base-tag-entry-beside-a-tag-extension',
+    options: {
+      locale: 'en',
+      translations: { en: { 'toolbar.italic': 'Slanted' }, 'en-u-nu-latn': { 'toolbar.bold': 'Strong' } },
+    },
+  },
+  {
+    name: 'tag-extension-before-a-base-tag-entry',
+    options: {
+      locale: 'en',
+      translations: { 'en-u-nu-latn': { 'toolbar.bold': 'Strong' }, en: { 'toolbar.italic': 'Slanted' } },
+    },
+  },
+  { name: 'app-language-not-requested', options: { translations: { fr: { 'toolbar.bold': 'Gras' } } } },
+  {
+    name: 'placeholder-superdoc-does-not-fill',
+    options: {
+      locale: 'pt-BR',
+      translations: { 'pt-BR': { 'comments.moreReplies': '{nome}: {count, plural, other {# respostas de {autor}}}' } },
     },
   },
   {
@@ -104,6 +155,8 @@ function recordI18n(options: unknown, i18n: SuperDocI18n, warnings: readonly str
 async function loadRecorded(options: unknown): Promise<string> {
   const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
   const i18n = await loadSuperDocI18n(Object.assign({}, options));
+  PROBES.forEach((key) => i18n.lookup(key));
+  await Promise.resolve();
   const warnings = warn.mock.calls.map(([message]) => String(message));
   warn.mockRestore();
   return recordI18n(options, i18n, warnings);
@@ -188,6 +241,57 @@ describe('createSuperDocI18n', () => {
     expect(engineUiI18n(ENGLISH_I18N)).toMatchObject({ locale: 'en', formatLocale: 'en', lang: undefined });
   });
 
+  it('formats an app-supplied language with its own plural rules', async () => {
+    const i18n = await loadSuperDocI18n({
+      locale: 'fr',
+      translations: {
+        fr: { 'comments.moreReplies': '{count, plural, one {# autre réponse} other {# autres réponses}}' },
+      },
+    });
+    expect([0, 1, 2, 1000].map((count) => i18n.t('comments.moreReplies', { count }))).toEqual([
+      '0 autre réponse',
+      '1 autre réponse',
+      '2 autres réponses',
+      `${new Intl.NumberFormat('fr').format(1000)} autres réponses`,
+    ]);
+  });
+
+  it('hands the engine an app-supplied language and its text', async () => {
+    const french = engineUiI18n(
+      await loadSuperDocI18n({ locale: 'fr-CA', translations: { fr: { 'tableProperties.title': 'Propriétés' } } }),
+    );
+    expect(french).toMatchObject({ locale: 'fr', formatLocale: 'fr-CA', lang: 'fr' });
+    expect(french.lookup('tableProperties.title')).toBe('Propriétés');
+    expect(french.lookup('editor.lineBreak')).toBeUndefined();
+  });
+
+  it('reports each missing string of an app-supplied language once', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const i18n = await loadSuperDocI18n({ locale: 'fr', translations: { fr: { 'toolbar.bold': 'Gras' } } });
+    const keys = ['toolbar.bold', 'toolbar.italic', 'toolbar.underline', 'contextMenu.copy', 'contextMenu.cut'];
+    keys.forEach((key) => i18n.lookup(key));
+    keys.forEach((key) => i18n.lookup(key));
+    ['contextMenu.paste', 'toolbar.undo', 'toolbar.redo'].forEach((key) => i18n.lookup(key));
+    await Promise.resolve();
+    i18n.lookup('toolbar.italic');
+    i18n.lookup('toolbar.strike');
+    await Promise.resolve();
+    expect(warn.mock.calls.map(([message]) => message)).toEqual([
+      '[SuperDoc] translations["fr"] has no text for "toolbar.italic", "toolbar.underline", "contextMenu.copy", "contextMenu.cut", "contextMenu.paste" and 2 more; showing the en text.',
+      '[SuperDoc] translations["fr"] has no text for "toolbar.strike"; showing the en text.',
+    ]);
+  });
+
+  it('keeps an app-supplied language when its fallback pack cannot load', async () => {
+    vi.resetModules();
+    vi.doMock('./messages/pt-BR/index.js', () => Promise.reject(new Error('offline')));
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const { loadSuperDocI18n: loadWithoutPack } = await import('./create-i18n.js');
+    const i18n = await loadWithoutPack({ locale: 'pt-PT', translations: { 'pt-PT': { 'toolbar.bold': 'Negrito' } } });
+    expect(i18n).toMatchObject({ locale: 'pt-PT', lang: 'pt-PT' });
+    expect([i18n.t('toolbar.bold'), i18n.t('toolbar.italic')]).toEqual(['Negrito', 'Italic']);
+  });
+
   it('is immutable', async () => {
     expect(Object.isFrozen(await loadSuperDocI18n({ locale: 'pt-BR' }))).toBe(true);
   });
@@ -269,6 +373,17 @@ describe('deprecated singular translations', () => {
         `[SuperDoc] translations["${scenario.locale}"]["${scenario.deprecatedKey}"] is deprecated; use "${scenario.key}". The old name stops working in the next major version.`,
       ],
     ]);
+  });
+
+  it('keeps an old singular name in a language SuperDoc does not ship for exactly one item', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const i18n = await loadSuperDocI18n({
+      locale: 'fr',
+      translations: { fr: { 'comments.moreReply': '{count} autre réponse' } },
+    });
+
+    expect(i18n.t('comments.moreReplies', { count: 1 })).toBe('1 autre réponse');
+    expect(i18n.t('comments.moreReplies', { count: 2 })).toBe('2 more replies');
   });
 
   it.each(cases)('keeps the current $locale $key plural override ahead of its old name', async (scenario) => {

@@ -1,0 +1,9 @@
+options: {"locale":["fr","es"],"translations":{"fr":"Gras"}}
+locale: es
+lang: es
+lookup toolbar.bold: Negrita
+lookup toolbar.italic: Cursiva
+lookup contextMenu.copy: Copiar
+lookup tableProperties.title: Propiedades de tabla
+warnings:
+  [SuperDoc] Ignoring translations["fr"]: it is not an object of strings.

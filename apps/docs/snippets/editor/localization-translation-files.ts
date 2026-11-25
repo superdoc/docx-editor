@@ -1,13 +1,13 @@
 import type { SuperDocTranslations } from 'superdoc';
 
-type BundledLanguage = keyof SuperDocTranslations;
-type Translate = (language: BundledLanguage, key: string) => string;
+type Language = 'en' | 'pt-BR';
+type Translate = (language: Language, key: string) => string;
 
 export function superdocTranslations(translate: Translate): SuperDocTranslations {
-  const labels = (language: BundledLanguage) =>
+  const labels = (language: Language) =>
     ({
       'comments.replyPrompt': translate(language, 'editor.replyPrompt'),
       'toolbar.search': translate(language, 'editor.find'),
-    }) satisfies SuperDocTranslations[BundledLanguage];
+    }) satisfies SuperDocTranslations[Language];
   return { en: labels('en'), 'pt-BR': labels('pt-BR') };
 }

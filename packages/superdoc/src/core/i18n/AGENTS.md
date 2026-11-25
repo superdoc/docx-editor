@@ -152,6 +152,16 @@ language in `BUNDLED_PACKS` without edits (`src/test-support/bundled-locales.ts`
 Read and accept the new recordings, and the locale-resolution recordings in
 `src/core/i18n/__snapshots__/create-i18n/` that list the bundled languages.
 
+## Languages an app supplies
+
+A `translations` entry for a language with no bundled pack, such as `fr`,
+joins locale matching in `create-i18n.ts`. Its missing strings fall back to
+what that tag resolves to among the bundled packs alone (pack plus its
+`translations` entry, then English), and each missing key logs one warning
+the first time it is looked up. Bundled packs are matched before app entries
+for the same language. Do not add per-language behavior that assumes
+`i18n.locale` is a bundled tag: it can be any tag the app supplied.
+
 ## `lang` on translated text
 
 Bind `lang` only through `useUiLang()` in public Vue components and

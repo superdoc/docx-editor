@@ -31,15 +31,24 @@ const deprecated: SuperDocTranslations = {
 const fromConfig: Config['translations'] = shared;
 const toConfig: SuperDocTranslations | undefined = single.translations;
 const portuguese: string | undefined = toConfig?.['pt-BR']?.['toolbar.search'];
-const unknownLanguageAlias: SuperDocTranslations = {
-  // @ts-expect-error SuperDocTranslations is keyed by a bundled language
-  fr: { 'toolbar.bold': 'Gras' },
+const appLanguageAlias: SuperDocTranslations = { fr: { 'toolbar.bold': 'Gras' } };
+const appLanguage: Config = {
+  selector: '#editor',
+  locale: ['fr-CA', 'pt-BR'],
+  translations: { fr: { 'toolbar.bold': 'Gras' }, 'pt-PT': { 'toolbar.bold': 'Negrito' } },
+};
+const appLanguageBold: string | undefined = appLanguage.translations?.['fr']?.['toolbar.bold'];
+
+const unknownKeyInAppLanguage: Config = {
+  selector: '#editor',
+  // @ts-expect-error an app-supplied language still rejects a key SuperDoc does not define
+  translations: { fr: { 'toolbar.bolt': 'Gras' } },
 };
 
-const unknownLanguage: Config = {
+const nonStringAppLanguage: Config = {
   selector: '#editor',
-  // @ts-expect-error translations are keyed by a bundled language
-  translations: { fr: { 'toolbar.bold': 'Gras' } },
+  // @ts-expect-error an app-supplied language maps keys to strings
+  translations: { fr: 'Gras' },
 };
 
 const unknownKey: Config = {
@@ -68,8 +77,11 @@ export const configLocaleTranslations = [
   spanishSearch,
   fromConfig,
   portuguese,
-  unknownLanguageAlias,
-  unknownLanguage,
+  appLanguageAlias,
+  appLanguage,
+  appLanguageBold,
+  unknownKeyInAppLanguage,
+  nonStringAppLanguage,
   unknownKey,
   nonStringValue,
   removedUiStrings,

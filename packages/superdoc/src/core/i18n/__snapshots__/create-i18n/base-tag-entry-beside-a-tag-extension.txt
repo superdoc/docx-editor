@@ -1,0 +1,9 @@
+options: {"locale":"en","translations":{"en":{"toolbar.italic":"Slanted"},"en-u-nu-latn":{"toolbar.bold":"Strong"}}}
+locale: en
+lang: en
+lookup toolbar.bold: Bold
+lookup toolbar.italic: Slanted
+lookup contextMenu.copy: (none)
+lookup tableProperties.title: (none)
+warnings:
+  [SuperDoc] Ignoring translations["en-u-nu-latn"]: translations["en"] already covers en.

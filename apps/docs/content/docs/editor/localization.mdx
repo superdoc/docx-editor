@@ -25,7 +25,8 @@ new SuperDoc({ selector: '#editor', document: '/sample.docx', locale: navigator.
 ```
 
 SuperDoc uses the first language in the reader's list that it has a pack for (see
-[Supported languages](#supported-languages)). If none match, it shows English.
+[Supported languages](#supported-languages)) or that you [add yourself](#add-a-language-superdoc-doesnt-ship). If none
+match, it shows English.
 
 ## Set the language
 
@@ -126,7 +127,8 @@ order is usually enough. SuperDoc skips entries that are not language tags, such
 
 ## Replace built-in text
 
-Set `translations` to replace built-in labels. The outer keys are the languages SuperDoc ships: `en`, `pt-BR` and `es`. The
+Set `translations` to replace built-in labels. The outer keys are the languages SuperDoc ships: `en`, `pt-BR` and `es`.
+Any other language tag works too; see [Add a language SuperDoc doesn't ship](#add-a-language-superdoc-doesnt-ship). The
 inner keys are flat and dotted, such as `'toolbar.bold'` or `'comments.replyPrompt'`:
 
 <include>../../../snippets/editor/localization.ts</include>
@@ -136,8 +138,12 @@ SuperDoc applies the entry for the language it chose: a reader with `locale: 'pt
 and applies `translations.en`.
 
 `translations` is typed as `SuperDocTranslations`, exported from `superdoc` and `@superdoc/react`. Your editor
-autocompletes the keys, and a misspelled key or a language SuperDoc does not ship fails type checking. At runtime,
-SuperDoc ignores an entry for any other language and logs a warning.
+autocompletes the keys, and a misspelled key fails type checking. At runtime, SuperDoc ignores an entry whose outer key
+is not a valid language tag and logs a warning. An entry for a language SuperDoc does not ship adds that language; see
+[Add a language SuperDoc doesn't ship](#add-a-language-superdoc-doesnt-ship).
+
+A value that uses a `{placeholder}` the English text does not have, such as `{nome}` where English has `{name}`, logs a
+warning: SuperDoc never fills it, so it shows as written.
 
 ### Labels with a count
 
@@ -164,6 +170,40 @@ const translations = {
 
 SuperDoc supports `plural` only, not `select`, `selectordinal`, or number and date formats. If a `translations` value is
 not valid plural syntax, SuperDoc ignores it, logs a warning, and shows the pack's text.
+
+### Add a language SuperDoc doesn't ship
+
+Give `translations` an entry for any other language, and `locale` can choose it like a pack SuperDoc ships:
+
+```ts
+new SuperDoc({
+  selector: '#editor',
+  document: '/sample.docx',
+  locale: 'fr-CA',
+  translations: {
+    fr: {
+      'toolbar.bold': 'Gras',
+      'comments.moreReplies': '{count, plural, one {# autre réponse} other {# autres réponses}}',
+    },
+  },
+});
+```
+
+- `locale` matches your entry the same way it matches a pack: `fr-CA` uses a `fr` entry. Dates and numbers follow the
+  full tag, `fr-CA`.
+- A label your entry does not translate shows the text SuperDoc would show for that tag without your entry: the pack for
+  the same language, with its own `translations` entry, or English when SuperDoc ships none. A `pt-PT` entry falls back
+  to Brazilian Portuguese; a `fr` entry falls back to English, including your `translations.en` values.
+- Each label your entry is missing logs one warning, the first time SuperDoc shows it.
+- Plural labels use the rules of your language: `{count, plural, one {...} other {...}}` picks French forms for `fr`,
+  where `0` is `one`. See [Labels with a count](#labels-with-a-count).
+- In a list such as `locale: ['fr', 'pt-BR']`, the first language with an entry or a pack wins, even if your `fr` entry
+  has one label. Missing labels then fall back to English, not to the next language in the list.
+- The interface's `lang` attribute is your tag, so screen readers read every label in that language, including labels
+  that fell back to English. Translate every label your interface shows to avoid mixed-language text.
+
+SuperDoc does not review or test languages it does not ship: their wording, Word terms and plural forms are yours. To
+add a language for everyone, [contribute it](#contribute-a-language).
 
 ### Use your own translation files
 
@@ -310,9 +350,8 @@ SuperDoc matches each tag in `locale`, in order:
 2. A pack for the tag without its region, keeping the script: `zh-Hant-TW` matches `zh-Hant`.
 3. A pack for the base language: `pt-PT` matches `pt`.
 
-If no pack matches a tag, SuperDoc tries the next one. If none match, it uses English. A language SuperDoc does not ship
-shows the built-in UI in English, and `translations` accepts only the shipped languages. Support for adding your own
-language is planned.
+A `translations` entry for a language SuperDoc does not ship counts as a pack for this matching. If no pack matches a tag,
+SuperDoc tries the next one. If none match, it uses English.
 
 If a pack has no text for a label, SuperDoc shows the English text for that label.
 

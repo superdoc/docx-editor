@@ -41,7 +41,7 @@ const references: ReferenceDefinition[] = [
     excludeFields: ['experimental'],
     typeOverrides: {
       document: 'DocumentSource | null',
-      translations: `{ [language in ${bundledLanguages}]?: { [key in SuperDocStringKey]?: string } }`,
+      translations: `{ [language in ${bundledLanguages}]?: { [key in SuperDocStringKey]?: string } } & { [languageTag: string]: { [key in SuperDocStringKey]?: string } | undefined }`,
     },
     groups: [
       { id: 'essentials', label: 'Essentials' },

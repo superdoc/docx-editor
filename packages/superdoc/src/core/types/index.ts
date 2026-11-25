@@ -4526,19 +4526,22 @@ export interface Config {
   /**
    * Language of the built-in interface for this viewer: a BCP 47 tag, or tags
    * in order of preference, as accepted by `Intl` (so `navigator.languages`
-   * works). Each tag is matched to a bundled language by exact tag, then
-   * without its region, then by language and script; invalid or unmatched tags
-   * are skipped. Bundled languages: `en`, `pt-BR` and `es`. Defaults to `'en'`.
+   * works). Each tag is matched to a bundled language or a `translations`
+   * language by exact tag, then without its region, then by language and
+   * script; invalid or unmatched tags are skipped. Bundled languages: `en`,
+   * `pt-BR` and `es`. Defaults to `'en'`.
    *
    * The locale belongs to this viewer only. It is not shared with
    * collaborators and never changes the document.
    */
   locale?: string | readonly string[];
   /**
-   * Replace individual built-in interface strings per bundled language, keyed
-   * like `'toolbar.bold'`:
-   * `{ 'pt-BR': { 'toolbar.search': 'Buscar no contrato' } }`.
-   * Only the entry for the language `locale` resolves to is used; with no
+   * Built-in interface strings per language, keyed like `'toolbar.bold'`:
+   * `{ 'pt-BR': { 'toolbar.search': 'Buscar no contrato' } }`. A language
+   * SuperDoc does not bundle, such as `fr`, becomes one `locale` can choose;
+   * its missing strings show the language SuperDoc would otherwise choose for
+   * that tag (English for `fr`) and log a warning. For a bundled language,
+   * only the entry for the language `locale` resolves to is used; with no
    * `locale`, or when that language cannot load, the `en` entry is used. A
    * string here wins over the bundled language and English; surface options
    * such as `ui.toolbar.strings` still win over it. `{name}` placeholders are

@@ -6,4 +6,5 @@ lookup toolbar.italic: Itálico
 lookup contextMenu.copy: Copiar
 lookup tableProperties.title: Propriedades da Tabela
 warnings:
+  [SuperDoc] translations["pt-BR"]["toolbar.bold"] uses {count}, which SuperDoc does not fill for this label; it shows as written.
   [SuperDoc] translations["pt-BR"]["toolbar.bold"] has plural forms pt-BR never uses: few.

@@ -89,6 +89,25 @@ describe('SuperDoc locale', () => {
     expect(accessibleNames(toolbar)).toEqual(['Undo', 'Ruler', 'Overflow items', 'Find text', 'Document mode']);
   });
 
+  it('shows an app-supplied language, declares its tag, and does not call the entry ignored', async () => {
+    const { toolbar } = await mount({ locale: 'fr', translations: { fr: { 'toolbar.search': 'Rechercher' } } });
+    const warnings = vi.mocked(console.warn).mock.calls.map(([message]) => String(message));
+    expect(toolbar?.getAttribute('lang')).toBe('fr');
+    expect(accessibleNames(toolbar)).toEqual(['Undo', 'Ruler', 'Overflow items', 'Rechercher', 'Document mode']);
+    expect(warnings.filter((message) => message.includes('Ignoring translations'))).toEqual([]);
+    await vi.waitFor(() =>
+      expect(vi.mocked(console.warn).mock.calls.map(([message]) => String(message))).toContainEqual(
+        expect.stringContaining('translations["fr"] has no text for'),
+      ),
+    );
+  });
+
+  it('keeps English for a language with neither a pack nor an entry', async () => {
+    const { toolbar } = await mount({ locale: 'fr' });
+    expect(toolbar?.getAttribute('lang')).toBe('en');
+    expect(toolbar?.getAttribute('aria-label')).toBe('Toolbar');
+  });
+
   it('keeps the locale out of the user and the awareness identity', async () => {
     await mount({ locale: 'pt-BR', user: { name: 'Ada', email: 'ada@example.test' } });
     const [instance] = instances;

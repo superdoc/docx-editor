@@ -1,16 +1,18 @@
 ---
 title: Copy change records to your own store
 navTitle: Copy records
-description: Run an observer that joins a room with an SDK and writes each change record to your database.
+description: Save edits, comments and review decisions in your database with a background SDK process.
 ---
 
-An **observer** is a backend process that joins a collaboration room with a SuperDoc SDK. It reads [change records](/editor/collaboration/record-changes) as they arrive and writes them to your own storage. Your collaboration server needs no SuperDoc code.
+Keep a history of edits and review decisions in your own database. When a document edit removes a comment thread or suggestion, your app can keep its earlier text and details. Review decisions can also keep a suggestion after it is accepted or rejected.
+
+This guide uses an **observer**: a background process that joins a collaboration room through a SuperDoc SDK. It reads [change records](/editor/collaboration/record-changes) and saves them. Your collaboration server needs no SuperDoc code.
 
 ## Before you start
 
 Install the SDK for your language. See the [Node.js](/agents/automation/node-sdk), [Python](/agents/automation/python-sdk) or [Rust](/agents/automation/rust-sdk) guide.
 
-The observer opens the room the same way any SDK session does. It supports these providers:
+You need the connection details and credentials for your room:
 
 | `providerType`  | Room                   | Authentication                                                                   |
 | --------------- | ---------------------- | -------------------------------------------------------------------------------- |
@@ -18,21 +20,29 @@ The observer opens the room the same way any SDK session does. It supports these
 | `'y-websocket'` | `url` and `documentId` | A token for this open request, as for Hocuspocus.                                |
 | `'liveblocks'`  | `roomId`               | `authEndpoint` or `publicApiKey` in `collaboration`. There is no per-open token. |
 
-The samples below use Hocuspocus. For another provider, change the `collaboration` object and the authentication.
+The samples use Hocuspocus. Change the connection settings to use another provider.
 
-Give the observer read-only access where your server supports it. On Hocuspocus, mark the observer's connection read-only. The [server template](/editor/collaboration/deploy-a-server#check-access) does this when its access check returns `readOnly: true`. A read-only connection writes nothing to the room, not even attribution keys. The observer makes no edits of its own.
+Give the observer read-only access where your server supports it. On Hocuspocus, mark the observer's connection read-only. The [server template](/editor/collaboration/deploy-a-server#check-access) does this when its access check returns `readOnly: true`. A read-only observer receives changes without writing to the room.
 
 ## Run the observer
 
-Each sample keeps its history in local files under `history/<documentId>/`: `records.jsonl`, `cursor.txt` and a `snapshots/` folder. Replace the file code with your database and keep the same steps.
+The samples save files in `history/<documentId>/`:
+
+- `records.jsonl`: one change record per line.
+- `cursor.txt`: where to start the next read.
+- `snapshots/`: saved copies of the room state.
+
+Start with these files to try the example. In your application, save the records and cursor in one database transaction.
 
 ### Node.js
 
 Save this as `observe-room.ts`:
 
-<include>../../../../snippets/headless/observe-room.ts</include>
+<include cwd meta='title="observe-room.ts"'>
+  snippets/headless/observe-room.ts
+</include>
 
-Run it with a token for the room:
+Run it with your room's token, server URL and document ID:
 
 ```bash
 OBSERVER_TOKEN=... COLLAB_URL=wss://collab.example.com DOCUMENT_ID=contract-123 npx tsx observe-room.ts
@@ -44,91 +54,144 @@ Press Ctrl+C to stop. The observer finishes its current wait, which takes up to 
 
 Save this as `observe_room.py`:
 
-<include>../../../../snippets/headless/python-observe-room.py</include>
+<include cwd meta='title="observe_room.py"'>
+  snippets/headless/python-observe-room.py
+</include>
 
-Run it with `OBSERVER_TOKEN`, `COLLAB_URL` and `DOCUMENT_ID` set, the same way as the Node.js sample. Ctrl+C stops it and closes the document. `AsyncSuperDocClient` takes the same calls with `await`.
+Run it with the same settings:
+
+```bash
+OBSERVER_TOKEN=... COLLAB_URL=wss://collab.example.com DOCUMENT_ID=contract-123 python observe_room.py
+```
+
+Press Ctrl+C to stop and close the document. For an async application, use `AsyncSuperDocClient` with the same calls and `await`.
 
 ### Rust
 
 Add `observe_room.rs` to your crate:
 
-<include>../../../../snippets/headless/rust-observe-room.rs</include>
+<include cwd meta='title="observe_room.rs"'>
+  snippets/headless/rust-observe-room.rs
+</include>
 
 Call `observe_room` with a connected `Client`, as in the [Rust SDK guide](/agents/automation/rust-sdk). It returns when `should_stop` returns `true`, and closes the document either way. The sample needs `serde_json` and `tokio` with the `macros` and `rt` features.
 
 ## How the loop works
 
-The three samples follow the same steps:
+A **cursor** tells SuperDoc how far you have read in the current session. Pass it back unchanged on the next call.
+
+Each sample follows this loop:
 
 1. Join the room with `roomMode: 'join'`.
-2. Take a snapshot to record the current room state. Recent retained review records can still arrive after a join.
+2. Take a snapshot to record the current room state. Some recent review records may already be available when you join.
 3. Call `changes.list({ after: cursor, waitMs: 30000, includeUpdate: true })`. The call returns as soon as a record after the cursor exists, or with no records after 30 seconds.
-4. Append each record whose `id` is not stored yet. Use `id` as the primary key in your database and insert only when it is absent.
-5. Replace the cursor with the one the result returns, then save it. Do this on every call, even when there are no records.
+4. Save each new record. Use its `id` to avoid saving the same record twice.
+5. Save the returned cursor, even if the response has no records.
 6. Take a snapshot every 250 records, every 10 minutes while the room is active, when a call returns nothing after activity, and when `truncated` is `true`.
 
-These numbers are sample defaults. SuperDoc does not schedule snapshots for you.
+These snapshot times are sample defaults. Your application chooses when to take them.
 
 ## What to keep
 
-A record's `update` is the exact Yjs update behind it, base64 encoded. Keep it when you want to inspect or audit the bytes of an edit. An [oversized record](/editor/collaboration/record-changes#oversized-records) can arrive without its `update` and with part of its text left out.
+Save the full record as JSON, including `reviewHistory` and `actions` when present. This keeps the comment or suggestion details you may need later.
 
-A snapshot holds the revision, the cursor, the last change id, the time, the Yjs state vector and, with `includeState`, the room's full state as a base64 Yjs update. Use snapshots, not records, to rebuild a room's state. Updates that produce no record, such as SuperDoc's own maintenance writes, are not in your record list.
+A record's `update` contains the edit's Yjs bytes, encoded as base64. Keep it if you need to inspect those bytes. An [oversized record](/editor/collaboration/record-changes#oversized-records) can omit `update` or some text.
 
-SuperDoc sessions keep deleted content. Content deleted before the observer joined is in a snapshot only if your server's Yjs documents keep deleted content (garbage collection off).
+A **snapshot** saves the room's state at a point in time. It includes the revision, cursor, last change ID, time and Yjs state vector. Call `changes.snapshot({ includeState: true })` to also save the full room state.
+
+Use snapshots to restore room state. Some internal updates create no change record, so the record list alone is not enough to rebuild a room.
+
+SuperDoc sessions keep deleted content. To include content deleted before the observer joined, your server's Yjs documents also need to keep deleted content, with garbage collection turned off.
 
 ## Keep removed review history
 
-The Node observer above stores the full ChangeRecord as JSON before it advances the cursor. A record can carry a prior comment thread or suggestion in `reviewHistory`. Read that field when you build your activity view from `records.jsonl`.
+Suppose Alice suggests a change and Bob rejects it. Your activity view should still show Alice's suggestion and record that Bob rejected it.
 
-<include>../../../../snippets/headless/review-activity.ts</include>
+The records provide two kinds of history:
 
-For a comment thread, `prior.root` has the original author's information, prior anchor and quote, and any application `metadata` and `externalId` on the comment. `prior.replies` keeps the thread's replies. For a suggestion, the original proposer is in `prior.author`. A removed pending deletion keeps its original words in `prior.deletedText`. The occurrence's own actor identifies who removed or restored it. A retained historical snapshot can carry the full proposal even when the standard tracked-change preview clips a long passage.
+| Field           | What it keeps                                                                                                                                          |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `reviewHistory` | Comment threads, including replies, and suggestions removed or restored by document edits. Includes their previous text and location.                  |
+| `actions`       | Who resolved or reopened a comment, or accepted or rejected a suggestion. When available, `before` holds the item as it was just before that decision. |
 
-`actions` records resolving, reopening, accepting and rejecting. Its actor is the reviewer. `before` carries the comment or proposal from immediately before the review. The example uses that snapshot even if the app reads the feed for the first time after the decision. If the payload is unavailable, the example can use review items your app already stored by `targetId`. Otherwise it leaves the prior item and original author unknown. A partial review can include `scope.target` for the decided range and a `before` snapshot of the complete proposal.
+To keep a comment or reply after someone deletes it directly, save its text in your app while it still exists. `comments.delete` does not add a `reviewHistory` snapshot.
 
-Store records and the cursor in one database transaction. Within a single observer feed, use the record ID, event field and occurrence index to deduplicate activity projections. Keep `targetId` to link decisions to the same review item. Mark the history as incomplete when you see `truncated`, `omittedReviewHistory`, `reviewHistoryIncomplete`, `omittedActions`, or `actionsIncomplete`. An over-budget review snapshot is omitted as a whole. A later document snapshot gives you the state at that time, and your activity history can still have a gap. Keep permanent review history in your application store across room sessions and DOCX exports.
+The Node.js observer saves both fields in `records.jsonl`. This helper turns them into rows for an activity view. Save it as `review-activity.ts`:
 
-<Callout variant='info' title='Version requirement'>
-  Use an editor or SDK release that supports `reviewHistory` and `actions` for the writer and observer. Check the
-  release notes for availability.
+<include cwd meta='title="review-activity.ts"'>
+  snippets/headless/review-activity.ts
+</include>
+
+The helper calls the saved item `prior`:
+
+- For a comment thread, `prior.root` keeps the original comment, author, location, quote, `metadata` and `externalId`. `prior.replies` keeps its replies.
+- For a suggestion, `prior.author` tells you who suggested it. `prior.deletedText` keeps the original words of a removed pending deletion.
+- The event's `actor` identifies the person who removed or restored the item, or made the review decision. It can be unknown.
+
+For a decision, the helper reads `actions[].before` first. If it is missing, it can use an item your app saved earlier under the same `targetId`. If neither is available, it leaves the original item and author unknown.
+
+When a decision affects only part of a suggestion, `scope.target` identifies that range. The `before` snapshot can still contain the whole suggestion. Historical snapshots can also keep text beyond the normal `trackChanges.get` preview length.
+
+Save records before building your activity view. To avoid duplicate activity rows within one observer feed, the helper uses the record ID, field name and event index as the row key. Use `targetId` to link decisions about the same item.
+
+Check for missing history:
+
+| Signal                                              | What your app should do                                                   |
+| --------------------------------------------------- | ------------------------------------------------------------------------- |
+| `truncated`                                         | Mark a gap in the record history and take a snapshot of the current room. |
+| `omittedReviewHistory` or `reviewHistoryIncomplete` | Show that some removed or restored review details are missing.            |
+| `omittedActions` or `actionsIncomplete`             | Show that some review decisions or their details are missing.             |
+
+A review snapshot that exceeds the history size limit is left out as a whole. The edit still applies. A later room snapshot records the state at that time; it cannot fill in missing activity.
+
+Keep long-term activity history in your application's database. Exporting a DOCX does not replace that history.
+
+<Callout variant='info' title='Check your editor and SDK versions'>
+  Both the writer and observer need a version that supports `reviewHistory` and `actions`. Check the release notes for
+  availability. Use your existing room, provider and credentials.
 </Callout>
-
-Join the same existing room with its usual provider and credentials. Mixed versions can continue ordinary editing during the upgrade. Use the upgraded runtime for atomic edits in rooms beyond the older 4 MB staging limit.
 
 ## Restarts and gaps
 
-<Callout variant='warning' title='A cursor belongs to the session that issued it'>
-  Never build or compare cursors. After the observer restarts, its saved cursor comes from an earlier session. The first
-  call then returns from the oldest record the new session holds, with `truncated: true`. The loop stores those records,
-  adopts the new cursor and takes a snapshot. The next call is normal again.
+<Callout variant='warning' title='Your cursor is valid for one session'>
+  Pass cursors back unchanged. After a restart, the saved cursor belongs to the old session. The first read returns the
+  oldest records the new session holds and sets `truncated: true`. Save those records and the new cursor, then take a
+  snapshot. Use the new cursor for later reads.
 </Callout>
 
-After reconnecting, read the records the new session holds. The room can still carry recent review information, and your application may have missed edits during the disconnect. Take a snapshot to record the current room state and its state vector. Keep the missing interval visible in your application history.
+After a reconnect, the room may still have recent review information to read. Your app may also have missed edits while it was disconnected. Save a snapshot of the current state and keep that gap visible in your activity history.
 
 `truncated: true` also means the session dropped records before you read them, for example because the observer fell behind the session's [retention window](/editor/collaboration/record-changes#which-sessions-record). The loop takes a snapshot when it sees it.
 
-If a call throws, for example because the connection failed, close the document, open the room again and continue from your saved cursor. Run the observer under a supervisor that restarts it when it exits.
+If a call fails, close the document and reopen the room. Continue with your saved cursor and handle `truncated` as above. Run the observer under a process manager that restarts it if it exits.
 
 ## Push instead of poll
 
-The SDK host also sends each batch of records as an `event.change` notification with params `{ sessionId, records }`. Pushed records carry no `update` and no cursor. To keep a complete history, treat a notification as a signal to call `changes.list` from your cursor. This loop prints each record; store them as the polling samples do:
+Start with the `changes.list` loop above. If you also want push notifications, use them to tell the observer when to read.
 
-<include>../../../../snippets/headless/observe-room-push.ts</include>
+The SDK sends batches as `event.change` notifications with `{ sessionId, records }`. They contain no cursor or `update`. Read from your saved cursor with `changes.list` to get the records to store.
+
+This example prints each record's ID and `actor.id`. Save the full records and cursor as in the polling examples:
+
+<include cwd meta='title="observe-room-push.ts"'>
+  snippets/headless/observe-room-push.ts
+</include>
 
 When a subscriber falls behind, the SDK drops the oldest notifications and raises `NOTIFICATIONS_LAGGED`. The loop reads missed notifications from records still retained by the session. If retention has expired, `changes.list` reports `truncated` and your activity history has a gap. A record can arrive by push and by `changes.list`, so keep deduplicating on `id`. `event.remoteChange` still reports only that something changed.
 
 In Python, `client.subscribe(capacity=256)` returns a stream with `recv(timeout=30)`, which returns `None` on timeout. In Rust, `client.subscribe()` returns a stream with `recv().await`. Both raise an error with code `NOTIFICATIONS_LAGGED` when they fall behind.
 
-Polling with `waitMs` has no lag case, so it is the simpler loop to start with.
+The `changes.list` loop avoids notification overflow, but records can still expire before you read them. Keep checking `truncated`.
 
 ## Run more than one observer
 
-Run one observer per room. Sessions that receive the same update compute the same id, including for merges and moves. Yjs can merge updates, for example while a client reconnects, and a merged update forms one record with a new id that covers the same edits. Two observers can therefore store the same edit under different ids. Do not merge their histories by id alone.
+Use one observer per room where possible.
+
+Two observers can receive the same edit in different batches. Yjs can combine updates during a reconnect, and a combined update gets a new record ID. If you run multiple observers, do not assume different record IDs always mean different edits.
 
 ## Name versions
 
-A named version is a pointer into your store. Keep:
+To name a version, save a label with a reference to a snapshot in your store:
 
 ```json
 {
@@ -141,14 +204,12 @@ A named version is a pointer into your store. Keep:
 }
 ```
 
-`revision` and `cursor` come from `changes.snapshot()`. `snapshotRef` points at the stored state. Create a version when someone saves, on a timer, or when the room goes idle.
+Take `revision` and `cursor` from `changes.snapshot()`. Set `snapshotRef` to the saved room state. Your app can name versions when someone saves, at set intervals, or when the room goes idle.
 
-You can also export a DOCX at that point and store it next to the pointer. See [Version history](/editor/version-history) for DOCX versions. Restoring a version in a live room is a workflow your server owns. See [Restore shared documents separately](/editor/version-history#restore-shared-documents-separately).
+To keep a downloadable file too, [export a DOCX](/editor/version-history) and save it with the version. To restore a version in a live room, follow [Restore shared documents separately](/editor/version-history#restore-shared-documents-separately).
 
 ## Next steps
 
-- [Verify claims](/editor/collaboration/verify-claims) in the observer and store the result next to each record.
-- Persist the room itself with [Save and restore a room](/editor/collaboration/save-and-restore-a-room).
+- [Verify claims](/editor/collaboration/verify-claims) to check who sent each edit.
+- [Save and restore a room](/editor/collaboration/save-and-restore-a-room) to keep the room after everyone leaves.
 - [Read authorship on your own server](/editor/collaboration/read-authorship-on-your-server) when you only need who sent each update.
-
-Historical tracked-change `before` values retain the full original text when the snapshot fits the existing history budget. They use the same public identities and metadata as `trackChanges.get`; text beyond the default GET preview limit is retained in history. If the complete snapshot cannot fit, the action remains and `actionsIncomplete` reports the missing context.

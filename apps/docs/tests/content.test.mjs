@@ -4940,9 +4940,10 @@ function validateHtmlFragment(html) {
 }
 
 function collectCodeIncludes(markdown, file) {
-  return [...markdown.matchAll(/<include(?:\s[^>]*)?>([^<]+)<\/include>/gu)].map((match) => {
-    const reference = match[1].trim().split('#')[0];
-    return new URL(reference, file);
+  return [...markdown.matchAll(/<include(\s[^>]*)?>([^<]+)<\/include>/gu)].map((match) => {
+    const reference = match[2].trim().split('#')[0];
+    const base = /(?:^|\s)cwd(?:\s|$)/u.test(match[1] ?? '') ? new URL('../', import.meta.url) : file;
+    return new URL(reference, base);
   });
 }
 

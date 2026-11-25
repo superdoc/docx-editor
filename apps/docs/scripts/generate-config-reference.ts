@@ -1,13 +1,15 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createGenerator, type DocEntry } from 'fumadocs-typescript';
+import { createGenerator, createProject, type DocEntry } from 'fumadocs-typescript';
 import type { ConfigExplorerData, ConfigField } from '../lib/config-explorer';
 
 const appRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const publicRoot = resolve(appRoot, '../..');
 const sourcePath = resolve(publicRoot, 'packages/superdoc/src/core/types/index.ts');
-const generator = createGenerator({ tsconfigPath: resolve(appRoot, 'tsconfig.json') });
+const project = await createProject({ tsconfigPath: resolve(appRoot, 'tsconfig.json') });
+project.compilerOptions.set({ stableTypeOrdering: true });
+const generator = createGenerator({ project });
 
 type ReferenceDefinition = Omit<ConfigExplorerData, 'fields'> & {
   typeName: string;

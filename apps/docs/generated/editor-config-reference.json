@@ -51,7 +51,7 @@
     },
     {
       "name": "documentMode",
-      "type": "\"editing\" | \"viewing\" | \"suggesting\"",
+      "type": "\"editing\" | \"suggesting\" | \"viewing\"",
       "required": false,
       "description": "The mode of the document (default: 'editing').",
       "group": "other"
@@ -72,7 +72,7 @@
     },
     {
       "name": "viewing",
-      "type": "{\n  comments?: boolean;\n  trackedChanges?: \"original\" | \"markup\" | \"final\";\n}",
+      "type": "{\n  comments?: boolean;\n  trackedChanges?: \"final\" | \"markup\" | \"original\";\n}",
       "typeName": "ViewingOptions",
       "required": false,
       "description": "What review information is shown when `documentMode` is `viewing`.",
@@ -87,7 +87,7 @@
     },
     {
       "name": "role",
-      "type": "\"editor\" | \"viewer\" | \"suggester\"",
+      "type": "\"editor\" | \"suggester\" | \"viewer\"",
       "required": false,
       "description": "The role of the user in this SuperDoc.",
       "group": "other"
@@ -251,7 +251,7 @@
     },
     {
       "name": "onContentError",
-      "type": "(params: {\n  error: unknown;\n  editor: Editor;\n  documentId: string;\n  file: null | File | Blob;\n}) => void",
+      "type": "(params: {\n  error: unknown;\n  editor: Editor;\n  documentId: string;\n  file: null | Blob | File;\n}) => void",
       "typeName": "(params: SuperDocContentErrorPayload) => void",
       "required": false,
       "description": "Called when the editor cannot read or update document content.",
@@ -329,7 +329,7 @@
     },
     {
       "name": "onCollaborationConnectionChange",
-      "type": "(params: {\n  documentId: string;\n  state: \"connecting\" | \"synced\" | \"degraded\" | \"failed\";\n  previousState: null | \"connecting\" | \"synced\" | \"degraded\" | \"failed\";\n  kind: \"failed\" | \"initial\" | \"lost\" | \"reconnecting\" | \"recovered\";\n  detail: null | string;\n  superdoc: SuperDocClass;\n}) => void",
+      "type": "(params: {\n  documentId: string;\n  state: \"connecting\" | \"degraded\" | \"failed\" | \"synced\";\n  previousState: null | \"connecting\" | \"degraded\" | \"failed\" | \"synced\";\n  kind: \"failed\" | \"initial\" | \"lost\" | \"reconnecting\" | \"recovered\";\n  detail: null | string;\n  superdoc: SuperDocClass;\n}) => void",
       "typeName": "(params: SuperDocCollaborationConnectionChangePayload) => void",
       "required": false,
       "description": "Callback when the v2 collaboration connection is lost, retries, recovers, or fails.",
@@ -337,7 +337,7 @@
     },
     {
       "name": "onEditorUpdate",
-      "type": "(params: {\n  editor?: Editor;\n  sourceEditor?: Editor;\n  surface: \"body\" | \"header\" | \"footer\";\n  headerId: null | string;\n  sectionType: null | string;\n  isRemote: boolean;\n}) => void",
+      "type": "(params: {\n  editor?: Editor;\n  sourceEditor?: Editor;\n  surface: \"body\" | \"footer\" | \"header\";\n  headerId: null | string;\n  sectionType: null | string;\n  isRemote: boolean;\n}) => void",
       "typeName": "(params: EditorUpdateEvent) => void",
       "required": false,
       "description": "Callback when document is updated.",
@@ -503,7 +503,7 @@
     },
     {
       "name": "fonts",
-      "type": "{\n  bundled?: false | true | string[] | Record<string, unknown> | \"baseline\" | \"full\";\n  families?: FontFamilyConfig[];\n  map?: Record<string, string>;\n  assetBaseUrl?: string;\n  resolveAssetUrl?: (context: import(\"@superdoc/font-system\").FontAssetUrlContext) => string;\n  assetUrl?: string | (context: import(\"@superdoc/font-system\").FontAssetUrlContext) => string;\n}",
+      "type": "{\n  bundled?: \"baseline\" | \"full\" | false | true | string[] | Record<string, unknown>;\n  families?: FontFamilyConfig[];\n  map?: Record<string, string>;\n  assetBaseUrl?: string;\n  resolveAssetUrl?: (context: import(\"@superdoc/font-system\").FontAssetUrlContext) => string;\n  assetUrl?: string | (context: import(\"@superdoc/font-system\").FontAssetUrlContext) => string;\n}",
       "typeName": "FontsConfig",
       "required": false,
       "description": "Font system configuration. The reviewed fallback pack ships in the optional `@superdoc/fonts` package: pass `superdocFonts` (bundler) or the `SuperDocFonts` global from its `superdoc-fonts.min.js` browser build (CDN). To self-host, set `fonts.assetBaseUrl` (e.g. `/fonts/` or a CDN URL) or `fonts.resolveAssetUrl` for signed/versioned hosting. Core ships no document families, so with none configured the toolbar shows the baseline and documents render with system fonts. It does ship one built-in face: a core-symbol provider requested whenever the document contains symbol or dingbat glyphs it covers, such as the • bullet, even with no `fonts` configuration.",
@@ -541,7 +541,7 @@
     },
     {
       "name": "zoom",
-      "type": "{\n  initial?: number;\n  mode?: \"manual\" | \"fit-width\";\n  fitWidth?: SuperDocFitWidthOptions;\n}",
+      "type": "{\n  initial?: number;\n  mode?: \"fit-width\" | \"manual\";\n  fitWidth?: SuperDocFitWidthOptions;\n}",
       "typeName": "SuperDocZoomConfig",
       "required": false,
       "description": "Zoom behavior: the initial zoom level and optional fit-width policy. See `SuperDocZoomConfig`.",
@@ -549,7 +549,7 @@
     },
     {
       "name": "measurementUnit",
-      "type": "\"in\" | \"cm\"",
+      "type": "\"cm\" | \"in\"",
       "required": false,
       "description": "Starting measurement unit for rulers and measurement fields (Word's \"measurement units\" preference). Defaults to `'in'` (Word's en-US default). Change it at runtime with `setMeasurementUnit()`. See `SuperDocMeasurementUnit`.",
       "group": "other"
@@ -564,7 +564,7 @@
     },
     {
       "name": "onFontsChanged",
-      "type": "(payload: {\n  source?: \"initial\" | \"diagnostic-settle\" | \"config-change\" | \"late-load\" | \"render-change\";\n  loadSummary?: null | FontLoadSummary;\n  report?: FontResolutionRecord[];\n  missingFonts?: string[];\n  documentFonts?: string[];\n  documentFontOptions?: DocumentFontOption[];\n}) => void",
+      "type": "(payload: {\n  source?: \"config-change\" | \"diagnostic-settle\" | \"initial\" | \"late-load\" | \"render-change\";\n  loadSummary?: null | FontLoadSummary;\n  report?: FontResolutionRecord[];\n  missingFonts?: string[];\n  documentFonts?: string[];\n  documentFontOptions?: DocumentFontOption[];\n}) => void",
       "typeName": "(payload: FontsChangedPayload) => void",
       "required": false,
       "description": "Called after initial font resolution and whenever substitution or font availability changes. The payload includes the current report, missing fonts, load summary, and the reason for the update. Use `superdoc.fonts.onReport()` for the same subscription at runtime.",

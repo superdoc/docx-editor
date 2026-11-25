@@ -36,7 +36,7 @@
     },
     {
       "name": "provider",
-      "type": "{\n  id: string;\n  getCapabilities?: () => ProofingCapabilities | Promise<ProofingCapabilities>;\n  check: (request: ProofingCheckRequest) => Promise<ProofingCheckResult>;\n  suggest?: (request: ProofingSuggestRequest) => Promise<ProofingSuggestResult>;\n  dispose?: () => void | Promise<void>;\n} | null",
+      "type": "{\n  id: string;\n  getCapabilities?: () => Promise<ProofingCapabilities> | ProofingCapabilities;\n  check: (request: ProofingCheckRequest) => Promise<ProofingCheckResult>;\n  suggest?: (request: ProofingSuggestRequest) => Promise<ProofingSuggestResult>;\n  dispose?: () => void | Promise<void>;\n} | null",
       "typeName": "ProofingProvider | null",
       "required": false,
       "description": "Checks the text segments SuperDoc supplies and returns spelling, grammar, or style issues.",
@@ -113,7 +113,7 @@
     },
     {
       "name": "onProofingError",
-      "type": "(error: {\n  kind: \"provider-error\" | \"validation-error\" | \"timeout\";\n  message: string;\n  segmentIds?: string[];\n  cause?: unknown;\n}) => void",
+      "type": "(error: {\n  kind: \"provider-error\" | \"timeout\" | \"validation-error\";\n  message: string;\n  segmentIds?: string[];\n  cause?: unknown;\n}) => void",
       "typeName": "(error: ProofingError) => void",
       "required": false,
       "description": "Runs when a provider check fails or times out.",

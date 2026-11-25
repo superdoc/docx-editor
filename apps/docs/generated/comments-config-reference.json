@@ -12,7 +12,7 @@
   "fields": [
     {
       "name": "onAction",
-      "type": "(action: CommentAction) => CommentActionResult | Promise<CommentActionResult>",
+      "type": "(action: CommentAction) => Promise<CommentActionResult> | CommentActionResult",
       "required": false,
       "description": "",
       "group": "other"
@@ -33,7 +33,7 @@
     },
     {
       "name": "layout",
-      "type": "\"auto\" | \"sidebar\" | \"inline\"",
+      "type": "\"auto\" | \"inline\" | \"sidebar\"",
       "required": false,
       "description": "Where comment threads render (default: `'sidebar'`). `auto` uses the available width to choose between sidebar and inline.",
       "group": "other"

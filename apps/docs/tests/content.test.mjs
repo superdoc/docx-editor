@@ -11,6 +11,17 @@ const contentRoot = new URL('../content/docs/', import.meta.url);
 const RAW_TEXT = { serializers: [(text) => text] };
 const recording = (name) => fileURLToPath(new URL(`__snapshots__/content/${name}.txt`, import.meta.url));
 
+test('config references regenerate to the committed files', () => {
+  const generate = spawnSync('pnpm', ['run', 'generate:config-reference'], { cwd: appRoot, encoding: 'utf8' });
+  assert.equal(generate.status, 0, generate.stderr);
+  const status = spawnSync('git', ['status', '--porcelain', '--untracked-files=all', '--', 'generated'], {
+    cwd: appRoot,
+    encoding: 'utf8',
+  });
+  assert.equal(status.status, 0, status.stderr);
+  assert.equal(status.stdout, '', 'Commit the output of `pnpm run generate:config-reference`.');
+});
+
 test('interaction permissions guide separates instance actions, resolver checks, and backend authorization', async () => {
   const page = await readFile(new URL('editor/interaction-permissions.mdx', contentRoot), 'utf8');
   for (const layer of ['`interaction`', '`permissionResolver`', 'Trusted backend']) {

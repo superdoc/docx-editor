@@ -137,3 +137,11 @@ Your application supplies its equation-entry UI and converts LaTeX to Transition
 An empty selection, an address that no longer resolves, or invalid source data produces a structured validation error. Captures above the resource limits fail with `RESOURCE_LIMIT` and return no partial result: one referenced part can be at most 64 MiB, encoded dependency source bytes can total at most 128 MiB, and a capture can include at most 1,024 relationships.
 
 See the [generated `selection.extractOoxml` reference](/document-api/reference/selection/extract-ooxml) for the complete input, result, and error types.
+
+## Clipboard paragraph marks
+
+For ordinary paragraphs, `clipboard.insert` with `formattingMode: 'preserve-source'`, a copied paragraph mark carries the source paragraph's formatting. The destination text before the insertion point joins the first pasted paragraph. A complete final source paragraph separates the untouched destination suffix, including an empty suffix at the end of a paragraph.
+
+If the final source paragraph mark was not selected, the final copied text joins the destination suffix and keeps that destination paragraph's formatting. Selecting all the text in a paragraph does not select its paragraph mark.
+
+For example, pasting `One¶Two` at `Alpha|tail`, with the final mark excluded, produces `AlphaOne¶Twotail`. The first paragraph uses the copied mark's source formatting; the second keeps the destination formatting. The clipboard fragment's `complete` flag records whether a complete source paragraph and its mark were copied.

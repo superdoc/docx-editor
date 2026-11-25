@@ -242,8 +242,7 @@ export interface SDPasteParagraphBlock {
   pPrXml?: string;
   /**
    * True when the block represents a COMPLETE source paragraph (the copy
-   * covered its paragraph mark). Complete paragraphs never merge into the
-   * paste anchor's paragraph, independent of whether they carry formatting.
+   * covered its paragraph mark).
    */
   complete?: boolean;
   /** Outermost-first complete block content-control ancestry. */

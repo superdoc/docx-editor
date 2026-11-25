@@ -18,6 +18,7 @@ export interface NumberingProperties {
   multiLevelType?: string;
   /** Mac at cleanup numbering identifier. */
   numIdMacAtCleanup?: number;
+  pictureBullets?: Record<string, { relationshipId: string; widthPx: number; heightPx: number }>;
   /** Abstract numbering definitions keyed by abstractNumId. */
   abstracts?: Record<string, AbstractNumberingDefinition>;
   /** Concrete numbering definitions keyed by numId. */

@@ -182,6 +182,7 @@ interface ModeAwareHostLike {
   setTrackedChangesRenderOptions(options?: { mode?: 'review' | 'original' | 'final' | 'off'; enabled?: boolean }): void;
   setShowFormattingMarks(show: boolean): void;
   dispatch(command: HostCommandLike): Promise<HostDispatchResultLike>;
+  refreshFields?(): Promise<boolean>;
   save(
     options?: { format?: 'docx'; purpose?: 'working-copy' } & ReturnType<typeof resolveV2DocxExportOptions>,
   ): Promise<ArrayBuffer>;
@@ -833,6 +834,10 @@ export function createV2EditorRuntimeAdapter(options: V2EditorRuntimeAdapterOpti
     dispose,
 
     dispatch,
+    async refreshFields() {
+      if (detached || didDispose) return false;
+      return (await host.refreshFields?.()) === true;
+    },
 
     getSelectedText: () => '',
     getSelectionSnapshot: selectionSnapshot,

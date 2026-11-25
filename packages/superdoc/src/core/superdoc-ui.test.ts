@@ -99,6 +99,94 @@ afterEach(() => {
   document.body.innerHTML = '';
 });
 
+describe('superdoc.refreshFields', () => {
+  const registerRuntime = (
+    superdoc: SuperDocInstance,
+    documentId: string,
+    refreshFields: EditorRuntime['refreshFields'],
+  ) => {
+    const runtime = createFakeV2Runtime({ id: `field-runtime-${documentId}`, documentId });
+    const editor = runtime.getLegacyEditorProjection?.() as Editor;
+    runtime.getLegacyEditorProjection = () => editor;
+    runtime.refreshFields = refreshFields;
+    Reflect.get(superdoc, 'registerEditorRuntime').call(superdoc, runtime);
+    return { runtime, editor };
+  };
+  const activateRuntime = (superdoc: SuperDocInstance, runtime: EditorRuntime) => {
+    Reflect.get(superdoc, 'setActiveRuntime').call(superdoc, runtime.id, 'v2-editor-ready');
+    superdoc.setActiveEditor(runtime.getLegacyEditorProjection?.() as Editor);
+  };
+
+  it('awaits the editing host without requiring an active text selection', async () => {
+    const superdoc = mount();
+    let finish = (_completed: boolean) => {};
+    const refresh = vi.fn(
+      () =>
+        new Promise<boolean>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    activateRuntime(superdoc, registerRuntime(superdoc, 'doc', refresh).runtime);
+
+    const settled = vi.fn();
+    const pending = superdoc.refreshFields().then(settled);
+    await Promise.resolve();
+
+    expect(refresh).toHaveBeenCalledOnce();
+    expect(settled).not.toHaveBeenCalled();
+    finish(true);
+    await pending;
+    expect(settled).toHaveBeenCalledWith(true);
+  });
+
+  it('reports an unavailable or ended refresh without calling a stale host', async () => {
+    const superdoc = mount();
+    await expect(superdoc.refreshFields()).resolves.toBe(false);
+
+    const refresh = vi.fn(async () => false);
+    activateRuntime(superdoc, registerRuntime(superdoc, 'doc', refresh).runtime);
+    await expect(superdoc.refreshFields()).resolves.toBe(false);
+    expect(refresh).toHaveBeenCalledOnce();
+
+    superdoc.config.documentMode = 'suggesting';
+    await expect(superdoc.refreshFields()).resolves.toBe(false);
+    superdoc.destroy();
+    await expect(superdoc.refreshFields()).resolves.toBe(false);
+    expect(refresh).toHaveBeenCalledOnce();
+  });
+
+  it('refreshes the selected document after editing mode is restored', async () => {
+    const superdoc = mount();
+    const firstRefresh = vi.fn(async () => true);
+    const secondRefresh = vi.fn(async () => true);
+    const first = registerRuntime(superdoc, 'first', firstRefresh);
+    const second = registerRuntime(superdoc, 'second', secondRefresh);
+    Reflect.set(superdoc, 'superdocStore', {
+      documents: [first, second].map(({ runtime, editor }) => ({ id: runtime.documentId, getEditor: () => editor })),
+    });
+    activateRuntime(superdoc, second.runtime);
+    expect(superdoc.activeEditor).toBe(second.editor);
+
+    superdoc.setDocumentMode('suggesting');
+    superdoc.setDocumentMode('editing');
+    expect(superdoc.activeEditor).toBe(first.editor);
+    await expect(superdoc.refreshFields()).resolves.toBe(true);
+    expect(firstRefresh).toHaveBeenCalledOnce();
+    expect(secondRefresh).not.toHaveBeenCalled();
+  });
+
+  it('declines field refresh when the shell has cleared the editor selection', async () => {
+    const superdoc = mount();
+    const refresh = vi.fn(async () => true);
+    activateRuntime(superdoc, registerRuntime(superdoc, 'doc', refresh).runtime);
+
+    superdoc.setActiveEditor(null);
+    expect(superdoc.activeEditor).toBeNull();
+    await expect(superdoc.refreshFields()).resolves.toBe(false);
+    expect(refresh).not.toHaveBeenCalled();
+  });
+});
+
 describe('superdoc.ui — identity', () => {
   it('returns the same controller for every read', () => {
     const superdoc = mount();

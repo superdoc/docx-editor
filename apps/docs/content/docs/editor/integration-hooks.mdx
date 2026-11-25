@@ -38,6 +38,38 @@ Comment results expose optional read-only `paraId` and `durableId`. `paraId` ide
 comment-body paragraph used by Word threading, **not** the annotated contract paragraph.
 Absent source identities stay absent; reads do not allocate or write IDs.
 
+## Refresh document fields from your application
+
+Call `refreshFields()` on a mounted V2 editor in editing mode to update cached
+field values. It lets the browser handle input between updates. In print layout,
+the refresh recalculates page numbers and totals after references change the
+layout.
+
+```ts
+const completed = await superdoc.refreshFields();
+if (completed) {
+  await superdoc.export({ triggerDownload: true });
+}
+```
+
+The promise resolves to `true` when the refresh completes, including when the
+values are already current. Locked fields and fields without a supported
+evaluator, such as `AUTONUMLGL` and complex `MERGEFIELD`, keep their cached
+values. It resolves to `false` if refresh is unavailable, a supported field
+cannot be updated, references cannot settle while the document keeps changing,
+or the editor changes mode, replaces its document, or closes during refresh.
+Updates committed before an interruption remain in the original document.
+Saving the same document waits for its active refresh.
+
+Calls from the application share an in-progress application refresh for the same
+document. An application call resolves to `false` if a keyboard refresh is
+already running. Refresh writes are attributed to the application and excluded
+from Undo. Each committed change produces the usual editor updates. Await the
+promise to observe completion of the whole refresh. Use individual
+`crossRefs.rebuild` calls when you need per-field change tags, or an atomic plan
+when all writes must commit together. A large atomic plan can pause interaction
+while it commits.
+
 ## Page metrics and geometry
 
 `activeEditor.pageMetrics` is a typed per-editor facade. `getSnapshot()` exposes document

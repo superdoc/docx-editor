@@ -4135,6 +4135,23 @@ export class SuperDoc extends EventEmitter<SuperDocEventMap> {
     return result;
   }
 
+  async refreshFields(): Promise<boolean> {
+    if (
+      this.#destroyed ||
+      this.#pendingReplaces > 0 ||
+      this.#pendingUpgrade ||
+      this.config.documentMode !== 'editing'
+    ) {
+      return false;
+    }
+    const editor = this.activeEditor;
+    if (!editor) return false;
+    const runtime = this.#editorRuntimeRegistry
+      .getAll()
+      .find((candidate) => candidate.getLegacyEditorProjection?.() === editor);
+    return (await runtime?.refreshFields?.()) === true;
+  }
+
   async #replaceActiveDocument(
     source: File | Blob | ArrayBuffer | Uint8Array,
   ): Promise<{ raw: unknown; confirmed: boolean }> {

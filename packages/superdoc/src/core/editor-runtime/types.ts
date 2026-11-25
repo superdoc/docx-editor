@@ -462,6 +462,7 @@ export interface EditorRuntime {
 
   // command dispatch (mutations)
   dispatch(command: EditorRuntimeCommand): Promise<EditorRuntimeCommandResult>;
+  refreshFields?(): Promise<boolean>;
 
   // synchronous read snapshots
   getSelectedText(): string;

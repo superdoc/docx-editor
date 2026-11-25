@@ -1503,7 +1503,6 @@ export const OPERATION_DEFINITIONS = {
       trackedSupport: 'always',
       possibleFailureCodes: ['NO_OP', 'INVALID_TARGET', 'INVALID_INPUT', 'CAPABILITY_UNAVAILABLE'],
       throws: T_SECTION_MUTATION,
-      historyUnsafe: true,
     }),
     referenceDocPath: 'sections/set-page-margins.mdx',
     referenceGroup: 'sections',

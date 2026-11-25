@@ -5,7 +5,6 @@
     "memberPath": "sections.setPageMargins",
     "metadata": {
       "deterministicTargetResolution": true,
-      "historyUnsafe": true,
       "idempotency": "conditional",
       "mutates": true,
       "possibleFailureCodes": [

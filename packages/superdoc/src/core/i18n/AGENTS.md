@@ -126,14 +126,14 @@ format their parser reads.
    `GLOSSARY.md` (English, Word's term, where Word shows it). Name the Word
    variant you followed, such as Spanish (Spain) for `es`. A native speaker
    reviews the pack before it merges.
-5. Add the language to the lists kept by hand: the `locale` comment in
-   `src/core/types/index.ts`, a `translations` case for the language in
-   `tests/consumer-typecheck/src/config-locale-translations.ts`, the `translations`
-   type override in `apps/docs/scripts/generate-config-reference.ts` and the
-   matching lines of `apps/docs/generated/editor-config-reference.json`, and
-   the supported-languages table and `translations` sentence in
-   `apps/docs/content/docs/editor/localization.mdx`. The generator reorders
-   unrelated unions, so edit only those lines of its JSON output.
+5. Add the language to the two hand-written lists: the `locale` comment in
+   `src/core/types/index.ts`, and the supported-languages table and
+   `translations` sentence in `apps/docs/content/docs/editor/localization.mdx`.
+   `src/core/i18n/messages/bundled-language-lists.test.ts` fails until both
+   match `BUNDLED_PACKS`. Then run `pnpm run generate:config-reference` in
+   `apps/docs` and commit its output: it reads the languages from
+   `BUNDLED_PACKS` and the `locale` comment, and the docs content tests fail
+   when the committed reference differs from a fresh run.
 
 `messages.test.ts` fails when a bundled language has no `GLOSSARY.md` or a
 table row lacks one of its three cells.

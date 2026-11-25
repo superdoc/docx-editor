@@ -7,9 +7,17 @@ import type { ConfigExplorerData, ConfigField } from '../lib/config-explorer';
 const appRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const publicRoot = resolve(appRoot, '../..');
 const sourcePath = resolve(publicRoot, 'packages/superdoc/src/core/types/index.ts');
+const languageRegistryPath = resolve(publicRoot, 'packages/superdoc/src/core/i18n/messages/index.ts');
 const project = await createProject({ tsconfigPath: resolve(appRoot, 'tsconfig.json') });
 project.compilerOptions.set({ stableTypeOrdering: true });
 const generator = createGenerator({ project });
+const bundledLanguages = project
+  .addSourceFileAtPath(languageRegistryPath)
+  .getVariableDeclarationOrThrow('BUNDLED_PACKS')
+  .getType()
+  .getProperties()
+  .map((pack) => `'${pack.getName()}'`)
+  .join(' | ');
 
 type ReferenceDefinition = Omit<ConfigExplorerData, 'fields'> & {
   typeName: string;
@@ -33,7 +41,7 @@ const references: ReferenceDefinition[] = [
     excludeFields: ['experimental'],
     typeOverrides: {
       document: 'DocumentSource | null',
-      translations: "{ [language in 'en' | 'pt-BR' | 'es']?: { [key in SuperDocStringKey]?: string } }",
+      translations: `{ [language in ${bundledLanguages}]?: { [key in SuperDocStringKey]?: string } }`,
     },
     groups: [
       { id: 'essentials', label: 'Essentials' },

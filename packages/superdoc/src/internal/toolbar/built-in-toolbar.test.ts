@@ -134,6 +134,12 @@ async function waitForElement<T extends Element>(
   });
 }
 
+async function clickInLaterMillisecond(element: HTMLElement): Promise<void> {
+  const renderedBy = Date.now();
+  await vi.waitFor(() => expect(Date.now()).toBeGreaterThan(renderedBy), { interval: 1 });
+  element.click();
+}
+
 describe('BuiltInToolbar', () => {
   describe('custom overflow priority', () => {
     function mountToolbar(width: number, options: ToolbarConfig = {}) {
@@ -1173,14 +1179,17 @@ describe('BuiltInToolbar', () => {
         await nextTick();
         await new Promise<void>((resolve) => setTimeout(resolve, 0));
         if (overflow) {
-          container.querySelector<HTMLElement>('[aria-label="Overflow items"]')!.click();
+          const overflowButton = await waitForElement(() =>
+            container.querySelector<HTMLElement>('[aria-label="Overflow items"]'),
+          );
+          await clickInLaterMillisecond(overflowButton);
           await nextTick();
           await new Promise<void>((resolve) => setTimeout(resolve, 0));
         }
         const trigger = await waitForElement(() =>
           document.querySelector<HTMLElement>('[data-item="btn-layout-probe"]'),
         );
-        trigger.click();
+        await clickInLaterMillisecond(trigger);
         const described = await waitForElement(() =>
           document.querySelector<HTMLElement>('[aria-label="Layout probe - Sidebar"]'),
         );

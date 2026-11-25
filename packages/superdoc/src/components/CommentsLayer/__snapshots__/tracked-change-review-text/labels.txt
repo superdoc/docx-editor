@@ -102,6 +102,10 @@ deletedParagraphBreak {}
   en:    Deleted paragraph break
   pt-BR: Quebra de parágrafo excluída
   es:    Marca de párrafo eliminada
+addedParagraph {}
+  en:    Added paragraph
+  pt-BR: Parágrafo inserido
+  es:    Párrafo insertado
 deletedParagraphMarks {"marks":"¶"}
   en:    Deleted: ¶
   pt-BR: Excluído: ¶

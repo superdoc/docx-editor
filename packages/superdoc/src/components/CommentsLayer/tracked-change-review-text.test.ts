@@ -225,6 +225,25 @@ describe('tracked-change review text', () => {
     expect(trackedChangeLabelText(PORTUGUESE, spaceBefore, null)?.text).toBe('Espaço antes: 0,5 pt');
   });
 
+  it('translates engine-generated captions the worker codes, and an older interface falls back to the English label', () => {
+    const splitTable = trackedChangeLabel('formatDetails', { details: trackedChangeLabel('splitTable') });
+    const addedParagraph = trackedChangeLabel('addedParagraph');
+    expect(trackedChangeLabelText(PORTUGUESE, splitTable, 'Format: Split table')).toEqual({
+      text: 'Formatado: Tabela dividida',
+    });
+    expect(trackedChangeLabelText(PORTUGUESE, addedParagraph, 'Added paragraph')).toEqual({
+      text: 'Parágrafo inserido',
+    });
+    const olderInterface = {
+      ...PORTUGUESE,
+      lookup: (key: string, params?: Readonly<Record<string, string | number>>) =>
+        key === 'trackChanges.addedParagraph' ? undefined : PORTUGUESE.lookup(key, params),
+    };
+    expect(trackedChangeLabelText(olderInterface, addedParagraph, 'Added paragraph')).toEqual({
+      text: 'Added paragraph',
+    });
+  });
+
   it('lets translations replace a tracked-change label', async () => {
     const custom = await loadSuperDocI18n({ translations: { en: { 'trackChanges.addedRow': 'New row' } } });
     expect(trackedChangeLabelText(custom, trackedChangeLabel('addedRow'), 'Added row')?.text).toBe('New row');

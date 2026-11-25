@@ -102,6 +102,10 @@ trackChanges.deletedParagraphBreak
   en:    Deleted paragraph break
   pt-BR: Quebra de parágrafo excluída
   es:    Marca de párrafo eliminada
+trackChanges.addedParagraph
+  en:    Added paragraph
+  pt-BR: Parágrafo inserido
+  es:    Párrafo insertado
 trackChanges.deletedParagraphMarks
   en:    Deleted: {marks}
   pt-BR: Excluído: {marks}

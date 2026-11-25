@@ -27,6 +27,7 @@ export const trackChanges = {
   linkText: 'Texto do link',
   deletedPageBreak: 'Quebra de página excluída',
   deletedParagraphBreak: 'Quebra de parágrafo excluída',
+  addedParagraph: 'Parágrafo inserido',
   deletedParagraphMarks: 'Excluído: {marks}',
   moved: 'Movido',
   movedUp: 'Movido para cima',

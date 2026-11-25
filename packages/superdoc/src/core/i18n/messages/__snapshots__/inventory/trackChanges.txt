@@ -374,6 +374,18 @@ trackChanges.tableCellSplitCaption
   en:    table cell split
   pt-BR: células da tabela divididas
   es:    división de celdas de tabla
+trackChanges.pointsValue
+  en:    {value} pt
+  pt-BR: {value} pt
+  es:    {value} pto
+trackChanges.inchesValue
+  en:    {value}"
+  pt-BR: {value} pol
+  es:    {value} pulg.
+trackChanges.fontSizeValue
+  en:    {value}pt
+  pt-BR: {value} pt
+  es:    {value} pto
 trackChanges.mergedListItems
   en:    Merged list items
   pt-BR: Itens de lista mesclados

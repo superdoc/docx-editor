@@ -104,27 +104,36 @@ function formatters(locale: string): readonly [Intl.PluralRules, Intl.NumberForm
   return created;
 }
 
-function render(message: UiMessage, params: UiMessageParams, locale: string, count: number): string {
+type MessageLocales = { readonly plural: string; readonly number: string };
+
+function render(message: UiMessage, params: UiMessageParams, locales: MessageLocales, count: number): string {
   let output = '';
   for (const part of message) {
     const has = 'name' in part && Object.prototype.hasOwnProperty.call(params, part.name);
     if (part.kind === 'text') output += part.text;
-    else if (part.kind === 'count') output += formatters(locale)[1].format(count);
+    else if (part.kind === 'count') output += formatters(locales.number)[1].format(count);
     else if (part.kind === 'argument') output += has ? String(params[part.name]) : `{${part.name}}`;
     else {
       const value = has ? Number(params[part.name]) : NaN;
       const branch = Number.isFinite(value)
-        ? (part.branches.get(`=${value}`) ?? part.branches.get(formatters(locale)[0].select(value)))
+        ? (part.branches.get(`=${value}`) ?? part.branches.get(formatters(locales.plural)[0].select(value)))
         : undefined;
       output += Number.isFinite(value)
-        ? render(branch ?? part.branches.get('other') ?? [], params, locale, value)
+        ? render(branch ?? part.branches.get('other') ?? [], params, locales, value)
         : part.source;
     }
   }
   return output;
 }
 
-export function formatUiMessage(template: string, params: UiMessageParams | undefined, locale: string): string {
+export function formatUiMessage(
+  template: string,
+  params: UiMessageParams | undefined,
+  locale: string,
+  numberLocale: string = locale,
+): string {
   const message = parseUiMessage(template);
-  return message instanceof Error ? template : render(message, params ?? {}, locale, NaN);
+  return message instanceof Error
+    ? template
+    : render(message, params ?? {}, { plural: locale, number: numberLocale }, NaN);
 }

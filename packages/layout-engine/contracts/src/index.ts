@@ -4045,6 +4045,8 @@ export type {
   TrackedChangeLabelCode,
   TrackedChangeLabelLookup,
   TrackedChangeLabelMessage,
+  TrackedChangeLabelNumber,
   TrackedChangeLabelParam,
   TrackedChangeListLabelCode,
+  TrackedChangeNumberFormatter,
 } from './tracked-change-labels.js';

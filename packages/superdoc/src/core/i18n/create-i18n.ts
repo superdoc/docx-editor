@@ -156,9 +156,9 @@ function createSuperDocI18n(
       overrides.get(key) ??
       (Number(params?.count) === 1 ? singularOverrides.get(key) : undefined) ??
       packStrings.get(key);
-    if (translated !== undefined) return formatUiMessage(translated, params, packLocale);
+    if (translated !== undefined) return formatUiMessage(translated, params, packLocale, formatLocale);
     const english = ENGLISH_STRINGS.get(key);
-    return english === undefined ? undefined : formatUiMessage(english, params, DEFAULT_LOCALE);
+    return english === undefined ? undefined : formatUiMessage(english, params, DEFAULT_LOCALE, formatLocale);
   };
 
   const i18n: SuperDocI18n = {

@@ -18,6 +18,8 @@ const PORTUGUESE: Readonly<Record<string, string>> = {
   'trackChanges.changedListStyleFromTo': 'Estilo da lista alterado: {from} → {to}',
   'trackChanges.listStyleNumbers': 'números',
   'trackChanges.listStyleBullets': 'marcadores',
+  'trackChanges.spaceBefore': 'Espaço antes: {value}',
+  'trackChanges.pointsValue': '{value} pt',
   'trackChanges.addedItemsToList':
     '{count, plural, one {# item adicionado a uma lista} other {# itens adicionados a uma lista}}',
 };
@@ -80,7 +82,37 @@ describe('tracked-change labels', () => {
     ).toBe(true);
   });
 
+  it('formats a measured number with the formatter and keeps the English string without one', () => {
+    const spaceBefore = trackedChangeLabel(
+      'spaceBefore',
+      { value: '0.5 pt' },
+      { value: { code: 'pointsValue', value: 0.5 } },
+    );
+    const decimalComma = (value: number) => String(value).replace('.', ',');
+    expect(formatTrackedChangeLabel(spaceBefore)).toBe('Space before: 0.5 pt');
+    expect(formatTrackedChangeLabel(spaceBefore, undefined, decimalComma)).toBe('Space before: 0,5 pt');
+    expect(translateTrackedChangeLabel(spaceBefore, portuguese)).toBe('Espaço antes: 0.5 pt');
+    expect(translateTrackedChangeLabel(spaceBefore, portuguese, decimalComma)).toBe('Espaço antes: 0,5 pt');
+    const unknownUnit = trackedChangeLabel(
+      'spaceBefore',
+      { value: '0.5 pt' },
+      { value: { code: 'inchesValue', value: 0.5 } },
+    );
+    expect(translateTrackedChangeLabel(unknownUnit, portuguese, decimalComma)).toBe('Espaço antes: 0.5 pt');
+  });
+
   it('accepts only well-formed messages', () => {
+    expect(
+      isTrackedChangeLabelMessage({
+        code: 'spaceBefore',
+        params: { value: '0.5 pt' },
+        numbers: { value: { code: 'pointsValue', value: 0.5 } },
+      }),
+    ).toBe(true);
+    expect(
+      isTrackedChangeLabelMessage({ code: 'spaceBefore', numbers: { value: { code: 'pointsValue', value: NaN } } }),
+    ).toBe(false);
+    expect(isTrackedChangeLabelMessage({ code: 'spaceBefore', numbers: { value: '0.5' } })).toBe(false);
     expect(isTrackedChangeLabelMessage({ code: 'addedRow' })).toBe(true);
     expect(isTrackedChangeLabelMessage({ code: 'restartedNumberingAt', params: { start: 3 } })).toBe(true);
     expect(isTrackedChangeLabelMessage({ code: '' })).toBe(false);
@@ -98,6 +130,13 @@ describe('tracked-change labels', () => {
         trackedChangeLabel('movedWithText', { move: trackedChangeLabel('moved'), text: { excerpt: 'b' } }),
       ),
     ).toBe(false);
+    const measured = (value: number) =>
+      trackedChangeLabel('spaceBefore', { value: '0.5 pt' }, { value: { code: 'pointsValue', value } });
+    expect(trackedChangeLabelMessagesEqual(measured(0.5), measured(0.5))).toBe(true);
+    expect(trackedChangeLabelMessagesEqual(measured(0.5), measured(0.75))).toBe(false);
+    expect(trackedChangeLabelMessagesEqual(measured(0.5), trackedChangeLabel('spaceBefore', { value: '0.5 pt' }))).toBe(
+      false,
+    );
     expect(trackedChangeLabelMessagesEqual(null, null)).toBe(true);
     expect(trackedChangeLabelMessagesEqual(make(), null)).toBe(false);
   });

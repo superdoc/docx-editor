@@ -374,6 +374,18 @@ tableCellSplitCaption {}
   en:    table cell split
   pt-BR: células da tabela divididas
   es:    división de celdas de tabla
+pointsValue {"value":1234.5}
+  en:    1234.5 pt
+  pt-BR: 1234.5 pt
+  es:    1234.5 pto
+inchesValue {"value":1234.5}
+  en:    1234.5"
+  pt-BR: 1234.5 pol
+  es:    1234.5 pulg.
+fontSizeValue {"value":1234.5}
+  en:    1234.5pt
+  pt-BR: 1234.5 pt
+  es:    1234.5 pto
 mergedListItems {}
   en:    Merged list items
   pt-BR: Itens de lista mesclados

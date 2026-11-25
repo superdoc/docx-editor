@@ -10,7 +10,7 @@ export type ReviewText = { readonly text: string; readonly documentText?: true }
 
 export type ReviewSummaryPart = ReviewText & { readonly className: string };
 
-type ReviewI18n = Pick<SuperDocI18n, 'lookup' | 't'>;
+type ReviewI18n = Pick<SuperDocI18n, 'lookup' | 't' | 'formatNumber'>;
 
 type CardComment = {
   readonly trackedChangeDisplayType?: string | null;
@@ -28,12 +28,18 @@ type CardVariant = {
 
 const PLACEHOLDER = /\{(\w+)\}/g;
 
+const MEASURE_FORMAT: Intl.NumberFormatOptions = { useGrouping: false };
+
+function formatMeasure(i18n: ReviewI18n): (value: number) => string {
+  return (value) => i18n.formatNumber(value, MEASURE_FORMAT);
+}
+
 export function trackedChangeLabelText(
   i18n: ReviewI18n,
   message: TrackedChangeLabelMessage | null | undefined,
   fallback: string | null | undefined,
 ): ReviewText | null {
-  const text = message ? translateTrackedChangeLabel(message, i18n.lookup) : undefined;
+  const text = message ? translateTrackedChangeLabel(message, i18n.lookup, formatMeasure(i18n)) : undefined;
   if (text === undefined || !message) return fallback ? { text: fallback } : null;
   return trackedChangeLabelQuotesDocument(message) ? { text, documentText: true } : { text };
 }

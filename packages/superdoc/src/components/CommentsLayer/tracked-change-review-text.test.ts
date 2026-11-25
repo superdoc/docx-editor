@@ -4,6 +4,7 @@ import {
   TRACKED_CHANGE_ROW_LABELS,
   trackedChangeLabel,
   type TrackedChangeLabelCode,
+  type TrackedChangeLabelMessage,
   type TrackedChangeLabelParam,
 } from '@superdoc/contracts';
 import { ENGLISH_I18N, loadSuperDocI18n } from '../../core/i18n/create-i18n.js';
@@ -55,6 +56,57 @@ const SAMPLE_PARAMS: Readonly<Record<string, TrackedChangeLabelParam>> = {
   value: '12 pt',
 };
 
+const MEASUREMENT_CODES: ReadonlySet<string> = new Set(['pointsValue', 'inchesValue', 'fontSizeValue']);
+
+const MEASURED_LABELS: ReadonlyArray<readonly [string, TrackedChangeLabelMessage]> = [
+  [
+    'space before 0.5 pt',
+    trackedChangeLabel('spaceBefore', { value: '0.5 pt' }, { value: { code: 'pointsValue', value: 0.5 } }),
+  ],
+  [
+    'left indent 0.5 in',
+    trackedChangeLabel('indentLeft', { value: '0.5"' }, { value: { code: 'inchesValue', value: 0.5 } }),
+  ],
+  [
+    'line spacing exactly 10.5 pt',
+    trackedChangeLabel('lineSpacing', {
+      value: trackedChangeLabel(
+        'lineSpacingExactly',
+        { value: '10.5 pt' },
+        { value: { code: 'pointsValue', value: 10.5 } },
+      ),
+    }),
+  ],
+  [
+    'line spacing 1.15 lines',
+    trackedChangeLabel('lineSpacing', { value: trackedChangeLabel('lineSpacingLines', { count: 1.15 }) }),
+  ],
+  [
+    'font size 10.5 pt',
+    trackedChangeLabel('formatFont', {
+      details: trackedChangeLabel(
+        'formattingDetail',
+        { detail: '10.5pt' },
+        { detail: { code: 'fontSizeValue', value: 10.5 } },
+      ),
+    }),
+  ],
+  [
+    'space after 1440 pt',
+    trackedChangeLabel('spaceAfter', { value: '1440 pt' }, { value: { code: 'pointsValue', value: 1440 } }),
+  ],
+];
+
+function withoutNumbers(message: TrackedChangeLabelMessage): TrackedChangeLabelMessage {
+  const params = Object.fromEntries(
+    Object.entries(message.params ?? {}).map(([name, param]) => [
+      name,
+      typeof param === 'object' && 'code' in param ? withoutNumbers(param) : param,
+    ]),
+  );
+  return trackedChangeLabel(message.code, params);
+}
+
 function isLabelCode(code: string): code is TrackedChangeLabelCode {
   return code in TRACKED_CHANGE_ROW_LABELS || code in TRACKED_CHANGE_LIST_LABELS;
 }
@@ -90,7 +142,9 @@ describe('tracked-change review text', () => {
     const lines = Object.entries({ ...TRACKED_CHANGE_ROW_LABELS, ...TRACKED_CHANGE_LIST_LABELS }).flatMap(
       ([code, english]) => {
         if (!isLabelCode(code)) return [`${code}: not a label code`];
-        const message = trackedChangeLabel(code, sampleParams(english));
+        const message = MEASUREMENT_CODES.has(code)
+          ? trackedChangeLabel(code, { value: 1234.5 })
+          : trackedChangeLabel(code, sampleParams(english));
         const describe = (i18n: typeof PORTUGUESE) => {
           const text = trackedChangeLabelText(i18n, message, null);
           return `${text?.text ?? '(none)'}${text?.documentText ? ' (document text)' : ''}`;
@@ -123,6 +177,52 @@ describe('tracked-change review text', () => {
     expect(trackedChangeLabelText(PORTUGUESE, { code: 'addedRow', params: { extra: 1 } }, 'Added row')?.text).toBe(
       'Linha inserida',
     );
+  });
+
+  it('records measured labels with numbers in the format of each bundled language', async () => {
+    const lines = MEASURED_LABELS.flatMap(([name, message]) => [
+      name,
+      ...BUNDLED_LOCALES.map(
+        ({ name: locale, i18n }) => `  ${localeLabel(locale)}${trackedChangeLabelText(i18n, message, null)?.text}`,
+      ),
+    ]);
+    await expect(`${lines.join('\n')}\n`).toMatchFileSnapshot(
+      './__snapshots__/tracked-change-review-text/measured.txt',
+    );
+  });
+
+  it('formats measured numbers with the regional locale the interface resolved', async () => {
+    const spain = await loadSuperDocI18n({ locale: 'es' });
+    const mexico = await loadSuperDocI18n({ locale: 'es-MX' });
+    const [, spaceBefore] = MEASURED_LABELS[0] ?? [];
+    expect(trackedChangeLabelText(spain, spaceBefore, null)?.text).toBe('Espacio Antes: 0,5 pto');
+    expect(trackedChangeLabelText(mexico, spaceBefore, null)?.text).toBe('Espacio Antes: 0.5 pto');
+    if (!spaceBefore) throw new Error('Missing the space-before sample');
+    const oneRow = trackedChangeLabel('formatted', {
+      details: trackedChangeLabel('formattingList', {
+        first: spaceBefore,
+        rest: trackedChangeLabel('lineSpacing', { value: trackedChangeLabel('lineSpacingLines', { count: 1.15 }) }),
+      }),
+    });
+    expect(trackedChangeLabelText(spain, oneRow, null)?.text).toBe(
+      'Con formato: Espacio Antes: 0,5 pto, Interlineado: 1,15 líneas',
+    );
+    expect(trackedChangeLabelText(mexico, oneRow, null)?.text).toBe(
+      'Con formato: Espacio Antes: 0.5 pto, Interlineado: 1.15 líneas',
+    );
+  });
+
+  it('keeps the English number string when the engine sends no numbers or the interface ignores them', () => {
+    for (const [name, message] of MEASURED_LABELS) {
+      const olderEngine = withoutNumbers(message);
+      const olderInterface = trackedChangeLabelText({ ...PORTUGUESE, formatNumber: () => 'unused' }, olderEngine, null);
+      expect(olderInterface?.text, name).not.toContain('unused');
+      expect(JSON.parse(JSON.stringify(message)).numbers ?? null, name).toEqual(message.numbers ?? null);
+    }
+    const [, spaceBefore] = MEASURED_LABELS[0] ?? [];
+    if (!spaceBefore) throw new Error('Missing the space-before sample');
+    expect(trackedChangeLabelText(PORTUGUESE, withoutNumbers(spaceBefore), null)?.text).toBe('Espaço antes: 0.5 pt');
+    expect(trackedChangeLabelText(PORTUGUESE, spaceBefore, null)?.text).toBe('Espaço antes: 0,5 pt');
   });
 
   it('lets translations replace a tracked-change label', async () => {

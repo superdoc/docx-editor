@@ -121,6 +121,9 @@ export const TRACKED_CHANGE_ROW_LABELS = {
   tableCellMergeCaption: 'table cell merge',
   cellMergeCaption: 'cell merge',
   tableCellSplitCaption: 'table cell split',
+  pointsValue: '{value} pt',
+  inchesValue: '{value}"',
+  fontSizeValue: '{value}pt',
 } as const;
 
 export type TrackedChangeListLabelCode = keyof typeof TRACKED_CHANGE_LIST_LABELS;
@@ -131,10 +134,15 @@ export type TrackedChangeDocumentExcerpt = { readonly excerpt: string };
 
 export type TrackedChangeLabelParam = string | number | TrackedChangeDocumentExcerpt | TrackedChangeLabelMessage;
 
+export type TrackedChangeLabelNumber = { readonly code: TrackedChangeLabelCode; readonly value: number };
+
 export type TrackedChangeLabelMessage = {
   readonly code: TrackedChangeLabelCode;
   readonly params?: Readonly<Record<string, TrackedChangeLabelParam>>;
+  readonly numbers?: Readonly<Record<string, TrackedChangeLabelNumber>>;
 };
+
+export type TrackedChangeNumberFormatter = (value: number) => string;
 
 export type TrackedChangeLabelLookup = (
   key: string,
@@ -151,16 +159,34 @@ function isDocumentExcerpt(param: TrackedChangeLabelParam): param is TrackedChan
 
 type EnglishTemplate = (code: TrackedChangeLabelCode) => string | undefined;
 
+function localizedNumber(
+  message: TrackedChangeLabelMessage,
+  name: string,
+  english: EnglishTemplate,
+  lookup: TrackedChangeLabelLookup | undefined,
+  formatNumber: TrackedChangeNumberFormatter | undefined,
+): string | undefined {
+  const numbers = message.numbers;
+  if (!formatNumber || !numbers || !Object.prototype.hasOwnProperty.call(numbers, name)) return undefined;
+  const number = numbers[name];
+  if (!number) return undefined;
+  const measured = trackedChangeLabel(number.code, { value: formatNumber(number.value) });
+  return fillTrackedChangeLabel(measured, english, lookup, undefined);
+}
+
 function fillTrackedChangeLabel(
   message: TrackedChangeLabelMessage,
   english: EnglishTemplate,
   lookup: TrackedChangeLabelLookup | undefined,
+  formatNumber: TrackedChangeNumberFormatter | undefined,
 ): string | undefined {
   const params: Record<string, string | number> = {};
   for (const [name, param] of Object.entries(message.params ?? {})) {
-    if (typeof param === 'string' || typeof param === 'number') params[name] = param;
+    const number = localizedNumber(message, name, english, lookup, formatNumber);
+    if (number !== undefined) params[name] = number;
+    else if (typeof param === 'string' || typeof param === 'number') params[name] = param;
     else if (isDocumentExcerpt(param)) params[name] = param.excerpt;
-    else params[name] = fillTrackedChangeLabel(param, english, lookup) ?? param.code;
+    else params[name] = fillTrackedChangeLabel(param, english, lookup, formatNumber) ?? param.code;
   }
   const translated = lookup?.(`${TRACKED_CHANGE_LABEL_AREA}.${message.code}`, params);
   if (translated !== undefined) return translated;
@@ -171,8 +197,10 @@ function fillTrackedChangeLabel(
 export function trackedChangeLabel(
   code: TrackedChangeLabelCode,
   params?: Readonly<Record<string, TrackedChangeLabelParam>>,
+  numbers?: Readonly<Record<string, TrackedChangeLabelNumber>>,
 ): TrackedChangeLabelMessage {
-  return params ? { code, params } : { code };
+  if (!params) return { code };
+  return numbers ? { code, params, numbers } : { code, params };
 }
 
 function isListLabelCode(code: string): code is TrackedChangeListLabelCode {
@@ -182,22 +210,24 @@ function isListLabelCode(code: string): code is TrackedChangeListLabelCode {
 export function formatTrackedChangeLabel(
   message: TrackedChangeLabelMessage,
   lookup?: TrackedChangeLabelLookup,
+  formatNumber?: TrackedChangeNumberFormatter,
 ): string {
   const english: EnglishTemplate = (code) =>
     isListLabelCode(code) ? TRACKED_CHANGE_LIST_LABELS[code] : TRACKED_CHANGE_ROW_LABELS[code];
-  return fillTrackedChangeLabel(message, english, lookup) ?? message.code;
+  return fillTrackedChangeLabel(message, english, lookup, formatNumber) ?? message.code;
 }
 
 export function formatTrackedChangeListLabel(message: TrackedChangeLabelMessage): string {
   const english: EnglishTemplate = (code) => (isListLabelCode(code) ? TRACKED_CHANGE_LIST_LABELS[code] : undefined);
-  return fillTrackedChangeLabel(message, english, undefined) ?? message.code;
+  return fillTrackedChangeLabel(message, english, undefined, undefined) ?? message.code;
 }
 
 export function translateTrackedChangeLabel(
   message: TrackedChangeLabelMessage,
   lookup: TrackedChangeLabelLookup,
+  formatNumber?: TrackedChangeNumberFormatter,
 ): string | undefined {
-  return fillTrackedChangeLabel(message, () => undefined, lookup);
+  return fillTrackedChangeLabel(message, () => undefined, lookup, formatNumber);
 }
 
 export function trackedChangeLabelQuotesDocument(message: TrackedChangeLabelMessage): boolean {
@@ -206,10 +236,30 @@ export function trackedChangeLabelQuotesDocument(message: TrackedChangeLabelMess
   );
 }
 
+function isTrackedChangeLabelNumber(value: unknown): value is TrackedChangeLabelNumber {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'code' in value &&
+    typeof value.code === 'string' &&
+    value.code.length > 0 &&
+    'value' in value &&
+    typeof value.value === 'number' &&
+    Number.isFinite(value.value)
+  );
+}
+
+function hasValidNumbers(value: object): boolean {
+  if (!('numbers' in value) || value.numbers === undefined) return true;
+  const { numbers } = value;
+  return typeof numbers === 'object' && numbers !== null && Object.values(numbers).every(isTrackedChangeLabelNumber);
+}
+
 export function isTrackedChangeLabelMessage(value: unknown): value is TrackedChangeLabelMessage {
   if (typeof value !== 'object' || value === null || !('code' in value)) return false;
   const { code } = value;
   if (typeof code !== 'string' || code.length === 0) return false;
+  if (!hasValidNumbers(value)) return false;
   if (!('params' in value) || value.params === undefined) return true;
   const { params } = value;
   if (typeof params !== 'object' || params === null) return false;
@@ -231,12 +281,22 @@ function labelParamsEqual(a: TrackedChangeLabelParam, b: TrackedChangeLabelParam
   return trackedChangeLabelMessagesEqual(a, b);
 }
 
+function labelNumbersEqual(a: TrackedChangeLabelMessage, b: TrackedChangeLabelMessage): boolean {
+  const aNumbers = Object.entries(a.numbers ?? {});
+  const bNumbers = b.numbers ?? {};
+  if (aNumbers.length !== Object.keys(bNumbers).length) return false;
+  return aNumbers.every(([name, number]) => {
+    const other = bNumbers[name];
+    return other !== undefined && other.code === number.code && other.value === number.value;
+  });
+}
+
 export function trackedChangeLabelMessagesEqual(
   a: TrackedChangeLabelMessage | null | undefined,
   b: TrackedChangeLabelMessage | null | undefined,
 ): boolean {
   if (a === b) return true;
-  if (!a || !b || a.code !== b.code) return false;
+  if (!a || !b || a.code !== b.code || !labelNumbersEqual(a, b)) return false;
   const aParams = Object.entries(a.params ?? {});
   const bParams = b.params ?? {};
   if (aParams.length !== Object.keys(bParams).length) return false;

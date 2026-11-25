@@ -114,6 +114,15 @@ describe('parseUiMessage', () => {
     expect(parseUiMessage('first {count, plural, other {#}}')).not.toBe(first);
   });
 
+  it('selects plural forms in the message language and formats # in the number locale', () => {
+    const lines = '{count, plural, one {# linha} other {# linhas}}';
+    expect(formatUiMessage(lines, { count: 1.15 }, 'pt-BR')).toBe('1,15 linha');
+    expect(formatUiMessage(lines, { count: 1.15 }, 'pt-BR', 'en-US')).toBe('1.15 linha');
+    expect(formatUiMessage('{count, plural, one {# line} other {# lines}}', { count: 1.5 }, 'en', 'de-DE')).toBe(
+      '1,5 lines',
+    );
+  });
+
   it('reads arguments, plural branches and # into parts', () => {
     expect(parseUiMessage('{n} {count, plural, =1 {#} other {# {n}}}')).toEqual([
       { kind: 'argument', name: 'n' },

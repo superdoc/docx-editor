@@ -221,6 +221,86 @@ describe('createSuperDocI18n', () => {
   });
 });
 
+describe('deprecated singular translations', () => {
+  const cases = [
+    {
+      locale: 'en',
+      key: 'comments.moreReplies',
+      deprecatedKey: 'comments.moreReply',
+      zero: '0 more replies',
+      many: '2 more replies',
+    },
+    {
+      locale: 'pt-BR',
+      key: 'comments.moreReplies',
+      deprecatedKey: 'comments.moreReply',
+      zero: 'Mais 0 resposta',
+      many: 'Mais 2 respostas',
+    },
+    {
+      locale: 'en',
+      key: 'trackChanges.changedListFormattingItems',
+      deprecatedKey: 'trackChanges.changedListFormattingOneItem',
+      zero: 'Changed list formatting (0 items)',
+      many: 'Changed list formatting (2 items)',
+    },
+    {
+      locale: 'pt-BR',
+      key: 'trackChanges.changedListFormattingItems',
+      deprecatedKey: 'trackChanges.changedListFormattingOneItem',
+      zero: 'Formatação da lista alterada (0 item)',
+      many: 'Formatação da lista alterada (2 itens)',
+    },
+  ] as const;
+
+  it.each(cases)('keeps $locale $deprecatedKey overrides for exactly one item', async (scenario) => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const i18n = await loadSuperDocI18n({
+      locale: scenario.locale,
+      translations: { [scenario.locale]: { [scenario.deprecatedKey]: 'Legacy {count} item' } },
+    });
+
+    expect(i18n.t(scenario.key, { count: 1 })).toBe('Legacy 1 item');
+    expect(engineUiI18n(i18n).lookup(scenario.key, { count: 1 })).toBe('Legacy 1 item');
+    expect(i18n.t(scenario.key, { count: 0 })).toBe(scenario.zero);
+    expect(i18n.t(scenario.key, { count: 2 })).toBe(scenario.many);
+    expect(warn.mock.calls).toEqual([
+      [
+        `[SuperDoc] translations["${scenario.locale}"]["${scenario.deprecatedKey}"] is deprecated; use "${scenario.key}". The old name stops working in the next major version.`,
+      ],
+    ]);
+  });
+
+  it.each(cases)('keeps the current $locale $key plural override ahead of its old name', async (scenario) => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const i18n = await loadSuperDocI18n({
+      locale: scenario.locale,
+      translations: {
+        [scenario.locale]: {
+          [scenario.deprecatedKey]: 'Legacy {count} item',
+          [scenario.key]: '{count, plural, one {Current # item} other {Current # items}}',
+        },
+      },
+    });
+
+    expect(i18n.t(scenario.key, { count: 1 })).toBe('Current 1 item');
+    expect(i18n.t(scenario.key, { count: 2 })).toBe('Current 2 items');
+  });
+
+  it.each(cases)('keeps a plain current $locale $key override ahead of its old name', async (scenario) => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const i18n = await loadSuperDocI18n({
+      locale: scenario.locale,
+      translations: {
+        [scenario.locale]: { [scenario.deprecatedKey]: 'Legacy {count} item', [scenario.key]: 'Current {count}' },
+      },
+    });
+
+    expect(i18n.t(scenario.key, { count: 1 })).toBe('Current 1');
+    expect(i18n.t(scenario.key, { count: 2 })).toBe('Current 2');
+  });
+});
+
 describe('resolveDeprecatedKeys', () => {
   const aliases = { 'toolbar.boldText': 'toolbar.bold' } as const;
 

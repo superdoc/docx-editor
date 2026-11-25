@@ -2902,6 +2902,7 @@ const trackChangeInfoSchema = objectSchema(
     state: { enum: ['open', 'accepted', 'rejected'] },
     ...trackChangeReadMetadataProperties,
     target: trackChangeTargetSchema,
+    navigationTarget: trackChangeNavigationTargetSchema,
     before: trackChangeSnapshotSchema,
     after: trackChangeSnapshotSchema,
     sourceIds: trackChangeSourceIdsSchema,
@@ -3836,6 +3837,92 @@ const blockChangeSchema: JsonSchema = {
     ),
   ],
 };
+const reviewActionTimeSchema: JsonSchema = objectSchema(
+  {
+    declared: {
+      oneOf: [
+        { type: 'string', format: 'date-time', pattern: '^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$' },
+        { type: 'null' },
+      ],
+    },
+    observed: { type: 'string', format: 'date-time', pattern: '^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$' },
+  },
+  ['declared', 'observed'],
+);
+const reviewActionSchema: JsonSchema = {
+  oneOf: [
+    objectSchema(
+      {
+        kind: { const: 'comment' },
+        action: { enum: ['resolve', 'reopen'] },
+        before: commentInfoSchema,
+        targetId: changesNonEmptyStringSchema,
+        actor: { oneOf: [changeActorSchema, { type: 'null' }] },
+        at: reviewActionTimeSchema,
+        changeTag: { type: 'string' },
+      },
+      ['kind', 'action', 'targetId', 'actor', 'at'],
+    ),
+    objectSchema(
+      {
+        kind: { const: 'trackedChange' },
+        action: { enum: ['accept', 'reject'] },
+        targetId: changesNonEmptyStringSchema,
+        changeType: { enum: ['insertion', 'deletion', 'replacement', 'formatting', 'structural', 'move'] },
+        before: trackChangeInfoSchema,
+        scope: objectSchema(
+          {
+            target: objectSchema(
+              {
+                kind: { const: 'text' },
+                story: storyLocatorSchema,
+                coordinateSpace: { const: 'tracked' },
+                segments: {
+                  type: 'array',
+                  minItems: 1,
+                  items: objectSchema({ blockId: { type: 'string' }, range: rangeSchema }, ['blockId', 'range']),
+                },
+              },
+              ['kind', 'story', 'coordinateSpace', 'segments'],
+            ),
+            side: { enum: ['inserted', 'deleted'] },
+          },
+          ['target'],
+        ),
+        actor: { oneOf: [changeActorSchema, { type: 'null' }] },
+        at: reviewActionTimeSchema,
+        changeTag: { type: 'string' },
+      },
+      ['kind', 'action', 'targetId', 'changeType', 'actor', 'at'],
+    ),
+  ],
+};
+const reviewHistoryEventProperties: Record<string, JsonSchema> = {
+  action: { enum: ['removed', 'restored'] },
+  reason: { enum: ['text', 'review-decision'] },
+  actor: { oneOf: [changeActorSchema, { type: 'null' }] },
+  at: reviewActionTimeSchema,
+};
+const reviewHistoryEventSchema: JsonSchema = {
+  oneOf: [
+    objectSchema(
+      {
+        kind: { const: 'commentThread' },
+        ...reviewHistoryEventProperties,
+        thread: objectSchema({ root: commentInfoSchema, replies: arraySchema(commentInfoSchema) }, ['root', 'replies']),
+      },
+      ['kind', 'action', 'reason', 'actor', 'at', 'thread'],
+    ),
+    objectSchema({ kind: { const: 'trackedChange' }, ...reviewHistoryEventProperties, change: trackChangeInfoSchema }, [
+      'kind',
+      'action',
+      'reason',
+      'actor',
+      'at',
+      'change',
+    ]),
+  ],
+};
 const changeRecordSchema: JsonSchema = objectSchema(
   {
     id: {
@@ -3860,6 +3947,19 @@ const changeRecordSchema: JsonSchema = objectSchema(
     ]),
     changeTag: { type: 'string' },
     changes: arraySchema(blockChangeSchema),
+    actions: arraySchema(reviewActionSchema),
+    omittedActions: {
+      type: 'integer',
+      minimum: 1,
+      description: 'Number of known review actions omitted from this record.',
+    },
+    actionsIncomplete: {
+      type: 'boolean',
+      description: 'Some review action data was unavailable and its count is unknown.',
+    },
+    reviewHistory: arraySchema(reviewHistoryEventSchema),
+    omittedReviewHistory: { type: 'integer', minimum: 1 },
+    reviewHistoryIncomplete: { type: 'boolean' },
     update: { type: 'string', description: 'Base64 Yjs v1 update for exactly this transaction.' },
   },
   ['id', 'seq', 'revision', 'origin', 'actor', 'actorType', 'cause', 'provenance', 'at', 'session', 'changes'],

@@ -2106,7 +2106,10 @@ export interface MutationsApi {
    * Apply an atomic plan. `options` configures cancellation or supported history
    * exclusion and is not part of the plan payload.
    */
-  apply(input: MutationsApplyInput, options?: OperationCancellation & { addToHistory?: boolean }): Promise<PlanReceipt>;
+  apply(
+    input: MutationsApplyInput,
+    options?: OperationCancellation & Pick<RevisionGuardOptions, 'changeTag'> & { addToHistory?: boolean },
+  ): Promise<PlanReceipt>;
 }
 export interface RangesApi {
   resolve(input: ResolveRangeInput): ResolveRangeOutput;
@@ -4269,7 +4272,7 @@ export function createDocumentApi(adapters: DocumentApiAdapters): DocumentApi {
       },
       apply(
         input: MutationsApplyInput,
-        options?: OperationCancellation & { addToHistory?: boolean },
+        options?: OperationCancellation & Pick<RevisionGuardOptions, 'changeTag'> & { addToHistory?: boolean },
       ): Promise<PlanReceipt> {
         rejectMutationPlanAuthorOptions(options);
         assertOperationCanStart(options);

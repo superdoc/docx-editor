@@ -336,8 +336,7 @@ const getCurrentUser = computed(() => {
       </div>
     </div>
 
-    <!-- Action buttons — visible on card hover and when active -->
-    <div class="overflow-menu" :class="{ 'is-visible': props.isActive }">
+    <div class="overflow-menu" :class="{ 'is-visible': props.isActive || allowReopen }">
       <button
         type="button"
         v-if="allowResolve"
@@ -364,17 +363,19 @@ const getCurrentUser = computed(() => {
         @click.stop.prevent="handleReject"
       ></button>
 
-      <div
+      <button
+        type="button"
         v-if="allowReopen"
         class="overflow-menu__icon overflow-menu__icon--reopen"
         :class="{ 'sd-is-disabled': Boolean(reopenDisabledReason) }"
         :data-disabled-reason="reopenDisabledReason || null"
         :data-comment-reopen="true"
         :aria-disabled="Boolean(reopenDisabledReason)"
+        :aria-label="t('comments.reopen')"
         :title="t('comments.reopen')"
         v-html="superdocIcons.reopen"
         @click.stop.prevent="handleReopen"
-      ></div>
+      ></button>
 
       <CommentsDropdown
         v-if="allowOverflow"

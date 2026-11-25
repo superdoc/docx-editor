@@ -458,7 +458,9 @@ describe('CommentHeader.vue', () => {
         comment: makeComment({ resolvedTime: Date.now() }),
         extraProps: { reopenSupported: true },
       });
-      expect(wrapper.find('[data-comment-reopen]').exists()).toBe(true);
+      const reopen = wrapper.get('.overflow-menu.is-visible button[data-comment-reopen]');
+      expect(reopen.attributes('type')).toBe('button');
+      expect(reopen.attributes('aria-label')).toBe('Reopen comment');
     });
 
     it('emits reopen when the affordance is clicked and not disabled', async () => {

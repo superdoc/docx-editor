@@ -11,6 +11,7 @@ import {
 import { formatUiMessage, parseUiMessage, type UiMessage } from '@superdoc/common/helpers/format-ui-message';
 import {
   DEPRECATED_KEY_ALIASES,
+  DEPRECATED_SINGULAR_KEY_ALIASES,
   type DeprecatedKeyAliases,
   type DeprecatedStringKey,
 } from './messages/deprecated-keys.js';
@@ -45,6 +46,8 @@ export interface SuperDocI18nOptions {
 
 type StringTable = ReadonlyMap<string, string>;
 
+const DEPRECATED_SINGULAR_KEYS = new Set<string>(Object.keys(DEPRECATED_SINGULAR_KEY_ALIASES));
+
 function flattenMessages(messages: MessagePack): ReadonlyMap<string, string> {
   const flat = new Map<string, string>();
   for (const [area, entries] of Object.entries(messages)) {
@@ -73,7 +76,7 @@ export function resolveDeprecatedKeys(
     console.warn(
       `[SuperDoc] translations["${tag}"]["${deprecatedKey}"] is deprecated; use "${currentKey}". The old name stops working in the next major version.`,
     );
-    if (!table.has(currentKey)) resolved.set(currentKey, value);
+    if (!table.has(currentKey) && !DEPRECATED_SINGULAR_KEYS.has(deprecatedKey)) resolved.set(currentKey, value);
   }
   return resolved;
 }
@@ -142,9 +145,17 @@ function createSuperDocI18n(
 ): SuperDocI18n {
   const packStrings = pack === ENGLISH_MESSAGES ? ENGLISH_STRINGS : flattenMessages(pack);
   const overrides = translations.get(packLocale) ?? new Map<string, string>();
+  const singularOverrides = new Map<string, string>();
+  for (const [deprecatedKey, currentKey] of Object.entries(DEPRECATED_SINGULAR_KEY_ALIASES)) {
+    const value = overrides.get(deprecatedKey);
+    if (value !== undefined) singularOverrides.set(currentKey, value);
+  }
 
   const lookup: SuperDocStringLookup = (key, params) => {
-    const translated = overrides.get(key) ?? packStrings.get(key);
+    const translated =
+      overrides.get(key) ??
+      (Number(params?.count) === 1 ? singularOverrides.get(key) : undefined) ??
+      packStrings.get(key);
     if (translated !== undefined) return formatUiMessage(translated, params, packLocale);
     const english = ENGLISH_STRINGS.get(key);
     return english === undefined ? undefined : formatUiMessage(english, params, DEFAULT_LOCALE);

@@ -260,7 +260,16 @@ export type { V2CollaborationConfig } from '../core/types/index.js';
 export type { User } from '../core/types/index.js';
 export type { UserClaim, UserClaimContext } from '../core/types/index.js';
 export type { ChangesConfig } from '../core/types/index.js';
-export type { BlockChange, ChangeActor, ChangeCause, ChangeProvenance, ChangeRecord } from '@superdoc/document-api';
+export type {
+  BlockChange,
+  ChangeActor,
+  ChangeCause,
+  ChangeProvenance,
+  ChangeRecord,
+  ChangeAction,
+  ChangeActionData,
+  ChangeActionScope,
+} from '@superdoc/document-api';
 export type { ViewOptions } from '../core/types/index.js';
 export type { ViewingOptions } from '../core/types/index.js';
 export type { ViewingTrackedChangesMode } from '../core/types/index.js';

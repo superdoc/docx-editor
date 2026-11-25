@@ -1,4 +1,4 @@
-import type { DocumentApi } from 'superdoc/ui';
+import type { DocumentApi, ChangeAction, ChangeActionData, ChangeActionScope } from 'superdoc/ui';
 
 type ChangesListInput = NonNullable<Parameters<DocumentApi['changes']['list']>[0]>;
 type ChangesListResult = Awaited<ReturnType<DocumentApi['changes']['list']>>;
@@ -31,6 +31,33 @@ async function readChanges(): Promise<void> {
     const actorId: string | null | undefined = record.actor?.id;
     const actorType: 'human' | 'code' | null = record.actorType;
     const changeTag: string | undefined = record.changeTag;
+    const omitted: number | undefined = record.omittedActions;
+    const incomplete: boolean | undefined = record.actionsIncomplete;
+    for (const action of record.actions ?? []) {
+      const typed: ChangeAction = action;
+      const data: ChangeActionData = action;
+      const scope: ChangeActionScope | undefined = action.kind === 'trackedChange' ? action.scope : undefined;
+      void [typed, data, scope];
+      const targetId: string = action.targetId;
+      const actionActor: string | null | undefined = action.actor?.id;
+      const actionTag: string | undefined = action.changeTag;
+      if (action.kind === 'comment') {
+        const verb: 'resolve' | 'reopen' = action.action;
+        const status: 'open' | 'resolved' | undefined = action.before?.status;
+        const commentId: string | undefined = action.before?.commentId;
+        void [verb, status, commentId];
+      } else {
+        const verb: 'accept' | 'reject' = action.action;
+        const changeType: 'insertion' | 'deletion' | 'replacement' | 'formatting' | 'structural' | 'move' =
+          action.changeType;
+        const proposer: string | undefined = action.before?.author;
+        const inserted: string | null | undefined = action.before?.insertedText;
+        const deleted: string | null | undefined = action.before?.deletedText;
+        void [verb, changeType, proposer, inserted, deleted];
+      }
+      void [targetId, actionActor, actionTag];
+    }
+    void [omitted, incomplete];
     for (const change of record.changes) {
       const entry: BlockChange = change;
       if (entry.kind === 'text') {
@@ -71,3 +98,7 @@ void doc.changes.resolve({ limit: 10 });
 
 // @ts-expect-error a list result has no records field; read items.
 void ((result: ChangesListResult) => result.records);
+
+const publicNamesOnly: 'reviewActions' extends keyof ChangeRecord ? false : true = true;
+const snapshotNameOnly: 'previous' extends keyof Extract<ChangeAction, { kind: 'trackedChange' }> ? false : true = true;
+void [publicNamesOnly, snapshotNameOnly];

@@ -21,6 +21,13 @@ const spanish: Config = {
 const spanishSearch: string | undefined = spanish.translations?.es?.['toolbar.search'];
 
 const shared: SuperDocTranslations = { 'pt-BR': { 'toolbar.search': 'Buscar no contrato' } };
+const deprecated: SuperDocTranslations = {
+  en: { 'comments.moreReply': 'One more reply', 'trackChanges.changedListFormattingOneItem': 'One list item' },
+  'pt-BR': {
+    'comments.moreReply': 'Mais uma resposta',
+    'trackChanges.changedListFormattingOneItem': 'Um item da lista',
+  },
+};
 const fromConfig: Config['translations'] = shared;
 const toConfig: SuperDocTranslations | undefined = single.translations;
 const portuguese: string | undefined = toConfig?.['pt-BR']?.['toolbar.search'];
@@ -56,6 +63,7 @@ const removedUiStrings: Config = {
 export const configLocaleTranslations = [
   single,
   preferred,
+  deprecated,
   spanish,
   spanishSearch,
   fromConfig,

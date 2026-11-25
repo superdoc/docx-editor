@@ -2564,6 +2564,67 @@ test('the exported repository has no guardrails script, so pre-commit runs only 
   }
 });
 
+function installSubjectProbe(box, orbitRoot) {
+  mkdirSync(join(orbitRoot, 'scripts', 'guardrails'), { recursive: true });
+  const marker = JSON.stringify(join(box.scratch, 'subject-ran-in'));
+  writeFileSync(
+    join(orbitRoot, 'scripts', 'guardrails', 'commit-subject.mjs'),
+    `import { readFileSync, writeFileSync } from 'node:fs'; const message = readFileSync(process.argv[2], 'utf8'); writeFileSync(${marker}, message); if (!message.startsWith('feat')) { console.error('subject refused'); process.exit(1); }\n`,
+  );
+  box.git(orbitRoot, 'add', 'scripts/guardrails/commit-subject.mjs');
+  box.git(orbitRoot, 'commit', '-q', '-m', 'chore: add subject probe');
+}
+
+test('in an Orbit checkout, commit-msg checks the subject of every commit with the message Git wrote', () => {
+  const box = hookSandbox();
+  try {
+    const orbit = box.repo(join(box.scratch, 'orbit'));
+    const hooksPath = box.install(join(orbit, 'superdoc', 'public'));
+    installSubjectProbe(box, orbit);
+
+    box.git(orbit, '-c', `core.hooksPath=${hooksPath}`, 'commit', '-q', '--allow-empty', '-m', 'feat: outside superdoc/public');
+    assert.equal(box.ranIn('subject'), 'feat: outside superdoc/public');
+    assert.equal(box.ranIn('commitlint'), null);
+  } finally {
+    box.dispose();
+  }
+});
+
+test('in an Orbit checkout, a rejected subject blocks the commit before commitlint runs', () => {
+  const box = hookSandbox();
+  try {
+    const orbit = box.repo(join(box.scratch, 'orbit'));
+    const hooksPath = box.install(join(orbit, 'superdoc', 'public'));
+    installSubjectProbe(box, orbit);
+    const before = box.git(orbit, 'rev-parse', 'HEAD');
+    writeFileSync(join(orbit, 'superdoc', 'public', 'a.txt'), 'x\n');
+    box.git(orbit, 'add', 'superdoc/public/a.txt');
+
+    assert.throws(
+      () => box.git(orbit, '-c', `core.hooksPath=${hooksPath}`, 'commit', '-q', '-m', 'Update a.txt'),
+      (error) => /subject refused/.test(String(error.stderr)),
+    );
+    assert.equal(box.git(orbit, 'rev-parse', 'HEAD'), before);
+    assert.equal(box.ranIn('commitlint'), null);
+  } finally {
+    box.dispose();
+  }
+});
+
+test('the exported repository has no subject script, so commit-msg runs only commitlint', () => {
+  const box = hookSandbox();
+  try {
+    const exported = box.repo(join(box.scratch, 'exported'));
+    const hooksPath = box.install(exported);
+
+    box.commit(exported, hooksPath, 'a.txt');
+    assert.equal(box.ranIn('commitlint'), exported);
+    assert.equal(box.ranIn('subject'), null);
+  } finally {
+    box.dispose();
+  }
+});
+
 test('a refused commit prints a command that fixes this checkout without touching shared config', () => {
   for (const scope of ['local', 'worktree', 'global']) {
     const box = hookSandbox();

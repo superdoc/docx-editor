@@ -470,6 +470,7 @@ export {
   executeTrackChangesDecide,
 } from './track-changes/track-changes.js';
 import type {
+  FieldRebuildOptions,
   MutationOptions,
   InsertionMutationOptions,
   TrackedInsertionMutationOptions,
@@ -1248,6 +1249,7 @@ export type { ExtractAdapter, ExtractInput } from './extract/extract.js';
 export type {
   WriteAdapter,
   WriteRequest,
+  FieldRebuildOptions,
   RichContentMutationOptions,
   TrackedAttribution,
   TrackedRichContentMutationOptions,
@@ -4025,7 +4027,7 @@ export function createDocumentApi(adapters: DocumentApiAdapters): DocumentApi {
       insert(input: CrossRefInsertInput, options?: MutationOptions): CrossRefMutationResult {
         return executeCrossRefsInsert(requireAdapter(adapters.crossRefs, 'crossRefs'), input, options);
       },
-      rebuild(input: CrossRefRebuildInput, options?: MutationOptions): CrossRefMutationResult {
+      rebuild(input: CrossRefRebuildInput, options?: FieldRebuildOptions): CrossRefMutationResult {
         return executeCrossRefsRebuild(requireAdapter(adapters.crossRefs, 'crossRefs'), input, options);
       },
       remove(input: CrossRefRemoveInput, options?: MutationOptions): CrossRefMutationResult {
@@ -4099,7 +4101,7 @@ export function createDocumentApi(adapters: DocumentApiAdapters): DocumentApi {
       insert(input: FieldInsertInput, options?: MutationOptions): FieldMutationResult {
         return executeFieldsInsert(requireAdapter(adapters.fields, 'fields'), input, options);
       },
-      rebuild(input: FieldRebuildInput, options?: MutationOptions): FieldMutationResult {
+      rebuild(input: FieldRebuildInput, options?: FieldRebuildOptions): FieldMutationResult {
         return executeFieldsRebuild(requireAdapter(adapters.fields, 'fields'), input, options);
       },
       remove(input: FieldRemoveInput, options?: MutationOptions): FieldMutationResult {

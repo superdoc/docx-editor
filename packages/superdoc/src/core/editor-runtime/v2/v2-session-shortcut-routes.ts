@@ -69,6 +69,7 @@ interface CreateV2SessionShortcutRoutesDeps {
   resolveToolbarElement: () => HTMLElement | null | undefined;
   /** Resolve the live public Document API facade, or null when unavailable. */
   getDocumentApi: () => ReferenceDocumentApi | null | undefined;
+  refreshFields?: () => Promise<boolean>;
   /** Scope each first-party mutation after its asynchronous list has resolved. */
   runReferenceMutation?: (memberPath: 'toc.update' | 'fields.rebuild' | 'index.rebuild', input: unknown) => unknown;
   /**
@@ -199,7 +200,12 @@ export function createV2SessionShortcutRoutes(deps: CreateV2SessionShortcutRoute
             deps.runReferenceMutation ? deps.runReferenceMutation(memberPath, input) : mutation(input)
         : undefined;
     let ran = runListThenApply(doc.toc?.list, apply('toc.update', doc.toc?.update));
-    ran = runListThenApply(doc.fields?.list, apply('fields.rebuild', doc.fields?.rebuild)) || ran;
+    if (deps.refreshFields && isFn(doc.fields?.list) && isFn(doc.fields?.rebuild)) {
+      void deps.refreshFields().catch(() => {});
+      ran = true;
+    } else {
+      ran = runListThenApply(doc.fields?.list, apply('fields.rebuild', doc.fields?.rebuild)) || ran;
+    }
     ran = runListThenApply(doc.index?.list, apply('index.rebuild', doc.index?.rebuild)) || ran;
     return ran ? true : { handled: false, reason: 'field-update-workflow-unavailable' };
   };

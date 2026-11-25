@@ -215,6 +215,25 @@ describe('createV2SessionShortcutRoutes — PAGE through the built-in page-numbe
 });
 
 describe('F9 first-party mutation handoff', () => {
+  it('submits the field refresh once while retaining table-of-contents and index updates', async () => {
+    const fields = { list: vi.fn(), rebuild: vi.fn() };
+    const toc = { list: () => [{ address: 'contents' }], update: vi.fn() };
+    const index = { list: () => [{ address: 'index' }], rebuild: vi.fn() };
+    const refreshFields = vi.fn(async () => true);
+    const routes = createV2SessionShortcutRoutes({
+      resolveToolbarElement: () => null,
+      getDocumentApi: () => ({ fields, toc, index }),
+      refreshFields,
+    });
+    expect(routes.updateFields?.()).toBe(true);
+    expect(refreshFields).toHaveBeenCalledOnce();
+    await flush();
+    expect(fields.list).not.toHaveBeenCalled();
+    expect(fields.rebuild).not.toHaveBeenCalled();
+    expect(toc.update).toHaveBeenCalledWith({ target: 'contents' });
+    expect(index.rebuild).toHaveBeenCalledWith({ target: 'index' });
+  });
+
   it('dispatches each mutation through the trusted route only after its asynchronous list resolves', async () => {
     let resolveFields!: (items: unknown) => void;
     const fields = {

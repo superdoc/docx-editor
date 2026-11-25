@@ -123,6 +123,19 @@ describe('cross-refs validation', () => {
       expect(() => executeCrossRefsRebuild(adapter, { target: null as any })).toThrow(DocumentApiValidationError);
     });
 
+    it('rejects history exclusion before invoking an adapter without support', () => {
+      const adapter = makeAdapter();
+      const anchor = { start: { blockId: 'b1', offset: 0 }, end: { blockId: 'b1', offset: 1 } };
+      expect(() =>
+        executeCrossRefsRebuild(
+          adapter,
+          { target: { kind: 'inline', nodeType: 'crossRef', anchor } },
+          { addToHistory: false },
+        ),
+      ).toThrow('does not support history exclusion');
+      expect(adapter.rebuild).not.toHaveBeenCalled();
+    });
+
     it('delegates to adapter.rebuild with normalized options', () => {
       const adapter = makeAdapter();
       const input = { target: validTarget };

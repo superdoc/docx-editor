@@ -113,6 +113,10 @@ export interface MutationOptions extends RevisionGuardOptions {
   dryRun?: boolean;
 }
 
+export interface FieldRebuildOptions extends MutationOptions {
+  addToHistory?: boolean;
+}
+
 /** Display-only attribution for one tracked mutation. */
 export interface TrackedAttribution {
   author?: { name: string };

@@ -1007,14 +1007,17 @@ const installV2SessionShortcutBinding = ({
   if (!documentId) return;
   clearV2SessionShortcutBinding(documentId);
   if (typeof bindSessionShortcuts !== 'function') return;
+  const mutation = firstPartyCommandMutation as V2CommandMutation | undefined;
   const routes = createV2SessionShortcutRoutes({
     resolveToolbarElement: () =>
       (proxy.$superdoc?.toolbar as ShellToolbar | null | undefined)?.toolbarContainer ?? null,
     getDocumentApi: () => documentApi ?? null,
-    ...(firstPartyCommandMutation
+    ...(mutation
       ? {
-          runReferenceMutation: (memberPath, input) =>
-            (firstPartyCommandMutation as V2CommandMutation).run(memberPath, [input]),
+          ...(mutation.supports?.('fields.refresh')
+            ? { refreshFields: async () => (await mutation.run('fields.refresh', [])) === true }
+            : {}),
+          runReferenceMutation: (memberPath, input) => mutation.run(memberPath, [input]),
         }
       : {}),
     pageNumberCommand: {

@@ -19,7 +19,7 @@ function makeAdapter(): FieldsAdapter {
   };
 }
 
-const validTarget = { kind: 'field', blockId: 'b1', occurrenceIndex: 0 };
+const validTarget = { kind: 'field', blockId: 'b1', occurrenceIndex: 0, nestingDepth: 0 } as const;
 
 describe('fields validation', () => {
   // ── Target validation ───────────────────────────────────────────────
@@ -217,6 +217,14 @@ describe('fields validation', () => {
     it('throws INVALID_TARGET for invalid target', () => {
       const adapter = makeAdapter();
       expect(() => executeFieldsRebuild(adapter, { target: null as any })).toThrow(DocumentApiValidationError);
+    });
+
+    it('rejects history exclusion before invoking an adapter without support', () => {
+      const adapter = makeAdapter();
+      expect(() => executeFieldsRebuild(adapter, { target: validTarget }, { addToHistory: false })).toThrow(
+        'does not support history exclusion',
+      );
+      expect(adapter.rebuild).not.toHaveBeenCalled();
     });
 
     it('delegates to adapter.rebuild with normalized options', () => {

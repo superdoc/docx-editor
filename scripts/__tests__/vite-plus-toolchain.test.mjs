@@ -2492,13 +2492,13 @@ test('the hooks run when they sit at the repository root, as in the exported rep
 });
 
 function installGuardrailsProbe(box, orbitRoot, exitCode) {
-  mkdirSync(join(orbitRoot, 'scripts'), { recursive: true });
+  mkdirSync(join(orbitRoot, 'scripts', 'guardrails'), { recursive: true });
   const marker = JSON.stringify(join(box.scratch, 'guardrails-ran-in'));
   writeFileSync(
-    join(orbitRoot, 'scripts', 'check-guardrails.mjs'),
+    join(orbitRoot, 'scripts', 'guardrails', 'check-guardrails.mjs'),
     `import { writeFileSync } from 'node:fs'; writeFileSync(${marker}, process.cwd()); console.error('guardrails refused staged.ts'); process.exit(${exitCode});\n`,
   );
-  box.git(orbitRoot, 'add', 'scripts/check-guardrails.mjs');
+  box.git(orbitRoot, 'add', 'scripts/guardrails/check-guardrails.mjs');
   box.git(orbitRoot, 'commit', '-q', '-m', 'chore: add guardrails probe');
 }
 
@@ -2558,7 +2558,7 @@ test('the exported repository has no guardrails script, so pre-commit runs only 
     assert.notEqual(box.git(exported, 'rev-parse', 'HEAD'), before);
     assert.equal(box.ranIn('vp'), exported);
     assert.equal(box.ranIn('guardrails'), null);
-    assert.equal(existsSync(join(exported, 'scripts', 'check-guardrails.mjs')), false);
+    assert.equal(existsSync(join(exported, 'scripts', 'guardrails', 'check-guardrails.mjs')), false);
   } finally {
     box.dispose();
   }

@@ -24,7 +24,7 @@
     "firstParty": 2
   },
   "public/ui/create-super-doc-ui.ts": {
-    "host": 57,
+    "host": 54,
     "handles": 14,
     "editCommands": 11,
     "reviewBridge": 21,

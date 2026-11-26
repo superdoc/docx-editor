@@ -156,38 +156,6 @@ describe('active-editor-change invalidates the search session', () => {
     expect(ui.search.getSnapshot().query).toBe('');
   });
 
-  it('clears the session on the host that painted it, not the replacement', () => {
-    // `setSession(..., { highlight: true })` paints into one specific host. By
-    // the time this hook runs, `activeEditor` already points at the replacement,
-    // so the painting host is unreachable through the usual lookup. Without
-    // holding a reference, the old document keeps its highlights and switching
-    // back shows a closed slice over a host that still has matches.
-    const paint = (name: string) => ({
-      setSession: vi.fn(() => ({ total: 2, activeMatchIndex: 0, matches: [{}, {}] })),
-      clear: vi.fn(),
-      name,
-    });
-    const firstSearch = paint('first');
-    const secondSearch = paint('second');
-    const emitter = createHostEmitter();
-    const superdoc = {
-      ...emitter,
-      activeEditor: { editorVersion: 2, host: { search: firstSearch } },
-    };
-
-    const ui = createSuperDocUI({ superdoc: superdoc as never });
-    ui.search.search('clause');
-    expect(firstSearch.setSession).toHaveBeenCalledTimes(1);
-
-    superdoc.activeEditor = { editorVersion: 2, host: { search: secondSearch } };
-    emitter.emit('active-editor-change');
-
-    expect(firstSearch.clear).toHaveBeenCalledTimes(1);
-    // The replacement never had a session, so it must not be cleared.
-    expect(secondSearch.clear).not.toHaveBeenCalled();
-    expect(ui.search.getSnapshot().total).toBe(0);
-  });
-
   it('releases a worker-backed fallback session too, not just a host one', () => {
     // A worker-backed editor has no `host.search`, so searches run through
     // `editCommands.search.query`, which paints as well and is released by
@@ -208,79 +176,6 @@ describe('active-editor-change invalidates the search session', () => {
     // captured when the search opened rather than by whatever is current now.
     expect(first.editCommands.search.query).toHaveBeenCalledTimes(2);
     expect(first.editCommands.search.query).toHaveBeenLastCalledWith({ query: '' });
-  });
-
-  /**
-   * A host that finds nothing, so the fallback runs too and both paint.
-   * `setSession` returning zero matches is what triggers the combined path.
-   */
-  function createHybridHost() {
-    const calls: string[] = [];
-    const search = {
-      setSession: vi.fn(() => {
-        calls.push('host.setSession');
-        return { total: 0, activeMatchIndex: -1, matches: [] };
-      }),
-      clear: vi.fn(() => calls.push('host.clear')),
-    };
-    const editSearch = {
-      query: vi.fn((input: { query?: string } | undefined) => {
-        calls.push(`editSearch.query:${JSON.stringify(input?.query)}`);
-        return { total: 2, activeMatchIndex: 0, matches: [{}, {}] };
-      }),
-      getState: vi.fn(() => ({ total: 2, activeMatchIndex: 0, matches: [{}, {}] })),
-    };
-    return { calls, search, editSearch };
-  }
-
-  it('releases both backends when the host found nothing and the fallback painted', () => {
-    // The combined path is easy to miss because it needs the host to exist AND
-    // come back empty. Then two backends hold a session while the teardown
-    // recorded only the host's, so the fallback stayed painted. This one does
-    // not even need an editor swap: closing on the same editor leaked it.
-    const { calls, search, editSearch } = createHybridHost();
-    const emitter = createHostEmitter();
-    const superdoc = {
-      ...emitter,
-      activeEditor: { editorVersion: 2, host: { search }, editCommands: { search: editSearch } },
-    };
-
-    const ui = createSuperDocUI({ superdoc: superdoc as never });
-    ui.search.search('clause');
-    expect(calls).toEqual(['host.setSession', 'editSearch.query:"clause"']);
-
-    calls.length = 0;
-    ui.search.close();
-
-    // Both released, and the host exactly once rather than twice.
-    expect(calls).toEqual(['host.clear', 'editSearch.query:""']);
-  });
-
-  it('releases both backends when the active editor changes', () => {
-    const { calls, search, editSearch } = createHybridHost();
-    const emitter = createHostEmitter();
-    const superdoc = {
-      ...emitter,
-      activeEditor: { editorVersion: 2, host: { search }, editCommands: { search: editSearch } },
-    };
-
-    const ui = createSuperDocUI({ superdoc: superdoc as never });
-    ui.search.search('clause');
-    calls.length = 0;
-
-    const next = createHybridHost();
-    superdoc.activeEditor = {
-      editorVersion: 2,
-      host: { search: next.search },
-      editCommands: { search: next.editSearch },
-    };
-    emitter.emit('active-editor-change');
-
-    expect(calls).toEqual(['host.clear', 'editSearch.query:""']);
-    // The replacement never had a session and must not be told to drop one.
-    expect(next.search.clear).not.toHaveBeenCalled();
-    expect(next.editSearch.query).not.toHaveBeenCalled();
-    expect(ui.search.getSnapshot().total).toBe(0);
   });
 
   it('clears the slice and notifies observers on the swap', () => {

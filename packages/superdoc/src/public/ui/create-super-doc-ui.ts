@@ -1937,7 +1937,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     )
       return false;
     if (nativeSelection) {
-      const presentation = safeCall<unknown>(() => hostMethod(host, 'readAppliedSelectionPresentation')?.(), null);
+      const presentation = readSelectionPresentation();
       const applied = normalizeSelectionInfo(isPlainObject(presentation) ? presentation.selection : null);
       if (
         readHostSelectionSnapshot() !== nativeSelection ||
@@ -1989,10 +1989,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     const currentSelection =
       hostSelectionSnapshot ?? (wholeTableSelectionChanged ? undefined : readHostSelectionSnapshot());
     if (isNonCollapsedHostSelection(currentSelection) && readHostSelectionSnapshot() === currentSelection) {
-      const presentation = safeCall<unknown>(
-        () => hostMethod(host, 'readAppliedSelectionPresentation')?.({ tableOnly: true }),
-        null,
-      );
+      const presentation = safeCall<unknown>(() => selectionPresentationReader()?.({ tableOnly: true }), null);
       const applied = normalizeSelectionInfo(isPlainObject(presentation) ? presentation.selection : null);
       if (applied?.tableSelection?.kind === 'tableCells' && applied.tableSelection.type === 'table') {
         const seed = normalizeSelectionInfo(
@@ -2783,9 +2780,10 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     return pickSelectionTextQueryItem(value, selection);
   };
 
+  const selectionPresentationReader = () => hostMethod(getDoc()?.selection, 'readPresentation');
+
   const readSelectionPresentation = (): LooseRecord | null => {
-    const read =
-      hostMethod(getDoc()?.selection, 'readPresentation') ?? hostMethod(getHost(), 'readAppliedSelectionPresentation');
+    const read = selectionPresentationReader();
     if (!read) return null;
     const raw = safeCall<unknown>(read, null);
     return isPlainObject(raw) ? raw : null;
@@ -3159,11 +3157,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     }
     // A strict worker presentation read can be unavailable between native
     // input acceptance and its paint. An unresolved caret is still pending.
-    if (
-      selection.empty &&
-      typeof getHost()?.readAppliedSelectionPresentation === 'function' &&
-      !appliedSelectionPresentation(selection)
-    ) {
+    if (selection.empty && selectionPresentationReader() && !appliedSelectionPresentation(selection)) {
       return { values: combined, effectiveUniformityStatus: 'pending' };
     }
     return { values: combined, effectiveUniformityStatus: 'ready' };
@@ -3333,7 +3327,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     selection: SelectionSlice,
     effectiveInput = effectiveInlineUniformityInput(selection),
   ): ProjectedInlineValuesRead => {
-    if (!selection.empty && hostMethod(getDoc()?.selection, 'readPresentation')) {
+    if (!selection.empty && selectionPresentationReader()) {
       if (!appliedSelectionPresentation(selection)) return { values: {}, effectiveUniformityStatus: 'pending' };
       return completeProjectedInlineValues(selection, {}, effectiveInput);
     }
@@ -3406,7 +3400,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
    * so readAsync always finds an existing cache entry — this is a status-only lookup.
    */
   const selectionQueryStatus = (selection: SelectionSlice): SliceStatus => {
-    if (!selection.empty && hostMethod(getDoc()?.selection, 'readPresentation'))
+    if (!selection.empty && selectionPresentationReader())
       return appliedSelectionPresentation(selection) ? 'ready' : 'pending';
     const doc = getDoc();
     const queryMatch = hostMethod(doc?.query, 'match');
@@ -11817,7 +11811,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     clearListeners: clearSearchListeners,
     invalidateInFlightRequests: invalidateInFlightSearchRequests,
   } = createSearchHandle({
-    hostSearch: () => getHost()?.search,
     editCommandSearch: () => getEditCommands()?.search,
     editCommandState: readEditCommandStateEntry,
     snapshotHandle,

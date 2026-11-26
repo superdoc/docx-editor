@@ -2469,8 +2469,8 @@ describe('public facade (ui)', () => {
       };
       Object.assign(f.superdoc.activeEditor.host, {
         getHandles: () => ({ selection: selectionHandle, editing: { selection: selectionHandle } }),
-        readAppliedSelectionPresentation: () => ({ selection: applied }),
       });
+      Object.assign(f.superdoc.activeEditor.doc.selection, { readPresentation: () => ({ selection: applied }) });
       let release!: (value: unknown) => void;
       const pending = new Promise<unknown>((resolve) => {
         release = resolve;
@@ -2538,8 +2538,8 @@ describe('public facade (ui)', () => {
       };
       Object.assign(f.superdoc.activeEditor.host, {
         getHandles: () => ({ selection, editing: { selection } }),
-        readAppliedSelectionPresentation: () => ({ selection: info }),
       });
+      Object.assign(f.superdoc.activeEditor.doc.selection, { readPresentation: () => ({ selection: info }) });
       const ui = createSuperDocUI({ superdoc: f.superdoc });
       try {
         expect(await ui.toolbar.execute('font-family', 'Arial')).toEqual({ success: true });
@@ -5528,8 +5528,10 @@ describe('public ui — command reason taxonomy', () => {
     };
     fixture.superdoc.activeEditor.host = {
       getHandles: () => ({ selection: selectionHandle, editing: { selection: selectionHandle } }),
-      readAppliedSelectionPresentation: () => (presentationReady ? { selection: applied } : null),
     };
+    Object.assign(fixture.superdoc.activeEditor.doc.selection, {
+      readPresentation: () => (presentationReady ? { selection: applied } : null),
+    });
     const ui = createSuperDocUI({ superdoc: fixture.superdoc });
     try {
       expect(await ui.commands.executeAsync('copy-format')).toBe(true);
@@ -5825,8 +5827,10 @@ describe('public ui — command reason taxonomy', () => {
                 },
               },
             }),
-            readAppliedSelectionPresentation: () => (confirmed && gate === 'open' ? { selection: destination } : null),
           },
+        });
+        Object.assign(fixture.superdoc.activeEditor.doc.selection, {
+          readPresentation: () => (confirmed && gate === 'open' ? { selection: destination } : null),
         });
         fixture.superdoc.activeEditor.doc.selection.current = () => selected.promise;
         const operation = ui.formatPainter.notifyPointerUp();
@@ -7517,8 +7521,10 @@ describe('public ui — command reason taxonomy', () => {
       };
       fixture.superdoc.activeEditor.host = {
         getHandles: () => ({ selection: selectionHandle, editing: { selection: selectionHandle } }),
-        readAppliedSelectionPresentation: () => ({ selection: destination }),
       };
+      Object.assign(fixture.superdoc.activeEditor.doc.selection, {
+        readPresentation: () => ({ selection: destination }),
+      });
       const ui = createSuperDocUI({ superdoc: fixture.superdoc });
       try {
         expect(await ui.commands.executeAsync('copy-format')).toBe(true);
@@ -13061,16 +13067,16 @@ describe('public ui — Plan B command catalog (row 747)', () => {
     const readProjection = vi.fn(() => {
       throw new Error('projection graphs remain worker-owned');
     });
-    const host = {
-      readAppliedSelectionPresentation: () => ({
-        selection: SELECTION_INFO,
-        inlineStyle: { bold: true, fontFamily: 'Calibri', fontSize: '12' },
-      }),
-      readMountedProjectionBlocks: readProjection,
-    };
+    const host = { readMountedProjectionBlocks: readProjection };
     const superdoc = makeCatalogSuperdoc({
       doc: {
-        selection: { current: () => SELECTION_INFO },
+        selection: {
+          current: () => SELECTION_INFO,
+          readPresentation: () => ({
+            selection: SELECTION_INFO,
+            inlineStyle: { bold: true, fontFamily: 'Calibri', fontSize: '12' },
+          }),
+        },
         comments: { list: () => ({ items: [] }) },
         trackChanges: { list: () => ({ items: [] }) },
         format: { bold: vi.fn(), fontFamily: vi.fn(), fontSize: vi.fn() },
@@ -13086,24 +13092,24 @@ describe('public ui — Plan B command catalog (row 747)', () => {
   });
 
   it('does not seed current toolbar marks from a different applied selection', () => {
-    const host = {
-      readAppliedSelectionPresentation: () => ({
-        selection: {
-          ...SELECTION_INFO,
-          selectionTarget: { ...SELECTION_TARGET, start: { kind: 'text', blockId: 'P1', offset: 1 } },
-          target: { kind: 'text', segments: [{ blockId: 'P1', range: { start: 1, end: 5 } }] },
-        },
-        inlineStyle: { bold: true },
-      }),
-    };
     const superdoc = makeCatalogSuperdoc({
       doc: {
-        selection: { current: () => SELECTION_INFO },
+        selection: {
+          current: () => SELECTION_INFO,
+          readPresentation: () => ({
+            selection: {
+              ...SELECTION_INFO,
+              selectionTarget: { ...SELECTION_TARGET, start: { kind: 'text', blockId: 'P1', offset: 1 } },
+              target: { kind: 'text', segments: [{ blockId: 'P1', range: { start: 1, end: 5 } }] },
+            },
+            inlineStyle: { bold: true },
+          }),
+        },
         comments: { list: () => ({ items: [] }) },
         trackChanges: { list: () => ({ items: [] }) },
         format: { bold: vi.fn() },
       },
-      host,
+      host: {},
     });
     const ui = createSuperDocUI({ superdoc });
     expect(ui.commands.get('bold').getState().active).toBe(false);
@@ -14395,14 +14401,14 @@ describe('public ui — block / paragraph / list / link / create routing (row 74
       format: { paragraph: { setAlignment: vi.fn() } },
     });
     const selection = superdoc.activeEditor.doc.selection.current();
-    superdoc.activeEditor.host = {
-      readAppliedSelectionPresentation: () => ({
+    superdoc.activeEditor.host = { readMountedProjectionBlocksByIds: readProjection };
+    Object.assign(superdoc.activeEditor.doc.selection, {
+      readPresentation: () => ({
         selection,
         inlineStyle: {},
         paragraphAlignments: { P1: 'center', P2: 'center' },
       }),
-      readMountedProjectionBlocksByIds: readProjection,
-    };
+    });
     const ui = createSuperDocUI({ superdoc });
     expect(ui.commands.get('text-align').getState().value).toBe('center');
     expect(readProjection).not.toHaveBeenCalled();
@@ -15899,7 +15905,6 @@ describe('public ui — block / paragraph / list / link / create routing (row 74
     const read = vi.fn(() => selection);
     const host = storeCapableHost({
       readLiveSelectionSyncSnapshot: read,
-      readAppliedSelectionPresentation: () => ({ selection: { ...selection, tableSelection: null } }),
       getHandles: () => ({
         editing: {
           selection: {
@@ -15913,7 +15918,12 @@ describe('public ui — block / paragraph / list / link / create routing (row 74
       }),
     });
     const superdoc = makeBlockSuperdoc(
-      { selection: { current: async () => selection } },
+      {
+        selection: {
+          current: async () => selection,
+          readPresentation: () => ({ selection: { ...selection, tableSelection: null } }),
+        },
+      },
       { selectionInfo: null, editorExtra: { host } },
     );
     const ui = createSuperDocUI({ superdoc });
@@ -15927,49 +15937,44 @@ describe('public ui — block / paragraph / list / link / create routing (row 74
     }
   });
 
-  it.each([false, true])(
-    'reads range formatting through the Document API presentation when available=%s',
-    async (authoritative) => {
-      const snapshot = { anchor: { blockId: 'P1', blockOffset: 0 }, focus: { blockId: 'P1', blockOffset: 5 } };
-      const selection = {
-        ...caretSelectionInfo('P1', 0),
-        empty: false,
-        target: { kind: 'text', segments: [{ blockId: 'P1', range: { start: 0, end: 5 } }] },
-        selectionTarget: {
-          kind: 'selection',
-          start: { kind: 'text', blockId: 'P1', offset: 0 },
-          end: { kind: 'text', blockId: 'P1', offset: 5 },
-        },
-        text: 'Range',
-      };
-      const query = vi.fn(async () => ({ items: [] }));
-      const presentation = () => ({
-        selection,
-        inlineStyle: { fontFamily: 'Arial', fontSize: '11', color: '#000000', highlight: '#FFFF00' },
-      });
-      const host = storeCapableHost({
-        readAppliedSelectionPresentation: authoritative ? () => null : presentation,
-        getHandles: () => ({ editing: { selection: { getSnapshot: () => snapshot, subscribe: () => () => {} } } }),
-      });
-      const superdoc = makeBlockSuperdoc(
-        {
-          selection: { current: async () => selection, ...(authoritative ? { readPresentation: presentation } : {}) },
-          query: { match: query },
-          format: { fontFamily: vi.fn(), fontSize: vi.fn() },
-        },
-        { selectionInfo: selection, editorExtra: { host } },
-      );
-      const ui = createSuperDocUI({ superdoc });
-      try {
-        await vi.waitFor(() => expect(ui.commands.get('font-family').getState().value).toBe('Arial'));
-        expect(ui.commands.get('font-size').getState().value).toBe('11');
-        if (authoritative) expect(query).not.toHaveBeenCalled();
-        else expect(query).toHaveBeenCalled();
-      } finally {
-        ui.destroy();
-      }
-    },
-  );
+  it('reads range formatting through the Document API presentation', async () => {
+    const snapshot = { anchor: { blockId: 'P1', blockOffset: 0 }, focus: { blockId: 'P1', blockOffset: 5 } };
+    const selection = {
+      ...caretSelectionInfo('P1', 0),
+      empty: false,
+      target: { kind: 'text', segments: [{ blockId: 'P1', range: { start: 0, end: 5 } }] },
+      selectionTarget: {
+        kind: 'selection',
+        start: { kind: 'text', blockId: 'P1', offset: 0 },
+        end: { kind: 'text', blockId: 'P1', offset: 5 },
+      },
+      text: 'Range',
+    };
+    const query = vi.fn(async () => ({ items: [] }));
+    const presentation = () => ({
+      selection,
+      inlineStyle: { fontFamily: 'Arial', fontSize: '11', color: '#000000', highlight: '#FFFF00' },
+    });
+    const host = storeCapableHost({
+      getHandles: () => ({ editing: { selection: { getSnapshot: () => snapshot, subscribe: () => () => {} } } }),
+    });
+    const superdoc = makeBlockSuperdoc(
+      {
+        selection: { current: async () => selection, readPresentation: presentation },
+        query: { match: query },
+        format: { fontFamily: vi.fn(), fontSize: vi.fn() },
+      },
+      { selectionInfo: selection, editorExtra: { host } },
+    );
+    const ui = createSuperDocUI({ superdoc });
+    try {
+      await vi.waitFor(() => expect(ui.commands.get('font-family').getState().value).toBe('Arial'));
+      expect(ui.commands.get('font-size').getState().value).toBe('11');
+      expect(query).not.toHaveBeenCalled();
+    } finally {
+      ui.destroy();
+    }
+  });
 
   it('uses the clicked caret marks instead of carrying marks from the previous caret', () => {
     let seed = { ...caretSelectionInfo('P1', 1), activeMarks: ['bold'] };
@@ -16808,7 +16813,6 @@ describe('public ui — block / paragraph / list / link / create routing (row 74
     const host = storeCapableHost({
       getForegroundMutationState: () => foreground,
       readLiveSelectionSyncSnapshot: () => selection,
-      readAppliedSelectionPresentation: () => applied,
       readMountedProjectionBlocksByIds: () => null,
       getHandles: () => ({
         editing: {
@@ -16823,7 +16827,7 @@ describe('public ui — block / paragraph / list / link / create routing (row 74
     });
     const superdoc = makeBlockSuperdoc(
       {
-        selection: { current: () => selection },
+        selection: { current: () => selection, readPresentation: () => applied },
         format: { fontFamily: vi.fn(), fontSize: vi.fn() },
       },
       { selectionInfo: null, editorExtra: { host } },
@@ -21996,7 +22000,7 @@ describe('public ui — block / paragraph / list / link / create routing (row 74
 // ---------------------------------------------------------------------------
 
 describe('public ui — shared search surface (row 747 / search ownership)', () => {
-  function makeSearchSuperdoc(opts: { search?: Record<string, unknown>; editCommands?: Record<string, unknown> } = {}) {
+  function makeSearchSuperdoc(opts: { editCommands?: Record<string, unknown> } = {}) {
     return {
       activeEditor: {
         doc: {
@@ -22004,7 +22008,6 @@ describe('public ui — shared search surface (row 747 / search ownership)', () 
           trackChanges: { list: () => ({ items: [] }) },
           selection: { current: () => null },
         },
-        ...(opts.search ? { host: { search: opts.search } } : {}),
         ...(opts.editCommands ? { editCommands: opts.editCommands } : {}),
       },
       config: { documentMode: 'editing' },
@@ -22304,21 +22307,6 @@ describe('public ui — shared search surface (row 747 / search ownership)', () 
     expect(ui.search.getSnapshot()).toMatchObject({ query: 'A', total: 2, canReplace: true, canReplaceAll: true });
   });
 
-  it('does not advertise canReplaceAll for an empty host-backed session', async () => {
-    // The host derives `canReplace` from document mutability alone, so a
-    // session with no matches still reports it. Replace all is an action and
-    // needs matches.
-    const setSession = vi.fn(() => ({ query: 'zzz', matches: [], activeMatchIndex: -1, total: 0, canReplace: true }));
-    const getState = vi.fn(() => ({ query: 'zzz', matches: [], activeMatchIndex: -1, total: 0, canReplace: true }));
-    const ui = createSuperDocUI({
-      superdoc: makeSearchSuperdoc({
-        search: { setSession, next: vi.fn(), previous: vi.fn(), clear: vi.fn(), getState },
-      }),
-    });
-    expect(ui.search.find('zzz')).toMatchObject({ total: 0, canReplace: true, canReplaceAll: false });
-    expect(ui.search.getSnapshot()).toMatchObject({ total: 0, canReplace: true, canReplaceAll: false });
-  });
-
   it('keeps a rejected worker-backed query authoritative over the shell session it did not replace', async () => {
     // The shell rethrows on failure without replacing its stored session, so
     // getState() still describes A. B's failed snapshot must win anyway.
@@ -22362,28 +22350,23 @@ describe('public ui — shared search surface (row 747 / search ownership)', () 
   });
 
   it('clears an invalid-pattern reason together with the query', () => {
-    const empty = { query: '', matches: [], activeMatchIndex: -1, total: 0, canReplace: true };
-    let hostState: Record<string, unknown> = empty;
-    const ui = createSuperDocUI({
-      superdoc: makeSearchSuperdoc({
-        search: {
-          setSession: vi.fn((query: string) => {
-            hostState = {
-              ...empty,
-              query,
-              queryError: { code: 'invalid-pattern', message: 'Unterminated character class' },
-            };
-            return hostState;
-          }),
-          next: vi.fn(),
-          previous: vi.fn(),
-          clear: vi.fn(() => {
-            hostState = empty;
-          }),
-          getState: vi.fn(() => hostState),
-        },
+    const empty = { query: '', total: 0, activeIndex: -1, canReplace: true };
+    let shellState: Record<string, unknown> = empty;
+    const editSearch = {
+      query: vi.fn((input: { query: string }) => {
+        shellState =
+          input.query === ''
+            ? empty
+            : {
+                ...empty,
+                query: input.query,
+                queryError: { code: 'invalid-pattern', message: 'Unterminated character class' },
+              };
+        return shellState;
       }),
-    });
+      getState: vi.fn(() => shellState),
+    };
+    const ui = createSuperDocUI({ superdoc: makeSearchSuperdoc({ editCommands: { search: editSearch } }) });
     expect(ui.search.find('[', { regex: true })).toMatchObject({
       reason: SUPERDOC_UI_REASONS.searchInvalidPattern,
       available: true,
@@ -22445,26 +22428,14 @@ describe('public ui — shared search surface (row 747 / search ownership)', () 
   });
 
   it('republishes replace capabilities to search subscribers on document-mode-change', () => {
-    // The host derives `canReplace` from the live document mode. Search has its
+    // The shell derives `canReplace` from the live document mode. Search has its
     // own listener set, so a mode flip must republish it explicitly or React /
     // Vue consumers keep offering Replace in viewing mode.
     let mode: 'editing' | 'viewing' = 'editing';
-    const hostState = () => ({
-      query: 'hello',
-      matches: [{ length: 5 }, { length: 5 }],
-      activeMatchIndex: 0,
-      total: 2,
-      canReplace: mode === 'editing',
-    });
+    const shellState = () => ({ query: 'hello', total: 2, activeIndex: 0, canReplace: mode === 'editing' });
     const handlers = new Map<string, () => void>();
     const superdoc = makeSearchSuperdoc({
-      search: {
-        setSession: vi.fn(hostState),
-        next: vi.fn(),
-        previous: vi.fn(),
-        clear: vi.fn(),
-        getState: vi.fn(hostState),
-      },
+      editCommands: { search: { query: vi.fn(shellState), getState: vi.fn(shellState) } },
     });
     superdoc.on = vi.fn((event: string, handler: () => void) => handlers.set(event, handler));
     const ui = createSuperDocUI({ superdoc });
@@ -22491,71 +22462,6 @@ describe('public ui — shared search surface (row 747 / search ownership)', () 
     handlers.get('document-mode-change')?.();
     expect(listener).toHaveBeenCalledTimes(2);
     expect(ui.search.getSnapshot()).toMatchObject({ total: 2, canReplace: true, canReplaceAll: true });
-  });
-
-  it('cancels an outstanding shell fallback when a newer query is answered by the host', async () => {
-    // Query A finds nothing inline, so the shell starts its Document API
-    // fallback. Query B is answered by the inline host synchronously and never
-    // reaches the shell, so nothing advances the shell's fallback generation
-    // unless find() does it. A's late result must not project onto the host.
-    let resolveFallback: (value: unknown) => void = () => {};
-    const hostState = {
-      query: '',
-      matches: [] as Array<{ length: number }>,
-      activeMatchIndex: -1,
-      total: 0,
-      canReplace: true,
-    };
-    const setSession = vi.fn((query: string) => {
-      hostState.query = query;
-      hostState.matches = query === 'B' ? [{ length: 1 }, { length: 1 }] : [];
-      hostState.total = hostState.matches.length;
-      hostState.activeMatchIndex = hostState.total > 0 ? 0 : -1;
-      return { ...hostState };
-    });
-    const getState = vi.fn(() => ({ ...hostState }));
-    const editSearch = {
-      query: vi.fn((input: { query: string }) => {
-        if (input.query === '') return { status: 'ok', query: '', total: 0, activeIndex: -1 };
-        return new Promise((resolve) => {
-          resolveFallback = resolve;
-        });
-      }),
-      getState: vi.fn(() => ({ query: 'A', total: 0, activeIndex: -1 })),
-    };
-    const editCommands = {
-      search: editSearch,
-      getSnapshot: vi.fn(() => ({
-        commands: {
-          'find.replace': { shippedStatus: 'supported', enabled: true, reason: null },
-          'find.replaceAll': { shippedStatus: 'supported', enabled: true, reason: null },
-        },
-      })),
-    };
-    const ui = createSuperDocUI({
-      superdoc: makeSearchSuperdoc({
-        search: { setSession, next: vi.fn(), previous: vi.fn(), clear: vi.fn(), getState },
-        editCommands,
-      }),
-    });
-
-    ui.search.find('A');
-    expect(editSearch.query).toHaveBeenCalledWith({
-      query: 'A',
-      caseSensitive: false,
-      includeDeletedText: false,
-      regex: false,
-    });
-
-    ui.search.find('B');
-    expect(ui.search.getSnapshot()).toMatchObject({ query: 'B', total: 2 });
-    // The outstanding A fallback was told to stand down before B ran.
-    expect(editSearch.query).toHaveBeenLastCalledWith({ query: '' });
-
-    resolveFallback({ status: 'ok', query: 'A', total: 5, activeIndex: 0 });
-    await Promise.resolve();
-    await Promise.resolve();
-    expect(ui.search.getSnapshot()).toMatchObject({ query: 'B', total: 2 });
   });
 
   it('reports canReplaceAll false and refuses replaceAll when the shell truncates the match set', async () => {
@@ -22627,71 +22533,15 @@ describe('public ui — shared search surface (row 747 / search ownership)', () 
     await expect(pending).resolves.toEqual({ ok: false, reason: SUPERDOC_UI_REASONS.documentReadonly });
   });
 
-  it('falls back to browser-shell editCommands.search when host search cannot enumerate matches', async () => {
-    const hostSearch = {
-      setSession: vi.fn(() => ({ query: 'hello', matches: [], activeMatchIndex: -1, total: 0, canReplace: false })),
-      getState: vi.fn(() => ({ query: 'hello', matches: [], activeMatchIndex: -1, total: 0, canReplace: false })),
-      next: vi.fn(),
-      previous: vi.fn(),
-      clear: vi.fn(),
-    };
-    const editSearch = {
-      query: vi.fn(async () => ({ status: 'ok', query: 'hello', total: 2, activeIndex: 0 })),
-      getState: vi.fn(() => ({ query: 'hello', total: 2, activeIndex: 0 })),
-    };
-    const editCommands = {
-      search: editSearch,
-      getSnapshot: vi.fn(() => ({
-        commands: {
-          'find.replace': { shippedStatus: 'supported', enabled: true, reason: null },
-          'find.replaceAll': { shippedStatus: 'supported', enabled: true, reason: null },
-        },
-      })),
-    };
-    const ui = createSuperDocUI({
-      superdoc: makeSearchSuperdoc({ search: hostSearch, editCommands }),
+  it('refreshes search availability to unavailable when the active editor loses its search', async () => {
+    const state = { query: 'hello', total: 1, activeIndex: 0, canReplace: true };
+    const superdoc = makeSearchSuperdoc({
+      editCommands: { search: { query: vi.fn(() => state), getState: vi.fn(() => state) } },
     });
-
-    const slice = ui.search.find('hello');
-    expect(hostSearch.setSession).toHaveBeenCalledWith('hello', {
-      caseSensitive: false,
-      includeDeletedText: false,
-      highlight: true,
-    });
-    expect(editSearch.query).toHaveBeenCalledWith({
-      query: 'hello',
-      caseSensitive: false,
-      includeDeletedText: false,
-      regex: false,
-    });
-    expect(slice).toMatchObject({ query: 'hello', total: 2, activeIndex: 0, available: true });
-  });
-
-  it('refreshes search availability to unavailable when the active host disappears', async () => {
-    const search = {
-      setSession: vi.fn(() => ({
-        query: 'hello',
-        matches: [{ length: 1 }],
-        activeMatchIndex: 0,
-        total: 1,
-        canReplace: true,
-      })),
-      getState: vi.fn(() => ({
-        query: 'hello',
-        matches: [{ length: 1 }],
-        activeMatchIndex: 0,
-        total: 1,
-        canReplace: true,
-      })),
-      next: vi.fn(),
-      previous: vi.fn(),
-      clear: vi.fn(),
-    };
-    const superdoc = makeSearchSuperdoc({ search });
     const ui = createSuperDocUI({ superdoc });
 
     expect(ui.search.find('hello')).toMatchObject({ available: true, total: 1 });
-    delete (superdoc.activeEditor as { host?: unknown }).host;
+    delete (superdoc.activeEditor as { editCommands?: unknown }).editCommands;
 
     expect(ui.search.getSnapshot()).toMatchObject({
       available: false,
@@ -22701,114 +22551,19 @@ describe('public ui — shared search surface (row 747 / search ownership)', () 
     });
   });
 
-  it('routes replace / replaceAll through the host search session when replace is available', async () => {
-    const setSession = vi.fn(() => ({
-      query: 'hello',
-      matches: [{ length: 1 }],
-      activeMatchIndex: 0,
-      total: 1,
-      canReplace: true,
-    }));
-    const getState = vi.fn(() => ({ query: 'hello', matches: [], activeMatchIndex: -1, total: 0, canReplace: true }));
-    const replaceCurrent = vi.fn(() => ({ status: 'committed', replaced: 1 }));
-    const replaceAll = vi.fn(() => ({ status: 'committed', replaced: 3 }));
+  it('passes includeTrackedDeletions through ui.search into the shell search', async () => {
+    const state = { query: 'deleted', total: 1, activeIndex: 0, canReplace: true, includeDeletedText: true };
+    const query = vi.fn(() => state);
     const ui = createSuperDocUI({
-      superdoc: makeSearchSuperdoc({
-        search: { setSession, next: vi.fn(), previous: vi.fn(), clear: vi.fn(), getState, replaceCurrent, replaceAll },
-      }),
-    });
-    ui.search.find('hello');
-    expect(ui.search.replace('x')).toEqual({ ok: true });
-    expect(replaceCurrent).toHaveBeenCalledWith('x');
-    expect(ui.search.replaceAll('y')).toEqual({ ok: true });
-    expect(replaceAll).toHaveBeenCalledWith('y');
-  });
-
-  it('fails closed on replace in viewing/read-only mode with document-readonly', async () => {
-    const setSession = vi.fn(() => ({
-      query: 'hello',
-      matches: [{ length: 1 }],
-      activeMatchIndex: 0,
-      total: 1,
-      canReplace: false,
-    }));
-    const replaceCurrent = vi.fn(() => ({ status: 'rejected', reason: 'read-only' }));
-    const replaceAll = vi.fn(() => ({ status: 'rejected', reason: 'read-only' }));
-    const ui = createSuperDocUI({
-      superdoc: makeSearchSuperdoc({
-        search: { setSession, next: vi.fn(), previous: vi.fn(), clear: vi.fn(), replaceCurrent, replaceAll },
-      }),
-    });
-    ui.search.find('hello');
-    expect(ui.search.replace('x')).toEqual({ ok: false, reason: SUPERDOC_UI_REASONS.documentReadonly });
-    expect(ui.search.replaceAll('x')).toEqual({ ok: false, reason: SUPERDOC_UI_REASONS.documentReadonly });
-  });
-
-  it('fails closed with operation-unavailable when the host search cannot replace', async () => {
-    const setSession = vi.fn(() => ({ matches: [{ length: 1 }], activeMatchIndex: 0, total: 1 }));
-    // Host exposes search/navigation but no replace methods (e.g. an older host).
-    const ui = createSuperDocUI({
-      superdoc: makeSearchSuperdoc({ search: { setSession, next: vi.fn(), previous: vi.fn(), clear: vi.fn() } }),
-    });
-    ui.search.find('hello');
-    expect(ui.search.replace('x')).toEqual({ ok: false, reason: SUPERDOC_UI_REASONS.operationUnavailable });
-    expect(ui.search.replaceAll('x')).toEqual({ ok: false, reason: SUPERDOC_UI_REASONS.operationUnavailable });
-  });
-
-  it('routes search navigation through the host search facade when present', async () => {
-    const setSession = vi.fn(() => ({ matches: [{ length: 1 }, { length: 1 }], activeMatchIndex: 0 }));
-    const next = vi.fn(() => ({ matches: [{ length: 1 }, { length: 1 }], activeMatchIndex: 1 }));
-    const previous = vi.fn(() => ({ matches: [{ length: 1 }, { length: 1 }], activeMatchIndex: 0 }));
-    const clear = vi.fn();
-    const ui = createSuperDocUI({ superdoc: makeSearchSuperdoc({ search: { setSession, next, previous, clear } }) });
-
-    expect(ui.search.open()).toEqual({ ok: true });
-    const slice = ui.search.find('term', { caseSensitive: true });
-    expect(setSession).toHaveBeenCalledWith('term', {
-      caseSensitive: true,
-      includeDeletedText: false,
-      highlight: true,
-    });
-    expect(slice).toMatchObject({
-      query: 'term',
-      total: 2,
-      activeIndex: 0,
-      available: true,
-      open: true,
-      caseSensitive: true,
-    });
-    expect(slice.reason).toBeUndefined();
-
-    expect(ui.search.next()).toEqual({ ok: true });
-    expect(ui.search.getSnapshot().activeIndex).toBe(1);
-    expect(ui.search.previous()).toEqual({ ok: true });
-    expect(ui.search.getSnapshot().activeIndex).toBe(0);
-
-    ui.search.clear();
-    expect(clear).toHaveBeenCalled();
-    expect(ui.search.getSnapshot()).toMatchObject({ query: '', total: 0, activeIndex: -1 });
-  });
-
-  it('passes includeTrackedDeletions through ui.search into the host search session', async () => {
-    const setSession = vi.fn(() => ({
-      query: 'deleted',
-      matches: [{ length: 1 }],
-      activeMatchIndex: 0,
-      total: 1,
-      canReplace: true,
-      includeDeletedText: true,
-    }));
-    const ui = createSuperDocUI({
-      superdoc: makeSearchSuperdoc({
-        search: { setSession, next: vi.fn(), previous: vi.fn(), clear: vi.fn() },
-      }),
+      superdoc: makeSearchSuperdoc({ editCommands: { search: { query, getState: vi.fn(() => state) } } }),
     });
 
     const slice = ui.search.find('deleted', { includeTrackedDeletions: true });
-    expect(setSession).toHaveBeenCalledWith('deleted', {
+    expect(query).toHaveBeenCalledWith({
+      query: 'deleted',
       caseSensitive: false,
       includeDeletedText: true,
-      highlight: true,
+      regex: false,
     });
     expect(slice).toMatchObject({
       query: 'deleted',
@@ -22821,9 +22576,10 @@ describe('public ui — shared search surface (row 747 / search ownership)', () 
   });
 
   it('keeps search() as a compatibility alias for find()', () => {
-    const setSession = vi.fn(() => ({ query: 'term', matches: [{ length: 1 }], activeMatchIndex: 0 }));
+    const state = { query: 'term', total: 1, activeIndex: 0 };
+    const query = vi.fn(() => state);
     const ui = createSuperDocUI({
-      superdoc: makeSearchSuperdoc({ search: { setSession, next: vi.fn(), previous: vi.fn(), clear: vi.fn() } }),
+      superdoc: makeSearchSuperdoc({ editCommands: { search: { query, getState: vi.fn(() => state) } } }),
     });
 
     expect(ui.search.search('term', { includeDeletedText: true })).toMatchObject({
@@ -22832,29 +22588,18 @@ describe('public ui — shared search surface (row 747 / search ownership)', () 
       includeTrackedDeletions: true,
       includeDeletedText: true,
     });
-    expect(setSession).toHaveBeenCalledWith('term', {
+    expect(query).toHaveBeenCalledWith({
+      query: 'term',
       caseSensitive: false,
       includeDeletedText: true,
-      highlight: true,
+      regex: false,
     });
   });
 
-  it('syncs host-owned search snapshots across controller instances', async () => {
-    const getState = vi.fn(() => ({
-      query: 'term',
-      matches: [{ length: 1 }, { length: 1 }],
-      activeMatchIndex: 1,
-    }));
+  it('syncs shell-owned search snapshots across controller instances', async () => {
+    const getState = vi.fn(() => ({ query: 'term', total: 2, activeMatchIndex: 1 }));
     const ui = createSuperDocUI({
-      superdoc: makeSearchSuperdoc({
-        search: {
-          setSession: vi.fn(),
-          next: vi.fn(),
-          previous: vi.fn(),
-          clear: vi.fn(),
-          getState,
-        },
-      }),
+      superdoc: makeSearchSuperdoc({ editCommands: { search: { query: vi.fn(), getState } } }),
     });
 
     expect(ui.search.getSnapshot()).toMatchObject({
@@ -22864,39 +22609,6 @@ describe('public ui — shared search surface (row 747 / search ownership)', () 
       available: true,
     });
     expect(getState).toHaveBeenCalled();
-  });
-
-  it('clears tracked-deletion search state when the host disables it', () => {
-    let includeDeletedText = true;
-    const getState = vi.fn(() => ({
-      query: 'term',
-      matches: [{ length: 1 }],
-      activeMatchIndex: 0,
-      includeDeletedText,
-    }));
-    const ui = createSuperDocUI({
-      superdoc: makeSearchSuperdoc({
-        search: {
-          setSession: vi.fn(),
-          next: vi.fn(),
-          previous: vi.fn(),
-          clear: vi.fn(),
-          getState,
-        },
-      }),
-    });
-
-    expect(ui.search.getSnapshot()).toMatchObject({
-      includeTrackedDeletions: true,
-      includeDeletedText: true,
-    });
-
-    includeDeletedText = false;
-
-    expect(ui.search.getSnapshot()).toMatchObject({
-      includeTrackedDeletions: false,
-      includeDeletedText: false,
-    });
   });
 });
 

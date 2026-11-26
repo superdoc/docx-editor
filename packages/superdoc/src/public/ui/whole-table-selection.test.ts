@@ -130,10 +130,10 @@ function heldTableFormatting(
       return () => {};
     },
   };
+  const readPresentation = () => (applied ? { selection: applied } : null);
   const host = {
     getHandles: () => ({ editing: { selection: selectionSource }, selection: tableSource }),
     readLiveSelectionSyncSnapshot: () => (nodeId ? selected : empty),
-    readAppliedSelectionPresentation: () => (applied ? { selection: applied } : null),
     getForegroundMutationState: () => foreground,
     getForegroundInteractionLifetime: () => lifetime.signal,
     getMountedHandle: () => mounted,
@@ -146,7 +146,7 @@ function heldTableFormatting(
     },
   };
   const doc = {
-    selection: { current: () => new Promise((resolve) => reads.push(resolve)) },
+    selection: { current: () => new Promise((resolve) => reads.push(resolve)), readPresentation },
     format: { paragraph: { setAlignment } },
   };
   const superdoc = {

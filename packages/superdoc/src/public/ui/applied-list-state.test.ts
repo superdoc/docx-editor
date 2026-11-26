@@ -38,7 +38,6 @@ function mount(transform: (presentation: AppliedPresentation) => unknown) {
     activeEditor: {
       editorVersion: 2,
       host: {
-        readAppliedSelectionPresentation: () => transform(presentation),
         getAppliedListState: () => {
           reads.push('host.getAppliedListState()');
           return { success: true, isListItem: false };
@@ -47,6 +46,7 @@ function mount(transform: (presentation: AppliedPresentation) => unknown) {
       doc: {
         selection: {
           current: () => presentation.selection,
+          readPresentation: () => transform(presentation),
         },
         lists: {
           getStateInStory: (request: unknown) => {

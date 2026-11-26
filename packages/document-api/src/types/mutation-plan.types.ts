@@ -193,6 +193,17 @@ export type DomainStep = {
   args: Record<string, unknown>;
 };
 
+export type FieldsFillValue = {
+  label: string;
+  value: string;
+};
+
+export type FieldsFillStep = {
+  id: string;
+  op: 'fields.fill';
+  args: { fields: FieldsFillValue[] };
+};
+
 export type MutationStep =
   | TextRewriteStep
   | TextInsertStep
@@ -200,6 +211,7 @@ export type MutationStep =
   | StyleApplyStep
   | StructuralInsertStep
   | StructuralReplaceStep
+  | FieldsFillStep
   | AssertStep
   | DomainStep
   | ReviewMutationStep;
@@ -318,7 +330,15 @@ export type ReviewStepData = {
   decidedTrackedChangeIds?: string[];
 };
 
+export type FieldsStepData = {
+  domain: 'fields';
+  matchedCount: number;
+  changedCount: number;
+  prunedGroupCount: number;
+};
+
 export type StepOutcomeData =
+  | FieldsStepData
   | ReviewStepData
   | TextStepData
   | AssertStepData

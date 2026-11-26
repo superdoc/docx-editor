@@ -143,7 +143,7 @@
           "$ref": "#/$defs/StoryLocator"
         },
         "steps": {
-          "description": "Ordered array of mutation steps. Each step needs 'op' (text.rewrite, text.insert, text.delete, format.apply, structural.replace, assert, comments.patch, or trackChanges.decide). Core steps use 'where'; review steps use explicit native args and require direct body-only plans with relocations before decisions. Check runtime capabilities for operation-specific content and targeting restrictions.",
+          "description": "Ordered array of mutation steps. Each step needs 'op' (text.rewrite, text.insert, text.delete, format.apply, structural.replace, fields.fill, assert, comments.patch, or trackChanges.decide). Core steps use 'where'; fields.fill must be the only step in a direct body plan with expectedRevision; review steps use explicit native args and require direct body-only plans with relocations before decisions. Check runtime capabilities for operation-specific content and targeting restrictions.",
           "items": {
             "oneOf": [
               {
@@ -2288,6 +2288,56 @@
                   "id",
                   "op",
                   "where",
+                  "args"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "args": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "fields": {
+                        "items": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "label": {
+                              "description": "Exact, case-sensitive merge-field label or operand in a vendor MERGEFIELD conditional.",
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "value": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "label",
+                            "value"
+                          ],
+                          "type": "object"
+                        },
+                        "minItems": 1,
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "fields"
+                    ],
+                    "type": "object"
+                  },
+                  "id": {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "op": {
+                    "const": "fields.fill",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "op",
                   "args"
                 ],
                 "type": "object"

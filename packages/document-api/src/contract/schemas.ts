@@ -8966,6 +8966,35 @@ const operationSchemas: Record<OperationId, OperationSchemaSet> = {
       },
       ['id', 'op', 'where', 'args'],
     );
+    const fieldsFillStepSchema = objectSchema(
+      {
+        id: { type: 'string', minLength: 1 },
+        op: { const: 'fields.fill', type: 'string' },
+        args: objectSchema(
+          {
+            fields: {
+              ...arraySchema(
+                objectSchema(
+                  {
+                    label: {
+                      type: 'string',
+                      minLength: 1,
+                      description:
+                        'Exact, case-sensitive merge-field label or operand in a vendor MERGEFIELD conditional.',
+                    },
+                    value: { type: 'string' },
+                  },
+                  ['label', 'value'],
+                ),
+              ),
+              minItems: 1,
+            },
+          },
+          ['fields'],
+        ),
+      },
+      ['id', 'op', 'args'],
+    );
     const commentRelocateStepSchema = objectSchema(
       {
         id: { type: 'string', minLength: 1 },
@@ -9016,6 +9045,7 @@ const operationSchemas: Record<OperationId, OperationSchemaSet> = {
         textDeleteStepSchema,
         formatApplyStepSchema,
         structuralReplaceStepSchema,
+        fieldsFillStepSchema,
         assertStepSchema,
         commentRelocateStepSchema,
         revisionDecisionStepSchema,
@@ -9046,7 +9076,7 @@ const operationSchemas: Record<OperationId, OperationSchemaSet> = {
       steps: {
         ...arraySchema(mutationStepSchema),
         description:
-          "Ordered array of mutation steps. Each step needs 'op' (text.rewrite, text.insert, text.delete, format.apply, structural.replace, assert, comments.patch, or trackChanges.decide). Core steps use 'where'; review steps use explicit native args and require direct body-only plans with relocations before decisions. Check runtime capabilities for operation-specific content and targeting restrictions.",
+          "Ordered array of mutation steps. Each step needs 'op' (text.rewrite, text.insert, text.delete, format.apply, structural.replace, fields.fill, assert, comments.patch, or trackChanges.decide). Core steps use 'where'; fields.fill must be the only step in a direct body plan with expectedRevision; review steps use explicit native args and require direct body-only plans with relocations before decisions. Check runtime capabilities for operation-specific content and targeting restrictions.",
       },
     };
     const mutationsInputSchema = objectSchema(mutationsInputProperties, ['atomic', 'changeMode', 'steps']);

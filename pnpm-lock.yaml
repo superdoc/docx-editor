@@ -227,7 +227,7 @@ overrides:
   '@types/minimatch': 5.1.2
   xml-js: 1.6.11
   y-websocket: ^3.0.0
-  yjs: ^13.6.19
+  yjs: ^13.6.24
   '@superdoc/cli>yjs': 13.6.31
   vitest: 4.1.10
 
@@ -412,7 +412,7 @@ importers:
         specifier: 2.2.0
         version: 2.2.0(@cloudflare/workers-types@4.20260424.1)(partyserver@0.5.10(@cloudflare/workers-types@4.20260424.1))(yjs@13.6.31)
       yjs:
-        specifier: ^13.6.19
+        specifier: ^13.6.24
         version: 13.6.31
     devDependencies:
       '@cloudflare/workers-types':
@@ -486,7 +486,7 @@ importers:
         specifier: workspace:*
         version: link:../../packages/superdoc
       yjs:
-        specifier: ^13.6.19
+        specifier: ^13.6.24
         version: 13.6.31
     devDependencies:
       '@playwright/test':
@@ -520,7 +520,7 @@ importers:
         specifier: 2.26.0
         version: 2.26.0
       yjs:
-        specifier: ^13.6.19
+        specifier: ^13.6.24
         version: 13.6.31
     devDependencies:
       '@hocuspocus/provider':
@@ -548,7 +548,7 @@ importers:
         specifier: workspace:*
         version: link:../../packages/superdoc
       yjs:
-        specifier: ^13.6.19
+        specifier: ^13.6.24
         version: 13.6.31
     devDependencies:
       '@hocuspocus/provider':
@@ -1162,7 +1162,7 @@ importers:
         specifier: ^3.0.0
         version: 3.0.0(yjs@13.6.31)
       yjs:
-        specifier: ^13.6.19
+        specifier: ^13.6.24
         version: 13.6.31
     devDependencies:
       '@hocuspocus/provider':
@@ -2127,13 +2127,13 @@ packages:
     resolution: {integrity: sha512-oadN05m+KL4ylNKVo5YspNG4MXkT2Y+FUFzrgigpQeTjQibkPUwCNmUnkUxMgrGRgxb+O0lJCfirFIJMxedctA==}
     peerDependencies:
       y-protocols: ^1.0.6
-      yjs: ^13.6.19
+      yjs: ^13.6.24
 
   '@hocuspocus/server@2.15.3':
     resolution: {integrity: sha512-Ju4ty4/7JtmvivcP7gKReOLf8KrFwN7Yx/5VhXYh4TRULy4kSo2fsDVUaluPp0neZa6PbVhizJuzlOim73IEbQ==}
     peerDependencies:
       y-protocols: ^1.0.6
-      yjs: ^13.6.19
+      yjs: ^13.6.24
 
   '@hono/node-server@1.19.11':
     resolution: {integrity: sha512-dr8/3zEaB+p0D2n/IUrlPF1HZm586qgJNXK1a9fhg/PzdtkK7Ksd5l312tJX2yBuALqDYBlG20QEbayqPyxn+g==}
@@ -2506,7 +2506,7 @@ packages:
   '@liveblocks/yjs@3.15.5':
     resolution: {integrity: sha512-wDEwSAXkZ8ltMh+5fkZ3ESzF+V8GhogNP8exaCB1dxK7biWTNZE32pil4dkGQutwaG9UMgiz0ahdFtLY/8ywwQ==}
     peerDependencies:
-      yjs: ^13.6.19
+      yjs: ^13.6.24
 
   '@mdx-js/mdx@3.1.1':
     resolution: {integrity: sha512-f6ZO2ifpwAQIpzGWaBQT2TXxPv6z3RBzQKpVftEWN78Vl/YweF1uwussDx8ECAXVtr3Rs89fKyG9YlzUs9DyGQ==}
@@ -10102,26 +10102,26 @@ packages:
     resolution: {integrity: sha512-9oCFRSPPzBK7/w5vOkJBaVCQZKHXB/v6SIT+WYhnJxlEC61juqG0hBrAf+y3gmSMLFLwICNH9nQ53uscuse6Hg==}
     engines: {node: '>=16.0.0', npm: '>=8.0.0'}
     peerDependencies:
-      yjs: ^13.6.19
+      yjs: ^13.6.24
 
   y-partyserver@2.2.0:
     resolution: {integrity: sha512-AIsTEZ3jPicBe3VHO5c/VdSGSaFr0J9cAGj6+sgRL/RnXLTNSkP3oQXyXf1y8hQNeXv/j9zYDT5NnRv2k1eMGA==}
     peerDependencies:
       '@cloudflare/workers-types': ^4.20260424.1
       partyserver: '>=0.2.0 <1.0.0'
-      yjs: ^13.6.19
+      yjs: ^13.6.24
 
   y-protocols@1.0.7:
     resolution: {integrity: sha512-YSVsLoXxO67J6eE/nV4AtFtT3QEotZf5sK5BHxFBXso7VDUT3Tx07IfA6hsu5Q5OmBdMkQVmFZ9QOA7fikWvnw==}
     engines: {node: '>=16.0.0', npm: '>=8.0.0'}
     peerDependencies:
-      yjs: ^13.6.19
+      yjs: ^13.6.24
 
   y-websocket@3.0.0:
     resolution: {integrity: sha512-mUHy7AzkOZ834T/7piqtlA8Yk6AchqKqcrCXjKW8J1w2lPtRDjz8W5/CvXz9higKAHgKRKqpI3T33YkRFLkPtg==}
     engines: {node: '>=16.0.0', npm: '>=8.0.0'}
     peerDependencies:
-      yjs: ^13.6.19
+      yjs: ^13.6.24
 
   y18n@5.0.8:
     resolution: {integrity: sha512-0pfFzegeDWJHJIAmTLRP2DwHjdF5s7jo9tuztdQxAhINCdvS+3nGINqPd00AphqJR/0LhANUS6/+7SCb98YOfA==}

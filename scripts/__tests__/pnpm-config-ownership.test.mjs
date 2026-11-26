@@ -318,7 +318,7 @@ const MIGRATED = Object.freeze({
     '@types/minimatch=5.1.2',
     'xml-js=1.6.11',
     'y-websocket=^3.0.0',
-    'yjs=^13.6.19',
+    'yjs=^13.6.24',
   ]),
 });
 

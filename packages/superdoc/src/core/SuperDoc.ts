@@ -26,7 +26,6 @@ import { createSuperdocVueApp } from './create-app.js';
 import { ENGLISH_I18N, loadSuperDocI18n, type SuperDocI18n } from './i18n/create-i18n.js';
 import { bindSuperDocI18n } from './i18n/instance-i18n.js';
 import { createDownload, cleanName } from './helpers/export.js';
-import { initCollaborationComments } from './collaboration/helpers.js';
 import { createCollaborationException } from './collaboration/collaboration-exception.js';
 import {
   resolveV2CollaborationTarget,
@@ -1845,9 +1844,6 @@ export class SuperDoc extends EventEmitter<SuperDocEventMap> {
     // check already rules out both `false` and `undefined`, so an
     // explicit `!== false` afterwards is redundant.
     this.commentsStore.init(commentsModuleConfig || {});
-    if (this.isCollaborative) {
-      initCollaborationComments(this);
-    }
     this.#syncViewingVisibility();
   }
 

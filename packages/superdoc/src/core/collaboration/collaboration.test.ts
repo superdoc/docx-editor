@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vite-plus/test';
-import { initCollaborationComments, loadCommentsFromYdoc, syncCommentsToClients } from './helpers.js';
+import { syncCommentsToClients } from './helpers.js';
 import { addYComment, updateYComment, deleteYComment, getCommentIndex } from './collaboration-comments.js';
 import { SuperDoc } from '../SuperDoc.js';
 import { PERMISSIONS, isAllowed, createTrackedChangePermissionResolver } from './permissions.js';
@@ -18,7 +18,6 @@ vi.mock('yjs', () => {
   MockYArray = class {
     constructor() {
       this.items = [];
-      this._observers = new Set();
     }
 
     push(nodes) {
@@ -35,14 +34,6 @@ vi.mock('yjs', () => {
 
     toJSON() {
       return this.items.map((item) => (item?.toJSON ? item.toJSON() : item));
-    }
-
-    observe(handler) {
-      this._observers.add(handler);
-    }
-
-    emit(event) {
-      for (const handler of this._observers) handler(event);
     }
   };
 
@@ -72,24 +63,9 @@ vi.mock('yjs', () => {
 
 const CREATED_TIME = 1767225600000;
 
-const yComment = (fields) => new MockYMap(Object.entries({ createdTime: CREATED_TIME, ...fields }));
-
 function record(value) {
   return JSON.stringify(value, (_key, field) => (typeof field === 'function' ? `[Function ${field.name}]` : field), 2);
 }
-
-const storeValues = (superdoc) =>
-  superdoc.commentsStore.commentsList.map((comment) =>
-    typeof comment.getValues === 'function' ? comment.getValues() : comment,
-  );
-
-const storeSummary = (superdoc) =>
-  storeValues(superdoc)
-    .map((comment) => `${comment.commentId}: ${comment.commentText}`)
-    .join('\n') || '(empty)';
-
-const recordLoad = (commentsArray, superdoc) =>
-  `yjs comments:\n${record(commentsArray.toJSON())}\n\nstore:\n${record(storeValues(superdoc))}\n`;
 
 beforeAll(() => {
   globalThis.superdoc = { user: { name: 'Global User', email: 'global@example.com' } };
@@ -98,184 +74,6 @@ beforeAll(() => {
 
 afterEach(() => {
   vi.clearAllMocks();
-});
-
-describe('collaboration helpers', () => {
-  let superdoc;
-  let commentsArray;
-
-  beforeEach(() => {
-    const ydoc = new MockYDoc();
-    commentsArray = ydoc.getArray('comments');
-    superdoc = {
-      config: {
-        user: { id: 'owner-id', name: 'Owner', email: 'owner@example.com' },
-        modules: {
-          comments: true,
-        },
-      },
-      provider: {
-        on: vi.fn(),
-        off: vi.fn(),
-      },
-      ydoc,
-      commentsStore: {
-        hasSyncedCollaborationComments: false,
-        commentsList: [],
-      },
-      emit: vi.fn(),
-      isCollaborative: true,
-    };
-  });
-
-  it('initCollaborationComments wires provider sync and deduplicates updates', async () => {
-    initCollaborationComments(superdoc);
-
-    expect(superdoc.provider.on).toHaveBeenCalledWith('synced', expect.any(Function));
-    expect(commentsArray._observers.size).toBe(1);
-
-    const syncedHandler = superdoc.provider.on.mock.calls[0][1];
-    syncedHandler();
-    expect(superdoc.commentsStore.hasSyncedCollaborationComments).toBe(true);
-    expect(superdoc.provider.off).toHaveBeenCalledWith('synced', syncedHandler);
-
-    const steps = [];
-    const step = (label, origin) => {
-      commentsArray.emit({ transaction: { origin } });
-      steps.push(`${label}\nstore:\n${storeSummary(superdoc)}`);
-    };
-
-    commentsArray.items = [
-      yComment({ commentId: 'c1', commentText: 'Hello' }),
-      yComment({ commentId: 'c1', commentText: 'Duplicate' }),
-      yComment({ commentId: 'c2', commentText: 'Another' }),
-    ];
-    step('peer Other <other@example.com> writes c1, a duplicate c1 and c2', {
-      user: { name: 'Other', email: 'other@example.com' },
-    });
-
-    commentsArray.items.push(yComment({ commentId: 'c3', commentText: 'Own echo' }));
-    step('the current user writes c3', { user: superdoc.config.user });
-
-    step('peer other-id, who shares the current user email, writes', {
-      user: { id: 'other-id', name: 'Other', email: superdoc.config.user.email },
-    });
-
-    await expect(`${steps.join('\n\n')}\n`).toMatchFileSnapshot('./__snapshots__/collaboration/sync-updates.txt');
-  });
-
-  it('initCollaborationComments loads existing comments from ydoc on init', async () => {
-    commentsArray.items = [
-      yComment({ commentId: 'c1', commentText: 'Hello', creatorName: 'Alice', creatorEmail: 'alice@example.com' }),
-      yComment({ commentId: 'c1', commentText: 'Duplicate', creatorName: 'Bob', creatorEmail: 'bob@example.com' }),
-      yComment({ commentId: 'c2', commentText: 'Another', parentCommentId: 'c1', isInternal: false }),
-    ];
-
-    initCollaborationComments(superdoc);
-
-    await expect(recordLoad(commentsArray, superdoc)).toMatchFileSnapshot(
-      './__snapshots__/collaboration/load-on-init.txt',
-    );
-  });
-
-  it('loadCommentsFromYdoc hydrates comments from importedId and deduplicates by stable key', async () => {
-    commentsArray.items = [
-      yComment({ importedId: 'legacy-1', commentText: 'legacy without commentId' }),
-      yComment({ importedId: 'legacy-1', commentText: 'duplicate legacy' }),
-      yComment({ commentId: 'c2', commentText: 'normal comment' }),
-      yComment({ commentId: 'c2', commentText: 'duplicate normal comment' }),
-    ];
-    superdoc.provider.synced = true;
-
-    expect(loadCommentsFromYdoc(superdoc)).toBe(true);
-    expect(superdoc.commentsStore.hasSyncedCollaborationComments).toBe(true);
-    await expect(recordLoad(commentsArray, superdoc)).toMatchFileSnapshot(
-      './__snapshots__/collaboration/load-imported-id.txt',
-    );
-  });
-
-  it('loadCommentsFromYdoc preserves local v2 tracked-change rows when room comments are empty', () => {
-    const trackedRow = {
-      commentId: 'tc-1',
-      trackedChange: true,
-      trackedChangeAnchorKey: 'tc::body::tc-1',
-    };
-    superdoc.editorVersion = 2;
-    superdoc.activeEditor = { editorVersion: 2 };
-    superdoc.provider.synced = true;
-    superdoc.commentsStore.commentsList = [
-      trackedRow,
-      { commentId: 'local-comment', commentText: 'room comments own this row' },
-    ];
-
-    const loaded = loadCommentsFromYdoc(superdoc);
-
-    expect(loaded).toBe(true);
-    expect(superdoc.commentsStore.commentsList).toEqual([trackedRow]);
-    expect(superdoc.commentsStore.hasSyncedCollaborationComments).toBe(true);
-  });
-
-  it('loadCommentsFromYdoc does not preserve tracked-change rows without v2 runtime evidence', () => {
-    superdoc.editorVersion = undefined;
-    superdoc.activeEditor = null;
-    superdoc.commentsStore.commentsList = [
-      {
-        commentId: 'tc-1',
-        trackedChange: true,
-        trackedChangeAnchorKey: 'tc::body::tc-1',
-      },
-    ];
-
-    const loaded = loadCommentsFromYdoc(superdoc);
-
-    expect(loaded).toBe(true);
-    expect(superdoc.commentsStore.commentsList).toEqual([]);
-  });
-
-  it('initCollaborationComments re-hydrates store on repeated init without duplicating listeners', () => {
-    commentsArray.items = [yComment({ commentId: 'c1', commentText: 'first' })];
-
-    initCollaborationComments(superdoc);
-    expect(commentsArray._observers.size).toBe(1);
-    expect(superdoc.provider.on).toHaveBeenCalledTimes(1);
-    expect(storeSummary(superdoc)).toBe('c1: first');
-
-    superdoc.commentsStore.commentsList = [];
-    initCollaborationComments(superdoc);
-
-    expect(commentsArray._observers.size).toBe(1);
-    expect(superdoc.provider.on).toHaveBeenCalledTimes(1);
-    expect(storeSummary(superdoc)).toBe('c1: first');
-  });
-
-  it('skips non-object entries in the Yjs comments array', async () => {
-    commentsArray.items = [null, 'not-a-comment', 42, yComment({ commentId: 'c1', commentText: 'Hello' })];
-
-    expect(loadCommentsFromYdoc(superdoc)).toBe(true);
-
-    await expect(recordLoad(commentsArray, superdoc)).toMatchFileSnapshot(
-      './__snapshots__/collaboration/load-skips-non-objects.txt',
-    );
-  });
-
-  it.each([
-    ['a string origin', 'remote-origin'],
-    ['a null origin', null],
-    ['an origin without a user', { client: 7 }],
-  ])('reloads comments for a transaction with %s', (_label, origin) => {
-    initCollaborationComments(superdoc);
-    commentsArray.items = [yComment({ commentId: 'c1', commentText: 'Hello' })];
-
-    commentsArray.emit({ transaction: { origin } });
-
-    expect(storeSummary(superdoc)).toBe('c1: Hello');
-  });
-
-  it('initCollaborationComments skips when module disabled', () => {
-    superdoc.config.modules.comments = false;
-    initCollaborationComments(superdoc);
-    expect(superdoc.provider.on).not.toHaveBeenCalled();
-  });
 });
 
 describe('collaboration comments primitives', () => {

@@ -101,14 +101,8 @@ type V2Host = NonNullable<CommentsStoreEditor['host']> & {
   subscribe?(listener: () => void): (() => void) | undefined;
 };
 
-type LegacyCommentCommands = {
-  setCursorById(id: string | undefined, options?: { activeCommentId?: string }): boolean;
-  setActiveComment(options: { commentId: string | null | undefined }): unknown;
-};
-
 type DialogEditor = Editor & {
   documentId?: string;
-  commands?: LegacyCommentCommands | null;
   host?: V2Host | null;
 };
 
@@ -1008,9 +1002,6 @@ const setFocus = async () => {
     return result;
   }
 
-  // Move cursor to the comment location and set active comment in a single PM
-  // transaction. This prevents a race where position-based comment detection in the
-  // plugin clears the activeThreadId before the setActiveComment meta is processed.
   if (editor) {
     const { entry: resolvedFocusEntry } = resolveCommentPositionEntry(props.comment);
     const focusEntry = props.floatingPositionEntry ?? resolvedFocusEntry;
@@ -1025,46 +1016,11 @@ const setFocus = async () => {
       ? visibleHighlightTargetY
       : visibleAnchorTargetY;
     const shouldSkipFocusScroll = isDialogAlreadyAlignedWithTarget(commentDialogElement.value, visibleThreadTargetY);
-    const cursorId = getCommentFocusThreadId(props.comment);
     const presentation = null;
     let reachableTargetY = null;
 
-    if (isTrackedChange) {
-      const trackedTarget = props.comment.trackedChangeStory
-        ? {
-            kind: 'entity',
-            entityType: 'trackedChange',
-            entityId: cursorId,
-            story: props.comment.trackedChangeStory,
-            ...(Number.isFinite(props.floatingPageIndex) ? { pageIndex: props.floatingPageIndex } : {}),
-          }
-        : {
-            kind: 'entity',
-            entityType: 'trackedChange',
-            entityId: cursorId,
-          };
-
-      void trackedTarget;
-      if (isCommentResolved(props.comment)) {
-        editor.commands?.setCursorById(cursorId);
-      } else {
-        const activeCommentId = props.comment.commentId;
-        const didScroll = editor.commands?.setCursorById(cursorId, { activeCommentId });
-        if (!didScroll) {
-          editor.commands?.setActiveComment({ commentId: activeCommentId });
-        }
-      }
-    } else {
-      if (isCommentResolved(props.comment)) {
-        editor.commands?.setCursorById(cursorId);
-      } else {
-        const activeCommentId = props.comment.commentId;
-        const didScroll = editor.commands?.setCursorById(cursorId, { activeCommentId });
-        if (!didScroll) {
-          editor.commands?.setActiveComment({ commentId: activeCommentId });
-        }
-      }
-
+    if (!isTrackedChange) {
+      const cursorId = getCommentFocusThreadId(props.comment);
       const fallbackThreadId = props.comment.commentId;
       reachableTargetY = shouldSkipFocusScroll
         ? null

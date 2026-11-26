@@ -3569,15 +3569,7 @@ function isFocusInsideSuperDoc() {
   const root = superdocRoot.value;
   const activeElement = document.activeElement;
   if (!(activeElement instanceof Node)) return false;
-
-  if (root?.contains(activeElement)) {
-    return true;
-  }
-
-  const activeEditorDom = (proxy.$superdoc?.activeEditor?.view as { dom?: unknown } | null | undefined)?.dom;
-  return (
-    activeEditorDom instanceof Node && (activeElement === activeEditorDom || activeEditorDom.contains?.(activeElement))
-  );
+  return root?.contains(activeElement) === true;
 }
 
 /**

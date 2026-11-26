@@ -15,7 +15,7 @@ export const COMMENT_USER = { id: 'user-1', email: 'user@example.com', name: 'Us
 
 function superdocStub() {
   return {
-    activeEditor: { editorVersion: 1, commands: { setCursorById: vi.fn(), setActiveComment: vi.fn() } },
+    activeEditor: { editorVersion: 1, commands: null },
     users: [],
     emit: vi.fn(),
     focus: vi.fn(),

@@ -4682,30 +4682,26 @@ describe('comments-store pending selection event snapshots', () => {
       editorVersion: adapter ? 2 : 1,
       options: { documentId: 'doc-1' },
       doc: { selection: { current } },
-      commands: { insertComment: vi.fn() },
+      commands: null,
     });
     if (adapter) store.setV2CommentsAdapter(adapter);
     return superdoc;
   }
 
-  it('keeps synchronous snapshots and v1 pending events synchronous before inserting a mark', () => {
+  it('keeps synchronous snapshots and v1 pending events synchronous', () => {
     const superdoc = editor(vi.fn(() => snapshot));
-    superdoc.emit.mockImplementation(() => expect(superdoc.activeEditor.commands.insertComment).not.toHaveBeenCalled());
     expect(store.showAddComment(superdoc)).toEqual({ ok: true });
     expect(superdoc.emit).toHaveBeenCalledWith('comments-update', { type: 'pending', pendingSelection: snapshot });
-    expect(superdoc.activeEditor.commands.insertComment).toHaveBeenCalledTimes(1);
   });
 
-  it('finishes an async v1 snapshot event before the pending mark changes selection', async () => {
+  it('emits an async v1 snapshot event only after the snapshot resolves', async () => {
     const read = deferred();
     const superdoc = editor(vi.fn(() => read.promise));
     const pending = store.showAddComment(superdoc);
     expect(superdoc.emit).not.toHaveBeenCalled();
-    expect(superdoc.activeEditor.commands.insertComment).not.toHaveBeenCalled();
     read.resolve(snapshot);
     expect(await pending).toEqual({ ok: true });
     expect(superdoc.emit).toHaveBeenCalledWith('comments-update', { type: 'pending', pendingSelection: snapshot });
-    expect(superdoc.activeEditor.commands.insertComment).toHaveBeenCalledTimes(1);
   });
 
   it('consumes a rejected v1 snapshot without putting a Promise in the event', async () => {
@@ -4734,7 +4730,6 @@ describe('comments-store pending selection event snapshots', () => {
     expect(await pending).toEqual({ ok: true });
     expect(superdoc.emit).toHaveBeenCalledWith('comments-update', { type: 'pending', pendingSelection: snapshot });
     expect(store.pendingComment).not.toBeNull();
-    expect(superdoc.activeEditor.commands.insertComment).not.toHaveBeenCalled();
     expect(current).not.toHaveBeenCalled();
   });
 
@@ -4834,11 +4829,10 @@ describe('comments-store pending selection event snapshots', () => {
     const superdoc = editor(vi.fn(() => read.promise));
     const originalEditor = superdoc.activeEditor;
     const pending = store.showAddComment(superdoc);
-    superdoc.activeEditor = { ...originalEditor, commands: { insertComment: vi.fn() } };
+    superdoc.activeEditor = { ...originalEditor };
     read.resolve(snapshot);
     expect(await pending).toEqual({ ok: false, reason: 'document-replaced' });
-    expect(originalEditor.commands.insertComment).not.toHaveBeenCalled();
-    expect(superdoc.activeEditor.commands.insertComment).not.toHaveBeenCalled();
+    expect(store.pendingComment).toBeNull();
   });
 
   it.each(['pdf', 'other-document'])(
@@ -5510,10 +5504,7 @@ describe('comments-store v2 pending document comments', () => {
     const superdoc = {
       activeEditor: {
         editorVersion: 1,
-        commands: {
-          insertComment: vi.fn(),
-          removeComment: vi.fn(),
-        },
+        commands: null,
       },
       emit: vi.fn(),
       config: { isInternal: true },
@@ -5529,7 +5520,6 @@ describe('comments-store v2 pending document comments', () => {
     expect(store.activeComment).toBe('c-created-sync');
     expect(store.activeFloatingCommentInstanceId).toBe('c-created-sync');
     expect(store.commentsList.map((comment) => comment.commentId)).toEqual(['c-created-sync']);
-    expect(superdoc.activeEditor.commands.removeComment).toHaveBeenCalledWith({ commentId: 'pending' });
   });
 });
 

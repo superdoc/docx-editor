@@ -2758,30 +2758,6 @@ describe('CommentDialog', () => {
     }
   });
 
-  it('reports a v1 editor command that throws while committing a new comment', async () => {
-    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
-    superdocStub.activeEditor.commands.insertComment = vi.fn(() => {
-      throw new Error('editor destroyed');
-    });
-    const pendingDraft = useComment({ commentId: 'pending-v1-comment-throws', fileId: 'doc-1', commentText: '' });
-    commentsStore.pendingComment = pendingDraft;
-    commentsStore.activeComment = pendingDraft.commentId;
-    commentsStore.currentCommentText = '<p>v1 comment</p>';
-    const wrapper = mountDialog(pendingDraft);
-    try {
-      await wrapper.find('button.reply-btn-primary').trigger('click');
-      await flushPromises();
-      expect(superdocStub.activeEditor.commands.insertComment).toHaveBeenCalledTimes(1);
-      expect(wrapper.find('[role="alert"]').exists()).toBe(true);
-      expect(consoleError).toHaveBeenCalledWith('[SuperDoc] addComment failed', expect.any(Error));
-      expect(commentsStore.pendingComment).toBeNull();
-      expect(commentsStore.commentsList.map((row) => row.commentText)).toEqual(['<p>v1 comment</p>']);
-    } finally {
-      consoleError.mockRestore();
-      wrapper.unmount();
-    }
-  });
-
   it('records a reply anchored to the tracked change when an unrelated pending comment exists', async () => {
     pinClock();
     const trackedChangeCanonicalId = 'tc|main%3A%2Fword%2Fdocument.xml|del|coalesced|0';

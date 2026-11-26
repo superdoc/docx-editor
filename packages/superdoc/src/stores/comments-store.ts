@@ -25,7 +25,6 @@ import type {
   BrowserDocumentApi,
   Config,
   Editor,
-  EditorCommands,
   Modules,
   SuperDocCommentsUpdatePayload,
   User,
@@ -116,18 +115,9 @@ type CommentModelHost = Parameters<CommentModel['setIsInternal']>[0]['superdoc']
 
 type CommentModelEvent = Parameters<CommentModelHost['emit']>[1];
 
-type LegacyCommentCommands = EditorCommands & {
-  setActiveComment?: (input: { commentId: string | null | undefined }) => unknown;
-  insertComment?: (input: Record<string, unknown>) => unknown;
-  removeComment?: (input: { commentId: string | null | undefined; importedId?: string | null }) => unknown;
-  acceptTrackedChangeById?: (id: CommentId) => unknown;
-  rejectTrackedChangeById?: (id: CommentId) => unknown;
-};
-
 export type CommentsStoreEditor = Pick<Editor, 'editorVersion' | 'options'> & {
   [adapterKey: string]: unknown;
   documentId?: string | null;
-  commands?: LegacyCommentCommands | null;
   doc?: {
     comments?: Partial<Pick<BrowserDocumentApi['comments'], 'get'>>;
     trackChanges?: Partial<Pick<BrowserDocumentApi['trackChanges'], 'decide'>>;
@@ -460,8 +450,7 @@ export const useCommentsStore = defineStore('comments', () => {
 
   // ui-phase3-002: SuperDoc-facing v2 comments adapter. Populated by
   // SuperDoc.vue on `v2-editor-ready` so the store can route create / reply
-  // / edit / resolve / delete through the v2 host APIs instead of v1
-  // `activeEditor.commands`.
+  // / edit / resolve / delete through the v2 host APIs.
   // shallowRef: preserve object identity. Vue's `ref()` deep-wraps assigned
   // objects via `reactive()`, which would break the stamping identity check
   // (`v2CommentsAdapter.value === adapter`). The adapter is opaque to the
@@ -634,17 +623,12 @@ export const useCommentsStore = defineStore('comments', () => {
    */
   const setActiveComment = (superdoc: CommentsStoreHost | null | undefined, id: string | null | undefined) => {
     beginExplicitCommentActivation();
-    const activeEditor = superdoc?.activeEditor;
     const v2Adapter = getV2CommentsAdapter(superdoc);
 
     // If no ID, we clear any focused comments
     if (id === undefined || id === null) {
       clearActiveCommentSelection();
-      if (v2Adapter) {
-        void v2Adapter.setActiveComment(null);
-        return;
-      }
-      activeEditor?.commands?.setActiveComment?.({ commentId: null });
+      if (v2Adapter) void v2Adapter.setActiveComment(null);
       return;
     }
 
@@ -655,12 +639,7 @@ export const useCommentsStore = defineStore('comments', () => {
 
     activeComment.value = comment.commentId;
     syncActiveFloatingInstanceWithComment(comment.commentId);
-    if (v2Adapter) {
-      // v2 mode: route through the review state target. Never touch v1 commands.
-      void v2Adapter.setActiveComment(comment.commentId);
-      return;
-    }
-    activeEditor?.commands?.setActiveComment?.({ commentId: activeComment.value });
+    if (v2Adapter) void v2Adapter.setActiveComment(comment.commentId);
   };
 
   /**
@@ -1186,14 +1165,6 @@ export const useCommentsStore = defineStore('comments', () => {
       pendingComment.value = getPendingComment({ selection, documentId: selection.documentId, parentCommentId: null });
       if (!superdoc.config.isInternal) pendingComment.value.isInternal = false;
 
-      if (superdoc.activeEditor?.commands) {
-        superdoc.activeEditor.commands.insertComment?.({
-          ...pendingComment.value.getValues(),
-          commentId: 'pending',
-          skipEmit: true,
-        });
-      }
-
       if (
         pendingComment.value.selection.source === DOCUMENT_EDITOR_SELECTION_SOURCE &&
         superdocStore.selectionPosition
@@ -1290,9 +1261,8 @@ export const useCommentsStore = defineStore('comments', () => {
 
     // ui-phase3-002: in v2 mode the pending comment is Vue-only (no fake
     // 'pending' document mark was inserted), so there is nothing to remove
-    // from the document. Calling v1 `removeComment` against the v2 facade
-    // would touch a null `commands` surface. Still clear the retained viewing
-    // selection so the host overlay does not linger under the new decoration.
+    // from the document. Still clear the retained viewing selection so the
+    // host overlay does not linger under the new decoration.
     if (isV2EditorActive(superdoc)) {
       // Editable selection belongs to native input. Creation may finish after
       // the user has already selected another range for their next edit.
@@ -1303,9 +1273,7 @@ export const useCommentsStore = defineStore('comments', () => {
           /* host may already be torn down */
         }
       }
-      return;
     }
-    superdoc?.activeEditor?.commands?.removeComment?.({ commentId: 'pending' });
   };
 
   const removePendingComment = (superdoc: CommentsStoreHost | null | undefined) => {
@@ -1519,13 +1487,6 @@ export const useCommentsStore = defineStore('comments', () => {
       setActiveFloatingCommentInstance(newComment.commentId);
     }
 
-    // If this is not a tracked change, and it belongs to a Super Editor, and its not a child comment
-    // We need to let the editor know about the new comment
-    if (!skipEditorUpdate && !comment.trackedChange && superdoc.activeEditor?.commands && !comment.parentCommentId) {
-      // Add the comment to the active editor
-      superdoc.activeEditor.commands.insertComment?.({ ...newComment.getValues(), skipEmit: true });
-    }
-
     const event = { type: COMMENT_EVENTS.ADD, comment: newComment.getValues() };
 
     if (broadcastChanges) {
@@ -1641,8 +1602,6 @@ export const useCommentsStore = defineStore('comments', () => {
         return { ok: true };
       });
     }
-
-    superdoc.activeEditor?.commands?.removeComment?.({ commentId, importedId });
 
     // Remove the current comment
     commentsList.value.splice(commentIndex, 1);
@@ -3538,10 +3497,7 @@ export const useCommentsStore = defineStore('comments', () => {
       }
     }
 
-    const commandName = decision === 'accept' ? 'acceptTrackedChangeById' : 'rejectTrackedChangeById';
-    const command = activeEditor.commands?.[commandName];
-    if (typeof command !== 'function') return { ok: false };
-    return { ok: true, success: Boolean(command(id)) };
+    return { ok: false };
   };
 
   // ui-phase3-003: hydrate / reconcile tracked-change rows from the v2 host.

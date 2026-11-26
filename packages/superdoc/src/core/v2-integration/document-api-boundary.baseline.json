@@ -1,8 +1,7 @@
 {
   "components/CommentsLayer/CommentDialog.vue": {
     "host": 1,
-    "reviewBridge": 6,
-    "v1": 6
+    "reviewBridge": 6
   },
   "composables/use-link-popover.ts": {
     "host": 1,
@@ -37,15 +36,13 @@
   "stores/comments-store.ts": {
     "host": 1,
     "handles": 1,
-    "reviewBridge": 3,
-    "v1": 9
+    "reviewBridge": 3
   },
   "SuperDoc.vue": {
     "host": 1,
     "handles": 4,
     "editCommands": 3,
     "reviewBridge": 4,
-    "firstParty": 13,
-    "v1": 1
+    "firstParty": 13
   }
 }

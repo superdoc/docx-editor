@@ -67,14 +67,13 @@ describe('comments-store v2 adapter admission', () => {
   it('takes the non-V2 path for set-active and sidebar decisions instead of calling a missing method', async () => {
     const { setActiveComment: _setActiveComment, ...commentsWithoutSetActive } = makeV2CommentsAdapter();
     const { accept: _accept, ...trackedChangesWithoutAccept } = makeV2TrackedChangesAdapter();
-    const setActiveComment = vi.fn();
     const decide = vi.fn(async (): Promise<ReceiptSuccess> => ({ success: true }));
     const superdoc: StoreHost = {
       activeEditor: {
         editorVersion: 2,
         v2Comments: commentsWithoutSetActive,
         v2TrackedChanges: trackedChangesWithoutAccept,
-        commands: { setActiveComment },
+        commands: null,
         doc: { trackChanges: { decide } },
       },
       config: {},
@@ -84,7 +83,6 @@ describe('comments-store v2 adapter admission', () => {
     store.setV2TrackedChangesAdapter(trackedChangesWithoutAccept);
 
     expect(() => store.setActiveComment(superdoc, null)).not.toThrow();
-    expect(setActiveComment).toHaveBeenCalledWith({ commentId: null });
 
     const outcome = await store.decideTrackedChangeFromSidebar({
       superdoc,

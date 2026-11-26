@@ -188,6 +188,9 @@
         "SuperDocCollaborationConnectionChangePayload",
         "SuperDocCollaborationConnectionKind",
         "SuperDocCollaborationConnectionState",
+        "SuperDocCollaborationScope",
+        "SuperDocCollaborationSessionChangePayload",
+        "SuperDocCollaborationSessionState",
         "SuperDocCollaborationUpgradeError",
         "SuperDocCommandApi",
         "SuperDocCommandExecuteContext",
@@ -531,6 +534,9 @@
         "SuperDocCollaborationConnectionChangePayload",
         "SuperDocCollaborationConnectionKind",
         "SuperDocCollaborationConnectionState",
+        "SuperDocCollaborationScope",
+        "SuperDocCollaborationSessionChangePayload",
+        "SuperDocCollaborationSessionState",
         "SuperDocCollaborationUpgradeError",
         "SuperDocCommandApi",
         "SuperDocCommandExecuteContext",
@@ -737,11 +743,11 @@
     }
   },
   "counts": {
-    "types.import": 337,
-    "types.require": 337,
+    "types.import": 340,
+    "types.require": 340,
     "import": 13,
     "require": 13,
-    "union": 337
+    "union": 340
   },
   "divergences": {
     "typesImportVsRequire": {
@@ -922,6 +928,9 @@
         "SuperDocCollaborationConnectionChangePayload",
         "SuperDocCollaborationConnectionKind",
         "SuperDocCollaborationConnectionState",
+        "SuperDocCollaborationScope",
+        "SuperDocCollaborationSessionChangePayload",
+        "SuperDocCollaborationSessionState",
         "SuperDocCollaborationUpgradeError",
         "SuperDocCommandApi",
         "SuperDocCommandExecuteContext",

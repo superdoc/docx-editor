@@ -202,6 +202,11 @@ export type { LinkPopoverContext } from '../core/types/index.js';
 export type { LinkPopoverResolution } from '../core/types/index.js';
 export type { LinkPopoverResolver } from '../core/types/index.js';
 export type { SuperDocLockedPayload } from '../core/types/index.js';
+export type {
+  SuperDocCollaborationSessionState,
+  SuperDocCollaborationSessionChangePayload,
+  SuperDocCollaborationScope,
+} from '../core/types/index.js';
 export type { SuperDocCollaborationConnectionChangePayload } from '../core/types/index.js';
 export type { SuperDocCollaborationConnectionKind } from '../core/types/index.js';
 export type { SuperDocCollaborationConnectionState } from '../core/types/index.js';

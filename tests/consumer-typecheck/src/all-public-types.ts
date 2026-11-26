@@ -204,6 +204,9 @@ import type {
   SuperDocCollaborationConnectionChangePayload,
   SuperDocCollaborationConnectionKind,
   SuperDocCollaborationConnectionState,
+  SuperDocCollaborationScope,
+  SuperDocCollaborationSessionState,
+  SuperDocCollaborationSessionChangePayload,
   SuperDocCommandApi,
   SuperDocCommandExecuteContext,
   SuperDocCommandState,
@@ -694,3 +697,7 @@ import type { EditorRendering, RenderHealthSnapshot, RenderHealthStatus } from '
 const _real_EditorRendering: AssertNotAny<EditorRendering> = true;
 const _real_RenderHealthSnapshot: AssertNotAny<RenderHealthSnapshot> = true;
 const _real_RenderHealthStatus: AssertNotAny<RenderHealthStatus> = true;
+
+const _real_SuperDocCollaborationScope: AssertNotAny<SuperDocCollaborationScope> = true;
+const _real_SuperDocCollaborationSessionState: AssertNotAny<SuperDocCollaborationSessionState> = true;
+const _real_SuperDocCollaborationSessionChangePayload: AssertNotAny<SuperDocCollaborationSessionChangePayload> = true;

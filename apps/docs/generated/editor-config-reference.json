@@ -328,6 +328,14 @@
       "group": "other"
     },
     {
+      "name": "onCollaborationSessionChange",
+      "type": "(params: {\n  session: null | SuperDocCollaborationSessionState;\n  superdoc: SuperDocClass;\n}) => void",
+      "typeName": "(params: SuperDocCollaborationSessionChangePayload) => void",
+      "required": false,
+      "description": "",
+      "group": "other"
+    },
+    {
       "name": "onCollaborationConnectionChange",
       "type": "(params: {\n  documentId: string;\n  state: \"connecting\" | \"degraded\" | \"failed\" | \"synced\";\n  previousState: null | \"connecting\" | \"degraded\" | \"failed\" | \"synced\";\n  kind: \"failed\" | \"initial\" | \"lost\" | \"reconnecting\" | \"recovered\";\n  detail: null | string;\n  superdoc: SuperDocClass;\n}) => void",
       "typeName": "(params: SuperDocCollaborationConnectionChangePayload) => void",

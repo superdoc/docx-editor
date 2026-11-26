@@ -1,6 +1,9 @@
 import {
   SuperDoc,
   type Config,
+  type SuperDocCollaborationSessionState,
+  type SuperDocCollaborationSessionChangePayload,
+  type SuperDocCollaborationScope,
   type SuperDocCollaborationConnectionChangePayload,
   type SuperDocCollaborationConnectionKind,
   type SuperDocCollaborationConnectionState,
@@ -12,6 +15,17 @@ const config = {
   document: {
     url: '/agreement.docx',
     collaboration: { providerType: 'hocuspocus', documentId: 'agreement', serverUrl: 'wss://collab.example.com' },
+  },
+  onCollaborationSessionChange(payload) {
+    const change: SuperDocCollaborationSessionChangePayload = payload;
+    if (!change.session) return;
+    const session: SuperDocCollaborationSessionState = change.session;
+    const scope: SuperDocCollaborationScope = session.scope;
+    const connectionId: string = session.connectionId;
+    const state: SuperDocCollaborationConnectionState = session.state;
+    const documentId: string = session.documentId;
+    const owner: SuperDoc = change.superdoc;
+    void [scope, connectionId, state, documentId, owner];
   },
   onCollaborationConnectionChange(payload) {
     const change: SuperDocCollaborationConnectionChangePayload = payload;
@@ -43,3 +57,13 @@ const nonNull: SuperDocCollaborationConnectionChangePayload = current;
 const allKinds: SuperDocCollaborationConnectionKind[] = ['initial', 'lost', 'reconnecting', 'recovered', 'failed'];
 
 void [expected, nonNull, allKinds];
+
+superdoc.on('collaboration-session-change', ({ session, superdoc: owner }) => {
+  if (!session) return;
+  const scope: SuperDocCollaborationScope = session.scope;
+  const current: SuperDocCollaborationSessionState | null = owner.getCollaborationSessionState();
+  void [scope, current];
+});
+const sessionState: ReturnType<SuperDoc['getCollaborationSessionState']> = superdoc.getCollaborationSessionState();
+const sessionExpected: SuperDocCollaborationSessionState | null = sessionState;
+void sessionExpected;

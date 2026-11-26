@@ -254,6 +254,8 @@ import type {
   SuperDocFontsApi,
   SuperDocFormattingMarksChangePayload,
   SuperDocLockedPayload,
+  SuperDocCollaborationSessionState,
+  SuperDocCollaborationSessionChangePayload,
   SuperDocCollaborationConnectionChangePayload,
   SuperDocCollaborationConnectionKind,
   SuperDocCollaborationConnectionState,
@@ -447,7 +449,12 @@ type V2LockSeed = {
   lockedBy: User | null;
 };
 
-type V2ConnectionSnapshotLike = { state: SuperDocCollaborationConnectionState; detail?: string | null };
+type V2ConnectionSnapshotLike = {
+  state: SuperDocCollaborationConnectionState;
+  detail?: string | null;
+  connectionId?: string;
+  scope?: SuperDocCollaborationSessionState['scope'];
+};
 
 function deriveCollaborationConnectionKind(
   snapshot: V2ConnectionSnapshotLike,
@@ -651,6 +658,7 @@ interface SuperDocEventMap {
   'collaboration-ready': [SuperDocEditorPayload];
   'awareness-update': [SuperDocAwarenessUpdatePayload];
   locked: [SuperDocLockedPayload];
+  'collaboration-session-change': [SuperDocCollaborationSessionChangePayload];
   'collaboration-connection-change': [SuperDocCollaborationConnectionChangePayload];
   'whiteboard:init': [SuperDocWhiteboardPayload];
   'whiteboard:ready': [SuperDocWhiteboardPayload];
@@ -725,6 +733,11 @@ export class SuperDoc extends EventEmitter<SuperDocEventMap> {
   /** Unsubscribe handle for the v2 collaboration connection observer. */
   #v2ConnectionUnsub: (() => void) | null = null;
 
+  #v2SessionState: SuperDocCollaborationSessionState | null = null;
+  #v2CollaborationBridge:
+    | ({ editor: V2ActiveEditorFacade } & Pick<V2ActiveEditorFacade, 'connection' | 'presence' | 'lock'>)
+    | null = null;
+  #v2ConnectionGeneration = 0;
   /** Latest `collaboration-connection-change` payload, for late readers. */
   #v2ConnectionState: SuperDocCollaborationConnectionChangePayload | null = null;
   #v2ConnectionFailureReported = false;
@@ -1508,6 +1521,7 @@ export class SuperDoc extends EventEmitter<SuperDocEventMap> {
       event === 'active-editor-change' ||
       event === 'collaboration-ready' ||
       event === 'collaboration-connection-change' ||
+      event === 'collaboration-session-change' ||
       event === 'locked'
     ) {
       recordInteraction(this, event, () => args[0]);
@@ -1873,6 +1887,7 @@ export class SuperDoc extends EventEmitter<SuperDocEventMap> {
     this.#onConfig('pdf:document-ready', this.config.onPdfDocumentReady);
     this.#onConfig('sidebar-toggle', this.config.onSidebarToggle);
     this.#onConfig('collaboration-ready', this.config.onCollaborationReady);
+    this.#onConfig('collaboration-session-change', this.config.onCollaborationSessionChange);
     this.#onConfig('collaboration-connection-change', this.config.onCollaborationConnectionChange);
     this.on('collaboration-ready', (payload) => this.#startV2CollaborationEventBridge(payload?.editor ?? null));
     this.#onConfig('editor-update', this.config.onEditorUpdate);
@@ -1922,6 +1937,10 @@ export class SuperDoc extends EventEmitter<SuperDocEventMap> {
   // ---------------------------------------------------------------------------
 
   #stopV2CollaborationEventBridge() {
+    this.#v2ConnectionGeneration++;
+    this.#v2CollaborationBridge = null;
+    const hadSession = this.#v2SessionState !== null;
+    this.#v2SessionState = null;
     if (this.#v2AwarenessUnsub) {
       try {
         this.#v2AwarenessUnsub();
@@ -1946,20 +1965,44 @@ export class SuperDoc extends EventEmitter<SuperDocEventMap> {
       }
       this.#v2ConnectionUnsub = null;
     }
+    if (hadSession) {
+      try {
+        this.emit('collaboration-session-change', { session: null, superdoc: this });
+      } catch {}
+    }
   }
 
   #startV2CollaborationEventBridge(editor: unknown) {
+    const current = this.#v2CollaborationBridge;
+    if (
+      isV2ActiveEditorFacade(editor) &&
+      current?.editor === editor &&
+      current.connection === editor.connection &&
+      current.presence === editor.presence &&
+      current.lock === editor.lock
+    )
+      return;
+    const generation = this.#v2ConnectionGeneration + 1;
     this.#stopV2CollaborationEventBridge();
-    if (!isV2ActiveEditorFacade(editor)) return;
-    this.#startV2AwarenessBridge(editor);
-    this.#startV2LockBridge(editor);
-    this.#startV2ConnectionBridge(editor);
+    if (this.#destroyed || generation !== this.#v2ConnectionGeneration || !isV2ActiveEditorFacade(editor)) return;
+    this.#v2CollaborationBridge = {
+      editor,
+      connection: editor.connection,
+      presence: editor.presence,
+      lock: editor.lock,
+    };
+    this.#startV2AwarenessBridge(editor, generation);
+    if (this.#destroyed || generation !== this.#v2ConnectionGeneration) return;
+    this.#startV2LockBridge(editor, generation);
+    if (this.#destroyed || generation !== this.#v2ConnectionGeneration) return;
+    this.#startV2ConnectionBridge(editor, generation);
   }
 
-  #startV2ConnectionBridge(editor: V2ActiveEditorFacade) {
+  #startV2ConnectionBridge(editor: V2ActiveEditorFacade, generation: number) {
     const connection = editor.connection;
     if (!connection || typeof connection.subscribe !== 'function') return;
     const { documentId } = connection;
+    const fallbackConnectionId = uuidv4();
     // A new room starts a fresh history; the same room keeps it across remounts
     // so a recovery after a document replace is still reported as `recovered`.
     if (this.#v2ConnectionState?.documentId !== documentId) {
@@ -1968,7 +2011,26 @@ export class SuperDoc extends EventEmitter<SuperDocEventMap> {
       this.#v2ConnectionFailureReported = false;
     }
     const publish = (snapshot: V2ConnectionSnapshotLike) => {
-      if (this.#destroyed) return;
+      if (this.#destroyed || generation !== this.#v2ConnectionGeneration) return;
+      const session: SuperDocCollaborationSessionState = {
+        documentId,
+        connectionId: snapshot.connectionId ?? fallbackConnectionId,
+        state: snapshot.state,
+        scope: snapshot.state === 'failed' ? 'unknown' : (snapshot.scope ?? 'unknown'),
+      };
+      const previousSession = this.#v2SessionState;
+      if (
+        !previousSession ||
+        previousSession.connectionId !== session.connectionId ||
+        previousSession.state !== session.state ||
+        previousSession.scope !== session.scope
+      ) {
+        this.#v2SessionState = session;
+        try {
+          this.emit('collaboration-session-change', { session: { ...session }, superdoc: this });
+        } catch {}
+      }
+      if (this.#destroyed || generation !== this.#v2ConnectionGeneration) return;
       const previous = this.#v2ConnectionState;
       if (previous && previous.state === snapshot.state && previous.detail === (snapshot.detail ?? null)) return;
       const payload: SuperDocCollaborationConnectionChangePayload = {
@@ -1996,13 +2058,28 @@ export class SuperDoc extends EventEmitter<SuperDocEventMap> {
         }
       }
     };
+    const publishSafely = (snapshot: V2ConnectionSnapshotLike) => {
+      try {
+        publish(snapshot);
+      } catch {}
+    };
     try {
+      const unsubscribe = connection.subscribe(publishSafely);
+      if (this.#destroyed || generation !== this.#v2ConnectionGeneration) {
+        unsubscribe();
+        return;
+      }
+      this.#v2ConnectionUnsub = unsubscribe;
       const initialSnapshot = connection.getSnapshot?.();
-      if (initialSnapshot) publish(initialSnapshot);
-      this.#v2ConnectionUnsub = connection.subscribe(publish);
+      if (initialSnapshot) publishSafely(initialSnapshot);
     } catch (err) {
+      if (generation === this.#v2ConnectionGeneration && !this.#v2ConnectionUnsub) this.#v2CollaborationBridge = null;
       console.warn('[SuperDoc] v2 connection bridge failed to subscribe', err);
     }
+  }
+
+  getCollaborationSessionState(): SuperDocCollaborationSessionState | null {
+    return this.#v2SessionState ? { ...this.#v2SessionState } : null;
   }
 
   /**
@@ -2014,40 +2091,55 @@ export class SuperDoc extends EventEmitter<SuperDocEventMap> {
     return this.#v2ConnectionState;
   }
 
-  #startV2AwarenessBridge(editor: V2ActiveEditorFacade) {
+  #startV2AwarenessBridge(editor: V2ActiveEditorFacade, generation: number) {
     const presence = editor.presence;
     if (!presence || typeof presence.subscribe !== 'function') return;
     const differ = createV2AwarenessDiffer(() => this.user);
     const publish = (snapshot: V2AwarenessSnapshotLike) => {
-      if (this.#destroyed) return;
+      if (this.#destroyed || generation !== this.#v2ConnectionGeneration) return;
       const payload = differ.next(snapshot);
-      this.emit('awareness-update', { ...payload, superdoc: this });
+      try {
+        this.emit('awareness-update', { ...payload, superdoc: this });
+      } catch {}
     };
     try {
+      const unsubscribe = presence.subscribe(publish);
+      if (this.#destroyed || generation !== this.#v2ConnectionGeneration) {
+        unsubscribe();
+        return;
+      }
+      this.#v2AwarenessUnsub = unsubscribe;
       const initialSnapshot = presence.getSnapshot?.();
       if (initialSnapshot) publish(initialSnapshot);
-      this.#v2AwarenessUnsub = presence.subscribe(publish);
     } catch (err) {
       console.warn('[SuperDoc] v2 awareness bridge failed to subscribe', err);
     }
   }
 
-  #startV2LockBridge(editor: V2ActiveEditorFacade) {
+  #startV2LockBridge(editor: V2ActiveEditorFacade, generation: number) {
     const lock = editor.lock;
     if (!lock || typeof lock.subscribe !== 'function') return;
     const publish = (snapshot: { isLocked?: boolean; lockedBy?: Record<string, unknown> | null }) => {
-      if (this.#destroyed) return;
-      this.#applyLockState(Boolean(snapshot.isLocked), this.#normalizeLockedBy(snapshot.lockedBy ?? null));
+      if (this.#destroyed || generation !== this.#v2ConnectionGeneration) return;
+      try {
+        this.#applyLockState(Boolean(snapshot.isLocked), this.#normalizeLockedBy(snapshot.lockedBy ?? null));
+      } catch {}
     };
     try {
       if (this.#pendingV2LockSeed && typeof lock.setLocked === 'function') {
         const seed = this.#pendingV2LockSeed;
         lock.setLocked(seed.isLocked, seed.isLocked ? seed.lockedBy : null);
-        this.#pendingV2LockSeed = null;
+        if (this.#destroyed || generation !== this.#v2ConnectionGeneration) return;
+        if (this.#pendingV2LockSeed === seed) this.#pendingV2LockSeed = null;
       }
+      const unsubscribe = lock.subscribe(publish);
+      if (this.#destroyed || generation !== this.#v2ConnectionGeneration) {
+        unsubscribe();
+        return;
+      }
+      this.#v2LockUnsub = unsubscribe;
       const initialSnapshot = lock.getSnapshot?.();
       if (initialSnapshot) publish(initialSnapshot);
-      this.#v2LockUnsub = lock.subscribe(publish);
     } catch (err) {
       console.warn('[SuperDoc] v2 lock bridge failed to subscribe', err);
     }
@@ -2898,6 +2990,7 @@ export class SuperDoc extends EventEmitter<SuperDocEventMap> {
     const hadActiveEditor = this.activeEditor !== null;
 
     this.#teardownV2FontsRelay();
+    this.#stopV2CollaborationEventBridge();
     this.activeEditor = null;
     if (this.toolbar?.setActiveEditor) {
       this.toolbar.setActiveEditor(null as unknown as Editor);
@@ -2996,6 +3089,8 @@ export class SuperDoc extends EventEmitter<SuperDocEventMap> {
       // whatever is current, so they are safe on a repeat activation.
       // Stream the v2 document's font report into the SuperDoc `fonts-changed` surface.
       this.#wireV2FontsRelay(editor);
+      if (previous !== this.activeEditor) this.#startV2CollaborationEventBridge(editor);
+      if (!Object.is(this.activeEditor, editor)) return;
       // Keep the built-in toolbar authority tracking the active editor so its
       // projected command state refreshes when the active runtime changes.
       this.toolbar?.setActiveEditor?.(editor);

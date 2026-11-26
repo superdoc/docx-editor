@@ -3299,6 +3299,20 @@ export type SuperDocCollaborationConnectionState = 'connecting' | 'synced' | 'de
  */
 export type SuperDocCollaborationConnectionKind = 'initial' | 'lost' | 'reconnecting' | 'recovered' | 'failed';
 
+export type SuperDocCollaborationScope = 'unknown' | 'read-write' | 'readonly';
+
+export interface SuperDocCollaborationSessionState {
+  documentId: string;
+  connectionId: string;
+  state: SuperDocCollaborationConnectionState;
+  scope: SuperDocCollaborationScope;
+}
+
+export interface SuperDocCollaborationSessionChangePayload {
+  session: SuperDocCollaborationSessionState | null;
+  superdoc: SuperDoc;
+}
+
 /**
  * Payload emitted with the `collaboration-connection-change` event and passed to
  * `Config.onCollaborationConnectionChange`. Emitted for v2 collaboration sessions
@@ -4806,6 +4820,7 @@ export interface Config {
   onSidebarToggle?: (isOpened: boolean) => void;
   /** Callback when collaboration is ready. Receives a wrapper carrying the editor. */
   onCollaborationReady?: (params: SuperDocEditorPayload) => void;
+  onCollaborationSessionChange?: (params: SuperDocCollaborationSessionChangePayload) => void;
   /** Callback when the v2 collaboration connection is lost, retries, recovers, or fails. */
   onCollaborationConnectionChange?: (params: SuperDocCollaborationConnectionChangePayload) => void;
   /** Callback when document is updated. */

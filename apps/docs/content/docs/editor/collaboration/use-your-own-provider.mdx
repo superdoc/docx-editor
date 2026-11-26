@@ -69,6 +69,56 @@ new SuperDoc({ selector: '#editor', document: { url: '/contract.docx', collabora
 - Existing v1 room data is not v2 room data. See [Upgrade a document](/editor/collaboration/upgrade-a-document#migrate-existing-collaboration-data-separately)
   for moving it.
 
+## Observe authenticated permission
+
+Use `getCollaborationSessionState()` and `collaboration-session-change` to combine synchronization with the
+current connection's authenticated scope. The configuration callback is `onCollaborationSessionChange` and
+receives the same `{ session, superdoc }` payload.
+
+```ts
+import { SuperDoc } from 'superdoc';
+
+const superdoc = new SuperDoc({
+  selector: '#editor',
+  document: {
+    url: '/contract.docx',
+    collaboration: {
+      providerType: 'hocuspocus',
+      serverUrl: 'wss://collab.example.com',
+      documentId: 'contract-42',
+      roomMode: 'join',
+    },
+  },
+});
+
+function updateEditingControls() {
+  const session = superdoc.getCollaborationSessionState();
+  const canEdit = session?.state === 'synced' && session.scope === 'read-write';
+  document.querySelectorAll<HTMLButtonElement>('[data-requires-write]').forEach((button) => {
+    button.disabled = !canEdit;
+  });
+}
+
+superdoc.on('collaboration-session-change', updateEditingControls);
+updateEditingControls();
+```
+
+The getter returns `null` before a collaboration session is attached and after it is detached. Detachment emits
+`collaboration-session-change` with `session: null` so host controls can clear the old permission. A session snapshot
+contains `documentId`, an opaque `connectionId`, transport `state`, and `scope`. Scope is `'unknown'` until the
+provider reports fresh authentication, then `'read-write'` or `'readonly'`. Providers without a permission signal
+remain `'unknown'`. Unknown scope does not establish write permission.
+
+Scope becomes unknown when the connection drops or authentication fails. Each connection attempt receives a new
+`connectionId`; callbacks from replaced connections cannot grant permission to the current session. Authentication
+can finish before synchronization, so a known scope alone does not establish readiness. Permission changes emit
+a session event even when transport state does not change. The getter is updated before listeners run, and returns
+a copy of the current snapshot.
+
+Existing `collaboration-connection-change` callbacks and `recovered` keep their transport meaning: a read-only
+connection can recover. Engine mutation checks enforce read-only permission independently of host controls.
+A known engine denial remains in force while reauthentication is pending.
+
 ## Write a provider extension
 
 An extension has three parts:
@@ -100,8 +150,7 @@ const appHocuspocus: SuperDocCollaborationProviderFactory = ({ providerOptions, 
 
   return {
     providerFamily: 'hocuspocus',
-    attach({ ydoc, providerRoomName, onSynced, onDegraded, onFailed, onStateless }) {
-      let synced = false;
+    attach({ ydoc, providerRoomName, onSynced, onDegraded, onFailed, onStateless, onScopeChange }) {
       const socket = new HocuspocusProviderWebsocket({ url });
       const provider = new HocuspocusProvider({
         websocketProvider: socket,
@@ -109,12 +158,16 @@ const appHocuspocus: SuperDocCollaborationProviderFactory = ({ providerOptions, 
         document: ydoc,
         token,
         parameters: { tenant },
-        onSynced() {
-          synced = true;
-          onSynced();
+        onAuthenticated() {
+          const scope = provider.authorizedScope;
+          onScopeChange(scope === 'readonly' || scope === 'read-write' ? scope : 'unknown');
+        },
+        onSynced({ state }) {
+          if (state) onSynced();
+          else onDegraded();
         },
         onDisconnect() {
-          if (synced) onDegraded();
+          onDegraded();
         },
         onAuthenticationFailed() {
           onFailed({ reason: 'authentication_failed' });
@@ -145,6 +198,9 @@ bootstrapSuperDocCollaborationWorker({
 });
 ```
 
+- Call `onScopeChange` when the provider authenticates or changes permission. The runtime updates its write guard before
+  notifying the host. Existing adapters without this callback remain compatible and report unknown scope. A transport
+  may also expose a live `readOnly` getter for enforcement; use `onScopeChange` for host notifications.
 - Use the `ydoc` and `providerRoomName` you are given. Do not create your own `Y.Doc` or build your own room name.
 - `providerFamily` must be `'hocuspocus'`, `'y-websocket'`, or `'liveblocks'`. Choose the protocol your provider speaks.
   SuperDoc uses it to decide how authentication and reconnects behave.

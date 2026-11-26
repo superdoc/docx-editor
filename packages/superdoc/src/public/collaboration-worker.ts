@@ -21,6 +21,7 @@ export interface SuperDocCollaborationProviderAttachInput {
   readonly rootId: string;
   readonly ydoc: YDoc;
   readonly providerRoomName: string;
+  onScopeChange(scope: 'unknown' | 'read-write' | 'readonly'): void;
   onSynced(): void;
   onDegraded(): void;
   onFailed(detail: Record<string, unknown>): void;
@@ -28,6 +29,7 @@ export interface SuperDocCollaborationProviderAttachInput {
 }
 
 export interface SuperDocCollaborationProviderTransport {
+  readonly readOnly?: boolean;
   readonly awareness?: SuperDocCollaborationProviderAwareness | null;
   disconnect(): void;
   destroy(): void;

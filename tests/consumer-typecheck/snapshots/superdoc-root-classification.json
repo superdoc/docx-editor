@@ -1,14 +1,14 @@
 {
   "generatedAt": "2026-09-02T00:00:00.000Z",
   "summary": {
-    "total": 335,
+    "total": 338,
     "byBucket": {
-      "legacy-root": 3,
-      "supported-root": 332
+      "supported-root": 335,
+      "legacy-root": 3
     },
     "byConfidence": {
-      "high": 285,
-      "medium": 50
+      "medium": 50,
+      "high": 288
     }
   },
   "rows": [
@@ -1644,6 +1644,39 @@
       "name": "SuperDocCollaborationConnectionState",
       "bucket": "supported-root",
       "rationale": "Consumer-facing v2 collaboration transport state (connecting | synced | degraded | failed) on SuperDocCollaborationConnectionChangePayload.state/previousState (SD-4997).",
+      "confidence": "high",
+      "source": "core",
+      "inDts": true,
+      "inDcts": true,
+      "inEsm": false,
+      "inCjs": false
+    },
+    {
+      "name": "SuperDocCollaborationScope",
+      "bucket": "supported-root",
+      "rationale": "Provider-authenticated write scope, including unknown admission, exposed by the collaboration session API (SD-7118).",
+      "confidence": "high",
+      "source": "core",
+      "inDts": true,
+      "inDcts": true,
+      "inEsm": false,
+      "inCjs": false
+    },
+    {
+      "name": "SuperDocCollaborationSessionChangePayload",
+      "bucket": "supported-root",
+      "rationale": "Payload for collaboration-session-change and Config.onCollaborationSessionChange (SD-7118).",
+      "confidence": "high",
+      "source": "core",
+      "inDts": true,
+      "inDcts": true,
+      "inEsm": false,
+      "inCjs": false
+    },
+    {
+      "name": "SuperDocCollaborationSessionState",
+      "bucket": "supported-root",
+      "rationale": "Current document and connection identity, transport state and authenticated scope returned by getCollaborationSessionState() (SD-7118).",
       "confidence": "high",
       "source": "core",
       "inDts": true,

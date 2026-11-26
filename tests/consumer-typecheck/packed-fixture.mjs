@@ -1,6 +1,14 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
+
+import { packEngine } from '../../scripts/ci-docx-engine-artifact.mjs';
+
+export function consumerEngineTarball({ env = process.env, pack = packEngine } = {}) {
+  if (env.SUPERDOC_DOCX_ENGINE_TARBALL) return env.SUPERDOC_DOCX_ENGINE_TARBALL;
+  const packed = pack();
+  return packed ? join(dirname(packed.filePath), packed.receipt.tarball.path) : undefined;
+}
 
 export function installPackedSuperdocFixture({ fixtureRoot, superdocTarball, engineTarball, fontsTarball }) {
   const manifestPath = join(fixtureRoot, 'package.json');

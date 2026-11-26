@@ -13,7 +13,7 @@ import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { installPackedSuperdocFixture } from './packed-fixture.mjs';
+import { consumerEngineTarball, installPackedSuperdocFixture } from './packed-fixture.mjs';
 
 const PUBLIC_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
@@ -114,4 +114,23 @@ test('installs an unpublished transitive engine from the sealed local tarball', 
     }
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+test('the consumer fixture installs the engine packed from this checkout unless CI names a tarball', () => {
+  const packed = {
+    filePath: '/checkout/superdoc/public/.ci-docx-engine/engine-consumer-receipt.json',
+    receipt: { tarball: { path: 'superdoc-docx-engine-0.28.0.tgz' } },
+  };
+  assert.equal(
+    consumerEngineTarball({ env: {}, pack: () => packed }),
+    '/checkout/superdoc/public/.ci-docx-engine/superdoc-docx-engine-0.28.0.tgz',
+  );
+  assert.equal(
+    consumerEngineTarball({
+      env: { SUPERDOC_DOCX_ENGINE_TARBALL: '/ci/engine.tgz' },
+      pack: () => assert.fail('a named tarball is not repacked'),
+    }),
+    '/ci/engine.tgz',
+  );
+  assert.equal(consumerEngineTarball({ env: {}, pack: () => null }), undefined);
 });

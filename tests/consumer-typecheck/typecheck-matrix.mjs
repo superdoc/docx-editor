@@ -16,7 +16,7 @@ import { tmpdir } from 'os';
 import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
 
-import { installPackedSuperdocFixture } from './packed-fixture.mjs';
+import { consumerEngineTarball, installPackedSuperdocFixture } from './packed-fixture.mjs';
 import { syncDocsSnippets } from './sync-docs-snippets.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -75,11 +75,11 @@ if (!skipPack) {
     installPackedSuperdocFixture({
       fixtureRoot: __dirname,
       superdocTarball: tarballPath,
-      engineTarball: process.env.SUPERDOC_DOCX_ENGINE_TARBALL,
+      engineTarball: consumerEngineTarball(),
       fontsTarball: fontsTarballPath,
     });
-  } catch {
-    console.error('Failed to install fixture from packed SuperDoc packages.');
+  } catch (error) {
+    console.error('Failed to install fixture from packed SuperDoc packages.', error instanceof Error ? error.message : error);
     process.exit(1);
   } finally {
     rmSync(fontsPackRoot, { recursive: true, force: true });

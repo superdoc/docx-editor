@@ -36,7 +36,7 @@ import { fileURLToPath } from 'node:url';
 import { dirname, resolve, relative, sep, join } from 'node:path';
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 
-import { installPackedSuperdocFixture } from './packed-fixture.mjs';
+import { consumerEngineTarball, installPackedSuperdocFixture } from './packed-fixture.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(here, '..', '..');
@@ -79,7 +79,7 @@ if (doPack) {
   installPackedSuperdocFixture({
     fixtureRoot: here,
     superdocTarball: join(repoRoot, 'packages', 'superdoc', internal ? 'superdoc-internal.tgz' : 'superdoc.tgz'),
-    engineTarball: process.env.SUPERDOC_DOCX_ENGINE_TARBALL,
+    engineTarball: consumerEngineTarball(),
   });
 }
 

@@ -1,17 +1,17 @@
 # superdoc root export inventory (SD-3212 PR A0)
 
-Generated: 2026-11-24T07:55:55.133Z
+Generated: 2026-11-26T17:31:07.642Z
 Source: packed and installed `tests/consumer-typecheck/node_modules/superdoc`
 
 ## Counts
 
 | Source | Path | Count |
 |---|---|---|
-| types.import | `./dist/superdoc/src/public/index.d.ts` | 340 |
-| types.require | `./dist/superdoc/src/public/index.d.cts` | 340 |
+| types.import | `./dist/superdoc/src/public/index.d.ts` | 343 |
+| types.require | `./dist/superdoc/src/public/index.d.cts` | 343 |
 | import | `./dist/superdoc.es.js` | 13 |
 | require | `./dist/superdoc.cjs` | 13 |
-| **union** |  | **340** |
+| **union** |  | **343** |
 
 ## Divergences
 
@@ -19,7 +19,7 @@ Source: packed and installed `tests/consumer-typecheck/node_modules/superdoc`
 - types.require only (not in types.import): 0
 - ESM only (not in CJS): 0
 - CJS only (not in ESM): 0
-- typed but no runtime export (phantom risk): 327
+- typed but no runtime export (phantom risk): 330
 - runtime export but not typed (silent shadow on root): 0
 
 ### Type-only names (no runtime)
@@ -34,6 +34,9 @@ Source: packed and installed `tests/consumer-typecheck/node_modules/superdoc`
 - `BorrowedSuperDocUI`
 - `BuiltInCommandId`
 - `CanPerformPermissionParams`
+- `ChangeAction`
+- `ChangeActionData`
+- `ChangeActionScope`
 - `ChangeActor`
 - `ChangeCause`
 - `ChangeProvenance`
@@ -367,6 +370,9 @@ Source: packed and installed `tests/consumer-typecheck/node_modules/superdoc`
 | `BorrowedSuperDocUI` | ✓ | ✓ |   |   | 3 |   | 1 | 0 | 0 |
 | `BuiltInCommandId` | ✓ | ✓ |   |   | 2 |   | 1 | 0 | 0 |
 | `CanPerformPermissionParams` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
+| `ChangeAction` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
+| `ChangeActionData` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
+| `ChangeActionScope` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
 | `ChangeActor` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
 | `ChangeCause` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
 | `ChangeProvenance` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
@@ -402,7 +408,7 @@ Source: packed and installed `tests/consumer-typecheck/node_modules/superdoc`
 | `ContextMenuSelectContext` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
 | `ContextMenuSelectPayload` | ✓ | ✓ |   |   | 1 |   | 0 | 0 | 0 |
 | `ContextMenuSelectReadiness` | ✓ | ✓ |   |   | 1 |   | 0 | 0 | 0 |
-| `DOCX` | ✓ | ✓ | ✓ | ✓ | 1 |   | 481 | 112 | 2 |
+| `DOCX` | ✓ | ✓ | ✓ | ✓ | 1 |   | 478 | 112 | 2 |
 | `DiagnosticsConfig` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
 | `DiffApplyEligibility` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
 | `DiffApplyEligibilityBlocker` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
@@ -414,7 +420,7 @@ Source: packed and installed `tests/consumer-typecheck/node_modules/superdoc`
 | `DiffPayload` | ✓ | ✓ |   |   | 3 |   | 0 | 0 | 0 |
 | `DirectSurfaceRequest` | ✓ | ✓ |   |   | 1 |   | 0 | 0 | 0 |
 | `DocRange` | ✓ | ✓ |   |   | 1 |   | 0 | 0 | 0 |
-| `Document` | ✓ | ✓ |   |   | 3 |   | 163 | 31 | 6 |
+| `Document` | ✓ | ✓ |   |   | 3 |   | 157 | 31 | 6 |
 | `DocumentApi` | ✓ | ✓ |   |   | 11 |   | 2 | 0 | 0 |
 | `DocumentCollaborationConfig` | ✓ | ✓ |   |   | 6 |   | 14 | 0 | 0 |
 | `DocumentDataSource` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
@@ -448,7 +454,7 @@ Source: packed and installed `tests/consumer-typecheck/node_modules/superdoc`
 | `FontsChangedSource` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
 | `FontsConfig` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
 | `FontsResolvedPayload` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
-| `HTML` | ✓ | ✓ | ✓ | ✓ | 1 |   | 69 | 0 | 0 |
+| `HTML` | ✓ | ✓ | ✓ | ✓ | 1 |   | 64 | 0 | 0 |
 | `HyperlinkActivationContext` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
 | `HyperlinkActivationHandler` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
 | `HyperlinkActivationResult` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
@@ -512,11 +518,11 @@ Source: packed and installed `tests/consumer-typecheck/node_modules/superdoc`
 | `SearchMatch` | ✓ | ✓ |   |   | 3 |   | 0 | 0 | 0 |
 | `SearchStrings` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
 | `SelectionHandle` | ✓ | ✓ |   |   | 1 |   | 0 | 0 | 0 |
-| `SelectionInfo` | ✓ | ✓ |   |   | 2 |   | 1 | 0 | 0 |
+| `SelectionInfo` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
 | `SetEditingRestrictionInput` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
-| `StoryLocator` | ✓ | ✓ |   |   | 1 |   | 4 | 0 | 0 |
+| `StoryLocator` | ✓ | ✓ |   |   | 1 |   | 2 | 0 | 0 |
 | `StructuredDocumentSource` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
-| `SuperDoc` | ✓ | ✓ | ✓ | ✓ | 53 |   | 515 | 84 | 9 |
+| `SuperDoc` | ✓ | ✓ | ✓ | ✓ | 54 |   | 533 | 84 | 9 |
 | `SuperDocActiveEditorExtensions` | ✓ | ✓ |   |   | 1 |   | 0 | 0 | 0 |
 | `SuperDocActiveEditorExtensionsCommands` | ✓ | ✓ |   |   | 1 |   | 0 | 0 | 0 |
 | `SuperDocActiveEditorExtensionsDiagnostics` | ✓ | ✓ |   |   | 1 |   | 0 | 0 | 0 |
@@ -609,7 +615,7 @@ Source: packed and installed `tests/consumer-typecheck/node_modules/superdoc`
 | `SuperDocTelemetryConfig` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
 | `SuperDocTextAddress` | ✓ | ✓ |   |   | 1 |   | 0 | 0 | 0 |
 | `SuperDocTextTarget` | ✓ | ✓ |   |   | 1 |   | 0 | 0 | 0 |
-| `SuperDocTranslations` | ✓ | ✓ |   |   | 2 |   | 4 | 2 | 0 |
+| `SuperDocTranslations` | ✓ | ✓ |   |   | 3 |   | 6 | 2 | 0 |
 | `SuperDocUI` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
 | `SuperDocViewportChangePayload` | ✓ | ✓ |   |   | 1 |   | 0 | 0 | 0 |
 | `SuperDocViewportMetrics` | ✓ | ✓ |   |   | 3 |   | 0 | 0 | 0 |
@@ -633,9 +639,9 @@ Source: packed and installed `tests/consumer-typecheck/node_modules/superdoc`
 | `SurfaceResolver` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
 | `SurfacesConfig` | ✓ | ✓ |   |   | 1 |   | 0 | 0 | 0 |
 | `SurfacesModuleConfig` | ✓ | ✓ |   |   | 1 |   | 0 | 0 | 0 |
-| `TextAddress` | ✓ | ✓ |   |   | 2 |   | 9 | 0 | 0 |
+| `TextAddress` | ✓ | ✓ |   |   | 2 |   | 7 | 0 | 0 |
 | `TextSegment` | ✓ | ✓ |   |   | 1 |   | 1 | 0 | 0 |
-| `TextTarget` | ✓ | ✓ |   |   | 1 |   | 12 | 0 | 0 |
+| `TextTarget` | ✓ | ✓ |   |   | 1 |   | 11 | 0 | 0 |
 | `ThemeColors` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
 | `ThemeConfig` | ✓ | ✓ |   |   | 2 |   | 1 | 0 | 0 |
 | `ThemeResult` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |

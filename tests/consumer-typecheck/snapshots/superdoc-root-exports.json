@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-24T07:55:55.133Z",
+  "generatedAt": "2026-11-26T17:31:07.642Z",
   "ticket": "SD-3212 PR A0",
   "package": "superdoc",
   "rootExport": {
@@ -25,6 +25,9 @@
         "BorrowedSuperDocUI",
         "BuiltInCommandId",
         "CanPerformPermissionParams",
+        "ChangeAction",
+        "ChangeActionData",
+        "ChangeActionScope",
         "ChangeActor",
         "ChangeCause",
         "ChangeProvenance",
@@ -371,6 +374,9 @@
         "BorrowedSuperDocUI",
         "BuiltInCommandId",
         "CanPerformPermissionParams",
+        "ChangeAction",
+        "ChangeActionData",
+        "ChangeActionScope",
         "ChangeActor",
         "ChangeCause",
         "ChangeProvenance",
@@ -743,11 +749,11 @@
     }
   },
   "counts": {
-    "types.import": 340,
-    "types.require": 340,
+    "types.import": 343,
+    "types.require": 343,
     "import": 13,
     "require": 13,
-    "union": 340
+    "union": 343
   },
   "divergences": {
     "typesImportVsRequire": {
@@ -770,6 +776,9 @@
         "BorrowedSuperDocUI",
         "BuiltInCommandId",
         "CanPerformPermissionParams",
+        "ChangeAction",
+        "ChangeActionData",
+        "ChangeActionScope",
         "ChangeActor",
         "ChangeCause",
         "ChangeProvenance",

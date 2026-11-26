@@ -1,14 +1,14 @@
 {
   "generatedAt": "2026-09-02T00:00:00.000Z",
   "summary": {
-    "total": 338,
+    "total": 341,
     "byBucket": {
-      "supported-root": 335,
+      "supported-root": 338,
       "legacy-root": 3
     },
     "byConfidence": {
       "medium": 50,
-      "high": 288
+      "high": 291
     }
   },
   "rows": [
@@ -3690,6 +3690,39 @@
       "name": "BlockChange",
       "bucket": "supported-root",
       "rationale": "Document API per-block change entry inside ChangeRecord.changes.",
+      "confidence": "high",
+      "source": "doc-api",
+      "inDts": true,
+      "inDcts": true,
+      "inEsm": false,
+      "inCjs": false
+    },
+    {
+      "name": "ChangeAction",
+      "bucket": "supported-root",
+      "rationale": "Document API review decision (comment resolve/reopen, tracked change accept/reject) with its times, listed in ChangeRecord.actions.",
+      "confidence": "high",
+      "source": "doc-api",
+      "inDts": true,
+      "inDcts": true,
+      "inEsm": false,
+      "inCjs": false
+    },
+    {
+      "name": "ChangeActionData",
+      "bucket": "supported-root",
+      "rationale": "Document API review decision without its times: the kind, action, target, pre-decision item, actor and optional scope of a ChangeAction.",
+      "confidence": "high",
+      "source": "doc-api",
+      "inDts": true,
+      "inDcts": true,
+      "inEsm": false,
+      "inCjs": false
+    },
+    {
+      "name": "ChangeActionScope",
+      "bucket": "supported-root",
+      "rationale": "Document API tracked-coordinate range and side of a partial tracked change decision, on ChangeActionData.scope.",
       "confidence": "high",
       "source": "doc-api",
       "inDts": true,

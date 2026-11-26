@@ -1,6 +1,9 @@
 import {
   SuperDoc,
   type BlockChange,
+  type ChangeAction,
+  type ChangeActionData,
+  type ChangeActionScope,
   type ChangeActor,
   type ChangeCause,
   type ChangeProvenance,
@@ -12,7 +15,7 @@ import {
   type UserClaimContext,
 } from 'superdoc';
 import type { SuperDocDocumentChange } from 'superdoc/ui';
-import type { ChangeRecord as UiChangeRecord } from 'superdoc/ui';
+import type { ChangeAction as UiChangeAction, ChangeRecord as UiChangeRecord } from 'superdoc/ui';
 
 const signClaim = async ({ documentId, clientId }: UserClaimContext): Promise<string> => `${documentId}:${clientId}`;
 const syncClaim: UserClaim = (ctx) => `${ctx.documentId}:${ctx.clientId}`;
@@ -87,6 +90,19 @@ const stop: () => void = superdoc.ui.document.onChange((change: SuperDocDocument
         void entry.story;
       }
     }
+    const actions: ChangeAction[] | undefined = record.actions;
+    for (const action of actions ?? []) {
+      const sameAction: UiChangeAction = action;
+      const data: ChangeActionData = action;
+      const observedAction: string = action.at.observed;
+      if (action.kind === 'trackedChange') {
+        const scope: ChangeActionScope | undefined = action.scope;
+        const side: 'inserted' | 'deleted' | undefined = scope?.side;
+        const space: 'tracked' | undefined = scope?.target.coordinateSpace;
+        void [side, space];
+      }
+      void [sameAction, data, observedAction];
+    }
     void [sameRecord, actorId, claim, contributors, cause, provenance, origin, declaredAt, observedAt, clientId];
     void [revision, update];
   }
@@ -98,5 +114,12 @@ const verified: ChangeProvenance = 'verified';
 // @ts-expect-error Remote causes are not change record causes.
 const remoteCause: ChangeCause = 'remote';
 
+// @ts-expect-error A comment decision resolves or reopens; accept is for tracked changes.
+const commentAccept: ChangeActionData = { kind: 'comment', action: 'accept', targetId: 'c1', actor: null };
+
+// @ts-expect-error A ChangeAction carries the times of its record.
+const untimedAction: ChangeAction = { kind: 'comment', action: 'resolve', targetId: 'c1', actor: null };
+
+void [commentAccept, untimedAction];
 void [staticUser, syncUser, emptyRetention, badClaimNumber, badClaimReturn, badClaimContext];
 void [badRetentionValue, badRetentionKey, stop, verified, remoteCause];

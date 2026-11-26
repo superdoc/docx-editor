@@ -676,6 +676,9 @@ const _real_PageMetricsSnapshot: AssertNotAny<PageMetricsSnapshot> = true;
 
 import type {
   BlockChange,
+  ChangeAction,
+  ChangeActionData,
+  ChangeActionScope,
   ChangeActor,
   ChangeCause,
   ChangeProvenance,
@@ -685,6 +688,9 @@ import type {
   UserClaimContext,
 } from 'superdoc';
 const _real_BlockChange: AssertNotAny<BlockChange> = true;
+const _real_ChangeAction: AssertNotAny<ChangeAction> = true;
+const _real_ChangeActionData: AssertNotAny<ChangeActionData> = true;
+const _real_ChangeActionScope: AssertNotAny<ChangeActionScope> = true;
 const _real_ChangeActor: AssertNotAny<ChangeActor> = true;
 const _real_ChangeCause: AssertNotAny<ChangeCause> = true;
 const _real_ChangeProvenance: AssertNotAny<ChangeProvenance> = true;

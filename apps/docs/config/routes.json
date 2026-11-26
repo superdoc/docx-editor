@@ -605,6 +605,7 @@
     "/editor/frameworks/sveltekit/",
     "/editor/integration-hooks/",
     "/editor/interaction-permissions/",
+    "/editor/interface-strings/",
     "/editor/license/",
     "/editor/lifecycle-and-events/",
     "/editor/load-and-save-documents/",

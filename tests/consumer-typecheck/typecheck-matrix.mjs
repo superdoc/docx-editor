@@ -196,6 +196,7 @@ async function worker() {
         skipLibCheck: scenario.skipLibCheck,
         noEmit: true,
         esModuleInterop: true,
+        resolveJsonModule: true,
         types: ['node'],
         ...(scenario.noPropertyAccessFromIndexSignature
           ? { noPropertyAccessFromIndexSignature: true }

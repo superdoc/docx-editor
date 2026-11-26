@@ -90,6 +90,7 @@
     },
     "./style.css": "./dist/style.css",
     "./style.layered.css": "./dist/style.layered.css",
+    "./locales/en.json": "./dist/locales/en.json",
     "./collaboration": {
       "types": {
         "import": "./dist/superdoc/src/public/collaboration.d.ts",

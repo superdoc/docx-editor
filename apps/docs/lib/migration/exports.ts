@@ -12,7 +12,7 @@ import { readFile } from 'node:fs/promises';
 import * as ts from 'typescript';
 
 /** Subpaths that are documentation or asset concerns rather than migration surface. */
-const NON_CODE_SUBPATHS = new Set(['.', './style.css', './style.layered.css']);
+const NON_CODE_SUBPATHS = new Set(['.', './style.css', './style.layered.css', './locales/en.json']);
 
 type ParsedExports = { runtime: string[]; types: string[] };
 

@@ -8,7 +8,7 @@
  *
  * For each `exports` entry, one of these must hold:
  *   1. The entry has a `types` field whose target file exists.
- *   2. The entry resolves to an asset file (currently `.css` only).
+ *   2. The entry resolves to an asset file (`.css` or `.json`).
  *   3. The entry is on `RUNTIME_ONLY_ALLOWLIST` with a documented reason.
  *
  * Anything else fails the build.
@@ -26,7 +26,7 @@ const packageJson = require(path.join(packageRoot, 'package.json'));
 // types for the three previously-tolerated runtime-only legacy paths.
 const RUNTIME_ONLY_ALLOWLIST = {};
 
-const ASSET_EXTENSIONS = new Set(['.css']);
+const ASSET_EXTENSIONS = new Set(['.css', '.json']);
 
 function entryAllowlistedAsset(value) {
   if (typeof value === 'string') return ASSET_EXTENSIONS.has(path.extname(value));

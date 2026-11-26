@@ -22,7 +22,15 @@ engine's English to the public bundle. The public `t()` accepts only
 3. For a new area, also compose it in `shared/common/ui-strings/index.ts`,
    in `src/core/i18n/messages/public-ui-english.ts` when the public UI renders it, and in every
    language folder and its `index.ts`. The same test names any area a folder
-   or index misses.
+   or index misses. Give the area a heading in `AREA_TITLES` in
+   `apps/docs/scripts/generate-interface-strings-reference.ts`.
+4. Run `pnpm run generate:interface-strings` in `apps/docs` and commit
+   `apps/docs/generated/interface-strings.md`, the docs page that lists every
+   key. The docs content tests fail when it differs from a fresh run.
+
+The build writes the same English to `dist/locales/en.json`, published as
+`superdoc/locales/en.json` for translation tools
+(`scripts/english-catalog.ts`). It is generated, never edited by hand.
 
 Recorded output covers every string: `src/core/i18n/messages/__snapshots__/inventory/`
 records each key in English and every bundled language, and so do the
@@ -111,7 +119,10 @@ format their parser reads.
 
 1. Create `src/core/i18n/messages/<tag>/` with one file per English area.
    Copy the pt-BR files: each one type-imports its English area and ends with
-   `satisfies Partial<Record<keyof typeof english, string>>`.
+   `satisfies Partial<Record<keyof typeof english, string>>`. A translator
+   working in a translation tool starts from `superdoc/locales/en.json`
+   instead; the docs page `/editor/interface-strings` lists each key with its
+   placeholders.
 2. Write `index.ts` to compose the areas into one object named after the tag
    in camelCase (`ptBR`, `es`) that `satisfies LocaleMessages`.
 3. Add one entry to `BUNDLED_PACKS` in `src/core/i18n/messages/index.ts`

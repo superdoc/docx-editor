@@ -27,6 +27,7 @@ const SUPPORTED_EXPORTS = [
   { specifier: 'superdoc', key: '.' },
   { specifier: 'superdoc/style.css', key: './style.css' },
   { specifier: 'superdoc/style.layered.css', key: './style.layered.css' },
+  { specifier: 'superdoc/locales/en.json', key: './locales/en.json' },
   // v2-native public custom-UI entries. Restored as v2-native controllers
   // (not the removed v1 editor UI subpaths); see packages/superdoc/src/public/ui.ts.
   { specifier: 'superdoc/ui', key: './ui' },

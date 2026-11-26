@@ -10,6 +10,8 @@ import { nodePolyfills } from 'vite-plugin-node-polyfills';
 import vue from '@vitejs/plugin-vue'
 import layeredCssPlugin from './vite-plugin-layered-css.mjs';
 import { preserveV2WorkerAssetPlugin } from './vite-plugin-v2-worker-asset.mjs';
+import { englishCatalogPlugin } from './scripts/english-catalog.ts';
+import { uiStrings } from '../../shared/common/ui-strings/index.ts';
 import { devNodeGlobalsPlugin } from './vite-plugin-node-polyfills-dev.mjs';
 import { nodeStdlibEntriesPlugin } from './vite-plugin-node-stdlib-entries.mjs';
 
@@ -175,6 +177,7 @@ export default defineConfig(({ mode, command }) => {
     vue(),
     layeredCssPlugin(),
     preserveV2WorkerAssetPlugin(),
+    englishCatalogPlugin(uiStrings),
     !skipDts && dts({
       // Foundational sources (superdoc, document-api) are
       // always included; relocation patterns come from the canonical

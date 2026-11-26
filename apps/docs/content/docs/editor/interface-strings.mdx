@@ -1,0 +1,76 @@
+---
+title: Interface strings
+description: Every built-in label you can translate, with its English text, placeholders, and plural forms, and the en.json file to load into a translation tool.
+---
+
+This page lists every key you can set in [`translations`](/editor/localization#replace-built-in-text), grouped by area,
+with the English text SuperDoc shows for it. Use it to translate SuperDoc into a language it doesn't ship, or to replace
+individual labels.
+
+- **Placeholders** lists the `{placeholders}` a value can use. Keep them as written; SuperDoc fills them in.
+- **Plural** marks values in ICU plural syntax. Write every plural form your language uses; see
+  [Labels with a count](/editor/localization#labels-with-a-count).
+
+## Use a translation tool
+
+The `superdoc` package ships the same keys and English text as one flat JSON file, `superdoc/locales/en.json`:
+
+```json
+{
+  "toolbar.bold": "Bold",
+  "comments.moreReplies": "{count, plural, one {# more reply} other {# more replies}}"
+}
+```
+
+Upload `node_modules/superdoc/dist/locales/en.json` to a translation tool, such as Crowdin or Lokalise, as the source
+file in flat JSON format with ICU message syntax. Download each language as flat JSON and pass it to `translations`
+under that language's tag.
+
+TypeScript does not check the keys of a JSON file against `SuperDocTranslations`, so SuperDoc ignores a misspelled key
+without an error. Compare each downloaded file with `en.json`, for example in a test:
+
+```ts
+import english from 'superdoc/locales/en.json' with { type: 'json' };
+import french from './locales/fr.json' with { type: 'json' };
+
+const unknownKeys = Object.keys(french).filter((key) => !Object.hasOwn(english, key));
+const untranslatedKeys = Object.keys(english).filter((key) => !Object.hasOwn(french, key));
+```
+
+`unknownKeys` should be empty. `untranslatedKeys` lists the labels that fall back to English.
+
+## Find keys a new version added
+
+Within a major version, SuperDoc only adds keys; see [When keys change](/editor/localization#when-keys-change). To find
+the keys a new version added, compare its `en.json` with the one from the version you use. Save this script as
+`compare-en.mjs`:
+
+```js
+const [oldVersion, newVersion] = process.argv.slice(2);
+
+async function englishCatalog(version) {
+  const url = `https://cdn.jsdelivr.net/npm/superdoc@${version}/dist/locales/en.json`;
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`superdoc@${version} has no locales/en.json (HTTP ${response.status})`);
+  return response.json();
+}
+
+const [before, after] = await Promise.all([englishCatalog(oldVersion), englishCatalog(newVersion)]);
+for (const [key, english] of Object.entries(after)) {
+  if (!Object.hasOwn(before, key)) console.log(`added    ${key}: ${english}`);
+  else if (before[key] !== english) console.log(`changed  ${key}: ${english}`);
+}
+for (const key of Object.keys(before)) {
+  if (!Object.hasOwn(after, key)) console.log(`removed  ${key}`);
+}
+```
+
+Run `node compare-en.mjs <old> <new>` with the version you use and the version you upgrade to. Both versions must ship
+`en.json`; the script stops with an error for a version that doesn't.
+
+Translate the `added` and `changed` keys before you upgrade, or the readers of your language see them in English.
+`removed` keys appear only when you compare across a major version.
+
+## All keys
+
+<include>../../../generated/interface-strings.md</include>

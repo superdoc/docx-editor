@@ -202,6 +202,9 @@ new SuperDoc({
 - The interface's `lang` attribute is your tag, so screen readers read every label in that language, including labels
   that fell back to English. Translate every label your interface shows to avoid mixed-language text.
 
+[Interface strings](/editor/interface-strings) lists every key with its English text and placeholders. The package also
+ships them as `superdoc/locales/en.json`, a flat JSON file you can load into a translation tool.
+
 SuperDoc does not review or test languages it does not ship: their wording, Word terms and plural forms are yours. To
 add a language for everyone, [contribute it](#contribute-a-language).
 
@@ -214,14 +217,16 @@ with `satisfies`, so TypeScript checks every key:
 
 With i18next, pass `(language, key) => i18next.getFixedT(language)(key)`.
 
-Avoid loading SuperDoc keys from a JSON file. TypeScript does not check the keys of a JSON import against
-`SuperDocTranslations`, so a misspelled key would be silently ignored.
+TypeScript does not check the keys of a JSON import against `SuperDocTranslations`, so a misspelled key in a JSON file
+is silently ignored. If your translations come from a translation tool as JSON, compare their keys with
+`superdoc/locales/en.json`; see [Use a translation tool](/editor/interface-strings#use-a-translation-tool).
 
 ### When keys change
 
 The keys are part of SuperDoc's public API. Within a major version, SuperDoc only adds keys. If a key is renamed, the
 old name keeps working until the next major version, and SuperDoc logs a warning that names the new key. Keys are
-removed only in a major version.
+removed only in a major version. To find the keys a version added, compare its `en.json` with the previous version's;
+see [Find keys a new version added](/editor/interface-strings#find-keys-a-new-version-added).
 
 ### Which value wins
 

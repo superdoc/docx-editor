@@ -292,6 +292,7 @@ const publicContract = {
   asset: [
     { subpath: './style.css', tier: 'asset', note: 'CSS bundle; no types' },
     { subpath: './style.layered.css', tier: 'asset', note: 'Layered CSS bundle; no types' },
+    { subpath: './locales/en.json', tier: 'asset', note: 'English interface strings for translation tools; no types' },
   ],
   deprecated: [],
 };

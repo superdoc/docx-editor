@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { access, readFile, readdir } from 'node:fs/promises';
-import { fileURLToPath } from 'node:url';
+import { access, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { test } from 'node:test';
 import ts from 'typescript';
 import { loader } from 'fumadocs-core/source';
@@ -11,15 +13,21 @@ const contentRoot = new URL('../content/docs/', import.meta.url);
 const RAW_TEXT = { serializers: [(text) => text] };
 const recording = (name) => fileURLToPath(new URL(`__snapshots__/content/${name}.txt`, import.meta.url));
 
-test('config references regenerate to the committed files', () => {
-  const generate = spawnSync('pnpm', ['run', 'generate:config-reference'], { cwd: appRoot, encoding: 'utf8' });
-  assert.equal(generate.status, 0, generate.stderr);
+test('config and interface string references regenerate to the committed files', () => {
+  for (const script of ['generate:config-reference', 'generate:interface-strings']) {
+    const generate = spawnSync('pnpm', ['run', script], { cwd: appRoot, encoding: 'utf8' });
+    assert.equal(generate.status, 0, generate.stderr);
+  }
   const status = spawnSync('git', ['status', '--porcelain', '--untracked-files=all', '--', 'generated'], {
     cwd: appRoot,
     encoding: 'utf8',
   });
   assert.equal(status.status, 0, status.stderr);
-  assert.equal(status.stdout, '', 'Commit the output of `pnpm run generate:config-reference`.');
+  assert.equal(
+    status.stdout,
+    '',
+    'Commit the output of `pnpm run generate:config-reference` and `pnpm run generate:interface-strings`.',
+  );
 });
 
 test('interaction permissions guide separates instance actions, resolver checks, and backend authorization', async () => {
@@ -4772,6 +4780,69 @@ test('Document API calls in code examples match the generated contract', async (
   assert.deepEqual(unknownCalls, []);
 });
 
+test('included Markdown is committed generator output', async () => {
+  const generatedRoot = fileURLToPath(new URL('../generated/', import.meta.url));
+  const invalidIncludes = [];
+  for (const file of await collectMdxFiles(contentRoot)) {
+    for (const include of collectMarkdownIncludes(await readFile(file, 'utf8'), file)) {
+      if (!fileURLToPath(include).startsWith(generatedRoot) || !(await pathExists(include))) {
+        invalidIncludes.push(`${file.pathname}: ${include.pathname}`);
+      }
+    }
+  }
+  assert.deepEqual(invalidIncludes, []);
+});
+
+test('interface string version comparison lists added, changed, and removed keys and stops on a missing catalog', async (context) => {
+  const page = await readFile(new URL('editor/interface-strings.mdx', contentRoot), 'utf8');
+  const script = collectFencedCodeBlocks(page).find((block) => block.code.includes('englishCatalog'));
+  assert.ok(script, 'interface-strings.mdx no longer shows the version comparison script');
+
+  const directory = await mkdtemp(join(tmpdir(), 'interface-strings-'));
+  context.after(() => rm(directory, { recursive: true, force: true }));
+  const scriptPath = join(directory, 'compare-en.mjs');
+  const fetchStubPath = join(directory, 'fetch-stub.mjs');
+  const catalogUrl = (version) => `https://cdn.jsdelivr.net/npm/superdoc@${version}/dist/locales/en.json`;
+  const catalogs = {
+    [catalogUrl('1.0.0')]: {
+      'toolbar.bold': 'Bold',
+      'toolbar.highlight': 'Highlight',
+      'toolbar.italic': 'Italic',
+      'toolbar.strike': 'Strikethrough',
+    },
+    [catalogUrl('1.1.0')]: {
+      'toolbar.bold': 'Bold',
+      'toolbar.italic': 'Italic text',
+      'toolbar.strike': 'Strikethrough',
+      'toolbar.underline': 'Underline',
+    },
+  };
+  await writeFile(scriptPath, script.code);
+  await writeFile(
+    fetchStubPath,
+    `const catalogs = ${JSON.stringify(catalogs)};
+globalThis.fetch = async (url) =>
+  Object.hasOwn(catalogs, url) ? Response.json(catalogs[url]) : new Response('Not found', { status: 404 });
+`,
+  );
+  const compare = (...versions) =>
+    spawnSync(process.execPath, ['--import', pathToFileURL(fetchStubPath).href, scriptPath, ...versions], {
+      encoding: 'utf8',
+    });
+
+  const upgrade = compare('1.0.0', '1.1.0');
+  assert.equal(upgrade.status, 0, upgrade.stderr);
+  assert.equal(
+    upgrade.stdout,
+    'changed  toolbar.italic: Italic text\nadded    toolbar.underline: Underline\nremoved  toolbar.highlight\n',
+  );
+
+  const missing = compare('0.9.0', '1.1.0');
+  assert.notEqual(missing.status, 0);
+  assert.equal(missing.stdout, '');
+  assert.match(missing.stderr, /superdoc@0\.9\.0 has no locales\/en\.json \(HTTP 404\)/u);
+});
+
 test('included code resolves inside a typechecked source directory', async () => {
   const invalidIncludes = [];
   const includedSnippets = new Set();
@@ -4939,12 +5010,20 @@ function validateHtmlFragment(html) {
   return issues;
 }
 
-function collectCodeIncludes(markdown, file) {
+function collectIncludes(markdown, file) {
   return [...markdown.matchAll(/<include(\s[^>]*)?>([^<]+)<\/include>/gu)].map((match) => {
     const reference = match[2].trim().split('#')[0];
     const base = /(?:^|\s)cwd(?:\s|$)/u.test(match[1] ?? '') ? new URL('../', import.meta.url) : file;
     return new URL(reference, base);
   });
+}
+
+function collectCodeIncludes(markdown, file) {
+  return collectIncludes(markdown, file).filter((include) => !include.pathname.endsWith('.md'));
+}
+
+function collectMarkdownIncludes(markdown, file) {
+  return collectIncludes(markdown, file).filter((include) => include.pathname.endsWith('.md'));
 }
 
 function collectFencedCode(markdown) {

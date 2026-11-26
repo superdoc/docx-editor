@@ -5,21 +5,25 @@ import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import {
   checkRedirects,
+  checkSourceRoutes,
   generateRedirects,
   generateRouteManifest,
   markdownPathForDocumentationRoute,
   renderRedirects,
+  routesForSourcePages,
   validateRouteHistory,
   validateRedirectState,
 } from '../scripts/redirects.mjs';
 
-async function createFixture(t, { redirects, routes, pages, files = [], documentationRoot }) {
+async function createFixture(t, { redirects, routes, pages, files = [], sources = [], documentationRoot }) {
   const root = await mkdtemp(join(tmpdir(), 'superdoc-docs-redirects-'));
   t.after(() => rm(root, { force: true, recursive: true }));
 
   const redirectsPath = join(root, 'redirects.json');
   const routesPath = join(root, 'routes.json');
   const outputDirectory = join(root, 'out');
+  const contentRoot = join(root, 'content');
+  await mkdir(contentRoot, { recursive: true });
   await writeFile(redirectsPath, `${JSON.stringify(redirects, null, 2)}\n`);
   await writeFile(routesPath, `${JSON.stringify({ routes }, null, 2)}\n`);
 
@@ -38,7 +42,19 @@ async function createFixture(t, { redirects, routes, pages, files = [], document
     await writeFile(outputPath, 'Export');
   }
 
-  return { outputDirectory, redirectsPath, routesPath, ...(documentationRoot ? { documentationRoot } : {}) };
+  for (const source of sources) {
+    const sourcePath = join(contentRoot, source);
+    await mkdir(dirname(sourcePath), { recursive: true });
+    await writeFile(sourcePath, '# Page\n');
+  }
+
+  return {
+    contentRoot,
+    outputDirectory,
+    redirectsPath,
+    routesPath,
+    ...(documentationRoot ? { documentationRoot } : {}),
+  };
 }
 
 const emptyConfigSections = { pageMoves: [], retiredRoutes: [] };
@@ -375,6 +391,7 @@ test('requires new routes to be recorded and keeps route history append-only', a
     redirects: { redirects: [], ...emptyConfigSections },
     routes: ['/docs/existing/'],
     pages: ['/docs/existing/', '/docs/new/'],
+    sources: ['docs/existing.mdx', 'docs/new.mdx'],
   });
   await generateRedirects(fixture);
 
@@ -489,6 +506,7 @@ test('drops the retired namespace when regenerating the manifest', async (t) => 
     },
     routes: ['/docs/editor/quickstart/'],
     pages: ['/editor/quickstart/'],
+    sources: ['editor/quickstart.mdx'],
   });
 
   const result = await generateRouteManifest(fixture);
@@ -608,6 +626,7 @@ test('completes the real launch-epoch transition through the CI path', async (t)
     redirects: { redirects: [], pageMoves: [], retiredRoutes: [], launchEpoch },
     routes: [...baseRoutes],
     pages: migrated,
+    sources: migrated.map((route) => (route === '/' ? 'index.mdx' : `${route.slice(1, -1)}.mdx`)),
     // Next.js writes these beside the pages once they own the root. Neither is
     // an authored page, so neither may enter the manifest or the sitemap.
     files: ['/404/index.html', '/_not-found/index.html'],
@@ -840,4 +859,121 @@ test('accepts the root as a page route only where it is one', () => {
   // documentation home. Discovery never emits it as a page there, so accepting
   // it would generate a root redirect for something that is not a route.
   assert.throws(() => move('docs', '/docs/start/'), /not a documentation page route while the pages live under/u);
+});
+
+test('maps source pages to the routes Fumadocs serves', () => {
+  assert.deepEqual(
+    [...routesForSourcePages(['index.mdx', 'editor/index.mdx', 'editor/quickstart.mdx', 'editor/notes.md'])].sort(),
+    ['/', '/editor/', '/editor/notes/', '/editor/quickstart/'],
+  );
+  assert.deepEqual([...routesForSourcePages(['editor/quickstart.mdx'], 'docs')], ['/docs/editor/quickstart/']);
+  assert.deepEqual([...routesForSourcePages(['(guides)/setup.mdx'])], ['/setup/']);
+  assert.deepEqual([...routesForSourcePages(['guide.mdx', 'guide/index.mdx'])].sort(), ['/guide/', '/guide/index/']);
+});
+
+test('rejects a manifest missing the index page that shares a name with a sibling page', async (t) => {
+  const fixture = await createFixture(t, {
+    redirects: { redirects: [], ...emptyConfigSections },
+    routes: ['/guide/'],
+    pages: [],
+    sources: ['guide.mdx', 'guide/index.mdx'],
+  });
+
+  await assert.rejects(checkSourceRoutes(fixture), /- \/guide\/index\//u);
+});
+
+test('skips dot-prefixed source files and folders the way Fumadocs does', async (t) => {
+  const fixture = await createFixture(t, {
+    redirects: { redirects: [], ...emptyConfigSections },
+    routes: ['/'],
+    pages: [],
+    sources: ['index.mdx', 'editor/visible.mdx', 'editor/.draft.md', 'editor/.hidden/page.mdx'],
+  });
+
+  await assert.rejects(checkSourceRoutes(fixture), {
+    message: [
+      'Documentation source pages are missing from config/routes.json:',
+      '- /editor/visible/',
+      '',
+      'Run pnpm --filter @superdoc/docs generate:routes.',
+    ].join('\n'),
+  });
+  await generateRouteManifest(fixture);
+  assert.deepEqual(JSON.parse(await readFile(fixture.routesPath, 'utf8')), { routes: ['/', '/editor/visible/'] });
+});
+
+test('accepts an exported dot-prefixed file as a redirect destination', async (t) => {
+  const fixture = await createFixture(t, {
+    redirects: {
+      redirects: [{ source: '/app-links/', destination: '/.well-known/assetlinks.json', status: 301, reason: 'Probe.' }],
+      ...emptyConfigSections,
+    },
+    routes: ['/'],
+    pages: ['/'],
+    files: ['/.well-known/assetlinks.json'],
+  });
+
+  assert.deepEqual(await generateRedirects(fixture), {
+    outputPath: join(fixture.outputDirectory, '_redirects'),
+    redirectCount: 1,
+  });
+});
+
+test('records source pages the same way on every run when a previous export is present', async (t) => {
+  const fixture = await createFixture(t, {
+    redirects: { redirects: [], ...emptyConfigSections },
+    routes: ['/'],
+    pages: ['/', '/old-draft/'],
+    sources: ['index.mdx', 'new-page.mdx'],
+  });
+
+  for (const addedRouteCount of [1, 0]) {
+    assert.deepEqual(await generateRouteManifest(fixture), { addedRouteCount, retiredRouteCount: 0, routeCount: 2 });
+    assert.deepEqual(JSON.parse(await readFile(fixture.routesPath, 'utf8')), { routes: ['/', '/new-page/'] });
+  }
+});
+
+test('rejects a source page missing from the route manifest and names the fix', async (t) => {
+  const fixture = await createFixture(t, {
+    redirects: { redirects: [], ...emptyConfigSections },
+    routes: ['/', '/editor/'],
+    pages: [],
+    sources: ['index.mdx', 'editor/index.mdx', 'editor/new-page.mdx', 'editor/_media/diagram.png'],
+  });
+
+  await assert.rejects(checkSourceRoutes(fixture), {
+    message: [
+      'Documentation source pages are missing from config/routes.json:',
+      '- /editor/new-page/',
+      '',
+      'Run pnpm --filter @superdoc/docs generate:routes.',
+    ].join('\n'),
+  });
+});
+
+test('accepts recorded and historical routes when checking source pages', async (t) => {
+  const fixture = await createFixture(t, {
+    redirects: { redirects: [], ...emptyConfigSections },
+    routes: ['/', '/editor/', '/editor/quickstart/', '/editor/removed-page/'],
+    pages: [],
+    sources: ['index.mdx', 'editor/index.mdx', 'editor/quickstart.mdx'],
+  });
+
+  assert.deepEqual(await checkSourceRoutes(fixture), { sourceRouteCount: 3 });
+});
+
+test('records source pages without a built export', async (t) => {
+  const fixture = await createFixture(t, {
+    redirects: { redirects: [], ...emptyConfigSections },
+    routes: ['/', '/editor/removed-page/'],
+    pages: [],
+    sources: ['index.mdx', 'editor/new-page.mdx'],
+  });
+
+  const result = await generateRouteManifest(fixture);
+  assert.deepEqual(result, { addedRouteCount: 1, retiredRouteCount: 0, routeCount: 3 });
+  assert.deepEqual(JSON.parse(await readFile(fixture.routesPath, 'utf8')), {
+    routes: ['/', '/editor/new-page/', '/editor/removed-page/'],
+  });
+  await assert.doesNotReject(checkSourceRoutes(fixture));
 });

@@ -6,11 +6,14 @@ import { dirname, relative, resolve, sep } from 'node:path';
 import process from 'node:process';
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
+import { getSlugs } from 'fumadocs-core/source/plugins/slugs';
 
 const scriptDirectory = dirname(fileURLToPath(import.meta.url));
 const defaultOutputDirectory = resolve(scriptDirectory, '../out');
 const defaultRedirectsPath = resolve(scriptDirectory, '../config/redirects.json');
 const defaultRoutesPath = resolve(scriptDirectory, '../config/routes.json');
+const defaultContentRoot = resolve(scriptDirectory, '../content/docs');
+const regenerateRoutesCommand = 'pnpm --filter @superdoc/docs generate:routes';
 // Where the export writes documentation pages, relative to the export root.
 // `.` once the pages own the root namespace.
 const defaultDocumentationRoot = '.';
@@ -522,6 +525,75 @@ export async function collectDocumentationRoutes(
   return new Set(routes);
 }
 
+async function collectPageFiles(directory) {
+  const entries = await readdir(directory, { withFileTypes: true });
+  const files = await Promise.all(
+    entries
+      .filter((entry) => !entry.name.startsWith('.'))
+      .map(async (entry) => {
+        const entryPath = resolve(directory, entry.name);
+        if (entry.isDirectory()) return collectPageFiles(entryPath);
+        return /\.mdx?$/u.test(entry.name) ? [entryPath] : [];
+      }),
+  );
+  return files.flat();
+}
+
+function isIndexPage(pagePath) {
+  return /(^|\/)index\.mdx?$/u.test(pagePath);
+}
+
+export function routesForSourcePages(pagePaths, documentationRoot = defaultDocumentationRoot) {
+  const routePrefix = documentationRoot === '.' ? '' : `/${documentationRoot}`;
+  const taken = new Set(pagePaths.filter((pagePath) => !isIndexPage(pagePath)).map((pagePath) => getSlugs(pagePath).join('/')));
+  const indexSlugs = pagePaths.filter(isIndexPage).map((pagePath) => {
+    const slugs = getSlugs(pagePath);
+    return taken.has(slugs.join('/')) ? [...slugs, 'index'] : slugs;
+  });
+  return new Set(
+    [...[...taken].map((slug) => slug.split('/')), ...indexSlugs].map((slugs) =>
+      slugs.length === 0 ? `${routePrefix}/` : `${routePrefix}/${slugs.join('/')}/`,
+    ),
+  );
+}
+
+export async function collectSourceRoutes(contentRoot = defaultContentRoot, documentationRoot = defaultDocumentationRoot) {
+  let pageFiles;
+  try {
+    pageFiles = await collectPageFiles(contentRoot);
+  } catch {
+    throw new Error(`Documentation source pages are missing: ${contentRoot}`);
+  }
+  return routesForSourcePages(
+    pageFiles.map((file) => relative(contentRoot, file).split(sep).join('/')),
+    documentationRoot,
+  );
+}
+
+export async function checkSourceRoutes({
+  routesPath = defaultRoutesPath,
+  contentRoot = defaultContentRoot,
+  documentationRoot = defaultDocumentationRoot,
+} = {}) {
+  const [routeManifest, sourceRoutes] = await Promise.all([
+    readJson(routesPath, 'route manifest'),
+    collectSourceRoutes(contentRoot, documentationRoot),
+  ]);
+  const knownRoutes = parseRouteManifest(routeManifest);
+  const unrecordedRoutes = [...sourceRoutes].filter((route) => !knownRoutes.has(route)).sort();
+  if (unrecordedRoutes.length > 0) {
+    throw new Error(
+      [
+        'Documentation source pages are missing from config/routes.json:',
+        ...unrecordedRoutes.map((route) => `- ${route}`),
+        '',
+        `Run ${regenerateRoutesCommand}.`,
+      ].join('\n'),
+    );
+  }
+  return { sourceRouteCount: sourceRoutes.size };
+}
+
 export function validateRedirectState({
   redirectConfig,
   knownRoutes,
@@ -594,7 +666,7 @@ export function validateRedirectState({
           'Built documentation routes are missing from config/routes.json:',
           ...unrecordedRoutes.map((route) => `- ${route}`),
           '',
-          'Run pnpm --filter @superdoc/docs generate:routes after the build.',
+          `Run ${regenerateRoutesCommand}.`,
         ].join('\n'),
       );
     }
@@ -684,22 +756,26 @@ export async function checkRedirects({
 export async function generateRouteManifest({
   redirectsPath = defaultRedirectsPath,
   routesPath = defaultRoutesPath,
-  outputDirectory = defaultOutputDirectory,
   documentationRoot = defaultDocumentationRoot,
+  contentRoot = defaultContentRoot,
 } = {}) {
-  const state = await loadState({ redirectsPath, routesPath, outputDirectory, documentationRoot });
-  validateRedirectState(state);
-  const { launchEpoch } = parseRedirectConfig(state.redirectConfig, state.documentationRoot);
+  const [redirectConfig, routeManifest, sourceRoutes] = await Promise.all([
+    readJson(redirectsPath, 'redirect configuration'),
+    readJson(routesPath, 'route manifest'),
+    collectSourceRoutes(contentRoot, documentationRoot),
+  ]);
+  const knownRoutes = parseRouteManifest(routeManifest);
+  const { launchEpoch } = parseRedirectConfig(redirectConfig, documentationRoot);
   // A launch epoch retires a namespace outright, so its routes must not be
   // carried into the manifest it is retiring them from.
   const retained = launchEpoch
-    ? [...state.knownRoutes].filter((route) => !route.startsWith(launchEpoch.retiredPrefix))
-    : [...state.knownRoutes];
-  const routes = [...new Set([...retained, ...state.activeRoutes])].sort();
+    ? [...knownRoutes].filter((route) => !route.startsWith(launchEpoch.retiredPrefix))
+    : [...knownRoutes];
+  const routes = [...new Set([...retained, ...sourceRoutes])].sort();
   await writeFile(routesPath, `${JSON.stringify({ routes }, null, 2)}\n`);
   return {
-    addedRouteCount: routes.filter((route) => !state.knownRoutes.has(route)).length,
-    retiredRouteCount: state.knownRoutes.size - retained.length,
+    addedRouteCount: routes.filter((route) => !knownRoutes.has(route)).length,
+    retiredRouteCount: knownRoutes.size - retained.length,
     routeCount: routes.length,
   };
 }
@@ -720,12 +796,17 @@ async function run() {
     );
     return;
   }
+  if (command === 'check-source') {
+    const result = await checkSourceRoutes();
+    console.log(`Checked ${result.sourceRouteCount} documentation source pages against config/routes.json.`);
+    return;
+  }
   if (command === 'routes') {
     const result = await generateRouteManifest();
     console.log(`Recorded ${result.routeCount} documentation routes (${result.addedRouteCount} new).`);
     return;
   }
-  throw new Error('Usage: redirects.mjs <generate|check|routes>');
+  throw new Error('Usage: redirects.mjs <generate|check|check-source|routes>');
 }
 
 const invokedScript = process.argv[1] ? resolve(process.argv[1]) : undefined;

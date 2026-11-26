@@ -519,3 +519,42 @@ test('compilation identity reuses unchanged bytes across commits and invalidates
   writeFileSync(path.join(v2Root, 'source.ts'), 'export const value = 2;');
   assert.notEqual(observeEngineContentIdentity({ repoRoot: root, v2Root }).digest, initial);
 });
+
+test('agent instruction files and .claude rules are not engine inputs, but the guides beside them and source edits are', () => {
+  withTemp((repoRoot) => {
+    const v2Root = path.join(repoRoot, 'superdoc', 'v2');
+    const headless = path.join(v2Root, 'headless');
+    mkdirSync(headless, { recursive: true });
+    writeFileSync(path.join(headless, 'source.ts'), 'export const value = 1;\n');
+    writeFileSync(path.join(headless, 'README.md'), 'published package readme\n');
+    writeFileSync(path.join(v2Root, 'AGENTS.md'), 'guide\n');
+    symlinkSync('AGENTS.md', path.join(v2Root, 'CLAUDE.md'));
+    const rules = path.join(v2Root, '.claude', 'rules');
+    mkdirSync(rules, { recursive: true });
+    writeFileSync(path.join(rules, 'review.md'), 'review rule\n');
+    const noGit = observeEngineInputIdentity({ v2Root, repoRoot });
+    runGit(repoRoot, 'init', '--quiet');
+    runGit(repoRoot, 'add', '.');
+    runGit(repoRoot, '-c', 'user.name=SuperDoc Test', '-c', 'user.email=superdoc-test@example.invalid', 'commit', '--quiet', '-m', 'fixture');
+    const provenance = observeEngineInputIdentity({ v2Root, repoRoot });
+    const compilation = observeEngineContentIdentity({ v2Root, repoRoot });
+
+    writeFileSync(path.join(v2Root, 'AGENTS.md'), 'edited guide\n');
+    writeFileSync(path.join(headless, 'AGENTS.md'), 'new package guide\n');
+    writeFileSync(path.join(headless, 'CLAUDE.local.md'), 'local notes\n');
+    writeFileSync(path.join(rules, 'review.md'), 'edited review rule\n');
+    writeFileSync(path.join(rules, 'new.md'), 'new rule\n');
+    assertEngineInputIdentity(provenance, observeEngineInputIdentity({ v2Root, repoRoot }));
+    assert.equal(observeEngineContentIdentity({ v2Root, repoRoot }).digest, compilation.digest);
+    rmSync(path.join(repoRoot, '.git'), { recursive: true, force: true });
+    assertEngineInputIdentity(noGit, observeEngineInputIdentity({ v2Root, repoRoot }));
+    runGit(repoRoot, 'init', '--quiet');
+    runGit(repoRoot, 'add', '.');
+    runGit(repoRoot, '-c', 'user.name=SuperDoc Test', '-c', 'user.email=superdoc-test@example.invalid', 'commit', '--quiet', '-m', 'fixture');
+    const committed = observeEngineInputIdentity({ v2Root, repoRoot });
+
+    writeFileSync(path.join(headless, 'README.md'), 'edited readme\n');
+    assert.throws(() => assertEngineInputIdentity(committed, observeEngineInputIdentity({ v2Root, repoRoot })), /does not match the current checkout/u);
+    assert.notEqual(observeEngineContentIdentity({ v2Root, repoRoot }).digest, compilation.digest);
+  });
+});

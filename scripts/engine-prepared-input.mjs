@@ -119,6 +119,15 @@ const CONTENT_IDENTITY_EXCLUDED_DIRECTORIES = new Set([
   'tmp',
 ]);
 
+const AGENT_INSTRUCTION_PATH = /(?:^|\/)(?:(?:AGENTS|CLAUDE)(?:\.local)?\.md|\.claude\/rules\/[^/]+\.md)$/;
+const AGENT_INSTRUCTION_EXCLUDES = Object.freeze(['AGENTS.md', 'CLAUDE.md', 'CLAUDE.local.md', '.claude/rules/*.md'].map(
+  (glob) => `:(exclude,glob)**/${glob}`,
+));
+
+function isAgentInstructionPath(absolute, root) {
+  return AGENT_INSTRUCTION_PATH.test(path.relative(root, absolute).split(path.sep).join('/'));
+}
+
 function contentIdentityFileIsExcluded(name) {
   return (
     name === '.DS_Store' ||
@@ -203,6 +212,7 @@ export function hashSourceInputClosure({ root, inputPaths, label = 'source' }) {
       ) {
         continue;
       }
+      if (isAgentInstructionPath(absolute, resolvedRoot) && (entry.isSymbolicLink() || entry.isFile())) continue;
       if (entry.isSymbolicLink()) {
         addLink(absolute);
         continue;
@@ -223,6 +233,7 @@ export function hashSourceInputClosure({ root, inputPaths, label = 'source' }) {
   for (const requested of [...new Set(inputPaths)].sort(compareUtf8)) {
     const normalized = normalizeInputPath(requested);
     const absolute = path.resolve(resolvedRoot, normalized);
+    if (isAgentInstructionPath(absolute, resolvedRoot)) continue;
     const relative = path.relative(resolvedRoot, absolute);
     if (relative === '..' || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) {
       throw new EngineInputError(`${label} identity input escapes its root: ${requested}`, {
@@ -300,12 +311,12 @@ export function observeEngineInputIdentity({ v2Root, repoRoot = path.resolve(v2R
     return { ...body, digest: sha256Canonical(body) };
   }
   const headSha = runGit(gitRoot, ['rev-parse', 'HEAD']).trim();
-  const trackedDiff = runGit(gitRoot, ['diff', '--binary', 'HEAD', '--', ...ENGINE_INPUT_PATHS], {
+  const trackedDiff = runGit(gitRoot, ['diff', '--binary', 'HEAD', '--', ...ENGINE_INPUT_PATHS, ...AGENT_INSTRUCTION_EXCLUDES], {
     encoding: null,
   });
   const untrackedOutput = runGit(
     gitRoot,
-    ['ls-files', '--others', '--exclude-standard', '-z', '--', ...ENGINE_INPUT_PATHS],
+    ['ls-files', '--others', '--exclude-standard', '-z', '--', ...ENGINE_INPUT_PATHS, ...AGENT_INSTRUCTION_EXCLUDES],
     { encoding: 'utf8' },
   );
   const untracked = untrackedOutput

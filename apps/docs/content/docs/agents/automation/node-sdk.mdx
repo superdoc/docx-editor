@@ -97,6 +97,22 @@ Typical cost of each lifecycle for a 53-operation agent turn on a mid-sized docu
 | One client, open and close per operation | ~140 ms         | ~8 s       |
 | One client, one open document            | ~40 ms          | ~3 s       |
 
+### Recover from a timeout
+
+`requestTimeoutMs` sets the host's default request budget, and a per-call `{ timeoutMs }` overrides it. The SDK watchdog waits longer than that budget so the host can return a structured `TIMEOUT`. A timeout is a response deadline, not a rollback: a mutation can still commit after the error reaches you.
+
+`TIMEOUT` details say whether the request ran and whether retrying is safe:
+
+| `executionState` | `retrySafe` | Meaning                                                | What to do                                                                                                                                                                       |
+| ---------------- | ----------- | ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `'not-started'`  | `true`      | The request expired in the host queue and will not run | Retry. It cannot duplicate edits                                                                                                                                                 |
+| `'unknown'`      | `false`     | The invocation started and may still finish            | Do not replay it. Read the same document's text and tracked changes with a sufficient budget; those reads wait for the timed-out call to settle. Plan only the work that remains |
+| `'unknown'`      | `true`      | A read-only change-list long poll had started          | Retry. A read cannot duplicate edits                                                                                                                                             |
+
+Treat missing details as an unknown outcome, including errors from older hosts.
+
+`HOST_TIMEOUT` is different: the host never answered, and the SDK disconnects it. It does not prove that edits were rolled back. Keep the session state and inspect the recoverable working document before you open another session or retry edits. A stalled invocation can also block later reads, so another timeout is not evidence that nothing applied.
+
 ### Batch many operations into one request
 
 Two document-level batches collapse several operations into one request:

@@ -74,19 +74,7 @@ Exclusions apply to all three pieces at once. The action leaves the tool enum, i
 
 ## Prompt caching
 
-Tool definitions and system prompts are stable across requests, so they cache well:
-
-```ts
-import { createAgentToolkit } from '@superdoc/sdk';
-
-const { tools, meta } = await createAgentToolkit({
-  provider: 'anthropic',
-  preset: 'full',
-  cache: true,
-});
-```
-
-`meta.cacheStrategy` reports what actually happened. Anthropic marks the tool block explicitly and reports `explicit`. OpenAI caches long prompts on its own and reports `automatic`. Vercel and generic providers pass through and report `unsupported`, because caching depends on the model underneath.
+Tool definitions and system prompts are stable across requests, so they cache well. [Manage context and cost](/agents/operate/context-and-cost#cache-the-static-prefix) shows how to enable `cache: true` and what `meta.cacheStrategy` reports for each provider.
 
 ## Replay a call without the model
 

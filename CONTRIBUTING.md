@@ -76,16 +76,8 @@ the [CLA](CLA.md).
 
 ## Set up locally
 
-Fork the repository on GitHub, then:
-
-```bash
-git clone https://github.com/<your-username>/docx-editor.git
-cd docx-editor
-pnpm install
-pnpm dev
-```
-
-`pnpm dev` gives you a live editor to try your changes in.
+Fork the repository on GitHub, clone your fork, run `pnpm install`, and use `pnpm dev` for a live
+editor to try your changes in.
 
 ## Where to make changes
 
@@ -105,13 +97,6 @@ intent on export.
 
 ## Test your change
 
-```bash
-pnpm test          # all packages
-pnpm test:superdoc # just the superdoc package
-pnpm run lint
-pnpm run format
-```
-
 Unit tests sit next to the source they cover. Test placement, fixture rules, and
 DOCX fixture privacy are documented in [`tests/README.md`](tests/README.md).
 Read the fixture privacy section before committing a `.docx`: fixtures are
@@ -121,13 +106,9 @@ cannot verify.
 For rendering changes, run the unit suites and then compare the affected `.docx`
 side by side in Microsoft Word and SuperDoc. There is no pixel-diff gate.
 
-Full local CI is a separate, slower step and needs
+Full local CI (`pnpm ci:local`) is a separate, slower step and needs
 [Bun](https://bun.sh/) 1.3.13 on your PATH for the checks that parse TypeScript
-directly:
-
-```bash
-pnpm ci:local
-```
+directly.
 
 ## Open a pull request
 

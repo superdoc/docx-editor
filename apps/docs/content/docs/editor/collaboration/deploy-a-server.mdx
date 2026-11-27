@@ -263,8 +263,8 @@ connection for a room to one process, or share rooms between processes with Hocu
 
 For several server processes on one host, the template also offers a qualified local SQLite mode:
 set `COLLABORATION_SQLITE_FILE` to the same local database path in every process. It merges updates in transactions,
-refreshes connected peers from committed storage, and fences deleted room generations. Its README gives the setup
-and the SDK's `waitForInitialSync` and `waitForStorageCommit` boundaries. This mode requires Node 22.13 or newer;
+refreshes connected peers from committed storage, and fences deleted room generations. Its README gives the setup;
+[Await committed storage](/agents/automation/node-sdk#await-committed-storage-and-cross-instance-initial-state) covers the SDK's `waitForInitialSync` and `waitForStorageCommit` boundaries. This mode requires Node 22.13 or newer;
 it does not support network filesystems or separate hosts. Redis deployment readiness and durability are separate
 integration contracts.
 

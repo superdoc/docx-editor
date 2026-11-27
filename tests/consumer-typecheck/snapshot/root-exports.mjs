@@ -36,6 +36,12 @@ const SNAPSHOT_MD = join(SNAPSHOT_DIR, 'superdoc-root-exports.md');
 
 export const FAMILY = 'root';
 export const DESCRIPTION = '4-source root entry inventory + evidence report (SD-3212 A0)';
+export const ON_DRIFT = [
+  'Default: keep the root contract stable and remove the accidental public export.',
+  'Only for an intended contract change: run --family root --write and commit the snapshot with the source change.',
+  'Needs the packed fixture: run `node tests/consumer-typecheck/typecheck-matrix.mjs` first; a stale fixture also fails here.',
+  'Names only, not type shapes. superdoc-root-exports.md and the classification files are evidence, not drift gates.',
+];
 
 function loadTypescript() {
   const req = createRequire(join(FIXTURE_SUPERDOC, 'package.json'));
@@ -368,8 +374,6 @@ export function run({ mode }) {
       if (v.added.length) console.error(`    + added: ${v.added.join(', ')}`);
       if (v.removed.length) console.error(`    - removed: ${v.removed.join(', ')}`);
     }
-    console.error('');
-    console.error('If this change is intentional, run --write and commit the updated snapshot.');
     return { code: 1 };
   }
   console.log('[SD-3212] Root exports match the committed snapshot.');

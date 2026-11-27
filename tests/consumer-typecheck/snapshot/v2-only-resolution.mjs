@@ -22,6 +22,11 @@ const SUPER_EDITOR_PACKAGE_JSON = resolve(REPO_ROOT, 'packages/super-editor/pack
 
 export const FAMILY = 'v2-only-resolution';
 export const DESCRIPTION = 'supported v2 package exports exist; removed v1 exports/package do not';
+export const ON_DRIFT = [
+  'Reject the change unless the v2 public contract changed on purpose.',
+  'Removed v1 package, editor, type, converter, zipper, toolbar and UI surfaces must not come back.',
+  'This family reads packages/superdoc/package.json and the workspace layout only, never a generated fixture.',
+];
 
 const SUPPORTED_EXPORTS = [
   { specifier: 'superdoc', key: '.' },

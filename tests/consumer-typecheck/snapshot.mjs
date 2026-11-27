@@ -35,6 +35,17 @@ function printUsage() {
   for (const m of FAMILIES) {
     console.error(`  ${m.FAMILY.padEnd(24)} ${m.DESCRIPTION}`);
   }
+  console.error('');
+  console.error('--check (default) exits non-zero on drift; --write regenerates the snapshots in place.');
+  for (const m of FAMILIES) {
+    console.error('');
+    printOnDrift(m);
+  }
+}
+
+function printOnDrift(m) {
+  console.error(`When [${m.FAMILY}] fails:`);
+  for (const line of m.ON_DRIFT) console.error(`  - ${line}`);
 }
 
 function parseArgs(argv) {
@@ -88,7 +99,13 @@ function main() {
   for (const mod of targets) {
     console.log(`\n=== [${mod.FAMILY}] ${mod.DESCRIPTION} ===`);
     const { code } = mod.run({ mode: args.mode });
-    if (code !== 0) exitCode = code;
+    if (code !== 0) {
+      exitCode = code;
+      if (args.mode === 'check') {
+        console.error('');
+        printOnDrift(mod);
+      }
+    }
   }
   process.exit(exitCode);
 }

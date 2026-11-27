@@ -164,14 +164,46 @@ keeps the rest of the default toolbar and maps Word labels such as **Turquoise**
 Pass this configuration as `ui: { toolbar }` in your existing Editor setup and provide a toolbar element with
 `id="toolbar"`. Toolbar composition is a startup option; recreate the Editor to change the available choices.
 
-The `highlight-color` command applies the chosen value to the current selection. Named values export as native Word
-highlights. **No Color** sends `none`, which suppresses inherited highlight too. Sending `null` instead removes direct
-highlight and can reveal a highlight inherited from a style. You can also use RGB values for application-specific
-colors; those export as text shading.
-
 The dropdown remembers the last option you chose; it does not show the effective highlight of newly selected text.
 These choices configure ordinary text highlighting. Tracked-change author colors, comment highlights, and the global
 `colors` option have separate purposes.
+
+### `highlight-color` command
+
+Select text in the editor, then call `superdoc.ui.commands.executeAsync('highlight-color', payload)`. Pass a Word color
+name or a six-digit RGB string (`#RRGGBB` or `RRGGBB`), either directly or in a `{ value }` object:
+
+```js
+await superdoc.ui.commands.executeAsync('highlight-color', 'yellow');
+// Equivalent with a value object:
+await superdoc.ui.commands.executeAsync('highlight-color', { value: 'yellow' });
+```
+
+The Word color names are `black`, `blue`, `cyan`, `green`, `magenta`, `red`, `yellow`, `white`, `darkBlue`, `darkCyan`,
+`darkGreen`, `darkMagenta`, `darkRed`, `darkYellow`, `darkGray`, and `lightGray`. Use `none` for **No Color**. `white` is a
+color, not a way to clear highlighting.
+
+When you export a DOCX, Word treats a text highlight differently from run shading:
+
+| Example payload        | DOCX export                                                                  |
+| ---------------------- | ---------------------------------------------------------------------------- |
+| `'yellow'`             | Native Word highlight (`w:highlight`).                                       |
+| `{ value: '#FFFF00' }` | The same native Word highlight: the hex value exactly matches the palette.   |
+| `{ value: '#ECCF35' }` | Run shading (`w:shd`): the color is outside the palette, so its RGB is kept. |
+
+Word's **Text Highlight Color → No Color** clears native highlighting, not run shading. In SuperDoc 2.29.0, hex values
+exported as shading even when they matched a Word highlight color. On that version, pass `'yellow'` instead of `'#FFFF00'`
+if you want a native Word highlight.
+
+To clear highlighting in SuperDoc, choose the payload based on what should happen to highlighting inherited from a style:
+
+```js
+// Remove direct highlighting. A style's highlight can show through again.
+await superdoc.ui.commands.executeAsync('highlight-color', null);
+
+// Explicitly turn off highlighting, including highlight inherited from a style.
+await superdoc.ui.commands.executeAsync('highlight-color', { value: 'none' });
+```
 
 ## Check the narrow layout
 

@@ -1,4 +1,5 @@
 import type { EditorRendering } from '../public/rendering.js';
+import { compileKeyboardShortcuts, keyboardShortcutResolverKey } from './config/keyboard-shortcuts.js';
 import type { PageMetricsHandle } from '../public/ui/page-metrics.js';
 import {
   createInteractionHistory,
@@ -15,7 +16,6 @@ import { nextTick, shallowRef, toRaw } from 'vue';
 import type { HocuspocusProviderWebsocket } from '@hocuspocus/provider';
 import { disposePinia, getActivePinia, setActivePinia, type Pinia } from 'pinia';
 import type { ContentControlType } from '@superdoc/document-api';
-import JSZip from 'jszip';
 
 import { DOCX, PDF, getActorIdentityKey, normalizeActorEmail } from '@superdoc/common';
 import { DOM_CLASS_NAMES } from '@superdoc/dom-contract';
@@ -206,6 +206,7 @@ function resolveViewingState(config: Config, compatibilityRenderMode: TrackedCha
 }
 
 async function createZip(blobs: Blob[], fileNames: string[]): Promise<Blob> {
+  const { default: JSZip } = await import('jszip');
   const zip = new JSZip();
   blobs.forEach((blob, index) => {
     zip.file(fileNames[index], blob);
@@ -708,6 +709,7 @@ export class SuperDoc extends EventEmitter<SuperDocEventMap> {
     this.#warnedBlankUserName = true;
     console.warn(BLANK_USER_NAME_WARNING);
   };
+  #resolveKeyboardShortcut: ReturnType<typeof compileKeyboardShortcuts>;
   #diagnostics!: SuperDocDiagnostics;
 
   #pendingUpgrade: {
@@ -1144,6 +1146,12 @@ export class SuperDoc extends EventEmitter<SuperDocEventMap> {
     if (!(container instanceof HTMLElement)) {
       throw new Error('SuperDoc: selector must be a valid CSS selector string or DOM element');
     }
+
+    const platform = container.ownerDocument.defaultView?.navigator;
+    const isMac =
+      /Mac|iPhone|iPad|iPod/i.test(platform?.platform ?? '') ||
+      (/Mac OS X/i.test(platform?.userAgent ?? '') && !/Windows/i.test(platform?.userAgent ?? ''));
+    this.#resolveKeyboardShortcut = compileKeyboardShortcuts(config.keyboardShortcuts, isMac);
 
     const user = normalizeSuperDocUser(config.user, this.#warnBlankUserName);
     this.#diagnostics = createInteractionHistory(this, config, () => this.version, container);
@@ -1830,6 +1838,7 @@ export class SuperDoc extends EventEmitter<SuperDocEventMap> {
 
     // Provide surface manager to Vue components via app-level provide
     this.app.provide('surfaceManager', this.#surfaceManager);
+    this.app.provide(keyboardShortcutResolverKey, this.#resolveKeyboardShortcut);
 
     this.superdocStore = superdocStore;
     this.commentsStore = commentsStore;

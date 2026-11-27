@@ -48,6 +48,7 @@ const fieldsByGroup = {
     'rulers',
     'rulerContainer',
     'disableContextMenu',
+    'keyboardShortcuts',
   ],
   behavior: [
     'fieldUpdatePolicy',
@@ -144,6 +145,7 @@ const summaries = {
   locale: 'Set the language of the built-in interface for this viewer.',
   translations: 'Replace individual built-in interface strings for each language.',
   interaction: 'Set what people can do through Editor interactions.',
+  keyboardShortcuts: 'Disable or rebind built-in keyboard shortcuts.',
   surfaces: 'Configure dialogs and floating overlays.',
   modules: 'Configure document features that do not belong to the built-in interface.',
   permissionResolver: 'Customize client-side permission decisions.',
@@ -250,6 +252,9 @@ const presentation = {
       code: "viewing: {\n  comments: true,\n  trackedChanges: 'markup',\n}",
     },
     guide: { label: 'Document modes', href: '/editor/document-modes' },
+  },
+  keyboardShortcuts: {
+    guide: { label: 'Built-in keyboard shortcuts', href: '/editor/configuration#built-in-keyboard-shortcuts' },
   },
   allowSelectionInViewMode: {
     default: 'false',

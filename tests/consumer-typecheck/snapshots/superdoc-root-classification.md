@@ -1,22 +1,22 @@
 # SD-3212 A1 — root classification
 
 Generated: derived from superdoc-root-classification.json (aligned with current root export inventory)
-Input: tests/consumer-typecheck/snapshots/superdoc-root-classification.json (286 names)
+Input: tests/consumer-typecheck/snapshots/superdoc-root-classification.json (291 names)
 
 ## Summary
 
 | Bucket | Count |
 |---|---|
-| supported-root | 286 |
+| supported-root | 291 |
 | legacy-root | 3 |
 | move-to-subpath | 0 |
 | internal-candidate | 0 |
 | NEEDS-REVIEW | 0 |
-| **total** | **289** |
+| **total** | **294** |
 
-Confidence: high=238, medium=48, low=0, needs-review=0.
+Confidence: high=246, medium=48, low=0, needs-review=0.
 
-## supported-root (283)
+## supported-root (291)
 
 | Name | Confidence | Source | Rationale |
 |---|---|---|---|
@@ -28,6 +28,9 @@ Confidence: high=238, medium=48, low=0, needs-review=0.
 | `BookmarkInfo` | high | doc-api | Document API result type returned by activeEditor.doc.bookmarks.get(); useful for consumers typing bookmark workflows from the root package. |
 | `BorrowedSuperDocUI` | high | surface | Public type of SuperDoc.ui. Omits destroy because the SuperDoc instance owns controller teardown. |
 | `BuiltInCommandId` | high | toolbar-config | Exact ids for commands built into the SuperDoc UI controller. Gives consumers autocomplete and a closed type when they do not use registered application commands. |
+| `BuiltInKeyboardShortcut` | high | keyboard-shortcuts | Describes one built-in key binding and its default eligibility. |
+| `BuiltInKeyboardShortcutBindingId` | high | keyboard-shortcuts | Stable identity of one configurable built-in key binding. |
+| `BuiltInKeyboardShortcutCommandId` | high | keyboard-shortcuts | Stable identity used to disable all bindings for a built-in command. |
 | `CanPerformPermissionParams` | high | config-supported | Configuration type for a supported feature. Input shape for SuperDoc#canPerformPermission, promoted from an anonymous inline parameter to a named public type so consumers get IDE help and the contract is stable across migrations. |
 | `CollaborationConfig` | medium | config-supported | Configuration type for a supported feature. |
 | `CommentAction` | high | config-supported | Proposed built-in comment action supplied to the application handler. |
@@ -99,6 +102,7 @@ Confidence: high=238, medium=48, low=0, needs-review=0.
 | `HyperlinkRenderContext` | high | hyperlinks | Framework-agnostic render context for application-owned hyperlink UI. |
 | `HyperlinkTarget` | high | doc-api | Canonical Document API address returned by hyperlink activation and accepted by hyperlink read and write operations. |
 | `HyperlinksConfig` | high | hyperlinks | Canonical top-level configuration for hyperlink activation behavior. |
+| `KeyboardShortcutsConfig` | high | keyboard-shortcuts | Startup options for disabling and rebinding built-in keyboard shortcuts. |
 | `IntentSurfaceRequest` | medium | surface | Headless Surface API type. Public extension surface for custom UI integrations. |
 | `InteractionConfig` | high | config | Top-level configuration type split out of modules. Customer-facing. |
 | `Layout` | high | layout-engine | Current shared layout output contract exported from @superdoc/contracts and consumed by the v2 render surface, layout bridge, painter, and layout-engine tests. Useful for consumers typing layout inspection and render integrations. |
@@ -299,6 +303,7 @@ Confidence: high=238, medium=48, low=0, needs-review=0.
 | `compareVersions` | medium | core | Customer-facing core API type or runtime export. Type-reachable through documented config / callback / event / method surfaces; runtime exports are documented utilities. |
 | `createTheme` | medium | core | Customer-facing core API type or runtime export. Type-reachable through documented config / callback / event / method surfaces; runtime exports are documented utilities. |
 | `defineSuperDocExtension` | high | core | v2 SuperDoc extension factory/validation helper. Documented runtime export used to author extensions passed to Config.extensions. |
+| `getBuiltInKeyboardShortcuts` | high | keyboard-shortcuts | Returns the immutable catalog of configurable editor key bindings. |
 | `getFileObject` | medium | core | Customer-facing core API type or runtime export. Type-reachable through documented config / callback / event / method surfaces; runtime exports are documented utilities. |
 | `DiagnosticsConfig` | high | core/types | Typed browser Interaction History configuration and detached diagnostics export. |
 | `InteractionHistoryConfig` | high | core/types | Typed browser Interaction History configuration and detached diagnostics export. |
@@ -342,6 +347,9 @@ Confidence: high=238, medium=48, low=0, needs-review=0.
 | `BookmarkInfo` | ✓ | ✓ |   |   |
 | `BorrowedSuperDocUI` | ✓ | ✓ |   |   |
 | `BuiltInCommandId` | ✓ | ✓ |   |   |
+| `BuiltInKeyboardShortcut` | ✓ | ✓ | — | — |
+| `BuiltInKeyboardShortcutBindingId` | ✓ | ✓ | — | — |
+| `BuiltInKeyboardShortcutCommandId` | ✓ | ✓ | — | — |
 | `CanPerformPermissionParams` | ✓ | ✓ |   |   |
 | `CollaborationConfig` | ✓ | ✓ |   |   |
 | `CommentAddress` | ✓ | ✓ |   |   |
@@ -411,6 +419,7 @@ Confidence: high=238, medium=48, low=0, needs-review=0.
 | `HyperlinkRenderContext` | ✓ | ✓ |   |   |
 | `HyperlinkTarget` | ✓ | ✓ |   |   |
 | `HyperlinksConfig` | ✓ | ✓ |   |   |
+| `KeyboardShortcutsConfig` | ✓ | ✓ | — | — |
 | `IntentSurfaceRequest` | ✓ | ✓ |   |   |
 | `InteractionConfig` | ✓ | ✓ |   |   |
 | `Layout` | ✓ | ✓ |   |   |
@@ -611,4 +620,5 @@ Confidence: high=238, medium=48, low=0, needs-review=0.
 | `compareVersions` | ✓ | ✓ | ✓ | ✓ |
 | `createTheme` | ✓ | ✓ | ✓ | ✓ |
 | `defineSuperDocExtension` | ✓ | ✓ | ✓ | ✓ |
+| `getBuiltInKeyboardShortcuts` | ✓ | ✓ | ✓ | ✓ |
 | `getFileObject` | ✓ | ✓ | ✓ | ✓ |

@@ -20,6 +20,13 @@ export { DOCX, PDF, HTML, getFileObject, compareVersions };
 // Source: ./core/SuperDoc.ts. The `.js` import specifier is intentional
 // for ESM output and resolves to the .ts source during TypeScript builds.
 export { SuperDoc } from '../core/SuperDoc.js';
+export { getBuiltInKeyboardShortcuts } from '../core/config/keyboard-shortcuts.js';
+export type {
+  BuiltInKeyboardShortcut,
+  BuiltInKeyboardShortcutBindingId,
+  BuiltInKeyboardShortcutCommandId,
+  KeyboardShortcutsConfig,
+} from '../core/config/keyboard-shortcuts.js';
 
 // Source: ./core/theme/create-theme.ts
 export { buildTheme } from '../core/theme/create-theme.js';

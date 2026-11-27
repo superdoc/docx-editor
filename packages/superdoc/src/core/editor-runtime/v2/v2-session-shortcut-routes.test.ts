@@ -202,15 +202,25 @@ describe('createV2SessionShortcutRoutes — PAGE through the built-in page-numbe
     expect(execute).not.toHaveBeenCalled();
   });
 
-  it('keeps NUMPAGES on the Document API route', () => {
+  it('inserts NUMPAGES through the scoped mutation route with an async footer selection', async () => {
+    const insert = vi.fn();
     const execute = vi.fn(async () => ({ success: true }));
+    const runReferenceMutation = vi.fn(async () => ({ success: true }));
     const routes = createV2SessionShortcutRoutes({
       resolveToolbarElement: () => null,
-      getDocumentApi: () => asyncSelectionDoc(vi.fn()),
+      getDocumentApi: () => asyncSelectionDoc(insert),
       pageNumberCommand: { isEnabled: () => true, execute },
+      captureTotalPageCountContext: () => () => true,
+      runReferenceMutation,
     });
-    expect(routes.insertPageField?.('numpages')).toEqual({ handled: false, reason: 'page-field-selection-async' });
+    expect(routes.insertPageField?.('numpages')).toBe(true);
+    await flush();
+    expect(runReferenceMutation).toHaveBeenCalledWith(
+      'fields.insert',
+      expect.objectContaining({ instruction: 'NUMPAGES' }),
+    );
     expect(execute).not.toHaveBeenCalled();
+    expect(insert).not.toHaveBeenCalled();
   });
 });
 

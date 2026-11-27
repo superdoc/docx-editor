@@ -459,6 +459,13 @@
       "group": "other"
     },
     {
+      "name": "keyboardShortcuts",
+      "type": "KeyboardShortcutsConfig",
+      "required": false,
+      "description": "Disable or rebind built-in keyboard shortcuts for this instance at startup.",
+      "group": "other"
+    },
+    {
       "name": "isDebug",
       "type": "boolean",
       "required": false,

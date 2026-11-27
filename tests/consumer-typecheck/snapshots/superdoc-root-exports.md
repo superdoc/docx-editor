@@ -7,11 +7,11 @@ Source: packed and installed `tests/consumer-typecheck/node_modules/superdoc`
 
 | Source | Path | Count |
 |---|---|---|
-| types.import | `./dist/superdoc/src/public/index.d.ts` | 343 |
-| types.require | `./dist/superdoc/src/public/index.d.cts` | 343 |
-| import | `./dist/superdoc.es.js` | 13 |
-| require | `./dist/superdoc.cjs` | 13 |
-| **union** |  | **343** |
+| types.import | `./dist/superdoc/src/public/index.d.ts` | 348 |
+| types.require | `./dist/superdoc/src/public/index.d.cts` | 348 |
+| import | `./dist/superdoc.es.js` | 14 |
+| require | `./dist/superdoc.cjs` | 14 |
+| **union** |  | **348** |
 
 ## Divergences
 
@@ -19,7 +19,7 @@ Source: packed and installed `tests/consumer-typecheck/node_modules/superdoc`
 - types.require only (not in types.import): 0
 - ESM only (not in CJS): 0
 - CJS only (not in ESM): 0
-- typed but no runtime export (phantom risk): 330
+- typed but no runtime export (phantom risk): 334
 - runtime export but not typed (silent shadow on root): 0
 
 ### Type-only names (no runtime)
@@ -33,6 +33,9 @@ Source: packed and installed `tests/consumer-typecheck/node_modules/superdoc`
 - `BookmarkInfo`
 - `BorrowedSuperDocUI`
 - `BuiltInCommandId`
+- `BuiltInKeyboardShortcut`
+- `BuiltInKeyboardShortcutBindingId`
+- `BuiltInKeyboardShortcutCommandId`
 - `CanPerformPermissionParams`
 - `ChangeAction`
 - `ChangeActionData`
@@ -127,6 +130,7 @@ Source: packed and installed `tests/consumer-typecheck/node_modules/superdoc`
 - `InteractionHistoryConfig`
 - `InteractionHistoryEvent`
 - `InteractionHistorySnapshot`
+- `KeyboardShortcutsConfig`
 - `Layout`
 - `LayoutEngineOptions`
 - `LayoutFragment`
@@ -369,6 +373,9 @@ Source: packed and installed `tests/consumer-typecheck/node_modules/superdoc`
 | `BookmarkInfo` | ✓ | ✓ |   |   | 1 |   | 0 | 0 | 0 |
 | `BorrowedSuperDocUI` | ✓ | ✓ |   |   | 3 |   | 1 | 0 | 0 |
 | `BuiltInCommandId` | ✓ | ✓ |   |   | 2 |   | 1 | 0 | 0 |
+| `BuiltInKeyboardShortcut` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
+| `BuiltInKeyboardShortcutBindingId` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
+| `BuiltInKeyboardShortcutCommandId` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
 | `CanPerformPermissionParams` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
 | `ChangeAction` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
 | `ChangeActionData` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
@@ -390,7 +397,7 @@ Source: packed and installed `tests/consumer-typecheck/node_modules/superdoc`
 | `CommentsLayoutState` | ✓ | ✓ |   |   | 0 |   | 0 | 0 | 0 |
 | `CommentsResponsiveConfig` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
 | `CommentsType` | ✓ | ✓ |   |   | 1 |   | 0 | 0 | 0 |
-| `Config` | ✓ | ✓ |   |   | 49 |   | 19 | 2 | 0 |
+| `Config` | ✓ | ✓ |   |   | 51 |   | 19 | 2 | 0 |
 | `ContentControlActiveChangePayload` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
 | `ContentControlBlockBoxOptions` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
 | `ContentControlClickPayload` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
@@ -420,7 +427,7 @@ Source: packed and installed `tests/consumer-typecheck/node_modules/superdoc`
 | `DiffPayload` | ✓ | ✓ |   |   | 3 |   | 0 | 0 | 0 |
 | `DirectSurfaceRequest` | ✓ | ✓ |   |   | 1 |   | 0 | 0 | 0 |
 | `DocRange` | ✓ | ✓ |   |   | 1 |   | 0 | 0 | 0 |
-| `Document` | ✓ | ✓ |   |   | 3 |   | 157 | 31 | 6 |
+| `Document` | ✓ | ✓ |   |   | 3 |   | 164 | 31 | 6 |
 | `DocumentApi` | ✓ | ✓ |   |   | 11 |   | 2 | 0 | 0 |
 | `DocumentCollaborationConfig` | ✓ | ✓ |   |   | 6 |   | 14 | 0 | 0 |
 | `DocumentDataSource` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
@@ -466,6 +473,7 @@ Source: packed and installed `tests/consumer-typecheck/node_modules/superdoc`
 | `InteractionHistoryConfig` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
 | `InteractionHistoryEvent` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
 | `InteractionHistorySnapshot` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
+| `KeyboardShortcutsConfig` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
 | `Layout` | ✓ | ✓ |   |   | 2 |   | 9 | 0 | 0 |
 | `LayoutEngineOptions` | ✓ | ✓ |   |   | 1 |   | 0 | 0 | 0 |
 | `LayoutFragment` | ✓ | ✓ |   |   | 1 |   | 0 | 0 | 0 |
@@ -522,7 +530,7 @@ Source: packed and installed `tests/consumer-typecheck/node_modules/superdoc`
 | `SetEditingRestrictionInput` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
 | `StoryLocator` | ✓ | ✓ |   |   | 1 |   | 2 | 0 | 0 |
 | `StructuredDocumentSource` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
-| `SuperDoc` | ✓ | ✓ | ✓ | ✓ | 54 |   | 533 | 84 | 9 |
+| `SuperDoc` | ✓ | ✓ | ✓ | ✓ | 55 |   | 544 | 84 | 9 |
 | `SuperDocActiveEditorExtensions` | ✓ | ✓ |   |   | 1 |   | 0 | 0 | 0 |
 | `SuperDocActiveEditorExtensionsCommands` | ✓ | ✓ |   |   | 1 |   | 0 | 0 | 0 |
 | `SuperDocActiveEditorExtensionsDiagnostics` | ✓ | ✓ |   |   | 1 |   | 0 | 0 | 0 |
@@ -699,6 +707,7 @@ Source: packed and installed `tests/consumer-typecheck/node_modules/superdoc`
 | `compareVersions` | ✓ | ✓ | ✓ | ✓ | 1 |   | 1 | 0 | 0 |
 | `createTheme` | ✓ | ✓ | ✓ | ✓ | 2 |   | 5 | 0 | 0 |
 | `defineSuperDocExtension` | ✓ | ✓ | ✓ | ✓ | 1 |   | 5 | 0 | 0 |
+| `getBuiltInKeyboardShortcuts` | ✓ | ✓ | ✓ | ✓ | 1 |   | 4 | 0 | 0 |
 | `getFileObject` | ✓ | ✓ | ✓ | ✓ | 1 |   | 1 | 0 | 0 |
 | `listPermissionRangeEditors` | ✓ | ✓ | ✓ | ✓ | 1 |   | 3 | 0 | 0 |
 | `resolvePermissionRangeEditor` | ✓ | ✓ | ✓ | ✓ | 1 |   | 3 | 0 | 0 |

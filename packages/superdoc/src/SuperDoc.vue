@@ -106,7 +106,7 @@ import { usePasswordPrompt } from './composables/use-password-prompt.js';
 import { useFindReplace } from './composables/use-find-replace.js';
 import {
   claimFindShortcut,
-  isFindShortcutEvent,
+  isFindShortcutEvent as isDefaultFindShortcutEvent,
   releaseFindShortcut,
   shouldHandleFindShortcut,
 } from './composables/find-shortcut-owner.js';
@@ -114,6 +114,7 @@ import { useViewportFit } from './composables/use-viewport-fit.js';
 import { useLinkPopover } from './composables/use-link-popover.js';
 import { createV2EditorRuntimeAdapter } from './core/editor-runtime/v2/v2-editor-runtime-adapter.js';
 import { createV2SessionShortcutRoutes } from './core/editor-runtime/v2/v2-session-shortcut-routes.js';
+import { keyboardShortcutResolverKey, type compileKeyboardShortcuts } from './core/config/keyboard-shortcuts.js';
 import { createV2SaveQueue } from './core/editor-runtime/v2/v2-save-queue.js';
 import { resolveV2DocxExportOptions } from './core/helpers/resolve-docx-export.js';
 import { markRuntimeRoot, unmarkRuntimeRoot } from './core/editor-runtime/root-marker.js';
@@ -188,6 +189,7 @@ type ShellToolbar = {
   updateToolbarState?: () => void;
   pendingSelectionCapture?: BuiltInToolbar['pendingSelectionCapture'];
   ui?: { selection?: { capture?: () => BuiltInToolbar['pendingSelectionCapture'] } };
+  toolbar?: BuiltInToolbar['toolbar'];
   toolbarContainer?: HTMLElement | null;
 };
 type LegacyLayoutEngineOptions = SuperDocInstance['config']['layoutEngineOptions'] & {
@@ -609,6 +611,10 @@ const {
   clearInstantSidebarAlignment,
 } = commentsStore;
 const { proxy, superdoc } = useSuperDocInstance();
+const resolveKeyboardShortcut = inject<ReturnType<typeof compileKeyboardShortcuts> | undefined>(
+  keyboardShortcutResolverKey,
+  undefined,
+);
 const commentsLayoutBridge = getCommentsLayoutBridge(superdoc);
 const documentOpenTelemetry = createDocumentOpenTelemetry(superdoc.config);
 
@@ -754,7 +760,11 @@ const retireInlineCommentDismissal = (documentId?: string | null) => {
 const refreshInlineCommentDismissal = (documentId: string | null) => {
   if (pendingInlineCommentDismissal?.documentId === documentId) pendingInlineCommentDismissal.refresh();
 };
-let inlineCommentSelectionSignal: { snapshot?: V2SelectionSnapshot | null; hasRangeSelection: boolean } | null = null;
+let inlineCommentSelectionSignal: {
+  documentId?: string;
+  snapshot?: V2SelectionSnapshot | null;
+  hasRangeSelection: boolean;
+} | null = null;
 let v2TrackedChangeRestampRetainPaints = 0;
 let v2TrackedChangeRestampRetentionReason: string | null = null;
 const TRACKED_CHANGE_CARRIERS_RESTAMPED_EVENT = 'superdoc:v2-tracked-change-carriers-restamped';
@@ -986,13 +996,6 @@ const clearV2SessionShortcutBinding = (documentId: string) => {
   }
 };
 
-// v2-keyboard-005: install the shell/session/reference shortcut binding. Toolbar
-// focus routes to the built-in toolbar chrome; PAGE insertion runs the built-in
-// page-number command; field updates retain first-party intent per mutation,
-// while NUMPAGES insertion uses the public Document API facade. Header/footer focus and Escape session exit stay
-// unprovided (no public host seam), so the binder fails closed for those rather
-// than reaching V1 internals. Mutating reference shortcuts honor viewing/read-only
-// suppression.
 const installV2SessionShortcutBinding = ({
   documentId,
   bindSessionShortcuts,
@@ -1008,7 +1011,27 @@ const installV2SessionShortcutBinding = ({
   clearV2SessionShortcutBinding(documentId);
   if (typeof bindSessionShortcuts !== 'function') return;
   const mutation = firstPartyCommandMutation as V2CommandMutation | undefined;
+  let current = true;
   const routes = createV2SessionShortcutRoutes({
+    captureTotalPageCountContext: () => {
+      const mount = getActiveV2MountContainer();
+      const selection = inlineCommentSelectionSignal;
+      if (
+        !mount ||
+        selection?.documentId !== documentId ||
+        !selection.snapshot ||
+        !mount.hasAttribute('data-sd-active-header-footer-kind') ||
+        !mount.contains(mount.ownerDocument.activeElement)
+      )
+        return null;
+      return () =>
+        current &&
+        !isViewingMode() &&
+        getActiveV2MountContainer() === mount &&
+        mount.hasAttribute('data-sd-active-header-footer-kind') &&
+        mount.contains(mount.ownerDocument.activeElement) &&
+        inlineCommentSelectionSignal === selection;
+    },
     resolveToolbarElement: () =>
       (proxy.$superdoc?.toolbar as ShellToolbar | null | undefined)?.toolbarContainer ?? null,
     getDocumentApi: () => documentApi ?? null,
@@ -1017,7 +1040,8 @@ const installV2SessionShortcutBinding = ({
           ...(mutation.supports?.('fields.refresh')
             ? { refreshFields: async () => (await mutation.run('fields.refresh', [])) === true }
             : {}),
-          runReferenceMutation: (memberPath, input) => mutation.run(memberPath, [input]),
+          runReferenceMutation: (memberPath, input) =>
+            current && !isViewingMode() ? mutation.run(memberPath, [input]) : undefined,
         }
       : {}),
     pageNumberCommand: {
@@ -1034,7 +1058,12 @@ const installV2SessionShortcutBinding = ({
     routes,
     isMutationAllowed: () => !isViewingMode(),
   });
-  v2SessionShortcutBindings.set(documentId, { unbind });
+  v2SessionShortcutBindings.set(documentId, {
+    unbind: () => {
+      current = false;
+      unbind?.();
+    },
+  });
 };
 
 /**
@@ -2048,11 +2077,11 @@ const syncV2CommentFromCaret = async (hasRangeSelection: boolean) => {
   }
 };
 
-const onV2SelectionChanged = ({
-  hasRangeSelection,
-  snapshot,
-}: { hasRangeSelection?: boolean; snapshot?: V2SelectionSnapshot | null } = {}) => {
-  inlineCommentSelectionSignal = { snapshot, hasRangeSelection: hasRangeSelection === true };
+const onV2SelectionChanged = (
+  { hasRangeSelection, snapshot }: { hasRangeSelection?: boolean; snapshot?: V2SelectionSnapshot | null } = {},
+  documentId?: string,
+) => {
+  inlineCommentSelectionSignal = { documentId, snapshot, hasRangeSelection: hasRangeSelection === true };
   recordInteraction(proxy.$superdoc, 'selection:changed', () => ({ hasRangeSelection, selection: snapshot }));
   v2HasRangeSelection.value = hasRangeSelection === true;
   v2SelectionSnapshot.value = hasRangeSelection === true ? (snapshot ?? null) : null;
@@ -2941,6 +2970,13 @@ const editorOptions = (doc: ShellDocument) => {
     i18n: engineUiI18n(i18n),
     documentId: doc.id,
     documentLoadScope: doc.loadScope,
+    resolveKeyboardShortcut,
+    resolveToolbarElement: () => {
+      if (getActiveV2DocumentId() !== doc.id) return null;
+      const toolbar: ShellToolbar | null | undefined = proxy.$superdoc?.toolbar;
+      const element: unknown = toolbar?.toolbar?.$el;
+      return element instanceof HTMLElement ? element : null;
+    },
     user: proxy.$superdoc.user,
     users: proxy.$superdoc.users,
     colors: proxy.$superdoc.colors,
@@ -3561,6 +3597,13 @@ watch(layers, () => {
   recollectV2GeometryIfActive();
 });
 
+function isFindShortcutEvent(e: KeyboardEvent) {
+  if (isV2Mode.value && resolveKeyboardShortcut) {
+    return resolveKeyboardShortcut(e)?.commandId === 'find';
+  }
+  return isDefaultFindShortcutEvent(e);
+}
+
 function isFormattingMarksShortcutEvent(e: KeyboardEvent) {
   return (e.metaKey || e.ctrlKey) && e.shiftKey && !e.altKey && (e.code === 'Digit8' || e.key === '8' || e.key === '*');
 }
@@ -3645,7 +3688,19 @@ function isV2NativeSelectionIntent(e: KeyboardEvent) {
   const key = e.key.toLowerCase();
   const platform = mount.ownerDocument.defaultView?.navigator.platform ?? '';
   const isMac = /Mac|iPhone|iPad|iPod/.test(platform);
-  if ((e.ctrlKey || e.metaKey) && !e.altKey && (key === 'a' || key === 'z' || (!isMac && key === 'y'))) return true;
+  if (resolveKeyboardShortcut) {
+    const command = resolveKeyboardShortcut(e)?.commandId;
+    if (
+      command === 'collapse-selection' ||
+      command === 'select-all' ||
+      command === 'undo' ||
+      command === 'redo' ||
+      command === 'insert-page-break'
+    )
+      return true;
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey) return false;
+  } else if ((e.ctrlKey || e.metaKey) && !e.altKey && (key === 'a' || key === 'z' || (!isMac && key === 'y')))
+    return true;
   if (e.key === 'Backspace' && e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey && /Mac/.test(platform)) return true;
   return (
     e.key === 'Enter' ||
@@ -4476,7 +4531,7 @@ const whiteboardInteractive = computed(() => whiteboardEnabled.value);
             @v2-editor-failed="onV2EditorFailed"
             @v2-render="onV2Render"
             @v2-render-cleared="onV2RenderCleared"
-            @v2-selection-changed="onV2SelectionChanged"
+            @v2-selection-changed="onV2SelectionChanged($event, doc.id)"
             @v2-host-event="(event: V2HostEvent) => onV2HostEvent(doc, event)"
             @v2-link-click="onV2LinkClick"
             @v2-comment-created="onV2CommentCreated"

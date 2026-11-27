@@ -1,4 +1,5 @@
 import type { EditorRendering } from '../../public/rendering.js';
+import type { KeyboardShortcutsConfig } from '../config/keyboard-shortcuts.js';
 import type { PageMetricsHandle } from '../../public/ui/page-metrics.js';
 import type { DiagnosticsConfig } from './diagnostics.js';
 // Public-contract type definitions for the `superdoc` package.
@@ -4964,6 +4965,9 @@ export interface Config {
    * @deprecated replaceWith=`ui.contextMenu` removeIn=v3.0
    */
   disableContextMenu?: boolean;
+
+  /** Disable or rebind built-in keyboard shortcuts for this instance at startup. */
+  keyboardShortcuts?: KeyboardShortcutsConfig;
   /**
    * Previous HTML initialization field.
    * @deprecated replaceWith=`doc.replace({ target: { kind: 'story', storyType: 'body' }, type: 'html', value }) after onReady` removeIn=v3.0

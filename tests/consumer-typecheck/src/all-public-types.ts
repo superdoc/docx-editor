@@ -138,6 +138,10 @@ import type {
   ToolbarCustomItemSelectContext,
   ToolbarCustomItemSelectHandler,
   BuiltInCommandId,
+  BuiltInKeyboardShortcut,
+  BuiltInKeyboardShortcutBindingId,
+  BuiltInKeyboardShortcutCommandId,
+  KeyboardShortcutsConfig,
   ToolbarCommandId,
   ToolbarCustomButtonContext,
   ToolbarCustomButtonCommand,
@@ -707,3 +711,7 @@ const _real_RenderHealthStatus: AssertNotAny<RenderHealthStatus> = true;
 const _real_SuperDocCollaborationScope: AssertNotAny<SuperDocCollaborationScope> = true;
 const _real_SuperDocCollaborationSessionState: AssertNotAny<SuperDocCollaborationSessionState> = true;
 const _real_SuperDocCollaborationSessionChangePayload: AssertNotAny<SuperDocCollaborationSessionChangePayload> = true;
+const _real_BuiltInKeyboardShortcut: AssertNotAny<BuiltInKeyboardShortcut> = true;
+const _real_BuiltInKeyboardShortcutBindingId: AssertNotAny<BuiltInKeyboardShortcutBindingId> = true;
+const _real_BuiltInKeyboardShortcutCommandId: AssertNotAny<BuiltInKeyboardShortcutCommandId> = true;
+const _real_KeyboardShortcutsConfig: AssertNotAny<KeyboardShortcutsConfig> = true;

@@ -340,7 +340,6 @@ export default defineConfig(({ mode, command }) => {
           chunkFileNames: format === 'es' ? 'chunks/[name]-[hash].es.js' : 'chunks/[name]-[hash].cjs',
           manualChunks(id) {
             if (id.includes('/node_modules/vue/')) return 'vue';
-            if (id.includes('/node_modules/jszip/')) return 'jszip';
             if (id.includes('/node_modules/eventemitter3/')) return 'eventemitter3';
             if (id.includes('/node_modules/uuid/')) return 'uuid';
             if (id.includes('/node_modules/xml-js/')) return 'xml-js';

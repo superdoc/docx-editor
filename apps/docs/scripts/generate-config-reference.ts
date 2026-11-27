@@ -42,6 +42,7 @@ const references: ReferenceDefinition[] = [
     typeOverrides: {
       document: 'DocumentSource | null',
       translations: `{ [language in ${bundledLanguages}]?: { [key in SuperDocStringKey]?: string } } & { [languageTag: string]: { [key in SuperDocStringKey]?: string } | undefined }`,
+      keyboardShortcuts: 'KeyboardShortcutsConfig',
     },
     groups: [
       { id: 'essentials', label: 'Essentials' },

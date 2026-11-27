@@ -1,14 +1,14 @@
 {
   "generatedAt": "2026-09-02T00:00:00.000Z",
   "summary": {
-    "total": 341,
+    "total": 346,
     "byBucket": {
-      "supported-root": 338,
+      "supported-root": 343,
       "legacy-root": 3
     },
     "byConfidence": {
       "medium": 50,
-      "high": 291
+      "high": 296
     }
   },
   "rows": [
@@ -106,6 +106,39 @@
       "rationale": "Exact ids for commands built into the SuperDoc UI controller. Gives consumers autocomplete and a closed type when they do not use registered application commands.",
       "confidence": "high",
       "source": "toolbar-config",
+      "inDts": true,
+      "inDcts": true,
+      "inEsm": false,
+      "inCjs": false
+    },
+    {
+      "name": "BuiltInKeyboardShortcut",
+      "bucket": "supported-root",
+      "rationale": "Describes one built-in key binding and its default eligibility.",
+      "confidence": "high",
+      "source": "keyboard-shortcuts",
+      "inDts": true,
+      "inDcts": true,
+      "inEsm": false,
+      "inCjs": false
+    },
+    {
+      "name": "BuiltInKeyboardShortcutBindingId",
+      "bucket": "supported-root",
+      "rationale": "Stable identity of one configurable built-in key binding.",
+      "confidence": "high",
+      "source": "keyboard-shortcuts",
+      "inDts": true,
+      "inDcts": true,
+      "inEsm": false,
+      "inCjs": false
+    },
+    {
+      "name": "BuiltInKeyboardShortcutCommandId",
+      "bucket": "supported-root",
+      "rationale": "Stable identity used to disable all bindings for a built-in command.",
+      "confidence": "high",
+      "source": "keyboard-shortcuts",
       "inDts": true,
       "inDcts": true,
       "inEsm": false,
@@ -975,6 +1008,17 @@
       "rationale": "Top-level configuration type split out of modules. Customer-facing.",
       "confidence": "high",
       "source": "config",
+      "inDts": true,
+      "inDcts": true,
+      "inEsm": false,
+      "inCjs": false
+    },
+    {
+      "name": "KeyboardShortcutsConfig",
+      "bucket": "supported-root",
+      "rationale": "Startup options for disabling and rebinding built-in keyboard shortcuts.",
+      "confidence": "high",
+      "source": "keyboard-shortcuts",
       "inDts": true,
       "inDcts": true,
       "inEsm": false,
@@ -3417,6 +3461,17 @@
       "rationale": "v2 SuperDoc extension factory/validation helper. Documented runtime export used to author extensions passed to Config.extensions.",
       "confidence": "high",
       "source": "core",
+      "inDts": true,
+      "inDcts": true,
+      "inEsm": true,
+      "inCjs": true
+    },
+    {
+      "name": "getBuiltInKeyboardShortcuts",
+      "bucket": "supported-root",
+      "rationale": "Returns the immutable catalog of configurable editor key bindings.",
+      "confidence": "high",
+      "source": "keyboard-shortcuts",
       "inDts": true,
       "inDcts": true,
       "inEsm": true,

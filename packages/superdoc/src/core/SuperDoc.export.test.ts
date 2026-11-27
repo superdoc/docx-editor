@@ -2,6 +2,7 @@
 
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import { DOCX } from '@superdoc/common';
+import JSZip from 'jszip';
 import { SuperDoc } from './SuperDoc.js';
 import type { ExportParams } from './types/index.js';
 
@@ -267,5 +268,24 @@ describe('SuperDoc.export', () => {
 
     expect(result).toBe(docx);
     expect(exportDocx).toHaveBeenCalledOnce();
+  });
+
+  it('puts the exported DOCX and additional files in one ZIP', async () => {
+    const instance = createInstance();
+    vi.spyOn(instance, 'exportEditorsToDOCX').mockResolvedValue([createDocxBlob()]);
+
+    const result = await instance.export({
+      exportedName: 'report',
+      additionalFiles: [new Blob(['audit data'])],
+      additionalFileNames: ['audit.txt'],
+      triggerDownload: false,
+    });
+
+    if (!(result instanceof Blob)) throw new Error('Expected a ZIP blob');
+    const zip = await JSZip.loadAsync(result);
+    await expect(zip.file('report.docx')?.async('uint8array')).resolves.toEqual(
+      new Uint8Array([0x50, 0x4b, 0x03, 0x04]),
+    );
+    await expect(zip.file('audit.txt')?.async('string')).resolves.toBe('audit data');
   });
 });

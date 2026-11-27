@@ -10,11 +10,6 @@
 //   • page-field      -> the built-in page-number command for PAGE; the public
 //                        Document API `fields.insert` workflow for NUMPAGES
 //
-// Header/footer focus and Escape session exit are intentionally NOT provided:
-// the public V2 host exposes no story-focus or session-exit seam yet, so those
-// routes stay absent and the binder fails closed with a stable diagnostic rather
-// than fabricating behavior.
-
 import { isPlainObject } from '../../../helpers/object-guards.js';
 
 /**
@@ -71,7 +66,11 @@ interface CreateV2SessionShortcutRoutesDeps {
   getDocumentApi: () => ReferenceDocumentApi | null | undefined;
   refreshFields?: () => Promise<boolean>;
   /** Scope each first-party mutation after its asynchronous list has resolved. */
-  runReferenceMutation?: (memberPath: 'toc.update' | 'fields.rebuild' | 'index.rebuild', input: unknown) => unknown;
+  runReferenceMutation?: (
+    memberPath: 'toc.update' | 'fields.rebuild' | 'index.rebuild' | 'fields.insert',
+    input: unknown,
+  ) => unknown;
+  captureTotalPageCountContext?: () => (() => boolean) | null;
   /**
    * The built-in page-number command. When present, the PAGE shortcut runs it,
    * so the shortcut and the toolbar control insert and place the caret the same way.
@@ -122,17 +121,9 @@ function isHeaderFooterStory(story: unknown): boolean {
   );
 }
 
-function resolveCurrentHeaderFooterTextTarget(doc: ReferenceDocumentApi): SessionShortcutRouteResult & {
+function resolveHeaderFooterTextTarget(currentSelection: unknown): SessionShortcutRouteResult & {
   target?: { kind: 'text'; segments: unknown[]; story?: unknown };
 } {
-  if (!isFn(doc.selection?.current)) return { handled: false, reason: 'page-field-selection-unavailable' };
-  let currentSelection: unknown;
-  try {
-    currentSelection = doc.selection.current({ includeText: false });
-  } catch {
-    return { handled: false, reason: 'page-field-selection-unavailable' };
-  }
-  if (isPromiseLike(currentSelection)) return { handled: false, reason: 'page-field-selection-async' };
   if (!isPlainObject(currentSelection) || !isTextTarget(currentSelection.target)) {
     return { handled: false, reason: 'page-field-selection-unavailable' };
   }
@@ -219,17 +210,36 @@ export function createV2SessionShortcutRoutes(deps: CreateV2SessionShortcutRoute
     const doc = deps.getDocumentApi();
     if (!doc) return { handled: false, reason: 'document-api-unavailable' };
     if (!isFn(doc.fields?.insert)) return { handled: false, reason: 'page-field-insert-unavailable' };
-    const target = resolveCurrentHeaderFooterTextTarget(doc);
-    if (!target.handled || !target.target) {
-      return { handled: false, reason: target.reason ?? 'page-field-context-unavailable' };
-    }
-    const instruction = kind === 'page' ? 'PAGE' : 'NUMPAGES';
+    if (!isFn(doc.selection?.current)) return { handled: false, reason: 'page-field-selection-unavailable' };
     try {
-      const result = doc.fields!.insert!({
-        at: target.target,
-        instruction,
-        mode: 'raw',
-      });
+      const isCurrent = kind === 'numpages' ? deps.captureTotalPageCountContext?.() : undefined;
+      if (isCurrent === null) return { handled: false, reason: 'page-field-context-unavailable' };
+      const selection = doc.selection.current({ includeText: false });
+      if (isPromiseLike(selection)) {
+        if (!isCurrent) return { handled: false, reason: 'page-field-selection-async' };
+        void selection
+          .then((info) => {
+            if (!isCurrent()) return;
+            const { target } = resolveHeaderFooterTextTarget(info);
+            if (!target) return;
+            const input = { at: target, instruction: 'NUMPAGES', mode: 'raw' };
+            return deps.runReferenceMutation
+              ? deps.runReferenceMutation('fields.insert', input)
+              : doc.fields?.insert?.(input);
+          })
+          .catch(() => {});
+        return true;
+      }
+      const target = resolveHeaderFooterTextTarget(selection);
+      if (!target.handled || !target.target) {
+        return { handled: false, reason: target.reason ?? 'page-field-context-unavailable' };
+      }
+      const instruction = kind === 'page' ? 'PAGE' : 'NUMPAGES';
+      const input = { at: target.target, instruction, mode: 'raw' };
+      const result =
+        kind === 'numpages' && deps.runReferenceMutation
+          ? deps.runReferenceMutation('fields.insert', input)
+          : doc.fields.insert(input);
       if (isPromiseLike(result)) {
         void result.catch(() => {});
       } else if (isPlainObject(result) && result.success === false) {

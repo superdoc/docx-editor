@@ -24,6 +24,9 @@
         "BookmarkInfo",
         "BorrowedSuperDocUI",
         "BuiltInCommandId",
+        "BuiltInKeyboardShortcut",
+        "BuiltInKeyboardShortcutBindingId",
+        "BuiltInKeyboardShortcutCommandId",
         "CanPerformPermissionParams",
         "ChangeAction",
         "ChangeActionData",
@@ -121,6 +124,7 @@
         "InteractionHistoryConfig",
         "InteractionHistoryEvent",
         "InteractionHistorySnapshot",
+        "KeyboardShortcutsConfig",
         "Layout",
         "LayoutEngineOptions",
         "LayoutFragment",
@@ -354,6 +358,7 @@
         "compareVersions",
         "createTheme",
         "defineSuperDocExtension",
+        "getBuiltInKeyboardShortcuts",
         "getFileObject",
         "listPermissionRangeEditors",
         "resolvePermissionRangeEditor"
@@ -373,6 +378,9 @@
         "BookmarkInfo",
         "BorrowedSuperDocUI",
         "BuiltInCommandId",
+        "BuiltInKeyboardShortcut",
+        "BuiltInKeyboardShortcutBindingId",
+        "BuiltInKeyboardShortcutCommandId",
         "CanPerformPermissionParams",
         "ChangeAction",
         "ChangeActionData",
@@ -470,6 +478,7 @@
         "InteractionHistoryConfig",
         "InteractionHistoryEvent",
         "InteractionHistorySnapshot",
+        "KeyboardShortcutsConfig",
         "Layout",
         "LayoutEngineOptions",
         "LayoutFragment",
@@ -703,6 +712,7 @@
         "compareVersions",
         "createTheme",
         "defineSuperDocExtension",
+        "getBuiltInKeyboardShortcuts",
         "getFileObject",
         "listPermissionRangeEditors",
         "resolvePermissionRangeEditor"
@@ -722,6 +732,7 @@
         "compareVersions",
         "createTheme",
         "defineSuperDocExtension",
+        "getBuiltInKeyboardShortcuts",
         "getFileObject",
         "listPermissionRangeEditors",
         "resolvePermissionRangeEditor"
@@ -741,6 +752,7 @@
         "compareVersions",
         "createTheme",
         "defineSuperDocExtension",
+        "getBuiltInKeyboardShortcuts",
         "getFileObject",
         "listPermissionRangeEditors",
         "resolvePermissionRangeEditor"
@@ -749,11 +761,11 @@
     }
   },
   "counts": {
-    "types.import": 343,
-    "types.require": 343,
-    "import": 13,
-    "require": 13,
-    "union": 343
+    "types.import": 348,
+    "types.require": 348,
+    "import": 14,
+    "require": 14,
+    "union": 348
   },
   "divergences": {
     "typesImportVsRequire": {
@@ -775,6 +787,9 @@
         "BookmarkInfo",
         "BorrowedSuperDocUI",
         "BuiltInCommandId",
+        "BuiltInKeyboardShortcut",
+        "BuiltInKeyboardShortcutBindingId",
+        "BuiltInKeyboardShortcutCommandId",
         "CanPerformPermissionParams",
         "ChangeAction",
         "ChangeActionData",
@@ -869,6 +884,7 @@
         "InteractionHistoryConfig",
         "InteractionHistoryEvent",
         "InteractionHistorySnapshot",
+        "KeyboardShortcutsConfig",
         "Layout",
         "LayoutEngineOptions",
         "LayoutFragment",

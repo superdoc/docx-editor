@@ -10,7 +10,6 @@ These files lock the public TypeScript surface that ships through the v2
 | `superdoc-root-exports.json` | 4-source root inventory (`types.import` / `types.require` / `import` / `require`) | Drift gate on each root source's exported name set. Cross-source mismatches are reported in the companion `.md` evidence file. |
 | `superdoc-root-exports.md` | Companion evidence report for the root inventory | Regenerated on `--write`; not a drift gate. Includes per-name evidence from fixtures, JSDoc typedefs, docs, examples, demos, and package-boundaries references. |
 | `superdoc-root-classification.json` | SD-3212 PR A1 classification | Decision record assigning root names to supported or legacy buckets. Not a drift gate. |
-| `superdoc-root-classification.md` | Companion human-review surface for the classification | Grouped by bucket with per-name rationale. |
 
 The unified entry point is `tests/consumer-typecheck/snapshot.mjs`.
 

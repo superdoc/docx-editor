@@ -206,6 +206,7 @@ import {
 } from './entity-rows.js';
 import {
   acquireSharedUiTrackedChangesCatalog,
+  registerUiTrackedChangesCatalogRead,
   releaseSharedUiTrackedChangesCatalog,
 } from './shared-tracked-changes-catalog.js';
 import {
@@ -1009,27 +1010,33 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
   let contentControlReviewRevision = 0;
   // Explicit custom-UI list/navigation consumers share one paged directory
   // transport. Legacy hosts without the committed-window feed also use this
-  // coordinator as their compatibility presentation source. A foreground
-  // review mutation may supersede the paged read at a page boundary; direct
-  // public `doc.trackChanges.list()` calls never receive this signal.
+  // coordinator as their compatibility presentation source. Superseded reads
+  // stop at a page boundary. Direct public `doc.trackChanges.list()` calls
+  // never receive this signal.
   const uiTrackedChangesCatalogHost = options.superdoc as object;
   const uiTrackedChangesCatalogState = acquireSharedUiTrackedChangesCatalog(uiTrackedChangesCatalogHost);
 
-  const supersedeUiTrackedChangesCatalogRead = (): void => {
-    uiTrackedChangesCatalogState.abortController.abort('review-mutation-started');
-    uiTrackedChangesCatalogState.inFlight = null;
+  const supersedeUiTrackedChangesCatalogRead = (reason: string): void => {
+    uiTrackedChangesCatalogState.generation += 1;
+    for (const read of uiTrackedChangesCatalogState.inFlightByWorker.values()) {
+      read.abortController.abort(reason);
+    }
   };
 
-  const renewUiTrackedChangesCatalogRead = (): void => {
-    uiTrackedChangesCatalogState.generation += 1;
-    uiTrackedChangesCatalogState.abortController = new AbortController();
-    uiTrackedChangesCatalogState.inFlight = null;
+  const retireObsoleteUiTrackedChangesCatalogRead = (source: object | null, worker: object | null): void => {
+    const { generation, inFlightByWorker } = uiTrackedChangesCatalogState;
+    for (const [owner, read] of inFlightByWorker) {
+      if (read.generation === generation && (read.source !== source || owner !== worker)) {
+        supersedeUiTrackedChangesCatalogRead('tracked-change-source-replaced');
+        return;
+      }
+    }
   };
 
   const noteUiTrackedChangesCatalogCommit = (event: object): void => {
     if (uiTrackedChangesCatalogState.countedCommitEvents.has(event)) return;
     uiTrackedChangesCatalogState.countedCommitEvents.add(event);
-    uiTrackedChangesCatalogState.commitSeq += 1;
+    supersedeUiTrackedChangesCatalogRead('document-committed');
   };
 
   const beginUiReviewMutation = (token: unknown): void => {
@@ -1037,19 +1044,24 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     if (typeof token !== 'string' || token.length === 0 || activeTokens.has(token)) return;
     const firstToken = activeTokens.size === 0;
     activeTokens.add(token);
-    if (firstToken) supersedeUiTrackedChangesCatalogRead();
+    if (firstToken) supersedeUiTrackedChangesCatalogRead('review-mutation-started');
   };
 
   const settleUiReviewMutation = (token: unknown): void => {
     const activeTokens = uiTrackedChangesCatalogState.activeMutationTokens;
-    if (typeof token !== 'string' || !activeTokens.delete(token)) return;
-    if (activeTokens.size === 0) renewUiTrackedChangesCatalogRead();
+    if (typeof token === 'string') activeTokens.delete(token);
+  };
+
+  const readUiTrackedChangesCatalogSource = () => {
+    const adapter = getV2TrackedChanges();
+    // SD-8851: File replacement rebuilds the adapter while its host still owns the queued worker page.
+    return { adapter, worker: getHost() ?? adapter };
   };
 
   const runUiTrackedChangesCatalogRead = (fallback: () => unknown): unknown => {
-    const v2TrackedChanges = getV2TrackedChanges();
-    const listTrackedChanges = v2TrackedChanges?.listTrackedChanges;
-    if (typeof listTrackedChanges !== 'function') {
+    const { adapter: reviewAdapter, worker } = readUiTrackedChangesCatalogSource();
+    const listTrackedChanges = reviewAdapter?.listTrackedChanges;
+    if (!reviewAdapter || !worker || typeof listTrackedChanges !== 'function') {
       // A v2 bridge attaches asynchronously during editor boot. Do not launch
       // an unpaged raw fallback in that gap: it can monopolize the serialized
       // worker for seconds and is immediately redundant once the bridge lands.
@@ -1061,18 +1073,29 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     if (uiTrackedChangesCatalogState.activeMutationTokens.size > 0) {
       return Promise.reject(new Error('ui-review-catalog-superseded'));
     }
-    const generation = uiTrackedChangesCatalogState.generation;
-    const commitSeq = uiTrackedChangesCatalogState.commitSeq;
-    const existing = uiTrackedChangesCatalogState.inFlight;
-    if (existing?.generation === generation && existing.commitSeq === commitSeq) return existing.promise;
-    const signal = uiTrackedChangesCatalogState.abortController.signal;
+    retireObsoleteUiTrackedChangesCatalogRead(reviewAdapter, worker);
+    const { generation, inFlightByWorker } = uiTrackedChangesCatalogState;
+    const existing = inFlightByWorker.get(worker);
+    if (existing?.generation === generation) return existing.promise;
+    const isCurrent = () => {
+      if (generation !== uiTrackedChangesCatalogState.generation) return false;
+      const current = readUiTrackedChangesCatalogSource();
+      return current.adapter === reviewAdapter && current.worker === worker;
+    };
+    if (existing) {
+      const afterDrain = () => {
+        if (disposed || !isCurrent()) {
+          throw new Error('ui-review-catalog-superseded');
+        }
+        return runUiTrackedChangesCatalogRead(fallback);
+      };
+      return existing.promise.then(afterDrain, afterDrain);
+    }
+    const abortController = new AbortController();
+    const { signal } = abortController;
     const validateResult = (result: unknown): unknown => {
       const record = isPlainObject(result) ? result : undefined;
-      if (
-        signal.aborted ||
-        generation !== uiTrackedChangesCatalogState.generation ||
-        record?.reason === 'review-hydration-superseded'
-      ) {
+      if (signal.aborted || !isCurrent() || record?.reason === 'review-hydration-superseded') {
         throw new Error('ui-review-catalog-superseded');
       }
       if (record?.ok === false) {
@@ -1086,7 +1109,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     }) => LooseRecord | PromiseLike<LooseRecord | undefined> | undefined;
     let rawResult: ReturnType<CatalogRead>;
     try {
-      rawResult = (listTrackedChanges as CatalogRead).call(v2TrackedChanges, { blocking: false, signal });
+      rawResult = (listTrackedChanges as CatalogRead).call(reviewAdapter, { blocking: false, signal });
     } catch (error) {
       return Promise.reject(error);
     }
@@ -1101,19 +1124,12 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
       }
     }
     const promise = Promise.resolve(rawResult).then(validateResult);
-    uiTrackedChangesCatalogState.inFlight = { generation, commitSeq, promise };
-    void promise.then(
-      () => {
-        if (uiTrackedChangesCatalogState.inFlight?.promise === promise) {
-          uiTrackedChangesCatalogState.inFlight = null;
-        }
-      },
-      () => {
-        if (uiTrackedChangesCatalogState.inFlight?.promise === promise) {
-          uiTrackedChangesCatalogState.inFlight = null;
-        }
-      },
-    );
+    registerUiTrackedChangesCatalogRead(uiTrackedChangesCatalogHost, uiTrackedChangesCatalogState, worker, {
+      generation,
+      source: reviewAdapter,
+      abortController,
+      promise,
+    });
     return promise;
   };
   let postDecisionTrackChangesToken: string | null = null;
@@ -1685,9 +1701,13 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
   const syncCoordinatorEditor = (): void => {
     const editor = getEditor();
     if (editor === lastCoordinatorEditor) return;
+    const { adapter, worker } = readUiTrackedChangesCatalogSource();
+    retireObsoleteUiTrackedChangesCatalogRead(adapter, worker);
     resetPostPaintContentRefresh();
     resetPostPaintSelectionRefresh();
     lastCoordinatorEditor = editor;
+    // SD-8851: A previous activation can still settle after returning to this editor.
+    if (editor) editorIdentityIds.delete(editor);
     asyncReads.clear();
     asyncReadCache.cancelFailureRetry();
     if (pendingEffectiveInlineRead?.timer) clearTimeout(pendingEffectiveInlineRead.timer);
@@ -5765,16 +5785,16 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
                 const replacedEditor = detail?.['editor'];
                 const replacedHost = detail?.['host'];
                 const matchesEditor = Boolean(replacedEditor) && replacedEditor === getEditor();
-                const matchesHost = Boolean(replacedHost) && replacedHost === getHost();
+                const host = getHost();
+                const matchesHost = Boolean(replacedHost) && replacedHost === host;
                 // Still a positive match: an event naming neither is not ours.
                 if (!matchesEditor && !matchesHost) return;
                 // The replaced document starts clean. This is not part of
                 // `documentResetHooks`: those also run on `active-editor-change`,
                 // where the previous editor's unsaved edits must survive.
-                const replacedDirtyHost = (matchesHost ? replacedHost : getHost()) as object | null;
-                if (replacedDirtyHost) {
-                  dirtyHosts.delete(replacedDirtyHost);
-                  hostSeededMutationRevision.delete(replacedDirtyHost);
+                if (host) {
+                  dirtyHosts.delete(host);
+                  hostSeededMutationRevision.delete(host);
                 }
 
                 // Search state is the visible half; the async read caches are the

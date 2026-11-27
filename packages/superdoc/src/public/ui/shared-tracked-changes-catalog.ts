@@ -1,14 +1,15 @@
+type InFlightCatalogRead = {
+  generation: number;
+  source: object;
+  abortController: AbortController;
+  promise: Promise<unknown>;
+};
+
 export type SharedUiTrackedChangesCatalogState = {
   refCount: number;
   generation: number;
-  abortController: AbortController;
-  inFlight: {
-    generation: number;
-    commitSeq: number;
-    promise: Promise<unknown>;
-  } | null;
+  inFlightByWorker: Map<object, InFlightCatalogRead>;
   activeMutationTokens: Set<string>;
-  commitSeq: number;
   countedCommitEvents: WeakSet<object>;
 };
 
@@ -20,10 +21,8 @@ export function acquireSharedUiTrackedChangesCatalog(host: object): SharedUiTrac
     state = {
       refCount: 0,
       generation: 0,
-      abortController: new AbortController(),
-      inFlight: null,
+      inFlightByWorker: new Map(),
       activeMutationTokens: new Set(),
-      commitSeq: 0,
       countedCommitEvents: new WeakSet(),
     };
     sharedUiTrackedChangesCatalogByHost.set(host, state);
@@ -32,11 +31,38 @@ export function acquireSharedUiTrackedChangesCatalog(host: object): SharedUiTrac
   return state;
 }
 
+function deleteUnusedCatalog(host: object, state: SharedUiTrackedChangesCatalogState): void {
+  if (
+    state.refCount === 0 &&
+    state.inFlightByWorker.size === 0 &&
+    sharedUiTrackedChangesCatalogByHost.get(host) === state
+  ) {
+    sharedUiTrackedChangesCatalogByHost.delete(host);
+  }
+}
+
+export function registerUiTrackedChangesCatalogRead(
+  host: object,
+  state: SharedUiTrackedChangesCatalogState,
+  worker: object,
+  read: InFlightCatalogRead,
+): void {
+  state.inFlightByWorker.set(worker, read);
+  const clearRead = () => {
+    if (state.inFlightByWorker.get(worker) !== read) return;
+    state.inFlightByWorker.delete(worker);
+    deleteUnusedCatalog(host, state);
+  };
+  void read.promise.then(clearRead, clearRead);
+}
+
 export function releaseSharedUiTrackedChangesCatalog(host: object, state: SharedUiTrackedChangesCatalogState): void {
   state.refCount = Math.max(0, state.refCount - 1);
   if (state.refCount > 0) return;
-  state.abortController.abort('ui-controller-destroyed');
-  state.inFlight = null;
   state.activeMutationTokens.clear();
-  sharedUiTrackedChangesCatalogByHost.delete(host);
+  state.generation += 1;
+  for (const read of state.inFlightByWorker.values()) {
+    read.abortController.abort('ui-controller-destroyed');
+  }
+  deleteUnusedCatalog(host, state);
 }

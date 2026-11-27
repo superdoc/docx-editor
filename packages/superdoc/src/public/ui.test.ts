@@ -24161,7 +24161,7 @@ describe('public ui — async browser reads (read coordinator)', () => {
     const hostEvents: Array<(event: Record<string, unknown>) => void> = [];
     const resolvers: Array<(value: Record<string, unknown>) => void> = [];
     const listTrackedChanges = vi.fn(
-      () =>
+      (_options: { signal: AbortSignal }) =>
         new Promise<Record<string, unknown>>((resolve) => {
           resolvers.push(resolve);
         }),
@@ -24177,23 +24177,25 @@ describe('public ui — async browser reads (read coordinator)', () => {
     await flush();
     expect(listTrackedChanges).toHaveBeenCalledTimes(1);
 
-    const commit = { type: 'document:mutated', source: 'facade', hasCommitEvent: false };
-    for (const listener of hostEvents) listener(commit);
+    const firstSignal = listTrackedChanges.mock.calls[0]![0].signal;
+    for (let index = 0; index < 2; index += 1) {
+      const commit = { type: 'document:mutated', source: 'facade', hasCommitEvent: false };
+      for (const listener of hostEvents) listener(commit);
+      await flush();
+      expect(firstSignal.aborted).toBe(true);
+      expect(listTrackedChanges).toHaveBeenCalledTimes(1);
+    }
+
+    resolvers[0]!({ ok: true, items: items(1) });
     await flush();
     expect(listTrackedChanges).toHaveBeenCalledTimes(2);
+    expect(seen.some((value) => value.total === 1)).toBe(false);
+    expect(listTrackedChanges.mock.calls[1]![0].signal.aborted).toBe(false);
 
     resolvers[1]!({ ok: true, items: items(3) });
     await flush();
     expect(ui.trackChanges.getSnapshot()).toMatchObject({ status: 'ready', total: 3 });
     expect(independentUi.trackChanges.getSnapshot()).toMatchObject({ status: 'ready', total: 3 });
-    const publishedBeforeLateRead = seen.length;
-
-    resolvers[0]!({ ok: true, items: items(1) });
-    await flush();
-    expect(ui.trackChanges.getSnapshot()).toMatchObject({ status: 'ready', total: 3 });
-    expect(independentUi.trackChanges.getSnapshot()).toMatchObject({ status: 'ready', total: 3 });
-    expect(seen.slice(publishedBeforeLateRead).some((value) => value.total !== 3)).toBe(false);
-    expect(seen.some((value) => value.total === 1)).toBe(false);
     expect(listTrackedChanges).toHaveBeenCalledTimes(2);
 
     stop();
@@ -24231,6 +24233,73 @@ describe('public ui — async browser reads (read coordinator)', () => {
     stop();
     ui.destroy();
   });
+
+  it.each(['stay on the new worker', 'return to the first worker', 'replace the first worker’s facade'] as const)(
+    'drains catalog reads only on their own worker when observers %s',
+    async (scenario) => {
+      const directory = (id: string) => ({ ok: true, items: [{ id, type: 'insert' }] });
+      let finishOldPage!: (value: ReturnType<typeof directory>) => void;
+      const oldPage = new Promise<ReturnType<typeof directory>>((resolve) => {
+        finishOldPage = resolve;
+      });
+      const firstList = vi
+        .fn((_input: { signal: AbortSignal }) => Promise.resolve(directory('first-new')))
+        .mockReturnValueOnce(oldPage);
+      const secondList = vi.fn(async () => directory('second'));
+      const replacementList = vi.fn(async () => directory('replacement'));
+      const { superdoc } = makeAsyncSuperdoc({ v2TrackedChanges: { listTrackedChanges: firstList } });
+      const reviewWindow = {
+        getSnapshot: () => ({ status: 'ready', commentItems: [], trackedChangeItems: [] }),
+        subscribe: () => () => undefined,
+      };
+      const firstEditor = Object.assign(superdoc.activeEditor, { editorVersion: 2, reviewWindow });
+      const secondEditor = {
+        ...firstEditor,
+        host: makeAsyncSuperdoc().superdoc.activeEditor.host,
+        v2TrackedChanges: { listTrackedChanges: secondList },
+      };
+      const replacementEditor = { ...firstEditor, v2TrackedChanges: { listTrackedChanges: replacementList } };
+      const ui = createSuperDocUI({ superdoc });
+      const seen: ReturnType<typeof ui.trackChanges.getSnapshot>[] = [];
+      const stop = ui.trackChanges.observe((snapshot) => seen.push(snapshot));
+      const notifyEditorChange = superdoc.on.mock.calls.find(([event]) => event === 'active-editor-change')?.[1];
+      try {
+        await flush();
+        expect(firstList).toHaveBeenCalledTimes(1);
+
+        superdoc.activeEditor = secondEditor;
+        notifyEditorChange();
+        await flush();
+        expect(firstList.mock.calls[0]![0].signal.aborted).toBe(true);
+        expect(secondList).toHaveBeenCalledTimes(1);
+        expect(seen.at(-1)).toMatchObject({ status: 'ready', items: [{ id: 'second' }] });
+
+        if (scenario !== 'stay on the new worker') {
+          superdoc.activeEditor = scenario === 'return to the first worker' ? firstEditor : replacementEditor;
+          notifyEditorChange();
+          await flush();
+          expect(firstList).toHaveBeenCalledTimes(1);
+          expect(replacementList).not.toHaveBeenCalled();
+        }
+
+        finishOldPage(directory('old-page'));
+        await flush();
+        const expectedId =
+          scenario === 'stay on the new worker'
+            ? 'second'
+            : superdoc.activeEditor === firstEditor
+              ? 'first-new'
+              : 'replacement';
+        expect(seen.at(-1)).toMatchObject({ status: 'ready', items: [{ id: expectedId }] });
+        expect(seen.flatMap((snapshot) => snapshot.items.map((item) => item.id))).not.toContain('old-page');
+        expect(secondList).toHaveBeenCalledTimes(1);
+      } finally {
+        finishOldPage(directory('old-page'));
+        stop();
+        ui.destroy();
+      }
+    },
+  );
 
   it('keeps explicit directory demand available while a committed window read is active', async () => {
     const listTrackedChanges = vi.fn(() => Promise.resolve({ ok: true, items: [] }));

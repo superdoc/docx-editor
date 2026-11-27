@@ -27,7 +27,7 @@
     "host": 54,
     "handles": 14,
     "editCommands": 11,
-    "reviewBridge": 21,
+    "reviewBridge": 18,
     "firstParty": 41
   },
   "public/ui/watermark-controller.ts": {

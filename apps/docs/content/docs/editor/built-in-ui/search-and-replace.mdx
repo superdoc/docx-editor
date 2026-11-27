@@ -74,27 +74,19 @@ Use [custom search controls](/editor/custom-ui/search) when your application sho
 
 ## Change search text
 
-Set `locale` to show Search in the reader's language. To replace a built-in label, pass `translations` to
-`new SuperDoc()`. It sets text for Search, the toolbar, menus, dialogs, and comments in one place, per language.
+Set `locale` to choose the reader's language. To replace a built-in label from your version's translation catalog, pass
+`translations` to `new SuperDoc()`.
 
-These entries set the no-results text in English and Portuguese:
+These entries set the Search button's toolbar label in English and Portuguese:
 
 <include>../../../../snippets/editor/search-translations.ts</include>
 
 Pass `translations` next to `ui`, not inside it: `new SuperDoc({ translations, ui: { search: true } })`. In React, pass it as
 the `translations` prop.
 
-`ui.search.strings` is the older, Search-only option. It still works, and it wins over `translations` in every language
-for the text it controls. Its keys are named differently: `ui.search.strings.noResults` sets the same text as
-`translations.en['search.noResultsLabel']`. Don't set both for one label. With `strings: { noResults: 'No matches' }`, a
-`pt-BR` reader still sees `No matches`. When you move a label to `translations`, remove it from `ui.search.strings`.
+Use `ui.search.strings` to customize the Search dialog text. For example, `ui: { search: { strings: { noResults: 'No matches' } } }`
+sets the no-results text for every reader. To vary that text by language, pass the value from your application's
+translations for the reader's language. If `SuperDocTranslations` in your version includes a key for the same label,
+remove the corresponding `ui.search.strings` entry before moving the label to `translations`.
 
-To find the `translations` key for a `ui.search.strings` key, add the `search.` prefix, then:
-
-- Keep keys that end in `Placeholder` or `AriaLabel`: `findAriaLabel` becomes `search.findAriaLabel`.
-- Replace a final `Title` with `Label`: `closeTitle` becomes `search.closeLabel`.
-- Add `Label` to every other key: `noResults` becomes `search.noResultsLabel`, and `replaceAll` becomes
-  `search.replaceAllLabel`.
-
-`translations` also sets `search.matchCount`, the `{current} of {total}` counter, which `ui.search.strings` has no key
-for. See [Localization](/editor/localization) for the full order.
+See [Localization](/editor/localization#which-value-wins) for the order SuperDoc uses to choose a label.

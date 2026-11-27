@@ -1,6 +1,6 @@
 import type { SuperDocTranslations } from 'superdoc';
 
 export const translations = {
-  en: { 'search.noResultsLabel': 'No matches' },
-  'pt-BR': { 'search.noResultsLabel': 'Nenhuma ocorrência' },
+  en: { 'toolbar.search': 'Find in contract' },
+  'pt-BR': { 'toolbar.search': 'Buscar no contrato' },
 } satisfies SuperDocTranslations;

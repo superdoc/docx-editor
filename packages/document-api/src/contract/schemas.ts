@@ -2959,6 +2959,7 @@ const trackChangeInfoSchema = objectSchema(
 const trackChangeDomainItemSchema = discoveryItemSchema(
   {
     address: trackedChangeAddressSchema,
+    temporary: objectSchema({ id: { type: 'string' }, tag: { type: 'string' } }, ['id', 'tag']),
     target: trackChangeTargetSchema,
     splitFromId: { oneOf: [{ type: 'string' }, { type: 'null' }] },
     type: { enum: [...trackChangeBroadTypeEnum] },
@@ -12163,6 +12164,7 @@ const operationSchemas: Record<OperationId, OperationSchemaSet> = {
         contentBase64: { type: 'string' },
         report: objectSchema(
           {
+            temporaryPreview: objectSchema({ safeToPersist: { type: 'boolean' } }, ['safeToPersist']),
             warnings: arraySchema(
               objectSchema(
                 {

@@ -84,6 +84,18 @@
         "report": {
           "additionalProperties": false,
           "properties": {
+            "temporaryPreview": {
+              "additionalProperties": false,
+              "properties": {
+                "safeToPersist": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "safeToPersist"
+              ],
+              "type": "object"
+            },
             "warnings": {
               "items": {
                 "additionalProperties": false,

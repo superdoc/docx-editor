@@ -750,6 +750,7 @@ export type TrackChangesInAll = typeof TRACK_CHANGES_IN_ALL;
  */
 export interface TrackChangeDomain {
   address: TrackedChangeAddress;
+  temporary?: { id: string; tag: string };
   type: TrackChangeType;
   /** Semantic subtype string. */
   subtype?: TrackChangeSubtype;

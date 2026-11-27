@@ -276,7 +276,7 @@ await doc.mutations.rollbackTemporary({ previewId: shown.temporary.id });
 
 Set `onNativeEdit: 'cancel'` on `beginTemporary` to let native editor interaction cancel the preview before continuing. Clicking into the document, typing, deletion, paste, composition and native Undo/Redo first restore the baseline, rebase the captured selection, then perform the original interaction once. A caret inside replaced wording keeps its relative offset, clamped to the restored range; positions outside it follow the actual transition. The policy remains fixed for the handle; `replaceTemporary` can omit it or repeat it. Set `onNativeEdit: 'preserve'` to keep native edits made while the preview is shown. This policy takes no exclusive editing lease; `replaceTemporary`, `rollbackTemporary` and `commitTemporary` change only the preview's own wording and retain those edits, and a replacement that cannot replay a retained edit is refused. Without the option, the existing exclusive editing lease remains in effect and rejects API writes until the preview ends. With `'preserve'`, ordinary API edits such as `insert` and `replace` are not blocked and are retained, like native edits. Operations that need their own history owner are refused until the preview ends: `history.beginGroup()` returns `PRECONDITION_FAILED`, and a mixed inline `mutations.apply` plan is rejected.
 
-Native cancellation emits the existing mutation event with `receipt.temporary.phase: 'rollback'` and `receipt.temporary.cancelledBy: 'native-edit'`, including the preview ID, tag and `onNativeEdit` policy. Hosts can reset their pending choice from this event; an explicit Cancel does not carry `cancelledBy`. A lifecycle-only commit or unchanged rollback has no paint transaction ID; a rollback that changes content carries its actual paint transaction ID.
+After native cancellation, read fresh review rows or export again to observe the restored state. A lifecycle-only commit or unchanged rollback has no paint transaction ID. A rollback that changes content carries its actual paint transaction ID.
 
 Use `replaceTemporary` to switch choices directly; a separate rollback followed by begin would expose two lifecycle operations. This is the temporary lifecycle's publication guarantee, not a general layout-hold API for arbitrary calls.
 
@@ -307,6 +307,21 @@ const draft = await doc.mutations.beginTemporary({
 To stream a draft, call `replaceTemporary` with the full text so far. Each call replaces the shown paragraphs, so a growing or shrinking draft never accumulates copies. `commitTemporary` keeps the paragraphs as one Undo entry, and `rollbackTemporary` removes them.
 
 Placing paragraphs beside a content control keeps them outside it, so the control, its locks and its content stay unchanged. This needs a top-level paragraph or a nonempty top-level content control directly on that side. Adjacent locked controls remain separate, with the preview inserted between them. A control that starts or ends the document, sits next to a table, an empty control or a wrapped paragraph, or is nested inside another control or a `w:customXml` wrapper, returns `CAPABILITY_UNSUPPORTED` for that side. A newline in a plain-text `value` adds a line break within the paragraph rather than a new paragraph. A block preview can't be combined with `onNativeEdit: 'preserve'`, and `placement: 'insideStart'` or `'insideEnd'` is refused.
+
+### Show preview status and guard autosave
+
+A tracked row created by a live preview carries its `temporary.id` and `temporary.tag` in `trackChanges.list`. Match these values to the lifecycle receipt to label proposals in a review UI. A committed revision appears as an ordinary row. Rollback removes the proposal's rows.
+
+In the typed runtime, inspect the save guard on the export result before persisting its bytes. The guard checks for active previews and preview state transitions while the runtime captures the source bytes used by the export. It applies to previews in a shared room.
+
+```ts
+const result = await doc.export.toDocx({ mode: 'review-preserving' });
+if (result.report.temporaryPreview?.safeToPersist === true) {
+  await storeDocx(result.contentBase64);
+}
+```
+
+Otherwise discard those bytes and schedule a fresh export through your autosave retry policy. In a shared room, reordered updates can keep the guard active until the peer has applied the changes needed to complete a commit or rollback.
 
 ### Comment on text an earlier operation inserted
 
@@ -349,7 +364,7 @@ const operations = [
 
 Each run resolves the reference again, so `replaceTemporary` anchors the comment on the new wording. Only `comments.create` can use a reference, with no other edit between it and the operation it names. A reference to a missing, later or duplicate `id`, or across an edit, fails with `INVALID_INPUT` before anything changes; an operation without a text result fails with `CAPABILITY_UNSUPPORTED`. References stay within one call: `commitTemporary({ operations })` cannot target operations from the shown preview.
 
-Supported operations are plain-text `insert`, block `insert` before or after a block target (structured content, markdown, or HTML), plain-text `replace`, `delete`, `blocks.delete`, whole-revision `trackChanges.decide`, and `comments.create`, with their existing author, tracking, permission, target, and revision checks. Preparation is atomic. Rich content at a text selection returns `CAPABILITY_UNSUPPORTED`. The lifecycle also runs in collaborative rooms, where peers see the displayed choice and rollback removes only the preview. By default, temporary sessions take an exclusive document mutation lease: API writes are rejected until rollback or commit. Native editor writes, Undo and Redo are also rejected by default; `onNativeEdit: 'cancel'` restores the baseline before allowing those native interactions, and `onNativeEdit: 'preserve'` takes no lease and keeps them. Reads and rendering remain available. Dispose the editor when abandoning the entire document; otherwise finish the temporary session explicitly.
+Supported operations are plain-text `insert`, block `insert` before or after a block target (structured content, markdown, or HTML), plain-text `replace`, `delete`, `blocks.delete`, whole-revision `trackChanges.decide`, and `comments.create`, with their existing author, tracking, permission, target, and revision checks. Preparation is atomic. Rich content at a text selection returns `CAPABILITY_UNSUPPORTED`. The lifecycle also runs in collaborative rooms, where peers see the displayed choice and rollback removes only the preview. Use `onNativeEdit: 'preserve'` to keep the preview editable after nonoverlapping peer edits. By default, temporary sessions take an exclusive document mutation lease: API writes are rejected until rollback or commit. Native editor writes, Undo and Redo are also rejected by default; `onNativeEdit: 'cancel'` restores the baseline before allowing those native interactions, and `onNativeEdit: 'preserve'` takes no lease and keeps them. Reads and rendering remain available. Dispose the editor when abandoning the entire document; otherwise finish the temporary session explicitly.
 
 ## Retain discussions when a revision erases their text
 

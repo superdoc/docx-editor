@@ -189,3 +189,14 @@ void operationEffects;
 void story;
 void placed;
 void namedTypes;
+
+async function autosaveReviewPreview() {
+  const rows = await browserDoc.trackChanges.list({ in: 'all' });
+  const activePreviews: { id: string; tag: string }[] = rows.items.flatMap((item) =>
+    item.temporary ? [item.temporary] : [],
+  );
+  const { report, contentBase64 } = await browserDoc.export.toDocx({ mode: 'review-preserving' });
+  const safeToPersist: boolean | undefined = report.temporaryPreview?.safeToPersist;
+  return { activePreviews, contentBase64: safeToPersist === true ? contentBase64 : undefined };
+}
+void autosaveReviewPreview;

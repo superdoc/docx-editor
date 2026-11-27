@@ -16,17 +16,14 @@ engine's English to the public bundle. The public `t()` accepts only
 
 1. Add the English to its area file in `shared/common/ui-strings/`.
 2. Add the key to every bundled language in the same PR, keeping each
-   `{placeholder}`. `src/core/i18n/messages/messages.test.ts` fails on a
-   missing or extra key, a changed placeholder, or one English phrase
-   translated two ways.
+   `{placeholder}`.
 3. For a new area, also compose it in `shared/common/ui-strings/index.ts`,
    in `src/core/i18n/messages/public-ui-english.ts` when the public UI renders it, and in every
-   language folder and its `index.ts`. The same test names any area a folder
-   or index misses. Give the area a heading in `AREA_TITLES` in
+   language folder and its `index.ts`. Give the area a heading in `AREA_TITLES` in
    `apps/docs/scripts/generate-interface-strings-reference.ts`.
 4. Run `pnpm run generate:interface-strings` in `apps/docs` and commit
    `apps/docs/generated/interface-strings.md`, the docs page that lists every
-   key. The docs content tests fail when it differs from a fresh run.
+   key.
 
 The build writes the same English to `dist/locales/en.json`, published as
 `superdoc/locales/en.json` for translation tools
@@ -64,24 +61,16 @@ number. Inside a form, other `{placeholders}` work. Only `plural` is supported:
 no `select`, `selectordinal`, or number skeletons. Write every form the
 language uses for whole numbers, as `Intl.PluralRules` reports them
 (`one`/`other` in English and Portuguese, `one`/`few`/`many` in Russian, `one`/
-`two`/`other` in Hebrew). `src/core/i18n/messages/messages.test.ts` rejects
-malformed syntax, a missing form, a form the language lacks, and changed
-argument names; `messages/__snapshots__/plurals.txt` records each plural at
-several counts. The formatter is `@superdoc/common/helpers/format-ui-message`,
+`two`/`other` in Hebrew). The formatter is `@superdoc/common/helpers/format-ui-message`,
 shared by the public UI, the engine and `@superdoc/contracts`.
 
 ## No interface English outside the catalog
 
 Two checks fail on text a surface renders without the catalog:
 
-- The pseudo-locale check renders every built-in surface with a test-only
-  pack that rewrites each catalog string (`Save` becomes `⟦Šàṽé··⟧`) and fails
-  on any readable text, accessible name, `title`, `placeholder` or `alt`
-  that is not rewritten. Text under `lang=""` (the `documentText` helper) is
-  skipped. `src/core/i18n/pseudo-locale.test.ts` covers the public UI and
-  `superdoc/v2/v2-browser-shell/src/vue/engine-ui-i18n.test.ts` the engine UI.
-  The same tests fail when a component that binds `uiLang.surface` is not
-  rendered by them, so a new surface must be added to its pseudo-locale check,
+- The pseudo-locale check: `src/core/i18n/pseudo-locale.test.ts` covers the
+  public UI and `superdoc/v2/v2-browser-shell/src/vue/engine-ui-i18n.test.ts`
+  the engine UI. A new surface must be added to its pseudo-locale check,
   with its loading, empty and error states. Open the state that shows the text
   and assert it exists before checking. An engine surface that needs its own
   interaction fixture is checked in its test file and listed in

@@ -4070,12 +4070,22 @@ test('the Toolbar configuration explorer covers every canonical option', async (
 });
 
 test('the Comments configuration explorer keeps layout and actions in their canonical namespaces', async (t) => {
-  const [generatedCommentsConfig, generatedCommentsResponsiveConfig, generatedCommentInteractionConfig] =
+  const [generatedCommentsConfig, generatedCommentsResponsiveConfig, generatedCommentInteractionConfig, publicTypes, page] =
     await Promise.all([
       readFile(generatedCommentsConfigUrl, 'utf8').then(JSON.parse),
       readFile(generatedCommentsResponsiveConfigUrl, 'utf8').then(JSON.parse),
       readFile(generatedCommentInteractionConfigUrl, 'utf8').then(JSON.parse),
+      readFile(superdocCoreTypesUrl, 'utf8'),
+      readFile(new URL('editor/built-in-ui/comments.mdx', contentRoot), 'utf8'),
     ]);
+  const types = ts.createSourceFile('index.ts', publicTypes, ts.ScriptTarget.Latest);
+  const commentsConfig = types.statements.find(
+    (node) => ts.isInterfaceDeclaration(node) && node.name.text === 'CommentsConfig',
+  );
+  assert.ok(commentsConfig, 'The public CommentsConfig declaration must exist');
+  const supportsOnAction = commentsConfig.members.some(
+    (member) => ts.isPropertySignature(member) && ts.isIdentifier(member.name) && member.name.text === 'onAction',
+  );
   const { commentsConfigExplorer } = await import('../lib/comments-config-explorer.ts');
   const { configFieldTemplate, renderConfigReferenceMarkdown } = await import('../lib/config-explorer.ts');
   const field = (name) => commentsConfigExplorer.fields.find((candidate) => candidate.name === name);
@@ -4083,7 +4093,7 @@ test('the Comments configuration explorer keeps layout and actions in their cano
 
   assert.deepEqual(
     generatedCommentsConfig.fields.map((candidate) => candidate.name),
-    ['onAction', 'panel', 'highlights', 'layout', 'responsive'],
+    [...(supportsOnAction ? ['onAction'] : []), 'panel', 'highlights', 'layout', 'responsive'],
   );
   assert.deepEqual(
     generatedCommentsResponsiveConfig.fields.map((candidate) => candidate.name),
@@ -4096,7 +4106,7 @@ test('the Comments configuration explorer keeps layout and actions in their cano
   assert.deepEqual(
     commentsConfigExplorer.fields.map((candidate) => candidate.name),
     [
-      'ui.comments.onAction',
+      ...(supportsOnAction ? ['ui.comments.onAction'] : []),
       'ui.comments.panel',
       'ui.comments.highlights',
       'ui.comments.layout',
@@ -4122,6 +4132,18 @@ test('the Comments configuration explorer keeps layout and actions in their cano
   t.assert.fileSnapshot(configFieldTemplate(commentsConfigExplorer, actions, level), recording('comments-interaction-level'), RAW_TEXT);
 
   const markdown = renderConfigReferenceMarkdown(commentsConfigExplorer);
+  assert.equal(
+    markdown.includes('| `ui.comments.onAction` |'),
+    supportsOnAction,
+    'The rendered reference must match the public callback',
+  );
+  if (supportsOnAction) {
+    assert.match(page, /`ui\.comments\.onAction`/u, 'The guide must match the public callback');
+    assert.equal(field('ui.comments.onAction')?.group, 'application');
+    assert.deepEqual(group('application')?.path, ['ui', 'comments']);
+  } else {
+    assert.doesNotMatch(page, /\bonAction\b/u, 'The guide must omit an unsupported comment callback');
+  }
   assert.match(markdown, /\| `ui\.comments\.layout` \|/u);
   assert.match(markdown, /\| `ui\.comments\.responsive\.breakpoint` \|/u);
   assert.match(markdown, /\| `interaction\.comments\.level` \|/u);

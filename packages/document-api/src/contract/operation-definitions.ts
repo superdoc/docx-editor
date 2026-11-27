@@ -64,6 +64,7 @@ export type ReferenceGroupKey =
   | 'selection'
   | 'diff'
   | 'export'
+  | 'documentProperties'
   | 'protection'
   | 'permissionRanges'
   | 'customXml'
@@ -104,6 +105,8 @@ export interface IntentGroupMeta {
 }
 
 export const V1_RUNTIME_UNAVAILABLE_OPERATION_IDS = [
+  'documentProperties.get',
+  'documentProperties.update',
   'format.paragraph.applyBatch',
   'selection.releaseSnapshot',
   'blocks.split',
@@ -7242,6 +7245,32 @@ export const OPERATION_DEFINITIONS = {
   // =========================================================================
   // protection.*
   // =========================================================================
+  'documentProperties.get': {
+    memberPath: 'documentProperties.get',
+    description: 'Read the five core document properties. Author is the document creator.',
+    expectedResult: 'Returns property values, with null for absent elements.',
+    requiresDocumentContext: true,
+    metadata: readOperation({ throws: ['CAPABILITY_UNAVAILABLE', 'PRECONDITION_FAILED'] }),
+    referenceDocPath: 'document-properties/get.mdx',
+    referenceGroup: 'documentProperties',
+    skipAsATool: true,
+  },
+  'documentProperties.update': {
+    memberPath: 'documentProperties.update',
+    description: 'Patch core properties. Null removes a property; an empty string retains an empty element.',
+    expectedResult: 'Returns the updated property values.',
+    requiresDocumentContext: true,
+    metadata: mutationOperation({
+      idempotency: 'idempotent',
+      supportsDryRun: true,
+      trackedSupport: 'never',
+      possibleFailureCodes: ['REVISION_MISMATCH', 'PERMISSION_DENIED'],
+      throws: ['INVALID_INPUT', 'CAPABILITY_UNAVAILABLE', 'PRECONDITION_FAILED'],
+    }),
+    referenceDocPath: 'document-properties/update.mdx',
+    referenceGroup: 'documentProperties',
+    skipAsATool: true,
+  },
   'protection.get': {
     memberPath: 'protection.get',
     description:

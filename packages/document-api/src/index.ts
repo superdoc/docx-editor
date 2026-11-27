@@ -1004,6 +1004,16 @@ import type {
   AnchoredMetadataMutationResult,
   AnchoredMetadataResolveInfo,
 } from './metadata/anchored-metadata.types.js';
+import type { DocumentPropertiesApi, DocumentPropertiesAdapter } from './document-properties/document-properties.js';
+import {
+  executeDocumentPropertiesGet,
+  executeDocumentPropertiesUpdate,
+} from './document-properties/document-properties.js';
+import type {
+  DocumentProperties,
+  DocumentPropertiesUpdateInput,
+  DocumentPropertiesUpdateResult,
+} from './document-properties/document-properties.types.js';
 import type { ProtectionApi, ProtectionAdapter } from './protection/protection.js';
 import {
   executeProtectionGet,
@@ -1519,6 +1529,12 @@ export type {
   CustomXmlPartsAdapter,
 } from './customXml/customXml.js';
 export type { AnchoredMetadataApi, AnchoredMetadataAdapter } from './metadata/anchored-metadata.js';
+export {
+  snapshotDocumentPropertiesUpdateInput,
+  validateDocumentPropertiesUpdateInput,
+} from './document-properties/document-properties.js';
+export type { DocumentPropertiesApi, DocumentPropertiesAdapter } from './document-properties/document-properties.js';
+export type * from './document-properties/document-properties.types.js';
 export type { ProtectionApi, ProtectionAdapter } from './protection/protection.js';
 export * from './protection/protection.types.js';
 export type { PermissionRangesApi, PermissionRangesAdapter } from './permission-ranges/permission-ranges.js';
@@ -2358,6 +2374,7 @@ export interface DocumentApiSurface {
    */
   history: HistoryApi;
   changes: ChangesApi;
+  documentProperties: DocumentPropertiesApi;
   /**
    * Document-level protection state and editing restriction operations.
    */
@@ -2461,6 +2478,7 @@ export interface DocumentApiAdapters {
   export?: ExportAdapter;
   history: HistoryAdapter;
   changes?: ChangesAdapter;
+  documentProperties?: DocumentPropertiesAdapter;
   protection: ProtectionAdapter;
   permissionRanges: PermissionRangesAdapter;
   /** Custom XML Data Storage Part operations. Optional; not all engines support custom XML. */
@@ -2626,6 +2644,8 @@ const HOOK_GATED_OPERATIONS: ReadonlyArray<{
   // Optional chaining despite the required type: the namespace loop above
   // tolerates a missing adapter, and a JavaScript host can pass one.
 }> = [
+  { operationId: 'documentProperties.get', hasHook: (a) => typeof a.documentProperties?.get === 'function' },
+  { operationId: 'documentProperties.update', hasHook: (a) => typeof a.documentProperties?.update === 'function' },
   { operationId: 'format.paragraph.applyBatch', hasHook: (adapters) => !!adapters.paragraphs?.applyBatch },
   { operationId: 'styles.create', hasHook: (a) => typeof a.styles?.create === 'function' },
   { operationId: 'format.readSelection', hasHook: (a) => typeof a.selectionMutation?.readSelection === 'function' },
@@ -4332,6 +4352,18 @@ export function createDocumentApi(adapters: DocumentApiAdapters): DocumentApi {
       },
       snapshot(input?: ChangesSnapshotInput): Promise<ChangesSnapshotResult> {
         return executeChangesSnapshot(adapters.changes, input);
+      },
+    },
+    documentProperties: {
+      get(): DocumentProperties {
+        return executeDocumentPropertiesGet(requireAdapter(adapters.documentProperties, 'documentProperties'));
+      },
+      update(input: DocumentPropertiesUpdateInput, options?: MutationOptions): DocumentPropertiesUpdateResult {
+        return executeDocumentPropertiesUpdate(
+          requireAdapter(adapters.documentProperties, 'documentProperties'),
+          input,
+          options,
+        );
       },
     },
     protection: {

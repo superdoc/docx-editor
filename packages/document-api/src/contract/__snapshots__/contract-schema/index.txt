@@ -537,6 +537,8 @@
     "diff.compare",
     "diff.apply",
     "export.toDocx",
+    "documentProperties.get",
+    "documentProperties.update",
     "protection.get",
     "protection.setEditingRestriction",
     "protection.clearEditingRestriction",

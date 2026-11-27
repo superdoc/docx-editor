@@ -3171,6 +3171,25 @@ const tableBorderSpecSchema = objectSchema(
   },
   ['lineStyle', 'lineWeightPt', 'color'],
 );
+const documentPropertiesFields: Record<string, JsonSchema> = {
+  title: { type: ['string', 'null'] },
+  subject: { type: ['string', 'null'] },
+  author: { type: ['string', 'null'] },
+  keywords: { type: ['string', 'null'] },
+  description: { type: ['string', 'null'] },
+};
+const documentPropertiesSchema = objectSchema(documentPropertiesFields, [
+  'title',
+  'subject',
+  'author',
+  'keywords',
+  'description',
+]);
+const documentPropertiesUpdateSuccessSchema = objectSchema(
+  { success: { const: true }, properties: documentPropertiesSchema },
+  ['success', 'properties'],
+);
+
 const nullableTableBorderSpecSchema: JsonSchema = {
   oneOf: [tableBorderSpecSchema, { type: 'null' }],
 };
@@ -12187,6 +12206,20 @@ const operationSchemas: Record<OperationId, OperationSchemaSet> = {
     ),
   },
   // --- protection.* ---
+  'documentProperties.get': {
+    input: objectSchema({}),
+    output: documentPropertiesSchema,
+  },
+  'documentProperties.update': {
+    input: objectSchema({ properties: { ...objectSchema(documentPropertiesFields), minProperties: 1 } }, [
+      'properties',
+    ]),
+    output: {
+      oneOf: [documentPropertiesUpdateSuccessSchema, receiptFailureResultSchemaFor('documentProperties.update')],
+    },
+    success: documentPropertiesUpdateSuccessSchema,
+    failure: receiptFailureResultSchemaFor('documentProperties.update'),
+  },
   'protection.get': {
     input: objectSchema({}),
     output: objectSchema(

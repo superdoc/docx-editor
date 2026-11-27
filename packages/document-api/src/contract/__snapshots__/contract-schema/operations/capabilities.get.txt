@@ -8741,6 +8741,110 @@
               ],
               "type": "object"
             },
+            "documentProperties.get": {
+              "additionalProperties": false,
+              "properties": {
+                "available": {
+                  "type": "boolean"
+                },
+                "commentRetention": {
+                  "items": {
+                    "const": "point",
+                    "type": "string"
+                  },
+                  "type": "array",
+                  "uniqueItems": true
+                },
+                "dryRun": {
+                  "type": "boolean"
+                },
+                "reasons": {
+                  "items": {
+                    "enum": [
+                      "COMMAND_UNAVAILABLE",
+                      "HELPER_UNAVAILABLE",
+                      "OPERATION_UNAVAILABLE",
+                      "TRACKED_MODE_UNAVAILABLE",
+                      "DRY_RUN_UNAVAILABLE",
+                      "NAMESPACE_UNAVAILABLE",
+                      "STYLES_PART_MISSING",
+                      "COLLABORATION_ACTIVE",
+                      "TARGET_CONTEXT_REQUIRED",
+                      "TARGET_UNSUPPORTED"
+                    ]
+                  },
+                  "type": "array"
+                },
+                "tracked": {
+                  "type": "boolean"
+                },
+                "trackedSupport": {
+                  "enum": [
+                    "always",
+                    "conditional",
+                    "never"
+                  ]
+                }
+              },
+              "required": [
+                "available",
+                "tracked",
+                "dryRun"
+              ],
+              "type": "object"
+            },
+            "documentProperties.update": {
+              "additionalProperties": false,
+              "properties": {
+                "available": {
+                  "type": "boolean"
+                },
+                "commentRetention": {
+                  "items": {
+                    "const": "point",
+                    "type": "string"
+                  },
+                  "type": "array",
+                  "uniqueItems": true
+                },
+                "dryRun": {
+                  "type": "boolean"
+                },
+                "reasons": {
+                  "items": {
+                    "enum": [
+                      "COMMAND_UNAVAILABLE",
+                      "HELPER_UNAVAILABLE",
+                      "OPERATION_UNAVAILABLE",
+                      "TRACKED_MODE_UNAVAILABLE",
+                      "DRY_RUN_UNAVAILABLE",
+                      "NAMESPACE_UNAVAILABLE",
+                      "STYLES_PART_MISSING",
+                      "COLLABORATION_ACTIVE",
+                      "TARGET_CONTEXT_REQUIRED",
+                      "TARGET_UNSUPPORTED"
+                    ]
+                  },
+                  "type": "array"
+                },
+                "tracked": {
+                  "type": "boolean"
+                },
+                "trackedSupport": {
+                  "enum": [
+                    "always",
+                    "conditional",
+                    "never"
+                  ]
+                }
+              },
+              "required": [
+                "available",
+                "tracked",
+                "dryRun"
+              ],
+              "type": "object"
+            },
             "export.toDocx": {
               "additionalProperties": false,
               "properties": {
@@ -25873,6 +25977,8 @@
             "diff.compare",
             "diff.apply",
             "export.toDocx",
+            "documentProperties.get",
+            "documentProperties.update",
             "protection.get",
             "protection.setEditingRestriction",
             "protection.clearEditingRestriction",

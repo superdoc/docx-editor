@@ -123,6 +123,16 @@ describe('CommentDialog', () => {
       .filter(([name]) => name === 'comments-update')
       .map(([, event]) => setFields({ ...event, ...(event.comment ? { comment: setFields(event.comment) } : {}) }));
 
+  const settleCommentUpdate = async (settle: () => void) => {
+    await new Promise<void>((resolve) => {
+      superdocStub.emit.mockImplementation((event: string) => {
+        if (event === 'comments-update') resolve();
+      });
+      settle();
+    });
+    await flushPromises();
+  };
+
   const storeState = () => ({
     activeComment: commentsStore.activeComment,
     editingCommentId: commentsStore.editingCommentId,
@@ -374,14 +384,14 @@ describe('CommentDialog', () => {
         await flushPromises();
         timeline.step('type "Newer unsaved draft"');
       }
-      if (result === 'rejection') document.refuse(0, { code: 'INTERNAL_ERROR' });
-      else document.commit(0);
-      await flushPromises();
+      await settleCommentUpdate(() => {
+        if (result === 'rejection') document.refuse(0, { code: 'INTERNAL_ERROR' });
+        else document.commit(0);
+      });
       timeline.step(result === 'rejection' ? 'the document refuses the write' : 'the document commits the write');
       if (result === 'rejection') {
         await dialogs.relocated.find('button.reply-btn-primary').trigger('click');
-        document.commit(1);
-        await flushPromises();
+        await settleCommentUpdate(() => document.commit(1));
         timeline.step(`click ${submitLabel} again; the document commits it`);
       }
       await expectRecording(timeline.recording(), `relocated-${kind}-${result.replace(' ', '-')}`);

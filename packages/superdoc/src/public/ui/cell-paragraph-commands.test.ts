@@ -16,6 +16,8 @@ const commands = [
   { id: 'indent-decrease', payload: undefined, patch: { left: 0 } },
 ];
 const cleanups: Array<() => void> = [];
+const commandSucceeded = (result: unknown) =>
+  result !== false && !(typeof result === 'object' && result !== null && readRecord(result)?.success === false);
 afterEach(() => cleanups.splice(0).forEach((cleanup) => cleanup()));
 
 function cellSelection(ids = ['cell-a', 'cell-c'], story = body): SelectionInfo {
@@ -330,6 +332,197 @@ describe('SD-7946 whole-cell paragraph commands', () => {
     );
     expect(await h.ui.commands.executeAsync(id, payload)).toBe(false);
     expect(h.mutate).not.toHaveBeenCalled();
+  });
+
+  it('SD-8275 commits every cell paragraph as one paragraph batch when the document offers it', async () => {
+    const h = mount(cellSelection(['cell-a', 'cell-c']));
+    const applyBatch = vi.fn((_input: unknown, _options?: unknown) => Promise.resolve({ success: true }));
+    Object.assign(h.doc.format.paragraph, { applyBatch });
+    Object.assign(h.doc, {
+      capabilities: { get: () => ({ operations: { 'format.paragraph.applyBatch': { available: true } } }) },
+    });
+    h.superdoc.config.documentMode = 'suggesting';
+    expect(await h.ui.commands.executeAsync('text-align', 'right')).toMatchObject({ success: true });
+    expect(h.mutate).not.toHaveBeenCalled();
+    expect(applyBatch).toHaveBeenCalledExactlyOnceWith(
+      {
+        targets: ['A1', 'A2', 'C1', 'C2'].map((nodeId) => ({
+          kind: 'block',
+          nodeType: 'paragraph',
+          nodeId,
+          story: body,
+        })),
+        operations: [{ operationId: 'format.paragraph.setAlignment', input: { alignment: 'right' } }],
+      },
+      { changeMode: 'tracked' },
+    );
+  });
+
+  it.each([
+    ['capabilities resolve with the batch available', 'capabilities', true],
+    ['capabilities resolve without the batch', 'capabilities', false],
+    ['the batch is refused', 'refusal', true],
+  ] as const)(
+    'SD-8275 does not format the original cells after the selection moves before %s',
+    async (_case, wait, available) => {
+      const h = mount(cellSelection(['cell-a', 'cell-c']));
+      let release!: (value: unknown) => void;
+      const gate = new Promise((resolve) => {
+        release = resolve;
+      });
+      const applyBatch = vi.fn((_input: unknown, _options?: unknown) =>
+        wait === 'refusal' ? gate : Promise.resolve({ success: true }),
+      );
+      const capabilities = { operations: { 'format.paragraph.applyBatch': { available } } };
+      Object.assign(h.doc.format.paragraph, { applyBatch });
+      const execute = vi.fn(async () => ({ receipts: [{ success: true }] }));
+      Object.assign(h.doc, {
+        capabilities: { get: () => (wait === 'capabilities' ? gate : capabilities) },
+        plan: { execute },
+      });
+      const pending = h.ui.commands.executeAsync('text-align', 'right');
+      if (wait === 'refusal') await vi.waitFor(() => expect(applyBatch).toHaveBeenCalledTimes(1));
+      else await vi.waitFor(() => expect(h.find).toHaveBeenCalled());
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      h.select(cellSelection(['cell-b']));
+      release(wait === 'refusal' ? { success: false, failure: { code: 'TARGET_NOT_FOUND' } } : capabilities);
+      expect(commandSucceeded(await pending)).toBe(false);
+      expect(h.mutate).not.toHaveBeenCalled();
+      expect(execute).not.toHaveBeenCalled();
+      if (wait === 'capabilities') expect(applyBatch).not.toHaveBeenCalled();
+    },
+  );
+
+  it('SD-8275 keeps first-party fallback writes inside one atomic plan after a batch-specific refusal', async () => {
+    const h = mount();
+    const route = 'format.paragraph.applyBatch';
+    const failure = { success: false, failure: { code: 'PRECONDITION_FAILED' } };
+    const beginGroup = vi.fn(async () => ({ groupId: 'would-be-interrupted' }));
+    const directPlan = vi.fn();
+    Object.assign(h.doc.format.paragraph, { applyBatch: vi.fn() });
+    Object.assign(h.doc, {
+      capabilities: { get: () => ({ operations: { [route]: { available: true } } }) },
+      history: { beginGroup, endGroup: vi.fn() },
+      plan: { execute: directPlan },
+    });
+    const routed = vi.fn(async (operationId: string, _args: readonly unknown[]) =>
+      operationId === route ? failure : { receipts: [{ success: true }] },
+    );
+    registerFirstPartyCommandMutation(h.superdoc, h.host, {
+      supports: (operationId) => [route, 'format.paragraph.setAlignment', 'plan.execute'].includes(operationId),
+      run: routed,
+      runListApply: async () => false,
+    });
+    expect(await executeFirstPartyCommandAsync(h.ui, 'text-align', 'right')).toMatchObject({ success: true });
+    expect(routed.mock.calls.map(([operationId]) => operationId)).toEqual([route, 'plan.execute']);
+    expect(routed.mock.calls[1]?.[1]).toEqual([
+      {
+        atomic: true,
+        entries: ['A1', 'A2', 'C1', 'C2'].map((nodeId) => ({
+          operationId: 'format.paragraph.setAlignment',
+          input: { target: { kind: 'block', nodeType: 'paragraph', nodeId, story: body }, alignment: 'right' },
+        })),
+      },
+    ]);
+    expect(beginGroup).not.toHaveBeenCalled();
+    expect(directPlan).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { name: 'unchanged source', survivors: ['A1', 'C1', 'C2'] },
+    { name: 'remote content change', survivors: ['A1', 'C1', 'C2'], remote: true },
+    { name: 'move and deletion', survivors: ['A2', 'C1'], moved: true, remote: true, versioned: true },
+    {
+      name: 'move with a revision conflict',
+      survivors: ['A2', 'C1', 'C2'],
+      moved: true,
+      conflict: true,
+      versioned: true,
+    },
+    { name: 'revision drift during validation', survivors: [], versioned: true, drift: true },
+  ])(
+    'SD-8275 revalidates captured paragraph membership after $name',
+    async ({ survivors, moved, remote, conflict, versioned, drift }) => {
+      const h = mount();
+      const originalRevision = 'verified-source';
+      let revision = originalRevision;
+      const failure = {
+        success: false,
+        failure: { code: conflict ? 'REVISION_MISMATCH' : 'TARGET_NOT_FOUND' },
+      };
+      const applyBatch = vi.fn(async () => {
+        if (moved) {
+          const movedParagraph = h.paragraphs.get('cell-a')!.splice(0, 1);
+          h.paragraphs.get('cell-b')!.push(...movedParagraph);
+          if (!conflict) h.paragraphs.get('cell-c')!.pop();
+          h.paragraphs.get('cell-c')!.push({ nodeId: 'UNCAPTURED', nodeType: 'paragraph' });
+        } else {
+          h.paragraphs.get('cell-a')!.splice(1, 1);
+        }
+        if (remote) h.changeSource();
+        return failure;
+      });
+      const getNode = vi.fn(async (target: { nodeId: string }) => {
+        if (drift) revision = 'changed-during-recovery';
+        const node = [...h.paragraphs.values()].flat().find(({ nodeId }) => nodeId === target.nodeId);
+        if (!node) throw Object.assign(new Error('Paragraph was removed'), { code: 'TARGET_NOT_FOUND' });
+        return { address: { ...target, story: body }, node: { kind: node.nodeType } };
+      });
+      const execute = vi.fn(async (_input: unknown) => ({ receipts: [{ success: true }] }));
+      Object.assign(h.doc.format.paragraph, { applyBatch });
+      Object.assign(h.doc, {
+        capabilities: { get: () => ({ operations: { 'format.paragraph.applyBatch': { available: true } } }) },
+        getNode,
+        plan: { execute },
+        ...(versioned ? { info: () => ({ revision }) } : {}),
+      });
+      const result = await h.ui.commands.executeAsync('text-align', 'right');
+      expect(applyBatch).toHaveBeenCalledTimes(1);
+      expect(getNode).toHaveBeenCalledTimes(4);
+      expect(h.mutate).not.toHaveBeenCalled();
+      if (drift) {
+        expect(result).toEqual(failure);
+        expect(execute).not.toHaveBeenCalled();
+        return;
+      }
+      expect(result).toMatchObject({ success: true });
+      expect(execute).toHaveBeenCalledExactlyOnceWith({
+        atomic: true,
+        entries: [
+          {
+            operationId: 'format.paragraph.applyBatch',
+            input: {
+              targets: survivors.map((nodeId) => ({
+                kind: 'block',
+                nodeType: 'paragraph',
+                nodeId,
+                story: body,
+              })),
+              operations: [{ operationId: 'format.paragraph.setAlignment', input: { alignment: 'right' } }],
+            },
+            ...(versioned ? { options: { expectedRevision: originalRevision } } : {}),
+          },
+        ],
+      });
+    },
+  );
+
+  it('SD-8275 retries a refused cell batch per paragraph while the cell selection is unchanged', async () => {
+    const h = mount(cellSelection(['cell-a', 'cell-c']));
+    const applyBatch = vi.fn((_input: unknown, _options?: unknown) =>
+      Promise.resolve({ success: false, failure: { code: 'TARGET_NOT_FOUND' } }),
+    );
+    Object.assign(h.doc.format.paragraph, { applyBatch });
+    Object.assign(h.doc, {
+      capabilities: { get: () => ({ operations: { 'format.paragraph.applyBatch': { available: true } } }) },
+    });
+    expect(await h.ui.commands.executeAsync('text-align', 'right')).toMatchObject({ success: true });
+    expect(h.mutate.mock.calls.map(([input]) => readRecord(readRecord(input)?.target)?.nodeId).sort()).toEqual([
+      'A1',
+      'A2',
+      'C1',
+      'C2',
+    ]);
   });
 
   it('awaits the existing mutation and paint settlement for all targets', async () => {

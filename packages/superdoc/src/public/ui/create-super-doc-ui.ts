@@ -1,11 +1,4 @@
-import {
-  PARAGRAPH_BATCH_MAX_TARGETS,
-  PARAGRAPH_BATCH_MAX_EXPANDED_WRITES,
-  PARAGRAPH_BATCH_MAX_PAYLOAD_BYTES,
-  type DocumentApiCapabilities,
-  type ParagraphBatchOperation,
-  type SDRunProps,
-} from '@superdoc/document-api';
+import { PARAGRAPH_BATCH_MAX_TARGETS, PARAGRAPH_BATCH_MAX_EXPANDED_WRITES } from '@superdoc/document-api';
 import { readViewportBatch } from './viewport-batch.js';
 import { readBuiltInTrackedChangePermissionPolicy } from '../../core/collaboration/permissions.js';
 import { beginInteraction, recordInteraction } from '../../internal/diagnostics/interaction-history.js';
@@ -28,7 +21,7 @@ import { stepFontSize } from './font-size-steps.js';
 import { fileToDataUri, isSupportedImageFile } from '../../internal/toolbar/image-upload.js';
 import { createWatermarkController } from './watermark-controller.js';
 import { superDocI18nOf } from '../../core/i18n/instance-i18n.js';
-import { sdRunPropsToInlineRunPatch, selectionKey } from './format-painter-helpers.js';
+import { selectionKey } from './format-painter-helpers.js';
 import {
   getV2TrackedChangeMutationImpact,
   mutationCommittedEventChangedDocument,
@@ -125,8 +118,7 @@ import type { SuperDocStringLookup } from '../../core/i18n/create-i18n.js';
 import { isPlainObject } from '../../helpers/object-guards.js';
 import { isFiniteNumber } from '../../helpers/is-finite-number.js';
 import type { SurfaceHandle } from '../../core/types/index.js';
-import { type TextSegment } from '@superdoc/document-api';
-import { readRecord, readRecordList, type AnyFn, type LooseRecord } from './loose-record.js';
+import { readRecord, type AnyFn, type LooseRecord } from './loose-record.js';
 import {
   CLEAR_INLINE_PATCH,
   EFFECTIVE_MARK_KEYS,
@@ -157,13 +149,7 @@ import {
   type ProjectedInlineSelectionValueKey,
   type ProjectedInlineSelectionValues,
 } from './inline-values.js';
-import {
-  FORMAT_PAINTER_BOOLEAN_KEYS,
-  type FormatPainterMode,
-  type FormatPainterParagraphSnapshot,
-  type FormatPainterSnapshot,
-  type FormatPainterState,
-} from './format-painter-state.js';
+import type { FormatPainterMode, FormatPainterSnapshot, FormatPainterState } from './format-painter-state.js';
 import {
   MIRRORED_EDIT_COMMAND_IDS,
   coerceSuperDocUIReason,
@@ -234,7 +220,6 @@ import {
   hyperlinkAddressToSelectionTarget,
   hyperlinkTargetFromHref,
   isHeaderFooterCaret,
-  listItemTarget,
   listsBlockTarget,
   paragraphTarget,
   resolveInlineSelectionTarget,
@@ -6625,35 +6610,111 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
   };
 
   /**
-   * Apply a Document API operation once per covered block, building the input
-   * from the block id. Returns the last success receipt (or `true`), else the
-   * last result (or `false`). Recompute is the caller's responsibility.
+   * Apply a Document API operation once per covered address, building the input
+   * from the address. Report the immediate result, mutation commits, and the
+   * result after presentation settles. Recompute is the caller's responsibility.
    */
-  const applyPerBlock = (
+  const applyPerAddress = <Address>(
+    route: string,
+    op: AnyFn,
+    addresses: readonly Address[],
+    buildInput: (address: Address) => LooseRecord | null,
+    mutate = callEditorMutation,
+  ) => {
+    const writes = [];
+    for (const address of addresses) {
+      const input = buildInput(address);
+      if (!input) continue;
+      try {
+        writes.push(settleOperationResult(mutate(route, op, input)));
+      } catch {
+        writes.push(settleOperationResult(false));
+      }
+    }
+    return {
+      immediate: combineCommandResults(writes.map(({ immediate }) => immediate)),
+      committed: Promise.all(writes.map(({ committed }) => committed)),
+      settled: Promise.all(writes.map(({ settled }) => settled)).then(combineCommandResults),
+    };
+  };
+
+  const finishAddressWrites = (attempt: ReturnType<typeof applyPerAddress>): CommandExecutionResult => {
+    pendingCommandSettlement = attempt.settled;
+    return attempt.immediate;
+  };
+
+  const paragraphBatchAvailability = (doc: LooseRecord | null): boolean | Promise<boolean> => {
+    const getCapabilities = resolveDocOperation(doc, 'capabilities.get');
+    if (!getCapabilities) return false;
+    const read = (capabilities: unknown) =>
+      readRecord(readRecord(readRecord(capabilities)?.operations)?.['format.paragraph.applyBatch'])?.available === true;
+    try {
+      const capabilities: unknown = getCapabilities();
+      return isPromiseLike(capabilities) ? Promise.resolve(capabilities).then(read, () => false) : read(capabilities);
+    } catch {
+      return false;
+    }
+  };
+
+  const nestedCommandSettlement = (
+    run: () => CommandExecutionResult,
+  ): CommandExecutionResult | Promise<CommandExecutionResult> => {
+    const previous = pendingCommandSettlement;
+    pendingCommandSettlement = null;
+    try {
+      const immediate = run();
+      return pendingCommandSettlement ?? immediate;
+    } finally {
+      pendingCommandSettlement = previous;
+    }
+  };
+
+  const applyBlockParagraphCommand = (
     route: string,
     op: AnyFn,
     blockIds: readonly string[],
     buildInput: (blockId: string) => LooseRecord | null,
-    mutate = callEditorMutation,
+    context: Partial<CellParagraphCommandContext> & { firstParty: boolean; selection: SelectionSlice },
   ): CommandExecutionResult => {
-    const immediateResults: CommandExecutionResult[] = [];
-    const settledResults: Array<Promise<CommandExecutionResult>> = [];
-    for (const blockId of blockIds) {
-      const input = buildInput(blockId);
-      if (!input) continue;
-      try {
-        const result = settleOperationResult(mutate(route, op, input));
-        immediateResults.push(result.immediate);
-        settledResults.push(result.settled);
-      } catch {
-        immediateResults.push(false);
-        settledResults.push(Promise.resolve(false));
-      }
-    }
-    pendingCommandSettlement = settledResults.length
-      ? Promise.all(settledResults).then((results) => combineCommandResults(results))
-      : null;
-    return combineCommandResults(immediateResults);
+    const { mutate = callEditorMutation, doc = getDoc(), isCurrent, ownerIsCurrent, firstParty, selection } = context;
+    const perBlock = () => applyPerAddress(route, op, blockIds, buildInput, mutate);
+    const writePerBlock = () => finishAddressWrites(perBlock());
+    if (blockIds.length < 2 || !route.startsWith('format.paragraph.')) return writePerBlock();
+    const firstBlockId = blockIds[0];
+    if (firstBlockId === undefined || !buildInput(firstBlockId)?.target) return false;
+    const commandIsCurrent = isCurrent ?? captureCommandOwnerIsCurrent();
+    const generation = selectionRequestGeneration();
+    const available = paragraphBatchAvailability(doc);
+    if (available === false) return commandIsCurrent() ? writePerBlock() : false;
+    pendingCommandSettlement = import('./paragraph-command-reads.js').then(
+      async ({ executeParagraphBatchCommand, paragraphSelectionRecovery }) => {
+        const supported = await available;
+        return executeParagraphBatchCommand({
+          route,
+          doc,
+          blockIds,
+          buildInput,
+          batchTargetLimit: PARAGRAPH_BATCH_MAX_TARGETS,
+          supported,
+          firstParty,
+          isCurrent: commandIsCurrent,
+          canRecover: paragraphSelectionRecovery(
+            selection,
+            readSelectionInfoFresh,
+            () =>
+              (ownerIsCurrent ?? commandIsCurrent)() &&
+              !hasInactiveTextSelection() &&
+              selectionRequestGate() === 'open' &&
+              selectionRequestGeneration() === generation,
+          ),
+          perBlock,
+          mutate,
+          settle: settleOperationResult,
+        });
+      },
+      () => false,
+    );
+    return true;
   };
 
   /** Apply a Document API operation once per covered text segment. */
@@ -6662,26 +6723,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     op: AnyFn,
     targets: readonly LooseRecord[],
     buildInput: (target: LooseRecord) => LooseRecord | null,
-  ): CommandExecutionResult => {
-    const immediateResults: CommandExecutionResult[] = [];
-    const settledResults: Array<Promise<CommandExecutionResult>> = [];
-    for (const target of targets) {
-      const input = buildInput(target);
-      if (!input) continue;
-      try {
-        const result = settleOperationResult(callEditorMutation(route, op, input));
-        immediateResults.push(result.immediate);
-        settledResults.push(result.settled);
-      } catch {
-        immediateResults.push(false);
-        settledResults.push(Promise.resolve(false));
-      }
-    }
-    pendingCommandSettlement = settledResults.length
-      ? Promise.all(settledResults).then((results) => combineCommandResults(results))
-      : null;
-    return combineCommandResults(immediateResults);
-  };
+  ): CommandExecutionResult => finishAddressWrites(applyPerAddress(route, op, targets, buildInput));
 
   function currentCellSelectionTarget(): TextSelectionTarget | null {
     return captureInputSelectionTarget(true);
@@ -7158,42 +7200,22 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
       const result = combineCommandResults(results);
       if (!commandResultSucceeded(result)) return result;
       if (!isCurrent()) return false;
-      const previousSettlement = pendingCommandSettlement;
-      pendingCommandSettlement = null;
-      try {
-        const immediate = applyClearFormattingCommand(doc);
-        return pendingCommandSettlement ?? immediate;
-      } finally {
-        pendingCommandSettlement = previousSettlement;
-      }
+      return nestedCommandSettlement(() => applyClearFormattingCommand(doc));
     });
     return true;
   };
 
   const loadParagraphCommandReads = async () => {
     const { createParagraphCommandReads } = await import('./paragraph-command-reads.js');
-    return createParagraphCommandReads({
-      batchLimits: {
-        targets: PARAGRAPH_BATCH_MAX_TARGETS,
-        writes: PARAGRAPH_BATCH_MAX_EXPANDED_WRITES,
-        payloadBytes: PARAGRAPH_BATCH_MAX_PAYLOAD_BYTES,
-      },
-      resolveDocOperation,
-      hostMethod,
-      storyLocatorSignature,
-      readRecord,
-      readRecordList,
-      paragraphTarget,
-      resolveListStateForBlock,
-      combineCommandResults,
-      listItemTarget,
-    });
+    return createParagraphCommandReads(resolveListStateForBlock);
   };
 
   type CellParagraphCommandContext = {
     doc: LooseRecord | null;
     selection: SelectionSlice;
     isCurrent: () => boolean;
+    ownerIsCurrent?: () => boolean;
+    firstParty?: boolean;
     mutate: typeof callEditorMutation;
   };
 
@@ -7222,6 +7244,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     op: AnyFn,
     payload: unknown,
     selection: SelectionSlice,
+    firstParty: boolean,
   ): CommandExecutionResult => {
     const scope = selectionCellParagraphScope(selection);
     if (!scope) return false;
@@ -7246,27 +7269,28 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
       const { resolveCellParagraphIds } = await loadParagraphCommandReads();
       const blockIds = await resolveCellParagraphIds(doc, scope);
       if (!blockIds?.length || !isCurrent() || hasInactiveTextSelection()) return false;
-      const previous = pendingCommandSettlement;
-      pendingCommandSettlement = null;
-      try {
-        if (descriptor.list) {
+      return nestedCommandSettlement(() => {
+        const spec = descriptor.blockParagraph,
+          route = descriptor.docRoute;
+        if (descriptor.list)
           executeHybridIndentCommand(descriptor, op, blockIds, { doc, selection, isCurrent, mutate });
-        } else {
-          const spec = descriptor.blockParagraph,
-            route = descriptor.docRoute;
-          if (!spec || !route) return false;
-          applyPerBlock(
+        else if (spec && route)
+          applyBlockParagraphCommand(
             route,
             op,
             blockIds,
             (blockId) => buildBlockParagraphInput(spec, blockId, payload, scope.story),
-            mutate,
+            {
+              mutate,
+              doc,
+              selection,
+              ownerIsCurrent,
+              firstParty,
+              isCurrent: () => isCurrent() && !hasInactiveTextSelection(),
+            },
           );
-        }
-        return pendingCommandSettlement ?? false;
-      } finally {
-        pendingCommandSettlement = previous;
-      }
+        return false;
+      });
     })().catch(() => false);
     return true;
   };
@@ -7277,16 +7301,21 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     descriptor: CommandDescriptor,
     op: AnyFn,
     payload: unknown,
-    selection = state.selection,
+    selection: SelectionSlice,
+    firstParty: boolean,
   ): CommandExecutionResult => {
     const blockIds = selectionBlockIds(selection);
     if (blockIds.length === 0 && selectionCellParagraphScope(selection)) {
-      return executeCellParagraphCommand(descriptor, op, payload, selection);
+      return executeCellParagraphCommand(descriptor, op, payload, selection, firstParty);
     }
     if (blockIds.length === 0) return false;
     const story = selectionStoryLocator(selection);
-    return applyPerBlock(descriptor.docRoute!, op, blockIds, (blockId) =>
-      buildBlockParagraphInput(descriptor.blockParagraph!, blockId, payload, story),
+    return applyBlockParagraphCommand(
+      descriptor.docRoute!,
+      op,
+      blockIds,
+      (blockId) => buildBlockParagraphInput(descriptor.blockParagraph!, blockId, payload, story),
+      { selection, firstParty },
     );
   };
 
@@ -7411,7 +7440,8 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
   const executeListCommand = (
     descriptor: CommandDescriptor,
     op: AnyFn,
-    selection = state.selection,
+    selection: SelectionSlice,
+    firstParty: boolean,
   ): CommandExecutionResult => {
     const spec = descriptor.list!;
     const doc = getDoc();
@@ -7421,7 +7451,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
       (spec.mode === 'indent' || spec.mode === 'outdent') &&
       selectionCellParagraphScope(selection)
     ) {
-      return executeCellParagraphCommand(descriptor, op, undefined, selection);
+      return executeCellParagraphCommand(descriptor, op, undefined, selection, firstParty);
     }
     if (blockIds.length === 0) return false;
     const story = selectionStory(state.selection);
@@ -8173,9 +8203,10 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
 
   const executeCommandInternal = (
     id: string,
-    payload?: unknown,
-    context?: ViewportContext,
-    preparedSelection?: SelectionSlice,
+    payload: unknown,
+    context: ViewportContext | undefined,
+    preparedSelection: SelectionSlice | undefined,
+    firstParty: boolean,
   ): CommandExecutionResult => {
     pendingCommandSettlement = null;
     lastCommandSettlement = Promise.resolve(false);
@@ -8309,7 +8340,13 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     // and context from the live selection rather than forwarding the raw payload.
     if ((descriptor.blockParagraph || descriptor.list) && hasInactiveTextSelection()) return false;
     if (descriptor.blockParagraph) {
-      const result = executeBlockParagraph(descriptor, op, normalized, preparedSelection ?? state.selection);
+      const result = executeBlockParagraph(
+        descriptor,
+        op,
+        normalized,
+        preparedSelection ?? state.selection,
+        firstParty,
+      );
       const optimisticAlignmentGeneration =
         descriptor.blockParagraph.kind === 'alignment' && commandResultSucceeded(result)
           ? armOptimisticParagraphAlignment(state.selection, normalized)
@@ -8319,7 +8356,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
       });
     }
     if (descriptor.list) {
-      const result = executeListCommand(descriptor, op, preparedSelection ?? state.selection);
+      const result = executeListCommand(descriptor, op, preparedSelection ?? state.selection, firstParty);
       return settleCommandExecution(result);
     }
     if (descriptor.link) {
@@ -8385,7 +8422,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     const previousCommandDoc = firstPartyCommandDoc;
     firstPartyCommandDoc = firstParty && !customCommands.has(id) ? createFirstPartyCommandDoc() : undefined;
     try {
-      result = executeCommandInternal(id, payload, context, preparedSelection);
+      result = executeCommandInternal(id, payload, context, preparedSelection, firstParty);
     } catch (error) {
       recordInteraction(superdoc, 'command:settled', () => ({ actionId, commandId: id, outcome: 'threw' }));
       throw error;
@@ -8471,7 +8508,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     // from a prior edit (different contentToken) are never used for the current source.
     const sourceKey = `${selectionKey(captureSlice)}:${contentToken()}`;
     const captureProjected = sourceKey && sourceKey === frozenProjectedValuesKey ? frozenProjectedValues : undefined;
-    const painterSnapshot = await captureFormatPainter(null, captureSlice, captureProjected, visibleActiveMarks);
+    const painterSnapshot = await captureFormatPainter(captureSlice, captureProjected, visibleActiveMarks);
     if (!isCurrent()) return false;
     // Only the newest overlapping capture may publish painter state. Without
     // this guard, whichever async click settles last can overwrite a newer
@@ -8492,284 +8529,35 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     return true;
   };
 
+  let painterParagraphModule: typeof import('./format-painter-paragraph.js') | undefined;
+
   const captureFormatPainter = async (
-    selection: SelectionInfo | null,
-    captureSlice?: SelectionSlice,
-    captureProjected?: ProjectedInlineSelectionValues,
-    visibleActiveMarks: readonly string[] = [],
+    selection: SelectionSlice,
+    projected: ProjectedInlineSelectionValues | undefined,
+    visibleActiveMarks: readonly string[],
   ): Promise<FormatPainterSnapshot | null> => {
-    // Prefer captureSlice.target (frozen at executeCopyFormat call time from
-    // state.selection) over the fresh live sel, which may be null or no longer a
-    // text selection after the toolbar click shifts focus.
-    const selTarget = captureSlice?.target ?? selection?.target;
-    if (!selTarget || selTarget.kind !== 'text') return null;
-    const segments: readonly TextSegment[] = Array.isArray(selTarget.segments) ? selTarget.segments : [];
-    if (segments.length === 0) return null;
-
+    const target = selection.target;
     const doc = getDoc();
-    if (!doc) return null;
-    const sourceStory = selTarget.story;
-
-    const sourceSelection = captureSlice ?? selectionSliceFromInfo(selection, 'ready');
-    const effectiveInput = effectiveInlineUniformityInput(sourceSelection);
-    const sourceWholeCells = Boolean(effectiveInput?.tableCellSelection);
-    const coveredRunProps: Record<string, unknown>[] = [];
-    const terminalSegment = segments.at(-1);
+    if (!doc || target?.kind !== 'text' || !Array.isArray(target.segments) || target.segments.length === 0) return null;
+    const effectiveInput = effectiveInlineUniformityInput(selection);
     const usesVisibleTextOffsets = getEditor()?.editorVersion === 2;
-    const paragraphTextLengths = selectionParagraphTextLengths.get(sourceSelection);
-    let terminalTextLength: number | undefined;
-    // A terminal zero-width segment locates the selected paragraph mark; its
-    // following paragraph contributes neither text nor formatting to the source.
-    for (const segment of formatPainterTextSegments(segments)) {
-      const address = paragraphTarget(segment.blockId, sourceStory);
-      const nodeResult = await readBlockNode(address);
-      const node = (nodeResult?.['node'] as LooseRecord | undefined) ?? null;
-      if (!node) return null;
-      const para = getParagraphLikeData(node);
-      const runs = (Array.isArray(para?.['inlines']) ? para!['inlines'] : []) as LooseRecord[];
-      if (!sourceWholeCells && segment === terminalSegment && segment.range.start === 0 && segment.range.end > 0) {
-        terminalTextLength = paragraphTextLength(runs, usesVisibleTextOffsets, paragraphTextLengths?.[segment.blockId]);
-      }
-      coveredRunProps.push(...sliceRunProps(runs, segment.range));
-    }
-    const mergedRunProps = coveredRunProps.length
-      ? intersectRunProps(coveredRunProps[0], ...coveredRunProps.slice(1))
-      : {};
-    const inlinePatch = sdRunPropsToInlineRunPatch(mergedRunProps);
-    const presentKeys = new Set(coveredRunProps.flatMap((props) => Object.keys(sdRunPropsToInlineRunPatch(props))));
-    // A mixed value is intentionally omitted. Uniform absence instead permits
-    // clearing the corresponding target property when the snapshot is applied.
-    const mixedInlineKeys = new Set([...presentKeys].filter((key) => !(key in inlinePatch)));
-
-    // Backfill inline marks that are cascade-resolved by the controller but may
-    // be absent from raw run props (style-inherited formatting).
-    const MARK_TO_PATCH: Record<string, string> = {
-      bold: 'bold',
-      italic: 'italic',
-      underline: 'underline',
-      strikethrough: 'strike',
-    };
-    // Prefer captureSlice.activeMarks — same freeze-time snapshot used for target above.
-    const activeMarks = new Set([
-      ...(captureSlice?.activeMarks ?? (Array.isArray(selection?.activeMarks) ? selection.activeMarks : [])),
-      ...visibleActiveMarks,
-    ]);
-    for (const [markName, patchKey] of Object.entries(MARK_TO_PATCH)) {
-      if (activeMarks.has(markName)) inlinePatch[patchKey] = true;
-    }
-
-    // Value properties (fontFamily, fontSize, color, highlight) from projected inline
-    // values, which are cascade-resolved from the document's text query.
-    // Use captureProjected when provided — it was verified by the caller to match
-    // the current source selection key, avoiding stale values from an unrelated
-    // selection. Fall back to live re-computation when unavailable.
-    const projectedInlineValues =
-      captureProjected ??
-      (await readFormatPainterInlineValues(captureSlice ?? selectionSliceFromInfo(selection, 'ready')));
-    if (projectedInlineValues.fontFamily) inlinePatch['fontFamily'] = projectedInlineValues.fontFamily;
-    if (projectedInlineValues.color) inlinePatch['color'] = projectedInlineValues.color;
-    if (projectedInlineValues.highlight) inlinePatch['highlight'] = projectedInlineValues.highlight;
-    if (projectedInlineValues.fontSize) {
-      const fontSize = Number.parseFloat(projectedInlineValues.fontSize);
-      if (!Number.isNaN(fontSize)) inlinePatch['fontSize'] = fontSize;
-    }
-
-    const effective = await readEffectiveInlineUniformityNow(
-      effectiveInput
-        ? { ...effectiveInput, keys: [...EFFECTIVE_INLINE_UNIFORMITY_KEYS, 'highlight'], includeCaret: true }
-        : null,
-    );
-    for (const [markName, patchKey] of Object.entries(MARK_TO_PATCH)) {
-      const entry = effective?.[markName];
-      if (!entry) continue;
-      if (entry.state === 'uniform' && (entry.value === 'true' || entry.value === 'false')) {
-        inlinePatch[patchKey] = entry.value === 'true';
-        mixedInlineKeys.delete(patchKey);
-      } else {
-        delete inlinePatch[patchKey];
-        mixedInlineKeys.add(patchKey);
-      }
-    }
-
-    const fontFamily = effective?.fontFamily;
-    if (fontFamily?.state === 'uniform' && typeof fontFamily.value === 'string') {
-      inlinePatch.fontFamily = fontFamily.value;
-      mixedInlineKeys.delete('fontFamily');
-    } else if (fontFamily) {
-      delete inlinePatch.fontFamily;
-      delete inlinePatch.rFonts;
-      mixedInlineKeys.add('fontFamily');
-      mixedInlineKeys.add('rFonts');
-    }
-
-    // getNode may expose text-only runs. Resolve highlight absence explicitly
-    // rather than relying on raw target properties to discover its reset key.
-    const highlight = effective?.highlight;
-    if (highlight?.state === 'uniform') {
-      // Explicit none suppresses inherited highlighting; null would restore it.
-      inlinePatch.highlight = highlight.value;
-      mixedInlineKeys.delete('highlight');
-    } else if (highlight) {
-      delete inlinePatch.highlight;
-      mixedInlineKeys.add('highlight');
-    }
-
-    let paragraphSnapshot: FormatPainterParagraphSnapshot | null = null;
-    const paragraphSegments = formatPainterParagraphSegments(segments, sourceWholeCells, terminalTextLength);
-    if (paragraphSegments.length > 0) {
-      const segment = paragraphSegments[0];
-      const nodeResult = (await readBlockNode(paragraphTarget(segment.blockId, sourceStory))) as
-        | LooseRecord
-        | undefined;
-      const node = (nodeResult?.['node'] as LooseRecord | undefined) ?? null;
-      if (node && getParagraphLikeData(node)) {
-        paragraphSnapshot = await extractParagraphSnapshot(node, segment.blockId, doc, sourceStory);
-      }
-    }
-    if (paragraphSnapshot?.styleId && effectiveInput) {
-      const authored = await readEffectiveInlineUniformityNow({
-        ...effectiveInput,
-        keys: ['fontFamily', 'fontSize'],
-        includeCaret: true,
-        includeDefaultFloor: false,
-      });
-      paragraphSnapshot.inheritedFontKeys = (['fontFamily', 'fontSize'] as const).filter(
-        (key) => authored?.[key]?.state === 'absent',
-      );
-    }
-
-    return {
-      story: sourceStory ?? null,
-      inline: inlinePatch,
-      mixedInlineKeys: [...mixedInlineKeys],
-      paragraph: paragraphSnapshot,
-      paragraphFromWholeText:
-        paragraphSnapshot !== null &&
-        !sourceWholeCells &&
-        segments.length === 1 &&
-        segments[0].range.start !== segments[0].range.end,
-    };
-  };
-
-  const getParagraphLikeData = (node: LooseRecord): LooseRecord | null => {
-    if (!node) return null;
-    if (node['kind'] === 'paragraph') return (node['paragraph'] as LooseRecord) ?? null;
-    if (node['kind'] === 'heading') return (node['heading'] as LooseRecord) ?? null;
-    return null;
-  };
-
-  const formatPainterTextSegments = (segments: readonly TextSegment[]): readonly TextSegment[] =>
-    segments.length > 1 && segments.at(-1)?.range?.start === segments.at(-1)?.range?.end
-      ? segments.slice(0, -1)
-      : segments;
-
-  const paragraphTextLength = (
-    inlines: readonly LooseRecord[],
-    usesVisibleTextOffsets: boolean,
-    liveTextLength: unknown,
-  ): number | undefined => {
-    if (isFiniteNumber(liveTextLength)) return liveTextLength;
-    let length = 0;
-    for (const inline of inlines) {
-      if (usesVisibleTextOffsets && inline.kind === 'image') continue;
-      const text = readRecord(inline.run)?.text;
-      if (typeof text !== 'string' || (usesVisibleTextOffsets && text.includes('\uFFFC'))) return undefined;
-      length += text.length;
-    }
-    return length;
-  };
-
-  const formatPainterParagraphSegments = (
-    segments: readonly TextSegment[],
-    wholeCells: boolean,
-    terminalTextLength: number | undefined,
-  ): readonly TextSegment[] => {
-    if (wholeCells) return formatPainterTextSegments(segments);
-    if (segments.length === 1 && segments[0].range?.start === segments[0].range?.end) return segments;
-    const terminal = segments.at(-1);
-    if (terminal?.range?.start === 0 && terminal.range.end > 0 && terminal.range.end === terminalTextLength) {
-      return segments;
-    }
-    return segments.slice(0, -1);
-  };
-
-  const sliceRunProps = (runs: LooseRecord[], range: { start: number; end: number }): Record<string, unknown>[] => {
-    let offset = 0;
-    const covered: Record<string, unknown>[] = [];
-    for (const run of runs) {
-      const inner = run['run'] as LooseRecord | undefined;
-      const text = typeof inner?.['text'] === 'string' ? inner['text'] : '';
-      const start = offset;
-      const end = offset + text.length;
-      offset = end;
-      const props = (inner?.['props'] as Record<string, unknown> | undefined) ?? {};
-      if (range.start === range.end) {
-        if (range.start >= start && range.start <= end) return [{ ...props }];
-      } else if (end > range.start && start < range.end) {
-        // Plain runs are part of the intersection too; missing props is not a
-        // missing run and must not make a mixed source look uniformly formatted.
-        covered.push(props);
-      }
-    }
-    return covered;
-  };
-
-  const intersectRunProps = (
-    base: Record<string, unknown>,
-    ...rest: Record<string, unknown>[]
-  ): Record<string, unknown> => {
-    const result: Record<string, unknown> = { ...base };
-    for (const other of rest) {
-      for (const key of Object.keys(result)) {
-        if (!(key in other)) {
-          delete result[key];
-          continue;
-        }
-        const a = result[key];
-        const b = other[key];
-        if (typeof a !== typeof b || JSON.stringify(a) !== JSON.stringify(b)) {
-          delete result[key];
-        }
-      }
-    }
-    return result;
-  };
-
-  const extractParagraphSnapshot = async (
-    node: LooseRecord,
-    blockId: string,
-    doc: LooseRecord,
-    story?: unknown,
-  ): Promise<FormatPainterParagraphSnapshot> => {
-    const { captureParagraphPaintOperations } = await import('./format-painter-paragraph.js');
-    const para = getParagraphLikeData(node)!;
-    const props = (para['props'] as LooseRecord | undefined) ?? {};
-    const styleId = (para['styleRef'] as string | null) ?? null;
-    const operations = captureParagraphPaintOperations(props, (operationId) =>
-      Boolean(resolveDocOperation(doc, operationId)),
-    );
-    const markRunProps = (props['markRunProps'] as SDRunProps | undefined) ?? null;
-
-    const rawNumId = (props['numbering'] as LooseRecord | undefined)?.['numId'];
-    const numId = typeof rawNumId === 'string' ? parseInt(rawNumId, 10) : typeof rawNumId === 'number' ? rawNumId : NaN;
-    const level = (props['numbering'] as LooseRecord | undefined)?.['level'] as number | undefined;
-    const numbering = !isNaN(numId) ? { numId, ...(level != null ? { level } : {}) } : null;
-
-    let listStyle: unknown = null;
-    const getListState = resolveDocOperation(doc, 'lists.getState');
-    if (numbering && getListState) {
-      try {
-        const listState = await getListState({ target: paragraphTarget(blockId, story) });
-        const getListStyle = resolveDocOperation(doc, 'lists.getStyle');
-        if (listState && getListStyle) {
-          listStyle = (await getListStyle(listState)) ?? null;
-        }
-      } catch {
-        /* no list state — skip */
-      }
-    }
-
-    return { styleId, operations, markRunProps, numbering, listStyle };
+    const paragraphTextLengths = selectionParagraphTextLengths.get(selection);
+    const { captureFormatPainterSnapshot } = (painterParagraphModule ??= await import('./format-painter-paragraph.js'));
+    return captureFormatPainterSnapshot({
+      doc,
+      segments: target.segments,
+      sourceStory: target.story,
+      sourceActiveMarks: selection.activeMarks,
+      visibleActiveMarks,
+      effectiveInput,
+      effectiveInlineKeys: EFFECTIVE_INLINE_UNIFORMITY_KEYS,
+      usesVisibleTextOffsets,
+      paragraphTextLengths,
+      readBlockNode,
+      projected,
+      readProjectedInlineValues: () => readFormatPainterInlineValues(selection),
+      readEffectiveInlineUniformityNow,
+    });
   };
 
   const maybeApply = async (): Promise<boolean> => {
@@ -8918,303 +8706,56 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
       return false;
     }
 
-    // TextTarget (segments/blockIds) for paragraph apply; SelectionTarget for inline apply
-    const selTarget = selection.target;
-    const selectionTarget = cellTarget ?? paintedTarget ?? selection.selectionTarget;
-
-    const selectionIsEmpty = selection.empty === true;
-
-    const segments: readonly TextSegment[] = Array.isArray(selTarget?.segments) ? selTarget.segments : [];
-    const targetStory = selTarget?.story;
-    const inline = { ...snap.inline };
-    const terminal = segments.at(-1);
-    const storyType = readRecord(targetStory)?.storyType;
-    const supportsWholeTextParagraphPaint =
-      ownerEditor?.editorVersion !== 2 ||
-      (ownerMode === 'editing' &&
-        (storyType === undefined ||
-          storyType === 'body' ||
-          storyType === 'headerFooterSlot' ||
-          storyType === 'headerFooterPart') &&
-        Boolean(resolveDocOperation(doc, 'plan.execute')));
-    const paragraph = supportsWholeTextParagraphPaint || !snap.paragraphFromWholeText ? snap.paragraph : null;
-    const inheritedFontKeys = paragraph?.inheritedFontKeys ?? [];
-    const needsTerminalTextLength =
-      paragraph !== null &&
-      supportsWholeTextParagraphPaint &&
-      !tableCellSelection &&
-      terminal?.range.start === 0 &&
-      terminal.range.end > 0;
-    const needsContiguousTextLengths = inheritedFontKeys.length > 0 && !tableCellSelection;
+    const ownerIsCurrent = () =>
+      !disposed &&
+      painter.snapshot === snap &&
+      getEditor() === ownerEditor &&
+      ownerEditor?.doc === ownerDoc &&
+      readDocumentMode() === ownerMode &&
+      contentToken() === ownerToken &&
+      selectionKey(state.selection) === ownerSelection;
     const paragraphTextLengths = readSelectionParagraphTextLengths(selection);
-    const contiguousTextLengths = new Map<string, number>();
-    let terminalTextLength: number | undefined;
-    if (!selectionIsEmpty) {
-      for (const segment of formatPainterTextSegments(segments)) {
-        const address = paragraphTarget(segment.blockId, targetStory);
-        const result = await readBlockNode(address);
-        const node = result?.node as LooseRecord | undefined;
-        const para = node ? getParagraphLikeData(node) : null;
-        const runs = (Array.isArray(para?.inlines) ? para.inlines : []) as LooseRecord[];
-        if (segment === terminal ? needsTerminalTextLength : needsContiguousTextLengths) {
-          const textLength = paragraphTextLength(
-            runs,
-            ownerEditor?.editorVersion === 2,
-            paragraphTextLengths?.[segment.blockId],
-          );
-          if (segment === terminal) terminalTextLength = textLength;
-          else if (textLength !== undefined) contiguousTextLengths.set(segment.blockId, textLength);
-        }
-        for (const props of sliceRunProps(runs, segment.range)) {
-          for (const key of Object.keys(sdRunPropsToInlineRunPatch(props))) {
-            const fontAlias = key === 'rFonts' ? 'fontFamily' : key === 'fontFamily' ? 'rFonts' : null;
-            const capturedFontAlias = fontAlias && (fontAlias in inline || snap.mixedInlineKeys.includes(fontAlias));
-            if (!(key in inline) && !snap.mixedInlineKeys.includes(key) && !capturedFontAlias) {
-              inline[key] = FORMAT_PAINTER_BOOLEAN_KEYS.has(key) ? false : null;
-            }
-          }
-        }
-      }
-      if (
-        disposed ||
-        painter.snapshot !== snap ||
-        getEditor() !== ownerEditor ||
-        ownerEditor?.doc !== ownerDoc ||
-        readDocumentMode() !== ownerMode ||
-        contentToken() !== ownerToken ||
-        selectionKey(state.selection) !== ownerSelection
-      )
-        return false;
-    }
-
-    const paragraphSegments = formatPainterParagraphSegments(segments, Boolean(tableCellSelection), terminalTextLength);
-    const entries: Array<{ operationId: UiDocRoute; input: LooseRecord; options?: unknown }> = [];
-    const options = editorMutationOptionsForRoute('format.apply');
-    if (options?.success === false) return false;
-    const inlineOptions = {
-      ...options,
-      ...(tableCellSelection || paintedTarget || (selectionTarget as LooseRecord | null)?.coordinateSpace === 'tracked'
-        ? { offsetSpace: 'selection' }
-        : selection.selectionTarget
-          ? { offsetSpace: 'kernel' }
-          : {}),
-      ...(tableCellSelection ? { tableCellSelection } : {}),
-    };
-    const add = (operationId: UiDocRoute, input: LooseRecord, entryOptions: unknown = options) => {
-      entries.push({ operationId, input, ...(entryOptions ? { options: entryOptions } : {}) });
-    };
-    if (
-      !selectionIsEmpty &&
-      Object.keys(inline).length > 0 &&
-      selectionTarget &&
-      resolveDocOperation(doc, 'format.apply')
-    ) {
-      const styledBlocks = new Set(paragraphSegments.map((segment) => segment.blockId));
-      if (inheritedFontKeys.length > 0 && styledBlocks.size > 0 && !tableCellSelection) {
-        const textSegments = formatPainterTextSegments(segments);
-        const original = selectionTarget as LooseRecord;
-        const start = original.start as LooseRecord | undefined;
-        const end = original.end as LooseRecord | undefined;
-        const first = segments[0];
-        const last = segments.at(-1);
-        const canonical =
-          original.kind === 'selection' &&
-          start?.kind === 'text' &&
-          end?.kind === 'text' &&
-          start.blockId === first?.blockId &&
-          start.offset === first?.range.start &&
-          end.blockId === last?.blockId &&
-          end.offset === last?.range.end &&
-          JSON.stringify(original.story ?? null) === JSON.stringify(targetStory ?? null) &&
-          new Set(segments.map((segment) => segment.blockId)).size === segments.length &&
-          segments.every(
-            (segment, index) =>
-              segment.range.start >= 0 &&
-              segment.range.end >= segment.range.start &&
-              (index === 0 || segment.range.start === 0) &&
-              (index === segments.length - 1 || contiguousTextLengths.get(segment.blockId) === segment.range.end),
-          );
-        if (canonical) {
-          const styledInline = { ...inline };
-          for (const key of inheritedFontKeys) styledInline[key] = null;
-          const partial = textSegments.at(-1);
-          if (partial && !styledBlocks.has(partial.blockId)) {
-            const marked = textSegments.slice(0, -1);
-            const markedEnd = marked.at(-1);
-            if (markedEnd)
-              add(
-                'format.apply',
-                {
-                  target: { ...original, end: { ...end, blockId: markedEnd.blockId, offset: markedEnd.range.end } },
-                  inline: styledInline,
-                },
-                inlineOptions,
-              );
-            add(
-              'format.apply',
-              {
-                target: { ...original, start: { ...start, blockId: partial.blockId, offset: partial.range.start } },
-                inline,
-              },
-              inlineOptions,
-            );
-          } else {
-            add('format.apply', { target: selectionTarget, inline: styledInline }, inlineOptions);
-          }
-        } else {
-          for (const segment of textSegments) {
-            const segmentInline = { ...inline };
-            if (styledBlocks.has(segment.blockId)) for (const key of inheritedFontKeys) segmentInline[key] = null;
-            add(
-              'format.apply',
-              {
-                target: {
-                  kind: 'selection',
-                  ...(targetStory ? { story: targetStory } : {}),
-                  start: { kind: 'text', blockId: segment.blockId, offset: segment.range.start },
-                  end: { kind: 'text', blockId: segment.blockId, offset: segment.range.end },
-                },
-                inline: segmentInline,
-              },
-              { ...options, offsetSpace: 'kernel' },
-            );
-          }
-        }
-      } else {
-        if (tableCellSelection && styledBlocks.size > 0) for (const key of inheritedFontKeys) inline[key] = null;
-        add('format.apply', { target: selectionTarget, inline }, inlineOptions);
-      }
-    }
-    if (paragraph) {
-      const capabilities = (await resolveDocOperation(doc, 'capabilities.get')?.()) as
-        | DocumentApiCapabilities
-        | undefined;
-      const batchSupported =
-        capabilities?.operations?.['format.paragraph.applyBatch']?.available === true &&
-        Boolean(resolveDocOperation(doc, 'format.paragraph.applyBatch'));
-      const batchTargets: LooseRecord[] = [];
-      const { styleId, operations, markRunProps, numbering, listStyle } = paragraph;
-      const batchOperations: ParagraphBatchOperation[] = [
-        ...(styleId
-          ? [{ operationId: 'styles.paragraph.setStyleRef' as const, input: { styleId } }]
-          : [{ operationId: 'styles.paragraph.clearStyle' as const, input: {} }]),
-        ...operations,
-        ...(markRunProps
-          ? [{ operationId: 'format.paragraph.setMarkRunProps' as const, input: { markRunProps } }]
-          : []),
-      ];
-      for (const segment of paragraphSegments) {
-        const blockAddress = paragraphTarget(segment.blockId, targetStory);
-        const nodeResult = await readBlockNode(blockAddress);
-        const node = nodeResult?.node as LooseRecord | undefined;
-        const para = node ? getParagraphLikeData(node) : null;
-        if (!para) continue;
-        const target = {
-          ...blockAddress,
-          nodeType: (nodeResult?.address as LooseRecord | undefined)?.nodeType ?? node?.kind ?? 'paragraph',
-        };
-        if (batchSupported) batchTargets.push(target);
-        else {
-          if (styleId) add('styles.paragraph.setStyleRef', { target, styleId });
-          else if (para.styleRef) add('styles.paragraph.clearStyle', { target });
-          for (const operation of operations) add(operation.operationId, { target, ...operation.input });
-          if (markRunProps) add('format.paragraph.setMarkRunProps', { target, markRunProps });
-        }
-        if (numbering) add('format.paragraph.setNumbering', { target, ...numbering });
-        if (listStyle && target.nodeType === 'listItem')
-          add('lists.applyStyle', {
-            target: listItemTarget(segment.blockId, targetStory),
-            style: listStyle,
-          });
-      }
-      if (batchSupported) {
-        if (batchTargets.length * batchOperations.length > PARAGRAPH_BATCH_MAX_EXPANDED_WRITES) {
-          recompute();
-          return false;
-        }
-        let payloadBytes = 0;
-        for (let index = 0; index < batchTargets.length; index += PARAGRAPH_BATCH_MAX_TARGETS) {
-          const input = {
-            targets: batchTargets.slice(index, index + PARAGRAPH_BATCH_MAX_TARGETS),
-            operations: batchOperations,
-          };
-          payloadBytes += new TextEncoder().encode(JSON.stringify(input)).length;
-          if (payloadBytes > PARAGRAPH_BATCH_MAX_PAYLOAD_BYTES) {
-            recompute();
-            return false;
-          }
-          add('format.paragraph.applyBatch', input);
-        }
-      }
-    }
-    if (
-      disposed ||
-      painter.snapshot !== snap ||
-      getEditor() !== ownerEditor ||
-      ownerEditor?.doc !== ownerDoc ||
-      readDocumentMode() !== ownerMode ||
-      contentToken() !== ownerToken ||
-      selectionKey(state.selection) !== ownerSelection ||
-      readDocumentMode() === 'viewing'
-    )
-      return false;
+    const { buildFormatPainterEntries, commitFormatPainterEntries } = (painterParagraphModule ??=
+      await import('./format-painter-paragraph.js'));
+    if (!ownerIsCurrent()) return false;
+    const entries = await buildFormatPainterEntries({
+      selection,
+      cellTarget,
+      tableCellSelection,
+      paintedTarget,
+      snap,
+      doc,
+      editorVersion: ownerEditor?.editorVersion,
+      ownerMode,
+      ownerIsCurrent,
+      paragraphTextLengths,
+      readBlockNode,
+      getMutationOptions: () => editorMutationOptionsForRoute('format.apply'),
+      recompute,
+    });
+    if (!entries || !ownerIsCurrent() || ownerMode === 'viewing') return false;
     const currentLocks = computeSelectionContentControlLockModes(
       doc.contentControls as LooseRecord | undefined,
       targetSelection,
     );
     if (contentControlLockReason(currentLocks.lockModesById)) return false;
-    if (entries.length === 0) return false;
-    let receipt: CommandExecutionResult = true;
-    try {
-      const execute = resolveDocOperation(doc, 'plan.execute');
-      if (entries.length === 1 && entries[0].operationId === 'format.apply') {
-        const apply = resolveDocOperation(doc, 'format.apply');
-        if (!apply) return false;
-        const result = await apply(entries[0].input, entries[0].options);
-        receipt = commandResultFromOperationResult(result);
-        if (!commandResultSucceeded(receipt)) {
-          recompute();
-          return false;
-        }
-      } else if (execute) {
-        const result = await execute({ atomic: true, entries });
-        if (!result || (result as LooseRecord).failure || (result as LooseRecord).success === false) {
-          recompute();
-          return false;
-        }
-        receipt = commandResultFromOperationResult(result);
-      } else {
-        if (ownerEditor?.editorVersion === 2) return false;
-        for (const entry of entries) {
-          const operation = resolveDocOperation(doc, entry.operationId);
-          if (!operation) continue;
-          const result = entry.options ? await operation(entry.input, entry.options) : await operation(entry.input);
-          receipt = commandResultFromOperationResult(result);
-          if (!commandResultSucceeded(receipt)) {
-            recompute();
-            return false;
-          }
-        }
-      }
-    } catch {
-      recompute();
-      return false;
-    }
-    writesSettled();
-    if (
-      disposed ||
-      painter.snapshot !== snap ||
-      getEditor() !== ownerEditor ||
-      ownerEditor?.doc !== ownerDoc ||
-      readDocumentMode() !== ownerMode
-    )
-      return true;
+    return commitFormatPainterEntries(doc, entries, ownerEditor?.editorVersion, recompute, async (receipt) => {
+      writesSettled();
+      if (
+        disposed ||
+        painter.snapshot !== snap ||
+        getEditor() !== ownerEditor ||
+        ownerEditor?.doc !== ownerDoc ||
+        readDocumentMode() !== ownerMode
+      )
+        return true;
 
-    await awaitMutationReadiness(receipt);
-    if (disposed || getEditor() !== ownerEditor || ownerEditor?.doc !== ownerDoc) return true;
-    if (painter.mode === 'armed' && painter.snapshot === snap) exitFormatPainter();
-    recompute();
-    return true;
+      await awaitMutationReadiness(receipt);
+      if (disposed || getEditor() !== ownerEditor || ownerEditor?.doc !== ownerDoc) return true;
+      if (painter.mode === 'armed' && painter.snapshot === snap) exitFormatPainter();
+      recompute();
+      return true;
+    });
   };
 
   const runListCommandAsync = (

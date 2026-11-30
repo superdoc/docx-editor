@@ -19,6 +19,13 @@ async function tempDirectory(t: TestContext) {
   return directory;
 }
 
+async function assertRoomDeleted(directory: string) {
+  const entries = await readdir(directory);
+  assert.equal(entries.length, 1);
+  assert.deepEqual(await readdir(path.join(directory, entries[0]!)), ['generation'], 'only the reset generation may survive');
+  assert.equal(await createFileRoomStore(directory).load(ROOM), null);
+}
+
 const text = (client: Client) => client.document.getText('body').toString();
 const settle = (ms = 300) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -38,7 +45,7 @@ test('deleting a stored room removes it from storage, and the next client starts
 
   await running.server.deleteRoom(ROOM);
 
-  assert.deepEqual(await readdir(storageDirectory), []);
+  await assertRoomDeleted(storageDirectory);
   const next = await connect(running, ROOM);
   assert.equal(text(next), '');
 });
@@ -58,7 +65,7 @@ test('deleting a live room closes its clients as refused, and their edits do not
   assert.equal(running.server.getDocumentsCount(), 0);
   bob.document.getText('body').insert(0, 'Typed after the delete. ');
   await settle();
-  assert.deepEqual(await readdir(storageDirectory), [], 'no write recreated the room');
+  await assertRoomDeleted(storageDirectory);
 
   const fresh = await connect(running, ROOM);
   await settle();
@@ -75,7 +82,7 @@ test('a scheduled write that fires after the delete does not recreate the room',
   await running.server.deleteRoom(ROOM);
   await settle();
 
-  assert.deepEqual(await readdir(storageDirectory), []);
+  await assertRoomDeleted(storageDirectory);
 });
 
 test('a delete waits for a running write, then removes what it wrote', async (t) => {
@@ -105,7 +112,7 @@ test('a delete waits for a running write, then removes what it wrote', async (t)
 
   releaseWrite();
   await deletion;
-  assert.deepEqual(await readdir(storageDirectory), []);
+  await assertRoomDeleted(storageDirectory);
 });
 
 test('clients that try to join while a room is being deleted are refused', async (t) => {
@@ -146,7 +153,7 @@ test('deleting a room disconnects its direct connections instead of waiting for 
   await running.server.deleteRoom(ROOM);
 
   assert.equal(running.server.getDocumentsCount(), 0);
-  assert.deepEqual(await readdir(storageDirectory), [], 'the direct connection did not store the room again');
+  await assertRoomDeleted(storageDirectory);
   await assert.rejects(direct.transact(() => {}), /direct connection closed/);
   assert.equal(text(await connect(running, ROOM)), '');
 });
@@ -201,14 +208,14 @@ test('a client still being authorized when its room is deleted cannot bring the 
 
   await running.server.deleteRoom(ROOM);
   assert.equal(running.server.getDocumentsCount(), 0);
-  assert.deepEqual(await readdir(storageDirectory), []);
+  await assertRoomDeleted(storageDirectory);
 
   releaseAuthorization();
   const late = await stale;
   assert.notEqual(late.outcome, 'synced', 'the stale client is refused');
   await settle();
   assert.equal(running.server.getDocumentsCount(), 0, 'no live room came back');
-  assert.deepEqual(await readdir(storageDirectory), [], 'no stored room came back');
+  await assertRoomDeleted(storageDirectory);
   assert.equal(text(await connect(running, ROOM, { token: 'token' })), '');
 });
 

@@ -6,7 +6,7 @@ function hasCode(error: unknown, ...codes: string[]): boolean {
   return error instanceof Error && 'code' in error && codes.some(code => error.code === code);
 }
 
-async function syncDirectory(directory: string, provisionedAncestor = false): Promise<void> {
+export async function syncDirectory(directory: string, provisionedAncestor = false): Promise<void> {
   if (process.platform === 'win32') return;
   const handle = await open(directory, 'r').catch(error => {
     if (!provisionedAncestor || !hasCode(error, 'EACCES', 'EPERM')) throw error;
@@ -42,7 +42,7 @@ export function createAtomicWriter(directory: string) {
   const absoluteDirectory = resolve(directory);
   let ready: Promise<void> | undefined;
 
-  return async function writeFileAtomically(target: string, bytes: Uint8Array) {
+  function prepareDirectory() {
     ready ??= (async () => {
       if (process.platform === 'win32') {
         await mkdir(absoluteDirectory, { recursive: true });
@@ -57,7 +57,11 @@ export function createAtomicWriter(directory: string) {
       ready = undefined;
       throw error;
     });
-    await ready;
+    return ready;
+  }
+
+  async function writeFileAtomically(target: string, bytes: Uint8Array) {
+    await prepareDirectory();
     const temporary = `${target}.${randomUUID()}.tmp`;
     try {
       await writeFile(temporary, bytes, { flag: 'wx', flush: true });
@@ -67,5 +71,7 @@ export function createAtomicWriter(directory: string) {
       await rm(temporary, { force: true }).catch(() => {});
       throw error;
     }
-  };
+  }
+
+  return Object.assign(writeFileAtomically, { prepareDirectory });
 }

@@ -95,14 +95,13 @@ Room names on the server include SuperDoc's prefix: `documentId: 'contract-42'` 
 
 ## Store rooms elsewhere
 
-`src/storage/file.ts` keeps one Yjs file per room for a single server process. The server needs read access to
-the room directory. Before launch, provision the direct child of any ancestor with search access and no read access.
+The built-in stores append Yjs changes and load the latest checkpoint plus later edits. Run the file store in one
+process. The server needs read access to the room directory. Before launch, provision the direct child of any
+ancestor with search access and no read access. See [Store rooms](https://docs.superdoc.dev/editor/collaboration/deploy-a-server#store-rooms) for storage and upgrade guidance.
+
 For a database or object store, pass a `RoomStore` from `src/storage/types.ts` as `roomStore` in `server.ts`. `load`
 returns the room bytes or `null`, `store` replaces them, and `delete` removes them and succeeds for an absent room.
-
-Each store below replaces the whole room state. Concurrent writers can overwrite newer edits even with shared
-storage. Route every connection for a room to one process, or see
-[Store rooms](https://docs.superdoc.dev/editor/collaboration/deploy-a-server#store-rooms) for other options.
+The custom stores below replace whole room state. Route each room to one process to prevent concurrent overwrites.
 
 ### Example: Postgres
 
@@ -198,12 +197,12 @@ COLLABORATION_SQLITE_FILE=./collaboration-data/rooms.sqlite PORT=1235 pnpm start
 Use an absolute path when the processes have different working directories. Network filesystems, separate
 hosts, Redis, and sharing the default `.yjs` file store between processes are outside this mode.
 
-The store merges updates under the database write lock, refreshes loaded rooms from committed storage, and
-keeps a room generation that survives restarts. Deleting a room advances its generation, so stale writes and
-clients that were offline during a reset are refused. The server writes through the store's
-generation-fenced `coordination.commit`; the store's plain `store` method is refused because it cannot name
-the generation that produced a snapshot. A custom provider must send the `superdoc-room-storage-v1`
-generation message back as its `sdRoomGeneration` reconnect parameter.
+SQLite appends updates under the database write lock with WAL and `synchronous=FULL`. It checks loaded room
+revisions every 50 ms and fetches missed updates. Both built-in stores persist room generations across restarts.
+Deletion advances the generation and refuses stale writes and reconnects. The server uses generation-fenced
+incremental writes. SQLite's plain `store` method refuses writes that cannot identify the generation.
+A custom provider must retain the `superdoc-room-storage-v1` generation message as its `sdRoomGeneration` reconnect
+parameter.
 
 `waitForStorageCommit` confirms the backing write of the caller's completed edits, including deletions. A compact
 receipt confirms coverage of the client's Yjs clocks and delete ranges for the room generation. Initial state arrives

@@ -1,10 +1,12 @@
 import { randomUUID } from 'node:crypto';
-import { Hocuspocus, type DirectConnection, type Document } from '@hocuspocus/server';
+import { Connection, Hocuspocus, type DirectConnection, type Document } from '@hocuspocus/server';
 import { applyUpdate, decodeSnapshot, encodeStateAsUpdate, snapshot, type Snapshot } from 'yjs';
 import type { Authorize } from './auth/types.ts';
 import type { DocxAutosave } from './docx/types.ts';
 import { documentIdFromRoomName } from './room-name.ts';
-import type { RoomStore } from './storage/types.ts';
+import { appendIntegrated, bufferedCoverage } from './storage/pending-updates.ts';
+import type { RoomStore, StoredRoom } from './storage/types.ts';
+import { joinedUpdates } from './storage/update-journal.ts';
 
 export interface CollaborationServerOptions {
   port: number;
@@ -53,13 +55,23 @@ interface AdmissionContext {
 
 export function createCollaborationServer(options: CollaborationServerOptions): CollaborationServer {
   const { authorize, docxAutosave, roomStore } = options;
-  const roomWrites = new Map<string, Promise<Uint8Array>>();
+  const roomWrites = new Map<string, Promise<Uint8Array | null>>();
   const deletions = new Map<string, Promise<void>>();
   const roomGenerations = new Map<string, number>();
   const serverGeneration = randomUUID();
   const roomGeneration = (roomName: string) => roomGenerations.get(roomName) ?? 0;
   const deletedDocuments = new WeakSet<Document>();
   const storedGenerations = new WeakMap<Document, string>();
+  const storedRevisions = new WeakMap<Document, { generation: string; revision: number }>();
+  const rememberRevision = (document: Document, stored: StoredRoom) => {
+    if (stored.revision !== undefined && stored.revision >= (storedRevisions.get(document)?.revision ?? 0)) {
+      storedRevisions.set(document, { generation: stored.generation, revision: stored.revision });
+    }
+  };
+  const diskOrigin = Symbol('durable room update');
+  const applyStored = (document: Document, state: Uint8Array) => applyUpdate(document, state, diskOrigin);
+  const pendingUpdates = new WeakMap<Document, Uint8Array[]>();
+  const multiServer = roomStore.coordination && !roomStore.coordination.singleServer;
   const initialStoredDocuments = new WeakSet<Document>();
   let synchronizing = false;
   let shuttingDown = false;
@@ -79,12 +91,12 @@ export function createCollaborationServer(options: CollaborationServerOptions): 
     if (deletions.has(documentName)) throw new Error('Room is being deleted.');
     const isAutosave = docxAutosave !== null && requestParameters.get(docxAutosave.marker.name) === docxAutosave.marker.value;
     if (shuttingDown && !isAutosave) throw new Error('Server is shutting down.');
-    const stored = await roomStore.coordination?.read(documentName);
+    const stored = await roomStore.coordination?.read(documentName, 'metadata');
     const requestedGeneration = requestParameters.get('sdRoomGeneration');
     if (stored && requestedGeneration !== null && !matchesAdmission(requestedGeneration, stored.generation, stored.initialGeneration)) throw new Error('Room was reset.');
     const loaded = server.documents.get(documentName);
     if (stored && loaded && !loaded.isLoading && storedGenerations.get(loaded) !== stored.generation) {
-      const current = await roomStore.coordination?.read(documentName);
+      const current = await roomStore.coordination?.read(documentName, 'metadata');
       if (current && server.documents.get(documentName) === loaded && storedGenerations.get(loaded) !== current.generation) {
         deletedDocuments.add(loaded);
         docxAutosave?.roomDeleted(documentName);
@@ -100,7 +112,7 @@ export function createCollaborationServer(options: CollaborationServerOptions): 
   const loadStoredState = async (roomName: string, document: Document) => {
     const coordination = roomStore.coordination;
     if (!coordination) return;
-    const stored = await coordination.read(roomName);
+    const stored = await coordination.read(roomName, storedRevisions.get(document));
     if (deletedDocuments.has(document) || server.documents.get(roomName) !== document) throw new Error('Room was reset.');
     if (storedGenerations.get(document) !== stored.generation) {
       deletedDocuments.add(document);
@@ -109,10 +121,11 @@ export function createCollaborationServer(options: CollaborationServerOptions): 
       for (const connection of document.getConnections()) connection.close(ROOM_DELETED_CLOSE);
       throw new Error('Room was reset.');
     }
-    if (stored.state) applyUpdate(document, stored.state);
+    if (stored.state) applyStored(document, stored.state);
+    rememberRevision(document, stored);
   };
 
-  const storeDocument = async (roomName: string, document: Document) => {
+  const storeDocument = async (roomName: string, document: Document, includeSnapshot = false) => {
     if (deletedDocuments.has(document)) throw new Error('Room was deleted.');
     const previous = roomWrites.get(roomName)?.catch(() => {}) ?? Promise.resolve();
     const write = previous.then(async () => {
@@ -120,9 +133,23 @@ export function createCollaborationServer(options: CollaborationServerOptions): 
       const generation = storedGenerations.get(document);
       if (roomStore.coordination) {
         if (generation === undefined) throw new Error('A coordinated room needs a loaded storage generation.');
+        const pending = pendingUpdates.get(document);
+        if (roomStore.coordination.append && pending) {
+          const count = pending.length;
+          const update = joinedUpdates(pending);
+          const stored = await roomStore.coordination.append(roomName, generation, storedRevisions.get(document)?.revision, update);
+          pending.splice(0, count);
+          if (stored.state) applyStored(document, stored.state);
+          rememberRevision(document, stored);
+          if (!includeSnapshot) return null;
+          const durable = await roomStore.coordination.read(roomName);
+          if (durable.generation !== generation) throw new Error('Room was reset.');
+          return durable.state ?? new Uint8Array([0, 0]);
+        }
         const stored = await roomStore.coordination.commit(roomName, generation, encodeStateAsUpdate(document));
         if (!stored.state) throw new Error('The store did not return the committed room state.');
         applyUpdate(document, stored.state);
+        rememberRevision(document, stored);
         return stored.state;
       } else {
         const state = encodeStateAsUpdate(document);
@@ -148,7 +175,7 @@ export function createCollaborationServer(options: CollaborationServerOptions): 
         },
       },
     ],
-    ...(roomStore.coordination ? { debounce: 0, maxDebounce: 0 } : {}),
+    ...(multiServer ? { debounce: 0, maxDebounce: 0 } : {}),
     ...(options.debounceMs === undefined ? {} : { debounce: options.debounceMs }),
     ...(options.maxDebounceMs === undefined ? {} : { maxDebounce: options.maxDebounceMs }),
 
@@ -201,7 +228,7 @@ export function createCollaborationServer(options: CollaborationServerOptions): 
           connection.sendStateless(JSON.stringify({ ...receipt, generation: admitted, stored: action === 'commit' }));
           return;
         }
-        const state = action === 'commit' ? await storeDocument(documentName, document) : encodeStateAsUpdate(document);
+        const state = action === 'commit' ? (await storeDocument(documentName, document, true))! : encodeStateAsUpdate(document);
         if (generation() !== admitted) throw new Error('Room was reset.');
         connection.sendStateless(JSON.stringify({ ...receipt, stored: action === 'commit', state: Buffer.from(state).toString('base64') }));
       } catch {
@@ -239,7 +266,7 @@ export function createCollaborationServer(options: CollaborationServerOptions): 
 
     async onLoadDocument({ documentName, document, context }) {
       if (context?.roomGeneration !== roomGeneration(documentName)) throw new Error('Room was deleted.');
-      const existing = await roomStore.coordination?.read(documentName);
+      const existing = await roomStore.coordination?.read(documentName, 'metadata');
       if (existing && !matchesAdmission(context?.storageGeneration, existing.generation, existing.initialGeneration)) throw new Error('Room was reset.');
       const stored = await roomStore.coordination?.open(documentName);
       if (stored && !matchesAdmission(context?.storageGeneration, stored.generation, stored.initialGeneration)) throw new Error('Room was reset.');
@@ -249,12 +276,49 @@ export function createCollaborationServer(options: CollaborationServerOptions): 
         context.storageGeneration = stored.generation;
       }
       const state = stored ? stored.state : await roomStore.load(documentName);
-      if (state) applyUpdate(document, state);
+      if (state) applyStored(document, state);
+      if (stored) rememberRevision(document, stored);
+      if (roomStore.coordination?.append) {
+        const pending: Uint8Array[] = [];
+        pendingUpdates.set(document, pending);
+        // SD-5723: Yjs emits no update when it must buffer an edit or deletion until a dependency arrives.
+        let previousStructs = document.store.pendingStructs?.update;
+        let previousDeletes = document.store.pendingDs;
+        let structRanges = bufferedCoverage(previousStructs, 'structs');
+        let deleteRanges = bufferedCoverage(previousDeletes, 'deletes');
+        const priorCoverage = new WeakMap<object, [typeof structRanges, typeof deleteRanges]>();
+        document.on('afterTransaction', (transaction) => {
+          const { origin } = transaction;
+          const structs = document.store.pendingStructs?.update;
+          const deletes = document.store.pendingDs;
+          if (structRanges || deleteRanges) priorCoverage.set(transaction, [structRanges, deleteRanges]);
+          const count = pending.length;
+          const queue = origin === diskOrigin ? undefined : pending;
+          if (structs !== previousStructs) structRanges = bufferedCoverage(structs, 'structs', structRanges, queue);
+          if (deletes !== previousDeletes) deleteRanges = bufferedCoverage(deletes, 'deletes', deleteRanges, queue);
+          previousStructs = structs;
+          previousDeletes = deletes;
+          if (pending.length === count) return;
+          if (origin instanceof Connection) {
+            void server.storeDocumentHooks(document, {
+              instance: server, document, documentName, clientsCount: document.getConnectionsCount(),
+              socketId: origin.socketId, context: origin.context, transactionOrigin: origin,
+              requestHeaders: origin.request.headers,
+              requestParameters: new URLSearchParams(origin.request.url?.split('?')[1]),
+            });
+          }
+        });
+        document.on('update', (update: Uint8Array, origin: unknown, _document, transaction) => {
+          if (origin === diskOrigin) return;
+          const previous = priorCoverage.get(transaction);
+          appendIntegrated(update, previous?.[0], previous?.[1], pending);
+        });
+      }
       return document;
     },
 
     async onStoreDocument({ documentName, document }) {
-      if (deletedDocuments.has(document)) return;
+      if (deletedDocuments.has(document) || pendingUpdates.get(document)?.length === 0) return;
       await storeDocument(documentName, document);
     },
 
@@ -270,7 +334,7 @@ export function createCollaborationServer(options: CollaborationServerOptions): 
     }),
   });
 
-  const synchronization = roomStore.coordination ? setInterval(() => {
+  const synchronization = multiServer ? setInterval(() => {
     if (synchronizing || shuttingDown) return;
     synchronizing = true;
     void Promise.all([...server.documents].map(async ([name, document]) => {
@@ -287,7 +351,7 @@ export function createCollaborationServer(options: CollaborationServerOptions): 
     const connection = await openDirectConnection(documentName, {
       ...(typeof context === 'object' && context !== null ? context : {}),
       roomGeneration: roomGeneration(documentName),
-      storageGeneration: (await roomStore.coordination?.read(documentName))?.generation,
+      storageGeneration: (await roomStore.coordination?.read(documentName, 'metadata'))?.generation,
     });
     if (deletions.has(documentName)) {
       await connection.disconnect();

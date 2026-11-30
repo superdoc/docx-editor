@@ -252,8 +252,13 @@ transient writes that this policy denies. Route administrative changes explicitl
 
 ## Store rooms
 
-The template stores one file of room state per room. It stores a room shortly after edits stop, at least every 10
-seconds during editing, and once more when the last editor leaves.
+The built-in file and SQLite stores append Yjs updates received since the last successful write. The file store
+batches edits shortly after they stop, at least every 10 seconds during continuous editing, and when the last editor
+leaves. A cold open combines the latest checkpoint with the subsequent edits, including deletions.
+
+After 256 pending records the stores seal the edits into one update. A full checkpoint requires at least 8 MiB of
+pending edits and at least half the size of the preceding checkpoint. The file store publishes the replacement
+before removing the records it supersedes. SQLite publishes the checkpoint and retires the records in one transaction.
 
 To use your database or object storage, implement three methods, `load`, `store` and `delete`, and pass them to the
 server. The template's README has copyable Postgres and S3 versions.
@@ -262,7 +267,7 @@ If more than one server process can hold the same room, one can overwrite the ot
 connection for a room to one process, or share rooms between processes with Hocuspocus's Redis extension.
 
 For several server processes on one host, the template also offers a qualified local SQLite mode:
-set `COLLABORATION_SQLITE_FILE` to the same local database path in every process. It merges updates in transactions,
+set `COLLABORATION_SQLITE_FILE` to the same local database path in every process. It appends updates in transactions,
 refreshes connected peers from committed storage, and fences deleted room generations. Its README gives the setup;
 [Await committed storage](/agents/automation/node-sdk#await-committed-storage-and-cross-instance-initial-state) covers the SDK's `waitForInitialSync` and `waitForStorageCommit` boundaries. This mode requires Node 22.13 or newer;
 it does not support network filesystems or separate hosts. Redis deployment readiness and durability are separate
@@ -270,6 +275,17 @@ integration contracts.
 
 [Save and restore a room](/editor/collaboration/save-and-restore-a-room) explains why room state and DOCX files are
 stored separately.
+
+### Upgrade an existing room store
+
+Schedule a maintenance window and stop every server sharing the store. Back up the complete storage directory,
+including any SQLite WAL files, or use the SQLite backup API. Start the upgraded servers on the original path. The
+first SQLite opener migrates the schema in one transaction and preserves existing generations. A file room imports
+its raw `.yjs` snapshot on the first authorized open. If that import is interrupted, it resumes on reopen.
+
+Earlier binaries require a backup taken before the upgrade. To roll back, stop the servers and restore the backup to
+a separate path. If editing has already resumed, preserve the upgraded store and export the newer edits before switching.
+Keep the whole storage directory together in subsequent backups.
 
 ## Create each room once
 
@@ -308,12 +324,10 @@ finished, and the room is gone from storage. Joins during the delete are refused
 
 To reset a room to a new file, delete it, then create it again with `createRoom`. Editors join as usual.
 
-With the default file store, a client that was offline during the delete still holds the old content. If it reconnects after the room is created
-again, that content returns to the room. If offline editors are possible, reset to a new document ID instead.
-
-The template's SQLite mode persists a generation for each room and the current SuperDoc Hocuspocus adapter retains
-it on reconnect. In that mode old-generation connections and writes are refused after a reset, including offline
-clients and clients connected through another process. Fresh clients join the new generation normally.
+Both built-in stores persist a new generation when a room is deleted. The current SuperDoc Hocuspocus adapter
+retains that generation on reconnect, so the server refuses stale connections and writes. Fresh clients join the new
+generation normally. If older clients can reconnect without a generation, reset to a new document ID or revoke their
+old room tokens before restoring access.
 
 To load a new file while editors stay connected, call `replaceFile` from an editor or the Node SDK. It replaces the
 content in the same room for everyone and keeps the room's edit history.

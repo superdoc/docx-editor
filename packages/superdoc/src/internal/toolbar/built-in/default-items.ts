@@ -286,7 +286,8 @@ export const makeDefaultItems = ({
     tooltip: toolbarTexts.fontFamily,
     command: 'setFontFamily',
     defaultLabel: 'Arial',
-    label: 'Arial',
+    label: '',
+    selectedValue: '',
     markName: 'textStyle',
     labelAttr: 'fontFamily',
     hasCaret: true,
@@ -324,11 +325,8 @@ export const makeDefaultItems = ({
       }
     },
     onDeactivate: () => {
-      const defaultFont = currentFontOptions().find(
-        (option) => (option.value ?? option.label) === fontButton.defaultLabel.value,
-      );
-      fontButton.label.value = defaultFont?.label ?? fontButton.defaultLabel.value;
-      fontButton.selectedValue.value = defaultFont?.key ?? '';
+      fontButton.label.value = '';
+      fontButton.selectedValue.value = '';
     },
   });
 
@@ -388,7 +386,8 @@ export const makeDefaultItems = ({
     type: 'dropdown',
     name: 'fontSize',
     defaultLabel: '12',
-    label: '12',
+    label: '',
+    selectedValue: '',
     style: { width: '56px' },
     markName: 'textStyle',
     labelAttr: 'fontSize',
@@ -435,10 +434,8 @@ export const makeDefaultItems = ({
       fontSize.label.value = sanitizedValueStr;
     },
     onDeactivate: () => {
-      fontSize.label.value = fontSize.defaultLabel.value;
-      const defaultSize = fontSizeOptions.find((i) => i.label === String(fontSize.defaultLabel.value));
-      if (defaultSize) fontSize.selectedValue.value = defaultSize.key;
-      else fontSize.selectedValue.value = '';
+      fontSize.label.value = '';
+      fontSize.selectedValue.value = '';
     },
   });
 

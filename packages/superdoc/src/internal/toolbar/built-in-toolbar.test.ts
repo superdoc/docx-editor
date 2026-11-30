@@ -2273,6 +2273,153 @@ describe('BuiltInToolbar', () => {
     toolbar.destroy();
   });
 
+  describe('font feedback without a target (SD-8372)', () => {
+    function createToolbar() {
+      return new BuiltInToolbar({
+        highContrastMode: createHighContrastMode(),
+        i18n: ENGLISH_I18N,
+        superdoc: makeHost(),
+      });
+    }
+
+    function applyFonts(toolbar: BuiltInToolbar, family: string | null, size: string | null, noTarget = false) {
+      const state = (value: string | null) => ({
+        disabled: noTarget,
+        value,
+        ...(noTarget ? { reason: 'range-selection-required' } : {}),
+      });
+      toolbar.snapshot = {
+        commands: {
+          'font-family': state(family),
+          'font-size': state(size),
+          'document-mode': { value: 'editing' },
+        },
+      };
+      toolbar.updateToolbarState();
+    }
+
+    function expectFonts(toolbar: BuiltInToolbar, family: string, size: string) {
+      for (const [name, label] of [
+        ['fontFamily', family],
+        ['fontSize', size],
+      ]) {
+        const item = toolbar.getToolbarItemByName(name);
+        expect(item?.label.value).toBe(label);
+        if (!label) expect(item?.selectedValue.value).toBe('');
+        else expect(item?.selectedValue.value).toBeTruthy();
+      }
+    }
+
+    it('starts blank and follows resolved, mixed and no-target snapshots without executing formatting', () => {
+      const toolbar = createToolbar();
+      const execute = vi.spyOn(toolbar.ui.commands, 'execute');
+      expectFonts(toolbar, '', '');
+      applyFonts(toolbar, null, null, true);
+      expectFonts(toolbar, '', '');
+      expect(toolbar.getToolbarItemByName('fontFamily')?.disabled.value).toBe(false);
+      expect(toolbar.getToolbarItemByName('fontSize')?.disabled.value).toBe(false);
+      for (const [family, size] of [
+        ['Calibri', '11'],
+        ['Times New Roman', '14'],
+        ['Calibri', '11'],
+        [null, '11'],
+        ['Times New Roman', null],
+        [null, null],
+        ['Times New Roman', '11'],
+        ['Calibri', '11'],
+      ]) {
+        applyFonts(toolbar, family, size);
+        expectFonts(toolbar, family ?? '', size ?? '');
+      }
+      applyFonts(toolbar, null, null, true);
+      expectFonts(toolbar, '', '');
+      expect(execute).not.toHaveBeenCalled();
+      toolbar.destroy();
+    });
+
+    it.each(['snapshot', 'editor'])('clears stale labels on loss of %s and resolves a replacement target', (lost) => {
+      const toolbar = createToolbar();
+      applyFonts(toolbar, 'Times New Roman', '14');
+      expectFonts(toolbar, 'Times New Roman', '14');
+      const editor = toolbar.activeEditor;
+      if (lost === 'snapshot') toolbar.snapshot = null;
+      else {
+        if (toolbar.superdoc) toolbar.superdoc.activeEditor = null;
+        toolbar.activeEditor = null;
+      }
+      toolbar.updateToolbarState();
+      expectFonts(toolbar, '', '');
+      toolbar.activeEditor = editor;
+      applyFonts(toolbar, null, null, true);
+      expectFonts(toolbar, '', '');
+      applyFonts(toolbar, 'Calibri', '11');
+      expectFonts(toolbar, 'Calibri', '11');
+      applyFonts(toolbar, null, null, true);
+      expectFonts(toolbar, '', '');
+      applyFonts(toolbar, 'Times New Roman', '14');
+      expectFonts(toolbar, 'Times New Roman', '14');
+      toolbar.destroy();
+    });
+
+    it('preserves resolved feedback when entering viewing mode', () => {
+      const toolbar = createToolbar();
+      applyFonts(toolbar, 'Calibri', '11');
+      toolbar.snapshot = {
+        commands: {
+          'document-mode': { value: 'viewing' },
+          'font-family': { disabled: true, value: 'Calibri' },
+          'font-size': { disabled: true, value: '11' },
+        },
+      };
+      toolbar.updateToolbarState();
+      expectFonts(toolbar, 'Calibri', '11');
+      expect(toolbar.getToolbarItemByName('fontFamily')?.disabled.value).toBe(true);
+      expect(toolbar.getToolbarItemByName('fontSize')?.disabled.value).toBe(true);
+      toolbar.destroy();
+    });
+
+    it.each(['resolved', 'missing', 'mixed'])('projects %s font feedback after a viewing-mode resize', (feedback) => {
+      const toolbar = createToolbar();
+      const execute = vi.spyOn(toolbar.ui.commands, 'execute');
+      applyFonts(toolbar, 'Calibri', '11');
+      toolbar.snapshot = {
+        commands: {
+          'document-mode': { value: 'viewing' },
+          ...(feedback === 'missing'
+            ? {}
+            : {
+                'font-family': { disabled: true, value: feedback === 'resolved' ? 'Calibri' : null },
+                'font-size': { disabled: true, value: feedback === 'resolved' ? '11' : null },
+              }),
+        },
+      };
+      toolbar.updateToolbarState();
+      expectFonts(toolbar, feedback === 'resolved' ? 'Calibri' : '', feedback === 'resolved' ? '11' : '');
+      const previousFamily = toolbar.getToolbarItemByName('fontFamily');
+      toolbar.onToolbarResize();
+      expect(toolbar.getToolbarItemByName('fontFamily')).not.toBe(previousFamily);
+      expectFonts(toolbar, feedback === 'resolved' ? 'Calibri' : '', feedback === 'resolved' ? '11' : '');
+      expect(toolbar.getToolbarItemByName('fontFamily')?.disabled.value).toBe(true);
+      expect(toolbar.getToolbarItemByName('fontSize')?.disabled.value).toBe(true);
+      expect(execute).not.toHaveBeenCalled();
+      toolbar.destroy();
+    });
+
+    it('keeps two host font selections independent', () => {
+      const first = createToolbar();
+      const second = createToolbar();
+      applyFonts(first, 'Calibri', '11');
+      expectFonts(second, '', '');
+      applyFonts(second, 'Times New Roman', '14');
+      expectFonts(first, 'Calibri', '11');
+      applyFonts(first, null, null, true);
+      expectFonts(first, '', '');
+      expectFonts(second, 'Times New Roman', '14');
+      first.destroy();
+      second.destroy();
+    });
+  });
+
   it('blanks the font-family field for a mixed (multi-font) selection', () => {
     const toolbar = new BuiltInToolbar({
       highContrastMode: createHighContrastMode(),
@@ -2301,9 +2448,9 @@ describe('BuiltInToolbar', () => {
     expect(toolbar.getToolbarItemByName('fontFamily')?.label.value).toBe('');
     expect(toolbar.getToolbarItemByName('fontFamily')?.selectedValue.value).toBe('');
 
-    // No usable selection (disabled) falls back to the default family.
     applyFontState({ disabled: true, value: null, reason: 'range-selection-required' });
-    expect(toolbar.getToolbarItemByName('fontFamily')?.label.value).toBe('Arial');
+    expect(toolbar.getToolbarItemByName('fontFamily')?.label.value).toBe('');
+    expect(toolbar.getToolbarItemByName('fontFamily')?.selectedValue.value).toBe('');
 
     toolbar.destroy();
   });
@@ -2337,7 +2484,8 @@ describe('BuiltInToolbar', () => {
     expect(item?.selectedValue.value).toBe('11pt');
 
     applyFontSizeState({ disabled: true, active: false, reason: 'range-selection-required' });
-    expect(item?.label.value).toBe('12');
+    expect(item?.label.value).toBe('');
+    expect(item?.selectedValue.value).toBe('');
     toolbar.destroy();
   });
 

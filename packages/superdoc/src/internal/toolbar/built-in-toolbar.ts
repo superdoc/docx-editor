@@ -993,6 +993,18 @@ export class BuiltInToolbar extends EventEmitter {
     return Boolean(commandState) && commandState?.disabled === false && commandState?.value == null;
   }
 
+  #applyFontFeedback(item: ToolbarItem) {
+    const commandId = resolveBuiltInItemCommandId(item.name.value);
+    const commandState = commandId ? this.snapshot?.commands?.[commandId] : undefined;
+    if (commandState?.value != null) {
+      item.activate({ [item.name.value]: commandState.value });
+    } else if (this.#isFontPickerMixedState(commandState)) {
+      item.activate({}, true);
+    } else {
+      item.deactivate();
+    }
+  }
+
   isCommandEnabled(commandId: string | undefined): boolean {
     if (!commandId) return false;
     const commandState = this.snapshot?.commands?.[commandId];
@@ -1110,28 +1122,8 @@ export class BuiltInToolbar extends EventEmitter {
           item.attributes.value = withLinkHref(item.attributes.value, href);
         }
       },
-      fontFamily: () => {
-        if (commandState?.value != null) {
-          item.activate({ fontFamily: commandState.value });
-          return;
-        }
-        if (this.#isFontPickerMixedState(commandState)) {
-          item.activate({}, true);
-          return;
-        }
-        item.deactivate();
-      },
-      fontSize: () => {
-        if (commandState?.value != null) {
-          item.activate({ fontSize: commandState.value });
-          return;
-        }
-        if (this.#isFontPickerMixedState(commandState)) {
-          item.activate({}, true);
-          return;
-        }
-        item.deactivate();
-      },
+      fontFamily: () => this.#applyFontFeedback(item),
+      fontSize: () => this.#applyFontFeedback(item),
       color: () => {
         if (commandState?.value != null) item.activate({ color: commandState.value });
         else item.deactivate();
@@ -1185,10 +1177,17 @@ export class BuiltInToolbar extends EventEmitter {
     const currentMode = snapshotMode || 'editing';
     const ready = Boolean(this.snapshot) && (this.superdoc?.activeEditor ?? this.activeEditor);
 
+    if (!ready) {
+      this.getToolbarItemByName('fontFamily')?.deactivate();
+      this.getToolbarItemByName('fontSize')?.deactivate();
+    }
+
     if (!ready || currentMode === 'viewing') {
       this.#deactivateAll();
       this.#getAllToolbarItems().forEach((item) => {
         const usesDirectCommand = item.isCustomToolbarItem && typeof item.command === 'string';
+        if (ready && (item.name.value === 'fontFamily' || item.name.value === 'fontSize'))
+          this.#applyFontFeedback(item);
         if (item.allowWithoutEditor?.value || usesDirectCommand) this.#applyHeadlessState(item);
       });
     } else {

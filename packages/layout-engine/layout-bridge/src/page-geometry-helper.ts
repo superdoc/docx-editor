@@ -1,17 +1,3 @@
-/**
- * Page Geometry Helper
- *
- * Provides a centralized, cached source of truth for page positions and heights
- * in a paginated layout. Handles cumulative Y calculations, per-page heights,
- * and gaps between pages.
- *
- * This helper solves selection overlay drift issues by ensuring that geometry
- * calculations (hit testing, selection rectangles) use the same page positions
- * as the DOM painter.
- *
- * @module page-geometry-helper
- */
-
 import type { Layout } from '@superdoc/contracts';
 
 /**
@@ -24,20 +10,11 @@ export interface PageGeometryConfig {
   pageGap?: number;
 }
 
-/**
- * Cached data for efficient cumulative Y lookups.
- * @private
- */
 interface PageGeometryCache {
-  /** Cumulative Y positions for each page (top edge in container space) */
   cumulativeY: number[];
-  /** Individual page heights */
   pageHeights: number[];
-  /** Gap between pages */
   pageGap: number;
-  /** Total height of all pages including gaps */
   totalHeight: number;
-  /** Layout version this cache was built for (for invalidation) */
   layoutVersion: number;
 }
 
@@ -103,7 +80,6 @@ export class PageGeometryHelper {
     if (pageGap !== undefined) {
       this.config.pageGap = pageGap;
     }
-    // Invalidate cache by setting it to null
     this.cache = null;
   }
 
@@ -259,11 +235,9 @@ export class PageGeometryHelper {
     const pageCount = cache.pageHeights.length;
     if (pageCount === 0) return null;
 
-    // First try exact hit
     const direct = this.getPageIndexAtY(containerY);
     if (direct !== null) return direct;
 
-    // Otherwise snap to the closest page center
     let nearestIndex = 0;
     let nearestDistance = Infinity;
     for (let i = 0; i < pageCount; i++) {
@@ -287,7 +261,6 @@ export class PageGeometryHelper {
    */
   private ensureCache(): void {
     if (this.cache !== null) {
-      // Validate cache integrity
       if (!Array.isArray(this.cache.cumulativeY) || !Array.isArray(this.cache.pageHeights)) {
         console.warn('[PageGeometryHelper] Cache corruption detected, rebuilding cache');
         this.cache = null;
@@ -309,7 +282,6 @@ export class PageGeometryHelper {
     try {
       const layout = this.config.layout;
 
-      // Validate layout structure
       if (!layout || !Array.isArray(layout.pages)) {
         throw new Error('Invalid layout: missing or invalid pages array');
       }
@@ -317,7 +289,6 @@ export class PageGeometryHelper {
       const pageGap = this.config.pageGap ?? layout.pageGap ?? 0;
       const pageCount = layout.pages.length;
 
-      // Validate pageGap is a finite number
       if (!Number.isFinite(pageGap) || pageGap < 0) {
         throw new Error(`Invalid pageGap: ${pageGap} (must be non-negative finite number)`);
       }
@@ -330,15 +301,12 @@ export class PageGeometryHelper {
       for (let i = 0; i < pageCount; i++) {
         const page = layout.pages[i];
 
-        // Validate page exists
         if (!page) {
           throw new Error(`Invalid page at index ${i}: page is null or undefined`);
         }
 
-        // Use per-page height if available, otherwise use layout.pageSize.h
         const pageHeight = page.size?.h ?? layout.pageSize.h;
 
-        // Validate page height is a finite number
         if (!Number.isFinite(pageHeight) || pageHeight < 0) {
           throw new Error(`Invalid page height at index ${i}: ${pageHeight} (must be non-negative finite number)`);
         }
@@ -346,7 +314,6 @@ export class PageGeometryHelper {
         cumulativeY[i] = currentY;
         pageHeights[i] = pageHeight;
 
-        // Add page height + gap for next iteration (gap appears after each page)
         currentY += pageHeight;
         if (i < pageCount - 1) {
           currentY += pageGap;
@@ -360,14 +327,12 @@ export class PageGeometryHelper {
         pageHeights,
         pageGap,
         totalHeight,
-        layoutVersion: 0, // Placeholder for future version tracking
+        layoutVersion: 0,
       };
     } catch (error) {
-      // Log error and create a safe fallback cache with empty data
       const errorMessage = error instanceof Error ? error.message : String(error);
       console.error(`[PageGeometryHelper] Cache build failed: ${errorMessage}. Using fallback empty cache.`);
 
-      // Provide safe fallback cache with no pages
       this.cache = {
         cumulativeY: [],
         pageHeights: [],

@@ -52,8 +52,6 @@ function sourceFixture(data: FlowBlock[]) {
   const measures = data.map(measure);
   const cold = layoutDocument(source, measures, options);
   reads.clear();
-  // The internal reader seam models an exact issuer. Production ownership,
-  // immutable clone and root-revocation checks have their host-owner suite.
   const recipes = new WeakMap<object, CanonicalPaginationSourceSplice>();
   const revoked = new WeakSet<object>();
   const reader = createCanonicalPaginationSourceReader(
@@ -190,7 +188,6 @@ describe('canonical pagination preparation membership', () => {
         { start: 1, deleteCount: 1, insertCount: 1 },
       ]),
     ).toBe(true);
-    // Dirty preflight reads the current payload, never the retained snapshot.
     expect(createPreparedPaginationMetadataView(current, measures)[1]).toBe(current[1]);
     const next = [paragraph('p0'), current[1]!],
       nextMeasures = next.map(measure);

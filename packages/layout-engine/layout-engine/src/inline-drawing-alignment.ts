@@ -1,12 +1,5 @@
 import type { FlowBlock, Measure, Page, ParaFragment } from '@superdoc/contracts';
 
-/**
- * Word baseline-aligns an inline zero-height connector with the run that owns
- * it. Projection keeps vector drawings as sibling blocks, so the connector has
- * already reserved its authored flow height before the empty carrier paragraph
- * is laid out. Reposition only its paint fragment once that carrier's measured
- * baseline is known; later flow remains untouched.
- */
 export function alignInlineZeroHeightDrawingFragments(
   pages: Page[],
   blocks: FlowBlock[],

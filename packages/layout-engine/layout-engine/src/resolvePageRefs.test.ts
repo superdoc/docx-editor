@@ -5,9 +5,9 @@ import type { Layout, FlowBlock } from '@superdoc/contracts';
 describe('buildAnchorMap', () => {
   it('maps bookmarks to page numbers based on fragment PM ranges', () => {
     const bookmarks = new Map([
-      ['_Toc1', 10], // PM position 10
-      ['_Toc2', 30], // PM position 30
-      ['_Toc3', 50], // PM position 50
+      ['_Toc1', 10],
+      ['_Toc2', 30],
+      ['_Toc3', 50],
     ]);
 
     const layout: Layout = {
@@ -24,7 +24,7 @@ describe('buildAnchorMap', () => {
               y: 0,
               width: 100,
               pmStart: 5,
-              pmEnd: 25, // Contains _Toc1 (10) and _Toc2 (30 is outside)
+              pmEnd: 25,
             },
           ],
           margins: { top: 72, right: 72, bottom: 72, left: 72 },
@@ -41,7 +41,7 @@ describe('buildAnchorMap', () => {
               y: 0,
               width: 100,
               pmStart: 25,
-              pmEnd: 45, // Contains _Toc2 (30)
+              pmEnd: 45,
             },
             {
               kind: 'para',
@@ -52,7 +52,7 @@ describe('buildAnchorMap', () => {
               y: 25,
               width: 100,
               pmStart: 45,
-              pmEnd: 60, // Contains _Toc3 (50)
+              pmEnd: 60,
             },
           ],
           margins: { top: 72, right: 72, bottom: 72, left: 72 },
@@ -70,9 +70,7 @@ describe('buildAnchorMap', () => {
   });
 
   it('handles bookmarks not found in any fragment', () => {
-    const bookmarks = new Map([
-      ['_TocMissing', 999], // PM position outside all fragments
-    ]);
+    const bookmarks = new Map([['_TocMissing', 999]]);
 
     const layout: Layout = {
       pages: [
@@ -97,7 +95,6 @@ describe('buildAnchorMap', () => {
       pageSize: { w: 612, h: 792 },
     };
 
-    // Should log warning but not throw
     const anchorMap = buildAnchorMap(bookmarks, layout);
 
     expect(anchorMap.size).toBe(0);
@@ -119,7 +116,6 @@ describe('buildAnchorMap', () => {
               y: 0,
               width: 100,
               height: 100,
-              // Image fragments don't have pmStart/pmEnd (type assertion needed for test)
             },
             {
               kind: 'para',
@@ -159,7 +155,7 @@ describe('resolvePageRefTokens', () => {
             fontSize: 12,
           },
           {
-            text: '??', // Placeholder text
+            text: '??',
             fontFamily: 'Arial',
             fontSize: 12,
             token: 'pageReference',
@@ -181,7 +177,6 @@ describe('resolvePageRefTokens', () => {
     const block = blocks[0];
     if (block.kind === 'paragraph') {
       expect((block.runs[1] as { text?: string }).text).toBe('5');
-      // Verify token metadata is cleared after resolution
       expect((block.runs[1] as { token?: string }).token).toBeUndefined();
       expect((block.runs[1] as { pageRefMetadata?: unknown }).pageRefMetadata).toBeUndefined();
     }
@@ -249,7 +244,7 @@ describe('resolvePageRefTokens', () => {
         id: '0-paragraph',
         runs: [
           {
-            text: '??', // Fallback placeholder
+            text: '??',
             fontFamily: 'Arial',
             fontSize: 12,
             token: 'pageReference',
@@ -266,11 +261,10 @@ describe('resolvePageRefTokens', () => {
 
     const affectedBlockIds = resolvePageRefTokens(blocks, anchorMap);
 
-    // Block not affected since token wasn't resolved
     expect(affectedBlockIds.size).toBe(0);
     const block = blocks[0];
     if (block.kind === 'paragraph') {
-      expect((block.runs[0] as { text?: string }).text).toBe('??'); // Unchanged
+      expect((block.runs[0] as { text?: string }).text).toBe('??');
     }
   });
 
@@ -307,7 +301,7 @@ describe('resolvePageRefTokens', () => {
             text: '1',
             fontFamily: 'Arial',
             fontSize: 12,
-            token: 'pageNumber', // Different token type
+            token: 'pageNumber',
           },
         ],
       },
@@ -352,7 +346,6 @@ describe('getTocBlocksForRemeasurement', () => {
         kind: 'paragraph',
         id: '3-paragraph',
         runs: [],
-        // No attrs (regular paragraph)
       },
     ];
 
@@ -376,7 +369,7 @@ describe('getTocBlocksForRemeasurement', () => {
       },
     ];
 
-    const affectedBlockIds = new Set(['1-paragraph']); // Different block
+    const affectedBlockIds = new Set(['1-paragraph']);
 
     const tocBlocks = getTocBlocksForRemeasurement(blocks, affectedBlockIds);
 

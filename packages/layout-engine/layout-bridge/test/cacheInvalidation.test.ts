@@ -1,9 +1,3 @@
-/**
- * Cache Invalidation Tests
- *
- * Tests for cache invalidation logic for headers/footers and body content.
- */
-
 import { describe, it, expect, beforeEach } from 'vite-plus/test';
 import type { FlowBlock, Measure, ParagraphBlock, SectionMetadata, TextRun } from '@superdoc/contracts';
 import type { HeaderFooterConstraints } from '../../layout-engine';
@@ -275,11 +269,9 @@ describe('Cache Invalidation', () => {
         cacheState.hasContentChanged('header-default', blocks1);
         cacheState.hasContentChanged('header-first', blocks2);
 
-        // Checking same variant again should return false
         expect(cacheState.hasContentChanged('header-default', blocks1)).toBe(false);
         expect(cacheState.hasContentChanged('header-first', blocks2)).toBe(false);
 
-        // Changing one variant should not affect the other
         const blocks1Modified: FlowBlock[] = [
           {
             kind: 'paragraph',
@@ -397,7 +389,6 @@ describe('Cache Invalidation', () => {
 
         cacheState.reset();
 
-        // After reset, should return false (first check)
         expect(cacheState.hasContentChanged('header-default', blocks)).toBe(false);
         expect(cacheState.hasConstraintsChanged(constraints)).toBe(false);
         expect(cacheState.hasSectionMetadataChanged(sections)).toBe(false);

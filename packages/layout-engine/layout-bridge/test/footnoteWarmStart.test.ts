@@ -1,20 +1,3 @@
-/**
- * SD-3432: footnote convergence warm-start.
- *
- * The seed is ONLY a starting vector: every run re-validates it through the
- * full convergence machinery. The contract pinned here is therefore twofold:
- *   1. EQUALITY — a warm run produces a layout deep-equal to the cold run of
- *      the same inputs, for unchanged docs, edited docs, stale seeds (deleted
- *      footnotes, page-count changes), and foreign seeds (font mismatch).
- *   2. WORK — on an unchanged document a warm run paginates exactly ONCE
- *      (the initial pagination is built with the seed and the pass-1 plan
- *      validates it in place), while cold runs need the full convergence
- *      ladder. Counted by bridgeTiming.counters.paginationPasses.
- * Plus the capture guard: seeds are only captured from EXACT fixed points
- * (a captured seed always pass-1-validates on an identical rerun), and
- * oscillating documents never capture.
- */
-
 import { describe, it, expect, vi } from 'vite-plus/test';
 import type { FlowBlock, Measure } from '@superdoc/contracts';
 import { clearIncrementalModuleState, incrementalLayout, type FootnoteReserveSeed } from '../src/incrementalLayout';
@@ -62,7 +45,6 @@ const margins = { top: 72, right: 72, bottom: 72, left: 72 };
 const contentHeight = 240;
 const pageHeight = contentHeight + margins.top + margins.bottom;
 
-/** Stable two-page scenario with two footnotes (converges to a fixed point). */
 const makeScenario = (paragraphCount = 20, footnoteLines = 3) => {
   let pos = 0;
   const bodyBlocks: FlowBlock[] = [];
@@ -71,8 +53,8 @@ const makeScenario = (paragraphCount = 20, footnoteLines = 3) => {
     bodyBlocks.push(makeParagraph(`body-${i}`, text, pos));
     pos += text.length + 1;
   }
-  const ref1Pos = 5; // early paragraph
-  const ref2Pos = pos - 2; // last paragraph
+  const ref1Pos = 5;
+  const ref2Pos = pos - 2;
   const fn1 = makeParagraph('footnote-1-0-paragraph', 'First footnote body.', 0);
   const fn2 = makeParagraph('footnote-2-0-paragraph', 'Second footnote body, somewhat longer.', 0);
   const measureBlock = vi.fn(async (block: FlowBlock) => {
@@ -111,7 +93,6 @@ const run = async (
     footnoteReserveSeed: seed,
   });
 
-/** Layouts must match exactly; serialize to strip undefined-vs-missing noise. */
 const layoutJson = (r: Awaited<ReturnType<typeof incrementalLayout>>) => JSON.parse(JSON.stringify(r.layout));
 
 describe('footnote convergence warm-start (SD-3432)', () => {
@@ -137,12 +118,8 @@ describe('footnote convergence warm-start (SD-3432)', () => {
     const warm = await run(bodyBlocks, options, measureBlock, seed);
 
     expect(layoutJson(warm)).toEqual(layoutJson(cold));
-    // A captured seed validates on an identical rerun with ZERO extra
-    // re-paginations: the initial pagination is built WITH the seed and the
-    // pass-1 plan reproduces it (SD-3432 single-pagination steady state).
     expect(warm.bridgeTiming.counters.paginationPasses).toBe(1);
     expect(cold.bridgeTiming.counters.paginationPasses).toBeGreaterThan(1);
-    // Idempotence: the warm run re-captures the same fixed point.
     expect(warm.footnoteReserveSeed).toEqual(seed);
   });
 
@@ -152,8 +129,6 @@ describe('footnote convergence warm-start (SD-3432)', () => {
 
     let blocks = bodyBlocks;
     for (let edit = 1; edit <= 3; edit += 1) {
-      // Simulate typing: grow the text of a middle paragraph (new block id
-      // content, same shape) — measures change with text length.
       blocks = blocks.map((b, i) => {
         if (i !== 10 || b.kind !== 'paragraph') return b;
         const first = b.runs?.[0];
@@ -279,9 +254,6 @@ describe('footnote convergence warm-start (SD-3432)', () => {
   });
 
   it('seed chains settle: re-feeding captured seeds reaches a byte-stable fixed point within 3 runs', async () => {
-    // Real documents can end a cold ladder on a NEAR-fixed-point (reverted
-    // tighten leftovers). Capture is unconditional so the chain bootstraps;
-    // this pins that the chain SETTLES (no flip-flopping fixed points).
     const { bodyBlocks, options, measureBlock } = makeScenario(30, 4);
     let prev = await run(bodyBlocks, options, measureBlock);
     let settled = false;
@@ -299,7 +271,6 @@ describe('footnote convergence warm-start (SD-3432)', () => {
     }
     expect(settled).toBe(true);
 
-    // And the settled state is idempotent.
     const again = await run(bodyBlocks, options, measureBlock, prev.footnoteReserveSeed ?? null);
     expect(layoutJson(again)).toEqual(layoutJson(prev));
     expect(again.footnoteReserveSeed).toEqual(prev.footnoteReserveSeed);
@@ -319,8 +290,6 @@ describe('footnote convergence warm-start (SD-3432)', () => {
   });
 
   it('oscillating documents never capture a seed, and a seeded oscillating run equals cold', async () => {
-    // The footnoteMultiPass oscillation scenario: a tall footnote whose
-    // reserve pushes its own ref to the next page (A -> B -> A).
     let pos = 0;
     const bodyBlocks: FlowBlock[] = [];
     for (let i = 0; i < 12; i += 1) {
@@ -347,8 +316,6 @@ describe('footnote convergence warm-start (SD-3432)', () => {
 
     const cold = await run(bodyBlocks, options, measureBlock);
     if (cold.footnoteReserveSeed) {
-      // If this scenario converged on this engine version, the seed contract
-      // still holds; otherwise the capture guard must have blocked it.
       const warm = await run(bodyBlocks, options, measureBlock, cold.footnoteReserveSeed);
       expect(layoutJson(warm)).toEqual(layoutJson(cold));
     } else {

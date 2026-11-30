@@ -875,7 +875,7 @@ describe('anchors', () => {
       ];
       const measures: Measure[] = [
         { kind: 'paragraph', lines: [], totalHeight: 0 },
-        { kind: 'paragraph', lines: [], totalHeight: 0 }, // Wrong measure type
+        { kind: 'paragraph', lines: [], totalHeight: 0 },
       ];
 
       const result = collectAnchoredDrawings(blocks, measures);

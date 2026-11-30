@@ -1,20 +1,3 @@
-/**
- * Plan 15 — the spliced `blockResumeCheckpoints` sidecar must be EXACTLY
- * cold-equal. Two defect classes lived here (both reproduced before the fix,
- * both routed to Plan 15 by the Plans 06/09 records):
- *
- *  - the dirty block's PREDECESSOR lost its checkpoint (its stamp sits ON
- *    the partial-checkpoint page and the strict prefix test dropped it) —
- *    the large-document oracle's 19-of-3,423 missing-boundary-checkpoints family;
- *  - the SUFFIX-START block's stamp came from the local relaid run
- *    (post-break, top-of-window) where cold stamps the pre-break state on
- *    the preceding page — the stitched-plane one-line resume drift family
- *    (page-zero partial resumes refusing convergence).
- *
- * A later resume replays the exact cold break decision only if this map is
- * exact, so the pin sweeps every mid-document edit position and requires
- * full per-entry equality against a cold recompute.
- */
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import type { FlowBlock, Layout, Line, Measure, Page, ParagraphBlock, ParagraphMeasure } from '@superdoc/contracts';
 import { clearIncrementalModuleState, incrementalLayout, type IncrementalLayoutReuseOptions } from '../src/index.js';
@@ -33,7 +16,6 @@ function paragraph(id: string, text: string, pmStart: number): ParagraphBlock {
 function paragraphs(count: number): ParagraphBlock[] {
   return Array.from({ length: count }, (_, i) => paragraph(`p${i}`, `text-${i}`, 1 + i * 20));
 }
-/** Multi-line measures so blocks SPAN pages: block p<i> has (1 + i%3) lines. */
 const measureBlock = vi.fn(async (block: FlowBlock): Promise<Measure> => {
   if (block.kind !== 'paragraph') throw new Error('unexpected');
   const n = 1 + (Number(block.id.slice(1)) % 3);

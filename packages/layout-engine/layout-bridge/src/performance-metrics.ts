@@ -90,12 +90,6 @@ export interface BudgetViolation {
   budget: number;
 }
 
-/**
- * Calculates statistical summary from an array of samples.
- *
- * @param samples - Array of metric samples
- * @returns Statistical summary with percentiles
- */
 function calculateSummary(samples: MetricSample[]): MetricSummary {
   if (samples.length === 0) {
     return {
@@ -124,13 +118,6 @@ function calculateSummary(samples: MetricSample[]): MetricSummary {
   };
 }
 
-/**
- * Calculates a percentile from sorted values.
- *
- * @param sortedValues - Array of values in ascending order
- * @param p - Percentile to calculate (0.0 to 1.0)
- * @returns The percentile value
- */
 function percentile(sortedValues: number[], p: number): number {
   if (sortedValues.length === 0) return 0;
   if (sortedValues.length === 1) return sortedValues[0];
@@ -228,7 +215,6 @@ export class PerformanceMetricsCollector {
 
     this.metrics[metric].push(sample);
 
-    // Trim old samples if over limit
     if (this.metrics[metric].length > this.maxSamples) {
       this.metrics[metric].shift();
     }
@@ -389,9 +375,9 @@ export class PerformanceMetricsCollector {
  * ```
  */
 export const perfMetrics = new PerformanceMetricsCollector({
-  cursorUpdateLatency: 2, // <2ms target
-  p0LayoutDuration: 5, // <5ms target
-  p1LayoutDuration: 50, // <50ms target
-  workerRoundTrip: 10, // <10ms target
-  layoutStaleness: 100, // <100ms acceptable
+  cursorUpdateLatency: 2,
+  p0LayoutDuration: 5,
+  p1LayoutDuration: 50,
+  workerRoundTrip: 10,
+  layoutStaleness: 100,
 });

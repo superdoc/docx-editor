@@ -2,23 +2,12 @@ import { describe, it, expect, vi } from 'vite-plus/test';
 import type { FlowBlock, Measure, ParagraphBlock } from '@superdoc/contracts';
 import { incrementalLayout } from '../src/incrementalLayout';
 
-/**
- * SD-2656: every footnote ref in the input MUST have its body content
- * rendered somewhere in the output. The new no-reserve architecture had
- * a bug (caught visually on the reference fixture's page 16) where two footnotes anchored
- * in the same paragraph could end up with the second one missing from the
- * band — body extended too far, the planner ran out of band space, and
- * the second fn was pushed to "pending" without being rendered.
- */
 describe('SD-2656: footnote completeness — every ref renders', () => {
   it('renders every anchored footnote even when many cluster on one page', async () => {
     const BODY_LINE_HEIGHT = 24;
     const FN_LINE_HEIGHT = 14;
     const FN_LINES = 2;
 
-    // 12 body lines, each ~24 px, plus 4 fn refs anchored in the same
-    // single body block. Each footnote is short. The page should easily
-    // hold body + all 4 fns + overhead.
     let pos = 0;
     const text = 'a b c d e f g h i j k l';
     const block: FlowBlock = {
@@ -88,9 +77,6 @@ describe('SD-2656: footnote completeness — every ref renders', () => {
       measureBlock,
     );
 
-    // Every ref id should appear in at least one fn fragment somewhere
-    // in the rendered layout (band painter is required to either place
-    // the fn fully or split it across pages — never silently drop).
     const renderedFnIds = new Set<string>();
     for (const page of result.layout.pages) {
       for (const f of page.fragments) {
@@ -104,10 +90,6 @@ describe('SD-2656: footnote completeness — every ref renders', () => {
     }
   });
 
-  // Reproduces the reference fixture's page-10 case: a long stretch of body
-  // before a paragraph that anchors two short fns. Earlier SD dropped fn 2
-  // because the legacy convergence loop left a stale per-page reserve that
-  // misled body's demand check.
   it('places both fn 1 and fn 2 at the tail of a dense body page', async () => {
     const BODY_LH = 37;
     const FN_LH = 14;
@@ -184,7 +166,6 @@ describe('SD-2656: footnote completeness — every ref renders', () => {
     }
     expect(renderedFnIds2.has('1')).toBe(true);
     expect(renderedFnIds2.has('2')).toBe(true);
-    // Both fns must live on the same page as their anchor paragraph.
     let anchorPage = -1;
     for (let pi = 0; pi < result2.layout.pages.length; pi++) {
       if (result2.layout.pages[pi].fragments.some((f) => f.blockId === 'anchor-para')) {
@@ -204,9 +185,6 @@ describe('SD-2656: footnote completeness — every ref renders', () => {
   });
 
   it('keeps both refs from the same paragraph on the same page when they fit', async () => {
-    // Mirrors the reference fixture's page-16 scenario: a paragraph with two
-    // closely-clustered refs whose anchors live on different lines of
-    // the SAME paragraph. Both should land on the same page's band.
     const BODY_LINE_HEIGHT = 24;
     const FN_LINE_HEIGHT = 14;
 
@@ -274,7 +252,6 @@ describe('SD-2656: footnote completeness — every ref renders', () => {
       measureBlock,
     );
 
-    // Collect the page each fn id landed on.
     const pageOfFn = new Map<string, number>();
     for (let pageIndex = 0; pageIndex < result.layout.pages.length; pageIndex++) {
       for (const f of result.layout.pages[pageIndex].fragments) {

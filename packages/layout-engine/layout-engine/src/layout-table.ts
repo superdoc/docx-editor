@@ -73,65 +73,25 @@ const cloneTableLayoutCursor = (cursor: TableLayoutCursor): TableLayoutCursor =>
   rowHeightOverrides: { ...cursor.rowHeightOverrides },
 });
 
-/**
- * Safely extract the tableIndent width value from table attributes.
- *
- * The tableIndent attribute controls horizontal offset of tables from the left margin.
- * Negative values are supported and allow tables to extend into the left margin,
- * matching Microsoft Word behavior.
- *
- * Edge cases handled:
- * - Missing attrs object: Returns 0
- * - Missing tableIndent property: Returns 0
- * - tableIndent is not an object: Returns 0
- * - tableIndent.width is missing: Returns 0
- * - tableIndent.width is not a number: Returns 0
- * - tableIndent.width is NaN: Returns 0
- * - tableIndent.width is Infinity/-Infinity: Returns 0
- *
- * @param attrs - Table attributes object (may be undefined)
- * @returns Table indent width in pixels, or 0 if invalid/missing
- *
- * @example
- * ```typescript
- * // Valid positive indent (table moves right)
- * getTableIndentWidth({ tableIndent: { width: 50 } }); // returns 50
- *
- * // Valid negative indent (table extends into left margin)
- * getTableIndentWidth({ tableIndent: { width: -20 } }); // returns -20
- *
- * // Invalid cases - all return 0
- * getTableIndentWidth(undefined); // returns 0
- * getTableIndentWidth({}); // returns 0
- * getTableIndentWidth({ tableIndent: null }); // returns 0
- * getTableIndentWidth({ tableIndent: { width: 'invalid' } }); // returns 0
- * getTableIndentWidth({ tableIndent: { width: NaN } }); // returns 0
- * ```
- */
 function getTableIndentWidth(attrs: TableBlock['attrs']): number {
-  // Guard: attrs must be defined
   if (!attrs) {
     return 0;
   }
 
-  // Guard: tableIndent must exist and be an object
   const tableIndent = attrs.tableIndent;
   if (!tableIndent || typeof tableIndent !== 'object') {
     return 0;
   }
 
-  // Guard: width must exist in tableIndent
   const width = (tableIndent as Record<string, unknown>).width;
   if (width === undefined || width === null) {
     return 0;
   }
 
-  // Guard: width must be a number
   if (typeof width !== 'number') {
     return 0;
   }
 
-  // Guard: width must be finite (not NaN or Infinity)
   if (!Number.isFinite(width)) {
     return 0;
   }
@@ -139,22 +99,6 @@ function getTableIndentWidth(attrs: TableBlock['attrs']): number {
   return width;
 }
 
-/**
- * Apply table indent offset to x position and width, ensuring width stays in a sane range.
- *
- * Positive indents move the table right. Width is only reduced when needed to prevent
- * right overflow past the current column (avoids double-shrinking tables whose grid is
- * already reduced by tblInd in OOXML).
- *
- * Negative indents keep the historical behavior: move left and expand width to preserve
- * the same right edge.
- *
- * @param x - Original x position in pixels
- * @param width - Original width in pixels
- * @param indent - Table indent offset in pixels (positive or negative)
- * @param columnWidth - Column width available for the table
- * @returns Object with adjusted x and width values
- */
 function applyTableIndent(x: number, width: number, indent: number, columnWidth: number): { x: number; width: number } {
   const shiftedX = x + indent;
 
@@ -195,11 +139,6 @@ export function resolveRenderedTableWidth(
     return Math.max(0, Math.round(columnWidth * (configuredWidth.width / OOXML_PCT_DIVISOR)));
   }
 
-  // Explicit px/pixel/dxa widths are already applied during measurement in
-  // measuring/dom's resolveTableWidth() + measureTableBlock() pipeline. We keep
-  // measuredWidth authoritative here so layout uses the fully measured table
-  // total, including any border/cell-spacing effects, while only percentage
-  // widths are recomputed against the current section width.
   return safeMeasuredWidth;
 }
 
@@ -233,8 +172,6 @@ export function resolveTableFrame(
   }
   if (effectiveJustification === 'right' || effectiveJustification === 'end') {
     const rightAlignedX = baseX + (columnWidth - width);
-    // In bidiVisual tables with no explicit jc, Word keeps right alignment
-    // and applies tblInd from the right edge.
     if (explicitJustification == null && isRtlTable && tableIndent !== 0) {
       return { x: rightAlignedX - tableIndent, width };
     }
@@ -244,30 +181,10 @@ export function resolveTableFrame(
   return applyTableIndent(baseX, width, tableIndent, columnWidth);
 }
 
-/**
- * Rescales column widths when a table is clamped to fit a narrower section.
- *
- * In mixed-orientation documents, tables are measured at the widest section's
- * content width but may render in narrower sections. When the measured total
- * width exceeds the fragment width, column widths must be proportionally
- * rescaled so cells don't overflow the fragment container (SD-1859).
- *
- * @returns Rescaled column widths if clamping occurred, undefined otherwise.
- */
 const COLUMN_MIN_WIDTH_PX = 25;
 const COLUMN_MAX_WIDTH_PX = 200;
 const ROW_MIN_HEIGHT_PX = 10;
 
-/**
- * Calculate minimum width for a table column from its measured width.
- *
- * Clamps the measured width to [COLUMN_MIN_WIDTH_PX, COLUMN_MAX_WIDTH_PX]
- * so that resize handles enforce a sensible range (min 25px, max 200px).
- * Invalid/negative/zero measured widths are treated as the minimum.
- *
- * @param measuredWidth - Measured width in pixels (may be invalid)
- * @returns Clamped minimum width in pixels
- */
 function calculateColumnMinWidth(measuredWidth: number): number {
   if (!Number.isFinite(measuredWidth) || measuredWidth <= 0) {
     return COLUMN_MIN_WIDTH_PX;
@@ -275,31 +192,10 @@ function calculateColumnMinWidth(measuredWidth: number): number {
   return Math.max(COLUMN_MIN_WIDTH_PX, Math.min(COLUMN_MAX_WIDTH_PX, measuredWidth));
 }
 
-/**
- * Generate column boundary metadata for interactive table resizing.
- *
- * Creates metadata that enables the overlay component to position resize handles
- * and enforce minimum width constraints during drag operations.
- *
- * The generated metadata includes:
- * - Column index (for identifying which column to resize)
- * - X position (for positioning resize handles)
- * - Current width (for calculating new widths during resize)
- * - Minimum width (for constraining resize operations)
- * - Resizable flag (currently always true, future: lock specific columns)
- *
- * Edge cases handled:
- * - Empty columnWidths array: Returns empty array (no boundaries)
- * - Single column: Returns one boundary with proper min/max constraints
- * - Very wide/narrow columns: Supported with a fixed resize floor
- *
- * @param measure - Table measurement containing column widths
- * @returns Array of column boundary metadata, one per column
- */
 function generateColumnBoundaries(measure: TableMeasure, effectiveWidths?: number[]): TableColumnBoundary[] {
   const boundaries: TableColumnBoundary[] = [];
   const cellSpacingPx = measure.cellSpacingPx ?? 0;
-  let xPosition = cellSpacingPx; // space before first column
+  let xPosition = cellSpacingPx;
   const widths = effectiveWidths ?? measure.columnWidths;
 
   for (let i = 0; i < widths.length; i++) {
@@ -311,36 +207,17 @@ function generateColumnBoundaries(measure: TableMeasure, effectiveWidths?: numbe
       x: xPosition,
       width,
       minWidth,
-      resizable: true, // All columns resizable initially
+      resizable: true,
     };
 
     boundaries.push(boundary);
 
-    // Next boundary is after this column plus spacing (border-spacing between columns)
     xPosition += width + cellSpacingPx;
   }
 
   return boundaries;
 }
 
-/**
- * Generate row boundary metadata for interactive table row resizing.
- *
- * Creates metadata that enables the overlay component to position horizontal
- * resize handles and enforce minimum height constraints during drag operations.
- *
- * Boundaries are marked non-resizable when:
- * - A cell in the row above has a rowSpan that crosses the boundary
- * - The row is a repeated header on a continuation fragment (resize originals only)
- *
- * @param measure - Table measurement containing row heights
- * @param block - Table block (used for content height inspection)
- * @param fromRow - Starting body row index (inclusive)
- * @param toRow - Ending body row index (exclusive)
- * @param repeatHeaderCount - Number of repeated header rows on this fragment
- * @param cellSpacingPx - Cell spacing in pixels (border-spacing)
- * @returns Array of row boundary metadata
- */
 function generateRowBoundaries(
   measure: TableMeasure,
   block: TableBlock,
@@ -353,7 +230,6 @@ function generateRowBoundaries(
 ): TableRowBoundary[] {
   const boundaries: TableRowBoundary[] = [];
 
-  // Build ordered list of rendered rows: headers first, then body rows
   const renderedRows: Array<{ rowIndex: number; isRepeatedHeader: boolean }> = [];
   if (repeatHeaderCount > 0) {
     for (let r = 0; r < repeatHeaderCount && r < measure.rows.length; r++) {
@@ -375,9 +251,6 @@ function generateRowBoundaries(
     const contentHeight = getRowContentHeight(block.rows[rowIndex], rowMeasure);
     const minHeight = isPartial ? Math.max(1, height) : Math.max(ROW_MIN_HEIGHT_PX, contentHeight);
 
-    // A boundary is resizable unless:
-    // 1. It's a repeated header on a continuation fragment
-    // 2. A rowspan crosses this boundary (blockedBoundaries)
     const resizable = !isRepeatedHeader && !isPartial && blockedBoundaries[rowIndex] !== 1;
 
     boundaries.push({
@@ -394,16 +267,6 @@ function generateRowBoundaries(
   return boundaries;
 }
 
-/**
- * Count contiguous header rows from the beginning of the table.
- *
- * Header rows are identified by the `repeatHeader` attribute in tableRowProperties.
- * Only contiguous header rows from row 0 are counted; the first non-header row
- * terminates the count.
- *
- * @param block - Table block containing rows and attributes
- * @returns Number of contiguous header rows from row 0
- */
 function countHeaderRows(block: TableBlock): number {
   let count = 0;
   for (let i = 0; i < block.rows.length; i++) {
@@ -412,34 +275,12 @@ function countHeaderRows(block: TableBlock): number {
     if (repeatHeader === true) {
       count++;
     } else {
-      // Stop at first non-header row
       break;
     }
   }
   return count;
 }
 
-/**
- * Extend the declared header row count to fully cover any rowSpan (w:vMerge)
- * that starts in a header row but reaches past it into non-header rows.
- *
- * Word repeats a vertically-merged cell in its entirety when it starts inside
- * a repeated header, so the row(s) it merges into are implicitly part of the
- * repeated header even when not individually flagged `repeatHeader`. Without
- * this, a header row's rowspan cell renders at its full merged height while
- * the header-repeat paint loop only advances past the declared header rows,
- * leaving the merged cell overlapping the body content painted right after.
- *
- * The scan is transitive: a row pulled in only because a merge from above
- * reaches into it may itself have a rowSpan reaching further down (chained
- * merges), so `count` grows in place and the loop bound (`r < count`) is
- * re-evaluated each iteration until nothing new is pulled in.
- *
- * @param block - Table block containing rows and attributes
- * @param measure - Table measurements, providing per-row cell rowSpans
- * @param headerCount - Declared header row count from countHeaderRows()
- * @returns Effective header row count, extended to cover crossing rowSpans
- */
 function computeEffectiveHeaderCount(block: TableBlock, measure: TableMeasure, headerCount: number): number {
   let count = headerCount;
   for (let r = 0; r < count; r += 1) {
@@ -451,21 +292,6 @@ function computeEffectiveHeaderCount(block: TableBlock, measure: TableMeasure, h
   return Math.min(count, block.rows.length);
 }
 
-/**
- * Find the largest repeatable header prefix that does not cut through a
- * vertical merge.
- *
- * When a later header row continues on a new page, we normally repeat only the
- * completed header prefix. That prefix must be self-contained: if any row
- * inside it has a cell whose rowSpan reaches past the prefix boundary, the
- * painter would still render the merged cell at its full height and overlap the
- * continued row below. In that case, we fall back to the largest shorter prefix
- * that is rowspan-safe, or 0 if every non-empty prefix would cut a merge.
- *
- * @param measure - Table measurements, providing per-row cell rowSpans
- * @param maxCount - Maximum prefix length under consideration
- * @returns Largest safe prefix length in the range [0, maxCount]
- */
 function computeSelfContainedHeaderPrefix(measure: TableMeasure, maxCount: number): number {
   const cappedMaxCount = Math.max(0, Math.min(maxCount, measure.rows.length));
 
@@ -490,14 +316,6 @@ function computeSelfContainedHeaderPrefix(measure: TableMeasure, maxCount: numbe
   return 0;
 }
 
-/**
- * Sum row heights for a given range.
- *
- * @param rows - Array of measured table rows
- * @param fromRow - Starting row index (inclusive)
- * @param toRow - Ending row index (exclusive)
- * @returns Total height in pixels
- */
 function sumRowHeights(rows: TableRowMeasure[], fromRow: number, toRow: number): number {
   let total = 0;
   for (let i = fromRow; i < toRow && i < rows.length; i++) {
@@ -506,17 +324,6 @@ function sumRowHeights(rows: TableRowMeasure[], fromRow: number, toRow: number):
   return total;
 }
 
-/**
- * Compute the rendered height of a table fragment, including repeated headers,
- * body rows, cell spacing, and outer borders.
- *
- * CRITICAL: Used for cursor advancement and fragment positioning. All three
- * partial-row fragment paths (continuation, forced-split, normal) must use this
- * function to stay aligned with `renderTableFragment.ts`.
- *
- * When `partialRow` is provided, its `partialHeight` is substituted for the
- * measured row height at `partialRow.rowIndex`.
- */
 function computeFragmentHeight(
   measure: TableMeasure,
   fromRow: number,
@@ -528,13 +335,11 @@ function computeFragmentHeight(
   let height = 0;
   let rowCount = 0;
 
-  // Repeated headers
   if (repeatHeaderCount > 0) {
     height += sumRowHeights(measure.rows, 0, repeatHeaderCount);
     rowCount += repeatHeaderCount;
   }
 
-  // Body rows — substitute partialRow height when applicable
   for (let i = fromRow; i < toRow && i < measure.rows.length; i++) {
     if (partialRow && partialRow.rowIndex === i) {
       height += partialRow.partialHeight;
@@ -544,13 +349,11 @@ function computeFragmentHeight(
     rowCount++;
   }
 
-  // Cell spacing: gaps before first row, between rows, and after last row
   const cellSpacingPx = measure.cellSpacingPx ?? 0;
   if (rowCount > 0 && cellSpacingPx > 0) {
     height += (rowCount + 1) * cellSpacingPx;
   }
 
-  // Outer border height when border-collapse is separate
   if (rowCount > 0 && measure.tableBorderWidths && borderCollapse === 'separate') {
     height += measure.tableBorderWidths.top + measure.tableBorderWidths.bottom;
   }
@@ -558,16 +361,7 @@ function computeFragmentHeight(
   return height;
 }
 
-/**
- * Return the height Word uses for the pagination fit decision.
- *
- * Collapsed borders do not grow the DOM table box, so `computeFragmentHeight`
- * intentionally excludes them from fragment geometry. Word nevertheless
- * reserves the authored terminal bottom border before admitting the final row
- * to a page. Keeping that budget in the fit plane (and out of the paint plane)
- * avoids a one-pixel geometry inflation while preserving Word's boundary
- * decision for rows that otherwise fit by only a few twips.
- */
+// SD-4125: Word counts the table bottom border when deciding if the last row fits a page.
 function computeFragmentFitHeight(
   measure: TableMeasure,
   fromRow: number,
@@ -584,15 +378,10 @@ function computeFragmentFitHeight(
 }
 
 type SplitPointResult = {
-  endRow: number; // Exclusive row index (next row after last included)
-  partialRow: PartialRowInfo | null; // Null for row-boundary splits, PartialRowInfo for mid-row splits
+  endRow: number;
+  partialRow: PartialRowInfo | null;
 };
 
-/**
- * Minimum height in pixels required to render a partial row.
- * Below this threshold, we don't attempt mid-row splits as there's
- * insufficient space to render even a single line of text.
- */
 const MIN_PARTIAL_ROW_HEIGHT = 20;
 
 /**
@@ -604,15 +393,12 @@ const MIN_PARTIAL_ROW_HEIGHT = 20;
  * Otherwise, return the row as a single segment with its measured height.
  */
 export function getEmbeddedRowLines(row: TableRowMeasure): Array<{ lineHeight: number }> {
-  // Check if any cell has nested table blocks
   const hasNestedTable = row.cells.some((cell) => cell.blocks?.some((b) => b.kind === 'table'));
 
   if (!hasNestedTable) {
-    // Simple case: no nested tables, row is one segment
     return [{ lineHeight: row.height || 0 }];
   }
 
-  // Recursive case: find the cell with the most segments (tallest content)
   let tallestLines: Array<{ lineHeight: number }> = [];
   for (const cell of row.cells) {
     const cellLines = getCellLines(cell);
@@ -625,7 +411,6 @@ export function getEmbeddedRowLines(row: TableRowMeasure): Array<{ lineHeight: n
 }
 
 export function getCellLines(cell: TableRowMeasure['cells'][number]): Array<{ lineHeight: number }> {
-  // Multi-block cells use the `blocks` array
   if (cell.blocks && cell.blocks.length > 0) {
     const allLines: Array<{ lineHeight: number }> = [];
     for (const block of cell.blocks) {
@@ -637,18 +422,11 @@ export function getCellLines(cell: TableRowMeasure['cells'][number]): Array<{ li
           }
         }
       } else if (block.kind === 'table') {
-        // Embedded tables: expand individual rows as separate segments so the
-        // outer table splitter can break at embedded-table row boundaries,
-        // matching MS Word behavior where nested tables paginate across pages.
-        // Recursively expand rows that contain further nested tables.
         const tableBlock = block as TableMeasure;
         for (const row of tableBlock.rows) {
           allLines.push(...getEmbeddedRowLines(row));
         }
       } else {
-        // Non-paragraph blocks (images, drawings) are represented as a single
-        // unsplittable segment with their full height. This ensures computePartialRow
-        // accounts for their height when splitting rows across pages.
         const blockHeight = 'height' in block ? (block as { height: number }).height : 0;
         if (blockHeight > 0) {
           allLines.push({ lineHeight: blockHeight });
@@ -658,7 +436,6 @@ export function getCellLines(cell: TableRowMeasure['cells'][number]): Array<{ li
     return allLines;
   }
 
-  // Fallback to single paragraph (backward compatibility)
   if (cell.paragraph?.lines) {
     return cell.paragraph.lines;
   }
@@ -678,12 +455,6 @@ function getCellPadding(cellIdx: number, blockRow?: TableRow): CellPadding {
   };
 }
 
-/**
- * Get total line count for a cell across all its paragraph blocks.
- *
- * @param cell - Cell measure
- * @returns Total number of lines
- */
 function getCellTotalLines(cell: TableRowMeasure['cells'][number]): number {
   return getCellLines(cell).length;
 }
@@ -697,7 +468,6 @@ function getRowContentHeight(blockRow: TableRow | undefined, rowMeasure: TableRo
     const cellPadding = getCellPadding(cellIdx, blockRow);
     const paddingTotal = cellPadding.top + cellPadding.bottom;
     const cellBlock = blockRow?.cells?.[cellIdx];
-    // Use the allocation-free fast path — this runs on every row.
     const sliceHeight = computeFullCellContentHeight(cell, cellBlock, cellPadding);
     contentHeight = Math.max(contentHeight, sliceHeight + paddingTotal);
   }
@@ -714,33 +484,6 @@ function hasExplicitRowHeightSlack(blockRow: TableRow | undefined, rowMeasure: T
   return rowMeasure.height > contentHeight + ROW_HEIGHT_EPSILON;
 }
 
-/**
- * Compute partial row split information for rows that don't fit.
- *
- * When a row exceeds the available height and cantSplit is not set,
- * this function calculates where to split within the row by advancing
- * each cell independently based on its available line height.
- *
- * Algorithm:
- *
- * 1. For each cell, calculate available height for lines (subtract padding)
- * 2. Find cumulative line heights and determine initial cutoff point per cell
- * 3. Use each cell's fitted line height independently (no line-count normalization)
- * 4. Row fragment height is the max of fitted cell heights + padding
- *
- * Rationale:
- * Each cell should render as many lines as fit within the available height. Forcing
- * all cells to advance the same number of lines can prematurely truncate taller cells
- * when neighboring cells have fewer lines (e.g., one column overflows, another does not).
- * This manifests as a border drawn after the first line in the overflowing cell.
- *
- * @param rowIndex - Index of the row to split
- * @param blockRow - Table row data for accessing cell attributes (padding, etc.)
- * @param measure - Table measurements with cell line data
- * @param availableHeight - Available vertical space for the partial row
- * @param fromLineByCell - Starting line indices per cell (for continuations)
- * @returns PartialRowInfo with line cutoffs per cell, partial height, and split flags
- */
 function computePartialRow(
   rowIndex: number,
   blockRow: TableRow | undefined,
@@ -755,33 +498,24 @@ function computePartialRow(
   }
   const cellCount = row.cells.length;
 
-  // Initialize fromLineByCell if not provided (first part of split)
   const startLines = fromLineByCell || new Array(cellCount).fill(0);
 
   const toLineByCell: number[] = [];
   const heightByCell: number[] = [];
 
-  // Capture cell paddings to keep height math aligned with rendering
   const cellPaddings = row.cells.map((_, idx: number) => getCellPadding(idx, blockRow));
 
-  // First pass: find cutoff for each cell based on available height.
-  // Uses block-aware height from the cell slice cursor so that paragraph
-  // spacing.before, totalHeight promotion, and spacing.after are included
-  // in the fit check — matching what the DOM painter actually renders.
   for (let cellIdx = 0; cellIdx < cellCount; cellIdx++) {
     const cell = row.cells[cellIdx];
     const startLine = startLines[cellIdx] || 0;
 
-    // Calculate available height for lines (subtract this cell's padding)
     const cellPadding = cellPaddings[cellIdx];
     const availableForLines = Math.max(0, availableHeight - (cellPadding.top + cellPadding.bottom));
 
-    // Build block descriptors and cursor for block-aware height accumulation
     const cellBlock = blockRow?.cells?.[cellIdx];
     const blocks = describeCellRenderBlocks(cell, cellBlock, cellPadding);
     const cursor = createCellSliceCursor(blocks, startLine);
 
-    // Get all lines for index bookkeeping (line indices remain unchanged)
     const lines = getCellLines(cell);
     let cumulativeHeight = 0;
     let cutLine = startLine;
@@ -789,15 +523,6 @@ function computePartialRow(
     for (let i = startLine; i < lines.length; i++) {
       const lineCost = cursor.advanceLine(i);
       if (cumulativeHeight + lineCost > availableForLines) {
-        // Force progress: only when the minimum rendered cost of this segment
-        // exceeds a full page height. This accounts for spacing.before and
-        // totalHeight promotion that can make a segment over-tall even when
-        // the raw line height alone would fit.
-        // When availableForLines === 0 (e.g. headers consumed the budget and
-        // cell padding exceeded the remainder), we do NOT force here — that
-        // would advance line indices for lines rendered with zero content
-        // height, permanently dropping content. Instead, the caller retries
-        // without headers (retryWithoutHeaders flag in the layout loop).
         if (
           cumulativeHeight === 0 &&
           i === startLine &&
@@ -805,14 +530,13 @@ function computePartialRow(
           fullPageHeight != null &&
           cursor.minSegmentCost(i) > fullPageHeight
         ) {
-          // Cap height to available space — overflow:hidden on the cell clips the rest.
           cumulativeHeight += Math.min(lineCost, availableForLines);
           cutLine = i + 1;
         }
         break;
       }
       cumulativeHeight += lineCost;
-      cutLine = i + 1; // Exclusive index
+      cutLine = i + 1;
     }
 
     toLineByCell.push(cutLine);
@@ -828,19 +552,16 @@ function computePartialRow(
     actualPartialHeight = Math.max(actualPartialHeight, heightByCell[cellIdx] + paddingTotal);
   }
 
-  // CRITICAL: Check if we made any progress (advanced any lines)
   const madeProgress = toLineByCell.some((cutLine, idx: number) => cutLine > (startLines[idx] || 0));
 
   const isFirstPart = startLines.every((l) => l === 0);
 
-  // Determine if this is the last part (all cells exhausted OR no progress made)
   const allCellsExhausted = toLineByCell.every((cutLine, idx: number) => {
     const totalLines = getCellTotalLines(row.cells[idx]);
     return cutLine >= totalLines;
   });
   const isLastPart = allCellsExhausted || !madeProgress;
 
-  // Ensure the partial height includes at least padding when we have content to render
   if (actualPartialHeight === 0 && isFirstPart) {
     actualPartialHeight = maxPaddingTotal;
   }
@@ -855,30 +576,6 @@ function computePartialRow(
   };
 }
 
-/**
- * Find the split point for table rows given available height and constraints.
- *
- * Algorithm:
- * 1. Iterate rows from startRow, accumulating heights
- * 2. Check cantSplit attribute for each row
- * 3. Return endRow (exclusive) where split should occur
- * 4. For rows that don't fit AND don't have cantSplit, split mid-row using computePartialRow()
- * 5. For over-tall rows (row > fullPageHeight), force mid-row split even with cantSplit
- *
- * MS Word Behavior:
- * - Default: Rows CAN break across pages (cantSplit = false by default)
- * - When a row doesn't fit and cantSplit is false, Word splits mid-row at line boundaries
- * - cantSplit = true prevents mid-row splitting; row moves to next page
- * - Even with cantSplit, rows taller than a full page must split
- *
- * @param block - Table block
- * @param measure - Table measurements
- * @param startRow - Starting row index (inclusive)
- * @param availableHeight - Available vertical space
- * @param fullPageHeight - Full page height (for detecting over-tall rows)
- * @param pendingPartialRow - If continuing a partial row from previous page
- * @returns Split point result with endRow and partialRow
- */
 function findSplitPoint(
   block: TableBlock,
   measure: TableMeasure,
@@ -889,7 +586,7 @@ function findSplitPoint(
   includeMergedTails?: (partial: PartialRowInfo, startRow: number, budget: number, fullPageHeight?: number) => boolean,
   availableForRow?: (rowIndex: number) => number,
 ): SplitPointResult {
-  let lastFitRow = startRow; // Last row that fit completely (exclusive end index)
+  let lastFitRow = startRow;
   const borderCollapse = block.attrs?.borderCollapse ?? (block.attrs?.cellSpacing != null ? 'separate' : 'collapse');
 
   for (let i = startRow; i < block.rows.length; i++) {
@@ -898,9 +595,6 @@ function findSplitPoint(
     const rowHeight = rowMeasure?.height || 0;
 
     if (rowMeasure?.cells.some((cell) => cell.verticalText)) {
-      // Rotated lines advance across the cell, not down its physical rows.
-      // Keep a resolved span intact; an oversized span advances as one
-      // clipped whole-cell fragment rather than entering horizontal slicing.
       let spanEnd = i + 1;
       for (let spanRow = i; spanRow < spanEnd && spanRow < measure.rows.length; spanRow++) {
         for (const cell of measure.rows[spanRow].cells) spanEnd = Math.max(spanEnd, spanRow + (cell.rowSpan ?? 1));
@@ -922,17 +616,11 @@ function findSplitPoint(
       cantSplit = true;
     }
 
-    // Check if this row fits: use full fragment height (rows + spacing + borders) so pagination matches render
     const fragmentHeightWithRow = computeFragmentFitHeight(measure, startRow, i + 1, 0, borderCollapse);
     const rowAvailableHeight = availableForRow?.(i) ?? availableHeight;
     if (fragmentHeightWithRow <= rowAvailableHeight) {
-      // Row fits completely
-      lastFitRow = i + 1; // Next row index (exclusive)
+      lastFitRow = i + 1;
     } else {
-      // Row doesn't fit completely; remaining space after last full row set.
-      // When lastFitRow === startRow (first row doesn't fit), no rows have been placed yet, so
-      // we must subtract the vertical space that appears before the first row (top spacing + top border)
-      // instead of using computeFragmentHeight(startRow, startRow) which is 0.
       let remainingHeight =
         rowAvailableHeight - computeFragmentHeight(measure, startRow, lastFitRow, 0, borderCollapse);
       if (lastFitRow === startRow) {
@@ -942,30 +630,22 @@ function findSplitPoint(
         remainingHeight = rowAvailableHeight - cellSpacingPx - topBorderPx;
       }
 
-      // Check if this is an over-tall row (exceeds full page height) - force split regardless of cantSplit
-      // This handles edge case where a row is taller than an entire page
       if (fullPageHeight && rowHeight > fullPageHeight) {
         const partialRow = computePartialRow(i, block.rows[i], measure, remainingHeight, undefined, fullPageHeight);
         includeMergedTails?.(partialRow, startRow, remainingHeight, fullPageHeight);
         return { endRow: i + 1, partialRow };
       }
 
-      // If row has cantSplit, don't split it - break before this row
       if (cantSplit) {
-        // If we haven't fit any rows yet, return startRow to trigger page advance
         if (lastFitRow === startRow) {
           return { endRow: startRow, partialRow: null };
         }
-        // Break before the cantSplit row
         return { endRow: lastFitRow, partialRow: null };
       }
 
-      // Row doesn't have cantSplit - try to split mid-row (MS Word default behavior)
-      // Only split if we have meaningful space (at least MIN_PARTIAL_ROW_HEIGHT for one line)
       if (remainingHeight >= MIN_PARTIAL_ROW_HEIGHT) {
         const partialRow = computePartialRow(i, block.rows[i], measure, remainingHeight, undefined, fullPageHeight);
 
-        // Check if we can actually fit any lines
         const mergedProgress = includeMergedTails?.(partialRow, startRow, remainingHeight, fullPageHeight) ?? false;
         const hasContent =
           mergedProgress ||
@@ -974,7 +654,6 @@ function findSplitPoint(
           );
 
         if (hasContent) {
-          // We can fit some content - do mid-row split
           return { endRow: i + 1, partialRow };
         }
       }
@@ -983,13 +662,10 @@ function findSplitPoint(
     }
   }
 
-  // All remaining rows fit
   return { endRow: block.rows.length, partialRow: null };
 }
 
 function createFragmentMetadataGenerator(measure: TableMeasure, block: TableBlock) {
-  // Keep span coverage local to one pagination pass: a merge can begin before
-  // this fragment, and a later pass may reuse a measure after its rows change.
   const blockedBoundaries = new Uint8Array(measure.rows.length);
   let spanEnd = 0;
   for (let rowIndex = 0; rowIndex < measure.rows.length; rowIndex += 1) {
@@ -1053,13 +729,6 @@ export function generateFragmentMetadata(
   );
 }
 
-/**
- * Layout a table block with monolithic rendering (no splitting).
- *
- * Used for floating tables (tblpPr) which should not split across pages.
- *
- * @param context - Table layout context
- */
 function layoutMonolithicTable(context: TableLayoutContext): void {
   let state = context.ensurePage();
   if (state.cursorY + context.measure.totalHeight > state.contentBottom && state.page.fragments.length > 0) {
@@ -1068,11 +737,6 @@ function layoutMonolithicTable(context: TableLayoutContext): void {
   state = context.ensurePage();
   const height = Math.min(context.measure.totalHeight, state.contentBottom - state.cursorY);
 
-  // Canonical projection attaches anchor.isAnchored to tblpPr tables, so
-  // narrow floats return before this path and full-width floats paginate via
-  // the inline path. Keep the layout contract defensive for callers that pass
-  // floating properties without an anchor: monolithic placement consumes body
-  // height, and therefore must break paragraph adjacency too.
   if (height > 0) {
     breakParagraphAdjacency(state);
   }
@@ -1114,8 +778,6 @@ function layoutMonolithicTable(context: TableLayoutContext): void {
 
 type MergedCellSource = { rowIndex: number; cellIndex: number; spanEnd: number };
 
-// Twip padding and reserved row sums can round an exact content budget down.
-// Keep that arithmetic noise from dropping the final merged line.
 const MERGED_CELL_FIT_EPSILON = 1e-7;
 
 function indexMergedCells(measure: TableMeasure): MergedCellSource[] {
@@ -1130,7 +792,6 @@ function indexMergedCells(measure: TableMeasure): MergedCellSource[] {
   return cells;
 }
 
-/** Allocate merged-cell lines using the same rendered-height fitter as partial rows. */
 function sliceMergedCellContent(
   fragment: TableFragment,
   block: TableBlock,
@@ -1214,9 +875,6 @@ export function* layoutTableBlockSteps({
   footnoteRowBottom,
   onFragmentPlaced,
 }: TableLayoutContext): Generator<TableLayoutStep, void, void> {
-  // Anchored/floating tables are normally placed by the float manager when we layout their anchor
-  // paragraph. Treat full-width floating tables as inline so they flow like normal tables and
-  // don't create overlap or extra pages.
   let treatAsInline = false;
   if (block.anchor?.isAnchored) {
     const state = ensurePage();
@@ -1227,8 +885,6 @@ export function* layoutTableBlockSteps({
     }
   }
 
-  // Narrow floating tables (form fields) use monolithic layout. Full-width anchored tables flow
-  // inline and paginate at row boundaries even when tblpPr is present (exhibit schedules).
   const tableProps = block.attrs?.tableProperties as Record<string, unknown> | undefined;
   const floatingProps = tableProps?.floatingTableProperties as Record<string, unknown> | undefined;
   if (floatingProps && Object.keys(floatingProps).length > 0 && !treatAsInline) {
@@ -1244,39 +900,23 @@ export function* layoutTableBlockSteps({
   };
   const generateMetadata = createFragmentMetadataGenerator(measure, block);
 
-  // 2. Count header rows. A header row's cell may vertically merge (rowSpan)
-  // past the declared header rows; the effective count extends to cover the
-  // full merge so the repeated header's height/paint loop stay consistent
-  // with what the rowspan cell actually renders (see computeEffectiveHeaderCount).
   const headerCount = computeEffectiveHeaderCount(block, measure, countHeaderRows(block));
   const headerPrefixHeights = [0];
   for (let i = 0; i < headerCount; i += 1) {
     headerPrefixHeights.push(headerPrefixHeights[i] + (measure.rows[i]?.height ?? 0));
   }
 
-  // 3. Initialize state
   let state = ensurePage();
 
-  // Inline tables are body-flow boundaries. The preceding paragraph's
-  // trailing spacing is already reflected in cursorY; retain that position,
-  // but do not let the next paragraph collapse spacing or borders through the
-  // table. Anchored/out-of-flow tables return above and preserve adjacency.
   breakParagraphAdjacency(state);
 
-  // Check if we need to advance column/page before starting the table
-  // If the table doesn't fit in the current position and there's already content on the page,
-  // move to the next column/page to avoid starting a table that immediately needs to split
   const availableHeight = (footnoteRowBottom?.(0, 0, state) ?? state.contentBottom) - state.cursorY;
 
-  // Table start preflight check: Decide whether to start the table on the current page
-  // or advance to a new page. This prevents starting a table that immediately splits,
-  // which would waste the remaining space on the current page.
   const hasPriorFragments = state.page.fragments.length > 0;
   const hasMeasuredRows = measure.rows.length > 0 && block.rows.length > 0;
   const borderCollapse = block.attrs?.borderCollapse ?? (block.attrs?.cellSpacing != null ? 'separate' : 'collapse');
 
   if (!resumeCursor && hasMeasuredRows && hasPriorFragments) {
-    // Decision tree for tables with measured rows and existing page content:
     const firstRowCantSplit = block.rows[0]?.attrs?.tableRowProperties?.cantSplit === true;
     const firstRowHeight = measure.rows[0]?.height ?? measure.totalHeight ?? 0;
     const firstRowSlack = hasExplicitRowHeightSlack(block.rows[0], measure.rows[0]);
@@ -1288,9 +928,6 @@ export function* layoutTableBlockSteps({
       (state.topMargin ?? 0);
 
     if (headerCount > 0 && headerHeight <= fullPageHeight && headerHeight > availableHeight) {
-      // Keep the initial repeating header together when it fits a fresh column.
-      // A continuous section can leave every remaining column equally short.
-      // Recheck destination geometry so oversized headers still make partial-row progress.
       while (
         headerHeight <= state.contentBottom - (state.topMargin ?? 0) &&
         headerHeight > state.contentBottom - state.cursorY
@@ -1298,30 +935,21 @@ export function* layoutTableBlockSteps({
         state = advanceColumn(state);
       }
     } else if (treatFirstRowAsCantSplit) {
-      // Branch 1: cantSplit row
-      // Require the entire first row to fit on the current page.
-      // If it doesn't fit, advance to a new page to avoid an immediate split.
       if (firstRowHeight > availableHeight) {
         state = advanceColumn(state);
       }
     } else {
-      // Branch 2: Splittable row (cantSplit = false or undefined)
-      // Allow the table to start on the current page if ANY content can fit.
-      // Use computePartialRow to check if at least one line can be rendered.
       const partial = computePartialRow(0, block.rows[0], measure, availableHeight);
       const madeProgress = partial.toLineByCell.some(
         (toLine: number, idx: number) => toLine > (partial.fromLineByCell[idx] || 0),
       );
       const hasRenderableHeight = partial.partialHeight > 0;
 
-      // Advance only if we can't fit any lines at all
       if (!madeProgress || !hasRenderableHeight) {
         state = advanceColumn(state);
       }
-      // Otherwise, start on current page and let normal row processing handle the split
     }
   } else if (!resumeCursor && hasPriorFragments) {
-    // Fallback for cases without measured rows (e.g., empty measure.rows)
     let minRequiredHeight = 0;
     if (measure.rows.length > 0) {
       minRequiredHeight = sumRowHeights(measure.rows, 0, 1);
@@ -1339,8 +967,6 @@ export function* layoutTableBlockSteps({
   let isTableContinuation = resumeCursor?.isTableContinuation ?? false;
   let pendingPartialRow: PartialRowInfo | null = clonePartialRow(resumeCursor?.pendingPartialRow ?? null);
 
-  // Handle edge case: table with no rows but non-zero totalHeight
-  // This can occur in test scenarios or with placeholder tables
   if (block.rows.length === 0 && measure.totalHeight > 0) {
     const height = Math.min(measure.totalHeight, state.contentBottom - state.cursorY);
 
@@ -1387,26 +1013,10 @@ export function* layoutTableBlockSteps({
     return headerPrefixHeights[clampedCount] ?? 0;
   };
 
-  // Tracks whether the current iteration's fragment is known to sit on the
-  // same physical page as the fragment immediately before it — either
-  // because it's another slice of the same partially-split row, or because
-  // a split row just finished and the next body row starts right after it
-  // with no page advance in between. Headers must not repeat mid-page: the
-  // painter always renders repeated headers at the top of a fragment, which
-  // would insert a duplicate header between two fragments that share a page.
   let samePagePartialContinuation = resumeCursor?.samePagePartialContinuation ?? false;
 
-  // When computePartialRow makes no progress because repeated headers
-  // consumed the body budget, this flag causes the next iteration to retry
-  // with repeatHeaderCount = 0 (full page budget) instead of advancing to
-  // a new page with the same cramped budget. This avoids both livelocking
-  // and the content-dropping alternative of forcing line indices forward
-  // with zero content height.
   let retryWithoutHeaders = resumeCursor?.retryWithoutHeaders ?? false;
 
-  // A final span row must remain pending while its merged origin still has lines.
-  // Fit the origin over the whole fragment, including preceding full rows, so
-  // padding and block spacing are charged once for the painted merged cell.
   const includeMergedTails = (
     partial: PartialRowInfo,
     startRow: number,
@@ -1448,10 +1058,7 @@ export function* layoutTableBlockSteps({
     return madeProgress;
   };
 
-  // 4. Loop until all rows processed (including pending partial rows)
   while (currentRow < block.rows.length || pendingPartialRow !== null) {
-    // Page slicing consumes padding and can leave less than one line unused.
-    // Reserve the remaining content at the merge's final row before fitting it.
     for (const { rowIndex, cellIndex, spanEnd } of mergedCells) {
       const fromLine = mergedCellProgress[`${rowIndex}:${cellIndex}`];
       if (fromLine === undefined || rowIndex >= currentRow || spanEnd <= currentRow) continue;
@@ -1481,26 +1088,16 @@ export function* layoutTableBlockSteps({
       rowHeightOverrides,
     });
 
-    // Determine repeat header count for this fragment
     let repeatHeaderCount = 0;
 
     if (retryWithoutHeaders) {
-      // Previous iteration's no-progress was caused by headers eating the
-      // body budget. Retry this page without headers.
       repeatHeaderCount = 0;
       retryWithoutHeaders = false;
     } else if (currentRow === 0 && !pendingPartialRow) {
-      // First fragment: headers are part of body rows, don't repeat separately
       repeatHeaderCount = 0;
     } else if (samePagePartialContinuation) {
-      // Same-page continuation of a partial row: never insert headers mid-page
       repeatHeaderCount = 0;
     } else {
-      // When continuing a later header row on a new page, repeat only the
-      // completed header prefix. The current partial header row continues as
-      // body content, so including it in repeatHeaderCount would duplicate it.
-      // If that completed prefix would cut through a vertical merge, shrink it
-      // to the largest self-contained prefix (or 0).
       const candidateRepeatHeaderCount =
         pendingPartialRow && pendingPartialRow.rowIndex < headerCount
           ? computeSelfContainedHeaderPrefix(measure, pendingPartialRow.rowIndex)
@@ -1508,16 +1105,12 @@ export function* layoutTableBlockSteps({
       const candidateHeaderHeight = getRepeatedHeaderHeight(candidateRepeatHeaderCount);
 
       if (candidateRepeatHeaderCount > 0 && candidateHeaderHeight < availableHeight) {
-        // New page with room for the repeated header prefix plus body content.
         repeatHeaderCount = candidateRepeatHeaderCount;
       }
     }
 
-    // Reset for this iteration — set by same-page partial-row paths below.
     samePagePartialContinuation = false;
 
-    // If repeated headers would prevent a cantSplit row from fitting, skip header repetition.
-    // Word does not split cantSplit rows just because repeated headers eat up space.
     if (repeatHeaderCount > 0 && !pendingPartialRow) {
       const bodyRow = block.rows[currentRow];
       const bodyRowHeight = measure.rows[currentRow]?.height || 0;
@@ -1530,24 +1123,14 @@ export function* layoutTableBlockSteps({
 
     const repeatedHeaderHeight = getRepeatedHeaderHeight(repeatHeaderCount);
 
-    // Adjust available height for header repetition
     const availableForBody = availableHeight - repeatedHeaderHeight;
 
-    // Calculate full page height (for detecting over-tall rows)
-    // This is the actual usable content area height, accounting for top margin.
-    // The ?? 0 handles test fixtures that may not set topMargin.
     const fullPageHeight =
       (footnoteRowBottom ? state.contentBottom + state.pageFootnoteReserve : state.contentBottom) -
       (state.topMargin ?? 0);
 
-    // When headers are repeated on every page, the force-progress threshold
-    // must account for the header budget. Otherwise a segment that's smaller
-    // than a full page but larger than (fullPage − repeated headers) will livelock:
-    // computePartialRow makes no progress, the guard advances to a new page
-    // with the same repeated-header budget, and the same no-progress state recurs.
     const fullPageHeightForBody = fullPageHeight - repeatedHeaderHeight;
 
-    // Handle pending partial row continuation
     if (pendingPartialRow !== null) {
       const rowIndex = pendingPartialRow.rowIndex;
       const fromLineByCell = pendingPartialRow.toLineByCell;
@@ -1600,8 +1183,6 @@ export function* layoutTableBlockSteps({
         continuationPartialRow,
       );
 
-      // Only create a fragment if we made progress (rendered some lines)
-      // Don't create empty fragments with just padding
       if (fragmentHeight > 0 && madeProgress) {
         const baseX = columnX(state);
         const baseWidth = Math.max(0, measure.totalWidth || columnWidth);
@@ -1650,25 +1231,14 @@ export function* layoutTableBlockSteps({
       if (rowComplete) {
         currentRow = rowIndex + 1;
         pendingPartialRow = null;
-        // The row that just finished and the next body row are on the SAME
-        // physical page (no advanceColumn happened between them). Suppress
-        // header repetition on the next iteration so we don't insert a
-        // duplicate header mid-page before the next row.
         samePagePartialContinuation = true;
       } else if (!madeProgress && hadRemainingLinesBefore) {
         if (repeatHeaderCount > 0) {
-          // Headers consumed the body budget. Retry this page without headers
-          // instead of advancing to a new page with the same cramped budget.
           retryWithoutHeaders = true;
         } else {
-          // No progress and no headers to drop — advance to a new page.
           state = advanceColumn(state);
         }
-        // Keep the same pendingPartialRow to retry (no assignment needed)
       } else {
-        // Made progress but row not complete - continue on SAME page.
-        // Flag this so the next iteration does NOT insert repeated headers
-        // mid-page between two slices of the same row.
         pendingPartialRow = continuationPartialRow;
         samePagePartialContinuation = true;
       }
@@ -1677,7 +1247,6 @@ export function* layoutTableBlockSteps({
       continue;
     }
 
-    // Normal row processing
     const bodyStartRow = currentRow;
     const { endRow, partialRow } = findSplitPoint(
       block,
@@ -1693,14 +1262,11 @@ export function* layoutTableBlockSteps({
         : undefined,
     );
 
-    // If no rows fit and page has content, advance
     if (endRow === bodyStartRow && partialRow === null && state.page.fragments.length > 0) {
       state = advanceColumn(state);
       continue;
     }
 
-    // If still no rows fit after retry, force split
-    // This handles edge case where row is too tall to fit on empty page
     if (endRow === bodyStartRow && partialRow === null) {
       const forcedPartialRow = computePartialRow(
         bodyStartRow,
@@ -1711,9 +1277,6 @@ export function* layoutTableBlockSteps({
         fullPageHeightForBody,
       );
 
-      // Guard against zero-line-progress fragments. With block-aware height,
-      // spacing alone can exceed available space. If no lines were rendered,
-      // creating a fragment would cause an infinite loop of blank fragments.
       const mergedProgress = includeMergedTails(
         forcedPartialRow,
         bodyStartRow,
@@ -1723,7 +1286,6 @@ export function* layoutTableBlockSteps({
       const forcedMadeProgress = mergedProgress || forcedPartialRow.toLineByCell.some((cutLine: number) => cutLine > 0);
       if (!forcedMadeProgress) {
         if (repeatHeaderCount > 0) {
-          // Headers consumed the body budget. Retry this page without headers.
           retryWithoutHeaders = true;
         } else {
           state = advanceColumn(state);
@@ -1787,7 +1349,6 @@ export function* layoutTableBlockSteps({
       continue;
     }
 
-    // Calculate fragment height — unified for both partial and full row cases
     const fragmentHeight = computeFragmentHeight(
       measure,
       bodyStartRow,
@@ -1838,7 +1399,6 @@ export function* layoutTableBlockSteps({
     state.maxCursorY = Math.max(state.maxCursorY, state.cursorY);
     yield { index: Math.min(block.rows.length, endRow), total: block.rows.length };
 
-    // Handle partial row tracking
     if (partialRow && !partialRow.isLastPart) {
       pendingPartialRow = partialRow;
       currentRow = partialRow.rowIndex;
@@ -1850,8 +1410,6 @@ export function* layoutTableBlockSteps({
     isTableContinuation = true;
 
     if (pendingPartialRow) {
-      // The partial row will continue on the same page. Suppress header
-      // repetition on the next iteration to avoid mid-page headers.
       samePagePartialContinuation = true;
     }
   }

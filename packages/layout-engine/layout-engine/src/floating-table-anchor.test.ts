@@ -107,7 +107,6 @@ describe('floating-table-anchor', () => {
         totalHeight: 100,
       } as TableMeasure;
 
-      // Measured width + slack stays below columnWidth * 0.99 without the pct shortcut.
       expect(640 + 0.5 < 672 * 0.99).toBe(true);
       expect(isAnchoredTableFullWidth(block, measure, 672)).toBe(true);
     });

@@ -159,9 +159,6 @@ export type HeaderFooterMeasureFn = (
   constraints: { maxWidth: number; maxHeight: number },
 ) => Promise<Measure>;
 
-// Keep diagnostics outside serialized layout data. Completed layouts carry the
-// history for bridge callers; mounted hosts supply an owner that survives cold
-// relayouts and is replaced when another document opens.
 const footnoteWarningKeysByOwner = new WeakMap<object, Set<string>>();
 
 export type HeaderFooterLayoutResult = {
@@ -283,9 +280,7 @@ function readExactCoupledNotePlane(
 type PreparedCoupledFootnoteLayout = {
   retained: CoupledFootnoteRetainedState;
   footnotes: FootnotesLayoutInput;
-  /** Current note geometry owns a fresh coupled pass and may not resume an older page certificate. */
   freshDocumentStart?: true;
-  /** A complete measured current note plane retained this exact immutable owner. */
   measuredCurrentNotePlaneRetainsOwner?: true;
 };
 type CoupledFootnoteLayoutPass = {
@@ -294,7 +289,6 @@ type CoupledFootnoteLayoutPass = {
   startPageIndex: number;
 };
 
-/** Exact carrier topology keeps array indexes stable; current run ordinals still come from this input. */
 function readCoupledCarrierReferences(
   retained: CoupledFootnoteRetainedState,
   footnotes: FootnotesLayoutInput,
@@ -355,13 +349,6 @@ function mergeRestoredCoupledPrepared(input: {
   });
 }
 
-/**
- * Rebase a bridge-issued coupled inventory only when the current reference
- * sequence is an ordered subset of the retained sequence. References may be
- * removed from proved dirty owners or reassigned among proved dirty owners
- * (paragraph merge/split); additions, reorder, or distant owner changes fail
- * closed to canonical pagination.
- */
 function rebaseCoupledFootnoteReferences(input: {
   retained: CoupledFootnoteRetainedState;
   footnotes: FootnotesLayoutInput;
@@ -479,9 +466,6 @@ function rebaseCoupledFootnoteReferences(input: {
     for (const previous of retained.refs) {
       const current = footnotes.refs[currentIndex];
       if (current?.id !== previous.id) {
-        // A retained id appearing later in the current sequence is a reorder,
-        // not a removal. Only references owned by the proved dirty range may
-        // disappear from the retained topology.
         if (currentIds.has(previous.id) || !previous.blockId || !affectedPrevious.has(previous.blockId)) return null;
         continue;
       }
@@ -533,11 +517,6 @@ function rebaseCoupledFootnoteReferences(input: {
       }
     }
   } else {
-    // The certificate owner keeps its immutable prepared geometry. The painter
-    // plane is separate: after an exactly proved removal it must contain the
-    // current surviving note objects and their current equivalent measures,
-    // while orphaned note blocks disappear. Decorative separator entries are
-    // retained unchanged.
     const notePlaneChanged =
       currentNoteBlocksById.size !== retained.blocksById.size ||
       [...currentNoteBlocksById].some(
@@ -762,7 +741,6 @@ class ProgressiveBridgeSession {
 }
 
 const progressiveSessions = new WeakMap<IncrementalLayoutExecutionControl, ProgressiveBridgeSession>();
-// Host geometry stamps copy the layout shell while preserving this exact page plane.
 const pendingLayoutOwners = new WeakMap<Layout['pages'], { blocks: FlowBlock[]; resume: LayoutContinuationResume }>();
 
 export type IncrementalLayoutBridgeTiming = {
@@ -1718,9 +1696,6 @@ async function growFootnoteReserves({
       if (vectorsEqual(next, state.appliedReserves)) return true;
     }
     await applyReserves(next, `grow-pass-${pass + 1}`);
-    // Tighten/widow callers reject any trial that grows beyond their accepted
-    // layout. Later grow passes cannot make that trial admissible, so return
-    // immediately and let the caller restore its safe reserve vector.
     if (maxAcceptedPageCount != null && readState().pageCount > maxAcceptedPageCount) return false;
     seen.push(next);
   }
@@ -1779,8 +1754,6 @@ const findPageIndexForPos = (layout: Layout, pos: number): number | null => {
     fallbackRanges[pageIndex] = minStart != null && maxEnd != null ? { pageIndex, minStart, maxEnd } : null;
   }
 
-  // Fallback: pick the closest page range when exact containment isn't found.
-  // This helps when pm ranges are sparse or use slightly different boundary semantics.
   let best: { pageIndex: number; distance: number } | null = null;
   for (const entry of fallbackRanges) {
     if (!entry) continue;
@@ -1801,8 +1774,6 @@ const COLUMN_EPSILON = 0.01;
 type NormalizedColumns = NormalizedColumnLayout;
 type PageColumns = NormalizedColumns & { left: number; contentWidth: number };
 
-// TODO: Footnotes are measured against the widest column width for the section.
-// If a footnote ultimately lands in a narrower column, its wrapping can be slightly off.
 const resolveMaxColumnWidth = (contentWidth: number, columns?: ColumnLayout): number => {
   if (!columns || columns.count <= 1) return contentWidth;
   const normalized = normalizeColumnsForFootnotes(columns, contentWidth);
@@ -1921,11 +1892,6 @@ const assignFootnotesToColumns = (
     }>
   >();
 
-  // Source-mode references carry stable block ids. Index the current layout
-  // once per assignment pass instead of rescanning every page for every ref.
-  // The lists preserve page/fragment order, so first-match behavior remains
-  // identical to the canonical scanner. Legacy positional refs still use the
-  // positional fallback below.
   if (refs.some((ref) => Boolean(ref.blockId))) {
     for (let pageIndex = 0; pageIndex < layout.pages.length; pageIndex += 1) {
       const page = layout.pages[pageIndex];
@@ -1945,8 +1911,6 @@ const assignFootnotesToColumns = (
   for (const ref of refs) {
     let pageIndex: number | null = null;
     let fragment: Layout['pages'][number]['fragments'][number] | null = null;
-    // Prefer blockId-anchored resolution when v2 supplied it;
-    // fall back to legacy pos-based resolution for v1 producers.
     if (ref.blockId) {
       const candidates = fragmentsByBlockId.get(ref.blockId) ?? [];
       if (typeof ref.runOrdinal === 'number' && Number.isFinite(ref.runOrdinal) && ref.runOrdinal >= 0) {
@@ -1985,17 +1949,6 @@ const assignFootnotesToColumns = (
       if (fragment?.kind === 'table' && typeof fragment.columnIndex === 'number') {
         columnIndex = Math.max(0, Math.min(columns.count - 1, fragment.columnIndex));
       } else if (fragment && typeof fragment.x === 'number') {
-        // Geometry-derived midpoint assignment: assign the ref to the column whose far edge plus
-        // half its own gap the fragment falls short of. Per-column widths/gaps come from the resolved
-        // geometry, preserving the prior midpoint rule. The old uniform-stride branch was unreachable
-        // for count>1 (normalized columns always carry widths). (SD-2629 4c)
-        //
-        // "Far edge" is direction-relative: in an RTL section column 0 sits on the right, so x
-        // DESCENDS with the index and the fragment must be compared against the column's LEFT edge
-        // minus half its gap instead. Walking the geometry with the LTR test in an RTL section
-        // matched column 0 for every fragment, which collapsed all of a page's footnotes into the
-        // first column's group — the left column's notes printed under the right column and its own
-        // note area stayed empty.
         const geometry = getColumnGeometry(columns);
         const mirrored = geometry.length > 1 && geometry[1].x < geometry[0].x;
         columnIndex = Math.max(0, geometry.length - 1);
@@ -2079,11 +2032,7 @@ const computeMaxFootnoteReserve = (layoutForPages: Layout, pageIndex: number, ba
   const appliedReserve = page.footnoteReserved ?? baseReserve;
   const baseReserveSafe = Number.isFinite(appliedReserve) ? Math.max(0, appliedReserve) : 0;
   const bottomMargin = Math.max(0, bottomWithReserve - baseReserveSafe);
-  // SD-2656: in the bodyMaxY-anchored band architecture, the actual band
-  // capacity is `pageH - bottomMargin - bodyMaxY`. Using this as the planner's
-  // maxReserve forces the planner to split (continuation) any fn body that
-  // can't fit under body's actual position — which is what Word does.
-  // Falls back to the legacy calc for pages without recorded bodyMaxY.
+  // SD-2656: Word continues a footnote on the next page when it cannot fit below the body.
   const bodyMaxY = (page as { bodyMaxY?: number }).bodyMaxY;
   const maximumBand = maxFootnoteBand(pageSize.h - topMargin - bottomMargin);
   if (typeof bodyMaxY === 'number' && Number.isFinite(bodyMaxY) && bodyMaxY > topMargin) {
@@ -2097,104 +2046,12 @@ type FootnoteLayoutPlan = {
   reserves: number[];
   hasContinuationByColumn: Map<string, boolean>;
   separatorSpacingBefore: number;
-  // SD-2656 Phase 0: per-page ledger data captured during planning. The
-  // planner is the only place that knows mandatorySlices vs continuationSlices
-  // vs extendedSlices and the continuation in/out queues — surface that here
-  // so injectFragments can attach it to each Page object.
   ledgersByPage: Map<number, FootnotePageLedgerDraft>;
   overflowByPage?: Map<number, number>;
   truncatedIds?: string[];
   pendingAfterLastPageHeight?: number;
 };
 
-/**
- * Performs incremental layout of document blocks with header/footer support.
- *
- * This function orchestrates the complete layout pipeline including:
- * - Dirty region detection and selective cache invalidation
- * - Block measurement with caching
- * - Header/footer pre-layout to prevent body content overlap
- * - Document pagination with header/footer height awareness
- * - Page number token resolution with convergence iteration
- * - Final header/footer layout with section-aware numbering
- *
- * The function supports two modes for header/footer specification:
- * 1. **Variant-based** (headerBlocks/footerBlocks): Headers/footers organized by variant type
- *    ('default', 'first', 'even', 'odd'). Used for single-section documents or when all
- *    sections share the same header/footer variants.
- * 2. **Relationship ID-based** (headerBlocksByRId/footerBlocksByRId): Headers/footers organized
- *    by relationship ID. Used for multi-section documents where each section may have unique
- *    headers/footers referenced by their relationship IDs.
- *
- * Both modes can coexist - the function will extract header/footer heights from both sources
- * to ensure body content doesn't overlap with header/footer content.
- *
- * @param previousBlocks - Previous version of flow blocks (used for dirty region detection)
- * @param _previousLayout - Previous layout result (currently unused, reserved for future optimization)
- * @param nextBlocks - Current version of flow blocks to layout
- * @param options - Layout options including page size, margins, columns, and section metadata
- * @param measureBlock - Async function to measure a block's dimensions given constraints
- * @param headerFooter - Optional header/footer configuration with two modes:
- *   - headerBlocks/footerBlocks: Variant-based headers/footers organized by type
- *     ('default', 'first', 'even', 'odd'). Use this for simple documents with consistent
- *     headers/footers across all sections.
- *   - headerBlocksByRId/footerBlocksByRId: Relationship ID-based headers/footers organized
- *     by unique relationship ID (Map<string, FlowBlock[]>). Use this for complex multi-section
- *     documents where each section references specific headers/footers by their relationship IDs.
- *   - constraints: Header/footer layout constraints (width, height)
- *   - measure: Optional custom measurement function for header/footer blocks
- * @returns Layout result containing:
- *   - layout: Final paginated document layout with page breaks and positioning
- *   - measures: Measurements for all blocks (parallel to nextBlocks array)
- *   - dirty: Dirty region information indicating which blocks changed
- *   - headers: Optional array of header layout results (one per variant type)
- *   - footers: Optional array of footer layout results (one per variant type)
- * @throws Error if measurement constraints are invalid (non-positive width or height)
- *
- * @example
- * ```typescript
- * // Single-section document with variant-based headers
- * const result = await incrementalLayout(
- *   previousBlocks,
- *   previousLayout,
- *   nextBlocks,
- *   { pageSize: { w: 612, h: 792 }, margins: { top: 72, right: 72, bottom: 72, left: 72 } },
- *   measureBlock,
- *   {
- *     headerBlocks: {
- *       default: [headerBlock1, headerBlock2],
- *       first: [firstPageHeaderBlock]
- *     },
- *     constraints: { width: 468, height: 72 }
- *   }
- * );
- * ```
- *
- * @example
- * ```typescript
- * // Multi-section document with relationship ID-based headers
- * const headersByRId = new Map([
- *   ['rId1', [section1HeaderBlock]],
- *   ['rId2', [section2HeaderBlock]]
- * ]);
- * const result = await incrementalLayout(
- *   previousBlocks,
- *   previousLayout,
- *   nextBlocks,
- *   { pageSize: { w: 612, h: 792 }, sectionMetadata: [...] },
- *   measureBlock,
- *   {
- *     headerBlocksByRId: headersByRId,
- *     constraints: { width: 468, height: 72 }
- *   }
- * );
- * ```
- */
-/**
- * SD-3432: measure every block of the given note ids at the footnote
- * constraints, through the shared measure cache. Pure helper shared by the
- * footnote pipeline and the seeded initial pagination.
- */
 async function measureNoteBlocks(
   ids: Set<string>,
   blocksById: Map<string, FlowBlock[]>,
@@ -2217,10 +2074,6 @@ async function measureNoteBlocks(
 
   const blocks = Array.from(needed.values());
   const measuresById = new Map<string, Measure>();
-  // One changed note invalidates the complete-plane proof, not the exact
-  // measurements of its unchanged neighbours. Keep those independent of
-  // eviction from the bounded shared cache; changed objects or constraints
-  // still take the ordinary content-addressed measurement path.
   const canRetainMeasurements =
     retainedSeed?.fontSignature === fontSignature &&
     retainedSeed.footnoteMeasurementWidth === constraints.maxWidth &&
@@ -2293,12 +2146,6 @@ function validateRetainedNoteMeasurePlane(
   return observed === retainedBlocks.size ? retainedMeasures : null;
 }
 
-/**
- * Reads the exact surviving subset of a retained note plane. This is weaker
- * than whole-plane equality and therefore never authorizes ordinary reserve
- * reuse by itself. The coupled structural lane combines it with a proved
- * ordered reference removal/reassignment before it may retain pagination.
- */
 function readRetainedNoteMeasureSubset(
   blocksByNoteId: ReadonlyMap<string, readonly FlowBlock[]>,
   seed: FootnoteReserveSeed | null,
@@ -2325,21 +2172,6 @@ function readRetainedNoteMeasureSubset(
   return blocksByBlockId.size > 0 ? { blocksByBlockId, measuresByBlockId } : null;
 }
 
-/**
- * Re-stamp tab-run widths onto a block's runs from the measure's per-line
- * `tabWidths` records. The measurer stamps `run.width` as a side effect of
- * measuring, so a cache-hit or previous-measure reuse over freshly projected
- * run objects would otherwise leave the widths absent — making resolved
- * output depend on which pass last measured those exact objects instead of on
- * content. Immutable canonical runs retain their measure-owned widths without
- * source mutation; mutable legacy runs keep the deterministic side effect.
- *
- * Tables recurse: cell paragraphs are measured nested (`TableCellMeasure.
- * blocks`/`paragraph`), and their tab runs carry the same stamps — a warm
- * cache hit on the TABLE otherwise leaves every nested tab width unstamped,
- * which is exactly the large-document browser determinism divergence (painter plan
- * debt 1, 2026-07-05: pass 1 measured/stamped, pass 2 cache-hit/unstamped).
- */
 function hydrateTabRunWidthsFromMeasure(block: FlowBlock, measure: Measure): void {
   if (!measure || !block) return;
   if (block.kind === 'paragraph' && measure.kind === 'paragraph') {
@@ -2389,11 +2221,6 @@ function hydrateParagraphTabRunWidths(block: ParagraphBlock, measure: ParagraphM
   }
 }
 
-/**
- * SD-3049/SD-2656: per-footnote total body height and first-line height;
- * accounting mirrors `computeFootnoteLayoutPlan`. Pure helper shared by the
- * footnote pipeline and the seeded initial pagination (SD-3432).
- */
 function computeNoteBodyHeights(
   footnotesInput: FootnotesLayoutInput,
   measures: Map<string, Measure>,
@@ -2412,7 +2239,6 @@ function computeNoteBodyHeights(
         const spacing = (block as { attrs?: { spacing?: { after?: number; lineSpaceAfter?: number } } }).attrs?.spacing;
         const after = spacing?.after ?? spacing?.lineSpaceAfter;
         if (typeof after === 'number' && Number.isFinite(after) && after > 0) total += after;
-        // SD-2656: first paragraph's first line is the first valid run.
         if (firstLine === 0) {
           const lines = (measure as { lines?: Array<{ lineHeight?: number }> }).lines;
           const lh = lines && lines.length > 0 ? lines[0].lineHeight : undefined;
@@ -2421,7 +2247,6 @@ function computeNoteBodyHeights(
       } else if (measure.kind === 'image' || measure.kind === 'drawing') {
         const measureH = (measure as { height?: number }).height;
         if (typeof measureH === 'number' && Number.isFinite(measureH)) total += measureH;
-        // SD-2656: atomic content — first "line" is the whole thing.
         if (firstLine === 0 && typeof measureH === 'number' && Number.isFinite(measureH)) firstLine = measureH;
       } else if (measure.kind === 'table') {
         const measureH = (measure as { totalHeight?: number }).totalHeight;
@@ -2434,7 +2259,6 @@ function computeNoteBodyHeights(
           for (const line of itemMeasure.paragraph.lines) total += line.lineHeight ?? 0;
           total += getParagraphSpacingAfter(item.paragraph);
         }
-        // SD-2656: first list item's first line.
         if (firstLine === 0) {
           const firstItem = measure.items[0];
           const lh = firstItem?.paragraph?.lines?.[0]?.lineHeight;
@@ -2541,13 +2365,6 @@ function prepareFreshDocumentCoupledFootnotes(input: {
   };
 }
 
-/**
- * Proves that a fully measured current surviving-note plane can paginate with
- * an existing owner's immutable prepared geometry. Content objects may differ
- * after renumbering, but every frame, range, and height consumed by coupled
- * pagination must remain exact. Removed notes are excluded by the separately
- * proved ordered-reference rebase.
- */
 function readMeasuredLayoutEquivalentCoupledNotePlane(input: {
   retained: CoupledFootnoteRetainedState | null | undefined;
   footnotes: FootnotesLayoutInput;
@@ -2587,8 +2404,6 @@ function readMeasuredLayoutEquivalentCoupledNotePlane(input: {
       ) {
         return null;
       }
-      // Continuation cuts consume individual line heights from the immutable
-      // certificate measure, even when the paragraph's total height is equal.
       if (
         currentMeasure !== retainedMeasure &&
         (retainedMeasure.kind !== 'paragraph' ||
@@ -2681,20 +2496,11 @@ async function incrementalLayoutComplete(
     cacheGeneration?: number;
   },
   previousMeasures?: Measure[] | null,
-  // Narrow runtime context (deliberately NOT on LayoutOptions): the per-document FontMeasureContext -
-  // the SAME object whose `resolvePhysical` is bound into the measureBlock callback - plus the
-  // signature the previous measures were taken with. The context supplies both fast-remeasurement
-  // line metrics and measure-cache identity (so two documents with different `fonts.map` cannot share a measure)
-  // and to invalidate previous-measure reuse when this document's mapping changed since the prior
-  // render. Passing the whole context rather than a separate signature string keys every cache off
-  // the same object that supplies the resolver, so signature and resolver can never drift apart.
   fontRuntime?: {
     fontContext?: FontMeasureContext;
     previousFontSignature?: string;
     fontCapabilities?: FontMeasureCapabilities;
   },
-  // SD-3432: warm-start context (deliberately NOT on LayoutOptions, mirroring
-  // fontRuntime): the previous run's footnote reserve fixed point, if any.
   warmStart?: {
     footnoteReserveSeed?: FootnoteReserveSeed | null;
     /** Per-open-document diagnostic lifetime, including cold relayouts. */
@@ -2726,12 +2532,6 @@ async function incrementalLayoutComplete(
   const emittedFootnoteWarningKeys =
     (warningOwner && footnoteWarningKeysByOwner.get(warningOwner)) ?? new Set<string>();
   if (warningOwner) footnoteWarningKeysByOwner.set(warningOwner, emittedFootnoteWarningKeys);
-  // The mounted time-budget probe is deliberately allocation-free while the
-  // current task remains under budget. Keep that fast path for callers that
-  // only opt into time-aware cooperative measurement checkpoints. A scheduler
-  // signal (or the legacy untimed yield hook) additionally opts the nested
-  // layout engine into its resumable iterator so incompatible work can abort
-  // between bounded layout units.
   const useCooperativeLayout = Boolean(execution?.signal || (execution?.yieldToHost && !execution.checkpointIfDue));
   const layoutExecution: LayoutExecutionControl | undefined =
     useCooperativeLayout && execution
@@ -2759,10 +2559,6 @@ async function incrementalLayoutComplete(
   if (layoutExecution) {
     await checkpointLayoutExecution(layoutExecution, { phase: 'measure:block', index: 0, total: nextBlocks.length });
   }
-  // Internal same-call observer used by the canonical pipeline to retain the
-  // exact constraints that produced cached/adopted measures. It is carried
-  // on the existing callback object, adds no package export or public option,
-  // and never performs measurement itself.
   const observeMeasureConstraints = (
     measureBlock as typeof measureBlock & {
       observeConstraints?: (block: FlowBlock, constraints: { maxWidth: number; maxHeight: number }) => void;
@@ -2789,26 +2585,14 @@ async function incrementalLayoutComplete(
   const fontSignature = fontContext.fontSignature;
   const previousFontSignature = fontRuntime?.previousFontSignature ?? '';
   const fontCapabilities = fontRuntime?.fontCapabilities;
-  // Provisional-vs-exact page-count field mode for every header/footer layout
-  // this call performs (pre-layout height passes and final per-page layout).
   const hfTokenOptions: ResolveHeaderFooterTokensOptions | undefined =
     headerFooter?.pageCountFieldsExact === false ? { pageCountFieldsExact: false } : undefined;
-  // Header/footer measurement reuse is keyed by exact block content,
-  // constraints, font signature, and provisional/exact field mode. Render
-  // generation belongs to provider-closure freshness, not measurement
-  // identity: including it here remeasured every unchanged furniture block
-  // after an ordinary body keystroke.
   const headerFooterCacheSignature = fontSignature;
-  // A font-mapping change means newly registered faces can resolve behind the
-  // same canvas font strings, so the remeasure glyph/slice width caches are
-  // stale even though their keys are unchanged.
   if (previousFontSignature !== '' && previousFontSignature !== fontSignature) {
     clearRemeasureTextCaches();
   }
   const isSemanticFlow = options.flowMode === 'semantic';
 
-  // In semantic mode, neutralize paginated-only inputs so downstream code
-  // doesn't need per-step guards.
   if (isSemanticFlow) {
     headerFooter = undefined;
     nextBlocks = rewriteSectionBreaksForSemanticFlow(nextBlocks, options);
@@ -2827,10 +2611,7 @@ async function incrementalLayoutComplete(
     !excludesLiveCrossReferences && flowBlocksContainCrossReferenceMetadata(fieldTextSource);
   if (hasLiveBodyCrossReferences) {
     let resolved = cloneLiveCrossReferenceFieldBlocks(fieldTextSource);
-    // Compare against the current source, whose imported field caches may be stale.
     if (resolveLiveCrossReferences(resolved)) {
-      // Text-only views cannot publish coordinates. A changed field result uses
-      // the ordinary current-coordinate resolver and dirty-region path.
       if (fieldTextSource !== nextBlocks) {
         resolved = cloneLiveCrossReferenceFieldBlocks(nextBlocks);
         resolveLiveCrossReferences(resolved);
@@ -2840,12 +2621,6 @@ async function incrementalLayoutComplete(
     }
   }
 
-  // Live field results are derived layout inputs. The host's exact packet can
-  // name the source paragraph that changed, but only this bridge can compare
-  // freshly resolved result runs with the retained projection baseline.
-  // Merge only result owners whose live signatures changed into the proved
-  // region: a broad computeDirtyRegions scan would also classify fragmentless
-  // section carriers as dirty and discard the packet's exact locality proof.
   const liveCrossReferenceChangedBlockIds = hasLiveBodyCrossReferences
     ? collectChangedLiveCrossReferenceBlockIds(
         sourcePreparationOwner
@@ -2891,7 +2666,6 @@ async function incrementalLayoutComplete(
   let blocksByKind: Record<FlowBlock['kind'], number> | undefined;
   const bodyBlocksMeasuredByKind = createFlowBlockKindCounters();
 
-  // Dirty region computation
   const headerFooterOnlyProof = layoutReuse?.provedHeaderFooterOnlyRefresh;
   const headerFooterBodyReferencesRetained =
     !isSemanticFlow &&
@@ -2910,11 +2684,6 @@ async function incrementalLayoutComplete(
         stableBlockIds: new Set(nextBlocks.map((block) => block.id)),
       }
     : (effectiveDirtyRegionProof ?? computeDirtyRegions(previousBlocks, nextBlocks));
-  // P8.4: cache-miss count that arms content-keyed previous-measure adoption
-  // (see the adoption block in the measure loop). Small enough that a
-  // structural keystroke's shifted tail engages within a few redundant
-  // measures; large enough that plain typing (1-2 changed blocks) never
-  // builds the content map.
   const CONTENT_ADOPTION_MISS_THRESHOLD = 4;
 
   const provedDirtyMeasurePacket =
@@ -2943,18 +2712,11 @@ async function incrementalLayoutComplete(
       : null;
   const provedDirtyMeasureCandidate = provedDirtyMeasurePacket != null;
 
-  // Perf summary emitted at the end of the function.
-
-  // Per-section constraints: each block is measured at its own section's content width.
-  // This prevents text clipping in mixed-orientation documents (SD-1962) where the old
-  // global-max approach measured all blocks at the widest section's width, causing line
-  // breaks to be too wide for narrower sections.
   let perSectionConstraints =
     provedDirtyMeasureCandidate || headerFooterBodyReferencesRetained
       ? null
       : computePerSectionConstraints(options, nextBlocks);
 
-  // Global max constraints are still used for cache invalidation comparison.
   const { measurementWidth, measurementHeight } = resolveMeasurementConstraints(
     options,
     provedDirtyMeasureCandidate ? undefined : nextBlocks,
@@ -2965,21 +2727,12 @@ async function incrementalLayoutComplete(
   }
 
   const hasPreviousMeasures = Array.isArray(previousMeasures) && previousMeasures.length === previousBlocks.length;
-  // In semantic mode, the options-level semantic.contentWidth can change between
-  // renders (container resize) while the block content stays the same. Since
-  // previousConstraints is re-derived from the current options (not the options
-  // that produced the previous measures), it would incorrectly match the current
-  // constraints even when the previous measures were taken at a different width.
-  // Disable previous-pass measure reuse in semantic mode; the width-keyed
-  // measureCache still provides fast lookups for unchanged blocks.
   const previousConstraints =
     hasPreviousMeasures && !isSemanticFlow && !headerFooterBodyReferencesRetained
       ? resolveMeasurementConstraints(options, provedDirtyMeasureCandidate ? undefined : previousBlocks)
       : null;
   const canReusePreviousMeasures =
     hasPreviousMeasures &&
-    // A mapping change (different signature) makes the prior measures stale even for unchanged
-    // blocks; this reuse path bypasses the measure-cache key, so it must check the signature too.
     fontSignature === previousFontSignature &&
     (headerFooterBodyReferencesRetained ||
       (previousConstraints?.measurementWidth === measurementWidth &&
@@ -3007,8 +2760,6 @@ async function incrementalLayoutComplete(
     indexedBlocksAreUnique &&
     effectiveMeasureReuseProof?.previousBlockIndexById &&
     effectiveMeasureReuseProof?.currentBlockIndexById;
-  // A single-ID fallback is linear. Broad dirty sets keep conservative
-  // invalidation unless proved indexes bound the optional equivalence lookup.
   if (
     fontCapabilities &&
     dirty.changedBlockIds.length > 0 &&
@@ -3039,9 +2790,6 @@ async function incrementalLayoutComplete(
         blockId,
       );
       const nextBlock = readChangedBlock(nextBlocks, effectiveMeasureReuseProof?.currentBlockIndexById, blockId);
-      // Proved dirty tables are measured unconditionally below. Comparing
-      // their content cannot avoid that work; invalidate conservatively and
-      // hash once after measurement, preserving mutable callback inputs.
       if (provedDirtyMeasure && previousBlock?.kind === 'table' && nextBlock?.kind === 'table') continue;
       if (
         previousBlock &&
@@ -3082,17 +2830,6 @@ async function incrementalLayoutComplete(
   let bodyMeasureCacheKeyComputations = 0;
   let measureContentSignatureComputations = 0;
 
-  // P8.4 — content-keyed previous-measure adoption. Structural keystrokes
-  // under synthetic occurrence ids (paraId-less documents: split/merge/paste,
-  // collab CRDT merges) shift every downstream block id even though the
-  // content is untouched, so both the id-keyed stable set above and the
-  // id-prefixed measure cache miss on the whole tail — every block DOM
-  // re-measures (~2s/keystroke on 1000-paragraph documents). Measures are a
-  // pure function of (content, constraints, font signature); adopting the
-  // previous pass's measure on hashMeasureContent equality at equal
-  // constraints is exactly as sound as a cache hit. The map is built lazily,
-  // and ONLY when a block id unknown to the previous pass misses the cache —
-  // plain typing never pays the O(doc) hash pass.
   let previousMeasuresByContent: Map<string, Measure> | null | undefined;
   const adoptPreviousMeasureByContent = (
     block: FlowBlock,
@@ -3197,9 +2934,6 @@ async function incrementalLayoutComplete(
       cacheMisses += 1;
     }
     if (provedDirtyMeasure.measureSplice) {
-      // Preserve the retained measure plane by position, replace only the
-      // certified contiguous owner interval, then overwrite every current
-      // dirty result.
       measures = previousMeasures!.slice();
       const { atIndex, deleteCount, insertCount } = provedDirtyMeasure.measureSplice;
       const anchorMeasure = measures[Math.max(0, atIndex - 1)] ?? measures[atIndex];
@@ -3211,8 +2945,6 @@ async function incrementalLayoutComplete(
       if (measures.length !== nextBlocks.length) {
         throw new Error('incrementalLayout: structural measure splice cardinality mismatch');
       }
-      // Pagination must retain the same tracked vector that is published to
-      // the next pass. Wrapping only at return loses its scan/owner identity.
       measures = trackMeasureArray(measures);
     } else {
       measures = createMeasureOverlay(previousMeasures!, overrides);
@@ -3233,7 +2965,6 @@ async function incrementalLayoutComplete(
         continue;
       }
 
-      // Use per-section constraints for this block's measurement.
       const sectionConstraints = perSectionConstraints![blockIndex];
       const blockMeasureWidth = sectionConstraints.maxWidth;
       const blockMeasureHeight = sectionConstraints.maxHeight;
@@ -3254,7 +2985,6 @@ async function incrementalLayoutComplete(
         }
       }
 
-      // Time the cache lookup (includes hashRuns computation)
       const lookupStart = performance.now();
       const measureCacheKey = measureCache.prepareKey(
         block,
@@ -3275,15 +3005,6 @@ async function incrementalLayoutComplete(
         continue;
       }
 
-      // P8.4: try content adoption before paying a DOM measure when the miss
-      // pattern says ids churned: a block id the previous pass never saw, OR a
-      // burst of misses in one pass. The burst arm matters for POSITIONAL id
-      // schemes (paraId-less occurrence ordinals): a split shifts every
-      // downstream block onto the id its neighbor wore last pass, so the ids
-      // all LOOK known while the id-keyed reuse misses on content — without
-      // the burst arm the whole tail DOM-remeasures (~2s on 1000-paragraph
-      // docs). Plain typing stays under the threshold and never pays the
-      // O(doc) hash pass that builds the content map.
       if (
         previousMeasuresById != null &&
         (!previousMeasuresById.has(block.id) || cacheMisses >= CONTENT_ADOPTION_MISS_THRESHOLD)
@@ -3303,16 +3024,12 @@ async function incrementalLayoutComplete(
         }
       }
 
-      // Time the actual DOM measurement
       const measureBlockStart = performance.now();
       const measurement = await measureBlock(block, sectionConstraints);
       actualMeasureTime += performance.now() - measureBlockStart;
       bodyBlocksMeasuredByKind[block.kind] += 1;
 
       const cacheWriteStart = performance.now();
-      // The measurer may stamp runtime-only tab widths and drop-cap dimensions;
-      // hashMeasureContent intentionally excludes those fields. Content that
-      // affects measurement must remain unchanged across this transaction.
       measureCache.setPrepared(measureCacheKey, block.id, measurement);
       cacheWriteTime += performance.now() - cacheWriteStart;
       bodyMeasureCacheWrites += 1;
@@ -3329,28 +3046,12 @@ async function incrementalLayoutComplete(
     `[Perf] 4.1 Measure all blocks: ${totalMeasureTime.toFixed(2)}ms (${cacheMisses} measured, ${cacheHits} cached, ${reusedMeasures} reused; ${cacheLookupTime.toFixed(2)}ms cache lookup, ${actualMeasureTime.toFixed(2)}ms DOM measure)`,
   );
 
-  // Pre-layout headers to get their actual content heights BEFORE body layout.
-  // This prevents header content from overlapping with body content when headers
-  // exceed their allocated margin space.
-  /**
-   * Actual measured header content heights per variant type extracted from pre-layout.
-   * Keys correspond to header variant types: 'default', 'first', 'even', 'odd'.
-   * Values are the actual content heights in pixels, guaranteed to be finite and non-negative.
-   * Undefined if headers are not present.
-   */
   let headerContentHeights: Partial<Record<'default' | 'first' | 'even' | 'odd', number>> | undefined;
 
-  /**
-   * Actual measured header content heights per relationship ID.
-   * Used for multi-section documents where each section may have unique headers.
-   * Keys are relationship IDs (e.g., 'rId6', 'rId7').
-   * Values are the actual content heights in pixels.
-   */
   let headerContentHeightsByRId: Map<string, number> | undefined;
   let headerContentHeightsBySectionRef: Map<string, number> | undefined;
   let headerPreLayoutTime = 0;
 
-  // Check if we have headers via either headerBlocks (by variant) or headerBlocksByRId (by relationship ID)
   const hasHeaderBlocks = headerFooter?.headerBlocks && Object.keys(headerFooter.headerBlocks).length > 0;
   const hasHeaderBlocksByRId = headerFooter?.headerBlocksByRId && headerFooter.headerBlocksByRId.size > 0;
   const sectionMetadata = options.sectionMetadata ?? [];
@@ -3485,7 +3186,6 @@ async function incrementalLayoutComplete(
     const hfPreStart = performance.now();
     const measureFn = headerFooter.measure ?? measureBlock;
 
-    // Invalidate header/footer cache if content or constraints changed
     invalidateHeaderFooterCache(
       headerMeasureCache,
       headerFooterCacheState,
@@ -3495,21 +3195,9 @@ async function incrementalLayoutComplete(
       options.sectionMetadata,
     );
 
-    /**
-     * Placeholder page count used during header pre-layout for height measurement.
-     * The actual page count is not yet known at this stage, but it doesn't affect
-     * header height calculations. A value of 1 is sufficient as a placeholder.
-     */
     const HEADER_PRELAYOUT_PLACEHOLDER_PAGE_COUNT = 1;
     const prelayoutPageResolver = await getPrelayoutPageResolver();
 
-    /**
-     * Type guard to check if a key is a valid header variant type.
-     * Ensures type safety when extracting header heights from the pre-layout results.
-     *
-     * @param key - The key to validate
-     * @returns True if the key is one of the valid header variant types
-     */
     type HeaderVariantType = 'default' | 'first' | 'even' | 'odd';
     const isValidHeaderType = (key: string): key is HeaderVariantType => {
       return ['default', 'first', 'even', 'odd'].includes(key);
@@ -3517,7 +3205,6 @@ async function incrementalLayoutComplete(
 
     headerContentHeights = {};
 
-    // Extract heights from headerBlocks (by variant)
     if (hasHeaderBlocks && headerFooter.headerBlocks) {
       const preHeaderLayouts = await layoutHeaderFooterWithCache(
         headerFooter.headerBlocks,
@@ -3534,7 +3221,6 @@ async function incrementalLayoutComplete(
         headerFooterExecution,
       );
 
-      // Extract actual content heights from each variant
       for (const [type, value] of Object.entries(preHeaderLayouts)) {
         if (!isValidHeaderType(type)) continue;
         if (value?.layout && typeof value.layout.height === 'number') {
@@ -3546,8 +3232,6 @@ async function incrementalLayoutComplete(
       }
     }
 
-    // Also extract heights from headerBlocksByRId (for multi-section documents)
-    // Store each rId's height separately for per-page margin calculation
     if (hasHeaderBlocksByRId && headerFooter.headerBlocksByRId) {
       const measuredHeights = await measureHeightsByReference(
         'header',
@@ -3565,26 +3249,11 @@ async function incrementalLayoutComplete(
     perfLog(`[Perf] 4.1.5 Pre-layout headers for height: ${headerPreLayoutTime.toFixed(2)}ms`);
   }
 
-  // Pre-layout footers to get their actual content heights BEFORE body layout.
-  // This prevents footer content from overlapping with body content when footers
-  // exceed their allocated margin space.
-  /**
-   * Actual measured footer content heights per variant type extracted from pre-layout.
-   * Keys correspond to footer variant types: 'default', 'first', 'even', 'odd'.
-   * Values are the actual content heights in pixels, guaranteed to be finite and non-negative.
-   * Undefined if footer pre-layout fails or footers are not present.
-   */
   let footerContentHeights: Partial<Record<'default' | 'first' | 'even' | 'odd', number>> | undefined =
     retainedHeaderFooterGeometry?.footerContentHeights
       ? { ...retainedHeaderFooterGeometry.footerContentHeights }
       : undefined;
 
-  /**
-   * Actual measured footer content heights per relationship ID.
-   * Used for multi-section documents where each section may have unique footers.
-   * Keys are relationship IDs (e.g., 'rId8', 'rId9').
-   * Values are the actual content heights in pixels.
-   */
   let footerContentHeightsByRId: Map<string, number> | undefined =
     retainedHeaderFooterGeometry?.footerContentHeightsByRId
       ? (retainedHeaderFooterGeometry.footerContentHeightsByRId as Map<string, number>)
@@ -3595,7 +3264,6 @@ async function incrementalLayoutComplete(
       : undefined;
   let footerPreLayoutTime = 0;
 
-  // Check if we have footers via either footerBlocks (by variant) or footerBlocksByRId (by relationship ID)
   const hasFooterBlocks = headerFooter?.footerBlocks && Object.keys(headerFooter.footerBlocks).length > 0;
   const hasFooterBlocksByRId = headerFooter?.footerBlocksByRId && headerFooter.footerBlocksByRId.size > 0;
 
@@ -3603,8 +3271,6 @@ async function incrementalLayoutComplete(
     const footerPreStart = performance.now();
     const measureFn = headerFooter.measure ?? measureBlock;
 
-    // Cache invalidation already happened during header pre-layout (if headers exist)
-    // or needs to happen now if only footers are present
     if (!hasHeaderBlocks && !hasHeaderBlocksByRId) {
       invalidateHeaderFooterCache(
         headerMeasureCache,
@@ -3616,21 +3282,9 @@ async function incrementalLayoutComplete(
       );
     }
 
-    /**
-     * Placeholder page count used during footer pre-layout for height measurement.
-     * The actual page count is not yet known at this stage, but it doesn't affect
-     * footer height calculations. A value of 1 is sufficient as a placeholder.
-     */
     const FOOTER_PRELAYOUT_PLACEHOLDER_PAGE_COUNT = 1;
     const prelayoutPageResolver = await getPrelayoutPageResolver();
 
-    /**
-     * Type guard to check if a key is a valid footer variant type.
-     * Ensures type safety when extracting footer heights from the pre-layout results.
-     *
-     * @param key - The key to validate
-     * @returns True if the key is one of the valid footer variant types
-     */
     type FooterVariantType = 'default' | 'first' | 'even' | 'odd';
     const isValidFooterType = (key: string): key is FooterVariantType => {
       return ['default', 'first', 'even', 'odd'].includes(key);
@@ -3639,7 +3293,6 @@ async function incrementalLayoutComplete(
     footerContentHeights = {};
 
     try {
-      // Extract heights from footerBlocks (by variant)
       if (hasFooterBlocks && headerFooter.footerBlocks) {
         const preFooterLayouts = await layoutHeaderFooterWithCache(
           headerFooter.footerBlocks,
@@ -3656,7 +3309,6 @@ async function incrementalLayoutComplete(
           headerFooterExecution,
         );
 
-        // Extract actual content heights from each variant
         for (const [type, value] of Object.entries(preFooterLayouts)) {
           if (!isValidFooterType(type)) continue;
           if (value?.layout && typeof value.layout.height === 'number') {
@@ -3668,8 +3320,6 @@ async function incrementalLayoutComplete(
         }
       }
 
-      // Also extract heights from footerBlocksByRId (for multi-section documents)
-      // Store each rId's height separately for per-page margin calculation
       if (hasFooterBlocksByRId && headerFooter.footerBlocksByRId) {
         const measuredHeights = await measureHeightsByReference(
           'footer',
@@ -3683,10 +3333,6 @@ async function incrementalLayoutComplete(
       }
     } catch (error) {
       throwIfLayoutExecutionAborted(layoutExecution);
-      // The v2 host validates this realm-local carrier against its private
-      // WeakSet before containing it. Preserve it across the compatibility
-      // footer fallback; a forged name still reaches the ordinary host
-      // recovery path because it cannot pass that validation.
       if (isPrivateV2SourceToLayoutFailure(error)) throw error;
       console.error('[Layout] Footer pre-layout failed:', error);
       footerContentHeights = undefined;
@@ -3742,13 +3388,6 @@ async function incrementalLayoutComplete(
         })
       : null;
 
-  // SD-3432: when a warm-start seed is usable, build the INITIAL pagination
-  // directly with the seeded reserves (and the note body heights the slicer
-  // needs for full fidelity). At steady state the footnote pipeline then
-  // validates this layout without a single extra re-pagination — one
-  // pagination per keystroke instead of two. The cold path (no seed) is
-  // byte-identical to before. The seed remains ONLY a starting vector: the
-  // footnote pipeline below still re-validates it in full.
   const warmStartPreparationStart = performance.now();
   const earlyFootnotesInput = isFootnotesLayoutInput(options.footnotes) ? options.footnotes : null;
   const warmSeed = warmStart?.footnoteReserveSeed ?? null;
@@ -3799,19 +3438,9 @@ async function incrementalLayoutComplete(
   const retainedCurrentNotePlane =
     retainedCoupledNotePlane ??
     (warmSeedBaseUsable ? readRetainedNoteMeasureSubset(earlyFootnotesInput!.blocksById, warmSeed!) : null);
-  // SD-4692: footnote convergence may request the same immutable note story
-  // dozens of times during one incrementalLayout call. Keep that invocation's
-  // exact measure plane independently of the bounded cross-call LRU, whose
-  // eviction limit can be smaller than a very large document's note story.
   const invocationNoteMeasures = retainedNoteMeasures ?? new Map<string, Measure>();
   const retainedNoteMeasurePlaneExact =
     warmStart?.noteMeasurePlaneRetainedExact === true && retainedNoteMeasures !== null;
-  // The proved dirty-measure lane deliberately skips the O(document) section
-  // scan, so its conservative global max-height key can differ from the cold
-  // seed. That height is only a note-measure cache bound: when the exact note
-  // plane has also passed object-identity validation, no note is remeasured
-  // under the current bound and the retained reserve vector remains valid.
-  // Width still gates unconditionally because it changes line wrapping.
   const warmSeedUsable =
     warmSeedBaseUsable &&
     (warmSeed!.measurementHeight === measurementHeight ||
@@ -4058,12 +3687,12 @@ async function incrementalLayoutComplete(
   const initialBodyLayoutOptions: LayoutOptions = {
     ...options,
     ...seededInitialOptions,
-    headerContentHeights, // Pass header heights to prevent overlap (per-variant)
-    footerContentHeights, // Pass footer heights to prevent overlap (per-variant)
-    headerContentHeightsBySectionRef, // Pass header heights by rId+section for exact page-specific margin calculation
-    headerContentHeightsByRId, // Pass header heights by rId for per-page margin calculation
-    footerContentHeightsBySectionRef, // Pass footer heights by rId+section for exact page-specific margin calculation
-    footerContentHeightsByRId, // Pass footer heights by rId for per-page margin calculation
+    headerContentHeights,
+    footerContentHeights,
+    headerContentHeightsBySectionRef,
+    headerContentHeightsByRId,
+    footerContentHeightsBySectionRef,
+    footerContentHeightsByRId,
     remeasureParagraph: (
       block: FlowBlock,
       maxWidth: number,
@@ -4295,11 +3924,6 @@ async function incrementalLayoutComplete(
   let layout = initialLayoutResult.layout;
   let layoutReuseSummary = initialLayoutResult.reuse;
   const provedNoteOnlyFinalization = initialLayoutResult.provedNoteOnlyFinalization ?? null;
-  // Tail adoption stores source-generation pages lazily. Downstream
-  // finalizers consume current block ids and PM coordinates, so expose the
-  // guarded current-coordinate view before they resolve references. Keeping
-  // this until return made rekeyed footnote anchors look absent and forced a
-  // full-document reserve relayout after an otherwise successful splice.
   let adoptedPagesGuardedForFinalizers = false;
   if (
     layoutReuseSummary.tailAdoption &&
@@ -4317,17 +3941,12 @@ async function incrementalLayoutComplete(
   perfLog(`[Perf] 4.2 Layout document (pagination): ${layoutTime.toFixed(2)}ms`);
   await checkpointPhaseIfDue();
 
-  // Two-pass convergence loop for page number token resolution.
-  // Steps: paginate -> build numbering context -> resolve PAGE/NUMPAGES tokens
-  //        -> remeasure affected blocks -> re-paginate -> repeat until stable
   const maxIterations = 3;
   let currentBlocks = nextBlocks;
   let currentMeasures = measures;
   let iteration = 0;
   const shouldResolveBodyPageTokens =
     !isSemanticFlow && FeatureFlags.BODY_PAGE_TOKENS && layoutReuseSummary.mode === 'full';
-  // Chapter context only reads stable paragraph style/marker metadata; PAGE
-  // token convergence clones run text but does not change those block attrs.
   const chapterBlockById =
     !shouldResolveBodyPageTokens || layoutReuse?.dependencyProof?.globalDependenciesAbsent === true
       ? new Map<string, FlowBlock>()
@@ -4343,13 +3962,8 @@ async function incrementalLayoutComplete(
   let totalRelayoutTime = 0;
   let converged = true;
 
-  // Only run token resolution if feature flag is enabled
-  // Local pagination is admitted only after dynamic fields were proved absent;
-  // avoid a whole-layout token pass (and never interpret retained source page
-  // numbers as target physical numbers after a page-count shift).
   if (shouldResolveBodyPageTokens) {
     while (iteration < maxIterations) {
-      // Build numbering context from current layout
       const sections = options.sectionMetadata ?? [];
       const numberingCtx = layoutExecution
         ? await buildNumberingContextCooperatively(
@@ -4361,12 +3975,8 @@ async function incrementalLayoutComplete(
           )
         : buildNumberingContext(layout, sections, chapterBlockById, chapterContextCache);
 
-      // Log iteration start
       PageTokenLogger.logIterationStart(iteration, layout.pages.length);
 
-      // Resolve page number tokens. Under provisional pagination, body
-      // total-page fields keep their source-cached text (em dash when absent)
-      // — only `PAGE` resolves — mirroring the header/footer field policy.
       const pageTokenOptions = { pageCountFieldsExact: headerFooter?.pageCountFieldsExact !== false };
       const tokenResult = layoutExecution
         ? await resolvePageNumberTokensCooperatively(
@@ -4379,7 +3989,6 @@ async function incrementalLayoutComplete(
           )
         : resolvePageNumberTokens(layout, currentBlocks, currentMeasures, numberingCtx, pageTokenOptions);
 
-      // Check for convergence
       if (tokenResult.affectedBlockIds.size === 0) {
         perfLog(`[Perf] 4.3 Page token resolution converged after ${iteration} iterations`);
         break;
@@ -4387,19 +3996,15 @@ async function incrementalLayoutComplete(
 
       perfLog(`[Perf] 4.3.${iteration + 1} Page tokens resolved: ${tokenResult.affectedBlockIds.size} blocks affected`);
 
-      // Log affected blocks
       const blockSamples = Array.from(tokenResult.affectedBlockIds).slice(0, 5) as string[];
       PageTokenLogger.logAffectedBlocks(iteration, tokenResult.affectedBlockIds, blockSamples);
 
       totalAffectedBlocks += tokenResult.affectedBlockIds.size;
 
-      // Apply updated blocks
       currentBlocks = currentBlocks.map((block) => tokenResult.updatedBlocks.get(block.id) ?? block);
 
-      // Invalidate cache for affected blocks
       measureCache.invalidate(Array.from(tokenResult.affectedBlockIds));
 
-      // Re-measure affected blocks using per-section constraints
       const remeasureStart = performance.now();
       const currentPerSectionConstraints = computePerSectionConstraints(options, currentBlocks);
       currentMeasures = await remeasureAffectedBlocks(
@@ -4418,18 +4023,16 @@ async function incrementalLayoutComplete(
       perfLog(`[Perf] 4.3.${iteration + 1}.1 Re-measure: ${remeasureTime.toFixed(2)}ms`);
       PageTokenLogger.logRemeasure(tokenResult.affectedBlockIds.size, remeasureTime);
 
-      // Re-run pagination with updated measures (preserving the seeded
-      // footnote reserves when the initial pagination was seeded, SD-3432).
       const relayoutStart = performance.now();
       const pageTokenLayoutOptions: LayoutOptions = {
         ...options,
         ...seededInitialOptions,
-        headerContentHeights, // Pass header heights to prevent overlap (per-variant)
-        footerContentHeights, // Pass footer heights to prevent overlap (per-variant)
-        headerContentHeightsBySectionRef, // Pass header heights by rId+section for exact page-specific margin calculation
-        headerContentHeightsByRId, // Pass header heights by rId for per-page margin calculation
-        footerContentHeightsBySectionRef, // Pass footer heights by rId+section for exact page-specific margin calculation
-        footerContentHeightsByRId, // Pass footer heights by rId for per-page margin calculation
+        headerContentHeights,
+        footerContentHeights,
+        headerContentHeightsBySectionRef,
+        headerContentHeightsByRId,
+        footerContentHeightsBySectionRef,
+        footerContentHeightsByRId,
         remeasureParagraph: (
           block: FlowBlock,
           maxWidth: number,
@@ -4463,10 +4066,8 @@ async function incrementalLayoutComplete(
   if (iteration > 0) {
     perfLog(`[Perf] 4.3 Total page token resolution time: ${totalTokenTime.toFixed(2)}ms`);
 
-    // Log convergence status
     PageTokenLogger.logConvergence(iteration, converged, totalTokenTime);
 
-    // Record metrics for monitoring
     globalMetrics.recordPageTokenMetrics({
       totalTimeMs: totalTokenTime,
       iterations: iteration,
@@ -4477,13 +4078,8 @@ async function incrementalLayoutComplete(
     });
   }
 
-  // Footnotes: reserve space per page and inject footnote fragments into the layout.
-  // 1) Assign footnote refs to pages using the current layout.
-  // 2) Measure footnote blocks and compute per-page reserved height.
-  // 3) Relayout with per-page bottom margin reserves, then inject fragments into the reserved band.
   let extraBlocks: FlowBlock[] | undefined;
   let extraMeasures: Measure[] | undefined;
-  // SD-3432: stays null unless this run ends on an EXACT footnote fixed point.
   let nextFootnoteReserveSeed: FootnoteReserveSeed | null = null;
   const footnotesInput = isFootnotesLayoutInput(options.footnotes) ? options.footnotes : null;
   const footnoteStart = performance.now();
@@ -4573,9 +4169,6 @@ async function incrementalLayoutComplete(
     const safeTopPadding = Math.max(0, topPadding);
     const safeDividerHeight = Math.max(0, dividerHeight);
     const continuationDividerHeight = safeDividerHeight;
-    // §17.11.23 w:separator — "spans part of the width text extents"
-    // §17.11.1  w:continuationSeparator — "spans the width of the main story's text extents"
-    // Word's standard separator is two inches at 96 CSS px/inch, independent of the column width.
     const SEPARATOR_DEFAULT_WIDTH_PX = 2 * 96;
 
     const footnoteWidth =
@@ -4645,7 +4238,6 @@ async function incrementalLayoutComplete(
         const hasContinuationByColumn = new Map<string, boolean>();
         const rangesByFootnoteId = new Map<string, FootnoteRange[]>();
         const overflowByPage = new Map<number, number>();
-        // SD-2656 Phase 0: per-page ledger drafts captured during planning.
         const ledgersByPage = new Map<number, FootnotePageLedgerDraft>();
 
         const allIds = collectFootnoteIdsByColumn(idsByColumn);
@@ -4680,19 +4272,6 @@ async function incrementalLayoutComplete(
           const columns = pageColumns.get(pageIndex);
           const columnCount = Math.max(1, Math.floor(columns?.count ?? 1));
 
-          // SD-1680: cap placement to the footnote demand on this page (capped by maxReserve).
-          // Demand = sum of measured heights of all footnote refs anchored here, plus the
-          // separator/padding/gap overhead they would incur when stacked. Capping placement
-          // at `min(demand, maxReserve)` (rather than `baseReserve`) decouples the plan's
-          // placement from the body's prior-pass reserve: the plan reports how much band
-          // the footnotes actually need, the body grows its reserve to match on the next
-          // pass, and placement never exceeds maxReserve so footnotes cannot render past
-          // the page's bottom margin.
-          // SD-2656: placement ceiling = maxReserve (the actual band capacity
-          // left by the body after its ordered-cluster reservation).
-
-          // SD-2656: per-footnote full and first-line heights, used to
-          // estimate next-page cluster demand for the carry-forward bump.
           const fullHeightOf = (id: string): number => {
             const ranges = rangesByFootnoteId.get(id) ?? [];
             let total = 0;
@@ -4738,24 +4317,6 @@ async function incrementalLayoutComplete(
           }
           ledgersByPage.set(pageIndex, pagePlan.ledger);
 
-          // SD-2656 Phase 3: bounded continuation draining.
-          //
-          // The carry-forward bump gives the next page enough room for
-          //   (a) its own cluster (mandatory by the rule), AND
-          //   (b) the portion of the inbound continuation that can
-          //       realistically fit alongside (a) on the next page.
-          //
-          // Previously we summed continuationDemand + nextClusterDemand
-          // capped at physical body area. That over-reserved when the
-          // continuation chain was longer than one page: the next page
-          // couldn't drain ALL of it anyway, so reserving the whole chain
-          // just inflated dead reserve. Overflow now propagates naturally:
-          // any continuation beyond next-page capacity stays in
-          // pendingByColumn and lands on page+2, page+3, etc.
-          // Tallest per-column cluster demand for a page's anchored footnotes.
-          // The carry-forward bump counts only the FIRST LINE of the last entry
-          // (the rest continues onto the following page); the terminal-page bump
-          // needs full heights because there is nowhere to continue.
           const clusterDemandFor = (
             targetPageIndex: number,
             lastEntryFirstLineOnly: boolean,
@@ -4778,7 +4339,6 @@ async function incrementalLayoutComplete(
             return demand;
           };
 
-          // Physical band cap for a page: content height minus a minimum body strip.
           const maxBandFor = (targetPageIndex: number): number => {
             const page = layoutForPages.pages?.[targetPageIndex];
             const size = page?.size ?? layoutForPages.pageSize ?? DEFAULT_PAGE_SIZE;
@@ -4801,13 +4361,6 @@ async function incrementalLayoutComplete(
                 });
               });
             });
-            // A table can require the whole body area to keep its anchor row
-            // together. Reserving its note cluster one page early displaces
-            // the table, then the anchors and reserve chase each other across
-            // passes. Defer that demand only when the existing tail has enough
-            // physical band capacity for every pending and anchored note. If
-            // it does not, preserve the advance demand so the body yields the
-            // additional page that the continuation needs.
             let tailDemand = continuationDemand;
             let tailCapacity = Math.max(
               0,
@@ -4827,33 +4380,16 @@ async function incrementalLayoutComplete(
             const nextClusterDemand = clusterDemandFor(pageIndex + 1, true, tailCanDrainTableAnchors);
             if (continuationDemand > 0 || nextClusterDemand > 0) {
               const nextPageMaxBand = maxBandFor(pageIndex + 1);
-              // The band has a single overhead block (separator + padding)
-              // whether or not we have a cluster.
               const overheadForBand = nextClusterDemand > 0 || continuationDemand > 0 ? bandOverhead : 0;
-              // Mandatory cluster room (cluster slices only, no overhead).
               const clusterRoomPx =
                 nextClusterDemand > 0 ? Math.min(nextClusterDemand, Math.max(0, nextPageMaxBand - overheadForBand)) : 0;
-              // Continuation room = whatever's left after cluster + overhead.
               const continuationRoomPx = Math.max(0, nextPageMaxBand - overheadForBand - clusterRoomPx);
               const continuationToReservePx = Math.min(continuationDemand, continuationRoomPx);
-              // Final reserve: cluster + continuation + single overhead block,
-              // clamped at the physical band cap.
               const finalReserve = Math.min(clusterRoomPx + continuationToReservePx + overheadForBand, nextPageMaxBand);
               reserves[pageIndex + 1] = Math.max(reserves[pageIndex + 1] ?? 0, Math.ceil(finalReserve));
             }
           } else {
-            // SD-3400: terminal-page footnote reserve bump.
-            // The carry-forward bump above only runs when there is a next page to
-            // drain onto. On the LAST page a footnote anchored here has nowhere to
-            // continue, so once the body fills the page the bodyMaxY-derived
-            // maxReserve collapses to ~0, placeFootnote can place nothing, and
-            // reserves[pageIndex] stays 0 — the body never yields and the footnote
-            // is silently dropped. When the placed reserve is short of the anchored
-            // demand, bump this page's reserve to that demand (capped at the
-            // physical band) so the next relayout pass shrinks the body and the
-            // footnote renders on its anchor page (matching Word). Guarded on
-            // `< clusterDemand` so pages whose footnote already placed fully are
-            // untouched — no gap/regression on non-dense pages.
+            // SD-3400: Word keeps a footnote on its anchor page even when that page is the last one.
             const clusterDemand = clusterDemandFor(pageIndex, false);
             if (clusterDemand > 0 && (reserves[pageIndex] ?? 0) < clusterDemand) {
               const finalReserve = Math.min(clusterDemand + bandOverhead, maxBandFor(pageIndex));
@@ -4940,9 +4476,6 @@ async function incrementalLayoutComplete(
             page.footnoteReserved ?? reservesByPageIndex[pageIndex] ?? plan.reserves[pageIndex] ?? 0,
           );
           if (page.footnoteReserved !== nextFootnoteReserved) page.footnoteReserved = nextFootnoteReserved;
-          // SD-2656 Phase 0: attach the per-page ledger. Combine the planner
-          // draft with the applied body reserve we just stamped. This is the
-          // single source of truth that Phase 1+ will read.
           const draft = plan.ledgersByPage.get(pageIndex);
           if (draft) {
             page.footnoteLedger = {
@@ -4984,19 +4517,7 @@ async function incrementalLayoutComplete(
             left: marginLeft,
             contentWidth: pageContentWidth,
           };
-          // SD-2656: Word anchors the footnote band to the page's bottom
-          // margin (band bottom = pageH - originalBottomMargin), with any
-          // slack appearing as whitespace BETWEEN body and band. Our previous
-          // approach (band top = bodyMaxY) inverted that — whitespace landed
-          // BELOW the band instead, visibly different from Word on every
-          // page with a non-full band. We bottom-anchor per column, with
-          // bodyMaxY as a safety floor for the dense case (band would
-          // otherwise overlap body when planner-placed content fills the
-          // available reserve).
-          //
-          // `page.margins.bottom` is the convergence-inflated value (original
-          // + reserve). The original bottom margin is therefore margins.bottom
-          // minus the per-page reserve we just stashed.
+          // SD-2656: Word anchors the footnote band to the bottom margin, leaving slack above the band.
           const physicalBottomMargin = Math.max(0, (page.margins.bottom ?? 0) - (page.footnoteReserved ?? 0));
           const pageBottomLimit = pageSize.h - physicalBottomMargin;
           const bodyMaxYValue = (page as { bodyMaxY?: number }).bodyMaxY;
@@ -5017,18 +4538,12 @@ async function incrementalLayoutComplete(
             if (columnSlices.length === 0) return;
             const columnIndex = Math.max(0, Math.min(columns.count - 1, rawColumnIndex));
             const columnX = getColumnX(getColumnGeometry(columns), columnIndex, columns.left);
-            // Placement width stays uniform (= the measurement width); per-column footnote
-            // measurement is a deliberate follow-up, not this pass. (SD-2629 4c; do not narrow here)
             const contentWidth = Math.min(columns.width, footnoteWidth);
             if (!Number.isFinite(contentWidth) || contentWidth <= 0) return;
 
             const columnKey = footnoteColumnKey(pageIndex, columnIndex);
             const isContinuation = plan.hasContinuationByColumn.get(columnKey) ?? false;
 
-            // SD-2656: compute this column's total band height so we can
-            // bottom-anchor it (Word-style). totalBandHeight matches the
-            // planner's demand calc: separator-before + divider + top-padding
-            // + sum(slice heights) + gap-between-slices.
             const colSeparatorHeight = isContinuation ? continuationDividerHeight : safeDividerHeight;
             let colTotalBandHeight = Math.max(0, plan.separatorSpacingBefore) + colSeparatorHeight + safeTopPadding;
             for (let s = 0; s < columnSlices.length; s += 1) {
@@ -5037,7 +4552,6 @@ async function incrementalLayoutComplete(
             }
             const bandTopY = Math.max(bodyMaxY, pageBottomLimit - colTotalBandHeight);
 
-            // Optional visible separator line (Word-like). Uses a 1px filled rect.
             let cursorY = bandTopY + Math.max(0, plan.separatorSpacingBefore);
             const separatorHeight = isContinuation ? continuationDividerHeight : safeDividerHeight;
             const separatorWidth = isContinuation ? contentWidth : Math.min(contentWidth, SEPARATOR_DEFAULT_WIDTH_PX);
@@ -5145,10 +4659,6 @@ async function incrementalLayoutComplete(
                     tableWidthRaw,
                     block.attrs,
                   );
-                  // Rescale column widths only when the resolved fragment width is narrower
-                  // than the measured table width. Today that primarily happens for
-                  // percentage-width tables rendered in a narrower section (SD-1859),
-                  // while non-percent wide tables keep their measured overflow width.
                   const fragmentColumnWidths = rescaleColumnWidths(
                     measure.columnWidths,
                     measure.totalWidth,
@@ -5279,9 +4789,6 @@ async function incrementalLayoutComplete(
         return { columns, idsByColumn };
       };
 
-      // SD-3049: per-footnote total body height; accounting mirrors `computeFootnoteLayoutPlan`.
-      // SD-2656: alongside the total, compute the first valid line/run height
-      // so the body slicer can apply the ordered-cluster demand model.
       let bodyHeightById = retainedNoteHeights?.totalMap ?? new Map<string, number>();
       let firstLineHeightById = retainedNoteHeights?.firstLineMap ?? new Map<string, number>();
       const refreshBodyHeights = (measures: Map<string, Measure>) => {
@@ -5322,13 +4829,6 @@ async function incrementalLayoutComplete(
         });
       };
 
-      // SD-2656: thread the planner's data-driven band overhead values
-      // (topPadding, dividerHeight, gap, separatorSpacingBefore) through
-      // `footnotes` so the layout-engine's body slicer computes the SAME
-      // `bandOverhead(refs)` budget the planner uses to size the band.
-      // Otherwise the slicer falls back to defaults that drift on docs with
-      // custom separator dimensions, packing body onto a page whose band
-      // can't actually fit the refs.
       const timeFootnotePagination = async <Result>(paginate: () => Result | Promise<Result>): Promise<Result> => {
         const startedAt = performance.now();
         try {
@@ -5446,9 +4946,6 @@ async function incrementalLayoutComplete(
               else previousBlockPageIndex.set(fragment.blockId, { firstPage: pageIndex, lastPage: pageIndex });
             }
           }
-          // Same-invocation reserve reuse never adopts a retained tail, so it
-          // does not consult convergence keys. Preserve only the required
-          // page-count shape instead of rebuilding every finalized key.
           const previousPageStartKeys = layout.pages.map(() => '');
           const provedDirtyRegion: ReturnType<typeof computeDirtyRegions> = {
             firstDirtyIndex: dirtyBlockIndex,
@@ -5507,10 +5004,6 @@ async function incrementalLayoutComplete(
           } else {
             footnoteReservePassReuseHits += 1;
             if (layoutReuseSummary.mode !== 'full') {
-              // The reserve pass reuses the intermediate layout's prefix, not
-              // the source generation's tail. Publish the union of both changed
-              // ranges: otherwise finalizers skip rebuilt pages and consumers
-              // apply a stale tail certificate (including its page count).
               const checkpointPageIndex = Math.min(
                 layoutReuseSummary.checkpointPageIndex ?? 0,
                 localized.reuse.checkpointPageIndex ?? 0,
@@ -5609,10 +5102,6 @@ async function incrementalLayoutComplete(
         return fullLayout;
       };
 
-      // SD-3049: every reachable footnote id, computed once. Used to keep
-      // `bodyHeightById` complete across convergence iterations even when refs
-      // migrate between pages — the assigned-by-column subset can drop ids
-      // mid-loop, which would zero their entries and cause oscillation.
       const allFootnoteIds = new Set(footnotesInput.refs.map((ref) => ref.id));
 
       const publishFootnoteLayout = (
@@ -5656,22 +5145,7 @@ async function incrementalLayoutComplete(
         extraBlocks = injected ? alignedBlocks.concat(injected.decorativeBlocks) : alignedBlocks;
         extraMeasures = injected ? alignedMeasures.concat(injected.decorativeMeasures) : alignedMeasures;
 
-        // SD-3432: capture the applied reserves as the next run's seed
-        // whenever this run reserved anything. Capture is deliberately
-        // UNCONDITIONAL on exactness: the seed is only a starting vector that
-        // the next run fully re-validates, so capturing a NEAR-fixed-point is
-        // both safe and necessary — it is how the chain bootstraps. Real
-        // documents (the SD-3432 repro) end their cold ladder with small dead
-        // reserves left by reverted tighten attempts; refusing to capture
-        // those keeps the document cold forever, while seeding them lets the
-        // next run converge the rest of the way and capture the TRUE fixed
-        // point, after which every keystroke validates in a single relayout.
-        // The exactness check below is diagnostics only: `exact=true` means
-        // the next identical run will pass-1-validate (the steady state).
         if (reservesAppliedToLayout.some((h) => h > 0)) {
-          // Convergence can grow or remove pages after a reserve vector is
-          // chosen. Publish the reserves of the actual output pages, not
-          // obsolete trailing entries or an incomplete pre-growth vector.
           const publishedReserves = layout.pages.map((page) => page.footnoteReserved ?? 0);
           nextFootnoteReserveSeed = {
             ...(paginationPolicy ? { paginationPolicy } : {}),
@@ -5720,8 +5194,6 @@ async function incrementalLayoutComplete(
           const end = layoutReuseSummary.tailAdoption?.startPageIndex ?? layout.pages.length;
           const indexes = new Set(Array.from({ length: end - start }, (_, offset) => start + offset));
           const prepared = retained.prepared;
-          // Only the accepted interval is injected. Candidate/probe pages and
-          // their provisional continuation slices never escape to paint.
           const columns = resolvePageColumns(layout, options, undefined, footnoteSectionColumnsByIndex, indexes);
           const injected = injectFragments(
             layout,
@@ -5852,14 +5324,9 @@ async function incrementalLayoutComplete(
           footnoteAssignmentReferencesReused = footnotesInput.refs.length;
           break footnoteFinalization;
         }
-        // Pass 1: assign + reserve from current layout. Pre-measure ALL footnote
-        // bodies (the cache makes the assigned-only subset essentially free).
         const adoption = layoutReuseSummary.tailAdoption;
         const retainedExtras = warmStart?.retainedFootnoteExtras;
         const checkpointPageIndex = layoutReuseSummary.checkpointPageIndex;
-        // A proved complete terminal suffix has no adopted tail. If its page
-        // count is unchanged, validate each rebuilt band up to document end
-        // instead of requiring a later page that cannot exist.
         const localPageEnd =
           adoption?.startPageIndex ??
           (layoutReuseSummary.tailDisposition === 'relaid-to-document-end' &&
@@ -5884,10 +5351,6 @@ async function incrementalLayoutComplete(
           retainedExtras.blocks.length === retainedExtras.measures.length &&
           Array.isArray(warmSeed?.notePageIndexes);
         const adoptRetainedFootnotePlane = (retainedLocalPages?: Map<number, Page>) => {
-          // All note anchors and emitted note pages live in the retained prefix
-          // or the exact same-index adopted tail. The guarded page sequence has
-          // already rekeyed body ids/PM coordinates, while note bodies and
-          // decorative extras are unchanged.
           extraBlocks = retainedExtras!.blocks;
           extraMeasures = retainedExtras!.measures;
           nextFootnoteReserveSeed = warmSeed;
@@ -5962,8 +5425,6 @@ async function incrementalLayoutComplete(
           layoutReuse?.previousBlockIndexById &&
           layoutReuse.currentBlockIndexById
         ) {
-          // A body edit need not reopen the global reserve fixed-point search
-          // when every rebuilt page still owns the same complete note band.
           const retainedExtraIds = new Set(retainedExtras!.blocks.map((block) => block.id));
           const retainedLocalPages = new Map<number, Page>();
           for (let pageIndex = checkpointPageIndex!; pageIndex < localPageEnd!; pageIndex += 1) {
@@ -5992,9 +5453,6 @@ async function incrementalLayoutComplete(
         }
         let { measuresById, blocks: measuredFootnoteBlocks } = await measureFootnoteBlocks(allFootnoteIds);
         refreshBodyHeights(measuresById);
-        // A legacy partial layout has no canonical boundary certificates.
-        // Policy migration needs a fresh full profile, not a scan of an
-        // otherwise proved local edit's untouched body.
         footnoteCoupledRejection =
           warmSeedUsable && warmSeed?.paginationPolicy !== 'coupled-v1' && layoutReuseSummary.mode !== 'full'
             ? 'retained-legacy-policy'
@@ -6130,9 +5588,6 @@ async function incrementalLayoutComplete(
           layout,
           idsByColumn,
           measuresById,
-          // SD-3432: a seeded initial layout was built WITH the seed reserves,
-          // so the pass-1 plan must use them as its base (mirroring what the
-          // convergence loop does on every pass); the cold path keeps [].
           seededInitialLayout && warmSeed ? warmSeed.reserves : [],
           pageColumns,
         );
@@ -6141,17 +5596,6 @@ async function incrementalLayoutComplete(
           assignedFootnoteCount: collectFootnoteIdsByColumn(idsByColumn).size,
         });
 
-        // SD-3432: warm-start. Seed the convergence loop with the previous
-        // run's fixed point so an unchanged document validates in ONE relayout
-        // instead of converging from zero reserves (measured: 9 full
-        // re-paginations -> 1 on a 90-page/25-footnote document) — and in ZERO
-        // extra relayouts when the initial pagination was itself seeded and
-        // validates immediately below. The seed is gated on the same cold gate
-        // as the loop itself (the plan must demand reserves) and on the
-        // geometry guards; the loop below re-validates it in full, so a stale
-        // seed costs passes, never correctness. Page counts legitimately
-        // differ between unreserved and reserved layouts, so the vector length
-        // is intentionally unguarded.
         let seededSep: number | undefined;
         let seedApplied = false;
         if (warmSeedUsable && warmSeed && reserves.some((h) => h > 0)) {
@@ -6163,15 +5607,8 @@ async function incrementalLayoutComplete(
           }
         }
 
-        // Relayout with footnote reserves and iterate until reserves and page count stabilize,
-        // so each page gets the correct reserve (avoids "too much" on one page and "not enough" on another).
         if (reserves.some((h) => h > 0)) {
           let reservesStabilized = false;
-          // SD-3432: when the INITIAL pagination was already built with the
-          // seed, `layout` IS layout(seed) — if the pass-1 plan (computed with
-          // the seed as base) reproduces the seed exactly and the separator
-          // spacing matches, the fixed point is already validated with zero
-          // additional re-paginations.
           if (
             seedApplied &&
             seededInitialLayout &&
@@ -6188,35 +5625,19 @@ async function incrementalLayoutComplete(
               plan.reserves.some((height, index) => (reserves[index] ?? 0) !== height) ||
               reserves.some((height, index) => (plan.reserves[index] ?? 0) !== height);
             if (reserveVectorChanged) {
-              // The seeded initial pagination is already layout(seed). Its
-              // pass-1 plan was computed immediately above, so paginating the
-              // seed once more cannot add evidence. Advance directly to that
-              // plan and continue with the same cycle-detector state the old
-              // redundant pass would have produced.
               reserves = plan.reserves;
               seedApplied = false;
             }
           }
-          // SD-3432: a seeded run must NOT pre-register its starting vector in
-          // the cycle detector — a sep-only mismatch on the seeded pass keeps
-          // the reserve vector identical, and pre-registration would misread
-          // that as oscillation and break before the sep-corrected pass runs.
           const seenReserveVectors: number[][] = seedApplied ? [] : [reserves.slice()];
           for (let pass = 0; !reservesStabilized && pass < MAX_FOOTNOTE_LAYOUT_PASSES; pass += 1) {
             layout = await relayout(reserves, plan.separatorSpacingBefore, `reserve-loop-pass-${pass + 1}`);
             await checkpointPhaseIfDue();
             ({ columns: pageColumns, idsByColumn } = resolveFootnoteAssignments(layout));
-            // SD-3049: measure the full set each iteration so `bodyHeightById`
-            // stays complete; refs migrating between pages must not drop their
-            // measured demand from the per-block lookup.
             ({ measuresById } = await measureFootnoteBlocks(allFootnoteIds));
             refreshBodyHeights(measuresById);
             plan = computeFootnoteLayoutPlan(layout, idsByColumn, measuresById, reserves, pageColumns);
             const nextReserves = plan.reserves;
-            // SD-3432: a SEEDED first pass may only early-break when the
-            // recomputed separator spacing matches the seeded value the
-            // relayout was built with — reserve equality alone would let a
-            // stale separator height survive into the painted band.
             const sepConsistent =
               !seedApplied || pass > 0 || plan.separatorSpacingBefore === seededSep || seededSep === undefined;
             logFootnoteLayoutPhase(`reserve-loop-pass-${pass + 1}`, layout, reserves, nextReserves, {
@@ -6232,17 +5653,8 @@ async function incrementalLayoutComplete(
               reservesStabilized = true;
               break;
             }
-            // Reserves are oscillating. Break out; the post-reserve grow loop
-            // below (which is monotonic and has its own cycle detector) will
-            // bump any under-reserved pages to the current plan's demand.
-            // Merging history here would carry over large demands from early
-            // passes that the current layout no longer anchors, leading to
-            // wasted reserved space on pages that never get any footnote.
             if (seenReserveVectors.some((v) => v.join(',') === nextReserves.join(','))) break;
             seenReserveVectors.push(nextReserves.slice());
-            // Only update reserves when we will do another layout pass; otherwise layout
-            // would be built with the previous reserves while reserves would be nextReserves,
-            // and the plan/injection phase could place footnotes in the wrong band.
             if (pass < MAX_FOOTNOTE_LAYOUT_PASSES - 1) {
               reserves = nextReserves;
             }
@@ -6270,8 +5682,6 @@ async function incrementalLayoutComplete(
           });
 
           const applyReserves = async (target: number[], label = 'apply-reserves') => {
-            // Planner sized the band with the measured separator spacing; the
-            // body slicer must match or it packs too much and the band overflows.
             layout = await relayout(target, finalPlan.separatorSpacingBefore, label);
             await checkpointPhaseIfDue();
             reservesAppliedToLayout = target;
@@ -6340,12 +5750,6 @@ async function incrementalLayoutComplete(
 
             return Math.min(requested, maxFootnoteBand(physicalContentHeight));
           };
-          // Grow-only convergence: ensures every page reserves at least as much
-          // as its plan demands, so footnotes never render past the page bottom.
-          // Monotonic (reserves only increase) and safe under oscillation. Needs
-          // several passes for growth on one page to propagate to the pages it
-          // spills into. If a target cycles back to one we've tried, we merge
-          // element-wise with the last applied target to force progress.
           const growReserves = (maxPasses: number, maxAcceptedPageCount?: number): Promise<boolean> =>
             growFootnoteReserves({
               maxPasses,
@@ -6363,16 +5767,6 @@ async function incrementalLayoutComplete(
           const PREFERRED_RESERVE_MAX_ACCEPTED_CANDIDATES = PREFERRED_RESERVE_MAX_CANDIDATES;
           const PREFERRED_RESERVE_WINDOW_AHEAD = 3;
 
-          // SD-2656: scored preferred-reserve trials.
-          //
-          // Ordered-minimum reserve is the correctness floor. Word sometimes
-          // spends more space on the last anchor's footnote, but applying that
-          // locally in the body slicer caused large downstream drift. This pass
-          // tries one candidate at a time after the mandatory layout has already
-          // stabilized, then keeps the candidate only if the page-window scorer
-          // proves the result is globally safe. The scorer guards both the local
-          // page window and the full document, so we can try candidates while
-          // still rejecting changes that create late-document slack.
           const runPreferredReserveTrials = async () => {
             let acceptedPreferredTrials = 0;
             let rejectedPreferredTrials = 0;
@@ -6473,11 +5867,6 @@ async function incrementalLayoutComplete(
                   });
                 }
 
-                // Every value replaced by applyReserves is pass-owned and the
-                // layout result is immutable. Restore the exact pre-trial
-                // state instead of paginating the same reserve vector again.
-                // This is behavior-preserving: the scorer rejected the trial,
-                // so the canonical result is precisely this captured state.
                 layout = beforeLayout;
                 finalPlan = beforePlan;
                 reservesAppliedToLayout = beforeReserves;
@@ -6512,10 +5901,6 @@ async function incrementalLayoutComplete(
             }
           };
 
-          // Fast path for well-converged docs: if every page's current reserve
-          // already satisfies the plan and no page is carrying dead reserve,
-          // skip both the initial grow and the tighten loop entirely. Avoids
-          // up to ~20 unnecessary relayouts on documents without oscillation.
           const TIGHTEN_SLACK_PX = 8;
           const needsWork = (() => {
             const plan = finalPlan.reserves;
@@ -6524,10 +5909,8 @@ async function incrementalLayoutComplete(
             for (let i = 0; i < len; i += 1) {
               const a = applied[i] ?? 0;
               const p = plan[i] ?? 0;
-              if (p > a) return true; // under-reserved — grow must bump
-              if (a >= TIGHTEN_SLACK_PX && p === 0) return true; // dead reserve — tighten can reclaim
-              // SD-2656 Phase 4: dead reserve where plan > 0 (e.g. bump-inflated
-              // continuation page where final demand is much smaller).
+              if (p > a) return true;
+              if (a >= TIGHTEN_SLACK_PX && p === 0) return true;
               if (a >= TIGHTEN_SLACK_PX && a - p > TIGHTEN_SLACK_PX) return true;
             }
             return false;
@@ -6540,20 +5923,6 @@ async function incrementalLayoutComplete(
               );
             }
 
-            // SD-2656 Phase 4: opportunistic tighten — pages whose body reserved
-            // significantly more than the planner now needs. Two cases:
-            //
-            //   (a) planned === 0: footnote content shifted off this page in
-            //       an earlier pass. The reserve is fully dead — tighten to 0.
-            //
-            //   (b) planned > 0 but applied >> planned: previous pass's bump
-            //       (e.g. for a continuation that was longer then than now)
-            //       was preserved by the grow-only loop and never shrank back.
-            //       Tighten to planned so body reclaims the dead space; grow
-            //       will bump back up if the new bodyMaxY changes plan demand.
-            //
-            // Revert iff regrow can't stabilize or page count grows (safety net
-            // for cluster spills induced by absorbing body content).
             const MAX_TIGHTEN_ITERATIONS = 8;
             for (let iteration = 0; iteration < MAX_TIGHTEN_ITERATIONS; iteration += 1) {
               const pagesToTighten: Array<{ i: number; target: number }> = [];
@@ -6602,11 +5971,6 @@ async function incrementalLayoutComplete(
             if ((finalPlan.pendingAfterLastPageHeight ?? 0) >= pendingBefore) break;
           }
 
-          // Absorb one-line footnote widows by bumping their reserve to
-          // preferred. Keep this narrow: single-anchor clusters benefit from the
-          // classic widow/orphan absorb, but multi-anchor footnote bands can
-          // legitimately leave a one-line continuation on the next page. Those
-          // larger clusters should stay on the scored preferred-reserve path.
           const ONE_LINE_TAIL_PX = 24;
           const runWidowOrphanAbsorb = async () => {
             const ledgers = buildFootnoteLedgers(finalPlan, reservesAppliedToLayout, layout.pages.length);
@@ -6636,11 +6000,6 @@ async function incrementalLayoutComplete(
           };
           const legacyWholeNoteRefinement = false;
           if (legacyWholeNoteRefinement) await runWidowOrphanAbsorb();
-          // Preferred-reserve trials are a Word-like refinement above the
-          // mandatory correctness floor. A broad warm reflow has already
-          // repaginated a large suffix; do not make an interactive commit pay
-          // for an additional global search. Cold/full layout still runs the
-          // complete refinement, as do localized warm edits.
           const MAX_WARM_RELAID_PAGES_FOR_PREFERRED_TRIALS = 64;
           const shouldRunPreferredTrials = shouldRunPreferredReserveTrials(
             layoutReuseSummary.mode,
@@ -6664,15 +6023,11 @@ async function incrementalLayoutComplete(
           if (!footnoteFullRelayoutPerformed && layoutReuseSummary.mode !== 'full') {
             const currentBodyBlockIndex = layoutReuse?.currentBlockIndexById;
             if (!currentBodyBlockIndex || !warmSeedUsable || !warmSeed) {
-              // This is unreachable for a validated warm packet, but keep the
-              // finalizer fail-closed if a future caller bypasses that contract.
               await applyReserves(reservesAppliedToLayout, 'retained-note-band-index-missing-full-relayout');
             } else {
               const currentNotePageIndexes = collectFootnoteOutputPageIndexes(finalPlan, reservesAppliedToLayout);
               const previousNotePageIndexes = new Set(warmSeed.notePageIndexes ?? []);
               warmSeed.reserves.forEach((reserve, pageIndex) => {
-                // A stale sparse hint may cost extra page clones, but it may
-                // never hide a positively reserved source page from cleanup.
                 if (reserve > 0) previousNotePageIndexes.add(pageIndex);
               });
               const pageIndexesToFinalize = collectFootnoteReinjectionPageIndexes(
@@ -6725,12 +6080,6 @@ async function incrementalLayoutComplete(
   const footnoteTime = performance.now() - footnoteStart;
 
   if (footnoteFullRelayoutPerformed && layoutReuseSummary.mode !== 'full') {
-    // The note fixed-point finalizer currently re-paginates the complete body
-    // when its retained reserve seed cannot validate without another pass.
-    // Once that happens the initial tail-splice descriptor no longer owns the
-    // published layout: retaining it would apply PM transforms twice and skip
-    // numbering finalization across the alleged adopted tail. Report and
-    // finalize the result as the full layout it actually is.
     const initialReuseReason = layoutReuseSummary.reason;
     layoutReuseSummary = {
       mode: 'full',
@@ -6803,7 +6152,6 @@ async function incrementalLayoutComplete(
       ...(resolveStyleReference ? { resolveStyleReference } : {}),
     };
 
-    // Invalidate header/footer cache if content or constraints changed
     invalidateHeaderFooterCache(
       headerMeasureCache,
       headerFooterCacheState,
@@ -6813,8 +6161,6 @@ async function incrementalLayoutComplete(
       options.sectionMetadata,
     );
 
-    // Create page resolver for section-aware header/footer numbering
-    // Only use page resolver if feature flag is enabled
     const pageResolver = FeatureFlags.HEADER_FOOTER_PAGE_TOKENS
       ? (
           pageNumber: number,
@@ -6847,8 +6193,8 @@ async function incrementalLayoutComplete(
         headerFooter.constraints,
         measureFn,
         headerMeasureCache,
-        FeatureFlags.HEADER_FOOTER_PAGE_TOKENS ? undefined : numberingCtx.totalPages, // Fallback for backward compat
-        pageResolver, // Use page resolver for section-aware numbering
+        FeatureFlags.HEADER_FOOTER_PAGE_TOKENS ? undefined : numberingCtx.totalPages,
+        pageResolver,
         'header',
         headerFooterCacheSignature,
         (block, maxWidth, firstLineIndent, lineRegions) =>
@@ -6864,8 +6210,8 @@ async function incrementalLayoutComplete(
         headerFooter.constraints,
         measureFn,
         headerMeasureCache,
-        FeatureFlags.HEADER_FOOTER_PAGE_TOKENS ? undefined : numberingCtx.totalPages, // Fallback for backward compat
-        pageResolver, // Use page resolver for section-aware numbering
+        FeatureFlags.HEADER_FOOTER_PAGE_TOKENS ? undefined : numberingCtx.totalPages,
+        pageResolver,
         'footer',
         headerFooterCacheSignature,
         (block, maxWidth, firstLineIndent, lineRegions) =>
@@ -6880,7 +6226,6 @@ async function incrementalLayoutComplete(
     finalHeaderFooterTime = hfEnd - hfStart;
     perfLog(`[Perf] 4.4 Header/footer layout: ${finalHeaderFooterTime.toFixed(2)}ms`);
 
-    // Record header/footer cache metrics
     const cacheStats = headerMeasureCache.getStats();
     globalMetrics.recordHeaderFooterCacheMetrics(cacheStats);
     HeaderFooterCacheLogger.logStats(cacheStats);
@@ -7128,10 +6473,6 @@ function validateProvedDirtyMeasurePacket(input: {
   }
   const changedBlockIds = [...new Set(input.dirty.changedBlockIds)];
   if (changedBlockIds.length !== input.dirty.changedBlockIds.length) return null;
-  // Structural split packets already include their inserted tail in
-  // changedBlockIds. Same-position replacements may instead expose the new
-  // owner only through insertedBlockIds. Admit both canonical shapes without
-  // treating that intentional overlap as a duplicate dirty owner.
   const dirtyBlockIds = [...new Set([...changedBlockIds, ...input.dirty.insertedBlockIds])];
   if (dirtyBlockIds.length === 0) return null;
   for (const blockId of dirtyBlockIds) {
@@ -7151,7 +6492,6 @@ function validateProvedDirtyMeasurePacket(input: {
         !Number.isFinite(constraints.maxWidth) ||
         constraints.maxWidth <= 0 ||
         !Number.isFinite(constraints.maxHeight) ||
-        // measuring-dom treats zero as the exact unbounded-height contract.
         constraints.maxHeight < 0)
     )
       return null;
@@ -7191,8 +6531,6 @@ function indexMeasureArray(measures: Measure[]): PersistentMeasureNode | null {
 function trackMeasureArray(measures: Measure[], root?: PersistentMeasureNode | null): Measure[] {
   if (persistentMeasureOverlays.has(measures)) return measures;
   const state = { root: root === undefined ? indexMeasureArray(measures) : root, valid: true };
-  // Cold results remain writable. Track their writes so a successor can capture
-  // only the current tree, without retaining this array or its replaced values.
   const proxy = new Proxy(measures, {
     defineProperty(target, property, descriptor) {
       const previousLength = target.length;
@@ -7262,8 +6600,6 @@ function createImmutableMeasureArray(root: PersistentMeasureNode | null, length:
         : undefined;
     },
     preventExtensions(target) {
-      // Proxy invariants require actual own properties when a caller freezes a
-      // snapshot. Materialize current references only, never a previous plane.
       for (let index = 0; index < length; index += 1) {
         const current = getPersistentMeasureValue(root, index, 31);
         if (current.found && !Reflect.getOwnPropertyDescriptor(target, String(index))) {
@@ -7352,8 +6688,6 @@ function setPersistentMeasureValue(
     : { ...node, one: setPersistentMeasureValue(node?.one ?? null, index, value, bit - 1) };
 }
 
-// Seed unpublished trees without path-copying every prefix. Once a root is
-// shared by returned snapshots, writes use setPersistentMeasureValue instead.
 function insertPersistentMeasureSeed(
   root: PersistentMeasureNode | null,
   index: number,
@@ -7620,8 +6954,6 @@ function tryBuildProvedNoteOnlyLayoutReuse(input: {
     );
   }
 
-  // The range/height helpers only read this plane. Copy it once per refresh,
-  // not once per note, so validating N notes does not copy N squared entries.
   const currentNoteMeasures = new Map(prepared.currentNoteMeasures);
   const currentRangesByNoteId = new Map<string, FootnoteRange[]>();
   for (const noteId of referencedNoteIds) {
@@ -7739,8 +7071,6 @@ function tryBuildProvedNoteOnlyLayoutReuse(input: {
       extraMeasures: extraPlane.measures,
       footnoteReserveSeed: {
         ...prepared.warmSeed,
-        // Equal note geometry does not preserve the prepared content/measure
-        // owner. Rebuild that owner before a later body edit may reuse it.
         coupled: undefined,
         reserves: prepared.warmSeed.reserves.slice(),
         notePageIndexes: notePageIndexes.slice(),
@@ -7790,9 +7120,6 @@ function areChangedFootnoteBlockFramesEquivalent(
   retainedMeasure: Measure,
   currentMeasure: Measure,
 ): boolean {
-  // The note-only fast path intentionally starts with the ordinary typing
-  // shape. Other note block kinds keep the canonical planner until their
-  // complete fragment-frame inputs have an equally explicit proof.
   if (
     retainedBlock.kind !== 'paragraph' ||
     currentBlock.kind !== 'paragraph' ||
@@ -8077,10 +7404,6 @@ function validateSameInvocationReserveRelayoutProof(input: {
   }
   for (let pageIndex = 0; pageIndex < firstChangedPageIndex; pageIndex += 1) {
     const previousReserve = proof.previousReserves[pageIndex] ?? 0;
-    // `page.footnoteReserved` is finalizer-owned metadata: the body paginator
-    // consumes the reserve vector but does not stamp it on each page. Prove
-    // the unchanged prefix against the exact previous and current paginator
-    // inputs instead of metadata that may still be absent between passes.
     if (previousReserve !== (input.currentReserves[pageIndex] ?? 0)) {
       return 'reserve-proof-prefix-mismatch';
     }
@@ -8373,9 +7696,6 @@ async function layoutWithOptionalReuse(input: {
       }
       if (prepared && coupled) {
         if (options.pageBoundary == null) {
-          // A complete suffix must conserve source anchors, including any
-          // retained prefix on its first page. Do not scan the source reference
-          // plane for a bounded probe that will adopt an exact retained tail.
           const firstIndex = input.reuse?.currentBlockIndexById?.get(blocks[0]?.id);
           const prefixAnchors = new Set(
             options.startContext?.initialPageState?.footnoteAnchorsThisPage.map((anchor) => anchor.refId) ?? [],
@@ -8431,8 +7751,6 @@ async function layoutWithOptionalReuse(input: {
       layout = await runLayoutDocument(input.blocks, input.measures, input.options);
     } catch (error) {
       if (!(error instanceof CoupledFootnotePaginationError) || !input.preparedCoupled) throw error;
-      // Discard the failed attempt's fresh pages before the conservative full
-      // note finalizer takes ownership. No partial certificate is published.
       input.timing.coupledFallbacks = (input.timing.coupledFallbacks ?? 0) + 1;
       coupledDisabled = true;
       reason += `;coupled-full-fallback=${error.code}`;
@@ -8560,9 +7878,6 @@ async function layoutWithOptionalReuse(input: {
                 : 'preparation-declined';
   }
   if (preparedSource) input.timing.preparationReuses = (input.timing.preparationReuses ?? 0) + 1;
-  // The named block owns the last retained balanced page. A changed balanced
-  // section is replayed and finalized from document start; an unchanged
-  // balanced prefix may precede a separately validated post-boundary seed.
   const scopedBalanceableBoundaryBlockId =
     dependencyProof != null &&
     dependencyProof.profile !== 'single-section-local-text' &&
@@ -8681,19 +7996,6 @@ async function layoutWithOptionalReuse(input: {
       scopedVAlignReplayThroughPageIndex = boundaryPages.lastPage;
     }
   }
-  // Scoped admission for page-relative body anchors WITHOUT the validated
-  // non-flowing inventory proof: the host named the page-extremal anchor
-  // block and the separation side. The bridge verifies the page separation
-  // itself against the retained layout: every dirty block that existed in the
-  // previous layout must sit strictly on the dirty side of the boundary's
-  // pages, no dirty or inserted block may itself be page-relative anchored,
-  // and pagination must replay from the document-start checkpoint (a
-  // mid-document resume would seed the anchor preflight with checkpoint-page
-  // geometry instead of the cold run's document-start state). The anchor
-  // pages then live either in the untouched retained prefix, in the
-  // replayed-from-start window (re-laid with cold-run inputs), or in the
-  // start-key-proved adopted tail — no reuse boundary crosses them
-  // unverified.
   const scopedPageRelativeAnchorBoundary =
     dependencyProof != null && dependencyProof.profile !== 'single-section-local-text'
       ? (dependencyProof.pageRelativeAnchorsScopedBoundary ?? null)
@@ -8733,12 +8035,6 @@ async function layoutWithOptionalReuse(input: {
   const admittedCheckpointDependencies =
     dependencyProof?.profile === 'page-checkpoint-local-text' ? dependencyProof.admittedDependencyClasses : null;
   const footnoteDependencyInput = isFootnotesLayoutInput(input.options.footnotes) ? input.options.footnotes : null;
-  // The page-checkpoint class list is a proof boundary, not descriptive
-  // telemetry. When the bridge can observe a dependency directly without a
-  // broad scan, reject a producer that omitted it instead of silently
-  // trusting an incomplete packet. Other dependency classes remain owned by
-  // their typed producer sidecars because discovering them here would require
-  // whole-document work on every edit.
   if (
     admittedCheckpointDependencies &&
     footnoteDependencyInput &&
@@ -8954,9 +8250,6 @@ async function layoutWithOptionalReuse(input: {
       reuse.currentBlockIndexById &&
       (!Number.isInteger(currentBlockIndex) || input.blocks[currentBlockIndex!]?.id !== blockId)
     ) {
-      // Named diagnostic detail (id/index only, no content): the admission
-      // certification needs to see WHICH identity diverged between the
-      // retained index and the composed block plane.
       return full(
         `m4-layout-reuse-disabled-current-block-index-stale:dirty=${blockId}@${String(currentBlockIndex)} saw=${String(input.blocks[currentBlockIndex ?? -1]?.id)} blocks=${input.blocks.length} indexed=${reuse.currentBlockIndexById.size}`,
       );
@@ -9051,11 +8344,6 @@ async function layoutWithOptionalReuse(input: {
     if (index != null) {
       const decisionIndex = findKeepNextChainStart(input.blocks, index);
       if (decisionIndex < index) {
-        // The dirty paragraph checkpoint is after keep preflight. Prefer the
-        // exact same-page checkpoint for the kept predecessor so pagination
-        // can reconsider the chain without discarding an unrelated page
-        // prefix. A chain that moved during preflight keeps the conservative
-        // clean-page rewind below.
         const decisionCurrentId = input.blocks[decisionIndex]!.id;
         const decisionPreviousId = reuse.blockIdRewrites?.currentToPrevious.get(decisionCurrentId) ?? decisionCurrentId;
         const decisionRange = reuse.previousBlockPageIndex?.get(decisionPreviousId);
@@ -9083,8 +8371,6 @@ async function layoutWithOptionalReuse(input: {
   const partialPageCheckpointRejection = partialPageCheckpointResult.ok ? null : partialPageCheckpointResult.reason;
   let checkpointPageIndex =
     partialPageCheckpoint?.checkpoint.pageIndex ?? (reuse.requireDocumentStartCheckpoint === true ? 0 : dirtyPage);
-  // Keep decisions and coupled footnote demand need their original page
-  // reconsidered. A changed chain follower also invalidates its starter.
   for (const id of [...dirtyBlockIds, ...input.dirty.deletedBlockIds]) {
     const dirtyIndex = reuse.currentBlockIndexById?.get(id);
     const currentIndex = dirtyIndex == null ? undefined : findKeepNextChainStart(input.blocks, dirtyIndex);
@@ -9106,9 +8392,6 @@ async function layoutWithOptionalReuse(input: {
     const previousDirtyBlock = input.previousBlocks[previousDirtyIndex];
     const dirtyMeasure = dirtyIndex == null ? null : input.measures[dirtyIndex];
     const previousDirtyMeasure = input.previousMeasures?.[previousDirtyIndex];
-    // Ordinary line fitting can move a paragraph after its checkpoint is saved.
-    // Changed line geometry or paragraph attributes must revisit that earlier
-    // page. Borders and contextual spacing also affect fit outside measurement.
     const changedParagraphGeometry =
       dirtyBlock?.kind === 'paragraph' &&
       (previousDirtyBlock?.kind !== 'paragraph' ||
@@ -9130,9 +8413,6 @@ async function layoutWithOptionalReuse(input: {
       checkpointPageIndex -= 1;
     }
   }
-  // A keep-next chain can pull its predecessor from the retained page into
-  // the changed-reserve page. Rewind until no such chain crosses the page
-  // checkpoint; unchanged pages before that boundary are then independent.
   while (checkpointPageIndex > 0) {
     const checkpointStartBlockId =
       partialPageCheckpoint?.previousBlockId ?? readFirstPageBlockId(previousPages[checkpointPageIndex]);
@@ -9163,8 +8443,6 @@ async function layoutWithOptionalReuse(input: {
       return full('m4-layout-reuse-disabled-reserve-checkpoint-block-unresolved');
     }
     if (!partialPageCheckpoint && isOutOfFlowDrawing(input.blocks[checkpointStartBlockIndex!])) {
-      // Painted graphics can precede their source owner, so their source index
-      // cannot establish a complete paragraph replay boundary.
       return full('m4-layout-reuse-disabled-anchored-checkpoint-owner-unresolved');
     }
     if (checkpointStartBlockIndex! <= 0) break;
@@ -9177,8 +8455,6 @@ async function layoutWithOptionalReuse(input: {
       return full('m4-layout-reuse-disabled-reserve-keep-chain-page-unresolved');
     }
     if (keepChainStartPage! >= checkpointPageIndex) break;
-    // A rewind invalidates the later page's saved fragments and cursor.
-    // Never pair that partial state with an earlier page number.
     partialPageCheckpoint = null;
     checkpointPageIndex = keepChainStartPage!;
     while (checkpointPageIndex > 0 && !pageStartsAtCleanBlockBoundary(previousPages[checkpointPageIndex])) {
@@ -9201,8 +8477,6 @@ async function layoutWithOptionalReuse(input: {
     return full('m5-layout-reuse-unavailable-clean-checkpoint-not-found');
   }
   if (!partialPageCheckpoint && (checkpointPage.columnRegions?.length ?? 0) > 0) {
-    // A fragmentless section carrier can have changed columns before the
-    // first painted owner. A clean source suffix would skip that transition.
     return full('m4-layout-reuse-disabled-clean-checkpoint-column-regions-unproved');
   }
   if (dirtyPageRanges.some((pageRange) => pageRange.firstPage < checkpointPageIndex)) {
@@ -9219,8 +8493,6 @@ async function layoutWithOptionalReuse(input: {
     }
     const boundaryPage = previousPages[scopedBalanceableBoundaryPages.lastPage];
     const columns = checkpointPage.columns;
-    // Ordinary pages omit a size override. In that case the canonical
-    // retained default must agree with the current invocation's default.
     const pageSize = checkpointPage.size ?? previousLayout.pageSize;
     const defaultSizeUnchanged =
       checkpointPage.size != null ||
@@ -9258,13 +8530,6 @@ async function layoutWithOptionalReuse(input: {
       ? null
       : (reuse.blockIdRewrites?.previousToCurrent.get(suffixStartBlockId) ?? suffixStartBlockId);
   const suffixStartBlockIndex =
-    // A suffix-start BLOCK ID always wins: a PARTIAL (mid-page) checkpoint on
-    // page zero resumes at the checkpoint's own paragraph boundary, not at
-    // document start. Only a null id — the clean page-zero checkpoint whose
-    // suffix genuinely is the whole document — maps to index 0. The previous
-    // `checkpointPageIndex === 0 → 0` shortcut mislabeled every page-zero
-    // partial checkpoint as `current-block-index-stale` and fell to full
-    // layout (observed as first-target admission failures in large documents).
     currentSuffixStartBlockId != null
       ? (reuse.currentBlockIndexById?.get(currentSuffixStartBlockId) ??
         input.blocks.findIndex((block) => block.id === currentSuffixStartBlockId))
@@ -9290,12 +8555,6 @@ async function layoutWithOptionalReuse(input: {
     return full('m4-layout-reuse-disabled-partial-checkpoint-origin-mismatch');
   }
 
-  // `maxRelaidPages` is the first locality probe, not a correctness horizon.
-  // A finalized page can miss convergence just beyond that probe (for
-  // example, when one inserted line shifts a long paragraph or table
-  // continuation). Expand inside this bridge call until an exact retained-tail
-  // boundary is proved or the exact current suffix is freshly paginated. No
-  // intermediate probe escapes to resolve or paint.
   const smallOrdinaryProbe =
     reuse.dependencyProof?.profile === 'page-checkpoint-local-text' &&
     input.relayoutProvedPrefixToDocumentEndOnBoundedConvergenceFailure === true &&
@@ -9358,24 +8617,10 @@ async function layoutWithOptionalReuse(input: {
       return full('m4-layout-reuse-disabled-local-pagination-boundary-not-found');
     }
     const probeIncludesExactCurrentSuffix = boundedLocalEndBlockIndexExclusive === input.blocks.length;
-    // Once the source horizon reaches the retained tail, include every current
-    // block. This covers inserted terminal blocks and trailing non-rendering
-    // section carriers that have no retained fragment index.
-    // A scoped page-relative graphic can sit beyond that pagination horizon,
-    // but the engine pre-registers every such graphic before laying out page
-    // one. Include those blocks in the preflight input while retaining the
-    // bounded page stop; otherwise an edit above a distant wrapping graphic
-    // can converge after page one and publish geometry produced without its
-    // exclusion zone.
     const localEndBlockIndexExclusive = Math.max(
       boundedLocalEndBlockIndexExclusive,
       scopedAnchorPreflightEndBlockIndexExclusive,
     );
-    // Ordinary non-terminal probes keep both input and pagination bounded.
-    // The scoped-anchor exception may extend only the preflight input; the
-    // page boundary below still bounds the pages it can emit.
-    // Source ownership also applies to steady renders: their bounded preflight
-    // must not eagerly materialize the same clean coordinate payloads again.
     const preparedSuffix = preparedSource
       ? createPreparedPaginationSuffix(input.blocks, input.measures, suffixStartBlockIndex, localEndBlockIndexExclusive)
       : null;
@@ -9396,19 +8641,6 @@ async function layoutWithOptionalReuse(input: {
     ) {
       activeSectionFirstPageIndex -= 1;
     }
-    // SD-3772 D2: a nonzero checkpoint must carry a complete, validated
-    // geometry seed, passed through `startContext` so the ACTIVE section state
-    // is restored while `options.margins`/`pageSize`/`columns` stay the
-    // document defaults — later section breaks with missing fields then fall
-    // back exactly like a cold run. Base top/bottom come exclusively from the
-    // cold page's stamped `baseMargins`: the effective `margins.top/bottom`
-    // are already header/footer-inflated and seeding a resumed section base
-    // from them would let `layoutDocument()` inflate the values a second time.
-    // An old or incomplete retained page (missing any of these) takes a named
-    // full fallback and is reseeded by that cold pass. A CLEAN zero checkpoint
-    // replays the document start, where the leading section blocks establish
-    // the exact state. A PARTIAL zero checkpoint starts after those blocks, so
-    // it must carry the stamped page geometry just like a nonzero checkpoint.
     type ActiveGeometrySeed = Pick<
       NonNullable<LayoutOptions['startContext']>,
       | 'activeSectionBaseMargins'
@@ -9542,11 +8774,6 @@ async function layoutWithOptionalReuse(input: {
             }
           : {}),
       },
-      // Finalized convergence is evaluated only after layoutDocument returns:
-      // column/region finalizers have not run inside the paginator callback. A
-      // non-terminal probe keeps an engine-owned hard fence. Once every current
-      // block is present, paginate the suffix to completion so the document-end
-      // proof is exact.
       ...(!probeIncludesExactCurrentSuffix
         ? {
             pageBoundary: {
@@ -9560,9 +8787,6 @@ async function layoutWithOptionalReuse(input: {
       writeTableLayoutResume(suffixLayoutOptions, partialPageCheckpoint.resume);
     }
     if (probeIncludesExactCurrentSuffix) {
-      // A caller boundary is valid for a cold range layout, but it cannot survive
-      // into the exact terminal proof: this probe must consume the complete
-      // current suffix before claiming document end.
       delete suffixLayoutOptions.pageBoundary;
     }
     let suffixLayout: Layout;
@@ -9581,9 +8805,6 @@ async function layoutWithOptionalReuse(input: {
       }
     }
     for (let completedPageIndex = 0; completedPageIndex < suffixLayout.pages.length; completedPageIndex += 1) {
-      // The same-invocation certificate proves only the unchanged prefix.
-      // It never authorizes adopting a retained tail: every page from the
-      // checkpoint through document end must come from this exact pass.
       if (sameInvocationReserveRelayout) break;
       if (paginationPrefix) {
         checkpointConvergenceRejection = 'same-pass-pagination-prefix-has-no-retained-tail';
@@ -9619,14 +8840,6 @@ async function layoutWithOptionalReuse(input: {
       const candidateKey = buildPageStartKey(completedPage, reuse.blockIdRewrites?.currentToPrevious ?? null);
       let sourceCandidates = previousPageStartKeyIndex.get(candidateKey) ?? [];
       if (sourceCandidates.length === 0) {
-        // Bounded fallback for WINDOWED retained planes: the retained
-        // block→page index may only cover materialized window pages, so the
-        // key index can miss even though the source page exists. Convergence
-        // only ever considers sources inside the budgeted window — read those
-        // start keys directly (≤ maxRelaidPages + 3 lazy page reads, the same
-        // bound tail adoption already pays). Every fallback candidate still
-        // passes the full downstream proofs (exact start-key equality, stable
-        // blocks, numbering rebase) before adoption.
         const scanStart = Math.max(0, sourceAffectedFrontierPageIndex);
         const scanEndExclusive = Math.min(previousPages.length, sourceAffectedFrontierPageIndex + maxRelaidPages + 3);
         const fallback: number[] = [];
@@ -9636,9 +8849,6 @@ async function layoutWithOptionalReuse(input: {
         sourceCandidates = fallback;
       }
       if (sourceCandidates.length === 0) {
-        // Bounded diagnostic: the candidate vs the retained key at the SAME
-        // page index — enough to attribute a resume-drift (same block,
-        // different fromLine) without dumping the scan window.
         checkpointConvergenceRejection = `target-${targetPageIndex}-page-start-key-missing want=${candidateKey.slice(0, 64)} retainedAtTarget=${String(previousPageStartKeys[targetPageIndex]).slice(0, 64)}`;
         continue;
       }
@@ -9812,10 +9022,6 @@ async function layoutWithOptionalReuse(input: {
       convergenceSectionPageNumberTransform != null
     ) {
       const relaidPageCount = Math.max(0, convergencePageIndex - checkpointPageIndex);
-      // Retain the tail exactly as produced by its source generation. Rewriting
-      // every nested pmStart/pmEnd here turns a one-page edit into O(document)
-      // work and destroys provenance. The resolve layer materializes a current
-      // page lazily from this bounded transform descriptor.
       const positionTransforms = normalizePositionTransforms(reuse.pmShift);
       const pages = createSplicedPageSequence({
         previousPages,
@@ -9909,16 +9115,7 @@ async function layoutWithOptionalReuse(input: {
       };
     }
 
-    // A deep edit on the final page has no later stable page on which to prove
-    // tail convergence. When the bounded block slice itself reaches the exact
-    // end of the current document, the emitted suffix is nevertheless complete:
-    // retain the proved prefix and publish every newly paginated terminal page.
-    // This is not early-stop acceptance and adopts no source tail.
     if (probeIncludesExactCurrentSuffix) {
-      // SD-3772 D5: `relaid-to-document-end` requires a complete finalized
-      // emitted suffix. Prove it structurally — the last fragment-bearing block
-      // of the document must appear in the emitted suffix pages; a truncated
-      // suffix takes the canonical full fallback instead of publishing.
       const suppressedTerminalBlockIds = collectSectionBoundaryFillerBlockIds(suffixBlocks);
       let finalRenderableBlockId: string | null = null;
       for (let index = suffixBlocks.length - 1; index >= 0; index -= 1) {
@@ -10039,13 +9236,6 @@ async function layoutWithOptionalReuse(input: {
         previousPageCount: previousPages.length,
       })
     ) {
-      // A coupled edit can restore the exact body and note continuation state
-      // beyond the ordinary four-page locality probe. Retry once from the
-      // original issued checkpoint with a wider, still-bounded window before
-      // paying for the exact EOF pass. Never continue from the discarded probe:
-      // runLayoutDocument recreates the coupled plan and its page certificates
-      // for every attempt. Cap speculative work at 25% of the retained suffix
-      // so a miss cannot nearly double medium-document pagination cost.
       coupledConvergenceRetryAttempted = true;
       convergenceProbePageHorizon = PREPARED_COUPLED_CONVERGENCE_RETRY_PAGE_HORIZON;
       if (input.execution) {
@@ -10060,12 +9250,6 @@ async function layoutWithOptionalReuse(input: {
       !terminalSuffixRelayoutAttempted &&
       !reachesSourceTail
     ) {
-      // A changed footnote reserve can shift every later page, leaving no
-      // retained convergence key inside the bounded probe. Keep the already
-      // proved prefix and lay out the remaining current suffix exactly once.
-      // Generic retries cannot adopt a retained tail. A coupled true-EOF pass
-      // may do so only through the issued-owner and existing convergence gates
-      // above, after complete source-reference conservation.
       terminalSuffixRelayoutAttempted = true;
       convergenceProbePageHorizon = previousPages.length;
       continue;
@@ -10077,11 +9261,6 @@ async function layoutWithOptionalReuse(input: {
       continue;
     }
 
-    // The first probe is the ordinary production locality and correctness
-    // boundary. Expanding it speculatively can cost more than a full pass and
-    // can converge against incomplete retained geometry. Callers without the
-    // explicit proved-prefix note-finalizer contract take the canonical full
-    // path here.
     return full(
       checkpointConvergenceRejection
         ? `m4-layout-reuse-bounded-convergence-not-proved:${checkpointConvergenceRejection}`
@@ -10128,9 +9307,6 @@ function findLocalPaginationEndBlockIndexExclusive(input: {
       const currentBlockId = input.previousToCurrentBlockId?.get(fragment.blockId) ?? fragment.blockId;
       const blockIndex = input.currentBlockIndexById.get(currentBlockId);
       if (!Number.isInteger(blockIndex) || input.blocks[blockIndex!]?.id !== currentBlockId) {
-        // Footnote-band fragments are page-local finalizer output, not body
-        // pagination boundaries. Their bodies live in the proved note
-        // sidecar and are re-injected after the bounded body splice.
         if (input.ignoreUnindexedFootnoteFragments) continue;
         return null;
       }
@@ -10607,7 +9783,6 @@ interface LazyPageSegment {
   length: number;
   sourcePages: Page[];
   sourceStart: number;
-  /** Every retained-tail position is after the proved local edit frontier. */
   positionDelta: number;
   positionTransforms: CheckpointPositionTransformLedger | null;
   pageIndexDelta: number;
@@ -10615,7 +9790,6 @@ interface LazyPageSegment {
   displayPageNumberTransforms: readonly IncrementalDisplayPageNumberTransform[] | null;
   blockIdRewrites: ReadonlyMap<string, string> | null;
   coupledFootnoteCertificateOwner: FootnoteCertificateOwner | null;
-  /** Lazily stamp the canonical empty note row on proved note-free pages. */
   ensureEmptyFootnoteMetadata: boolean;
 }
 
@@ -10728,8 +9902,6 @@ export function* readLayoutPageFragmentBlockIds(pages: Page[], pageIndex: number
       }
     }
   if (!simple) {
-    // Accessor/native/iterator semantics belong to ordinary canonical page
-    // materialization. Copied or mutable pages gain no cached identity proof.
     const current = pages[pageIndex]!.fragments;
     const length = current.length;
     for (let index = 0; index < length; index++) if (index in current) yield current[index]!.blockId;
@@ -10782,11 +9954,9 @@ export function readLayoutPageGeometry(pages: Page[], pageIndex: number): Layout
       }
     }
     if (!segment) throw new RangeError(`Layout page index ${pageIndex} is out of range.`);
-    // Adoption transforms PM coordinates, numbering and note provenance, never these page boxes.
     sourceIndex = segment.sourceStart + sourceIndex - segment.targetStart;
     sourcePages = segment.sourcePages;
   }
-  // Retained source objects stay private even when a caller mutates this readback.
   return {
     size: page.size ? { ...page.size } : undefined,
     margins: page.margins ? { ...page.margins } : undefined,
@@ -10816,12 +9986,6 @@ export function __test_only_pageSequenceMaterializationCount(pages: Page[]): num
   return count;
 }
 
-/**
- * Compose retained prefix/local relayout/retained tail without spreading the
- * document-sized prefix or tail. Nested warm edits flatten the prior segment
- * descriptor, so revealing a retained page never walks a generation-deep
- * proxy chain.
- */
 function createSplicedPageSequence(input: {
   previousPages: Page[];
   prefixPageCount: number;
@@ -11085,9 +10249,6 @@ function composeBlockIdRewrites(
     const rewritten = nextRewrites.get(currentId) ?? currentId;
     if (rewritten !== sourceId) result.set(sourceId, rewritten);
   }
-  // A segment can contain pages authored in the immediately previous
-  // generation as well as older lazily adopted pages. Preserve direct next
-  // rewrites for the former while the composed rows cover the latter.
   for (const [sourceId, currentId] of nextRewrites) {
     if (!result.has(sourceId) && sourceId !== currentId) result.set(sourceId, currentId);
   }
@@ -11199,21 +10360,11 @@ function ensureEmptyFootnoteMetadataOutsideFinalizedPages(
   return createLazyPageSequence(transformed);
 }
 
-/**
- * Retained source pages stay private. Any raw-layout consumer that reads an
- * adopted target page receives a current-coordinate clone, so bypassing the
- * localized resolver cannot expose source-generation PM/page metadata.
- */
 function guardAdoptedLayoutPages(
   layout: Layout,
   adoption: IncrementalLayoutTailAdoption,
   numberingContext: NumberingContext | null = null,
 ): Layout {
-  // The generic full numbering finalizer owns formats/restarts/chapters that
-  // cannot be represented by a constant page-index delta. Keep the lazy
-  // source sequence and apply its exact target-page display record when that
-  // adopted page is materialized. Decimal continuous numbering can retain the
-  // cheaper composed-segment transform.
   const transformedSequence = numberingContext == null ? addAdoptionTransform(layout.pages, adoption) : layout.pages;
   if (transformedSequence !== layout.pages) return { ...layout, pages: transformedSequence };
   const sourcePages = layout.pages;
@@ -11386,9 +10537,6 @@ function materializeAdoptedLayoutPage(
 
   const page = clone(sourcePage) as Page;
   page.number += pageIndexDelta;
-  // The string-key geometry clone deliberately cannot recreate private proof
-  // objects. Shifted note provenance requires the exact owner established by
-  // coupled-tail convergence; generic materialization remains zero-shift only.
   if (coupledFootnoteCertificateOwner) {
     rebaseFootnotePageCertificate(sourcePage, page, pageIndexDelta, coupledFootnoteCertificateOwner);
   } else {
@@ -11443,10 +10591,6 @@ function validateIncrementalPaginationProof(proof: IncrementalPaginationProof): 
     vAlignSectionsBoundaryBlockId?: unknown;
     vAlignSectionsReplayThroughBoundary?: unknown;
   };
-  // Balanceable multi-column sections fail closed unless the host either
-  // proved balancing inert or named the final page-bearing section end. The
-  // caller then verifies replay through that boundary or an unchanged prefix
-  // before a post-boundary seed against retained layout metadata.
   const balanceableSectionsAdmissible =
     (proof as { multiColumnSectionsProvedNonBalanceable?: boolean }).multiColumnSectionsProvedNonBalanceable === true ||
     (typeof (proof as { balanceableSectionsBoundaryBlockId?: unknown }).balanceableSectionsBoundaryBlockId ===
@@ -11519,12 +10663,6 @@ function hasCoherentNonFlowingPageRelativeAnchorProof(classes: unknown, proof: u
   return isValidNonFlowingPageRelativeAnchorDependencyProof(proof);
 }
 
-/**
- * The scoped anchor boundary exists exactly because the non-flowing inventory
- * proof does not: a packet carrying the boundary together with the inventory
- * proof or its admitted class is contradictory and fails closed, as does a
- * malformed boundary or one on the dependency-free profile.
- */
 function hasCoherentPageRelativeAnchorScopedBoundary(proof: {
   profile?: unknown;
   admittedDependencyClasses?: unknown;
@@ -11724,7 +10862,6 @@ function buildDisplayPageNumberTransform(
   return { startSectionIndex, endSectionIndexExclusive, delta };
 }
 
-/** Admit a larger collapse only when the retained head and every removed paragraph align. */
 function isContiguousParagraphCollapse(
   previousBlocks: readonly FlowBlock[],
   blocks: readonly FlowBlock[],
@@ -11769,7 +10906,6 @@ function isContiguousParagraphCollapse(
   });
 }
 
-/** Restore only an ordered paragraph range behind the same retained head. */
 function isContiguousParagraphRestore(
   previousBlocks: readonly FlowBlock[],
   blocks: readonly FlowBlock[],
@@ -11959,12 +11095,6 @@ function pageContainsBlock(page: Page | undefined, blockId: string): boolean {
   return page?.fragments.some((fragment) => fragment.blockId === blockId) === true;
 }
 
-/**
- * A start-key match alone is not a pagination fixed point. Preserve the
- * complete page-start geometry/carry context used by the proved profile so a
- * matching block id cannot adopt a tail under different margins, columns,
- * numbering, or first-fragment placement.
- */
 function pagesShareConvergenceBoundary(
   previous: Page | undefined,
   next: Page | undefined,
@@ -12013,10 +11143,6 @@ function buildPageConvergenceSignature(
 ): string {
   const first = page.fragments[0] as (Fragment & Record<string, unknown>) | undefined;
   return JSON.stringify({
-    // Display-number strings are finalized after layoutDocument returns and
-    // therefore are not present on the in-progress candidate page. Their
-    // dependencies are excluded by the narrow profile above; physical number
-    // and section state are the boundary-time numbering proof.
     size: page.size ?? null,
     margins: page.margins ?? null,
     baseMargins: page.baseMargins ?? null,
@@ -12071,9 +11197,6 @@ function readResumeCheckpointColumns(input: {
   if (input.blockId == null) return null;
   const checkpoint = input.partialCheckpoint;
   if (checkpoint && (checkpoint.blockId !== input.blockId || checkpoint.pageIndex !== input.pageIndex)) return null;
-  // A paragraph can be captured before its fit decision moves its first
-  // fragment to the next page. A clean resume uses that physical page's own
-  // creation state; preflightPageIndex cannot certify an earlier snapshot.
   const columns = checkpoint ? checkpoint.activeColumns : input.layout.pageStartColumns?.get(input.pageIndex);
   if (
     !columns ||
@@ -12245,9 +11368,6 @@ function findSafePartialPageCheckpoint(input: {
     return { ok: false, reason: 'dirty-fragment-not-fresh-paragraph' };
   }
   const prefixFragments = page.fragments.slice(0, checkpoint.prefixFragmentCount);
-  // The first block-local resume profile deliberately excludes page-local
-  // floats and tables. Their placement registries are not part of this
-  // checkpoint yet, so admitting one would manufacture geometry state.
   if (
     prefixFragments.some(
       (fragment) =>
@@ -12301,10 +11421,6 @@ function collectFootnoteOutputPageIndexes(
   plan: FootnoteLayoutPlan,
   reservesByPageIndex: readonly number[],
 ): Set<number> {
-  // `ledgersByPage` intentionally includes empty accounting rows for every
-  // page. Treating its keys as note output made the supposedly sparse retained
-  // hint cover the whole document and prevented a proved tail from adopting
-  // unchanged footnote bands.
   const pageIndexes = new Set<number>(plan.slicesByPage.keys());
   reservesByPageIndex.forEach((reserve, pageIndex) => {
     if (reserve > 0) pageIndexes.add(pageIndex);
@@ -12324,9 +11440,6 @@ function collectFootnoteReinjectionPageIndexes(
   };
   currentNotePageIndexes.forEach(add);
   previousNotePageIndexes.forEach((sourcePageIndex) => {
-    // Retained prefixes preserve their source index. Keeping the raw index is
-    // also harmless for a locally relaid page and avoids guessing the exact
-    // prefix boundary from the tail-only adoption descriptor.
     add(sourcePageIndex);
     if (
       tailAdoption &&
@@ -12352,15 +11465,6 @@ function createPageSequenceWithReplacements(pages: Page[], replacements: Readonl
   return createLazyPageSequence(segments);
 }
 
-/**
- * A retained body page already contains its source-generation footnote band.
- * Clone only previous/current note pages before the finalizer mutates them,
- * remove fragments outside the current body block plane (the typed
- * note-finalizer class used by the convergence proof), and clear the old band
- * ledger. Sparse replacements retain the lazy prefix/tail descriptor, so the
- * current fixed-point plan can inject one authoritative band without touching
- * retained source objects or materializing unrelated pages.
- */
 function prepareRetainedPagesForFootnoteReinjection(
   layout: Layout,
   currentBodyBlockIndex: ReadonlyMap<string, number>,
@@ -12427,16 +11531,6 @@ const hasExplicitColumnWidths = (columns: ColumnLayout | undefined): boolean =>
 const shouldPreserveSemanticFlowColumns = (block: SectionBreakBlock): boolean =>
   block.type === 'nextColumn' || hasExplicitColumnWidths(block.columns);
 
-/**
- * Rewrites section break blocks so that `layoutDocument` uses the semantic page
- * dimensions instead of the per-section DOCX page sizes. Without this, each
- * section break carries its original narrow DOCX `pageSize` / `margins` /
- * `columns`, and `layoutDocument` would switch `activePageSize` to those values
- * — defeating the semantic flow's container-width–based layout.
- *
- * Only the block-level layout properties are overridden; everything else
- * (numbering, header/footer refs, vAlign, orientation) is preserved.
- */
 function rewriteSectionBreaksForSemanticFlow(blocks: FlowBlock[], options: LayoutOptions): FlowBlock[] {
   const semanticPageSize = options.pageSize;
   const semanticMargins = options.margins;
@@ -12462,25 +11556,6 @@ function rewriteSectionBreaksForSemanticFlow(blocks: FlowBlock[], options: Layou
   });
 }
 
-/**
- * Computes measurement constraints for each block based on its section's properties.
- *
- * In mixed-orientation documents (e.g., portrait + landscape sections), each section has a
- * different content width. Measuring ALL blocks at the maximum width (the old approach)
- * causes text line breaks to be computed for wider cells than actually rendered, leading to
- * text clipping in table cells with `overflow: hidden` (SD-1962).
- *
- * This function returns a per-block constraint array so each block is measured at its own
- * section column width. Section breaks act as state transitions: each break defines the
- * constraints for subsequent content blocks until the next break. `nextColumn` / explicit
- * `columnBreak` advance the active column index so unequal columns are measured at the
- * destination column width, not the section max.
- *
- * @param options - Layout options containing default page size, margins, and columns
- * @param blocks - Array of flow blocks (content + section breaks)
- * @returns Array parallel to `blocks` with per-block measurement constraints.
- *   Section break entries have the constraints of the section they introduce.
- */
 function computePerSectionConstraints(
   options: LayoutOptions,
   blocks: FlowBlock[],
@@ -13031,9 +12106,6 @@ function* applyNumberingContextToLayoutSteps(
     if (checkpointEveryBlocks != null && pageIndex % checkpointEveryBlocks === 0) {
       yield { phase: 'numbering-context:page', index: pageIndex, total: layout.pages.length };
     }
-    // Retained pages preserve their source-generation object/metadata. Their
-    // current physical/display numbering is applied by the localized resolved
-    // page materializer; mutating them here would corrupt the last-good state.
     if (
       (reuse?.checkpointPageIndex != null && pageIndex < reuse.checkpointPageIndex) ||
       (reuse?.tailAdoption != null &&
@@ -13168,16 +12240,6 @@ function applyLocalizedSectionNumberingCooperatively(
   );
 }
 
-/**
- * Builds numbering context from layout and section metadata.
- *
- * Creates display page information for each page using section-aware numbering
- * (restart, format, etc.). This context is used for page token resolution.
- *
- * @param layout - Current layout with pages
- * @param sections - Section metadata array
- * @returns Numbering context with total pages and display page info
- */
 function buildNumberingContext(
   layout: Layout,
   sections: SectionMetadata[],
@@ -13190,10 +12252,6 @@ function buildNumberingContext(
   const displayPages = computeDisplayPageNumber(layout.pages, sections, chapterInfoByPage).map(
     (displayPage, pageIndex) => ({
       ...displayPage,
-      // An adopted source page can move to a different target index. Physical
-      // page identity belongs to the target layout array, not the retained
-      // Page.number value, which remains source-generation metadata until a
-      // mounted page is materialized.
       physicalPage: pageIndex + 1,
       pageFormat: sectionByIndex.get(displayPage.sectionIndex)?.numbering?.format ?? 'decimal',
     }),
@@ -13260,19 +12318,6 @@ async function buildNumberingContextCooperatively(
   return { totalPages, displayPages };
 }
 
-/**
- * Re-measures affected blocks after token resolution.
- *
- * For each affected block, re-measures it using the measureBlock function
- * and updates the measures array. Unaffected blocks keep their cached measurements.
- *
- * @param blocks - Current blocks array (with resolved tokens)
- * @param measures - Current measures array (parallel to blocks)
- * @param affectedBlockIds - Set of block IDs that need re-measurement
- * @param perBlockConstraints - Per-block measurement constraints (parallel to blocks)
- * @param measureBlock - Function to measure a block
- * @returns Updated measures array with re-measured blocks
- */
 async function remeasureAffectedBlocks(
   blocks: FlowBlock[],
   measures: Measure[],
@@ -13288,7 +12333,6 @@ async function remeasureAffectedBlocks(
   for (let i = 0; i < blocks.length; i++) {
     const block = blocks[i];
 
-    // Only re-measure affected blocks
     if (!affectedBlockIds.has(block.id)) {
       continue;
     }
@@ -13298,7 +12342,6 @@ async function remeasureAffectedBlocks(
     }
 
     try {
-      // Re-measure the block with its section's constraints
       const postBodyLayoutConstraints = { ...perBlockConstraints[i] };
       Object.defineProperty(postBodyLayoutConstraints, V2_RENDER_DIAGNOSTIC_POST_BODY_LAYOUT_MEASUREMENT, {
         configurable: true,
@@ -13307,21 +12350,14 @@ async function remeasureAffectedBlocks(
       });
       const newMeasure = await measureBlock(block, postBodyLayoutConstraints);
 
-      // Update in the measures array
       updatedMeasures[i] = newMeasure;
 
-      // Cache the new measurement using per-block section constraints. Key it with the document's
-      // font signature like every other measure-cache write: a page-token re-measure carries
-      // per-document mapped metrics, so writing it under the empty signature would let a default
-      // document read it and force this document to recompute every render (signature-keyed miss).
       const blockConstraints = perBlockConstraints[i];
       measureCache?.set(block, blockConstraints.maxWidth, blockConstraints.maxHeight, newMeasure, fontSignature);
     } catch (error) {
       throwIfLayoutExecutionAborted(execution);
       if (isPrivateV2SourceToLayoutFailure(error)) throw markPostBodyLayoutFailure(error);
-      // Error handling per plan: log warning, keep prior layout for block
       console.warn(`[incrementalLayout] Failed to re-measure block ${block.id} after token resolution:`, error);
-      // Keep the old measure - don't update updatedMeasures[i]
     }
   }
 

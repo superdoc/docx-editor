@@ -3,7 +3,6 @@
  *
  * @vitest-environment jsdom
  */
-
 import { describe, it, expect, beforeEach, vi } from 'vite-plus/test';
 import { FocusWatchdog } from '../src/focus-watchdog';
 
@@ -25,7 +24,7 @@ describe('FocusWatchdog', () => {
     });
 
     element = document.createElement('div');
-    element.tabIndex = -1; // Make div focusable in jsdom
+    element.tabIndex = -1;
     document.body.appendChild(element);
   });
 
@@ -81,7 +80,7 @@ describe('FocusWatchdog', () => {
       vi.spyOn(console, 'log').mockImplementation(() => {});
       watchdog.setExpectedFocus(element);
       watchdog.start();
-      watchdog.start(); // Second call should be ignored
+      watchdog.start();
       const cleanup = focusElsewhere();
 
       vi.advanceTimersByTime(1000);
@@ -129,12 +128,11 @@ describe('FocusWatchdog', () => {
       document.body.appendChild(other);
       other.focus();
 
-      // Trigger max drifts
-      watchdog.check(); // 1
-      watchdog.check(); // 2
-      watchdog.check(); // 3 - should trigger recovery
+      watchdog.check();
+      watchdog.check();
+      watchdog.check();
 
-      expect(watchdog.getDriftCount()).toBe(0); // Reset after recovery
+      expect(watchdog.getDriftCount()).toBe(0);
 
       document.body.removeChild(other);
     });

@@ -81,15 +81,10 @@ describe('selectionToRects', () => {
   });
 
   it('highlights an empty paragraph row spanned by a table-cell selection (SD-3328)', () => {
-    // Selection 2..26 passes through p1 -> empty paragraph -> p3. The empty line is a
-    // zero-width slice; before the fix the builder skipped it, leaving a gap in the
-    // highlight band (the reported "selection highlight disappears over empty space").
     const rects = selectionToRects(tableEmptyParaLayout, [tableEmptyParaBlock], [tableEmptyParaMeasure], 2, 26);
 
-    // One rect per line: text, empty, text — the empty row must NOT be dropped.
     expect(rects).toHaveLength(3);
 
-    // The middle (empty) row sits vertically between the two text rows and is visible.
     const sorted = [...rects].sort((a, b) => a.y - b.y);
     const emptyRect = sorted[1];
     expect(emptyRect.y).toBeGreaterThan(sorted[0].y);
@@ -98,8 +93,6 @@ describe('selectionToRects', () => {
   });
 
   it('highlights a blank line between body paragraphs spanned by a selection (SD-3328)', () => {
-    // Selection 1..25 passes through p1 -> empty paragraph -> p3 in body text.
-    // The blank line must be highlighted just like inside a table cell.
     const rects = selectionToRects(bodyEmptyParaLayout, bodyEmptyParaBlocks, bodyEmptyParaMeasures, 1, 25);
 
     expect(rects).toHaveLength(3);
@@ -249,7 +242,6 @@ describe('selectionToRects', () => {
 
   describe('table cell spacing.after', () => {
     it('offsets second paragraph rect Y by first paragraph full spacing.after (non-last block)', () => {
-      // Select text in p2 (pmStart: 7, pmEnd: 13)
       const rects = selectionToRects(
         tableSpacingAfterLayout,
         [tableSpacingAfterBlock],
@@ -258,8 +250,6 @@ describe('selectionToRects', () => {
         13,
       );
       expect(rects).toHaveLength(1);
-      // p1 is NOT the last block, so full spacing.after is used (not absorbed)
-      // p2's rect Y = fragment.y + padding.top(0) + p1 height (lineHeight + full spacing.after)
       const expectedY =
         tableSpacingAfterLayout.pages[0].fragments[0].y + (TABLE_CELL_LINE_HEIGHT + TABLE_SPACING_AFTER);
       expect(rects[0].y).toBe(expectedY);
@@ -283,7 +273,6 @@ describe('selectionToRects', () => {
 
   describe('firstLineIndentMode integration', () => {
     it('uses textStartPx for first line of list with firstLineIndentMode', () => {
-      // Create a list item with firstLineIndentMode and textStartPx
       const listBlock: FlowBlock = {
         kind: 'paragraph',
         id: 'list-item-1',
@@ -293,13 +282,13 @@ describe('selectionToRects', () => {
         ],
         attrs: {
           indent: {
-            left: 36, // paraIndentLeft
+            left: 36,
             firstLine: 0,
             hanging: 18,
           },
           wordLayout: {
             firstLineIndentMode: true,
-            textStartPx: 56, // Pre-calculated position: paraIndentLeft + markerWidth + tabWidth
+            textStartPx: 56,
             marker: {
               markerText: '1.',
               markerX: 36,
@@ -355,15 +344,11 @@ describe('selectionToRects', () => {
       const rects = selectionToRects(listLayout, [listBlock], [listMeasure], 1, 19);
 
       expect(rects).toHaveLength(1);
-      // Rect x should be: fragment.x (30) + textStartPx (56) + startX offset
-      // textStartPx is the indent adjustment for first line in firstLineIndentMode
-      // At the start of the line, startX offset is 0, so x = 30 + 56 = 86
       expect(rects[0].x).toBeGreaterThanOrEqual(30 + 56);
-      expect(rects[0].x).toBeLessThan(30 + 56 + 150); // Should be within line width
+      expect(rects[0].x).toBeLessThan(30 + 56 + 150);
     });
 
     it('uses paraIndentLeft for second line of list with firstLineIndentMode', () => {
-      // Create a multi-line list item with firstLineIndentMode
       const multiLineListBlock: FlowBlock = {
         kind: 'paragraph',
         id: 'list-item-multiline',
@@ -379,7 +364,7 @@ describe('selectionToRects', () => {
           },
           wordLayout: {
             firstLineIndentMode: true,
-            textStartPx: 56, // Only applies to first line
+            textStartPx: 56,
             marker: {
               markerText: '1.',
               markerX: 36,
@@ -442,19 +427,15 @@ describe('selectionToRects', () => {
         ],
       };
 
-      // Select only the second line
       const rects = selectionToRects(multiLineListLayout, [multiLineListBlock], [multiLineListMeasure], 17, 33);
 
       expect(rects).toHaveLength(1);
-      // Second line should use paraIndentLeft (36), not textStartPx (56)
-      // Rect x should be: fragment.x (30) + paraIndentLeft (36) + startX offset
-      const expectedMinX = 30 + 36; // fragment.x + paraIndentLeft
+      const expectedMinX = 30 + 36;
       expect(rects[0].x).toBeGreaterThanOrEqual(expectedMinX);
-      expect(rects[0].x).toBeLessThan(30 + 56); // Should not use textStartPx
+      expect(rects[0].x).toBeLessThan(30 + 56);
     });
 
     it('correctly positions selection rects for standard hanging indent list', () => {
-      // Create a standard list item WITHOUT firstLineIndentMode
       const standardListBlock: FlowBlock = {
         kind: 'paragraph',
         id: 'standard-list-item',
@@ -465,7 +446,6 @@ describe('selectionToRects', () => {
             firstLine: 0,
             hanging: 18,
           },
-          // No wordLayout.firstLineIndentMode
         },
       };
 
@@ -515,14 +495,11 @@ describe('selectionToRects', () => {
       const rects = selectionToRects(standardListLayout, [standardListBlock], [standardListMeasure], 1, 22);
 
       expect(rects).toHaveLength(1);
-      // Standard list uses paraIndentLeft (36) for text positioning
-      // Rect x should be: fragment.x (30) + paraIndentLeft (36) + startX offset
       const expectedMinX = 30 + 36;
       expect(rects[0].x).toBeGreaterThanOrEqual(expectedMinX);
     });
 
     it('handles edge case with textStartPx=0 in firstLineIndentMode', () => {
-      // Test edge case where textStartPx is explicitly 0
       const zeroTextStartBlock: FlowBlock = {
         kind: 'paragraph',
         id: 'zero-textstart-list',
@@ -535,7 +512,7 @@ describe('selectionToRects', () => {
           },
           wordLayout: {
             firstLineIndentMode: true,
-            textStartPx: 0, // Explicitly 0
+            textStartPx: 0,
             marker: {
               markerText: '•',
             },
@@ -589,12 +566,10 @@ describe('selectionToRects', () => {
       const rects = selectionToRects(zeroLayout, [zeroTextStartBlock], [zeroMeasure], 1, 15);
 
       expect(rects).toHaveLength(1);
-      // With textStartPx=0, indent adjustment is 0, so rect x is fragment.x + startX
       expect(rects[0].x).toBeGreaterThanOrEqual(30);
     });
 
     it('handles missing wordLayout gracefully (non-list paragraph)', () => {
-      // Ensure non-list paragraphs work correctly without wordLayout
       const regularBlock: FlowBlock = {
         kind: 'paragraph',
         id: 'regular-para',
@@ -602,10 +577,9 @@ describe('selectionToRects', () => {
         attrs: {
           indent: {
             left: 36,
-            firstLine: 18, // First-line indent for non-list
+            firstLine: 18,
             hanging: 0,
           },
-          // No wordLayout
         },
       };
 
@@ -651,9 +625,6 @@ describe('selectionToRects', () => {
       const rects = selectionToRects(regularLayout, [regularBlock], [regularMeasure], 1, 18);
 
       expect(rects).toHaveLength(1);
-      // Non-list paragraph: indent adjustment is paraIndentLeft + firstLineOffset
-      // firstLineOffset = firstLineIndent (18) - hanging (0) = 18
-      // Expected indent adjustment: 36 + 18 = 54
       const expectedMinX = 30 + 54;
       expect(rects[0].x).toBeGreaterThanOrEqual(expectedMinX);
     });
@@ -704,7 +675,6 @@ describe('selectionToRects', () => {
     const helper = new PageGeometryHelper({ layout, pageGap: layout.pageGap });
     const rects = selectionToRects(layout, [simpleBlock], [simpleMeasure], 1, 5, helper);
     expect(rects).toHaveLength(2);
-    // Second page rect should start at pageTop (400 + 30) + fragment.y (0)
     expect(rects[1].y).toBe(430);
   });
 });

@@ -173,10 +173,6 @@ const inlineBoxParagraph = (paddingInlineStart = 4, backgroundColor = '#eef2ff')
   ],
 });
 
-/**
- * Creates a table block with specified cell content for testing.
- * Supports both new multi-block cells and legacy single paragraph cells.
- */
 const tableBlock = (id: string, cellContents: string[][], useMultiBlock = false): TableBlock => ({
   kind: 'table',
   id,
@@ -205,9 +201,6 @@ const tableBlock = (id: string, cellContents: string[][], useMultiBlock = false)
   })),
 });
 
-/**
- * Creates a single-cell table whose content is defined by explicit cell blocks.
- */
 const tableWithCellBlocks = (id: string, blocks: FlowBlock[]): TableBlock => ({
   kind: 'table',
   id,
@@ -337,18 +330,14 @@ describe('MeasureCache', () => {
 
   it('does not share a measure between two documents that map the same block differently', () => {
     const item = block('0-paragraph', 'hello');
-    // Document A measured this block under its font mapping (signature "docA").
     cache.set(item, 400, 600, { totalHeight: 20 }, 'docA');
-    // Document B - identical block content, different mapping - must NOT reuse A's measure.
     expect(cache.get(item, 400, 600, 'docB')).toBeUndefined();
-    // Document A still reuses its own measure.
     expect(cache.get(item, 400, 600, 'docA')?.totalHeight).toBe(20);
   });
 
   it('shares a measure when signatures match (default documents use the empty signature)', () => {
     const item = block('0-paragraph', 'hello');
     cache.set(item, 400, 600, { totalHeight: 20 });
-    // Omitting the signature is the same as '' on both sides, so default documents share cache.
     expect(cache.get(item, 400, 600)?.totalHeight).toBe(20);
     expect(cache.get(item, 400, 600, '')?.totalHeight).toBe(20);
   });
@@ -385,7 +374,6 @@ describe('MeasureCache', () => {
       const item = block('block1', 'test');
       cache.set(item, NaN, 200, { totalHeight: 10 });
       expect(cache.get(item, NaN, 200)).toEqual({ totalHeight: 10 });
-      // NaN should be converted to 0
       expect(cache.get(item, 0, 200)).toEqual({ totalHeight: 10 });
     });
 
@@ -393,21 +381,18 @@ describe('MeasureCache', () => {
       const item = block('block1', 'test');
       cache.set(item, Infinity, 200, { totalHeight: 10 });
       expect(cache.get(item, Infinity, 200)).toEqual({ totalHeight: 10 });
-      // Infinity should be converted to 0
       expect(cache.get(item, 0, 200)).toEqual({ totalHeight: 10 });
     });
 
     it('handles negative dimensions', () => {
       const item = block('block1', 'test');
       cache.set(item, -100, -200, { totalHeight: 10 });
-      // Negative values should be clamped to 0
       expect(cache.get(item, 0, 0)).toEqual({ totalHeight: 10 });
     });
 
     it('handles extremely large dimension values', () => {
       const item = block('block1', 'test');
       cache.set(item, 10_000_000, 10_000_000, { totalHeight: 10 });
-      // Values should be clamped to MAX_DIMENSION (1_000_000)
       expect(cache.get(item, 1_000_000, 1_000_000)).toEqual({ totalHeight: 10 });
     });
 
@@ -432,8 +417,8 @@ describe('MeasureCache', () => {
       let stats = cache.getStats();
       expect(stats.sets).toBe(1);
 
-      cache.get(item, 100, 200); // hit
-      cache.get(item, 200, 300); // miss
+      cache.get(item, 100, 200);
+      cache.get(item, 200, 300);
 
       stats = cache.getStats();
       expect(stats.hits).toBe(1);
@@ -444,20 +429,17 @@ describe('MeasureCache', () => {
     it('handles fractional dimensions by flooring', () => {
       const item = block('block1', 'test');
       cache.set(item, 100.7, 200.9, { totalHeight: 10 });
-      // Fractional values should be floored
       expect(cache.get(item, 100, 200)).toEqual({ totalHeight: 10 });
       expect(cache.get(item, 100.3, 200.5)).toEqual({ totalHeight: 10 });
     });
 
     it('handles null blocks in set() gracefully', () => {
       expect(() => cache.set(null as any, 100, 200, { totalHeight: 10 })).not.toThrow();
-      // Should not be retrievable
       expect(cache.get(null as any, 100, 200)).toBeUndefined();
     });
 
     it('handles undefined blocks in set() gracefully', () => {
       expect(() => cache.set(undefined as any, 100, 200, { totalHeight: 10 })).not.toThrow();
-      // Should not be retrievable
       expect(cache.get(undefined as any, 100, 200)).toBeUndefined();
     });
   });
@@ -468,7 +450,6 @@ describe('MeasureCache', () => {
       const block2 = blockWithImage('p1', imageRun('data:image/png;base64,abc', 200, 100));
 
       cache.set(block1, 400, 600, { totalHeight: 20 });
-      // Different dimensions should result in cache miss
       expect(cache.get(block2, 400, 600)).toBeUndefined();
     });
 
@@ -477,7 +458,6 @@ describe('MeasureCache', () => {
       const block2 = blockWithImage('p1', imageRun('data:image/png;base64,abc', 100, 50));
 
       cache.set(block1, 400, 600, { totalHeight: 20 });
-      // Same dimensions should result in cache hit
       expect(cache.get(block2, 400, 600)).toEqual({ totalHeight: 20 });
     });
 
@@ -486,14 +466,12 @@ describe('MeasureCache', () => {
       const block2 = blockWithImage('p1', imageRun('data:image/png;base64,xyz', 100, 50));
 
       cache.set(block1, 400, 600, { totalHeight: 20 });
-      // Different src should result in cache miss
       expect(cache.get(block2, 400, 600)).toBeUndefined();
     });
 
     it('uses first 50 chars of src for hash (long sources)', () => {
       const longSrc1 = 'data:image/svg+xml;base64,' + 'A'.repeat(100);
       const longSrc2 = 'data:image/svg+xml;base64,' + 'A'.repeat(100);
-      // These should match because first 50 chars are the same
       const block1 = blockWithImage('p1', imageRun(longSrc1, 100, 50));
       const block2 = blockWithImage('p1', imageRun(longSrc2, 100, 50));
 
@@ -504,7 +482,6 @@ describe('MeasureCache', () => {
     it('differentiates when first 50 chars differ (long sources)', () => {
       const longSrc1 = 'data:image/svg+xml;base64,AAAA' + 'X'.repeat(100);
       const longSrc2 = 'data:image/svg+xml;base64,BBBB' + 'X'.repeat(100);
-      // First 50 chars differ, should be cache miss
       const block1 = blockWithImage('p1', imageRun(longSrc1, 100, 50));
       const block2 = blockWithImage('p1', imageRun(longSrc2, 100, 50));
 
@@ -527,13 +504,12 @@ describe('MeasureCache', () => {
         id: 'p1',
         runs: [
           { text: 'Hello ', fontFamily: 'Arial', fontSize: 12 },
-          imageRun('data:image/png;base64,abc', 200, 100), // Different dimensions
+          imageRun('data:image/png;base64,abc', 200, 100),
           { text: ' World', fontFamily: 'Arial', fontSize: 12 },
         ],
       };
 
       cache.set(mixedBlock1, 400, 600, { totalHeight: 30 });
-      // Image dimensions changed, should be cache miss
       expect(cache.get(mixedBlock2, 400, 600)).toBeUndefined();
     });
 
@@ -546,10 +522,7 @@ describe('MeasureCache', () => {
       const multiImageBlock2: FlowBlock = {
         kind: 'paragraph',
         id: 'p1',
-        runs: [
-          imageRun('img1.png', 100, 50),
-          imageRun('img2.png', 80, 60), // Second image height changed
-        ],
+        runs: [imageRun('img1.png', 100, 50), imageRun('img2.png', 80, 60)],
       };
 
       cache.set(multiImageBlock1, 400, 600, { totalHeight: 25 });
@@ -654,12 +627,6 @@ describe('MeasureCache', () => {
     });
 
     it('invalidates cache when an inline in-cell image is resized', () => {
-      // A cell paragraph whose only run is an inline image. Resizing that image
-      // changes the cell's content height and therefore an auto-height row's
-      // geometry. The table hash must account for the image run's dimensions;
-      // otherwise the resized table hits the stale cached measure and the row
-      // keeps its old height until an unrelated edit (regression: in-cell image
-      // resize did not re-fit the table row).
       const big = tableWithCellBlocks('table-img', [
         blockWithImage('table-img-p', imageRun('media/image1.jpeg', 237, 237)),
       ]);
@@ -683,7 +650,6 @@ describe('MeasureCache', () => {
       ]);
 
       cache.set(table1, 800, 600, { totalHeight: 100 });
-      // Different cell content should result in cache miss
       expect(cache.get(table2, 800, 600)).toBeUndefined();
     });
 
@@ -698,7 +664,6 @@ describe('MeasureCache', () => {
       ]);
 
       cache.set(table1, 800, 600, { totalHeight: 100 });
-      // Identical content should result in cache hit
       expect(cache.get(table2, 800, 600)).toEqual({ totalHeight: 100 });
     });
 
@@ -708,10 +673,6 @@ describe('MeasureCache', () => {
       const narrow: TableBlock = { ...tableBlock('table-1', content), columnWidths: [200, 200] };
 
       cache.set(wide, 800, 600, { totalHeight: 100 });
-      // A column-width drag changes geometry only (no border/text/attr change).
-      // Without columnWidths in the key, the shared header/footer measure cache
-      // returns a stale TableMeasure and the resize never paints until an
-      // unrelated edit perturbs the hash. Must be a cache miss.
       expect(cache.get(narrow, 800, 600)).toBeUndefined();
     });
 
@@ -730,8 +691,6 @@ describe('MeasureCache', () => {
       const jittered: TableBlock = { ...tableBlock('table-1', content), columnWidths: [100.3, 299.6] };
 
       cache.set(exact, 800, 600, { totalHeight: 100 });
-      // Math.round in the key prevents spurious misses from float drift between
-      // the resolver (unrounded twips*px) and the readTableColumnWidthsPx fallback.
       expect(cache.get(jittered, 800, 600)).toEqual({ totalHeight: 100 });
     });
 
@@ -743,9 +702,6 @@ describe('MeasureCache', () => {
       });
 
       cache.set(withRowHeight(30), 800, 600, { totalHeight: 100 });
-      // A row-height drag (setRowHeight) changes geometry only; without rowHeight
-      // in the key the shared header/footer measure cache returns a stale
-      // TableMeasure and the resize never paints until an unrelated edit.
       expect(cache.get(withRowHeight(80), 800, 600)).toBeUndefined();
     });
 
@@ -779,7 +735,6 @@ describe('MeasureCache', () => {
       );
 
       cache.set(table1, 800, 600, { totalHeight: 120 });
-      // Multi-block format with identical content should cache hit
       expect(cache.get(table2, 800, 600)).toEqual({ totalHeight: 120 });
     });
 
@@ -859,7 +814,6 @@ describe('MeasureCache', () => {
       );
 
       cache.set(table1, 800, 600, { totalHeight: 90 });
-      // Legacy format with identical content should cache hit
       expect(cache.get(table2, 800, 600)).toEqual({ totalHeight: 90 });
     });
 
@@ -876,7 +830,6 @@ describe('MeasureCache', () => {
       };
 
       cache.set(emptyTable1, 800, 600, { totalHeight: 0 });
-      // Empty tables should cache hit
       expect(cache.get(emptyTable2, 800, 600)).toEqual({ totalHeight: 0 });
     });
 
@@ -888,7 +841,6 @@ describe('MeasureCache', () => {
       };
 
       cache.set(tableNoRows, 800, 600, { totalHeight: 0 });
-      // Should not throw and should cache the value
       expect(cache.get(tableNoRows, 800, 600)).toEqual({ totalHeight: 0 });
     });
 
@@ -899,19 +851,14 @@ describe('MeasureCache', () => {
       ]);
       const table2 = tableBlock('table-1', [
         ['A', 'B'],
-        ['C', 'E'], // Different content in last cell
+        ['C', 'E'],
       ]);
 
       cache.set(table1, 800, 600, { totalHeight: 100 });
-      // Different content should result in cache miss
       expect(cache.get(table2, 800, 600)).toBeUndefined();
     });
 
     it('distinguishes different whitespace counts in table cells', () => {
-      // REGRESSION TEST (PR #1551): Previously whitespace was normalized with /\s+/g
-      // causing "Hello   World" and "Hello World" to incorrectly share cache despite
-      // having different text widths when rendered.
-      // Multiple spaces affect text width, so they MUST produce different cache keys
       const table1: TableBlock = {
         kind: 'table',
         id: 'table-whitespace',
@@ -952,7 +899,6 @@ describe('MeasureCache', () => {
       };
 
       cache.set(table1, 800, 600, { totalHeight: 50 });
-      // Different whitespace counts affect text width, so they should NOT share cache
       expect(cache.get(table2, 800, 600)).toBeUndefined();
     });
 
@@ -998,7 +944,6 @@ describe('MeasureCache', () => {
         };
 
         cache.set(table1, 800, 600, { totalHeight: 50 });
-        // Leading whitespace should produce different cache key
         expect(cache.get(table2, 800, 600)).toBeUndefined();
       });
 
@@ -1043,7 +988,6 @@ describe('MeasureCache', () => {
         };
 
         cache.set(table1, 800, 600, { totalHeight: 50 });
-        // Trailing whitespace should produce different cache key
         expect(cache.get(table2, 800, 600)).toBeUndefined();
       });
 
@@ -1088,7 +1032,6 @@ describe('MeasureCache', () => {
         };
 
         cache.set(table1, 800, 600, { totalHeight: 50 });
-        // Tabs vs spaces should produce different cache key
         expect(cache.get(table2, 800, 600)).toBeUndefined();
       });
 
@@ -1133,7 +1076,6 @@ describe('MeasureCache', () => {
         };
 
         cache.set(table1, 800, 600, { totalHeight: 50 });
-        // Empty string vs whitespace-only should produce different cache key
         expect(cache.get(table2, 800, 600)).toBeUndefined();
       });
     });
@@ -1146,7 +1088,6 @@ describe('MeasureCache', () => {
           {
             id: 'row-0',
             cells: [
-              // Multi-block cell
               {
                 id: 'cell-0-0',
                 blocks: [
@@ -1157,7 +1098,6 @@ describe('MeasureCache', () => {
                   },
                 ],
               },
-              // Legacy cell
               {
                 id: 'cell-0-1',
                 paragraph: {
@@ -1201,7 +1141,6 @@ describe('MeasureCache', () => {
       };
 
       cache.set(tableWithImage, 800, 600, { totalHeight: 80 });
-      // Image runs should not break the hashing logic
       expect(cache.get(tableWithImage, 800, 600)).toEqual({ totalHeight: 80 });
     });
 
@@ -1259,7 +1198,6 @@ describe('MeasureCache', () => {
         };
 
         cache.set(table1, 800, 600, { totalHeight: 50 });
-        // Different fontSize should result in cache miss
         expect(cache.get(table2, 800, 600)).toBeUndefined();
       });
 
@@ -1305,7 +1243,6 @@ describe('MeasureCache', () => {
         };
 
         cache.set(table1, 800, 600, { totalHeight: 50 });
-        // Different fontFamily should result in cache miss
         expect(cache.get(table2, 800, 600)).toBeUndefined();
       });
 
@@ -1351,7 +1288,6 @@ describe('MeasureCache', () => {
         };
 
         cache.set(table1, 800, 600, { totalHeight: 50 });
-        // Different bold should result in cache miss
         expect(cache.get(table2, 800, 600)).toBeUndefined();
       });
 
@@ -1397,7 +1333,6 @@ describe('MeasureCache', () => {
         };
 
         cache.set(table1, 800, 600, { totalHeight: 50 });
-        // Different italic should result in cache miss
         expect(cache.get(table2, 800, 600)).toBeUndefined();
       });
 
@@ -1443,7 +1378,6 @@ describe('MeasureCache', () => {
         };
 
         cache.set(table1, 800, 600, { totalHeight: 50 });
-        // Different color should result in cache miss
         expect(cache.get(table2, 800, 600)).toBeUndefined();
       });
 
@@ -1604,7 +1538,6 @@ describe('MeasureCache', () => {
         };
 
         cache.set(table1, 800, 600, { totalHeight: 50 });
-        // Identical formatting should result in cache hit
         expect(cache.get(table2, 800, 600)).toEqual({ totalHeight: 50 });
       });
     });
@@ -1652,7 +1585,6 @@ describe('MeasureCache', () => {
         };
 
         cache.set(table1, 800, 600, { totalHeight: 50 });
-        // Identical content with undefined fontSize should cache hit
         expect(cache.get(table2, 800, 600)).toEqual({ totalHeight: 50 });
       });
 
@@ -1698,7 +1630,6 @@ describe('MeasureCache', () => {
         };
 
         cache.set(table1, 800, 600, { totalHeight: 50 });
-        // Identical content with undefined fontFamily should cache hit
         expect(cache.get(table2, 800, 600)).toEqual({ totalHeight: 50 });
       });
 
@@ -1744,7 +1675,6 @@ describe('MeasureCache', () => {
         };
 
         cache.set(table1, 800, 600, { totalHeight: 50 });
-        // Adding fontSize should result in cache miss
         expect(cache.get(table2, 800, 600)).toBeUndefined();
       });
 
@@ -1788,7 +1718,7 @@ describe('MeasureCache', () => {
                     runs: [
                       { text: 'Before', fontFamily: 'Arial', fontSize: 12, bold: true },
                       { kind: 'image', src: 'img.png', width: 50, height: 50 },
-                      { text: 'After', fontFamily: 'Arial', fontSize: 14, italic: true }, // fontSize changed
+                      { text: 'After', fontFamily: 'Arial', fontSize: 14, italic: true },
                     ],
                   },
                 },
@@ -1798,7 +1728,6 @@ describe('MeasureCache', () => {
         };
 
         cache.set(table1, 800, 600, { totalHeight: 70 });
-        // Different fontSize in text run should invalidate cache
         expect(cache.get(table2, 800, 600)).toBeUndefined();
       });
 
@@ -1852,7 +1781,7 @@ describe('MeasureCache', () => {
                       {
                         text: 'Hello',
                         fontFamily: 'Arial',
-                        fontSize: 14, // fontSize changed
+                        fontSize: 14,
                         bold: true,
                         trackedChange: {
                           kind: 'insert',
@@ -1870,7 +1799,6 @@ describe('MeasureCache', () => {
         };
 
         cache.set(table1, 800, 600, { totalHeight: 50 });
-        // Formatting change should invalidate even with tracked changes
         expect(cache.get(table2, 800, 600)).toBeUndefined();
       });
 
@@ -1942,18 +1870,9 @@ describe('MeasureCache', () => {
         };
 
         cache.set(table1, 800, 600, { totalHeight: 50 });
-        // Identical formatting and tracked changes should cache hit
         expect(cache.get(table2, 800, 600)).toEqual({ totalHeight: 50 });
       });
     });
-
-    // ============================================================================
-    // Table Cell Paragraph Attribute Caching Tests
-    // These tests verify that paragraph-level attributes (alignment, spacing,
-    // line height, indent, etc.) inside table cells are properly included in
-    // cache keys. This fixes toolbar commands (alignment, line height, indent,
-    // color, highlight) not updating immediately for text inside tables.
-    // ============================================================================
 
     describe('paragraph attribute changes in table cells', () => {
       const tableWithParagraphAttrs = (
@@ -2092,7 +2011,7 @@ describe('MeasureCache', () => {
             indent: { left: 720 },
           };
           const attrs2 = {
-            alignment: 'center', // Changed
+            alignment: 'center',
             spacing: { before: 100, after: 100 },
             indent: { left: 720 },
           };
@@ -2105,14 +2024,6 @@ describe('MeasureCache', () => {
         });
       });
     });
-
-    // ============================================================================
-    // Table-Level and Cell-Level Border Caching Tests
-    // These tests verify that table-level borders (outer and inner borders) and
-    // cell-level borders are properly included in cache keys. This ensures that
-    // slash menu commands like "remove borders" trigger cache invalidation and
-    // re-render immediately, rather than requiring a subsequent keystroke.
-    // ============================================================================
 
     describe('table-level border changes', () => {
       const tableWithBorders = (id: string, text: string, tableBorders?: Record<string, unknown>): TableBlock => ({
@@ -2265,14 +2176,6 @@ describe('MeasureCache', () => {
     });
   });
 
-  // ============================================================================
-  // Paragraph Attribute Caching Tests
-  // These tests verify that paragraph-level attributes (alignment, spacing,
-  // indent, borders, shading, tabs, etc.) are properly included in cache keys.
-  // This is critical for fixing the toolbar command issue where align/center
-  // wasn't updating immediately because the cache key didn't include alignment.
-  // ============================================================================
-
   describe('paragraph attribute caching', () => {
     const paragraphWithAttrs = (id: string, text: string, attrs: Record<string, unknown> = {}): FlowBlock => ({
       kind: 'paragraph',
@@ -2287,7 +2190,6 @@ describe('MeasureCache', () => {
         const block2 = paragraphWithAttrs('p1', 'Hello', { alignment: 'center' });
 
         cache.set(block1, 400, 600, { totalHeight: 20 });
-        // Different alignment should result in cache miss
         expect(cache.get(block2, 400, 600)).toBeUndefined();
       });
 
@@ -2480,7 +2382,7 @@ describe('MeasureCache', () => {
           indent: { left: 720 },
         };
         const attrs2 = {
-          alignment: 'center', // Changed from justify to center
+          alignment: 'center',
           spacing: { before: 100, after: 100 },
           indent: { left: 720 },
         };
@@ -2495,22 +2397,18 @@ describe('MeasureCache', () => {
 
     describe('non-visual attributes (should not affect cache key)', () => {
       it('creates cache hit when only sdt metadata changes', () => {
-        // sdt is non-visual metadata
         const block1 = paragraphWithAttrs('p1', 'Hello', { sdt: { id: '1', tag: 'field1' } });
         const block2 = paragraphWithAttrs('p1', 'Hello', { sdt: { id: '2', tag: 'field2' } });
 
         cache.set(block1, 400, 600, { totalHeight: 20 });
-        // sdt changes should not affect cache key
         expect(cache.get(block2, 400, 600)).toEqual({ totalHeight: 20 });
       });
 
       it('creates cache hit when only wordLayout changes', () => {
-        // wordLayout is computed output, not input
         const block1 = paragraphWithAttrs('p1', 'Hello', { wordLayout: { lines: 1 } });
         const block2 = paragraphWithAttrs('p1', 'Hello', { wordLayout: { lines: 2 } });
 
         cache.set(block1, 400, 600, { totalHeight: 20 });
-        // wordLayout changes should not affect cache key
         expect(cache.get(block2, 400, 600)).toEqual({ totalHeight: 20 });
       });
     });

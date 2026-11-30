@@ -17,7 +17,6 @@ import {
  *
  * @module font-metrics-cache
  */
-
 /**
  * Metrics for a specific font configuration.
  */
@@ -44,9 +43,6 @@ export interface FontMetricsCacheConfig {
   fontKey: string;
 }
 
-/**
- * Printable ASCII range (32-126)
- */
 const PRINTABLE_ASCII = (() => {
   const chars: string[] = [];
   for (let i = 32; i <= 126; i++) {
@@ -55,52 +51,44 @@ const PRINTABLE_ASCII = (() => {
   return chars;
 })();
 
-/**
- * Common Unicode characters beyond ASCII that are frequently used.
- * Includes common punctuation, symbols, and Latin-1 supplement.
- */
 const COMMON_UNICODE = [
-  // Currency symbols
-  '\u00A3', // £
-  '\u00A5', // ¥
-  '\u20AC', // €
-  // Common punctuation
-  '\u2013', // en dash
-  '\u2014', // em dash
-  '\u2018', // left single quote
-  '\u2019', // right single quote
-  '\u201C', // left double quote
-  '\u201D', // right double quote
-  '\u2026', // ellipsis
-  // Common symbols
-  '\u00A9', // ©
-  '\u00AE', // ®
-  '\u2122', // ™
-  '\u00B0', // °
-  '\u00B1', // ±
-  '\u00D7', // ×
-  '\u00F7', // ÷
-  // Latin-1 accented characters (sample)
+  '\u00A3',
+  '\u00A5',
+  '\u20AC',
+  '\u2013',
+  '\u2014',
+  '\u2018',
+  '\u2019',
+  '\u201C',
+  '\u201D',
+  '\u2026',
+  '\u00A9',
+  '\u00AE',
+  '\u2122',
+  '\u00B0',
+  '\u00B1',
+  '\u00D7',
+  '\u00F7',
   '\u00C0',
   '\u00C1',
   '\u00C2',
   '\u00C3',
   '\u00C4',
-  '\u00C5', // À Á Â Ã Ä Å
+  '\u00C5',
   '\u00E0',
   '\u00E1',
   '\u00E2',
   '\u00E3',
   '\u00E4',
-  '\u00E5', // à á â ã ä å
+  '\u00E5',
   '\u00C8',
   '\u00C9',
   '\u00CA',
-  '\u00CB', // È É Ê Ë
+  '\u00CB',
   '\u00E8',
   '\u00E9',
   '\u00EA',
-  '\u00EB', // è é ê ë
+  '\u00EB',
 ];
 
 /**
@@ -143,7 +131,6 @@ export class FontMetricsCache {
   warmCache(fonts: FontMetricsCacheConfig[]): void {
     this.ensureFontGeneration();
     for (const config of fonts) {
-      // Validate fontKey format (should be "family|size|weight|style")
       if (!this.isValidFontKey(config.fontKey)) {
         console.warn(
           `[FontMetricsCache] Invalid fontKey format: "${config.fontKey}". Expected format: "family|size|weight|style". Skipping.`,
@@ -189,7 +176,6 @@ export class FontMetricsCache {
       return cached;
     }
 
-    // Measure the character and cache it
     const width = this.measureCharWidth(fontKey, char);
     metrics.charWidths.set(char, width);
 
@@ -205,7 +191,6 @@ export class FontMetricsCache {
    */
   private measureFont(fontKey: string): FontMetrics {
     if (!this.ctx) {
-      // Canvas not available, return and cache default metrics so callers still get usable values
       const fallbackMetrics = this.createDefaultMetrics(fontKey);
       this.cache.set(fontKey, fallbackMetrics);
       return fallbackMetrics;
@@ -216,22 +201,18 @@ export class FontMetricsCache {
 
     const charWidths = new Map<string, number>();
 
-    // Measure printable ASCII
     for (const char of PRINTABLE_ASCII) {
       const width = this.ctx.measureText(char).width;
       charWidths.set(char, width);
     }
 
-    // Measure common Unicode
     for (const char of COMMON_UNICODE) {
       const width = this.ctx.measureText(char).width;
       charWidths.set(char, width);
     }
 
-    // Calculate space width
     const spaceWidth = charWidths.get(' ') ?? size * 0.25;
 
-    // Calculate average character width
     let totalWidth = 0;
     let count = 0;
     for (const width of charWidths.values()) {
@@ -240,7 +221,6 @@ export class FontMetricsCache {
     }
     const avgCharWidth = count > 0 ? totalWidth / count : size * 0.5;
 
-    // Get font metrics (baseline, line height)
     const textMetrics = this.ctx.measureText('M');
     const ascent = textMetrics.actualBoundingBoxAscent || size * 0.8;
     const descent = textMetrics.actualBoundingBoxDescent || size * 0.2;
@@ -271,7 +251,7 @@ export class FontMetricsCache {
   private measureCharWidth(fontKey: string, char: string): number {
     if (!this.ctx) {
       const { size } = FontMetricsCache.parseFontKey(fontKey);
-      return size * 0.5; // Default fallback
+      return size * 0.5;
     }
 
     const { family, size, weight, style } = FontMetricsCache.parseFontKey(fontKey);
@@ -379,18 +359,15 @@ export class FontMetricsCache {
 
     const [family, size, weight, style] = parts;
 
-    // Validate family is non-empty
     if (!family || family.trim().length === 0) {
       return false;
     }
 
-    // Validate size is a positive number
     const sizeNum = Number(size);
     if (isNaN(sizeNum) || sizeNum <= 0) {
       return false;
     }
 
-    // Validate weight and style are non-empty
     if (!weight || !style) {
       return false;
     }

@@ -275,10 +275,6 @@ export const tableLayout: Layout = {
   ],
 };
 
-// Table cell with an EMPTY paragraph between two text paragraphs (SD-3328).
-// PM layout: p1 "Table text" [2,12), empty para inside pos 14, p3 "More text" [16,26).
-// A selection from 2..26 passes through all three lines; the empty line is a
-// zero-width slice (pmStart === pmEnd === 14) that the rect builder used to skip.
 const tableEmptyParaLineP1 = {
   fromRun: 0,
   fromChar: 0,
@@ -388,10 +384,6 @@ export const tableEmptyParaLayout: Layout = {
   ],
 };
 
-// Body paragraphs with an EMPTY paragraph between two text paragraphs (SD-3328).
-// p1 "First line" [1,11), empty paragraph inside pos 13, p3 "Third line" [15,25).
-// A selection 1..25 passes through all three; the empty line is a zero-width slice
-// that the body rect builder used to skip, leaving a gap in the highlight band.
 export const bodyEmptyParaBlocks: FlowBlock[] = [
   {
     kind: 'paragraph',
@@ -452,7 +444,6 @@ export const bodyEmptyParaLayout: Layout = {
   ],
 };
 
-// Table cell spacing.before — selectionToRects tests (effective spacing, absorption, partial row)
 export const TABLE_SPACING_BEFORE = 12;
 export const TABLE_SPACING_FRAGMENT_Y = 50;
 
@@ -525,7 +516,6 @@ export const tableSpacingBeforeLayout: Layout = {
   ],
 };
 
-// First paragraph absorption: paddingTop === spacing.before => effective 0
 export const TABLE_ABSORBED_PADDING_TOP = 10;
 export const TABLE_ABSORBED_SPACING = 10;
 export const TABLE_ABSORBED_FRAGMENT_Y = 50;
@@ -599,7 +589,6 @@ export const tableSpacingAbsorbedLayout: Layout = {
   ],
 };
 
-// Partial row: startLine > 0 so spacing.before not applied
 export const TABLE_PARTIAL_SPACING = 12;
 export const TABLE_PARTIAL_FRAGMENT_Y = 40;
 
@@ -695,9 +684,6 @@ export const tableSpacingPartialLayout: Layout = {
   ],
 };
 
-// Table cell spacing.after — selectionToRects test
-// Two paragraphs: p1 has spacing.after, p2 is the selection target.
-// Tests that p2's rect Y is offset by p1's effective spacing.after.
 export const TABLE_SPACING_AFTER = 15;
 export const TABLE_SPACING_AFTER_PADDING_BOTTOM = 10;
 const TABLE_SPACING_AFTER_FRAGMENT_Y = 50;
@@ -785,8 +771,6 @@ export const tableSpacingAfterLayout: Layout = {
   ],
 };
 
-// Table cell mixed blocks — selectionToRects should advance past inline images
-// between paragraphs when positioning later paragraph rects.
 export const TABLE_INLINE_IMAGE_HEIGHT = 24;
 export const TABLE_MIXED_BLOCK_FRAGMENT_Y = 60;
 
@@ -882,10 +866,6 @@ export const tableMixedBlockSelectionLayout: Layout = {
   ],
 };
 
-// Mock data for table with rowspan (SD-1626 / IT-22)
-// Table structure:
-// Row 0: [Cell A (rowspan=2)] [Cell B] [Cell C]
-// Row 1:                      [Cell D] [Cell E]  <- Row 1 cells start at gridColumnStart=1
 const rowspanTableParagraph = {
   kind: 'paragraph',
   id: 'rowspan-cell-para',
@@ -911,7 +891,6 @@ export const rowspanTableBlock: FlowBlock = {
     {
       id: 'row-1',
       cells: [
-        // No cell at column 0 - occupied by rowspan from above
         { id: 'cell-d', blocks: [rowspanTableParagraph], attrs: { padding: { top: 2, bottom: 2, left: 4, right: 4 } } },
         { id: 'cell-e', blocks: [rowspanTableParagraph], attrs: { padding: { top: 2, bottom: 2, left: 4, right: 4 } } },
       ],
@@ -974,7 +953,6 @@ export const rowspanTableMeasure: Measure = {
     {
       height: 24,
       cells: [
-        // Row 1 cells start at gridColumnStart=1 (column 0 is occupied by rowspan)
         {
           width: 100,
           height: 24,
@@ -1032,13 +1010,6 @@ export const rowspanTableLayout: Layout = {
   ],
 };
 
-/**
- * Builds table test fixtures with customizable dimensions.
- * Reduces duplication between clickToPosition and dom-mapping table tests.
- *
- * @param opts - Optional table geometry and PM range overrides for the fixture.
- * @returns A table `FlowBlock` and matching `Measure` used by click-mapping tests.
- */
 export function buildTableFixtures(
   opts: {
     cellWidth?: number;
@@ -1123,13 +1094,6 @@ export function buildTableFixtures(
   return { block, measure };
 }
 
-/**
- * Builds table fixtures where the cell contains a list paragraph (wordLayout marker).
- * Exercises the DOM shape that changes during PRs 5–6 (shared flow migration).
- *
- * @param opts - Optional marker, cell geometry, and PM range overrides for the fixture.
- * @returns A table `FlowBlock` and matching `Measure` with list-marker paragraph data.
- */
 export function buildTableWithListFixtures(
   opts: {
     markerText?: string;
@@ -1226,13 +1190,6 @@ export function buildTableWithListFixtures(
   return { block, measure };
 }
 
-/**
- * Builds table fixtures where the cell contains an SDT-wrapped paragraph.
- * Exercises the DOM shape for SDT-inside-table-cell mapping.
- *
- * @param opts - Optional cell geometry and PM range overrides for the SDT fixture.
- * @returns A table `FlowBlock` and matching `Measure` with SDT inline run data.
- */
 export function buildTableWithSdtFixtures(
   opts: {
     cellWidth?: number;

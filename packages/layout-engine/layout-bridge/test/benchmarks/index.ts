@@ -89,7 +89,6 @@ export async function runBenchmarkScenario(config: BenchmarkConfig): Promise<Ben
   const initialDuration = performance.now() - startFull;
 
   const mount = ensureBenchmarkMount();
-  // Benchmark the same persistent paginated reconcile used by the product.
   const painter = createDomPainter({ flowMode: 'paginated' });
   let painterBlocks = doc.blocks;
   let painterMeasures = initial.measures;
@@ -137,7 +136,6 @@ export async function runBenchmarkScenario(config: BenchmarkConfig): Promise<Ben
   previousBlocks = doc.blocks;
   previousLayout = initial.layout;
 
-  // Reset stats so incremental phase captures hit/miss ratios after warm cache.
   measureCache.resetStats();
 
   const durations: number[] = [];

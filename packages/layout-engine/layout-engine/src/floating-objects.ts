@@ -1,17 +1,3 @@
-/**
- * Floating-object manager for text wrapping around anchored images and tables.
- *
- * This module handles:
- * - Registration of anchored images/drawings/tables as exclusion zones
- * - Computing available line width based on floating object positions
- * - Managing exclusion zones per page/column
- *
- * Architecture:
- * - Pass 1: Register anchored objects before laying out paragraphs
- * - Pass 2: Query exclusions during paragraph layout to reduce line widths
- * - Supports rectangular wrapping (Square/TopAndBottom); polygon wrapping (Tight/Through) is pending
- */
-
 import type {
   ImageBlock,
   ImageMeasure,
@@ -127,19 +113,16 @@ export function createFloatingObjectManager(
   return {
     registerDrawing(drawingBlock, measure, resolvedAnchorY, columnIndex, pageNumber) {
       if (!drawingBlock.anchor?.isAnchored) {
-        return; // Not anchored, no exclusion
+        return;
       }
 
       const { wrap, anchor } = drawingBlock;
       const wrapType = wrap?.type ?? 'Inline';
 
       if (wrapType === 'Inline' || wrapType === 'None') {
-        // Inline: no exclusion (flows normally)
-        // None: absolutely positioned, no text flow impact
         return;
       }
 
-      // Compute image X position based on anchor alignment, respecting margins
       const objectWidth = measure.width ?? 0;
       const objectHeight = measure.height ?? 0;
 
@@ -180,10 +163,9 @@ export function createFloatingObjectManager(
 
     registerTable(tableBlock, measure, resolvedAnchorY, columnIndex, pageNumber) {
       if (!tableBlock.anchor?.isAnchored) {
-        return; // Not anchored, no exclusion
+        return;
       }
 
-      // Re-registration follows an anchor paragraph that moved during pagination.
       for (let index = zones.length - 1; index >= 0; index -= 1) {
         if (zones[index].imageBlockId === tableBlock.id) zones.splice(index, 1);
       }
@@ -192,16 +174,12 @@ export function createFloatingObjectManager(
       const wrapType = wrap?.type ?? 'None';
 
       if (wrapType === 'None') {
-        // Tables with wrap type 'None' don't create exclusion zones
-        // They are absolutely positioned without text wrapping
         return;
       }
 
-      // Compute table dimensions from measure
       const tableWidth = measure.totalWidth ?? 0;
       const tableHeight = measure.totalHeight ?? 0;
 
-      // Compute table X position based on anchor alignment
       const x = resolveAnchoredGraphicX(
         anchor,
         columnIndex,
@@ -213,7 +191,7 @@ export function createFloatingObjectManager(
       );
 
       const zone: ExclusionZone = {
-        imageBlockId: tableBlock.id, // Reusing imageBlockId field for table id
+        imageBlockId: tableBlock.id,
         pageNumber,
         columnIndex,
         bounds: {
@@ -236,12 +214,10 @@ export function createFloatingObjectManager(
 
     getExclusionsForLine(lineY, lineHeight, columnIndex, pageNumber) {
       const result = zones.filter((zone) => {
-        // Filter by page and column
         if (zone.pageNumber !== pageNumber || zone.columnIndex !== columnIndex) {
           return false;
         }
 
-        // Check vertical overlap
         const lineTop = lineY;
         const lineBottom = lineY + lineHeight;
         const zoneTop = zone.bounds.y - zone.distances.top;
@@ -262,34 +238,24 @@ export function createFloatingObjectManager(
         return { width: baseWidth, offsetX: 0 };
       }
 
-      // Filter out zones that don't affect horizontal wrapping
       const wrappingZones = exclusions.filter((zone) => zone.wrapMode !== 'none');
 
       if (wrappingZones.length === 0) {
         return { width: baseWidth, offsetX: 0 };
       }
 
-      // Handle multiple overlapping floats by computing boundaries from both sides
-      // Group floats by side (left vs right) based on their actual position
       const leftFloats: ExclusionZone[] = [];
       const rightFloats: ExclusionZone[] = [];
 
-      // Use absolute coordinates for comparison - columnOrigin is the left edge of content.
-      // Resolved geometry honors per-column widths/gaps (SD-2629); equal columns match the old stride.
       const columnOrigin = getColumnX(getColumnGeometry(currentColumns), columnIndex, marginLeft);
       const columnCenter = columnOrigin + baseWidth / 2;
 
       for (const zone of wrappingZones) {
-        // Determine which side the float is on based on wrapMode and position
         if (zone.wrapMode === 'left') {
-          // wrapMode 'left' means the image is on the left side
           leftFloats.push(zone);
         } else if (zone.wrapMode === 'right') {
-          // wrapMode 'right' means the image is on the right side
           rightFloats.push(zone);
         } else if (zone.wrapMode === 'both' || zone.wrapMode === 'largest') {
-          // For 'both' and 'largest', determine side by the zone's center position
-          // Use absolute coordinates for comparison
           const zoneCenter = zone.bounds.x + zone.bounds.width / 2;
           if (zoneCenter < columnCenter) {
             leftFloats.push(zone);
@@ -299,8 +265,6 @@ export function createFloatingObjectManager(
         }
       }
 
-      // Find the rightmost boundary from left floats (most intrusive on left)
-      // distRight is the gap between the image's right edge and text wrapping on its right.
       let leftBoundary = 0;
       for (const zone of leftFloats) {
         const boundary = zone.bounds.x + zone.bounds.width + zone.distances.right;
@@ -309,24 +273,17 @@ export function createFloatingObjectManager(
 
       const columnRightEdge = columnOrigin + baseWidth;
 
-      // Find the leftmost boundary from right floats (most intrusive on right)
-      // distLeft is the gap between the image's left edge and text wrapping on its left.
       let rightBoundary = columnRightEdge;
       for (const zone of rightFloats) {
         const boundary = zone.bounds.x - zone.distances.left;
         rightBoundary = Math.min(rightBoundary, boundary);
       }
 
-      // Compute available width and offset
       const availableWidth = rightBoundary - leftBoundary;
 
-      // Convert absolute leftBoundary to column-relative offset
       const offsetX = Math.max(0, leftBoundary - columnOrigin);
 
-      // Validate width is positive - if floats completely overlap, return minimal width
       if (availableWidth <= 0) {
-        // Floats completely overlap - no room for text
-        // Return minimal width to avoid division by zero in measuring
         return { width: 1, offsetX: 0 };
       }
 
@@ -376,9 +333,6 @@ export function createFloatingObjectManager(
         .map((region) => ({ offsetX: region.left - columnOrigin, width: region.right - region.left }))
         .filter((region) => region.width > 0);
 
-      // Keep the remeasure path constrained when a float consumes the entire
-      // column. An empty result means "no constraint" to legacy callers and
-      // would incorrectly restore full-width text through the exclusion.
       return availableRegions.length > 0 ? availableRegions : [{ offsetX: 0, width: 1 }];
     },
 
@@ -412,16 +366,6 @@ export function createFloatingObjectManager(
     clear() {
       zones.length = 0;
     },
-    /**
-     * Update layout context used for positioning and wrapping (columns, margins, page width).
-     * This method should be called when the layout configuration changes (e.g., section breaks,
-     * column changes, page size changes) to ensure floating objects are positioned and wrapped
-     * correctly relative to the new layout boundaries.
-     *
-     * @param nextColumns - Column layout configuration (width, gap, count)
-     * @param nextMargins - Optional page margins (left, right) in pixels
-     * @param nextPageWidth - Optional total page width in pixels
-     */
     setLayoutContext(nextColumns, nextMargins, nextPageWidth) {
       currentColumns = nextColumns;
       currentMargins = nextMargins;
@@ -431,50 +375,34 @@ export function createFloatingObjectManager(
   };
 }
 
-/**
- * Map ImageWrap.wrapText to ExclusionZone.wrapMode.
- * Determines which side of the image text should wrap.
- */
 function computeWrapMode(wrap: ImageBlock['wrap'], _anchor: ImageBlock['anchor']): ExclusionZone['wrapMode'] {
   if (!wrap) return 'none';
 
   const wrapText = wrap.wrapText ?? 'bothSides';
 
-  // TopAndBottom wrap: no horizontal wrapping
   if (wrap.type === 'TopAndBottom') {
     return 'topBottom';
   }
 
-  // Map wrapText direction to exclusion side
-  // Note: wrapText='left' means "text wraps to the left" → image is on right
   if (wrapText === 'left') return 'right';
   if (wrapText === 'right') return 'left';
   if (wrapText === 'largest') return 'largest';
 
-  // Default: both sides
   return 'both';
 }
 
-/**
- * Map TableWrap.wrapText to ExclusionZone.wrapMode.
- * Determines which side of the table text should wrap.
- */
 function computeTableWrapMode(wrap: TableWrap | undefined): ExclusionZone['wrapMode'] {
   if (!wrap) return 'none';
 
-  // Tables only support Square or None wrap types
   if (wrap.type === 'None') {
     return 'none';
   }
 
   const wrapText = wrap.wrapText ?? 'bothSides';
 
-  // Map wrapText direction to exclusion side
-  // Note: wrapText='left' means "text wraps to the left" → table is on right
   if (wrapText === 'left') return 'right';
   if (wrapText === 'right') return 'left';
   if (wrapText === 'largest') return 'largest';
 
-  // Default: both sides
   return 'both';
 }

@@ -1,11 +1,6 @@
-/**
- * Tests for FontMetricsCache
- */
-
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vite-plus/test';
 import { FontMetricsCache } from '../src/font-metrics-cache';
 
-// Mock canvas for Node.js test environment
 class MockCanvas {
   width = 1;
   height = 1;
@@ -21,7 +16,6 @@ class MockCanvasRenderingContext2D {
   font = '';
 
   measureText(text: string) {
-    // Simple mock: return a width based on text length and font size
     const fontSize = this.getFontSize();
     return {
       width: text.length * fontSize * 0.5,
@@ -42,10 +36,8 @@ describe('FontMetricsCache', () => {
   let originalCreateElement: typeof document.createElement;
 
   beforeEach(() => {
-    // Save original
     originalDocument = (globalThis as typeof globalThis & { document?: typeof document }).document;
 
-    // Mock document if not present
     if (typeof document === 'undefined') {
       (globalThis as typeof globalThis & { document: typeof document }).document = {
         createElement: (tagName: string) => {
@@ -69,7 +61,6 @@ describe('FontMetricsCache', () => {
   });
 
   afterEach(() => {
-    // Restore original
     if (originalDocument === undefined) {
       delete (globalThis as typeof globalThis & { document?: typeof document }).document;
     } else if (originalCreateElement) {
@@ -121,7 +112,6 @@ describe('FontMetricsCache', () => {
       const firstMetrics = cache.getMetrics(fontKey);
       const firstTimestamp = firstMetrics?.measuredAt;
 
-      // Wait a tiny bit to ensure timestamp would differ
       vi.useFakeTimers();
       vi.advanceTimersByTime(10);
 
@@ -176,9 +166,9 @@ describe('FontMetricsCache', () => {
       cache.warmCache([{ fontKey }]);
 
       const metrics = cache.getMetrics(fontKey);
-      expect(metrics?.charWidths.has('\u2013')).toBe(true); // en dash
-      expect(metrics?.charWidths.has('\u2014')).toBe(true); // em dash
-      expect(metrics?.charWidths.has('\u20AC')).toBe(true); // euro
+      expect(metrics?.charWidths.has('\u2013')).toBe(true);
+      expect(metrics?.charWidths.has('\u2014')).toBe(true);
+      expect(metrics?.charWidths.has('\u20AC')).toBe(true);
     });
   });
 
@@ -205,8 +195,7 @@ describe('FontMetricsCache', () => {
       const fontKey = FontMetricsCache.createFontKey('Arial', 16);
       cache.warmCache([{ fontKey }]);
 
-      // Measure a character that might not be in the common set
-      const width = cache.measureChar(fontKey, '\u4E00'); // Chinese character
+      const width = cache.measureChar(fontKey, '\u4E00');
       expect(width).toBeGreaterThan(0);
 
       const metrics = cache.getMetrics(fontKey);
@@ -290,14 +279,11 @@ describe('FontMetricsCache', () => {
       const metricsNormal = cache.getMetrics(keyNormal);
       const metricsBold = cache.getMetrics(keyBold);
 
-      // Bold text is typically wider
       const widthNormal = metricsNormal?.charWidths.get('A') ?? 0;
       const widthBold = metricsBold?.charWidths.get('A') ?? 0;
 
       expect(widthNormal).toBeGreaterThan(0);
       expect(widthBold).toBeGreaterThan(0);
-      // Note: We don't assert bold > normal because in headless environments
-      // the canvas may not respect font weight
     });
 
     it('should treat different font families as separate caches', () => {
@@ -341,7 +327,7 @@ describe('FontMetricsCache', () => {
 
     it('should handle combining characters', () => {
       const fontKey = FontMetricsCache.createFontKey('Arial', 16);
-      const width = cache.measureChar(fontKey, 'e\u0301'); // e with acute accent
+      const width = cache.measureChar(fontKey, 'e\u0301');
       expect(width).toBeGreaterThan(0);
     });
   });
@@ -353,7 +339,6 @@ describe('FontMetricsCache', () => {
 
       const metrics = cache.getMetrics(fontKey);
       expect(metrics?.spaceWidth).toBeGreaterThan(0);
-      // Space width should be less than average character width
       expect(metrics?.spaceWidth).toBeLessThanOrEqual(metrics?.avgCharWidth ?? 0);
     });
 
@@ -362,7 +347,6 @@ describe('FontMetricsCache', () => {
       cache.warmCache([{ fontKey }]);
 
       const metrics = cache.getMetrics(fontKey);
-      // Line height should be >= font size (typically 1.2x or more)
       expect(metrics?.lineHeight).toBeGreaterThanOrEqual(16);
     });
 
@@ -371,7 +355,6 @@ describe('FontMetricsCache', () => {
       cache.warmCache([{ fontKey }]);
 
       const metrics = cache.getMetrics(fontKey);
-      // Baseline should be positive and less than line height
       expect(metrics?.baseline).toBeGreaterThan(0);
       expect(metrics?.baseline).toBeLessThanOrEqual(metrics?.lineHeight ?? 0);
     });
@@ -383,9 +366,8 @@ describe('FontMetricsCache', () => {
       const metrics = cache.getMetrics(fontKey);
       expect(metrics?.avgCharWidth).toBeGreaterThan(0);
 
-      // Average should be reasonable relative to font size
-      expect(metrics?.avgCharWidth).toBeLessThan(16); // Less than font size
-      expect(metrics?.avgCharWidth).toBeGreaterThan(4); // More than quarter size
+      expect(metrics?.avgCharWidth).toBeLessThan(16);
+      expect(metrics?.avgCharWidth).toBeGreaterThan(4);
     });
 
     it('should set measuredAt timestamp', () => {

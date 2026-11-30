@@ -1,7 +1,3 @@
-/**
- * Tests for CacheWarmer
- */
-
 import { describe, it, expect, beforeEach } from 'vite-plus/test';
 import { CacheWarmer } from '../src/cache-warmer';
 import { FontMetricsCache } from '../src/font-metrics-cache';

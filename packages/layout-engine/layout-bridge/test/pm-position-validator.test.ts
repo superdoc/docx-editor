@@ -1,7 +1,3 @@
-/**
- * Tests for PmPositionValidator
- */
-
 import { describe, it, expect, beforeEach } from 'vite-plus/test';
 import { PmPositionValidator } from '../src/pm-position-validator';
 import type { FlowBlock } from '@superdoc/contracts';
@@ -35,10 +31,7 @@ describe('PmPositionValidator', () => {
     });
 
     it('should detect gaps between blocks', () => {
-      const blocks: FlowBlock[] = [
-        createParagraphBlock(0, 10),
-        createParagraphBlock(15, 25), // Gap from 10 to 15
-      ];
+      const blocks: FlowBlock[] = [createParagraphBlock(0, 10), createParagraphBlock(15, 25)];
 
       const result = validator.validate(blocks);
 
@@ -48,10 +41,7 @@ describe('PmPositionValidator', () => {
     });
 
     it('should detect overlapping blocks', () => {
-      const blocks: FlowBlock[] = [
-        createParagraphBlock(0, 15),
-        createParagraphBlock(10, 20), // Overlaps with previous block
-      ];
+      const blocks: FlowBlock[] = [createParagraphBlock(0, 15), createParagraphBlock(10, 20)];
 
       const result = validator.validate(blocks);
 
@@ -60,7 +50,7 @@ describe('PmPositionValidator', () => {
     });
 
     it('should detect out-of-order positions', () => {
-      const blocks: FlowBlock[] = [createParagraphBlock(10, 5)]; // pmEnd < pmStart
+      const blocks: FlowBlock[] = [createParagraphBlock(10, 5)];
 
       const result = validator.validate(blocks);
 
@@ -74,7 +64,7 @@ describe('PmPositionValidator', () => {
           kind: 'paragraph',
           id: 'block-1',
           runs: [],
-          attrs: {}, // Missing pmStart/pmEnd
+          attrs: {},
         },
       ];
 

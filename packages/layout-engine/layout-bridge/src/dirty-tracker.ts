@@ -51,13 +51,12 @@ export class DirtyTracker {
   markPageDirty(pageIndex: number, reason: DirtyRange['reason']): void {
     if (pageIndex < 0) {
       console.warn(`[DirtyTracker] Invalid page index: ${pageIndex}. Must be non-negative. Ignoring.`);
-      return; // Ignore invalid page indices
+      return;
     }
 
     this.dirtyPages.add(pageIndex);
     this.maxPageTracked = Math.max(this.maxPageTracked, pageIndex);
 
-    // Add or update dirty range for this page
     this.addOrMergeRange({
       startPage: pageIndex,
       endPage: pageIndex,
@@ -79,14 +78,13 @@ export class DirtyTracker {
       console.warn(
         `[DirtyTracker] Invalid block range: [${startBlock}, ${endBlock}]. Start must be non-negative and end must be >= start. Ignoring.`,
       );
-      return; // Ignore invalid ranges
+      return;
     }
 
     for (let i = startBlock; i <= endBlock; i++) {
       this.dirtyBlocks.add(i);
     }
 
-    // Add or update dirty range for these blocks
     this.addOrMergeRange({
       startPage: -1,
       endPage: -1,
@@ -106,11 +104,9 @@ export class DirtyTracker {
   markDirtyFrom(startPage: number, reason: DirtyRange['reason']): void {
     if (startPage < 0) {
       console.warn(`[DirtyTracker] Invalid start page: ${startPage}. Must be non-negative. Ignoring.`);
-      return; // Ignore invalid page indices
+      return;
     }
 
-    // Mark from startPage to a reasonable upper bound
-    // We use Number.MAX_SAFE_INTEGER to represent "all remaining pages"
     const endPage = Number.MAX_SAFE_INTEGER;
 
     this.addOrMergeRange({
@@ -121,7 +117,6 @@ export class DirtyTracker {
       reason,
     });
 
-    // Update maxPageTracked
     this.maxPageTracked = Math.max(this.maxPageTracked, startPage);
   }
 
@@ -176,18 +171,15 @@ export class DirtyTracker {
       this.dirtyPages.delete(page);
     }
 
-    // Remove or adjust ranges based on cleared pages
     this.dirtyRanges = this.dirtyRanges.filter((range) => {
       if (range.startPage < 0 || range.endPage < 0) {
-        return true; // Keep block-only ranges
+        return true;
       }
 
-      // For open-ended ranges (endPage = MAX_SAFE_INTEGER), only remove if start page cleared
       if (range.endPage === Number.MAX_SAFE_INTEGER) {
         return !pageSet.has(range.startPage);
       }
 
-      // Check if any page in the range is still dirty
       for (let i = range.startPage; i <= range.endPage; i++) {
         if (!pageSet.has(i) && this.dirtyPages.has(i)) {
           return true;
@@ -224,7 +216,6 @@ export class DirtyTracker {
    * @private
    */
   private addOrMergeRange(newRange: DirtyRange): void {
-    // Try to merge with existing ranges of the same reason
     let merged = false;
 
     for (let i = 0; i < this.dirtyRanges.length; i++) {
@@ -234,7 +225,6 @@ export class DirtyTracker {
         continue;
       }
 
-      // Check if ranges can be merged (pages)
       if (
         existing.startPage >= 0 &&
         newRange.startPage >= 0 &&
@@ -254,7 +244,6 @@ export class DirtyTracker {
         break;
       }
 
-      // Check if ranges can be merged (blocks)
       if (
         existing.startBlock >= 0 &&
         newRange.startBlock >= 0 &&
@@ -298,7 +287,6 @@ export class DirtyTracker {
    * @private
    */
   private rangesOverlap(start1: number, end1: number, start2: number, end2: number): boolean {
-    // Ranges overlap if they intersect or are adjacent (differ by 1)
     return start1 <= end2 + 1 && start2 <= end1 + 1;
   }
 }

@@ -152,9 +152,6 @@ export const getPreferredReserveTrialTargets = (
     if (rounded - floor > preferredDeltaThresholdPx) targets.add(rounded);
   };
 
-  // Try full preferred first, then smaller partial reserves. Full preferred is
-  // Word-like when safe, but large legal footnotes often need an intermediate
-  // target: more than firstLine, less than the whole last footnote.
   [1, 0.75, 0.5, 0.33, 0.25, 0.15].forEach((fraction) => addTarget(floor + delta * fraction));
   [96, 72, 48, 24, 12].forEach((px) => addTarget(floor + Math.min(delta, px)));
 
@@ -276,11 +273,6 @@ const getCandidateRenderedLines = (
   const lastAnchorId = getLastAnchorId(anchorLedger);
   if (lastAnchorId === candidateAnchorId) return anchorLedger.lastAnchorRenderedLines;
 
-  // If the candidate is no longer the last anchor on its page, the mandatory
-  // rule requires it to be rendered fully before the new last anchor receives
-  // only its first line. Treat that as a direct improvement over first-line
-  // rendering while still letting continuationOut checks catch impossible
-  // split states elsewhere.
   return FULL_ANCHOR_RENDER_SENTINEL;
 };
 
@@ -311,9 +303,6 @@ export const summarizeFootnoteWindow = (
     totalPages: layout.pages.length,
     mandatoryOnlyCount: diagnostics.mandatoryOnlyCount,
     deadReserveSum: diagnostics.deadReserveSum,
-    // A current-page anchor split is a continuation created by the page's own
-    // anchor cluster. Continuation-in from prior pages is tracked separately and
-    // is not counted here as a newly introduced split.
     clusterSplitCount: diagnostics.clusterSplitCount,
     candidateRenderedLines: getCandidateRenderedLines(ledgers, candidateAnchorId),
   };
@@ -380,20 +369,11 @@ export const scoreFootnoteWindow = (input: FootnoteWindowScoreInput): FootnoteWi
     mandatoryOnlyTolerancePx,
   );
 
-  // SD-2656: a trial that ELIMINATES a cluster split is a
-  // direct user-visible win. Trade a larger dead-reserve growth for fewer
-  // footnotes splitting across pages. Without this relaxation the scorer
-  // accepts a smaller partial bump that improves mandatory-only count but
-  // leaves the split intact — the user sees no change.
   const eliminatesSplitInWindow = beforeWindowDiagnostics.clusterSplitCount > afterWindowDiagnostics.clusterSplitCount;
   const eliminatesSplitInDoc = beforeDocumentDiagnostics.clusterSplitCount > afterDocumentDiagnostics.clusterSplitCount;
 
   if (after.totalPages > before.totalPages) {
-    // SD-2656: allow exactly +1 page when the
-    // trial eliminates a doc-level cluster split. Mirrors Word's behavior of
-    // growing the document by one page to keep a footnote together when body
-    // content is densely packed. Larger growth caps did not improve the
-    // remaining splits because they hit other gates.
+    // SD-2656: Word grows the document by one page to keep a footnote together on dense pages.
     const grewByOne = after.totalPages === before.totalPages + 1;
     if (!(grewByOne && eliminatesSplitInDoc)) {
       return { accept: false, reason: 'page-count-grew', before, after };

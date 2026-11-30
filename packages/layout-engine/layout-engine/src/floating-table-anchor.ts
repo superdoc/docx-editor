@@ -24,14 +24,6 @@ export function clampPageRelativeFloatingTableY(block: TableBlock, y: number): n
   return block.anchor?.vRelativeFrom === 'page' ? Math.max(0, y) : y;
 }
 
-/**
- * Floating tables in FlowBlock order do not carry Word's anchor-paragraph pointer.
- * When {@link TableBlock.attrs.anchorParagraphId} is set at import time, that wins.
- * Otherwise a paragraph-relative table anchors to the next regular paragraph. Negative
- * text-relative offsets (vertAnchor="text" with negative tblpY) use the preceding
- * paragraph's text bottom as their vertical reference.
- */
-
 function runText(run: Run): string {
   if (run.kind != null && run.kind !== 'text') return '';
   return 'text' in run && typeof run.text === 'string' ? run.text : '';
@@ -91,7 +83,6 @@ function* findNearestParagraphIndexSteps(
   return previous ?? (yield* findNextParagraphIndexSteps(blocks, fromIndex, len, checkpointEveryBlocks));
 }
 
-/** True when offsetV is line-scoped (w:tblpY in the first-line range). */
 function isLineScopedTblpY(measures: Measure[], paragraphIndex: number, offsetV: number): boolean {
   const measure = measures[paragraphIndex];
   if (measure?.kind !== 'paragraph') return false;
@@ -128,7 +119,6 @@ function horizontalWrapMargin(wrap?: TableWrap): number {
   return (wrap?.distLeft ?? 0) + (wrap?.distRight ?? 0);
 }
 
-/** Sub-pixel slack from column-width rescaling during measure. */
 function measureRoundingSlack(columnCount: number): number {
   return Math.max(1, columnCount) * 0.5;
 }

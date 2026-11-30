@@ -17,12 +17,6 @@ import type {
   TableMeasure,
 } from '@superdoc/contracts';
 
-// ---------------------------------------------------------------------------
-// Fixture helpers — geometry is fully controlled so assertions are exact.
-// Segment widths stand in for the canvas-measured widths the real measurer
-// produces; the readback consumes them as data (no canvas in the node test env).
-// ---------------------------------------------------------------------------
-
 const textRun = (text: string, pmStart: number, extra?: Partial<Run>): Run =>
   ({ kind: 'text', text, fontFamily: 'Arial', fontSize: 16, pmStart, pmEnd: pmStart + text.length, ...extra }) as Run;
 
@@ -96,11 +90,9 @@ describe('collectSegmentGeometry', () => {
 
     const l = frag.lines[0];
     expect(l.lineIndex).toBe(0);
-    expect(l.contentLeft).toBe(30); // fragment.x + indent(0) + alignment(0)
+    expect(l.contentLeft).toBe(30);
     expect(l.contentWidth).toBe(90);
     expect(l.direction).toBe('ltr');
-    // top = fragment.y(10) + pageTop(0); baseline = top + halfLeading + ascent
-    // halfLeading = (20 - 12 - 4)/2 = 2 -> baseline = 10 + 2 + 12 = 24
     expect(l.top).toBe(10);
     expect(l.baseline).toBe(24);
 
@@ -147,8 +139,8 @@ describe('collectSegmentGeometry', () => {
 
     expect(frag.lines.map((l) => l.lineIndex)).toEqual([0, 1]);
     expect(frag.lines[0].top).toBe(100);
-    expect(frag.lines[1].top).toBe(120); // 100 + first line height (20)
-    expect(frag.bounds.height).toBe(44); // 20 + 24
+    expect(frag.lines[1].top).toBe(120);
+    expect(frag.bounds.height).toBe(44);
   });
 
   it('centers and right-aligns content within the available width', () => {
@@ -162,7 +154,6 @@ describe('collectSegmentGeometry', () => {
       [centerBlock],
       [paragraphMeasure([line()])],
     ).fragments[0];
-    // alignmentOffset = (300 - 100) / 2 = 100
     expect(centered.lines[0].contentLeft).toBe(100);
     expect(centered.lines[0].segments[0].x).toBe(100);
 
@@ -171,7 +162,6 @@ describe('collectSegmentGeometry', () => {
       [rightBlock],
       [paragraphMeasure([line()])],
     ).fragments[0];
-    // alignmentOffset = 300 - 100 = 200
     expect(rightAligned.lines[0].contentLeft).toBe(200);
     expect(rightAligned.lines[0].segments[0].x).toBe(200);
   });
@@ -229,7 +219,6 @@ describe('collectSegmentGeometry', () => {
       width: 210,
       segments: [
         { runIndex: 0, fromChar: 0, toChar: 1, width: 10 },
-        // explicit x (tab-aligned) resets the running cursor
         { runIndex: 1, fromChar: 0, toChar: 1, width: 10, x: 200 },
       ],
     });
@@ -238,14 +227,13 @@ describe('collectSegmentGeometry', () => {
     const frag = collectSegmentGeometry(layout, [block], [paragraphMeasure([line])]).fragments[0];
 
     expect(frag.lines[0].flags?.tabAligned).toBe(true);
-    expect(frag.lines[0].segments[0].x).toBe(5); // fragment.x + 0
-    expect(frag.lines[0].segments[1].x).toBe(205); // fragment.x + explicit 200
+    expect(frag.lines[0].segments[0].x).toBe(5);
+    expect(frag.lines[0].segments[1].x).toBe(205);
   });
 
   it('preserves run-relative offsets for surrogate pairs and combining marks', () => {
-    // "a" + combining acute, then an emoji surrogate pair.
-    const combining = 'á'; // 2 UTF-16 code units
-    const emoji = '😀'; // 2 UTF-16 code units (1 grapheme)
+    const combining = 'á';
+    const emoji = '😀';
     const block = paragraphBlock('u1', [textRun(combining + emoji, 1)]);
     const line = makeLine({
       toChar: 4,
@@ -298,7 +286,6 @@ describe('collectSegmentGeometry', () => {
   });
 
   it('resolves a simple RTL paragraph with mirrored, right-aligned geometry', () => {
-    // Pure Hebrew, single run/segment of width 40 in a 300px fragment.
     const block = paragraphBlock('rtl1', [textRun('שלום', 1)], {
       directionContext: { inlineDirection: 'rtl' },
     } as unknown as ParagraphAttrs);
@@ -310,16 +297,12 @@ describe('collectSegmentGeometry', () => {
     expect(frag.diagnostics).toBeUndefined();
     const l = frag.lines[0];
     expect(l.direction).toBe('rtl');
-    // RTL defaults to visual-right alignment: alignmentOffset = 300 - 40 = 260.
     expect(l.contentLeft).toBe(260);
     expect(l.contentWidth).toBe(40);
-    // The single segment's logical box mirrors about the content box: its visual
-    // left edge is contentLeft + contentWidth - (0 + 40) = 260.
     expect(l.segments).toEqual([{ segmentIndex: 0, runIndex: 0, fromChar: 0, toChar: 4, x: 260, width: 40 }]);
   });
 
   it('emits RTL segments in visual (left-to-right paint) order, mirrored', () => {
-    // Two logical segments; the visual order is their reverse.
     const block = paragraphBlock('rtl2', [textRun('שלום', 1)], {
       directionContext: { inlineDirection: 'rtl' },
     } as unknown as ParagraphAttrs);
@@ -335,8 +318,6 @@ describe('collectSegmentGeometry', () => {
 
     const frag = collectSegmentGeometry(layout, [block], [paragraphMeasure([line])]).fragments[0];
     expect(frag.diagnostics).toBeUndefined();
-    // contentLeft 260, contentWidth 40. Logical seg0 [0..2] mirrors to x=280,
-    // logical seg1 [2..4] mirrors to x=260; array is in visual l-to-r order.
     expect(frag.lines[0].segments).toEqual([
       { segmentIndex: 1, runIndex: 0, fromChar: 2, toChar: 4, x: 260, width: 20 },
       { segmentIndex: 0, runIndex: 0, fromChar: 0, toChar: 2, x: 280, width: 20 },
@@ -436,8 +417,6 @@ describe('collectSegmentGeometry', () => {
   });
 
   it('flags justified lines without an approximation diagnostic (exact painter-consistent slack)', () => {
-    // "justify me" as the true (only) line of its paragraph is never stretched —
-    // Word never justifies the last line of a paragraph.
     const block = paragraphBlock('j1', [textRun('justify me', 1)], { alignment: 'justify' } as ParagraphAttrs);
     const line = makeLine({
       toChar: 10,
@@ -449,19 +428,13 @@ describe('collectSegmentGeometry', () => {
 
     const frag = collectSegmentGeometry(layout, [block], [paragraphMeasure([line])]).fragments[0];
     expect(frag.lines[0].flags?.justified).toBe(true);
-    // justify anchors content at the left edge (pre-justify natural widths)
     expect(frag.lines[0].contentLeft).toBe(0);
-    // Last line of the paragraph: shouldApplyJustify is false, so no slack.
     expect(frag.lines[0].segments[0].x).toBe(0);
     expect(frag.lines[0].segments[0].width).toBe(100);
     expect(frag.diagnostics).toBeUndefined();
   });
 
   it('stretches a non-last justified line by the exact painter word-spacing slack, and leaves the true last line natural', () => {
-    // "aa bb cc dd" split across two lines of one run: line 1 = "aa bb " (2
-    // spaces, natural width 60 in a 100px available column -> 40px slack over 2
-    // spaces = 20px/space); line 2 = "cc dd" is the true last line of the
-    // paragraph, so Word never stretches it.
     const text = 'aa bb cc dd';
     const block = paragraphBlock('j2', [textRun(text, 1)], { alignment: 'justify' } as ParagraphAttrs);
     const line1 = makeLine({
@@ -483,16 +456,11 @@ describe('collectSegmentGeometry', () => {
     const frag = collectSegmentGeometry(layout, [block], [paragraphMeasure([line1, line2])]).fragments[0];
     expect(frag.diagnostics).toBeUndefined();
 
-    // Line 1 (justified, stretched): one segment covering the whole line, so
-    // its stretched width fills the full available width exactly. contentWidth
-    // tracks the rendered (stretched) span, not the natural 60px — consumers
-    // (host hit-test) rely on this to clamp/scale a click correctly.
     expect(frag.lines[0].flags?.justified).toBe(true);
     expect(frag.lines[0].contentWidth).toBe(100);
     expect(frag.lines[0].segments[0].x).toBe(0);
     expect(frag.lines[0].segments[0].width).toBe(100);
 
-    // Line 2 (true last line): natural, unstretched geometry.
     expect(frag.lines[1].flags?.justified).toBe(true);
     expect(frag.lines[1].contentWidth).toBe(50);
     expect(frag.lines[1].segments[0].x).toBe(0);
@@ -500,11 +468,6 @@ describe('collectSegmentGeometry', () => {
   });
 
   it('accumulates justify slack across multiple segments on one justified line', () => {
-    // Three runs: "aa bb " (bold, 2 spaces) + "cc " (plain, 1 space) share
-    // line 1 (not the true last line); "dd" alone is line 2, the true last
-    // line of the paragraph (never stretched). The second segment's x on
-    // line 1 must include the full slack from segment 0's two spaces, not
-    // just its own single space.
     const block = paragraphBlock('j3', [textRun('aa bb ', 1, { bold: true }), textRun('cc ', 7), textRun('dd', 10)], {
       alignment: 'justify',
     } as ParagraphAttrs);
@@ -534,14 +497,12 @@ describe('collectSegmentGeometry', () => {
     const frag = collectSegmentGeometry(layout, [block], [paragraphMeasure([line1, line2])]).fragments[0];
     expect(frag.diagnostics).toBeUndefined();
 
-    // slack = 120 - 90 = 30 over 3 spaces (2 in segment 0, 1 in segment 1) = 10px/space.
     const segments = frag.lines[0].segments;
     expect(segments[0]!.x).toBe(0);
-    expect(segments[0]!.width).toBe(60 + 10 * 2); // both spaces are inside segment 0
-    expect(segments[1]!.x).toBe(60 + 10 * 2); // full slack from segment 0's spaces precedes segment 1
-    expect(segments[1]!.width).toBe(30 + 10 * 1); // segment 1's own space also stretches its width
+    expect(segments[0]!.width).toBe(60 + 10 * 2);
+    expect(segments[1]!.x).toBe(60 + 10 * 2);
+    expect(segments[1]!.width).toBe(30 + 10 * 1);
 
-    // True last line of the paragraph: natural, unstretched.
     expect(frag.lines[1].segments[0]!.x).toBe(0);
     expect(frag.lines[1].segments[0]!.width).toBe(20);
   });
@@ -803,11 +764,6 @@ describe('collectSegmentGeometry', () => {
   });
 
   it('stretches segment width, not just x, for inter-character (no-space, e.g. CJK) justify boundaries inside a segment', () => {
-    // "ABCDEF" (no spaces) is line 1, split into two segments of 3 chars each,
-    // not the true last line ("X" alone is line 2). An inter-character
-    // justification plan stretches after every character (boundaries 1..6).
-    // Each 3-char segment straddles THREE of those boundaries internally, so
-    // its width — not just its start x — must grow by their combined slack.
     const block = paragraphBlock('j4', [textRun('ABCDEF', 1), textRun('X', 7)], {
       alignment: 'justify',
     } as ParagraphAttrs);
@@ -840,17 +796,12 @@ describe('collectSegmentGeometry', () => {
     expect(frag.lines[0].flags?.justified).toBe(true);
     expect(frag.lines[0].contentWidth).toBe(90);
 
-    // slack = (90 - 60) / 6 boundaries = 5px/boundary. Segment 0 (chars 0-3)
-    // straddles boundaries 1,2,3 -> +15px; segment 1 (chars 3-6) straddles
-    // boundaries 4,5,6 -> +15px. Each segment's OWN width grows by its share,
-    // not just its start x, and the two segments still tile contiguously.
     const segments = frag.lines[0].segments;
     expect(segments[0]!.x).toBe(0);
     expect(segments[0]!.width).toBe(30 + 15);
     expect(segments[1]!.x).toBe(45);
     expect(segments[1]!.width).toBe(30 + 15);
 
-    // True last line: natural, unstretched.
     expect(frag.lines[1].segments[0]!.x).toBe(0);
     expect(frag.lines[1].segments[0]!.width).toBe(10);
   });
@@ -861,7 +812,6 @@ describe('collectSegmentGeometry', () => {
     const layout = singlePageLayout([paraFragment({ blockId: 'ind1', x: 5, width: 400 })]);
 
     const frag = collectSegmentGeometry(layout, [block], [paragraphMeasure([line])]).fragments[0];
-    // contentLeft = fragment.x(5) + indent.left(40) + alignment(0)
     expect(frag.lines[0].contentLeft).toBe(45);
     expect(frag.lines[0].segments[0].x).toBe(45);
   });
@@ -909,14 +859,6 @@ describe('collectSegmentGeometry', () => {
     expect(frag.lines[0].segments[0].x).toBe(53);
   });
 
-  // NOTE: A word-layout list-paragraph text-start case from the source branch is
-  // intentionally omitted here. Its expected first-line text-start (56px) depends
-  // on the `resolveListMarkerGeometry` rework in
-  // `superdoc/public/shared/common/list-marker-utils.ts`, which is explicitly out
-  // of scope for the caret-placement port (the two promoted click-caret proofs use
-  // plain body / header / footer / footnote targets, never list items). Porting the
-  // shared list-marker change would broaden the diff beyond the approved surface.
-
   it('accounts for page top on a later page', () => {
     const block = paragraphBlock('p2', [textRun('second page', 1)]);
     const line = makeLine({ toChar: 11, width: 80, segments: [{ runIndex: 0, fromChar: 0, toChar: 11, width: 80 }] });
@@ -933,7 +875,6 @@ describe('collectSegmentGeometry', () => {
     const out = collectSegmentGeometry(layout, [block], [paragraphMeasure([line])]);
     const frag = out.fragments[0];
     expect(frag.pageIndex).toBe(1);
-    // pageTop = 800 + pageGap(10) = 810; top = 810 + fragment.y(50) = 860
     expect(frag.lines[0].top).toBe(860);
     expect(frag.bounds.y).toBe(860);
   });
@@ -942,7 +883,6 @@ describe('collectSegmentGeometry', () => {
     const block = paragraphBlock('present', [textRun('x', 1)]);
     const layout = singlePageLayout([paraFragment({ blockId: 'absent' })]);
 
-    // blockId 'absent' has no matching block.
     const frag = collectSegmentGeometry(layout, [block], [paragraphMeasure([makeLine({})])]).fragments[0];
     expect(frag.lines).toEqual([]);
     expect(frag.diagnostics).toEqual([{ code: 'missing-measure' }]);

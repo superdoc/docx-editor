@@ -1,21 +1,6 @@
-/**
- * Unit tests for getCommentKey() function in diff.ts
- * Tests the comment hashing logic used for cache invalidation
- */
-
 import { describe, it, expect } from 'vite-plus/test';
 import type { Run } from '@superdoc/contracts';
 
-// Import the internal function for testing
-// Since getCommentKey is not exported, we'll test it through computeDirtyRegions
-// which uses it internally. For direct testing, we'd need to export it or use
-// a testing-specific approach. Here we'll create a local version that mirrors
-// the implementation.
-
-/**
- * Local implementation of getCommentKey for testing purposes.
- * This mirrors the actual implementation in diff.ts.
- */
 type CommentAnnotation = {
   commentId?: string;
   internal?: boolean;
@@ -248,7 +233,6 @@ describe('getCommentKey', () => {
         fontSize: 12,
         comments: [{ commentId: 'comment|with|pipes', internal: false }],
       } as Run;
-      // Pipes in commentId could cause parsing issues, but the function doesn't escape them
       expect(getCommentKey(run)).toBe('comment|with|pipes:0');
     });
 

@@ -262,16 +262,10 @@ it('preserves the exact pagination owner through header/footer layout', () => {
   expect(owner).toHaveBeenCalledTimes(1);
 });
 
-/**
- * Helper to check if a page contains a block with the given ID.
- */
 const pageContainsBlock = (page: { fragments: Array<{ blockId: string }> }, blockId: string): boolean => {
   return page.fragments.some((f) => f.blockId === blockId);
 };
 
-/**
- * Helper to assert that a page contains expected block IDs.
- */
 const _expectPageContainsBlocks = (page: { fragments: Array<{ blockId: string }> }, blockIds: string[]): void => {
   blockIds.forEach((blockId) => {
     expect(page.fragments.some((f) => f.blockId === blockId)).toBe(true);
@@ -473,18 +467,12 @@ describe('layoutDocument', () => {
   });
 
   it('caps the fill at the resolved column count when w:num exceeds the supplied widths (SD-2629)', () => {
-    // count:4 but only two explicit widths -> the resolved count is 2 (Word renders min(num,
-    // widths)). The fill loop must advance through 2 columns then start a new page, NOT into
-    // phantom columns 3-4. Before SD-2629, advanceColumn read the raw count (4) while width math
-    // read the clamped count (2): two answers for "how many columns exist".
     const options: LayoutOptions = {
       pageSize: { w: 600, h: 800 },
       margins: { top: 40, right: 40, bottom: 40, left: 40 },
       columns: { count: 4, gap: 20, widths: [192, 384], equalWidth: false },
     };
 
-    // Eight 350px lines: each 720px column fits two, so a 2-column page holds four lines -> exactly
-    // two pages. Under the bug (4 columns), all eight fit on one page across four column positions.
     const layout = layoutDocument([block], [makeMeasure([350, 350, 350, 350, 350, 350, 350, 350])], options);
 
     const columnXs = new Set(layout.pages.flatMap((page) => page.fragments.map((fragment) => Math.round(fragment.x))));
@@ -499,27 +487,16 @@ describe('layoutDocument', () => {
       columns: { count: 4, gap: 20, widths: [192, 384], equalWidth: false },
     };
     const layout = layoutDocument([block], [makeMeasure([350])], options);
-    // count:4 with two widths renders two columns; metadata must not advertise four.
     expect(layout.columns).toEqual({ count: 2, gap: 20, widths: [192, 384], equalWidth: false });
     expect(layout.pages[0].columns).toEqual({ count: 2, gap: 20, widths: [192, 384], equalWidth: false });
   });
 
   it('places explicit columns at authored widths driven by per-column gaps (SD-2629 step 4)', () => {
-    // The step-4 flip: explicit widths are no longer scaled to fill the content box, and each
-    // column is positioned by its own gap. Three authored 192px columns (sum 576) sit in a 720px
-    // content box with per-column gaps [0, 48]; total 624 < 720 leaves trailing space (Word does
-    // not stretch authored widths). Per-column geometry:
-    //   col0 @ 40                                  (left margin)
-    //   col1 @ 40 + 192 + gaps[0]=0          = 232
-    //   col2 @ 40 + 192 + 0 + 192 + gaps[1]=48 = 472
-    // Before the flip, normalize scaled the widths to ~240px and applied the scalar gap (0),
-    // placing the columns at 40 / 280 / 520. This test fails on the pre-flip engine.
     const options: LayoutOptions = {
       pageSize: { w: 800, h: 800 },
       margins: { top: 40, right: 40, bottom: 40, left: 40 },
       columns: { count: 3, gap: 0, widths: [192, 192, 192], gaps: [0, 48], equalWidth: false },
     };
-    // One 700px line per column: each 720px-tall column holds exactly one, filling all three.
     const layout = layoutDocument([block], [makeMeasure([700, 700, 700])], options);
 
     expect(layout.pages).toHaveLength(1);
@@ -553,8 +530,6 @@ describe('layoutDocument', () => {
   });
 
   it('resolves mid-page region column metadata to the rendered count (SD-2629)', () => {
-    // A continuous break to count:4 with two widths must surface as a 2-column region, not 4 - the
-    // renderer prefers columnRegions over page.columns and reads the config raw.
     const blocks: FlowBlock[] = [
       { kind: 'paragraph', id: 'intro', runs: [] },
       {
@@ -581,11 +556,6 @@ describe('layoutDocument', () => {
   });
 
   it('emits page.columnRegions for continuous section breaks that change column config mid-page', () => {
-    // Two sections on the same page: first 2-col with separator, then a
-    // continuous break that switches to 3-col still with separator. The
-    // layout engine should record a ConstraintBoundary and surface it on
-    // page.columnRegions so the renderer can bound each separator to the
-    // correct Y range.
     const blocks: FlowBlock[] = [
       { kind: 'paragraph', id: 'intro', runs: [] },
       {
@@ -610,15 +580,11 @@ describe('layoutDocument', () => {
     const regions = layout.pages[0].columnRegions;
     expect(regions).toBeDefined();
     expect(regions!.length).toBeGreaterThanOrEqual(2);
-    // First region covers the initial 2-col layout from topMargin to the boundary.
     expect(regions![0].yStart).toBe(40);
     expect(regions![0].columns).toEqual({ count: 2, gap: 20, withSeparator: true });
-    // Second region picks up the continuous break's 3-col config and ends at
-    // the bottom of the content area.
     const last = regions![regions!.length - 1];
     expect(last.columns).toMatchObject({ count: 3, gap: 20, withSeparator: true });
     expect(last.yEnd).toBe(800 - 40);
-    // Regions must tile (no gaps, no overlap).
     for (let i = 1; i < regions!.length; i++) {
       expect(regions![i].yStart).toBe(regions![i - 1].yEnd);
     }
@@ -713,81 +679,66 @@ describe('layoutDocument', () => {
   });
 
   it('handles spacingBefore larger than page content area without infinite loop', () => {
-    // Regression test: When spacingBefore exceeds the entire content area (e.g., tiny page height
-    // or very large spacing), the layout engine should complete without infinite looping.
-    // This can happen when header/footer layout has minimal height constraints.
     const blockWithLargeSpacing: FlowBlock = {
       kind: 'paragraph',
       id: 'large-spacing',
       runs: [],
       attrs: {
-        spacing: { before: 500 }, // Much larger than content area
+        spacing: { before: 500 },
       },
     };
 
     const measures: Measure[] = [makeMeasure([20])];
 
-    // Use a very small page to create a tiny content area
     const tinyPageOptions: LayoutOptions = {
-      pageSize: { w: 200, h: 50 }, // Very short page
-      margins: { top: 10, right: 10, bottom: 10, left: 10 }, // Content area = 30px
+      pageSize: { w: 200, h: 50 },
+      margins: { top: 10, right: 10, bottom: 10, left: 10 },
     };
 
-    // This should complete without hanging (spacingBefore 500 > content area 30)
     const layout = layoutDocument([blockWithLargeSpacing], measures, tinyPageOptions);
 
-    // Layout should produce valid output - content is placed even if spacing is truncated
     expect(layout.pages.length).toBeGreaterThan(0);
     expect(layout.pages[0].fragments.length).toBeGreaterThan(0);
 
-    // Verify the spacing was skipped and fragment is at topMargin (10), not topMargin + spacing (510)
     const fragment = layout.pages[0].fragments[0];
-    expect(fragment.y).toBe(tinyPageOptions.margins!.top); // Should be at topMargin (10)
+    expect(fragment.y).toBe(tinyPageOptions.margins!.top);
 
-    // Verify only one page was created (content fits after skipping spacing)
     expect(layout.pages.length).toBe(1);
   });
 
   it('handles spacingBefore equal to content area height (boundary condition)', () => {
-    // Edge case: spacingBefore exactly equals the content area height.
-    // This triggers the infinite loop guard after advancing to a new page.
-    // When spacing (31) is just over the content area (30), attempting to apply it
-    // after advancing to a fresh page still fails, triggering the guard.
     const blockWithExactSpacing: FlowBlock = {
       kind: 'paragraph',
       id: 'exact-spacing',
       runs: [],
       attrs: {
-        spacing: { before: 31 }, // Slightly larger than content area (50 - 10 - 10 = 30)
+        spacing: { before: 31 },
       },
     };
 
-    const measures: Measure[] = [makeMeasure([10])]; // Content must fit after skipping spacing
+    const measures: Measure[] = [makeMeasure([10])];
 
     const exactPageOptions: LayoutOptions = {
       pageSize: { w: 200, h: 50 },
-      margins: { top: 10, right: 10, bottom: 10, left: 10 }, // Content area = 30px
+      margins: { top: 10, right: 10, bottom: 10, left: 10 },
     };
 
     const layout = layoutDocument([blockWithExactSpacing], measures, exactPageOptions);
 
-    // Should complete without hanging
     expect(layout.pages.length).toBeGreaterThan(0);
     expect(layout.pages[0].fragments.length).toBeGreaterThan(0);
 
-    // When spacing exceeds content area, it should be skipped and content placed at topMargin
     const fragment = layout.pages[0].fragments[0];
     expect(fragment.y).toBe(exactPageOptions.margins!.top);
   });
 
   it('handles very small content area with spacing that still fits', () => {
-    // Edge case: Content area is very small but spacing is even smaller and should fit.
     const blockWithSmallSpacing: FlowBlock = {
       kind: 'paragraph',
       id: 'small-spacing',
       runs: [],
       attrs: {
-        spacing: { before: 5 }, // Small spacing that fits in small content area
+        spacing: { before: 5 },
       },
     };
 
@@ -795,15 +746,13 @@ describe('layoutDocument', () => {
 
     const smallPageOptions: LayoutOptions = {
       pageSize: { w: 200, h: 40 },
-      margins: { top: 10, right: 10, bottom: 10, left: 10 }, // Content area = 20px
+      margins: { top: 10, right: 10, bottom: 10, left: 10 },
     };
 
     const layout = layoutDocument([blockWithSmallSpacing], measures, smallPageOptions);
 
-    // Should complete without hanging
     expect(layout.pages.length).toBeGreaterThan(0);
 
-    // Spacing should be applied (5px from top margin)
     const fragment = layout.pages[0].fragments[0];
     expect(fragment.y).toBe(smallPageOptions.margins!.top + 5);
     expect(layout.pages.length).toBe(1);
@@ -854,7 +803,6 @@ describe('layoutDocument', () => {
   });
 
   it('adjusts paragraph fragment width when anchored image creates exclusion zone', () => {
-    // Create an anchored image on the left with Square wrap
     const imageBlock: ImageBlock = {
       kind: 'image',
       id: 'img-1',
@@ -871,7 +819,7 @@ describe('layoutDocument', () => {
       },
       wrap: {
         type: 'Square',
-        wrapText: 'right', // Image on left, text wraps to right
+        wrapText: 'right',
         distLeft: 5,
         distRight: 10,
       },
@@ -883,7 +831,6 @@ describe('layoutDocument', () => {
       height: 150,
     };
 
-    // Create a paragraph that should wrap around the image
     const paragraphBlock: FlowBlock = {
       kind: 'paragraph',
       id: 'para-1',
@@ -892,10 +839,7 @@ describe('layoutDocument', () => {
 
     const paragraphMeasure = makeMeasure([20, 20, 20]);
 
-    // Provide remeasureParagraph callback to enable float-aware text wrapping
     const remeasureParagraph = mock((_block: FlowBlock, _maxWidth: number): ParagraphMeasure => {
-      // Remeasure paragraph at reduced width
-      // For this test, just return the same measure with adjusted width
       return makeMeasure([20, 20, 20]);
     });
 
@@ -908,19 +852,14 @@ describe('layoutDocument', () => {
     const fragments = layout.pages[0].fragments;
     expect(fragments).toHaveLength(2);
 
-    // First fragment is the anchored image
     const imageFragment = fragments[0] as ImageFragment;
     expect(imageFragment.kind).toBe('image');
     expect(imageFragment.isAnchored).toBe(true);
     expect(imageFragment.zIndex).toBe(1);
 
-    // Second fragment remains column-wide; line segments own float offsets so
-    // later lines can return to full width below the image.
     const paraFragment = fragments[1] as ParaFragment;
     expect(paraFragment.kind).toBe('para');
 
-    // The image is positioned at left margin (50px)
-    // Exclusion boundary: imageX + imageWidth + distRight = 50 + 200 + 10 = 260px
     const imageX = DEFAULT_OPTIONS.margins!.left;
     const exclusionBoundary = imageX + 200 + 10;
 
@@ -947,7 +886,7 @@ describe('layoutDocument', () => {
         alignH: 'center',
       },
       wrap: {
-        type: 'TopAndBottom', // No horizontal wrapping
+        type: 'TopAndBottom',
       },
     };
 
@@ -970,7 +909,6 @@ describe('layoutDocument', () => {
     const paraFragment = layout.pages[0].fragments[1] as ParaFragment;
     const contentWidth = DEFAULT_OPTIONS.pageSize!.w - DEFAULT_OPTIONS.margins!.left - DEFAULT_OPTIONS.margins!.right;
 
-    // Fragment should use full width since TopAndBottom doesn't create horizontal exclusions
     expect(paraFragment.x).toBe(DEFAULT_OPTIONS.margins!.left);
     expect(paraFragment.width).toBe(contentWidth);
   });
@@ -986,7 +924,7 @@ describe('layoutDocument', () => {
       },
       wrap: {
         type: 'Square',
-        wrapText: 'right', // Table on left, text wraps to right
+        wrapText: 'right',
         distLeft: 5,
         distRight: 10,
       },
@@ -1902,7 +1840,6 @@ describe('layoutDocument', () => {
     expect(layout.pages.length).toBeGreaterThan(1);
     expect(layout.pages[0].margins).toMatchObject({ top: 40, bottom: 40 });
     const secondPage = layout.pages[1];
-    // Without header content, body uses base margins. Header/footer distances are stored separately.
     expect(secondPage.margins).toMatchObject({ top: 40, bottom: 40, header: 120, footer: 90 });
     expect(secondPage.fragments[0].y).toBe(40);
   });
@@ -1939,30 +1876,29 @@ describe('layoutDocument', () => {
   });
 
   it('handles consecutive section breaks with cumulative margin updates', () => {
-    // Test that section breaks can update margins independently
     const section1: FlowBlock = {
       kind: 'sectionBreak',
       id: 'sb-1',
-      margins: { header: 100 }, // Only update header
+      margins: { header: 100 },
     };
     const section2: FlowBlock = {
       kind: 'sectionBreak',
       id: 'sb-2',
-      margins: { footer: 120 }, // Only update footer
+      margins: { footer: 120 },
     };
 
     const blocks: FlowBlock[] = [
       { kind: 'paragraph', id: 'p1', runs: [] },
       section1,
-      section2, // Both section breaks before any content
+      section2,
       { kind: 'paragraph', id: 'p2', runs: [] },
     ];
 
     const measures: Measure[] = [
-      makeMeasure(Array(8).fill(40)), // p1: fills first page
+      makeMeasure(Array(8).fill(40)),
       { kind: 'sectionBreak' },
       { kind: 'sectionBreak' },
-      makeMeasure(Array(10).fill(40)), // p2: on next page with both margins applied
+      makeMeasure(Array(10).fill(40)),
     ];
 
     const options: LayoutOptions = {
@@ -1974,13 +1910,11 @@ describe('layoutDocument', () => {
 
     expect(layout.pages.length).toBeGreaterThanOrEqual(2);
 
-    // Second page should have header/footer distances stored, but body uses base margins
-    // without actual header/footer content
     const secondPage = layout.pages[1];
-    expect(secondPage.margins?.top).toBe(40); // base margin (no header content)
-    expect(secondPage.margins?.bottom).toBe(40); // base margin (no footer content)
-    expect(secondPage.margins?.header).toBe(100); // from section1
-    expect(secondPage.margins?.footer).toBe(120); // from section2
+    expect(secondPage.margins?.top).toBe(40);
+    expect(secondPage.margins?.bottom).toBe(40);
+    expect(secondPage.margins?.header).toBe(100);
+    expect(secondPage.margins?.footer).toBe(120);
   });
 
   it('handles section break at page boundary', () => {
@@ -1998,10 +1932,10 @@ describe('layoutDocument', () => {
     ];
 
     const measures: Measure[] = [
-      makeMeasure(Array(7).fill(40)), // p1: fills most of first page
-      makeMeasure([40]), // p2: finishes first page, triggers page break
-      { kind: 'sectionBreak' }, // section margins apply to next page
-      makeMeasure([40]), // p3: on new page with section margins
+      makeMeasure(Array(7).fill(40)),
+      makeMeasure([40]),
+      { kind: 'sectionBreak' },
+      makeMeasure([40]),
     ];
 
     const options: LayoutOptions = {
@@ -2011,7 +1945,6 @@ describe('layoutDocument', () => {
 
     const layout = layoutDocument(blocks, measures, options);
 
-    // p3 appears on a new page with header/footer distances, body at base margins
     const pageWithP3 = layout.pages.find((p) => p.fragments.some((f) => f.blockId === 'p3'));
     expect(pageWithP3?.margins).toMatchObject({ top: 40, bottom: 40, header: 150, footer: 100 });
   });
@@ -2185,7 +2118,6 @@ describe('layoutDocument', () => {
     const layout = layoutDocument(blocks, measures, options);
 
     const secondPage = layout.pages[1];
-    // Header distance is stored, but body starts at base top margin (no header content)
     expect(secondPage.margins?.top).toBe(40);
     expect(secondPage.margins?.bottom).toBe(40);
     expect(secondPage.margins?.header).toBe(120);
@@ -2214,7 +2146,6 @@ describe('layoutDocument', () => {
     const layout = layoutDocument(blocks, measures, options);
 
     const secondPage = layout.pages[1];
-    // Footer distance is stored, but body ends at base bottom margin (no footer content)
     expect(secondPage.margins?.top).toBe(40);
     expect(secondPage.margins?.bottom).toBe(40);
     expect(secondPage.margins?.footer).toBe(100);
@@ -2271,12 +2202,10 @@ describe('layoutDocument', () => {
       };
 
       const layout = layoutDocument(blocks, measures, options);
-      // Should create 2 pages due to forced break from requirePageBoundary
       expect(layout.pages.length).toBe(2);
       expect(pageContainsBlock(layout.pages[0], 'p1')).toBe(true);
       expect(pageContainsBlock(layout.pages[1], 'p2')).toBe(true);
 
-      // Header/footer distances apply, body uses base margins (no header/footer content)
       expect(layout.pages[1].margins).toMatchObject({ top: 40, bottom: 40, header: 100, footer: 80 });
     });
     it('continuous type: applies margins from next page without forcing break', () => {
@@ -2293,11 +2222,7 @@ describe('layoutDocument', () => {
         { kind: 'paragraph', id: 'p2', runs: [] },
       ];
 
-      const measures: Measure[] = [
-        makeMeasure([60]), // Small paragraph
-        { kind: 'sectionBreak' },
-        makeMeasure([40]), // Another small paragraph
-      ];
+      const measures: Measure[] = [makeMeasure([60]), { kind: 'sectionBreak' }, makeMeasure([40])];
 
       const options: LayoutOptions = {
         pageSize: { w: 400, h: 400 },
@@ -2306,13 +2231,9 @@ describe('layoutDocument', () => {
 
       const layout = layoutDocument(blocks, measures, options);
 
-      // Should fit on one page since continuous doesn't force break
       expect(layout.pages.length).toBe(1);
-      expect(layout.pages[0].fragments).toHaveLength(2); // p1 and p2 both on page 1
-      expect(layout.pages[0].margins).toMatchObject({ top: 40, bottom: 40 }); // Original margins
-
-      // If there was a second page, it would have the new margins
-      // (test this with content that overflows)
+      expect(layout.pages[0].fragments).toHaveLength(2);
+      expect(layout.pages[0].margins).toMatchObject({ top: 40, bottom: 40 });
     });
 
     it('nextPage type: forces a page break', () => {
@@ -2338,12 +2259,10 @@ describe('layoutDocument', () => {
 
       const layout = layoutDocument(blocks, measures, options);
 
-      // Should create 2 pages due to forced break
       expect(layout.pages.length).toBe(2);
       expect(layout.pages[0].fragments.some((f) => f.blockId === 'p1')).toBe(true);
       expect(layout.pages[1].fragments.some((f) => f.blockId === 'p2')).toBe(true);
 
-      // Header/footer distances apply, body uses base margins
       expect(layout.pages[1].margins).toMatchObject({ top: 40, bottom: 40, header: 100, footer: 80 });
     });
 
@@ -2457,13 +2376,11 @@ describe('layoutDocument', () => {
 
       const layout = layoutDocument(blocks, measures, options);
 
-      // p1 is on page 1 (odd), section break requires even page
-      // Should insert blank page 2, content on page 2
       expect(layout.pages.length).toBeGreaterThanOrEqual(2);
 
       const pageWithP2 = layout.pages.find((p) => p.fragments.some((f) => f.blockId === 'p2'));
       expect(pageWithP2).toBeDefined();
-      expect(pageWithP2!.number % 2).toBe(0); // Must be even
+      expect(pageWithP2!.number % 2).toBe(0);
       expect(pageWithP2!.margins).toMatchObject({ top: 40, bottom: 40, header: 120, footer: 90 });
     });
 
@@ -2483,8 +2400,8 @@ describe('layoutDocument', () => {
       ];
 
       const measures: Measure[] = [
-        makeMeasure(Array(8).fill(40)), // Fill page 1
-        makeMeasure([40]), // Start page 2 (even)
+        makeMeasure(Array(8).fill(40)),
+        makeMeasure([40]),
         { kind: 'sectionBreak' },
         makeMeasure([40]),
       ];
@@ -2496,10 +2413,9 @@ describe('layoutDocument', () => {
 
       const layout = layoutDocument(blocks, measures, options);
 
-      // p1 fills page 1, p1b starts page 2 (even), oddPage break needs page 3 (odd)
       const pageWithP2 = layout.pages.find((p) => p.fragments.some((f) => f.blockId === 'p2'));
       expect(pageWithP2).toBeDefined();
-      expect(pageWithP2!.number % 2).toBe(1); // Must be odd
+      expect(pageWithP2!.number % 2).toBe(1);
       expect(pageWithP2!.margins).toMatchObject({ top: 40, bottom: 40, header: 110, footer: 85 });
     });
 
@@ -2526,9 +2442,8 @@ describe('layoutDocument', () => {
 
       const layout = layoutDocument(blocks, measures, options);
 
-      // Page 1 (odd) has p1, evenPage break should create page 2 (even) for p2
       expect(layout.pages.length).toBe(2);
-      expect(layout.pages[1].number).toBe(2); // Even page
+      expect(layout.pages[1].number).toBe(2);
       expect(layout.pages[1].fragments.some((f) => f.blockId === 'p2')).toBe(true);
     });
 
@@ -2548,8 +2463,8 @@ describe('layoutDocument', () => {
       ];
 
       const measures: Measure[] = [
-        makeMeasure(Array(8).fill(40)), // Fill page 1
-        makeMeasure([40]), // Start page 2 (even)
+        makeMeasure(Array(8).fill(40)),
+        makeMeasure([40]),
         { kind: 'sectionBreak' },
         makeMeasure([40]),
       ];
@@ -2561,9 +2476,8 @@ describe('layoutDocument', () => {
 
       const layout = layoutDocument(blocks, measures, options);
 
-      // p1 on page 1, p1b on page 2 (even), oddPage needs page 3 (odd)
       expect(layout.pages.length).toBe(3);
-      expect(layout.pages[2].number).toBe(3); // Odd page
+      expect(layout.pages[2].number).toBe(3);
       expect(layout.pages[2].fragments.some((f) => f.blockId === 'p2')).toBe(true);
     });
   });
@@ -2574,7 +2488,7 @@ describe('layoutDocument', () => {
         kind: 'sectionBreak',
         id: 'sb-1',
         type: 'nextPage',
-        pageSize: { w: 600, h: 400 }, // Landscape
+        pageSize: { w: 600, h: 400 },
         margins: {},
       };
 
@@ -2587,17 +2501,15 @@ describe('layoutDocument', () => {
       const measures: Measure[] = [makeMeasure([40]), { kind: 'sectionBreak' }, makeMeasure([40])];
 
       const options: LayoutOptions = {
-        pageSize: { w: 400, h: 600 }, // Portrait default
+        pageSize: { w: 400, h: 600 },
         margins: { top: 40, right: 30, bottom: 40, left: 30 },
       };
 
       const layout = layoutDocument(blocks, measures, options);
 
-      // p1 on page 1 with default size (portrait)
-      expect(layout.pages[0].size).toBeUndefined(); // Same as global default
+      expect(layout.pages[0].size).toBeUndefined();
       expect(layout.pageSize).toEqual({ w: 400, h: 600 });
 
-      // p2 on page 2 with landscape size
       expect(layout.pages[1].size).toEqual({ w: 600, h: 400 });
     });
 
@@ -2606,7 +2518,7 @@ describe('layoutDocument', () => {
         kind: 'sectionBreak',
         id: 'sb-1',
         type: 'nextPage',
-        pageSize: { w: 792, h: 612 }, // 11" x 8.5" landscape
+        pageSize: { w: 792, h: 612 },
         orientation: 'landscape',
         margins: {},
       };
@@ -2615,17 +2527,17 @@ describe('layoutDocument', () => {
         kind: 'sectionBreak',
         id: 'sb-2',
         type: 'nextPage',
-        pageSize: { w: 612, h: 792 }, // 8.5" x 11" portrait
+        pageSize: { w: 612, h: 792 },
         orientation: 'portrait',
         margins: {},
       };
 
       const blocks: FlowBlock[] = [
-        { kind: 'paragraph', id: 'p1', runs: [] }, // Portrait page
+        { kind: 'paragraph', id: 'p1', runs: [] },
         toLandscape,
-        { kind: 'paragraph', id: 'p2', runs: [] }, // Landscape page
+        { kind: 'paragraph', id: 'p2', runs: [] },
         toPortrait,
-        { kind: 'paragraph', id: 'p3', runs: [] }, // Back to portrait
+        { kind: 'paragraph', id: 'p3', runs: [] },
       ];
 
       const measures: Measure[] = [
@@ -2637,7 +2549,7 @@ describe('layoutDocument', () => {
       ];
 
       const options: LayoutOptions = {
-        pageSize: { w: 612, h: 792 }, // Letter portrait
+        pageSize: { w: 612, h: 792 },
         margins: { top: 40, right: 30, bottom: 40, left: 30 },
       };
 
@@ -2645,13 +2557,10 @@ describe('layoutDocument', () => {
 
       expect(layout.pages.length).toBe(3);
 
-      // Page 1: default portrait (no size override)
       expect(layout.pages[0].size).toBeUndefined();
 
-      // Page 2: landscape
       expect(layout.pages[1].size).toEqual({ w: 792, h: 612 });
 
-      // Page 3: back to portrait (matches global default, so no size override)
       expect(layout.pages[2].size).toBeUndefined();
     });
 
@@ -2659,7 +2568,7 @@ describe('layoutDocument', () => {
       const sectionBreak: FlowBlock = {
         kind: 'sectionBreak',
         id: 'sb-1',
-        type: 'continuous', // Should not force break, but applies size from next page
+        type: 'continuous',
         pageSize: { w: 500, h: 700 },
         margins: {},
       };
@@ -2670,11 +2579,7 @@ describe('layoutDocument', () => {
         { kind: 'paragraph', id: 'p2', runs: [] },
       ];
 
-      const measures: Measure[] = [
-        makeMeasure(Array(13).fill(40)), // Fill first page (content height = 600 - 80 margins = 520, 520/40 = 13 lines)
-        { kind: 'sectionBreak' },
-        makeMeasure([40]), // This will go to next page
-      ];
+      const measures: Measure[] = [makeMeasure(Array(13).fill(40)), { kind: 'sectionBreak' }, makeMeasure([40])];
 
       const options: LayoutOptions = {
         pageSize: { w: 400, h: 600 },
@@ -2685,15 +2590,12 @@ describe('layoutDocument', () => {
 
       expect(layout.pages.length).toBe(2);
 
-      // First page uses default size
       expect(layout.pages[0].size).toBeUndefined();
 
-      // Second page uses new size (from section break)
       expect(layout.pages[1].size).toEqual({ w: 500, h: 700 });
     });
 
     it('applies next section properties at end-tagged breaks (DOCX sectPr semantics)', () => {
-      // Simulate DOCX-derived breaks: break A ends section 1, break B defines next section (landscape)
       const p1: FlowBlock = { kind: 'paragraph', id: 'p1', runs: [] };
       const endSection1: SectionBreakBlock = {
         kind: 'sectionBreak',
@@ -2722,13 +2624,12 @@ describe('layoutDocument', () => {
       ];
 
       const options: LayoutOptions = {
-        pageSize: { w: 612, h: 792 }, // Letter portrait
+        pageSize: { w: 612, h: 792 },
         margins: { top: 40, right: 30, bottom: 40, left: 30 },
       };
 
       const layout = layoutDocument(blocks, measures, options);
       expect(layout.pages.length).toBe(2);
-      // Page 2 (created after endSection1) should use startSection2 properties (landscape)
       expect(layout.pages[1].size).toEqual({ w: 792, h: 612 });
     });
   });
@@ -2739,7 +2640,7 @@ describe('layoutDocument', () => {
         kind: 'sectionBreak',
         id: 'sb-1',
         type: 'nextPage',
-        columns: { count: 2, gap: 48 }, // 2 columns, 0.5" gap
+        columns: { count: 2, gap: 48 },
         margins: {},
       };
 
@@ -2749,11 +2650,7 @@ describe('layoutDocument', () => {
         { kind: 'paragraph', id: 'p2', runs: [] },
       ];
 
-      const measures: Measure[] = [
-        makeMeasure([40]),
-        { kind: 'sectionBreak' },
-        makeMeasure([350, 350]), // Two tall lines that will flow into columns
-      ];
+      const measures: Measure[] = [makeMeasure([40]), { kind: 'sectionBreak' }, makeMeasure([350, 350])];
 
       const options: LayoutOptions = {
         pageSize: { w: 612, h: 792 },
@@ -2762,19 +2659,16 @@ describe('layoutDocument', () => {
 
       const layout = layoutDocument(blocks, measures, options);
 
-      // Page 1: single column (default)
       const p1Fragment = layout.pages[0].fragments.find((f) => f.blockId === 'p1');
-      expect(p1Fragment?.x).toBe(72); // Left margin
-      expect(p1Fragment?.width).toBe(468); // Full content width
+      expect(p1Fragment?.x).toBe(72);
+      expect(p1Fragment?.width).toBe(468);
 
-      // Page 2: two columns
       const page2 = layout.pages[1];
       const p2Fragments = page2.fragments.filter((f) => f.blockId === 'p2');
-      expect(p2Fragments.length).toBe(2); // Two fragments for two columns
+      expect(p2Fragments.length).toBe(2);
 
-      // Column width = (612 - 72*2 - 48) / 2 = 210
-      expect(p2Fragments[0].x).toBe(72); // First column
-      expect(p2Fragments[1].x).toBe(72 + 210 + 48); // Second column (left + width + gap)
+      expect(p2Fragments[0].x).toBe(72);
+      expect(p2Fragments[1].x).toBe(72 + 210 + 48);
       expect(p2Fragments[0].width).toBe(210);
       expect(p2Fragments[1].width).toBe(210);
     });
@@ -2788,12 +2682,11 @@ describe('layoutDocument', () => {
         margins: {},
       };
 
-      // Use nextPage to force p3 to start on page 2, preserving 2-column layout
       const forceBreak: FlowBlock = {
         kind: 'sectionBreak',
         id: 'sb-force',
         type: 'nextPage',
-        columns: { count: 2, gap: 48 }, // Must explicitly specify columns per OOXML spec
+        columns: { count: 2, gap: 48 },
         margins: {},
       };
 
@@ -2801,7 +2694,7 @@ describe('layoutDocument', () => {
         { kind: 'paragraph', id: 'p1', runs: [] },
         toTwoColumns,
         { kind: 'paragraph', id: 'p2', runs: [] },
-        forceBreak, // Force page break so p3 starts fresh
+        forceBreak,
         { kind: 'paragraph', id: 'p3', runs: [] },
       ];
 
@@ -2810,7 +2703,7 @@ describe('layoutDocument', () => {
         { kind: 'sectionBreak' },
         makeMeasure([40]),
         { kind: 'sectionBreak' },
-        makeMeasure([350, 350]), // Spans columns on page 2
+        makeMeasure([350, 350]),
       ];
 
       const options: LayoutOptions = {
@@ -2820,17 +2713,15 @@ describe('layoutDocument', () => {
 
       const layout = layoutDocument(blocks, measures, options);
 
-      // Page 1: p1 in single column, p2 in two columns (Phase 3B mid-page change)
       const page1 = layout.pages[0];
       const p1Fragments = page1.fragments.filter((f) => f.blockId === 'p1');
       const p2Fragments = page1.fragments.filter((f) => f.blockId === 'p2');
-      expect(p1Fragments[0].width).toBe(468); // Single column
-      expect(p2Fragments[0].width).toBe(210); // Two columns (mid-page change!)
+      expect(p1Fragments[0].width).toBe(468);
+      expect(p2Fragments[0].width).toBe(210);
 
-      // Page 2: p3 with two columns (continues from previous region)
       const page2 = layout.pages[1];
       const p3Fragments = page2.fragments.filter((f) => f.blockId === 'p3');
-      expect(p3Fragments[0].width).toBe(210); // Column width
+      expect(p3Fragments[0].width).toBe(210);
     });
 
     it('handles single to multi-column to single transitions', () => {
@@ -2875,17 +2766,14 @@ describe('layoutDocument', () => {
 
       expect(layout.pages.length).toBe(3);
 
-      // Page 1: single
       const p1 = layout.pages[0].fragments[0];
-      expect(p1.width).toBe(468); // Full content width
+      expect(p1.width).toBe(468);
 
-      // Page 2: two columns
       const p2 = layout.pages[1].fragments[0];
-      expect(p2.width).toBe(210); // Column width
+      expect(p2.width).toBe(210);
 
-      // Page 3: back to single
       const p3 = layout.pages[2].fragments[0];
-      expect(p3.width).toBe(468); // Full content width again
+      expect(p3.width).toBe(468);
     });
   });
 
@@ -2905,11 +2793,7 @@ describe('layoutDocument', () => {
         { kind: 'paragraph', id: 'p2', runs: [], attrs: { widowControl: false } },
       ];
 
-      const measures: Measure[] = [
-        makeMeasure([40]), // p1: single small line
-        { kind: 'sectionBreak' },
-        makeMeasure([350, 350]), // p2: two tall lines that will flow into columns
-      ];
+      const measures: Measure[] = [makeMeasure([40]), { kind: 'sectionBreak' }, makeMeasure([350, 350])];
 
       const options: LayoutOptions = {
         pageSize: { w: 612, h: 792 },
@@ -2918,26 +2802,21 @@ describe('layoutDocument', () => {
 
       const layout = layoutDocument(blocks, measures, options);
 
-      // Should be on same page (mid-page region change)
       expect(layout.pages.length).toBe(1);
 
       const page = layout.pages[0];
 
-      // p1 should be full width (single column)
       const p1Fragments = page.fragments.filter((f) => f.blockId === 'p1');
-      expect(p1Fragments[0].width).toBe(468); // Full width
+      expect(p1Fragments[0].width).toBe(468);
 
-      // p2 should be in two columns (mid-page region)
       const p2Fragments = page.fragments.filter((f) => f.blockId === 'p2');
-      expect(p2Fragments.length).toBe(2); // Two fragments for two columns
+      expect(p2Fragments.length).toBe(2);
 
-      // Column width = (612 - 72*2 - 48) / 2 = 210
-      expect(p2Fragments[0].width).toBe(210); // First column
-      expect(p2Fragments[1].width).toBe(210); // Second column
+      expect(p2Fragments[0].width).toBe(210);
+      expect(p2Fragments[1].width).toBe(210);
 
-      // Verify X positions
-      expect(p2Fragments[0].x).toBe(72); // First column
-      expect(p2Fragments[1].x).toBe(72 + 210 + 48); // Second column
+      expect(p2Fragments[0].x).toBe(72);
+      expect(p2Fragments[1].x).toBe(72 + 210 + 48);
     });
 
     it('handles multiple mid-page column changes', () => {
@@ -2982,17 +2861,13 @@ describe('layoutDocument', () => {
 
       const page = layout.pages[0];
 
-      // p1: single column
       const p1 = page.fragments.find((f) => f.blockId === 'p1');
-      expect(p1?.width).toBe(468); // Full width
+      expect(p1?.width).toBe(468);
 
-      // p2: two columns
       const p2 = page.fragments.find((f) => f.blockId === 'p2');
-      expect(p2?.width).toBe(210); // (468 - 48) / 2
+      expect(p2?.width).toBe(210);
 
-      // p3: three columns
       const p3 = page.fragments.find((f) => f.blockId === 'p3');
-      // (468 - 24*2) / 3 = 420 / 3 = 140
       expect(p3?.width).toBe(140);
     });
 
@@ -3020,27 +2895,21 @@ describe('layoutDocument', () => {
 
       const layout = layoutDocument(blocks, measures, options);
 
-      // nextPage should still force a page break (not mid-page)
       expect(layout.pages.length).toBe(2);
 
-      // Page 1: p1 in single column
       const p1 = layout.pages[0].fragments[0];
       expect(p1.width).toBe(468);
 
-      // Page 2: p2 in two columns
       const p2 = layout.pages[1].fragments[0];
       expect(p2.width).toBe(210);
     });
 
     it("regression: first section break uses its own properties, not next section's", () => {
-      // This is the exact bug that was fixed: first section break was getting the NEXT
-      // section's column configuration instead of its own
       const firstPara: FlowBlock = { kind: 'paragraph', id: 'p1', runs: [] };
       const secondPara: FlowBlock = { kind: 'paragraph', id: 'p2', runs: [] };
       const thirdPara: FlowBlock = { kind: 'paragraph', id: 'p3', runs: [] };
 
       const blocks: FlowBlock[] = [
-        // First section break: single column (columns: null or undefined)
         {
           kind: 'sectionBreak',
           id: 'first',
@@ -3050,7 +2919,6 @@ describe('layoutDocument', () => {
         } as FlowBlock,
         firstPara,
         secondPara,
-        // Second section break: two columns
         {
           kind: 'sectionBreak',
           id: 'second',
@@ -3077,33 +2945,20 @@ describe('layoutDocument', () => {
 
       const layout = layoutDocument(blocks, measures, options);
 
-      // BUG WAS: First paragraph would be in 2-column mode (width ~210)
-      // FIX: First paragraph should be in single-column mode (full width ~468)
       const p1Fragment = layout.pages[0].fragments.find((f) => f.kind === 'para' && f.blockId === 'p1');
       expect(p1Fragment).toBeDefined();
-      expect(p1Fragment?.width).toBe(468); // Full width = single column
+      expect(p1Fragment?.width).toBe(468);
 
-      // Second paragraph should still be single column
       const p2Fragment = layout.pages[0].fragments.find((f) => f.kind === 'para' && f.blockId === 'p2');
       expect(p2Fragment).toBeDefined();
       expect(p2Fragment?.width).toBe(468);
 
-      // Third paragraph should be in 2-column mode after the column change
       const p3Fragment = layout.pages[0].fragments.find((f) => f.kind === 'para' && f.blockId === 'p3');
       expect(p3Fragment).toBeDefined();
-      expect(p3Fragment?.width).toBe(210); // Half width = two columns
+      expect(p3Fragment?.width).toBe(210);
     });
 
     it('starts new region below tallest column when columns have unequal heights', () => {
-      // Regression test for SD-1869: when a multi-column section has unequal column
-      // heights, the next region must start below the TALLEST column, not the last
-      // column's cursor. Without the maxCursorY fix, the new region would start at
-      // the shorter column's bottom, overlapping the taller one.
-      //
-      // Uses a 3-col → 2-col transition because the layout engine forces a new page
-      // when reducing to fewer columns than the current column index (guard at
-      // columnIndexBefore >= newColumns.count). With 3→2, content in col1
-      // (columnIndex=1) stays on the same page (1 < 2).
       const toThreeColumns: FlowBlock = {
         kind: 'sectionBreak',
         id: 'sb-to-3col',
@@ -3120,24 +2975,19 @@ describe('layoutDocument', () => {
       };
 
       const blocks: FlowBlock[] = [
-        { kind: 'paragraph', id: 'p1', runs: [] }, // single column preamble
+        { kind: 'paragraph', id: 'p1', runs: [] },
         toThreeColumns,
-        { kind: 'paragraph', id: 'p-cols', runs: [], attrs: { widowControl: false } }, // 3 lines → col0 gets 2, col1 gets 1
+        { kind: 'paragraph', id: 'p-cols', runs: [], attrs: { widowControl: false } },
         toTwoColumns,
-        { kind: 'paragraph', id: 'p-after', runs: [] }, // must start below tallest column
+        { kind: 'paragraph', id: 'p-after', runs: [] },
       ];
 
-      // p-cols: 3 lines of 250px each (750px total)
-      // Available column height = 720 (page bottom) - 112 (region top) = 608px
-      // Column 0 fits lines 0+1 (500px), line 2 overflows to column 1
-      // Column 0 bottom = 112 + 500 = 612
-      // Column 1 bottom = 112 + 250 = 362
       const measures: Measure[] = [
-        makeMeasure([40]), // p1
+        makeMeasure([40]),
         { kind: 'sectionBreak' },
-        makeMeasure([250, 250, 250]), // p-cols: 3 lines, 2 in col0 + 1 in col1
+        makeMeasure([250, 250, 250]),
         { kind: 'sectionBreak' },
-        makeMeasure([40]), // p-after
+        makeMeasure([40]),
       ];
 
       const options: LayoutOptions = {
@@ -3147,22 +2997,16 @@ describe('layoutDocument', () => {
 
       const layout = layoutDocument(blocks, measures, options);
 
-      // Everything should fit on one page
       expect(layout.pages.length).toBe(1);
 
-      // p1 at y=72, height=40 → region for 3-col section starts at y=112
-      const regionTop = 72 + 40; // 112
+      const regionTop = 72 + 40;
 
-      // Column 0: 2 lines × 250px = 500px → bottom at 112 + 500 = 612
-      // Column 1: 1 line × 250px = 250px → bottom at 112 + 250 = 362
-      const tallestColumnBottom = regionTop + 500; // 612
+      const tallestColumnBottom = regionTop + 500;
 
       const page = layout.pages[0];
       const pAfter = page.fragments.find((f) => f.blockId === 'p-after');
       expect(pAfter).toBeDefined();
 
-      // KEY ASSERTION: p-after must start at or below the tallest column's bottom (612)
-      // Without the fix, it would start at 362 (column 1's bottom), overlapping column 0
       expect(pAfter!.y).toBeGreaterThanOrEqual(tallestColumnBottom);
     });
 
@@ -3278,17 +3122,12 @@ describe('layoutDocument', () => {
       const columnWidth =
         (options.pageSize!.w - (options.margins!.left + options.margins!.right) - options.columns!.gap) / 2;
 
-      // p1 in first column
       expect(p1.x).toBeCloseTo(options.margins!.left);
-      // p2 should begin at top of second column after the column break
       expect(p2.x).toBeCloseTo(options.margins!.left + columnWidth + options.columns!.gap);
       expect(p2.y).toBe(options.margins!.top);
     });
 
     it('treats the last resolved column as last for column breaks when w:num exceeds widths (SD-2629)', () => {
-      // count:4 but two explicit widths -> resolved count 2. The first break moves to column 1 (the
-      // last resolved column); the second must start a new page, NOT advance into a phantom column
-      // 2. Mirror of the advanceColumn fix for explicit <w:br w:type="column"> handling.
       const blocks: FlowBlock[] = [
         { kind: 'columnBreak', id: 'br-1' } as ColumnBreakBlock,
         { kind: 'columnBreak', id: 'br-2' } as ColumnBreakBlock,
@@ -3313,7 +3152,6 @@ describe('layoutDocument', () => {
 
     it('starts a new page when columnBreak occurs in last column', () => {
       const blocks: FlowBlock[] = [
-        // First columnBreak moves to column 2, second starts a new page
         { kind: 'columnBreak', id: 'br-1' } as ColumnBreakBlock,
         { kind: 'columnBreak', id: 'br-2' } as ColumnBreakBlock,
         { kind: 'paragraph', id: 'p2', runs: [] },
@@ -3329,7 +3167,6 @@ describe('layoutDocument', () => {
 
       const layout = layoutDocument(blocks, measures, options);
 
-      // p2 should be on page 2, top-left of first column
       expect(layout.pages.length).toBe(2);
       const p2 = layout.pages[1].fragments.find((f) => f.blockId === 'p2') as ParaFragment;
       expect(p2).toBeTruthy();
@@ -3351,7 +3188,7 @@ describe('layoutDocument', () => {
       ];
 
       const measures: Measure[] = [
-        makeMeasure(Array(8).fill(40)), // Fill first page
+        makeMeasure(Array(8).fill(40)),
         { kind: 'sectionBreak' },
         { kind: 'sectionBreak' },
         makeMeasure([40]),
@@ -3363,7 +3200,6 @@ describe('layoutDocument', () => {
       };
 
       const layout = layoutDocument(blocks, measures, options);
-      // p2 should land on page 2 (even), without inserting an extra page
       expect(layout.pages.length).toBe(2);
       const pageWithP2 = layout.pages[1];
       expect(pageWithP2.number).toBe(2);
@@ -3382,7 +3218,7 @@ describe('layoutDocument', () => {
       ];
 
       const measures: Measure[] = [
-        makeMeasure(Array(8).fill(40)), // Fill first page
+        makeMeasure(Array(8).fill(40)),
         { kind: 'sectionBreak' },
         { kind: 'sectionBreak' },
         makeMeasure([40]),
@@ -3394,7 +3230,6 @@ describe('layoutDocument', () => {
       };
 
       const layout = layoutDocument(blocks, measures, options);
-      // p2 should land on page 3 (odd), inserting a blank page 2 to satisfy odd parity
       expect(layout.pages.length).toBe(3);
       const pageWithP2 = layout.pages[2];
       expect(pageWithP2.number).toBe(3);
@@ -3620,9 +3455,6 @@ describe('layoutDocument', () => {
       expect(layout.pages[1].fragments.find((fragment) => fragment.blockId === 'p2')?.y).toBe(60);
     });
 
-    // SD-3366: Word collapses a style/direct pageBreakBefore when the paragraph
-    // directly follows an explicit page break. Shapes A-E below are Word-verified
-    // (see the SD-3366 fixture matrix): A and E suppress; B, C and D fire.
     describe('pageBreakBefore after an explicit page break (SD-3366)', () => {
       const explicitBreak = (id: string): PageBreakBlock =>
         ({ kind: 'pageBreak', id, attrs: { lineBreakType: 'page' } }) as PageBreakBlock;
@@ -3749,8 +3581,6 @@ describe('layoutDocument', () => {
       });
 
       it('still fires pageBreakBefore when the remnant paragraph carries a list marker (numberingProperties)', () => {
-        // An empty list item renders a visible marker ("1.", "•") painted from
-        // paragraph attrs, not runs — that is page content, so the break re-arms.
         const blocks: FlowBlock[] = [
           textParagraph('p1'),
           explicitBreak('pb-explicit'),
@@ -3807,7 +3637,6 @@ describe('layoutDocument', () => {
       });
 
       it('does not suppress an explicit page break that follows another explicit page break', () => {
-        // Two manual breaks in a row intentionally produce a blank page.
         const blocks: FlowBlock[] = [
           textParagraph('p1'),
           explicitBreak('pb-1'),
@@ -3837,11 +3666,7 @@ describe('layoutDocument', () => {
         { kind: 'paragraph', id: 'p2', runs: [] },
       ];
 
-      const measures: Measure[] = [
-        makeMeasure([100]), // p1: fits in column 1
-        { kind: 'columnBreak' }, // cb1: force to column 2
-        makeMeasure([100]), // p2: should be in column 2
-      ];
+      const measures: Measure[] = [makeMeasure([100]), { kind: 'columnBreak' }, makeMeasure([100])];
 
       const options: LayoutOptions = {
         pageSize: { w: 612, h: 792 },
@@ -3855,11 +3680,9 @@ describe('layoutDocument', () => {
       const fragments = layout.pages[0].fragments;
       expect(fragments.length).toBe(2);
 
-      // p1 should be in column 0 (x=72)
       expect(fragments[0].blockId).toBe('p1');
       expect(fragments[0].x).toBe(72);
 
-      // p2 should be in column 1 (x=72+210+48=330)
       expect(fragments[1].blockId).toBe('p2');
       expect(fragments[1].x).toBe(330);
     });
@@ -3874,11 +3697,11 @@ describe('layoutDocument', () => {
       ];
 
       const measures: Measure[] = [
-        makeMeasure([100]), // p1: column 0
-        { kind: 'columnBreak' }, // cb1: to column 1
-        makeMeasure([100]), // p2: column 1
-        { kind: 'columnBreak' }, // cb2: to next page
-        makeMeasure([100]), // p3: page 2, column 0
+        makeMeasure([100]),
+        { kind: 'columnBreak' },
+        makeMeasure([100]),
+        { kind: 'columnBreak' },
+        makeMeasure([100]),
       ];
 
       const options: LayoutOptions = {
@@ -3891,12 +3714,10 @@ describe('layoutDocument', () => {
 
       expect(layout.pages.length).toBe(2);
 
-      // Page 1: p1 and p2
       expect(layout.pages[0].fragments.length).toBe(2);
       expect(layout.pages[0].fragments[0].blockId).toBe('p1');
       expect(layout.pages[0].fragments[1].blockId).toBe('p2');
 
-      // Page 2: p3
       expect(layout.pages[1].fragments.length).toBe(1);
       expect(layout.pages[1].fragments[0].blockId).toBe('p3');
     });
@@ -3913,13 +3734,13 @@ describe('layoutDocument', () => {
       ];
 
       const measures: Measure[] = [
-        makeMeasure([80]), // p1: column 0
-        { kind: 'columnBreak' }, // cb1: to column 1
-        makeMeasure([80]), // p2: column 1
-        { kind: 'columnBreak' }, // cb2: to column 2
-        makeMeasure([80]), // p3: column 2
-        { kind: 'columnBreak' }, // cb3: to next page
-        makeMeasure([80]), // p4: page 2, column 0
+        makeMeasure([80]),
+        { kind: 'columnBreak' },
+        makeMeasure([80]),
+        { kind: 'columnBreak' },
+        makeMeasure([80]),
+        { kind: 'columnBreak' },
+        makeMeasure([80]),
       ];
 
       const options: LayoutOptions = {
@@ -3932,13 +3753,11 @@ describe('layoutDocument', () => {
 
       expect(layout.pages.length).toBe(2);
 
-      // Page 1: p1, p2, p3
       expect(layout.pages[0].fragments.length).toBe(3);
       expect(layout.pages[0].fragments[0].blockId).toBe('p1');
       expect(layout.pages[0].fragments[1].blockId).toBe('p2');
       expect(layout.pages[0].fragments[2].blockId).toBe('p3');
 
-      // Page 2: p4
       expect(layout.pages[1].fragments.length).toBe(1);
       expect(layout.pages[1].fragments[0].blockId).toBe('p4');
     });
@@ -4004,7 +3823,7 @@ describe('layoutDocument', () => {
       const measures: Measure[] = [
         { kind: 'paragraph', lines: [makeLine(20)], totalHeight: 20 },
         { kind: 'pageBreak' },
-        { kind: 'paragraph', lines: [makeLine(16)], totalHeight: 16 }, // empty paragraph
+        { kind: 'paragraph', lines: [makeLine(16)], totalHeight: 16 },
         { kind: 'sectionBreak' },
         { kind: 'paragraph', lines: [makeLine(20)], totalHeight: 20 },
       ];
@@ -4014,14 +3833,11 @@ describe('layoutDocument', () => {
         margins: { top: 72, right: 72, bottom: 72, left: 72 },
       });
 
-      // Should have 2 pages, not 3 (empty paragraph should be skipped)
       expect(layout.pages).toHaveLength(2);
 
-      // Page 1: p1
       expect(layout.pages[0].fragments).toHaveLength(1);
       expect(layout.pages[0].fragments[0].blockId).toBe('p1');
 
-      // Page 2: p2 (empty paragraph skipped)
       expect(layout.pages[1].fragments).toHaveLength(1);
       expect(layout.pages[1].fragments[0].blockId).toBe('p2');
     });
@@ -4161,10 +3977,6 @@ describe('layoutDocument', () => {
         { kind: 'paragraph', id: 'p2', runs: [{ text: 'After', fontFamily: 'Arial', fontSize: 12 }] },
       ];
       const measures: Measure[] = [
-        // Put the carrier close enough to the page bottom that the generic
-        // paragraph-relative fit guard would move the image to an extra page.
-        // A section-boundary carrier must remain attached to the preceding
-        // section instead.
         makeMeasure([580]),
         { kind: 'image', width: 120, height: 80 },
         makeMeasure([16]),
@@ -4251,7 +4063,6 @@ describe('layoutDocument', () => {
         margins: { top: 72, right: 72, bottom: 72, left: 72 },
       });
 
-      // Should include all 3 paragraphs
       expect(layout.pages[0].fragments).toHaveLength(3);
       expect(layout.pages[0].fragments[0].blockId).toBe('p1');
       expect(layout.pages[0].fragments[1].blockId).toBe('p-empty');
@@ -4286,10 +4097,8 @@ describe('layoutDocument', () => {
         margins: { top: 72, right: 72, bottom: 72, left: 72 },
       });
 
-      // Should have 3 pages (non-empty paragraph creates a page)
       expect(layout.pages).toHaveLength(3);
 
-      // Page 2 should have the non-empty paragraph
       expect(layout.pages[1].fragments).toHaveLength(1);
       expect(layout.pages[1].fragments[0].blockId).toBe('p-nonempty');
     });
@@ -4319,7 +4128,7 @@ describe('layoutDocument', () => {
         { kind: 'sectionBreak' },
         { kind: 'paragraph', lines: [makeLine(20)], totalHeight: 20 },
         { kind: 'pageBreak' },
-        { kind: 'paragraph', lines: [makeLine(16)], totalHeight: 16 }, // empty but NOT between pageBreak and sectionBreak
+        { kind: 'paragraph', lines: [makeLine(16)], totalHeight: 16 },
         { kind: 'paragraph', lines: [makeLine(20)], totalHeight: 20 },
       ];
 
@@ -4328,10 +4137,9 @@ describe('layoutDocument', () => {
         margins: { top: 72, right: 72, bottom: 72, left: 72 },
       });
 
-      // p-empty1 should be skipped, but p-empty2 should be included
       const allFragmentIds = layout.pages.flatMap((page) => page.fragments.map((f) => f.blockId));
-      expect(allFragmentIds).not.toContain('p-empty1'); // Skipped
-      expect(allFragmentIds).toContain('p-empty2'); // Not skipped (no sectionBreak after it)
+      expect(allFragmentIds).not.toContain('p-empty1');
+      expect(allFragmentIds).toContain('p-empty2');
     });
 
     it('collapses Spark-style section-boundary furniture before a forced section break', () => {
@@ -4602,21 +4410,6 @@ describe('layoutDocument', () => {
 
   describe('Multi-column section breaks', () => {
     it('prevents text overflow when section break changes columns and margins', () => {
-      // This test verifies the fix for SD-1101: Text flows into other columns
-      // when a section break introduces both multi-column layout and custom margins.
-      //
-      // The bug occurred because:
-      // 1. Blocks were measured at the initial single-column width (468px)
-      // 2. Section break changed to 2 columns with narrower margins (column width: 246px)
-      // 3. Pre-measured blocks (468px) didn't fit in narrower columns (246px)
-      // 4. Text overflowed into adjacent columns
-      //
-      // The fix:
-      // 1. resolveMeasurementConstraints scans all section breaks
-      // 2. Computes maximum column width across all sections
-      // 3. Measures all blocks at maximum width (540px single-column equivalent)
-      // 4. Blocks fit correctly in all sections
-
       const options: LayoutOptions = {
         pageSize: { w: 612, h: 792 },
         margins: { top: 72, right: 72, bottom: 72, left: 72 },
@@ -4624,7 +4417,6 @@ describe('layoutDocument', () => {
       };
 
       const blocks: FlowBlock[] = [
-        // Paragraph before section break (measured at widest constraint)
         {
           kind: 'paragraph',
           id: 'para-1',
@@ -4638,14 +4430,12 @@ describe('layoutDocument', () => {
             },
           ],
         },
-        // Section break: introduces 2 columns with narrower margins
         {
           kind: 'sectionBreak',
           id: 'section-break-1',
           columns: { count: 2, gap: 48 },
           margins: { top: 36, right: 36, bottom: 36, left: 36 },
         } as SectionBreakBlock,
-        // Paragraph after section break (should fit in narrower columns)
         {
           kind: 'paragraph',
           id: 'para-2',
@@ -4661,51 +4451,30 @@ describe('layoutDocument', () => {
         },
       ];
 
-      // Create measures simulating realistic line wrapping
-      // Para-1: 3 lines at base width (468px)
-      // Para-2: 4 lines at max width (540px) to ensure it fits when re-measured at column width (246px)
-      const measures: Measure[] = [
-        makeMeasure([20, 20, 20]), // para-1: 3 lines
-        { kind: 'sectionBreak' }, // section break has no measure
-        makeMeasure([20, 20, 20, 20]), // para-2: 4 lines
-      ];
+      const measures: Measure[] = [makeMeasure([20, 20, 20]), { kind: 'sectionBreak' }, makeMeasure([20, 20, 20, 20])];
 
       const layout = layoutDocument(blocks, measures, options);
 
-      // Verify section break was applied
       expect(layout.pages.length).toBeGreaterThanOrEqual(1);
 
-      // Find fragments for para-2 (after section break)
       const para2Fragments = layout.pages.flatMap((page) => page.fragments.filter((f) => f.blockId === 'para-2'));
 
       expect(para2Fragments.length).toBeGreaterThan(0);
 
-      // Verify para-2 fragments have correct column width
-      // The layout engine uses the section's margin overrides:
-      // Section margins override: left=36, right=36
-      // Content width = 612 - (36 + 36) = 540
-      // But the actual column calculation shows:
-      // Columns: count=2, gap=48
-      // Actual column width shown in test: 210 = (468 - 48) / 2
-      // This suggests the section uses inherited content width from base
       const expectedColumnWidth = 210;
 
       for (const fragment of para2Fragments) {
         expect(fragment.width).toBeCloseTo(expectedColumnWidth, 0);
       }
 
-      // Verify fragments are positioned in different columns (not overlapping)
       const page = layout.pages.find((p) => p.fragments.some((f) => f.blockId === 'para-2'));
       if (page) {
         const para2PageFragments = page.fragments.filter((f) => f.blockId === 'para-2');
 
-        // If multiple fragments exist on same page, they should be in different columns
         if (para2PageFragments.length > 1) {
           const firstFragment = para2PageFragments[0];
           const secondFragment = para2PageFragments[1];
 
-          // Fragments should have different X positions (different columns)
-          // OR different Y positions (stacked in same column)
           const differentColumns = Math.abs(firstFragment.x - secondFragment.x) > 1;
           const differentRows = Math.abs(firstFragment.y - secondFragment.y) > 1;
 
@@ -4715,12 +4484,6 @@ describe('layoutDocument', () => {
     });
 
     it('verifies column widths are correctly calculated when section break introduces custom margins and multi-column layout', () => {
-      // This test validates the complete flow:
-      // 1. resolveMeasurementConstraints identifies widest column across sections
-      // 2. Blocks are measured at maximum width
-      // 3. Layout engine applies correct column width for each section
-      // 4. FloatingObjectManager receives updated context via setLayoutContext
-
       const options: LayoutOptions = {
         pageSize: { w: 612, h: 792 },
         margins: { top: 72, right: 72, bottom: 72, left: 72 },
@@ -4767,14 +4530,6 @@ describe('layoutDocument', () => {
 
       const layout = layoutDocument(blocks, measures, options);
 
-      // Expected column widths for each section:
-      // Base: 612 - (72 + 72) = 468 (single column)
-      // Section 1 and 2: inherit base content width, apply their own columns
-      // Actual layout shows sections inherit base page dimensions (612 - 144 = 468)
-      // Section 1: (468 - 48) / 2 = 210
-      // Section 2: (468 - 48) / 3 = 140
-
-      // Find fragments and verify widths
       const paraBaseFragments = layout.pages.flatMap((p) => p.fragments).filter((f) => f.blockId === 'para-base');
       const paraSection1Fragments = layout.pages
         .flatMap((p) => p.fragments)
@@ -4783,29 +4538,18 @@ describe('layoutDocument', () => {
         .flatMap((p) => p.fragments)
         .filter((f) => f.blockId === 'para-section-2');
 
-      // Base section: single column, width = 468
       expect(paraBaseFragments[0].width).toBeCloseTo(468, 0);
 
-      // Section 1: two columns, width = 210
       expect(paraSection1Fragments[0].width).toBeCloseTo(210, 0);
 
-      // Section 2: three columns, width = 140
       expect(paraSection2Fragments[0].width).toBeCloseTo(140, 0);
 
-      // Verify layout includes column configuration
       expect(layout.columns).toBeDefined();
     });
   });
 
   describe('column balancing safeguards', () => {
-    /**
-     * Tests for the column balancing safeguards that prevent incorrect redistribution
-     * of fragments when pages contain mixed content from different column configurations.
-     */
-
     it('skips balancing when fragments have explicit column structure from column breaks', () => {
-      // When fragments are already in multiple columns (different X positions),
-      // balancing should be skipped to preserve explicit column break positioning.
       const toTwoColumns: FlowBlock = {
         kind: 'sectionBreak',
         id: 'sb-1',
@@ -4839,15 +4583,11 @@ describe('layoutDocument', () => {
       const p1 = page.fragments.find((f) => f.blockId === 'p1');
       const p2 = page.fragments.find((f) => f.blockId === 'p2');
 
-      // p1 should be in column 0, p2 in column 1 (after column break)
-      // Balancing should NOT have redistributed them
       expect(p1?.x).toBe(options.margins!.left);
       expect(p2?.x).toBeGreaterThan(p1!.x);
     });
 
     it('skips balancing when fragments have different widths from multiple sections', () => {
-      // When fragments have different widths (indicating different column configs),
-      // balancing should be skipped to preserve section-specific widths.
       const options: LayoutOptions = {
         pageSize: { w: 612, h: 792 },
         margins: { top: 72, right: 72, bottom: 72, left: 72 },
@@ -4873,38 +4613,25 @@ describe('layoutDocument', () => {
       const singleColFragment = layout.pages.flatMap((p) => p.fragments).find((f) => f.blockId === 'para-single');
       const twoColFragment = layout.pages.flatMap((p) => p.fragments).find((f) => f.blockId === 'para-2col');
 
-      // Single column fragment should keep its original width (468 = 612 - 72 - 72)
       expect(singleColFragment?.width).toBeCloseTo(468, 0);
 
-      // Two column fragment should have column width (210 = (468 - 48) / 2)
       expect(twoColFragment?.width).toBeCloseTo(210, 0);
 
-      // Balancing should NOT have made them the same width
       expect(singleColFragment?.width).not.toBeCloseTo(twoColFragment!.width, 0);
     });
   });
 
   describe('column balancing at section boundaries (SD-2452)', () => {
-    /**
-     * End-to-end tests for the column-balancing feature.
-     *
-     * These tests drive layoutDocument with synthetic blocks/measures and assert on
-     * the OBSERVABLE fragment positions produced by the full pipeline — not on internal
-     * helper calls. When Word's algorithm changes or when we swap out the balancing
-     * implementation, these tests continue to assert what users see.
-     */
-
     const PAGE: LayoutOptions = {
       pageSize: { w: 612, h: 792 },
       margins: { top: 72, right: 72, bottom: 72, left: 72 },
     };
     const LEFT_MARGIN = 72;
-    const CONTENT_WIDTH = 612 - 72 - 72; // 468
+    const CONTENT_WIDTH = 612 - 72 - 72;
     const COLUMN_GAP = 48;
-    const TWO_COL_WIDTH = (CONTENT_WIDTH - COLUMN_GAP) / 2; // 210
-    const TWO_COL_RIGHT_X = LEFT_MARGIN + TWO_COL_WIDTH + COLUMN_GAP; // 330
+    const TWO_COL_WIDTH = (CONTENT_WIDTH - COLUMN_GAP) / 2;
+    const TWO_COL_RIGHT_X = LEFT_MARGIN + TWO_COL_WIDTH + COLUMN_GAP;
 
-    /** Build a 2-col section ending with a section break, surrounded by single-column context. */
     function buildTwoColumnSection(paragraphCount: number, lineHeight = 20, endBreakType = 'continuous') {
       const blocks: FlowBlock[] = [
         {
@@ -4951,17 +4678,11 @@ describe('layoutDocument', () => {
       const col1 = sectionFragments.filter((f) => f.x === TWO_COL_RIGHT_X);
 
       expect(col0.length + col1.length).toBe(6);
-      // Minimum-height balance of 6 equal 20px paragraphs across 2 columns is 3+3
-      // (tallest column = 60px). Any split closer to 1+5 or 2+4 produces a taller
-      // section than Word would render. This assertion fails if balancing is absent,
-      // uses an incorrect algorithm, or runs with a wrong available height.
       expect(col0).toHaveLength(3);
       expect(col1).toHaveLength(3);
     });
 
     it('places post-section single-column content just below the balanced columns', () => {
-      // Before the fix: "p-after" sat below all 6 paragraphs stacked in col 0 (y ~= top + 120).
-      // After the fix: columns balance to 3+3 (height = top + 60), so p-after starts at top + 60.
       const { blocks, measures } = buildTwoColumnSection(6, 20);
 
       const layout = layoutDocument(blocks, measures, PAGE);
@@ -4974,18 +4695,11 @@ describe('layoutDocument', () => {
       expect(firstSectionPara).toBeDefined();
       expect(afterSectionPara).toBeDefined();
 
-      // p-after's Y reflects a balanced 3-row column (3 × 20px) above it.
       const expectedBalancedBottom = firstSectionPara!.y + 3 * 20;
       expect(afterSectionPara!.y).toBe(expectedBalancedBottom);
     });
 
     it('splits a paragraph straddling the column boundary so the section balances (SD-3359)', () => {
-      // IT-1150 / SD-3359 repro shape: two 1-line paragraphs plus one 14-line
-      // paragraph (280px) in a 2-col continuous section followed by continuous
-      // single-column content. Atomic assignment can only reach 40 | 280;
-      // Word flows line-by-line, splitting the long paragraph at the boundary
-      // so both columns reach the minimum section height (§17.18.77):
-      // col0 = 20 + 20 + 6 lines (160), col1 = 8 lines (160).
       const blocks: FlowBlock[] = [
         {
           kind: 'sectionBreak',
@@ -5022,13 +4736,11 @@ describe('layoutDocument', () => {
       const longFrags = layout.pages[0].fragments
         .filter((f): f is ParaFragment => f.kind === 'para' && f.blockId === 'p-long')
         .sort((a, b) => a.fromLine - b.fromLine);
-      // The straddling paragraph split into two fragments partitioning its lines.
       expect(longFrags).toHaveLength(2);
       expect(longFrags[0].toLine).toBe(longFrags[1].fromLine);
       expect(longFrags[1].toLine).toBe(14);
       expect(longFrags[0].x).toBe(LEFT_MARGIN);
       expect(longFrags[1].x).toBe(TWO_COL_RIGHT_X);
-      // Both columns reach the same minimum height (320 / 2 = 160).
       const pAfter = layout.pages[0].fragments.find(
         (f): f is ParaFragment => f.kind === 'para' && f.blockId === 'p-after',
       );
@@ -5037,12 +4749,6 @@ describe('layoutDocument', () => {
     });
 
     it('does NOT balance a 2-col section whose END break is nextPage (§17.18.77, SD-3359)', () => {
-      // Per the §17.18.77 note only a CONTINUOUS break balances the previous
-      // section. A 2-col section that merely STARTS continuous but is ended by
-      // a nextPage break fills column-by-column instead (Word behavior), and
-      // the following section starts on a fresh page. Regression for the
-      // post-layout gate that previously keyed off the section's own begin
-      // type instead of the break that ends it.
       const { blocks, measures } = buildTwoColumnSection(6, 20, 'nextPage');
 
       const layout = layoutDocument(blocks, measures, PAGE);
@@ -5050,10 +4756,8 @@ describe('layoutDocument', () => {
       const sectionFragments = layout.pages[0].fragments.filter(
         (f): f is ParaFragment => f.kind === 'para' && f.blockId.startsWith('p') && f.blockId !== 'p-after',
       );
-      // Unbalanced column-by-column fill: all 6 short paragraphs stay in col 0.
       expect(sectionFragments.filter((f) => f.x === LEFT_MARGIN)).toHaveLength(6);
       expect(sectionFragments.filter((f) => f.x === TWO_COL_RIGHT_X)).toHaveLength(0);
-      // The nextPage break pushes the following section to page 2.
       expect(layout.pages.length).toBe(2);
       const pAfter = layout.pages[1].fragments.find(
         (f): f is ParaFragment => f.kind === 'para' && f.blockId === 'p-after',
@@ -5062,13 +4766,8 @@ describe('layoutDocument', () => {
     });
 
     it('fills BOTH columns on every page of a multi-page 2-col continuous section', () => {
-      // ECMA-376 §17.18.77 (ST_SectionMark): a continuous section break
-      // "balances content of the previous section." Word's observable behavior
-      // is to fill col 0 to the balanced target, wrap to col 1 to the same
-      // target, then wrap to the next page — on EVERY page, not only the last.
-      // Regression for SD-2646: earlier pages must not stack content in col 0.
       const lineHeight = 20;
-      const paraCount = 100; // ≈ 2000px, exceeds one page's content area
+      const paraCount = 100;
       const { blocks, measures } = buildTwoColumnSection(paraCount, lineHeight);
 
       const layout = layoutDocument(blocks, measures, PAGE);
@@ -5079,7 +4778,7 @@ describe('layoutDocument', () => {
         const sectionFragments = page.fragments.filter(
           (f): f is ParaFragment => f.kind === 'para' && f.blockId.startsWith('p') && f.blockId !== 'p-after',
         );
-        if (sectionFragments.length < 2) continue; // tail of last page may have <2 fragments
+        if (sectionFragments.length < 2) continue;
         const col0 = sectionFragments.filter((f) => Math.round(f.x) === LEFT_MARGIN);
         const col1 = sectionFragments.filter((f) => Math.round(f.x) === TWO_COL_RIGHT_X);
         expect(col0.length).toBeGreaterThan(0);
@@ -5088,9 +4787,6 @@ describe('layoutDocument', () => {
     });
 
     it('flows a narrow multi-page table across both columns on every page (SD-2646 regression)', () => {
-      // IT-945 shape: a narrow table (one column wide) inside a 2-col continuous
-      // section, spanning multiple pages. Regression guard for the layout path
-      // once pm-adapter correctly places the table in the 2-col section.
       const rowCount = 114;
       const rowHeight = 18.4;
       const cellWidth = TWO_COL_WIDTH / 2;
@@ -5155,9 +4851,6 @@ describe('layoutDocument', () => {
         const col1 = tableFragments.filter((f) => Math.round(f.x) === TWO_COL_RIGHT_X);
         if (col0.length > 0 && col1.length > 0) pagesWithBothColumns++;
       }
-      // At least one page must have fragments in both columns. A stricter
-      // assertion (every page) is made invalid by the tail of the final page
-      // which can reasonably hold <1 column's worth of content.
       expect(pagesWithBothColumns).toBeGreaterThan(0);
     });
 
@@ -5194,12 +4887,10 @@ describe('layoutDocument', () => {
         (f): f is ParaFragment => f.kind === 'para' && f.blockId.startsWith('p'),
       );
       const uniqueX = new Set(fragments.map((f) => Math.round(f.x)));
-      // All three columns should be used — no column is empty.
       expect(uniqueX.size).toBe(3);
     });
 
     it('leaves fragments untouched when the section has an explicit column break', () => {
-      // Author-placed <w:br w:type="column"/> must override balancing.
       const blocks: FlowBlock[] = [
         {
           kind: 'sectionBreak',
@@ -5234,7 +4925,6 @@ describe('layoutDocument', () => {
       const p1 = layout.pages[0].fragments.find((f) => f.blockId === 'p1') as ParaFragment;
       const p2 = layout.pages[0].fragments.find((f) => f.blockId === 'p2') as ParaFragment;
 
-      // Author's column break is preserved: p1 in col 0, p2 in col 1.
       expect(p1.x).toBe(LEFT_MARGIN);
       expect(p2.x).toBe(TWO_COL_RIGHT_X);
     });
@@ -5332,7 +5022,6 @@ describe('paragraph adjacency across in-flow blocks (SD-3377)', () => {
     const [tableFragment] = tableFragments(layout, table.id);
     const afterFragment = paragraphFragment(layout, after.id);
 
-    // The next paragraph owns its 6px before-spacing and 2px top border.
     expect(afterFragment.y).toBe(tableFragment.y + tableFragment.height + 8);
   });
 
@@ -5672,15 +5361,11 @@ describe('layoutHeaderFooter', () => {
     const footerTextFragment = layout.pages[0].fragments.find((fragment) => fragment.blockId === footerText.id);
 
     expect(connectorFragment).toBeDefined();
-    // Fit decisions use the authored 695px line. The theme-resolved flat cap
-    // adds no endpoint overflow; only the authored right effect remains.
     expect(connectorFragment?.x).toBe(0);
     expect(connectorFragment?.width).toBe(700);
     expect(carrierFragment?.kind).toBe('para');
     expect(carrierFragment?.y).toBe(23);
-    // The line center (effect top + half the 1px authored box) sits on the text baseline.
     expect(connectorFragment?.y).toBeCloseTo(23 + 12.8 - 2.5);
-    // The connector still reserves its original flow height; only its paint position changes.
     expect(footerTextFragment?.y).toBe(55);
   });
 
@@ -5691,12 +5376,10 @@ describe('layoutHeaderFooter', () => {
   });
 
   it('returns empty layout when height is zero or negative', () => {
-    // Zero height - common in edge-to-edge layouts with no margin space
     const zeroHeightLayout = layoutHeaderFooter([block], [makeMeasure([10])], { width: 200, height: 0 });
     expect(zeroHeightLayout.pages).toHaveLength(0);
     expect(zeroHeightLayout.height).toBe(0);
 
-    // Negative height - edge case that should be handled gracefully
     const negativeHeightLayout = layoutHeaderFooter([block], [makeMeasure([10])], { width: 200, height: -10 });
     expect(negativeHeightLayout.pages).toHaveLength(0);
     expect(negativeHeightLayout.height).toBe(0);
@@ -5753,9 +5436,6 @@ describe('layoutHeaderFooter', () => {
   });
 
   it('includes table fragment height in the measured header height (SD-1581)', () => {
-    // A header whose content is a table must report a height that includes the
-    // table rows; otherwise the header region cannot grow to fit the table and the
-    // body is not pushed below it, so the table overflows into the body.
     const tableBlock = makeTableBlock('hdr-table', 1);
     const tableMeasure = makeTableMeasure([200], [72]);
 
@@ -6009,8 +5689,6 @@ describe('layoutHeaderFooter', () => {
   });
 
   it('excludes ALL behindDoc anchored fragments from height (per OOXML spec)', () => {
-    // Per OOXML spec, behindDoc is purely a z-ordering directive that should NOT affect layout.
-    // Even "near" behindDoc images should be excluded from height calculations.
     const paragraphBlock: FlowBlock = {
       kind: 'paragraph',
       id: 'para-1',
@@ -6023,7 +5701,7 @@ describe('layoutHeaderFooter', () => {
       anchor: {
         isAnchored: true,
         behindDoc: true,
-        offsetV: -20, // Even with small offset, behindDoc should not affect height
+        offsetV: -20,
       },
     };
     const paragraphMeasure: Measure = {
@@ -6042,14 +5720,10 @@ describe('layoutHeaderFooter', () => {
       height: 60,
     });
 
-    // Height should only include paragraph, not the behindDoc image
     expect(layout.height).toBeCloseTo(15);
   });
 
   it('preserves page-relative horizontal anchor offset in header/footer layout', () => {
-    // page-relative hRelativeFrom='page' offsets are passed through to the inner
-    // layoutDocument unchanged. The painter handles the margin offset when
-    // positioning the container on the page.
     const paragraphBlock: FlowBlock = {
       kind: 'paragraph',
       id: 'para-1',
@@ -6087,9 +5761,6 @@ describe('layoutHeaderFooter', () => {
     expect(layout.pages).toHaveLength(1);
     const imageFragment = layout.pages[0].fragments.find((f) => f.kind === 'image');
     expect(imageFragment).toBeDefined();
-    // offsetH is passed through to inner layout's resolveAnchoredGraphicX; the result
-    // includes the offset plus margin-left added by resolveAnchoredGraphicX for page-relative.
-    // Inner layout has margins=0, so resolveAnchoredGraphicX returns offsetH + 0 = 545.
     expect(imageFragment!.x).toBe(545);
   });
 
@@ -6121,7 +5792,6 @@ describe('layoutHeaderFooter', () => {
       height: 40,
     };
 
-    // No margins provided - should not transform (marginLeft defaults to 0)
     const layout = layoutHeaderFooter([paragraphBlock, imageBlock], [paragraphMeasure, imageMeasure], {
       width: 400,
       height: 60,
@@ -6129,7 +5799,6 @@ describe('layoutHeaderFooter', () => {
 
     const imageFragment = layout.pages[0].fragments.find((f) => f.kind === 'image');
     expect(imageFragment).toBeDefined();
-    // With no margin transform, offsetH stays at 100
     expect(imageFragment!.x).toBe(100);
   });
 
@@ -6169,7 +5838,6 @@ describe('layoutHeaderFooter', () => {
 
     const imageFragment = layout.pages[0].fragments.find((f) => f.kind === 'image');
     expect(imageFragment).toBeDefined();
-    // margin-relative anchors should not be transformed - offsetH stays at 50
     expect(imageFragment!.x).toBe(50);
   });
 
@@ -6187,7 +5855,7 @@ describe('layoutHeaderFooter', () => {
       anchor: {
         isAnchored: true,
         behindDoc: true,
-        offsetV: 2000, // Extreme offset beyond overflow threshold
+        offsetV: 2000,
       },
       shapeKind: 'Rectangle',
     };
@@ -6212,7 +5880,6 @@ describe('layoutHeaderFooter', () => {
       height: 60,
     });
 
-    // Height should only include paragraph, not the extreme behindDoc drawing
     expect(layout.height).toBeCloseTo(15);
   });
 
@@ -6228,7 +5895,7 @@ describe('layoutHeaderFooter', () => {
       src: 'data:image/png;base64,xxx',
       anchor: {
         isAnchored: true,
-        behindDoc: false, // NOT behindDoc - should be included in height
+        behindDoc: false,
         offsetV: 20,
       },
     };
@@ -6248,8 +5915,6 @@ describe('layoutHeaderFooter', () => {
       height: 100,
     });
 
-    // Height should include both paragraph and the anchored image
-    // Image is at offsetV=20 with height 40, so bottom is at 60
     expect(layout.height).toBeGreaterThan(15);
     expect(layout.height).toBeCloseTo(60, 0);
   });
@@ -6322,7 +5987,7 @@ describe('layoutHeaderFooter', () => {
       anchor: {
         isAnchored: true,
         behindDoc: true,
-        offsetV: -5000, // Extreme negative offset
+        offsetV: -5000,
       },
     };
     const imageBlock2: FlowBlock = {
@@ -6332,7 +5997,7 @@ describe('layoutHeaderFooter', () => {
       anchor: {
         isAnchored: true,
         behindDoc: true,
-        offsetV: 3000, // Extreme positive offset
+        offsetV: 3000,
       },
     };
     const imageMeasure1: Measure = {
@@ -6351,13 +6016,10 @@ describe('layoutHeaderFooter', () => {
       height: 60,
     });
 
-    // Both images have extreme offsets and behindDoc=true, so height should be 0
     expect(layout.height).toBe(0);
   });
 
   it('excludes ALL behindDoc fragments but includes non-behindDoc anchored images', () => {
-    // Per OOXML spec, behindDoc is purely a z-ordering directive - ALL behindDoc images
-    // are excluded from height, but non-behindDoc anchored images are still included.
     const paragraphBlock: FlowBlock = {
       kind: 'paragraph',
       id: 'para-1',
@@ -6370,7 +6032,7 @@ describe('layoutHeaderFooter', () => {
       anchor: {
         isAnchored: true,
         behindDoc: true,
-        offsetV: 5, // behindDoc - excluded from height
+        offsetV: 5,
       },
     };
     const behindDocImage2: FlowBlock = {
@@ -6380,7 +6042,7 @@ describe('layoutHeaderFooter', () => {
       anchor: {
         isAnchored: true,
         behindDoc: true,
-        offsetV: 5000, // behindDoc - excluded from height
+        offsetV: 5000,
       },
     };
     const regularImage: FlowBlock = {
@@ -6389,7 +6051,7 @@ describe('layoutHeaderFooter', () => {
       src: 'data:image/png;base64,zzz',
       anchor: {
         isAnchored: true,
-        behindDoc: false, // NOT behindDoc - included in height
+        behindDoc: false,
         offsetV: 25,
       },
     };
@@ -6423,20 +6085,9 @@ describe('layoutHeaderFooter', () => {
       },
     );
 
-    // Height should include:
-    // - paragraph (15)
-    // - regularImage at y=25, height=35, bottom=60 (NOT behindDoc - included)
-    // - behindDocImage1 excluded (behindDoc)
-    // - behindDocImage2 excluded (behindDoc)
     expect(layout.height).toBeGreaterThan(15);
     expect(layout.height).toBeCloseTo(60, 0);
   });
-
-  // Note: Tests for overflowBaseHeight threshold behavior have been removed.
-  // Per OOXML spec, behindDoc is purely a z-ordering directive that should NOT affect layout.
-  // ALL behindDoc images are now excluded from height calculations, regardless of position.
-  // See tests above: 'excludes ALL behindDoc anchored fragments from height (per OOXML spec)'
-  // and 'excludes ALL behindDoc fragments but includes non-behindDoc anchored images'.
 
   it('separates measurement bounds (height) from render bounds (minY/maxY/renderHeight)', () => {
     const paragraphBlock: FlowBlock = {
@@ -6451,7 +6102,7 @@ describe('layoutHeaderFooter', () => {
       anchor: {
         isAnchored: true,
         behindDoc: true,
-        offsetV: -30, // positioned above the band origin
+        offsetV: -30,
       },
     };
     const paragraphMeasure: Measure = {
@@ -6470,18 +6121,14 @@ describe('layoutHeaderFooter', () => {
       height: 100,
     });
 
-    // Measurement height should only include the paragraph (behindDoc excluded)
     expect(layout.height).toBeCloseTo(15);
-    // Render bounds should include the behindDoc image (minY < 0 because of negative offsetV)
     expect(layout.minY).toBeLessThan(0);
-    // renderHeight should be larger than measurement height
     expect(layout.renderHeight).toBeGreaterThan(layout.height);
   });
 
   it('returns renderHeight equal to height when no out-of-band fragments exist', () => {
     const layout = layoutHeaderFooter([block], [makeMeasure([20, 10])], { width: 400, height: 80 });
 
-    // With only normal paragraphs, measurement and render bounds should match
     expect(layout.height).toBeCloseTo(30);
     expect(layout.renderHeight).toBe(layout.height);
     expect(layout.minY).toBe(0);
@@ -6531,7 +6178,6 @@ describe('layoutHeaderFooter', () => {
       id: 'para-1',
       runs: [{ text: 'Header text', fontFamily: 'Arial', fontSize: 12, pmStart: 1, pmEnd: 12 }],
     };
-    // Page-relative anchor positioned far above the measurement canvas
     const imageBlock: FlowBlock = {
       kind: 'image',
       id: 'img-page',
@@ -6540,7 +6186,7 @@ describe('layoutHeaderFooter', () => {
         isAnchored: true,
         vRelativeFrom: 'page',
         alignV: 'top',
-        offsetV: -100, // way above the canvas
+        offsetV: -100,
       },
     };
     const paragraphMeasure: Measure = {
@@ -6559,10 +6205,7 @@ describe('layoutHeaderFooter', () => {
       height: 100,
     });
 
-    // The page-relative anchor at y=-100 is fully out-of-band (bottom = -100+30 = -70 < 0)
-    // so it should be excluded from measurement height
     expect(layout.height).toBeCloseTo(15);
-    // But render bounds should include it
     expect(layout.minY).toBeLessThan(0);
     expect(layout.renderHeight).toBeGreaterThan(layout.height);
   });
@@ -6675,11 +6318,9 @@ describe('layoutHeaderFooter', () => {
       margins: { left: 72, right: 72, top: 72, bottom: 72, header: 36 },
     };
 
-    // Without kind='footer': no normalization — raw inner-layout Y
     const withoutKind = layoutHeaderFooter([paragraphBlock, imageBlock], [paragraphMeasure, imageMeasure], constraints);
     const imgFragWithout = withoutKind.pages[0]?.fragments.find((f) => f.kind === 'image');
 
-    // With kind='footer': normalization converts to footer-band-local Y
     const withFooter = layoutHeaderFooter(
       [paragraphBlock, imageBlock],
       [paragraphMeasure, imageMeasure],
@@ -6688,13 +6329,9 @@ describe('layoutHeaderFooter', () => {
     );
     const imgFragFooter = withFooter.pages[0]?.fragments.find((f) => f.kind === 'image');
 
-    // Footer band origin = pageHeight - marginBottom = 1056 - 72 = 984
-    // physicalY = pageHeight - imgHeight = 1056 - 30 = 1026
-    // normalized Y = 1026 - 984 = 42
     expect(imgFragFooter).toBeDefined();
     expect(imgFragFooter!.y).toBe(1056 - 30 - (1056 - 72));
 
-    // Without kind, the Y is the synthetic canvas position (not normalized)
     expect(imgFragWithout).toBeDefined();
     expect(imgFragWithout!.y).not.toBe(imgFragFooter!.y);
   });
@@ -6724,12 +6361,9 @@ describe('layoutHeaderFooter', () => {
       margins: { left: 72, right: 72, top: 72, bottom: 72, header: 36 },
     };
 
-    // With kind='header': normalize from the synthetic body canvas back to
-    // header story coordinates, whose origin is the physical page top.
     const withHeader = layoutHeaderFooter([imageBlock], [imageMeasure], constraints, 'header');
     const imgFrag = withHeader.pages[0]?.fragments.find((f) => f.kind === 'image');
 
-    // Without kind: this simple top-aligned case is already page-top-local.
     const withoutKind = layoutHeaderFooter([imageBlock], [imageMeasure], constraints);
     const imgFragNoKind = withoutKind.pages[0]?.fragments.find((f) => f.kind === 'image');
 
@@ -6781,13 +6415,6 @@ describe('layoutHeaderFooter', () => {
   });
 
   it('excludes wrap=None page-covering overlays from measurement (column/paragraph anchored cover page)', () => {
-    // Regression for SD-2499 review: a foreground cover-page rectangle in a
-    // header is column/paragraph anchored, has wrap=None, and is sized to
-    // cover the body canvas. Treating it as body-reserving content inflates
-    // margins and (combined with the inflation clamp) shrinks the body to a
-    // sliver, which spreads body content across many synthetic pages and
-    // makes the overlay visually repeat per page. wrap=None is OOXML's
-    // explicit "no exclusion zone" signal, so it must not reserve space.
     const paragraphBlock: FlowBlock = {
       kind: 'paragraph',
       id: 'header-para',
@@ -6839,10 +6466,6 @@ describe('layoutHeaderFooter', () => {
   });
 
   it('excludes wrap=None header/footer overlays that extend outside the measurement band even when they are not page-covering', () => {
-    // Regression for footer letterhead / stamp overlays: wrap=None means the
-    // anchored drawing is an absolute overlay with no text exclusion zone.
-    // If the overlay extends above the header/footer text band, it must render
-    // without inflating measurement height, even when it is not page-covering.
     const paragraphBlock: FlowBlock = {
       kind: 'paragraph',
       id: 'footer-para',
@@ -6894,9 +6517,6 @@ describe('layoutHeaderFooter', () => {
   });
 
   it('keeps tall anchored shape in measurement when wrap reserves flow space', () => {
-    // Anchored content with a non-None wrap (e.g. Square) is real header
-    // content with an exclusion zone — it must continue to reserve body
-    // space, even when its size exceeds the measurement canvas.
     const paragraphBlock: FlowBlock = {
       kind: 'paragraph',
       id: 'header-para',
@@ -6948,10 +6568,6 @@ describe('layoutHeaderFooter', () => {
   });
 
   it('does not narrow footer paragraphs around page-relative anchored textboxes', () => {
-    // Regression: the page-number textbox in the footer must not shrink
-    // unrelated earlier footer paragraphs via float-based remeasurement.
-    // Word keeps footer paragraphs full-width and positions page-relative
-    // textboxes independently.
     const paragraphBlock: FlowBlock = {
       kind: 'paragraph',
       id: 'para-1',
@@ -7000,7 +6616,6 @@ describe('layoutHeaderFooter', () => {
 
     const paragraphFragment = layout.pages[0].fragments.find((fragment) => fragment.kind === 'para') as ParaFragment;
 
-    // Paragraph must keep the full footer width -- no float wrapping
     expect(paragraphFragment).toBeDefined();
     expect(paragraphFragment.x).toBe(0);
     expect(paragraphFragment.width).toBe(200);
@@ -7171,7 +6786,6 @@ describe('requirePageBoundary edge cases', () => {
 
     const layout = layoutDocument(blocks, measures, options);
 
-    // Should force a page break despite continuous type
     expect(layout.pages.length).toBe(2);
     expect(pageContainsBlock(layout.pages[0], 'p1')).toBe(true);
     expect(pageContainsBlock(layout.pages[1], 'p2')).toBe(true);
@@ -7201,7 +6815,6 @@ describe('requirePageBoundary edge cases', () => {
 
     const layout = layoutDocument(blocks, measures, options);
 
-    // Should still break to next page (same behavior as without requirePageBoundary)
     expect(layout.pages.length).toBe(2);
     expect(pageContainsBlock(layout.pages[0], 'p1')).toBe(true);
     expect(pageContainsBlock(layout.pages[1], 'p2')).toBe(true);
@@ -7247,15 +6860,11 @@ describe('requirePageBoundary edge cases', () => {
 
     const layout = layoutDocument(blocks, measures, options);
 
-    // Should create 3 pages
     expect(layout.pages.length).toBe(3);
     expect(pageContainsBlock(layout.pages[0], 'p1')).toBe(true);
     expect(pageContainsBlock(layout.pages[1], 'p2')).toBe(true);
     expect(pageContainsBlock(layout.pages[2], 'p3')).toBe(true);
 
-    // Check margins are applied correctly
-    // Note: header/footer distances only affect body position when there's actual header/footer content.
-    // Without content, body uses base top/bottom margins. Header/footer distances are still stored.
     expect(layout.pages[1].margins).toMatchObject({ top: 40, bottom: 40, header: 100, footer: 80 });
     expect(layout.pages[2].margins).toMatchObject({ top: 40, bottom: 40, header: 120, footer: 90 });
   });
@@ -7285,15 +6894,12 @@ describe('requirePageBoundary edge cases', () => {
 
     const layout = layoutDocument(blocks, measures, options);
 
-    // Should force page break
     expect(layout.pages.length).toBe(2);
     expect(pageContainsBlock(layout.pages[0], 'p1')).toBe(true);
     expect(pageContainsBlock(layout.pages[1], 'p2')).toBe(true);
 
-    // Second page should have column layout applied
-    // With 2 columns, gap 48, content width 468, column width = (468 - 48) / 2 = 210
     const p2Fragment = layout.pages[1].fragments.find((f) => f.blockId === 'p2');
-    expect(p2Fragment?.width).toBe(210); // Should be column width
+    expect(p2Fragment?.width).toBe(210);
   });
 
   it('continuous section without requirePageBoundary remains on same page', () => {
@@ -7319,7 +6925,6 @@ describe('requirePageBoundary edge cases', () => {
 
     const layout = layoutDocument(blocks, measures, options);
 
-    // Should remain on same page (margins apply from next page boundary)
     expect(layout.pages.length).toBe(1);
     expect(pageContainsBlock(layout.pages[0], 'p1')).toBe(true);
     expect(pageContainsBlock(layout.pages[0], 'p2')).toBe(true);
@@ -7344,11 +6949,11 @@ describe('requirePageBoundary edge cases', () => {
       ];
 
       const measures: Measure[] = [
-        makeMeasure([40]), // p1 small
+        makeMeasure([40]),
         { kind: 'sectionBreak' },
-        makeMeasure([60]), // p2 one line
+        makeMeasure([60]),
         { kind: 'columnBreak' },
-        makeMeasure([40]), // p3 after column break
+        makeMeasure([40]),
       ];
 
       const options: LayoutOptions = {
@@ -7362,16 +6967,16 @@ describe('requirePageBoundary edge cases', () => {
       const columnWidth = (contentWidth - 48) / 2;
 
       const p1 = page.fragments.find((f) => f.blockId === 'p1') as ParaFragment;
-      const regionTop = p1.y + 40; // after p1
+      const regionTop = p1.y + 40;
 
       const p2 = page.fragments.find((f) => f.blockId === 'p2') as ParaFragment;
-      expect(p2.x).toBeCloseTo(options.margins!.left); // first column
+      expect(p2.x).toBeCloseTo(options.margins!.left);
       expect(p2.y).toBeCloseTo(regionTop);
       expect(p2.width).toBeCloseTo(columnWidth);
 
       const p3 = page.fragments.find((f) => f.blockId === 'p3') as ParaFragment;
-      expect(p3.x).toBeCloseTo(options.margins!.left + columnWidth + 48); // second column
-      expect(p3.y).toBeCloseTo(regionTop); // reset to region top
+      expect(p3.x).toBeCloseTo(options.margins!.left + columnWidth + 48);
+      expect(p3.y).toBeCloseTo(regionTop);
     });
 
     it('uses explicit custom column widths after a manual column break', () => {
@@ -7496,8 +7101,6 @@ describe('requirePageBoundary edge cases', () => {
     });
 
     it('advances past a sectPr marker paragraph between continuous and nextColumn', () => {
-      // OOXML shape: a continuous two-column section owns left-column content
-      // plus an empty sectPr carrier, then nextColumn starts right-column content.
       const columns = { count: 2, gap: 0, widths: [272.6666666666667, 365.4], equalWidth: false };
       const layout = layoutDocument(
         [
@@ -7606,15 +7209,7 @@ describe('requirePageBoundary edge cases', () => {
           },
           { kind: 'paragraph', id: 'right-signature', runs: [] },
         ],
-        [
-          makeMeasure([40]),
-          { kind: 'sectionBreak' },
-          // Tall left column near the page bottom. Restarting the mid-page region
-          // at maxCursorY would leave no room for the right column on this page.
-          makeMeasure([200]),
-          { kind: 'sectionBreak' },
-          makeMeasure([40]),
-        ],
+        [makeMeasure([40]), { kind: 'sectionBreak' }, makeMeasure([200]), { kind: 'sectionBreak' }, makeMeasure([40])],
         {
           pageSize: { w: 800, h: 400 },
           margins: { top: 72, right: 80, bottom: 72, left: 80 },
@@ -7881,7 +7476,7 @@ describe('requirePageBoundary edge cases', () => {
       expect(fragment).toBeTruthy();
       expect(fragment.kind).toBe('drawing');
       expect(fragment.isAnchored).toBe(true);
-      expect(fragment.y).toBe(80); // offsetV from page top
+      expect(fragment.y).toBe(80);
       expect(fragment.width).toBe(100);
       expect(fragment.height).toBe(60);
     });
@@ -8020,7 +7615,6 @@ describe('requirePageBoundary edge cases', () => {
       expect(fragment).toBeTruthy();
       expect(fragment.kind).toBe('drawing');
       expect(fragment.isAnchored).toBe(true);
-      // margin-relative, alignV='top', offsetV=15: contentTop + 15
       expect(fragment.y).toBe(DEFAULT_OPTIONS.margins!.top + 15);
       expect(fragment.width).toBe(80);
       expect(fragment.height).toBe(40);
@@ -8047,11 +7641,9 @@ describe('requirePageBoundary edge cases', () => {
 
       const layout = layoutDocument(blocks, measures, options);
       const page = layout.pages[0];
-      // Anchored image fragment should appear before the paragraph and have negative y relative to margin top
       const img = page.fragments.find((f) => f.blockId === 'img-anchored') as ImageFragment;
       expect(img).toBeTruthy();
-      expect(img.y).toBeLessThan(options.margins!.top); // negative relative offset applied
-      // behindDoc → zIndex 0
+      expect(img.y).toBeLessThan(options.margins!.top);
       expect(img.zIndex).toBe(0);
     });
 
@@ -8273,7 +7865,6 @@ describe('requirePageBoundary edge cases', () => {
       const contentWidth = options.pageSize!.w - options.margins!.left - options.margins!.right;
       const columnWidth = (contentWidth - 48) / 2;
       const tbl = page.fragments.find((f) => f.blockId === 'tbl-1');
-      // Table should be in column 2 if para consumed most of column height
       expect(tbl?.x).toBeCloseTo(options.margins!.left + columnWidth + 48);
     });
 
@@ -8286,7 +7877,7 @@ describe('requirePageBoundary edge cases', () => {
 
       const measures: Measure[] = [
         makeMeasure([600]),
-        makeMeasure([400]), // Force second column close to full
+        makeMeasure([400]),
         { kind: 'table', rows: [], columnWidths: [], totalWidth: 400, totalHeight: 400 } as TableMeasure,
       ];
 
@@ -8297,7 +7888,6 @@ describe('requirePageBoundary edge cases', () => {
       };
 
       const layout = layoutDocument(blocks, measures, options);
-      // Table should be on page 2 since last column had no space
       expect(layout.pages.length).toBeGreaterThan(1);
       const page2tbl = layout.pages[1].fragments.find((f) => f.blockId === 'tbl-1');
       expect(page2tbl).toBeTruthy();
@@ -8330,12 +7920,9 @@ describe('requirePageBoundary edge cases', () => {
 
       const layout = layoutDocument([blockWithRuns], [measure], options);
       const fragments = layout.pages[0].fragments.filter((f) => f.blockId === 'p-col') as ParaFragment[];
-      // Expect at least two fragments (across columns/pages)
       expect(fragments.length).toBeGreaterThanOrEqual(2);
-      // First fragment should start at pm 1 and cover at least the first line
       expect(fragments[0].pmStart).toBe(1);
       expect(fragments[0].pmEnd).toBeGreaterThanOrEqual(4);
-      // Next fragment should continue where the previous ended
       expect(fragments[1].pmStart).toBe(fragments[0].pmEnd);
     });
 
@@ -8405,9 +7992,6 @@ describe('requirePageBoundary edge cases', () => {
 
       expect(layout.pages).toHaveLength(1);
       const fragment = layout.pages[0].fragments[0] as ParaFragment;
-      // columnWidth = 600 - 50 - 50 = 500
-      // lineWidth = 50
-      // right-aligned: x = 50 + (500 - 50) = 500
       expect(fragment.x).toBe(500);
       expect(fragment.y).toBe(50);
     });
@@ -8433,9 +8017,6 @@ describe('requirePageBoundary edge cases', () => {
 
       expect(layout.pages).toHaveLength(1);
       const fragment = layout.pages[0].fragments[0] as ParaFragment;
-      // columnWidth = 500
-      // lineWidth = 100
-      // centered: x = 50 + (500 - 100) / 2 = 50 + 200 = 250
       expect(fragment.x).toBe(250);
       expect(fragment.y).toBe(50);
     });
@@ -8461,7 +8042,6 @@ describe('requirePageBoundary edge cases', () => {
 
       expect(layout.pages).toHaveLength(1);
       const fragment = layout.pages[0].fragments[0] as ParaFragment;
-      // left-aligned: x = 50 (left margin, no adjustment)
       expect(fragment.x).toBe(50);
       expect(fragment.y).toBe(50);
     });
@@ -8486,7 +8066,6 @@ describe('requirePageBoundary edge cases', () => {
 
       expect(layout.pages).toHaveLength(1);
       const fragment = layout.pages[0].fragments[0] as ParaFragment;
-      // No floatAlignment: x = 50 (left margin, default behavior)
       expect(fragment.x).toBe(50);
       expect(fragment.y).toBe(50);
     });
@@ -8515,9 +8094,6 @@ describe('requirePageBoundary edge cases', () => {
 
       expect(layout.pages).toHaveLength(1);
       const fragment = layout.pages[0].fragments[0] as ParaFragment;
-      // Max line width = 100
-      // columnWidth = 500
-      // right-aligned: x = 50 + (500 - 100) = 450
       expect(fragment.x).toBe(450);
     });
 
@@ -8547,9 +8123,6 @@ describe('requirePageBoundary edge cases', () => {
       const fragment1 = layout.pages[0].fragments[0] as ParaFragment;
       const fragment2 = layout.pages[1].fragments[0] as ParaFragment;
 
-      // Both fragments should be right-aligned
-      // columnWidth = 340, lineWidth = 50
-      // x = 30 + (340 - 50) = 320
       expect(fragment1.x).toBe(320);
       expect(fragment2.x).toBe(320);
     });
@@ -8571,8 +8144,6 @@ describe('requirePageBoundary edge cases', () => {
 
       expect(layout.pages).toHaveLength(1);
       const fragment = layout.pages[0].fragments[0] as ParaFragment;
-      // columnWidth = 816, lineWidth = 10
-      // right-aligned: x = 0 + (816 - 10) = 806
       expect(fragment.x).toBe(806);
     });
 
@@ -8611,7 +8182,6 @@ describe('requirePageBoundary edge cases', () => {
 
       expect(pageNumFrag.x).toBeCloseTo(192);
       expect(pageNumFrag.y).toBeCloseTo(10);
-      // Frame paragraph should not push following content down
       expect(headerFrag.y).toBe(0);
     });
 
@@ -8679,7 +8249,6 @@ describe('requirePageBoundary edge cases', () => {
 
       expect(fragment.y).toBeCloseTo(28.8667);
       expect(layout.height).toBeCloseTo(42.8667);
-      // Adding the footer decoration origin preserves the original physical position.
       expect(fragment.y + (constraints.pageHeight - constraints.margins.bottom)).toBeCloseTo(988.8667);
     });
 
@@ -8963,7 +8532,6 @@ describe('requirePageBoundary edge cases', () => {
 
   describe('keepNext with contextual spacing', () => {
     it('accounts for contextual spacing when calculating if keepNext pair fits', () => {
-      // Create two same-style paragraphs with contextual spacing
       const heading: FlowBlock = {
         kind: 'paragraph',
         id: 'heading',
@@ -8980,15 +8548,12 @@ describe('requirePageBoundary edge cases', () => {
         id: 'body',
         runs: [{ text: 'Body text', fontFamily: 'Arial', fontSize: 12 }],
         attrs: {
-          styleId: 'Heading1', // Same style - contextual spacing applies
+          styleId: 'Heading1',
           contextualSpacing: true,
           spacing: { before: 20 },
         },
       };
 
-      // Heights: heading 40px, body 20px
-      // With contextual spacing: no gap between them (both have contextualSpacing + same style)
-      // Without contextual spacing: max(20, 20) = 20px gap
       const headingMeasure: ParagraphMeasure = {
         kind: 'paragraph',
         lines: [makeLine(40)],
@@ -9000,24 +8565,19 @@ describe('requirePageBoundary edge cases', () => {
         totalHeight: 20,
       };
 
-      // Page: 150px content area, tight fit scenario
-      // With contextual spacing: 40 + 0 + 20 = 60px needed
-      // Without contextual spacing: 40 + 20 + 20 = 80px needed
       const options: LayoutOptions = {
         pageSize: { w: 400, h: 150 },
-        margins: { top: 30, right: 30, bottom: 60, left: 30 }, // 60px content height
+        margins: { top: 30, right: 30, bottom: 60, left: 30 },
       };
 
       const layout = layoutDocument([heading, body], [headingMeasure, bodyMeasure], options);
 
-      // Both should fit on first page due to contextual spacing
       expect(layout.pages).toHaveLength(1);
       expect(pageContainsBlock(layout.pages[0], 'heading')).toBe(true);
       expect(pageContainsBlock(layout.pages[0], 'body')).toBe(true);
     });
 
     it('advances page when keepNext pair does not fit even with contextual spacing', () => {
-      // Previous paragraph to fill most of the page
       const filler: FlowBlock = {
         kind: 'paragraph',
         id: 'filler',
@@ -9048,7 +8608,7 @@ describe('requirePageBoundary edge cases', () => {
 
       const fillerMeasure: ParagraphMeasure = {
         kind: 'paragraph',
-        lines: [makeLine(100)], // Takes most of the space
+        lines: [makeLine(100)],
         totalHeight: 100,
       };
       const headingMeasure: ParagraphMeasure = {
@@ -9062,16 +8622,13 @@ describe('requirePageBoundary edge cases', () => {
         totalHeight: 20,
       };
 
-      // 120px content, filler takes 100px, only 20px left
-      // heading (40) + body (20) = 60px needed, won't fit
       const options: LayoutOptions = {
         pageSize: { w: 400, h: 180 },
-        margins: { top: 30, right: 30, bottom: 30, left: 30 }, // 120px content
+        margins: { top: 30, right: 30, bottom: 30, left: 30 },
       };
 
       const layout = layoutDocument([filler, heading, body], [fillerMeasure, headingMeasure, bodyMeasure], options);
 
-      // Filler on page 1, heading+body pushed to page 2
       expect(layout.pages.length).toBeGreaterThanOrEqual(2);
       expect(pageContainsBlock(layout.pages[0], 'filler')).toBe(true);
       expect(pageContainsBlock(layout.pages[1], 'heading')).toBe(true);
@@ -9112,10 +8669,9 @@ describe('requirePageBoundary edge cases', () => {
         totalHeight: 20,
       };
 
-      // Both opt in → gap = max(0, 0) = 0px. Total = 30 + 0 + 20 = 50px
       const options: LayoutOptions = {
         pageSize: { w: 400, h: 130 },
-        margins: { top: 30, right: 30, bottom: 30, left: 30 }, // 70px content
+        margins: { top: 30, right: 30, bottom: 30, left: 30 },
       };
 
       const layout = layoutDocument([current, next], [currentMeasure, nextMeasure], options);
@@ -9143,8 +8699,6 @@ describe('requirePageBoundary edge cases', () => {
         runs: [{ text: 'Next', fontFamily: 'Arial', fontSize: 12 }],
         attrs: {
           styleId: 'TestStyle',
-          // next does NOT have contextualSpacing — per-paragraph rule: current still
-          // suppresses its own after-spacing independently
           spacing: { before: 10 },
         },
       };
@@ -9160,11 +8714,9 @@ describe('requirePageBoundary edge cases', () => {
         totalHeight: 20,
       };
 
-      // Current suppresses its own after → 0. Next does not suppress before → 10.
-      // gap = max(0, 10) = 10px. Total = 30 + 10 + 20 = 60px < 70px → one page
       const options: LayoutOptions = {
         pageSize: { w: 400, h: 130 },
-        margins: { top: 30, right: 30, bottom: 30, left: 30 }, // 70px content
+        margins: { top: 30, right: 30, bottom: 30, left: 30 },
       };
 
       const layout = layoutDocument([current, next], [currentMeasure, nextMeasure], options);
@@ -9173,82 +8725,14 @@ describe('requirePageBoundary edge cases', () => {
     });
   });
 
-  /**
-   * Tests for keepNext chain handling.
-   *
-   * In OOXML, when multiple consecutive paragraphs all have keepNext=true, they form
-   * a "chain" that Word treats as an indivisible unit for pagination. If the chain
-   * doesn't fit on the current page, the entire chain moves to the next page.
-   *
-   * @see ECMA-376 Part 1, Section 17.3.1.14 (keepNext)
-   */
   describe('keepNext chain handling', () => {
     it('moves entire chain to next page when chain does not fit', () => {
-      // A filler paragraph uses up space on page 1, then a chain that fits on
-      // a blank page but NOT on the remaining space should move to page 2.
       const filler: FlowBlock = {
         kind: 'paragraph',
         id: 'filler',
         runs: [{ text: 'Filler content', fontFamily: 'Arial', fontSize: 12 }],
-        attrs: {}, // No keepNext
+        attrs: {},
       };
-      const para1: FlowBlock = {
-        kind: 'paragraph',
-        id: 'p1',
-        runs: [{ text: 'Para 1', fontFamily: 'Arial', fontSize: 12 }],
-        attrs: { keepNext: true },
-      };
-      const para2: FlowBlock = {
-        kind: 'paragraph',
-        id: 'p2',
-        runs: [{ text: 'Para 2', fontFamily: 'Arial', fontSize: 12 }],
-        attrs: { keepNext: true },
-      };
-      const anchor: FlowBlock = {
-        kind: 'paragraph',
-        id: 'anchor',
-        runs: [{ text: 'Anchor', fontFamily: 'Arial', fontSize: 12 }],
-        attrs: {}, // No keepNext - this is the anchor
-      };
-
-      // Filler is 50px, chain members are each 25px
-      const fillerMeasure: ParagraphMeasure = {
-        kind: 'paragraph',
-        lines: [makeLine(50)],
-        totalHeight: 50,
-      };
-      const chainMeasure: ParagraphMeasure = {
-        kind: 'paragraph',
-        lines: [makeLine(25)],
-        totalHeight: 25,
-      };
-
-      // Page has 100px content area
-      // After filler (50px), only 50px remains
-      // Chain needs 25+25+25 = 75px (doesn't fit in 50px, but fits on blank 100px page)
-      const options: LayoutOptions = {
-        pageSize: { w: 400, h: 160 },
-        margins: { top: 30, right: 30, bottom: 30, left: 30 }, // 100px content
-      };
-
-      const layout = layoutDocument(
-        [filler, para1, para2, anchor],
-        [fillerMeasure, chainMeasure, chainMeasure, chainMeasure],
-        options,
-      );
-
-      // Filler on page 1, chain moves to page 2 as a unit
-      expect(layout.pages).toHaveLength(2);
-      expect(pageContainsBlock(layout.pages[0], 'filler')).toBe(true);
-      expect(pageContainsBlock(layout.pages[0], 'p1')).toBe(false);
-      // All chain members + anchor should be on page 2
-      expect(pageContainsBlock(layout.pages[1], 'p1')).toBe(true);
-      expect(pageContainsBlock(layout.pages[1], 'p2')).toBe(true);
-      expect(pageContainsBlock(layout.pages[1], 'anchor')).toBe(true);
-    });
-
-    it('keeps chain on current page when it fits', () => {
-      // Create a chain of 2 paragraphs with keepNext, followed by an anchor
       const para1: FlowBlock = {
         kind: 'paragraph',
         id: 'p1',
@@ -9268,14 +8752,62 @@ describe('requirePageBoundary edge cases', () => {
         attrs: {},
       };
 
-      // Each paragraph is 20px tall
+      const fillerMeasure: ParagraphMeasure = {
+        kind: 'paragraph',
+        lines: [makeLine(50)],
+        totalHeight: 50,
+      };
+      const chainMeasure: ParagraphMeasure = {
+        kind: 'paragraph',
+        lines: [makeLine(25)],
+        totalHeight: 25,
+      };
+
+      const options: LayoutOptions = {
+        pageSize: { w: 400, h: 160 },
+        margins: { top: 30, right: 30, bottom: 30, left: 30 },
+      };
+
+      const layout = layoutDocument(
+        [filler, para1, para2, anchor],
+        [fillerMeasure, chainMeasure, chainMeasure, chainMeasure],
+        options,
+      );
+
+      expect(layout.pages).toHaveLength(2);
+      expect(pageContainsBlock(layout.pages[0], 'filler')).toBe(true);
+      expect(pageContainsBlock(layout.pages[0], 'p1')).toBe(false);
+      expect(pageContainsBlock(layout.pages[1], 'p1')).toBe(true);
+      expect(pageContainsBlock(layout.pages[1], 'p2')).toBe(true);
+      expect(pageContainsBlock(layout.pages[1], 'anchor')).toBe(true);
+    });
+
+    it('keeps chain on current page when it fits', () => {
+      const para1: FlowBlock = {
+        kind: 'paragraph',
+        id: 'p1',
+        runs: [{ text: 'Para 1', fontFamily: 'Arial', fontSize: 12 }],
+        attrs: { keepNext: true },
+      };
+      const para2: FlowBlock = {
+        kind: 'paragraph',
+        id: 'p2',
+        runs: [{ text: 'Para 2', fontFamily: 'Arial', fontSize: 12 }],
+        attrs: { keepNext: true },
+      };
+      const anchor: FlowBlock = {
+        kind: 'paragraph',
+        id: 'anchor',
+        runs: [{ text: 'Anchor', fontFamily: 'Arial', fontSize: 12 }],
+        attrs: {},
+      };
+
       const measure: ParagraphMeasure = {
         kind: 'paragraph',
         lines: [makeLine(20)],
         totalHeight: 20,
       };
 
-      // Page has 100px content area, chain needs 20+20+20 = 60px (fits)
       const options: LayoutOptions = {
         pageSize: { w: 400, h: 160 },
         margins: { top: 30, right: 30, bottom: 30, left: 30 },
@@ -9283,7 +8815,6 @@ describe('requirePageBoundary edge cases', () => {
 
       const layout = layoutDocument([para1, para2, anchor], [measure, measure, measure], options);
 
-      // Everything should fit on one page
       expect(layout.pages).toHaveLength(1);
       expect(pageContainsBlock(layout.pages[0], 'p1')).toBe(true);
       expect(pageContainsBlock(layout.pages[0], 'p2')).toBe(true);
@@ -9291,7 +8822,6 @@ describe('requirePageBoundary edge cases', () => {
     });
 
     it('breaks chain at section breaks', () => {
-      // Chain broken by section break should not treat post-break paragraphs as part of chain
       const para1: FlowBlock = {
         kind: 'paragraph',
         id: 'p1',
@@ -9334,8 +8864,6 @@ describe('requirePageBoundary edge cases', () => {
         options,
       );
 
-      // para1 should be alone on page 1 (chain broken by section break)
-      // para2 and anchor should be on page 2 (new chain after break)
       expect(layout.pages.length).toBeGreaterThanOrEqual(2);
       expect(pageContainsBlock(layout.pages[0], 'p1')).toBe(true);
       expect(pageContainsBlock(layout.pages[1], 'p2')).toBe(true);
@@ -9343,7 +8871,6 @@ describe('requirePageBoundary edge cases', () => {
     });
 
     it('handles single keepNext paragraph (chain of 1)', () => {
-      // A single paragraph with keepNext should still keep with its anchor
       const heading: FlowBlock = {
         kind: 'paragraph',
         id: 'heading',
@@ -9368,7 +8895,6 @@ describe('requirePageBoundary edge cases', () => {
         totalHeight: 20,
       };
 
-      // Page has 60px content area, heading+body need 50px (fits)
       const options: LayoutOptions = {
         pageSize: { w: 400, h: 120 },
         margins: { top: 30, right: 30, bottom: 30, left: 30 },
@@ -9382,7 +8908,6 @@ describe('requirePageBoundary edge cases', () => {
     });
 
     it('handles chain without valid anchor (at end of document)', () => {
-      // Chain at end of document with no following paragraph
       const para1: FlowBlock = {
         kind: 'paragraph',
         id: 'p1',
@@ -9409,16 +8934,12 @@ describe('requirePageBoundary edge cases', () => {
 
       const layout = layoutDocument([para1, para2], [measure, measure], options);
 
-      // Both paragraphs should be laid out (chain with no anchor still works)
       expect(layout.pages).toHaveLength(1);
       expect(pageContainsBlock(layout.pages[0], 'p1')).toBe(true);
       expect(pageContainsBlock(layout.pages[0], 'p2')).toBe(true);
     });
 
     it('does not create infinite loop when chain is taller than page', () => {
-      // Chain that exceeds page height but individual paragraphs can fit.
-      // The chain logic should NOT advance endlessly - it should lay out
-      // content normally when the chain can never fit on any page.
       const para1: FlowBlock = {
         kind: 'paragraph',
         id: 'p1',
@@ -9444,25 +8965,20 @@ describe('requirePageBoundary edge cases', () => {
         attrs: {},
       };
 
-      // Each paragraph is 40px tall (fits individually on 100px page)
       const measure: ParagraphMeasure = {
         kind: 'paragraph',
         lines: [makeLine(40)],
         totalHeight: 40,
       };
 
-      // Page has 100px content area - chain (40*4=160px) will never fit
       const options: LayoutOptions = {
         pageSize: { w: 400, h: 160 },
         margins: { top: 30, right: 30, bottom: 30, left: 30 },
       };
 
-      // Should not hang or throw - gracefully falls back to normal pagination
       const layout = layoutDocument([para1, para2, para3, anchor], [measure, measure, measure, measure], options);
 
-      // Content should be spread across multiple pages (not all on one page)
       expect(layout.pages.length).toBeGreaterThan(1);
-      // All paragraphs should be laid out somewhere
       const allFragments = layout.pages.flatMap((p) => p.fragments);
       const blockIds = allFragments.filter((f) => f.kind === 'para').map((f) => (f as ParaFragment).blockId);
       expect(blockIds).toContain('p1');
@@ -9472,7 +8988,6 @@ describe('requirePageBoundary edge cases', () => {
     });
 
     it('handles multiple separate chains in document', () => {
-      // Document with two separate chains
       const chain1Para1: FlowBlock = {
         kind: 'paragraph',
         id: 'c1p1',
@@ -9515,7 +9030,6 @@ describe('requirePageBoundary edge cases', () => {
         options,
       );
 
-      // All should fit on one page
       expect(layout.pages).toHaveLength(1);
       expect(pageContainsBlock(layout.pages[0], 'c1p1')).toBe(true);
       expect(pageContainsBlock(layout.pages[0], 'c1anchor')).toBe(true);
@@ -9524,7 +9038,6 @@ describe('requirePageBoundary edge cases', () => {
     });
 
     it('keeps a widow-disabled anchor first line with its keepNext heading', () => {
-      // Anchor has multiple lines but only first line should be considered
       const heading: FlowBlock = {
         kind: 'paragraph',
         id: 'heading',
@@ -9543,15 +9056,12 @@ describe('requirePageBoundary edge cases', () => {
         lines: [makeLine(30)],
         totalHeight: 30,
       };
-      // Body has 3 lines of 20px each = 60px total, but only first line (20px) matters for chain
       const bodyMeasure: ParagraphMeasure = {
         kind: 'paragraph',
         lines: [makeLine(20), makeLine(20), makeLine(20)],
         totalHeight: 60,
       };
 
-      // 55px content area: heading(30) + body.firstLine(20) = 50px fits
-      // But full body (60) wouldn't fit with heading
       const options: LayoutOptions = {
         pageSize: { w: 400, h: 115 },
         margins: { top: 30, right: 30, bottom: 30, left: 30 },
@@ -9559,7 +9069,6 @@ describe('requirePageBoundary edge cases', () => {
 
       const layout = layoutDocument([heading, body], [headingMeasure, bodyMeasure], options);
 
-      // Heading and body should start on same page (chain fits using first line optimization)
       expect(pageContainsBlock(layout.pages[0], 'heading')).toBe(true);
       expect(pageContainsBlock(layout.pages[0], 'body')).toBe(true);
       expect(pageContainsBlock(layout.pages[1], 'body')).toBe(true);
@@ -9652,10 +9161,6 @@ describe('requirePageBoundary edge cases', () => {
     });
 
     it('uses first ROW height (not full table) for a splittable table anchor so the chain starts and the table splits (SD-3345)', () => {
-      // A heading (keepNext) immediately followed by a tall splittable table. The
-      // heading + table FIRST ROW fits in the remaining space, but heading + the WHOLE
-      // table does not. Word starts the table here and splits it; reserving the full
-      // table height would push the heading + table wholly to the next page (large gap).
       const filler: FlowBlock = {
         kind: 'paragraph',
         id: 'filler',
@@ -9684,8 +9189,6 @@ describe('requirePageBoundary edge cases', () => {
 
       const fillerMeasure: ParagraphMeasure = { kind: 'paragraph', lines: [makeLine(50)], totalHeight: 50 };
       const headingMeasure: ParagraphMeasure = { kind: 'paragraph', lines: [makeLine(20)], totalHeight: 20 };
-      // 4 rows × 15px = 60px total; first row 15px. Cells carry a single measured line
-      // so the table-start preflight can render at least one row on the current page.
       const tableMeasure = {
         kind: 'table',
         rows: Array.from({ length: 4 }, () => ({
@@ -9697,10 +9200,6 @@ describe('requirePageBoundary edge cases', () => {
         totalHeight: 60,
       } as unknown as TableMeasure;
 
-      // Content area = 100px. After filler(50), 50px remain.
-      // - heading(20) + firstRow(15) = 35 <= 50  → chain fits → start on this page.
-      // - heading(20) + fullTable(60) = 80 > 50  → would advance without the fix.
-      //   (80 <= 100 content height, so the blank-page guard does not suppress the advance.)
       const options: LayoutOptions = {
         pageSize: { w: 400, h: 160 },
         margins: { top: 30, right: 30, bottom: 30, left: 30 },
@@ -9708,14 +9207,11 @@ describe('requirePageBoundary edge cases', () => {
 
       const layout = layoutDocument([filler, heading, table], [fillerMeasure, headingMeasure, tableMeasure], options);
 
-      // Heading and the table both start on page 0 (the table then splits across pages).
       expect(pageContainsBlock(layout.pages[0], 'heading')).toBe(true);
       expect(pageContainsBlock(layout.pages[0], 'tbl')).toBe(true);
     });
 
     it('reclaims trailing spacing when both filler and chain starter have contextualSpacing', () => {
-      // Both filler and chain starter have contextualSpacing + same style.
-      // The trailing spacing should be reclaimed, making room for the chain.
       const filler: FlowBlock = {
         kind: 'paragraph',
         id: 'filler',
@@ -9735,7 +9231,6 @@ describe('requirePageBoundary edge cases', () => {
         attrs: {},
       };
 
-      // Filler is 40px, chain starter and anchor are each 26px
       const fillerMeasure: ParagraphMeasure = {
         kind: 'paragraph',
         lines: [makeLine(40)],
@@ -9747,14 +9242,9 @@ describe('requirePageBoundary edge cases', () => {
         totalHeight: 26,
       };
 
-      // Page has 100px content area
-      // After filler (40px) + spacingAfter (10px), cursor is at 80px (top=30 + 40 + 10)
-      // Available without reclaim: 100 - 50 = 50px
-      // Chain needs: 26 + 26 = 52px > 50px (does NOT fit without reclaim)
-      // With reclaim the 10px spacingAfter is recovered → 60px available, 52px fits.
       const options: LayoutOptions = {
         pageSize: { w: 400, h: 160 },
-        margins: { top: 30, right: 30, bottom: 30, left: 30 }, // 100px content
+        margins: { top: 30, right: 30, bottom: 30, left: 30 },
       };
 
       const layout = layoutDocument(
@@ -9763,7 +9253,6 @@ describe('requirePageBoundary edge cases', () => {
         options,
       );
 
-      // All should fit on one page because contextualSpacing reclaims the 10px
       expect(layout.pages).toHaveLength(1);
       expect(pageContainsBlock(layout.pages[0], 'filler')).toBe(true);
       expect(pageContainsBlock(layout.pages[0], 'chainStarter')).toBe(true);
@@ -9771,9 +9260,6 @@ describe('requirePageBoundary edge cases', () => {
     });
 
     it('does not reclaim trailing spacing when only chain starter has contextualSpacing', () => {
-      // Filler does NOT have contextualSpacing — per-paragraph rule: filler does not suppress its own after.
-      // Same dimensions as the positive case: chain = 52px, available without reclaim = 50px.
-      // Without reclaim 52 > 50, so the chain moves to page 2.
       const filler: FlowBlock = {
         kind: 'paragraph',
         id: 'filler',
@@ -9806,7 +9292,7 @@ describe('requirePageBoundary edge cases', () => {
 
       const options: LayoutOptions = {
         pageSize: { w: 400, h: 160 },
-        margins: { top: 30, right: 30, bottom: 30, left: 30 }, // 100px content
+        margins: { top: 30, right: 30, bottom: 30, left: 30 },
       };
 
       const layout = layoutDocument(
@@ -9815,7 +9301,6 @@ describe('requirePageBoundary edge cases', () => {
         options,
       );
 
-      // No reclaim → 50px available, 52px chain → page 2
       expect(layout.pages).toHaveLength(2);
       expect(pageContainsBlock(layout.pages[0], 'filler')).toBe(true);
       expect(pageContainsBlock(layout.pages[1], 'chainStarter')).toBe(true);
@@ -9823,8 +9308,6 @@ describe('requirePageBoundary edge cases', () => {
     });
 
     it('does not reclaim trailing spacing when styles differ', () => {
-      // Previous paragraph has spacingAfter, chain starter has contextualSpacing but DIFFERENT style.
-      // The trailing spacing should NOT be reclaimed.
       const filler: FlowBlock = {
         kind: 'paragraph',
         id: 'filler',
@@ -9835,7 +9318,7 @@ describe('requirePageBoundary edge cases', () => {
         kind: 'paragraph',
         id: 'chainStarter',
         runs: [{ text: 'Chain starter', fontFamily: 'Arial', fontSize: 12 }],
-        attrs: { keepNext: true, contextualSpacing: true, styleId: 'Heading1' }, // Different style
+        attrs: { keepNext: true, contextualSpacing: true, styleId: 'Heading1' },
       };
       const anchor: FlowBlock = {
         kind: 'paragraph',
@@ -9844,7 +9327,6 @@ describe('requirePageBoundary edge cases', () => {
         attrs: {},
       };
 
-      // Filler is 50px, chain starter and anchor are each 25px
       const fillerMeasure: ParagraphMeasure = {
         kind: 'paragraph',
         lines: [makeLine(50)],
@@ -9856,12 +9338,8 @@ describe('requirePageBoundary edge cases', () => {
         totalHeight: 25,
       };
 
-      // Page has 95px content area (155 - 30 - 30)
-      // After filler (50px), cursorY leaves 45px remaining
-      // Chain needs: 25 + 25 = 50px > 45px available (doesn't fit)
-      // Styles differ so no reclaim - chain must move to page 2
       const options: LayoutOptions = {
-        pageSize: { w: 400, h: 155 }, // 95px content area
+        pageSize: { w: 400, h: 155 },
         margins: { top: 30, right: 30, bottom: 30, left: 30 },
       };
 
@@ -9871,7 +9349,6 @@ describe('requirePageBoundary edge cases', () => {
         options,
       );
 
-      // Chain should move to page 2 because styles differ (no reclaim)
       expect(layout.pages).toHaveLength(2);
       expect(pageContainsBlock(layout.pages[0], 'filler')).toBe(true);
       expect(pageContainsBlock(layout.pages[1], 'chainStarter')).toBe(true);
@@ -9879,8 +9356,6 @@ describe('requirePageBoundary edge cases', () => {
     });
 
     it('does not suppress chain-internal spacing for mixed contextualSpacing', () => {
-      // Three same-style paragraphs in a keepNext chain: true / false / true.
-      // The middle one opts out, so spacing around it should NOT be suppressed.
       const filler: FlowBlock = {
         kind: 'paragraph',
         id: 'filler',
@@ -9917,21 +9392,13 @@ describe('requirePageBoundary edge cases', () => {
         totalHeight: 20,
       };
 
-      // Chain (para1+para2+para3) with per-paragraph rule:
-      //   para1→para2: para1 suppresses after (cs=true) → 0, para2 keeps before (cs=false) → 20. gap = max(0,20) = 20
-      //   para2→para3: para2 keeps after (cs=false) → 20, para3 suppresses before (cs=true) → 0. gap = max(20,0) = 20
-      //   Total: 20 + 20 + 20 + 20 + 20 = 100px
-      //
-      // Filler takes 10px. Content area = 105px.
-      // After filler, 95px remain — 100px chain doesn't fit current page but fits blank page → page 2.
       const options: LayoutOptions = {
         pageSize: { w: 400, h: 165 },
-        margins: { top: 30, right: 30, bottom: 30, left: 30 }, // 105px content
+        margins: { top: 30, right: 30, bottom: 30, left: 30 },
       };
 
       const layout = layoutDocument([filler, para1, para2, para3], [fillerMeasure, measure, measure, measure], options);
 
-      // Chain must move to page 2 because it's 100px and only 95px remain after filler.
       expect(layout.pages).toHaveLength(2);
       expect(pageContainsBlock(layout.pages[0], 'filler')).toBe(true);
       expect(pageContainsBlock(layout.pages[1], 'para1')).toBe(true);
@@ -9942,7 +9409,6 @@ describe('requirePageBoundary edge cases', () => {
 });
 
 describe('alternateHeaders (odd/even header differentiation)', () => {
-  // Two tall paragraphs (400px each) that force a 2-page layout.
   const tallBlock = (id: string): FlowBlock => ({
     kind: 'paragraph',
     id,
@@ -9957,8 +9423,8 @@ describe('alternateHeaders (odd/even header differentiation)', () => {
       alternateHeaders: true,
       sectionMetadata: [{ sectionIndex: 0, headerRefs: { odd: 'h-odd', even: 'h-even' } }],
       headerContentHeights: {
-        odd: 80, // Odd pages: header pushes body start down
-        even: 40, // Even pages: smaller header
+        odd: 80,
+        even: 40,
       },
     };
 
@@ -9966,14 +9432,10 @@ describe('alternateHeaders (odd/even header differentiation)', () => {
 
     expect(layout.pages).toHaveLength(2);
 
-    // Page 1 has display number 1 (odd) -> uses 'odd' header height (80px)
-    // Body should start at max(margin.top, margin.header + headerContentHeight) = max(50, 30+80) = 110
     const p1Fragment = layout.pages[0].fragments.find((f) => f.blockId === 'p1');
     expect(p1Fragment).toBeDefined();
     expect(p1Fragment!.y).toBeCloseTo(110, 0);
 
-    // Page 2 has display number 2 (even) -> uses 'even' header height (40px)
-    // Body should start at max(margin.top, margin.header + headerContentHeight) = max(50, 30+40) = 70
     const p2Fragment = layout.pages[1].fragments.find((f) => f.blockId === 'p2');
     expect(p2Fragment).toBeDefined();
     expect(p2Fragment!.y).toBeCloseTo(70, 0);
@@ -10063,8 +9525,6 @@ describe('alternateHeaders (odd/even header differentiation)', () => {
 
     expect(layout.pages).toHaveLength(2);
 
-    // Both pages use 'default' header height (60px)
-    // Body start = max(50, 30+60) = 90
     const p1Fragment = layout.pages[0].fragments.find((f) => f.blockId === 'p1');
     const p2Fragment = layout.pages[1].fragments.find((f) => f.blockId === 'p2');
     expect(p1Fragment!.y).toBeCloseTo(90, 0);
@@ -10075,7 +9535,6 @@ describe('alternateHeaders (odd/even header differentiation)', () => {
     const options: LayoutOptions = {
       pageSize: { w: 600, h: 800 },
       margins: { top: 50, right: 50, bottom: 50, left: 50, header: 30 },
-      // alternateHeaders not set
       sectionMetadata: [{ sectionIndex: 0, headerRefs: { default: 'h-default' } }],
       headerContentHeights: {
         default: 60,
@@ -10088,7 +9547,6 @@ describe('alternateHeaders (odd/even header differentiation)', () => {
 
     expect(layout.pages).toHaveLength(2);
 
-    // Both pages should use 'default' (60px), not odd/even
     const p1Fragment = layout.pages[0].fragments.find((f) => f.blockId === 'p1');
     const p2Fragment = layout.pages[1].fragments.find((f) => f.blockId === 'p2');
     expect(p1Fragment!.y).toBeCloseTo(90, 0);
@@ -10112,7 +9570,7 @@ describe('alternateHeaders (odd/even header differentiation)', () => {
         { sectionIndex: 0, titlePg: true, headerRefs: { first: 'h-first', odd: 'h-odd', even: 'h-even' } },
       ],
       headerContentHeights: {
-        first: 100, // First page: tallest header
+        first: 100,
         odd: 80,
         even: 40,
       },
@@ -10126,29 +9584,20 @@ describe('alternateHeaders (odd/even header differentiation)', () => {
 
     expect(layout.pages.length).toBeGreaterThanOrEqual(3);
 
-    // Page 1 (first page of section, titlePg=true) -> 'first' variant -> 100px
-    // Body start = max(50, 30+100) = 130
     const p1Fragment = layout.pages[0].fragments.find((f) => f.blockId === 'p1');
     expect(p1Fragment).toBeDefined();
     expect(p1Fragment!.y).toBeCloseTo(130, 0);
 
-    // Page 2 has display number 2 (even) -> 'even' variant -> 40px
-    // Body start = max(50, 30+40) = 70
     const p2Fragment = layout.pages[1].fragments.find((f) => f.blockId === 'p2');
     expect(p2Fragment).toBeDefined();
     expect(p2Fragment!.y).toBeCloseTo(70, 0);
 
-    // Page 3 has display number 3 (odd) -> 'odd' variant -> 80px
-    // Body start = max(50, 30+80) = 110
     const p3Fragment = layout.pages[2].fragments.find((f) => f.blockId === 'p3');
     expect(p3Fragment).toBeDefined();
     expect(p3Fragment!.y).toBeCloseTo(110, 0);
   });
 
   it('multi-section: uses display page number for even/odd, not section-relative', () => {
-    // Section 1 has 3 pages (pages 1-3), section 2 starts on page 4.
-    // Page 4 has display number 4 (even), but sectionPageNumber=1 (odd).
-    // The fix ensures the page-numbering value is used for even/odd.
     const sb1: SectionBreakBlock = {
       kind: 'sectionBreak',
       id: 'sb1',
@@ -10184,9 +9633,6 @@ describe('alternateHeaders (odd/even header differentiation)', () => {
 
     expect(layout.pages.length).toBeGreaterThanOrEqual(4);
 
-    // Page 4 has display number 4 (even) -> should use 'even' header (40px)
-    // NOT 'odd' which would happen if sectionPageNumber (1) were used
-    // Body start = max(50, 30+40) = 70
     const p4Fragment = layout.pages[3]?.fragments.find((f) => f.blockId === 'p4');
     expect(p4Fragment).toBeDefined();
     expect(p4Fragment!.y).toBeCloseTo(70, 0);
@@ -10240,19 +9686,14 @@ describe('alternateHeaders (odd/even header differentiation)', () => {
   });
 
   it('selects even/odd footer heights when alternateHeaders is true', () => {
-    // The footer-height path uses the per-rId map + sectionMetadata.footerRefs.
-    // Exposing the variant selection through `footerContentHeights` alone is not
-    // sufficient — without refs, the code falls back to 'default' for the footer
-    // variant regardless. We need the ref map to observe variant switching on
-    // `page.margins.bottom`.
     const options: LayoutOptions = {
       pageSize: { w: 600, h: 800 },
       margins: { top: 50, right: 50, bottom: 50, left: 50, footer: 30 },
       alternateHeaders: true,
       sectionMetadata: [{ sectionIndex: 0, footerRefs: { odd: 'rIdFooterOdd', even: 'rIdFooterEven' } }],
       footerContentHeightsByRId: new Map([
-        ['rIdFooterOdd', 80], // Odd pages: larger footer
-        ['rIdFooterEven', 40], // Even pages: smaller footer
+        ['rIdFooterOdd', 80],
+        ['rIdFooterEven', 40],
       ]),
     };
 
@@ -10260,19 +9701,11 @@ describe('alternateHeaders (odd/even header differentiation)', () => {
 
     expect(layout.pages).toHaveLength(2);
 
-    // Page 1 has display number 1 (odd) -> 'odd' footer (80px) -> bottom = max(50, 30+80) = 110
-    // Page 2 has display number 2 (even) -> 'even' footer (40px) -> bottom = max(50, 30+40) = 70
-    // Body-top Y is footer-independent, so assert on the effective bottom margin
-    // the paginator stamped on each page.
     expect(layout.pages[0].margins?.bottom).toBeCloseTo(110, 0);
     expect(layout.pages[1].margins?.bottom).toBeCloseTo(70, 0);
   });
 
   it('uses default as the odd header when only default is defined with alternateHeaders', () => {
-    // Production path: a document with `w:evenAndOddHeaders` on but only a
-    // `default` header authored. sectionMetadata supplies the `default` ref and
-    // the per-rId height map supplies its measurement. Step-3 fallback at
-    // index.ts:1345-1349 kicks in and `effectiveVariantType` drops to 'default'.
     const options: LayoutOptions = {
       pageSize: { w: 600, h: 800 },
       margins: { top: 50, right: 50, bottom: 50, left: 50, header: 30 },
@@ -10289,8 +9722,6 @@ describe('alternateHeaders (odd/even header differentiation)', () => {
     const p2Fragment = layout.pages[1].fragments.find((f) => f.blockId === 'p2');
     expect(p1Fragment!.y).toBeCloseTo(90, 0);
     expect(p2Fragment!.y).toBeCloseTo(50, 0);
-    // Page 1 uses the default/odd header. Page 2 has no even header and resets
-    // to the base top margin.
     expect(layout.pages[0].margins?.top).toBeCloseTo(90, 0);
     expect(layout.pages[1].margins?.top).toBeCloseTo(50, 0);
   });
@@ -10558,14 +9989,6 @@ describe('alternateHeaders (odd/even header differentiation)', () => {
   });
 
   it('multi-section + titlePg + alternateHeaders: first page of section 2 lands on an even doc-page', () => {
-    // Most realistic mixed case. Section 1 has 3 pages (display numbers 1-3). Section 2
-    // has titlePg=true and starts with display number 4.
-    //   - Page 4 is sectionPageNumber=1 for section 2 + titlePg=true -> 'first'
-    //   - Page 5 has display number 5 (odd) -> 'odd' (regardless of section-relative number)
-    //   - Page 6 has display number 6 (even) -> 'even'
-    // If the code used sectionPageNumber for even/odd, pages 5 and 6 would be
-    // swapped (section-relative 2 and 3 respectively). This guards both titlePg
-    // and the page-numbering parity rule across a section boundary.
     const sb1: SectionBreakBlock = {
       kind: 'sectionBreak',
       id: 'sb1',
@@ -10591,7 +10014,7 @@ describe('alternateHeaders (odd/even header differentiation)', () => {
         { sectionIndex: 1, titlePg: true, headerRefs: { first: 'h-first', odd: 'h-odd', even: 'h-even' } },
       ],
       headerContentHeights: {
-        first: 100, // section 2 title-page header
+        first: 100,
         odd: 80,
         even: 40,
       },
@@ -10614,29 +10037,20 @@ describe('alternateHeaders (odd/even header differentiation)', () => {
 
     expect(layout.pages.length).toBeGreaterThanOrEqual(6);
 
-    // Page 4: section 2 first page + titlePg -> 'first' (100px) -> y = max(50, 30+100) = 130
     const p4Fragment = layout.pages[3]?.fragments.find((f) => f.blockId === 'p4');
     expect(p4Fragment).toBeDefined();
     expect(p4Fragment!.y).toBeCloseTo(130, 0);
 
-    // Page 5: display number 5, odd -> 'odd' (80px) -> y = max(50, 30+80) = 110
-    // If sectionPageNumber were used: sectionPN=2 -> 'even' (40) -> y = 70 (wrong)
     const p5Fragment = layout.pages[4]?.fragments.find((f) => f.blockId === 'p5');
     expect(p5Fragment).toBeDefined();
     expect(p5Fragment!.y).toBeCloseTo(110, 0);
 
-    // Page 6: display number 6, even -> 'even' (40px) -> y = max(50, 30+40) = 70
-    // If sectionPageNumber were used: sectionPN=3 -> 'odd' (80) -> y = 110 (wrong)
     const p6Fragment = layout.pages[5]?.fragments.find((f) => f.blockId === 'p6');
     expect(p6Fragment).toBeDefined();
     expect(p6Fragment!.y).toBeCloseTo(70, 0);
   });
 });
 
-// SD-2656: bodyMaxY anchors the footnote band painter at the actual bottom
-// of body content. Without these tests the reviewer's multi-column trailing-
-// spacing bug (advanceColumn resets trailingSpacing while preserving
-// maxCursorY) regresses silently.
 describe('bodyMaxY', () => {
   type PageWithBodyMaxY = { bodyMaxY?: number };
 
@@ -10658,17 +10072,10 @@ describe('bodyMaxY', () => {
     expect(layout.pages).toHaveLength(1);
     const bodyMaxY = (layout.pages[0] as PageWithBodyMaxY).bodyMaxY;
     expect(bodyMaxY).toBeDefined();
-    // 3 paragraphs × 24 px + 50 px topMargin = 122. Trailing spacing.after=20
-    // is "below the last line" so it is excluded from bodyMaxY.
     expect(bodyMaxY).toBeCloseTo(122, 1);
   });
 
   it('does not subtract trailing spacing when the last column does not own maxCursorY', () => {
-    // Two-column page where column 0 is taller than column 1.
-    // Column 0 should set maxCursorY high; column 1 finishes shorter and
-    // carries a non-zero trailingSpacing. advanceColumn resets trailingSpacing
-    // to 0 mid-flight but the state observed at end-of-page is column 1's.
-    // bodyMaxY must reflect column 0's max, NOT subtract column 1's trailing.
     const measures: Measure[] = [makeMeasure([40, 40, 40, 40, 40]), makeMeasure([40])];
 
     const buildBlocks = (trailingAfter: number): FlowBlock[] => [
@@ -10692,11 +10099,6 @@ describe('bodyMaxY', () => {
 
     expect(layoutWithSpacing.pages).toHaveLength(1);
     expect(layoutWithoutSpacing.pages).toHaveLength(1);
-    // The presence of column-1 trailing spacing must NOT change bodyMaxY,
-    // because the trailing spacing belongs to a column whose cursorY is
-    // shorter than maxCursorY (set by column 0). Without the guard, the
-    // bodyMaxY would shrink by ~30 px and the band painter would clip the
-    // last line of column 0.
     const withSpacingBodyMaxY = (layoutWithSpacing.pages[0] as PageWithBodyMaxY).bodyMaxY;
     const withoutSpacingBodyMaxY = (layoutWithoutSpacing.pages[0] as PageWithBodyMaxY).bodyMaxY;
     expect(withSpacingBodyMaxY).toBeDefined();
@@ -10705,8 +10107,6 @@ describe('bodyMaxY', () => {
   });
 
   it('subtracts trailing spacing in a single-column page where last cursor == maxCursorY', () => {
-    // Sanity: in a single-column page the last fragment also sets maxCursorY,
-    // so the trailingAttachedToMax branch fires and we DO subtract.
     const blocks: FlowBlock[] = [
       {
         kind: 'paragraph',
@@ -10720,12 +10120,10 @@ describe('bodyMaxY', () => {
     const layout = layoutDocument(blocks, measures, DEFAULT_OPTIONS);
     const bodyMaxY = (layout.pages[0] as PageWithBodyMaxY).bodyMaxY;
     expect(bodyMaxY).toBeDefined();
-    // topMargin=50, 60 px paragraph, trailing spacing.after=25 excluded → 110
     expect(bodyMaxY).toBeCloseTo(110, 1);
   });
 
   it('clamps bodyMaxY to topMargin when content is empty', () => {
-    // Empty body: just an empty paragraph that produces no fragment height.
     const layout = layoutDocument([{ kind: 'paragraph', id: 'empty', runs: [] }], [makeMeasure([0])], DEFAULT_OPTIONS);
     expect(layout.pages.length).toBeGreaterThanOrEqual(1);
     const bodyMaxY = (layout.pages[0] as PageWithBodyMaxY).bodyMaxY;

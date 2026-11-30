@@ -242,7 +242,7 @@ describe('native coupled footnote pagination', () => {
       },
       localBodyReuse(result.layout, nextBlocks, changedIndex),
     );
-    observingWarmWork = false; // The independent whole-document oracle deliberately visits every block.
+    observingWarmWork = false;
     const fresh = await incrementalLayout([], null, nextBlocks, options, input.measureBlock);
     const secondFresh = await incrementalLayout([], null, secondBlocks, options, input.measureBlock);
     expect(geometry(result.layout)).toEqual(geometry(fresh.layout));

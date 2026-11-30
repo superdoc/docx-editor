@@ -162,10 +162,6 @@ export function createPaginator(opts: PaginatorOptions) {
   const startNewPage = (options: { applyPendingSection?: boolean; replaceCurrentPage?: boolean } = {}): PageState => {
     const replaceCurrentPage = options.replaceCurrentPage === true && pages.length > 0;
     if (replaceCurrentPage) {
-      // A manual page break can open the physical page that an immediately
-      // following section break also targets. Rebuild that still-empty page so
-      // pending section geometry is snapshotted onto the same physical page;
-      // appending here would create a spurious blank page.
       pages.pop();
       states.pop();
     }
@@ -180,7 +176,6 @@ export function createPaginator(opts: PaginatorOptions) {
     ) {
       throw new PaginationEarlyStop();
     }
-    // Allow caller to update state (e.g., apply pending→active) before we snapshot margins/size
     if (opts.onNewPage) {
       opts.onNewPage(undefined, { applyPendingSection: options.applyPendingSection !== false, replaceCurrentPage });
     }
@@ -267,11 +262,7 @@ export function createPaginator(opts: PaginatorOptions) {
 
   const advanceColumn = (state: PageState): PageState => {
     const activeCols = getActiveColumnsForState(state);
-    // Use the RESOLVED count (clamped to usable explicit widths), not the raw w:num, so the fill
-    // loop and the width math (normalizeColumnLayout) agree on how many columns exist. Without this
-    // the loop advances into columns that have no width (the SD-2629 two-track count bug).
     if (state.columnIndex < resolveColumnCount(activeCols) - 1) {
-      // Snapshot max Y before resetting cursor for the next column
       state.maxCursorY = Math.max(state.maxCursorY, state.cursorY);
       state.columnIndex += 1;
       if (state.activeConstraintIndex >= 0 && state.constraintBoundaries[state.activeConstraintIndex]) {
@@ -280,8 +271,6 @@ export function createPaginator(opts: PaginatorOptions) {
         state.cursorY = state.topMargin;
       }
       breakParagraphAdjacency(state);
-      // Footnotes are reserved per-column; the body slicer's demand formula
-      // must reset per-column. Field names retain "ThisPage" for back-compat.
       state.footnoteAnchorsThisPage = [];
       state.footnoteRequiredStartRefId = undefined;
       state.footnoteRefsThisPage = 0;

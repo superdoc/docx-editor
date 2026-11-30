@@ -1,12 +1,3 @@
-/**
- * SD-3772 D2: deep mid-section checkpoint resume must reproduce cold layout
- * geometry exactly for the admitted dependency-rich class, including
- * documents with tall FLOWING header/footer content (margin inflation) and
- * differing per-section margins. A checkpoint page missing its stamped base
- * margins is a legacy/incomplete retained page and takes a named full
- * fallback instead of guessing from effective (inflated) margins.
- */
-
 import { beforeEach, describe, expect, it } from 'vite-plus/test';
 import type {
   FlowBlock,
@@ -43,7 +34,6 @@ function makeLine(lineHeight: number): Line {
   };
 }
 
-/** One 60px line per body paragraph; furniture heights are distinguishable. */
 async function measureBlock(block: FlowBlock): Promise<ParagraphMeasure> {
   if (block.kind !== 'paragraph') throw new Error(`unexpected block kind ${block.kind}`);
   const lineHeights = block.id.startsWith('hdr-tall')
@@ -72,7 +62,6 @@ function buildBlocks(
     blocks.push(block);
     pm += textLength + 2;
   };
-  // Section 0: single column, document margins, small header.
   if (options.centerFirstSection) {
     push(
       {
@@ -90,8 +79,6 @@ function buildBlocks(
     const text = edited && dirtyBlockId === id ? `section-zerO-${index}` : `section-zero-${index}`;
     push(paragraph(id, text, pm), text.length);
   }
-  // Section 1: the SD-3772 genuinely-unequal explicit two-column
-  // carrier — balancing is a deliberate engine no-op for this class.
   const sb1: SectionBreakBlock = {
     kind: 'sectionBreak',
     id: 'sb1',
@@ -107,8 +94,6 @@ function buildBlocks(
     const text = edited && dirtyBlockId === id ? `columnS-${index}` : `columns-${index}`;
     push(paragraph(id, text, pm), text.length);
   }
-  // Section 2: single column again, DIFFERENT base margins, tall flowing
-  // header + footer (their content heights inflate the effective margins).
   const sb2: SectionBreakBlock = {
     kind: 'sectionBreak',
     id: 'sb2',
@@ -121,8 +106,6 @@ function buildBlocks(
   };
   push(sb2, 0);
   for (let index = 0; index < 60; index += 1) {
-    // The edit is pm-length-neutral (one replaced character) so the proved
-    // dirty region is exactly one block with no position transforms.
     const id = `q${index}`;
     const text = edited && dirtyBlockId === id ? `section-twO-${index}` : `section-two-${index}`;
     push(paragraph(id, text, pm), text.length);
@@ -349,9 +332,6 @@ describe('incrementalLayout deep checkpoint geometry (SD-3772 D2)', () => {
     );
     previous.layout.layoutEpoch = 1;
 
-    // The fixture must actually exercise margin inflation: section-2 pages
-    // carry an effective top (header distance 20 + tall header 120 = 140)
-    // above their base top (60), and stamped base margins on every page.
     const sectionTwoPage = previous.layout.pages.find((page) => page.sectionIndex === 2);
     expect(sectionTwoPage?.baseMargins).toEqual({ top: 60, bottom: 50 });
     expect(sectionTwoPage?.margins?.top).toBeGreaterThan(100);
@@ -372,9 +352,6 @@ describe('incrementalLayout deep checkpoint geometry (SD-3772 D2)', () => {
       reuseOptions,
     );
 
-    // A real DEEP mid-section resume: the checkpoint sits past section 2's
-    // first page, so the resumed run restores section state it never re-read
-    // from the leading blocks.
     expect(incremental.layoutReuse.mode).toBe('tail-splice');
     const sectionTwoFirstPage = previous.layout.pages.findIndex((page) => page.sectionIndex === 2);
     expect(incremental.layoutReuse.checkpointPageIndex).toBeGreaterThan(sectionTwoFirstPage);
@@ -494,9 +471,6 @@ describe('incrementalLayout deep checkpoint geometry (SD-3772 D2)', () => {
       buildHeaderFooter(),
     );
     previous.layout.layoutEpoch = 1;
-    // Simulate a legacy retained layout recorded before base margins were
-    // stamped on every page: the checkpoint must NOT fall back to the
-    // already-inflated effective margins.
     for (const page of previous.layout.pages) {
       delete (page as { baseMargins?: unknown }).baseMargins;
     }
@@ -555,11 +529,6 @@ describe('incrementalLayout deep checkpoint geometry (SD-3772 D2)', () => {
     });
   });
 
-  // Plan 14 / SD-3772 D1: a page-checkpoint proof that does NOT positively
-  // prove every multi-column section genuinely unequal (balancing inert) is
-  // invalid as a WHOLE — end-of-section balancing is a post-pagination
-  // finalizer whose seed a mid-section checkpoint cannot restore, so the
-  // admission must fail closed at the bridge even if the host mislabeled it.
   it('rejects a page-checkpoint proof that does not prove multi-column sections non-balanceable', async () => {
     const previousBlocks = buildBlocks(false);
     const previous = await incrementalLayout(

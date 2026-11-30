@@ -53,7 +53,7 @@ export class DebouncedPassManager {
    */
   register(pass: DebouncedPass): void {
     if (!pass.id || pass.delay < 0) {
-      return; // Ignore invalid passes
+      return;
     }
 
     this.passes.set(pass.id, pass);
@@ -74,16 +74,14 @@ export class DebouncedPassManager {
   trigger(passId: string): void {
     const pass = this.passes.get(passId);
     if (!pass) {
-      return; // Pass not registered
+      return;
     }
 
-    // Clear existing timer if present
     const existingTimer = this.timers.get(passId);
     if (existingTimer !== undefined) {
       clearTimeout(existingTimer);
     }
 
-    // Set up new debounce timer
     const timer = setTimeout(() => {
       void this.executePass(passId);
     }, pass.delay);
@@ -148,15 +146,12 @@ export class DebouncedPassManager {
       return;
     }
 
-    // Clear timer and pending state
     this.timers.delete(passId);
     this.pendingExecutions.delete(passId);
 
     try {
       await pass.execute();
     } catch (error) {
-      // Silently handle errors to prevent cascading failures
-      // In production, this would be logged
       if (typeof console !== 'undefined' && console.error) {
         console.error(`Error executing debounced pass "${passId}":`, error);
       }
@@ -207,7 +202,6 @@ export class DebouncedPassManager {
   async flushAll(): Promise<void> {
     const pendingIds = Array.from(this.pendingExecutions.keys());
 
-    // Sort by priority (higher priority first)
     const sortedIds = pendingIds.sort((a, b) => {
       const passA = this.passes.get(a);
       const passB = this.passes.get(b);

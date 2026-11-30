@@ -14,7 +14,6 @@ function installCanvas(initialKerning: CanvasFontKerning) {
     fontKerning: initialKerning,
     measureText: vi.fn(function (this: { fontKerning: CanvasFontKerning }, text: string) {
       const prefix = 'For all the capabilities of the modern browser, ';
-      // Captured from the same current native frame as the CI171 painted run.
       const width =
         text === prefix
           ? this.fontKerning === 'none'

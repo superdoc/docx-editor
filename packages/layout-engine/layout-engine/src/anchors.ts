@@ -178,7 +178,6 @@ export function* collectPreRegisteredAnchorsSteps(
       continue;
     }
 
-    // Only pre-register page/margin-relative anchors
     if (isPageRelativeAnchor(drawingBlock)) {
       result.push({ block: drawingBlock, measure: drawingMeasure });
     }
@@ -252,12 +251,10 @@ export function* collectAnchoredDrawingsSteps(
       continue;
     }
 
-    // Skip page/margin-relative anchors - they're handled by collectPreRegisteredAnchors
     if (isPageRelativeAnchor(drawingBlock)) {
       continue;
     }
 
-    // Heuristic: anchor to nearest preceding paragraph, else nearest next paragraph
     const anchorParagraphId =
       typeof drawingBlock.attrs === 'object' && drawingBlock.attrs
         ? (drawingBlock.attrs as { anchorParagraphId?: unknown }).anchorParagraphId
@@ -325,7 +322,6 @@ export function* collectAnchoredTablesSteps(
     const tableBlock = block as TableBlock;
     const tableMeasure = measure as TableMeasure;
 
-    // Check if the table is anchored/floating
     if (!tableBlock.anchor?.isAnchored) continue;
 
     const resolution = yield* resolveFloatingTableAnchorResolutionSteps(

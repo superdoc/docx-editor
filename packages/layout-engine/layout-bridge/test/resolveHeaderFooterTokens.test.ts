@@ -1,9 +1,3 @@
-/**
- * Unit tests for resolveHeaderFooterTokens module
- *
- * Tests the resolution of page number tokens in header and footer blocks.
- */
-
 import { describe, it, expect } from 'vite-plus/test';
 import {
   resolveHeaderFooterTokens,
@@ -74,7 +68,6 @@ describe('resolveHeaderFooterTokens', () => {
 
     const block = blocks[0] as ParagraphBlock;
     expect(block.runs[1].text).toBe('3');
-    // Token is preserved so painter can re-resolve at render time
     expect((block.runs[1] as TextRun).token).toBe('pageNumber');
   });
 
@@ -173,7 +166,6 @@ describe('resolveHeaderFooterTokens', () => {
 
     const block = blocks[0] as ParagraphBlock;
     expect(block.runs[1].text).toBe('99');
-    // Token is preserved so painter can re-resolve at render time
     expect((block.runs[1] as TextRun).token).toBe('totalPageCount');
   });
 
@@ -265,7 +257,6 @@ describe('resolveHeaderFooterTokens', () => {
 
     const block = blocks[0] as ParagraphBlock;
     expect(block.runs[1].text).toBe('7');
-    // Tokens preserved for painter
     expect((block.runs[1] as TextRun).token).toBe('pageNumber');
     expect(block.runs[3].text).toBe('25');
     expect((block.runs[3] as TextRun).token).toBe('totalPageCount');
@@ -304,7 +295,6 @@ describe('resolveHeaderFooterTokens', () => {
     const block1 = blocks[0] as ParagraphBlock;
     const block2 = blocks[1] as ParagraphBlock;
     expect(block1.runs[0].text).toBe('4');
-    // Tokens preserved for painter
     expect((block1.runs[0] as TextRun).token).toBe('pageNumber');
     expect(block2.runs[0].text).toBe('12');
     expect((block2.runs[0] as TextRun).token).toBe('totalPageCount');
@@ -313,7 +303,6 @@ describe('resolveHeaderFooterTokens', () => {
   it('should handle empty blocks array', () => {
     const blocks: FlowBlock[] = [];
 
-    // Should not throw
     expect(() => {
       resolveHeaderFooterTokens(blocks, 1, 10);
     }).not.toThrow();
@@ -338,7 +327,7 @@ describe('resolveHeaderFooterTokens', () => {
     resolveHeaderFooterTokens(blocks, -1, 10);
 
     const block = blocks[0] as ParagraphBlock;
-    expect(block.runs[0].text).toBe('1'); // Should fallback to 1
+    expect(block.runs[0].text).toBe('1');
   });
 
   it('should handle invalid total pages (use fallback)', () => {
@@ -360,13 +349,9 @@ describe('resolveHeaderFooterTokens', () => {
     resolveHeaderFooterTokens(blocks, 1, 0);
 
     const block = blocks[0] as ParagraphBlock;
-    expect(block.runs[0].text).toBe('1'); // Should fallback to 1
+    expect(block.runs[0].text).toBe('1');
   });
 
-  // SD-1332: Word fixtures put PAGE fields inside table cells in the footer.
-  // The resolver previously walked only top-level paragraph blocks, so a
-  // pageNumber token nested in a TableCell.paragraph (or .blocks) was never
-  // substituted and the footer rendered without the digit.
   describe('SD-1332: tokens nested in table cells', () => {
     it('substitutes pageNumber token in a TableCell.paragraph', () => {
       const blocks: FlowBlock[] = [
@@ -506,9 +491,7 @@ describe('resolveHeaderFooterTokens', () => {
 
     resolveHeaderFooterTokens(blocks, 2, 5);
 
-    // Image block should be unchanged
     expect(blocks[0].kind).toBe('image');
-    // Paragraph block should have token resolved
     const block = blocks[1] as ParagraphBlock;
     expect(block.runs[0].text).toBe('2');
   });
@@ -535,17 +518,14 @@ describe('cloneHeaderFooterBlocks', () => {
 
     const cloned = cloneHeaderFooterBlocks(original);
 
-    // Verify it's a different array
     expect(cloned).not.toBe(original);
     expect(cloned[0]).not.toBe(original[0]);
 
-    // Verify runs are cloned
     const originalBlock = original[0] as ParagraphBlock;
     const clonedBlock = cloned[0] as ParagraphBlock;
     expect(clonedBlock.runs).not.toBe(originalBlock.runs);
     expect(clonedBlock.runs[0]).not.toBe(originalBlock.runs[0]);
 
-    // Verify content is the same
     expect(clonedBlock.id).toBe(originalBlock.id);
     expect(clonedBlock.runs[0].text).toBe(originalBlock.runs[0].text);
     expect(clonedBlock.attrs).toEqual(originalBlock.attrs);
@@ -569,15 +549,12 @@ describe('cloneHeaderFooterBlocks', () => {
 
     const cloned = cloneHeaderFooterBlocks(original);
 
-    // Resolve tokens in cloned version
     resolveHeaderFooterTokens(cloned, 5, 10);
 
-    // Original should be unchanged
     const originalBlock = original[0] as ParagraphBlock;
     expect(originalBlock.runs[0].text).toBe('0');
     expect((originalBlock.runs[0] as TextRun).token).toBe('pageNumber');
 
-    // Cloned should be modified (text updated, token preserved for painter)
     const clonedBlock = cloned[0] as ParagraphBlock;
     expect(clonedBlock.runs[0].text).toBe('5');
     expect((clonedBlock.runs[0] as TextRun).token).toBe('pageNumber');
@@ -604,11 +581,9 @@ describe('cloneHeaderFooterBlocks', () => {
 
     const cloned = cloneHeaderFooterBlocks(original);
 
-    // Verify it's a different array and different object
     expect(cloned).not.toBe(original);
     expect(cloned[0]).not.toBe(original[0]);
 
-    // Verify content is the same
     expect(cloned[0]).toEqual(original[0]);
   });
 
@@ -651,7 +626,6 @@ describe('cloneHeaderFooterBlocks', () => {
     expect(cloned[1].kind).toBe('image');
     expect(cloned[2].kind).toBe('paragraph');
 
-    // Verify paragraph blocks have cloned runs
     const clonedBlock1 = cloned[0] as ParagraphBlock;
     const originalBlock1 = original[0] as ParagraphBlock;
     expect(clonedBlock1.runs).not.toBe(originalBlock1.runs);
@@ -680,9 +654,7 @@ describe('atomic-first-page — provisional page-count fields', () => {
     });
 
     const p = blocks[0] as ParagraphBlock;
-    // The physical first-page number is known even under partial pagination.
     expect(p.runs[0].text).toBe('1');
-    // Cached DOCX results survive; the partial totals (3 / 2) never paint.
     expect(p.runs[2].text).toBe('12');
     expect(p.runs[4].text).toBe('7');
   });

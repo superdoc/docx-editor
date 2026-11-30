@@ -1,17 +1,5 @@
 import type { Run } from '@superdoc/contracts';
 
-/**
- * Builds a deterministic substring for measure-cache keys and dirty-run comparison.
- *
- * Include every run property that affects text measurement or painted output but is not
- * covered elsewhere (e.g. tracked-change / comment keys). When adding a new visual
- * property, update this function only — `cache.ts` and `diff.ts` both depend on it.
- * Paragraph-scoped inline boxes are deliberately keyed by `inline-box-key.ts`,
- * not by this run-scoped helper.
- *
- * @param run - Flow run (text, tab, image, etc.); unknown fields are ignored safely.
- * @returns Stable string encoding bold/italic/underline/strike/color/font/highlight/link.
- */
 export const hashRunVisualMarks = (run: Run): string => {
   const bold = 'bold' in run ? run.bold : false;
   const italic = 'italic' in run ? run.italic : false;
@@ -26,10 +14,6 @@ export const hashRunVisualMarks = (run: Run): string => {
   const textTransform = 'textTransform' in run ? run.textTransform : undefined;
   const vanish = 'vanish' in run ? run.vanish : undefined;
   const horizontalScale = 'horizontalScale' in run ? run.horizontalScale : undefined;
-  // DomPainter reads `bidi.rtl` to apply direction attributes, including for
-  // date-like tokens. Include it here so dirty-run
-  // detection picks up rtl-only changes; otherwise an edit that flips just
-  // <w:rtl/> could reuse stale measure/DOM.
   const bidi = 'bidi' in run ? run.bidi : undefined;
 
   return [

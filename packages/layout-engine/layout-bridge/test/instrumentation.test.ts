@@ -1,9 +1,3 @@
-/**
- * Instrumentation Tests
- *
- * Tests for debug logging and metrics collection.
- */
-
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vite-plus/test';
 import { MetricsCollector } from '../src/instrumentation';
 
@@ -192,7 +186,7 @@ describe('Instrumentation', () => {
           clears: 0,
           evictions: 0,
           size: 500,
-          memorySizeEstimate: 2_000_000, // 2MB - exceeds 1MB threshold
+          memorySizeEstimate: 2_000_000,
         });
 
         expect(consoleWarnSpy).toHaveBeenCalled();

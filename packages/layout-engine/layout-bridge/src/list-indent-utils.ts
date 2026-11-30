@@ -16,7 +16,6 @@ import { resolveListTextStartPx, type MinimalWordLayout } from '@superdoc/common
  * The first-line indent mode is used by input-rule-created lists (e.g., typing "1. " or "- ") and requires
  * special handling to match Word's rendering behavior.
  */
-
 /**
  * Extracts word layout configuration from paragraph attributes with type safety.
  *
@@ -66,7 +65,6 @@ export function isListItem(markerWidth: number, block: ParagraphBlock | undefine
     return true;
   }
 
-  // When marker width is 0, check for list-related attributes as fallback
   if (!block || block.kind !== 'paragraph') {
     return false;
   }
@@ -225,40 +223,34 @@ export function calculateTextStartIndent(params: TextIndentCalculationParams): n
     wordLayout,
   } = params;
 
-  // Calculate first-line offset (used for non-list paragraphs)
   const firstLineOffset = firstLineIndent - hangingIndent;
   const effectiveMarkerTextWidth =
     typeof markerTextWidth === 'number' && Number.isFinite(markerTextWidth) && markerTextWidth > 0
       ? markerTextWidth
       : markerWidth;
 
-  // Start with paragraph left indent as the base
   let indentAdjust = paraIndentLeft;
 
   if (isListItem && isFirstLine) {
-    // Canonical list text-start resolution lives in shared/common/list-marker-utils.
     const resolvedTextStart = resolveListTextStartPx(
       wordLayout as MinimalWordLayout | undefined,
       paraIndentLeft,
       Math.max(firstLineIndent, 0),
       Math.max(hangingIndent, 0),
-      () => effectiveMarkerTextWidth, // Use measured marker text width when available
+      () => effectiveMarkerTextWidth,
     );
 
     if (typeof resolvedTextStart === 'number' && Number.isFinite(resolvedTextStart)) {
       indentAdjust = resolvedTextStart;
     } else {
-      // Trust explicit producer values only; do not re-derive list geometry locally.
       const explicitTextStart = wordLayout?.marker?.textStartX ?? wordLayout?.textStartPx;
       if (typeof explicitTextStart === 'number' && Number.isFinite(explicitTextStart)) {
         indentAdjust = explicitTextStart;
       }
     }
   } else if (isFirstLine && !isListItem) {
-    // Non-list paragraph: apply first-line offset on the first line
     indentAdjust += firstLineOffset;
   }
-  // For standard lists or non-first lines, indentAdjust remains paraIndentLeft
 
   return indentAdjust;
 }

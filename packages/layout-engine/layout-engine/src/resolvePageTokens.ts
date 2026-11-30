@@ -1,19 +1,3 @@
-/**
- * Page Number Token Resolution Module
- *
- * Resolves dynamic page number tokens (pageNumber, totalPageCount, sectionPageCount) in layout fragments.
- * This module follows the same pattern as resolvePageRefs.ts for PAGEREF token resolution.
- *
- * Tokens are created during PM-to-FlowBlock conversion with placeholder text ('0'),
- * which is used for initial measurement. After layout completes and pages are numbered,
- * this module replaces the placeholder text with actual page numbers.
- *
- * Features:
- * - Supports section-aware display page numbers via numbering context
- * - Returns updated block clones (doesn't mutate originals)
- * - Integrates with two-pass convergence loop in incrementalLayout
- */
-
 import {
   formatChapterPageNumberText,
   formatPageNumberFieldValue,
@@ -92,10 +76,6 @@ export interface ResolvePageTokensOptions {
   pageCountFieldsExact?: boolean;
 }
 
-/**
- * Placeholder for a total-page-count field with no source-cached result while
- * pagination is provisional. Mirrors the layout-bridge header/footer policy.
- */
 const PROVISIONAL_PAGE_COUNT_PLACEHOLDER = '—';
 
 function provisionalPageCountText(cachedText: string | undefined): string {
@@ -117,7 +97,6 @@ function* resolvePageNumberTokenSteps(
     yield { phase: 'page-token:prepare', index: 0, total: blocks.length };
   }
 
-  // Validate inputs
   if (!layout?.pages || layout.pages.length === 0) {
     return { affectedBlockIds, updatedBlocks };
   }
@@ -127,7 +106,6 @@ function* resolvePageNumberTokenSteps(
     return { affectedBlockIds, updatedBlocks };
   }
 
-  // Build block lookup map for O(1) access
   const blockMap = new Map<string, FlowBlock>();
   const blockHasTokensFlags = new Map<string, boolean>();
 
@@ -138,8 +116,6 @@ function* resolvePageNumberTokenSteps(
     const block = blocks[i];
     blockMap.set(block.id, block);
 
-    // Check if block has hasPageTokens flag for optimization
-    // This flag should be set during import when tokens are detected
     if (block.kind === 'paragraph' && block.attrs && 'hasPageTokens' in block.attrs) {
       blockHasTokensFlags.set(block.id, Boolean(block.attrs.hasPageTokens));
     }
@@ -147,18 +123,15 @@ function* resolvePageNumberTokenSteps(
 
   const totalPagesStr = String(numberingCtx.totalPages);
 
-  // Track which blocks we've already processed to avoid duplicate work
   const processedBlocks = new Set<string>();
   const displayPageInfoByPhysicalPage = new Map(numberingCtx.displayPages.map((info) => [info.physicalPage, info]));
 
-  // Iterate through all pages and fragments
   for (let layoutPageIndex = 0; layoutPageIndex < layout.pages.length; layoutPageIndex += 1) {
     if (checkpointEveryBlocks != null) {
       yield { phase: 'page-token:page', index: layoutPageIndex, total: layout.pages.length };
     }
     const page = layout.pages[layoutPageIndex];
     if (!page) continue;
-    // Get display page info for this physical page
     const displayPageInfo =
       displayPageInfoByPhysicalPage.get(page.number) ?? numberingCtx.displayPages[layoutPageIndex];
 
@@ -169,7 +142,6 @@ function* resolvePageNumberTokenSteps(
 
     const sectionPageCount = displayPageInfo.sectionPageCount || numberingCtx.totalPages || 1;
     for (const fragment of page.fragments) {
-      // Paragraph fragments — original behaviour.
       if (fragment.kind === 'para') {
         const blockId = fragment.blockId;
         if (processedBlocks.has(blockId)) continue;
@@ -202,24 +174,6 @@ function* resolvePageNumberTokenSteps(
         processedBlocks.add(blockId);
         continue;
       }
-
-      // Body tables are intentionally NOT processed here.
-      //
-      // A body table can span multiple physical pages: the layout engine emits
-      // one `kind === 'table'` fragment per page, all sharing the same
-      // table.blockId, each with its own fromRow..toRow. Cloning the entire
-      // table once with a single page's displayPageText would resolve every
-      // PAGE field — including ones rendered on later pages — to the first
-      // fragment's number. The correct fix is per-fragment substitution
-      // (synthetic per-page block IDs + targeted row cloning), which is a
-      // larger layout-pipeline change. Defer until a body-table-with-PAGE
-      // fixture surfaces it.
-      //
-      // SD-1332 (the Linear ticket motivating this comment) is a footer-side
-      // bug. Headers/footers go through layout-bridge/resolveHeaderFooterTokens,
-      // which is page-local — each H/F page owns its own block clone — so
-      // recursing into table cells THERE is safe and correct (see
-      // forEachParagraphBlock in resolveHeaderFooterTokens.ts).
     }
   }
 
@@ -267,12 +221,6 @@ export async function resolvePageNumberTokensCooperatively(
   }
 }
 
-/**
- * Checks if a paragraph block contains any page number tokens.
- *
- * @param block - Paragraph block to check
- * @returns True if block contains pageNumber, totalPageCount, or sectionPageCount tokens
- */
 function hasPageTokens(block: ParagraphBlock): boolean {
   for (const run of block.runs) {
     if (
@@ -285,18 +233,6 @@ function hasPageTokens(block: ParagraphBlock): boolean {
   return false;
 }
 
-/**
- * Clones a paragraph block and resolves all page number tokens in its runs.
- *
- * This creates a deep clone of the block's runs array and resolves any pageNumber
- * or totalPageCount tokens by replacing the text while preserving token metadata
- * for later convergence passes.
- *
- * @param block - Original paragraph block (will not be mutated)
- * @param displayPageInfo - Section-aware page number data for this physical page
- * @param totalPagesStr - Total page count as string
- * @returns Cloned block with resolved tokens
- */
 function cloneBlockWithResolvedTokens(
   block: ParagraphBlock,
   displayPageInfo: DisplayPageInfo,
@@ -306,9 +242,7 @@ function cloneBlockWithResolvedTokens(
   pageCountFieldsExact: boolean,
 ): ParagraphBlock | undefined {
   let changed = false;
-  // Clone the runs array and resolve tokens
   const clonedRuns = block.runs.map((run) => {
-    // Check if this run has a page token
     if ('token' in run && run.token) {
       if (run.token === 'pageNumber') {
         const resolvedText = run.pageNumberFieldFormat
@@ -355,11 +289,9 @@ function cloneBlockWithResolvedTokens(
       }
     }
 
-    // No token or different token - return as-is
     return run;
   });
 
-  // Return cloned block with new runs
   return changed
     ? {
         ...block,
@@ -393,7 +325,6 @@ export function resolveTokensInBlock(block: ParagraphBlock, pageNumber: number, 
     return false;
   }
 
-  // Validate inputs
   if (!Number.isFinite(pageNumber) || pageNumber < 1) {
     console.warn('[resolvePageTokens] Invalid pageNumber:', pageNumber, '- using 1 as fallback');
     pageNumber = 1;
@@ -408,30 +339,23 @@ export function resolveTokensInBlock(block: ParagraphBlock, pageNumber: number, 
   const totalPagesStr = String(totalPages);
   let blockModified = false;
 
-  // Iterate through runs in the paragraph
   for (const run of block.runs) {
-    // Type guard: only TextRun can have token property
     if ('token' in run && run.token) {
       if (run.token === 'pageNumber') {
-        // Replace placeholder text with actual page number
         run.text = run.pageNumberFieldFormat
           ? formatPageNumberFieldValue(pageNumber, run.pageNumberFieldFormat)
           : pageNumberStr;
-        // Clear token metadata to treat as normal text after resolution
         delete run.token;
         delete run.pageNumberFieldFormat;
         blockModified = true;
       } else if (run.token === 'totalPageCount') {
-        // Replace placeholder text with total page count
         run.text = run.pageNumberFieldFormat
           ? formatPageNumberFieldValue(totalPages, run.pageNumberFieldFormat)
           : totalPagesStr;
-        // Clear token metadata to treat as normal text after resolution
         delete run.token;
         delete run.pageNumberFieldFormat;
         blockModified = true;
       }
-      // Note: pageReference tokens are handled by resolvePageRefs.ts
     }
   }
 

@@ -126,13 +126,11 @@ export class PmDomFallback {
    * @returns Cursor rectangle in page space, or null if position not rendered
    */
   getCursorRect(pmPos: number): CursorRect | null {
-    // Get DOM coordinates from ProseMirror
     const coords = this.pmView.coordsAtPos(pmPos);
     if (!coords) {
       return null;
     }
 
-    // Transform to page space
     return this.mapToPageSpace(coords);
   }
 
@@ -182,26 +180,20 @@ export class PmDomFallback {
    * @returns Cursor rectangle in page space, or null if outside all pages (including gaps)
    */
   mapToPageSpace(coords: { left: number; top: number; bottom: number }): CursorRect | null {
-    // Get editor container bounding box
     const editorRect = this.pmView.dom.getBoundingClientRect();
 
-    // Convert viewport coords to container-relative coords
     const containerX = coords.left - editorRect.left;
     const containerY = coords.top - editorRect.top;
     const height = coords.bottom - coords.top;
 
-    // Get page transforms
     const pageTransforms = this.getPageTransforms();
 
-    // Find which page contains this Y coordinate
     for (const transform of pageTransforms) {
       const pageTop = transform.y;
-      // Use real page height from transform if available, otherwise use a conservative default
       const pageHeightUnscaled = transform.height ?? 1000;
       const pageBottom = transform.y + pageHeightUnscaled / transform.scale;
 
       if (containerY >= pageTop && containerY < pageBottom) {
-        // Found the page containing this cursor
         return {
           x: (containerX - transform.x) / transform.scale,
           y: (containerY - transform.y) / transform.scale,
@@ -211,9 +203,6 @@ export class PmDomFallback {
       }
     }
 
-    // Cursor is outside all pages - suppress rendering rather than guessing
-    // This prevents drawing at wrong offsets when layout is stale
-    // Changed from fallback-to-first-page to null return for better accuracy
     return null;
   }
 
@@ -229,7 +218,6 @@ export class PmDomFallback {
       return false;
     }
 
-    // Check if coords are within viewport
     const viewportHeight = window.innerHeight;
     const viewportWidth = window.innerWidth;
 
@@ -248,26 +236,19 @@ export class PmDomFallback {
       return [];
     }
 
-    // Ensure from < to
     if (from > to) {
       [from, to] = [to, from];
     }
 
     const rects: CursorRect[] = [];
 
-    // Sample positions along the range to generate selection rectangles
-    // For now, just get start and end positions
-    // A more sophisticated implementation could sample more positions
-
     const startRect = this.getCursorRect(from);
     if (startRect) {
       rects.push(startRect);
     }
 
-    // If selection spans significant distance, add intermediate points
     const distance = to - from;
     if (distance > 10) {
-      // Sample a few points in the middle
       const sampleCount = Math.min(5, Math.floor(distance / 10));
       for (let i = 1; i < sampleCount; i++) {
         const samplePos = from + Math.floor((distance * i) / sampleCount);

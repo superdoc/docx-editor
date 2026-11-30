@@ -17,9 +17,6 @@ import { layoutParagraphBlock, type ParagraphLayoutContext } from './layout-para
 import type { PageState } from './paginator.js';
 import { createFloatingObjectManager, type FloatingObjectManager } from './floating-objects.js';
 
-/**
- * Helper to create a minimal line for testing.
- */
 const makeLine = (width: number, lineHeight: number, maxWidth: number): Line => ({
   fromRun: 0,
   fromChar: 0,
@@ -32,9 +29,6 @@ const makeLine = (width: number, lineHeight: number, maxWidth: number): Line => 
   maxWidth,
 });
 
-/**
- * Helper to create a minimal paragraph measure for testing.
- */
 const makeMeasure = (
   lines: Array<{ width: number; lineHeight: number; maxWidth: number }>,
   marker?: {
@@ -56,9 +50,6 @@ const makeMeasure = (
     : undefined,
 });
 
-/**
- * Helper to create a minimal page state for testing.
- */
 const makePageState = (): PageState => ({
   page: {
     number: 1,
@@ -79,9 +70,6 @@ const makePageState = (): PageState => ({
   footnoteRefsThisPage: 0,
 });
 
-/**
- * Helper to create a minimal floating object manager for testing.
- */
 const makeFloatManager = (): FloatingObjectManager => ({
   registerDrawing: mock(),
   registerTable: mock(),
@@ -156,7 +144,6 @@ describe('layoutParagraphBlock - remeasurement with list markers', () => {
   describe('standard hanging indent mode', () => {
     it('remeasures with firstLineIndent=0 when firstLineIndentMode is not set', () => {
       const remeasureParagraph = mock((block, maxWidth, firstLineIndent) => {
-        // Verify that firstLineIndent is 0 for standard hanging indent
         expect(firstLineIndent).toBe(0);
         return makeMeasure([{ width: 100, lineHeight: 20, maxWidth: 150 }]);
       });
@@ -170,20 +157,16 @@ describe('layoutParagraphBlock - remeasurement with list markers', () => {
             marker: {
               markerBoxWidthPx: 20,
             },
-            // firstLineIndentMode is NOT set - this is standard hanging indent
           },
         },
       };
 
-      const measure = makeMeasure(
-        [{ width: 100, lineHeight: 20, maxWidth: 200 }], // Measured at wider width
-        { markerWidth: 18, gutterWidth: 6 },
-      );
+      const measure = makeMeasure([{ width: 100, lineHeight: 20, maxWidth: 200 }], { markerWidth: 18, gutterWidth: 6 });
 
       const ctx: ParagraphLayoutContext = {
         block,
         measure,
-        columnWidth: 150, // Narrower than measurement width
+        columnWidth: 150,
         ensurePage: mock(() => makePageState()),
         advanceColumn: mock((state) => state),
         columnX: mock(() => 50),
@@ -216,10 +199,7 @@ describe('layoutParagraphBlock - remeasurement with list markers', () => {
         },
       };
 
-      const measure = makeMeasure(
-        [{ width: 100, lineHeight: 20, maxWidth: 200 }],
-        // No marker in measure
-      );
+      const measure = makeMeasure([{ width: 100, lineHeight: 20, maxWidth: 200 }]);
 
       const ctx: ParagraphLayoutContext = {
         block,
@@ -241,8 +221,7 @@ describe('layoutParagraphBlock - remeasurement with list markers', () => {
   describe('firstLineIndentMode', () => {
     it('remeasures with correct firstLineIndent when marker is inline', () => {
       const remeasureParagraph = mock((block, maxWidth, firstLineIndent) => {
-        // Verify that firstLineIndent is markerWidth + gutterWidth
-        expect(firstLineIndent).toBe(24); // 18 + 6
+        expect(firstLineIndent).toBe(24);
         return makeMeasure([{ width: 100, lineHeight: 20, maxWidth: 150 }]);
       });
 
@@ -280,7 +259,6 @@ describe('layoutParagraphBlock - remeasurement with list markers', () => {
 
     it('uses markerWidth=0 fallback when markerWidth is missing', () => {
       const remeasureParagraph = mock((block, maxWidth, firstLineIndent) => {
-        // markerWidth defaults to 0 when the measure marker is present
         expect(firstLineIndent).toBe(6);
         return makeMeasure([{ width: 100, lineHeight: 20, maxWidth: 150 }]);
       });
@@ -299,10 +277,7 @@ describe('layoutParagraphBlock - remeasurement with list markers', () => {
         },
       };
 
-      const measure = makeMeasure(
-        [{ width: 100, lineHeight: 20, maxWidth: 200 }],
-        { gutterWidth: 6 }, // markerWidth is missing and defaults to 0
-      );
+      const measure = makeMeasure([{ width: 100, lineHeight: 20, maxWidth: 200 }], { gutterWidth: 6 });
 
       const ctx: ParagraphLayoutContext = {
         block,
@@ -322,7 +297,6 @@ describe('layoutParagraphBlock - remeasurement with list markers', () => {
 
     it('uses fallback to 0 when both markerWidth and markerBoxWidthPx are missing', () => {
       const remeasureParagraph = mock((block, maxWidth, firstLineIndent) => {
-        // Should use 0 + gutterWidth (6)
         expect(firstLineIndent).toBe(6);
         return makeMeasure([{ width: 100, lineHeight: 20, maxWidth: 150 }]);
       });
@@ -333,18 +307,13 @@ describe('layoutParagraphBlock - remeasurement with list markers', () => {
         runs: [{ text: 'Test', fontFamily: 'Arial', fontSize: 12 }],
         attrs: {
           wordLayout: {
-            marker: {
-              // markerBoxWidthPx is missing
-            },
+            marker: {},
             firstLineIndentMode: true,
           },
         },
       };
 
-      const measure = makeMeasure(
-        [{ width: 100, lineHeight: 20, maxWidth: 200 }],
-        { gutterWidth: 6 }, // markerWidth is missing
-      );
+      const measure = makeMeasure([{ width: 100, lineHeight: 20, maxWidth: 200 }], { gutterWidth: 6 });
 
       const ctx: ParagraphLayoutContext = {
         block,
@@ -366,8 +335,7 @@ describe('layoutParagraphBlock - remeasurement with list markers', () => {
   describe('input validation', () => {
     it('handles NaN marker width gracefully', () => {
       const remeasureParagraph = mock((block, maxWidth, firstLineIndent) => {
-        // NaN should be treated as 0
-        expect(firstLineIndent).toBe(6); // 0 + 6
+        expect(firstLineIndent).toBe(6);
         return makeMeasure([{ width: 100, lineHeight: 20, maxWidth: 150 }]);
       });
 
@@ -408,8 +376,7 @@ describe('layoutParagraphBlock - remeasurement with list markers', () => {
 
     it('handles Infinity marker width gracefully', () => {
       const remeasureParagraph = mock((block, maxWidth, firstLineIndent) => {
-        // Infinity should be treated as 0
-        expect(firstLineIndent).toBe(6); // 0 + 6
+        expect(firstLineIndent).toBe(6);
         return makeMeasure([{ width: 100, lineHeight: 20, maxWidth: 150 }]);
       });
 
@@ -450,8 +417,7 @@ describe('layoutParagraphBlock - remeasurement with list markers', () => {
 
     it('handles negative marker width gracefully', () => {
       const remeasureParagraph = mock((block, maxWidth, firstLineIndent) => {
-        // Negative values should be treated as 0
-        expect(firstLineIndent).toBe(6); // 0 + 6
+        expect(firstLineIndent).toBe(6);
         return makeMeasure([{ width: 100, lineHeight: 20, maxWidth: 150 }]);
       });
 
@@ -492,8 +458,7 @@ describe('layoutParagraphBlock - remeasurement with list markers', () => {
 
     it('handles NaN gutter width gracefully', () => {
       const remeasureParagraph = mock((block, maxWidth, firstLineIndent) => {
-        // NaN gutter should be treated as 0
-        expect(firstLineIndent).toBe(18); // 18 + 0
+        expect(firstLineIndent).toBe(18);
         return makeMeasure([{ width: 100, lineHeight: 20, maxWidth: 150 }]);
       });
 
@@ -534,8 +499,7 @@ describe('layoutParagraphBlock - remeasurement with list markers', () => {
 
     it('handles negative gutter width gracefully', () => {
       const remeasureParagraph = mock((block, maxWidth, firstLineIndent) => {
-        // Negative gutter should be treated as 0
-        expect(firstLineIndent).toBe(18); // 18 + 0
+        expect(firstLineIndent).toBe(18);
         return makeMeasure([{ width: 100, lineHeight: 20, maxWidth: 150 }]);
       });
 
@@ -1312,14 +1276,13 @@ describe('layoutParagraphBlock - remeasurement with list markers', () => {
 
     it('remeasures with correct firstLineIndent when narrower width is found due to floats', () => {
       const remeasureParagraph = mock((block, maxWidth, firstLineIndent) => {
-        expect(firstLineIndent).toBe(24); // 18 + 6
+        expect(firstLineIndent).toBe(24);
         return makeMeasure([{ width: 100, lineHeight: 20, maxWidth }]);
       });
 
       const floatManager = makeFloatManager();
-      // Mock float manager to return narrower width
       floatManager.computeAvailableWidth = mock(() => ({
-        width: 120, // Narrower than column width
+        width: 120,
         offsetX: 10,
       }));
       floatManager.computeAvailableRegions = mock(() => [{ width: 120, offsetX: 10 }]);
@@ -1526,12 +1489,6 @@ describe('layoutParagraphBlock - contextualSpacing', () => {
 
       layoutParagraphBlock(ctx);
 
-      // When contextualSpacing is active and styles match:
-      // 1. spacingBefore (30) is zeroed
-      // 2. prevTrailing (20) is undone (cursorY -= 20)
-      // 3. Line height (20) is added
-      // 4. spacingAfter (20) is added at the end
-      // Result: 100 - 20 + 20 + 20 = 120
       expect(pageState.cursorY).toBe(120);
     });
 
@@ -1572,12 +1529,6 @@ describe('layoutParagraphBlock - contextualSpacing', () => {
 
       layoutParagraphBlock(ctx);
 
-      // When contextualSpacing is active and styles match:
-      // 1. spacingBefore (10) is zeroed
-      // 2. prevTrailing (15) is undone (cursorY -= 15)
-      // 3. Line height (20) is added
-      // 4. spacingAfter (10) is added at the end
-      // Result: 100 - 15 + 20 + 10 = 115
       expect(pageState.cursorY).toBe(115);
       expect(pageState.trailingSpacing).toBe(10);
     });
@@ -1619,12 +1570,6 @@ describe('layoutParagraphBlock - contextualSpacing', () => {
 
       layoutParagraphBlock(ctx);
 
-      // When contextualSpacing is active and styles match:
-      // 1. spacingBefore (10) is zeroed
-      // 2. prevTrailing (0) is undone (no change)
-      // 3. Line height (20) is added
-      // 4. spacingAfter (10) is added at the end
-      // Result: 100 + 20 + 10 = 130
       expect(pageState.cursorY).toBe(130);
       expect(pageState.trailingSpacing).toBe(10);
     });
@@ -1666,8 +1611,6 @@ describe('layoutParagraphBlock - contextualSpacing', () => {
 
       layoutParagraphBlock(ctx);
 
-      // null trailingSpacing is treated as 0
-      // Result: 100 + 20 + 10 = 130
       expect(pageState.cursorY).toBe(130);
     });
 
@@ -1708,8 +1651,6 @@ describe('layoutParagraphBlock - contextualSpacing', () => {
 
       layoutParagraphBlock(ctx);
 
-      // undefined trailingSpacing is treated as 0
-      // Result: 100 + 20 + 10 = 130
       expect(pageState.cursorY).toBe(130);
     });
   });
@@ -1751,13 +1692,6 @@ describe('layoutParagraphBlock - contextualSpacing', () => {
 
       layoutParagraphBlock(ctx);
 
-      // Different styles: contextualSpacing should NOT suppress spacing
-      // Normal spacing collapse applies:
-      // 1. prevTrailing (20) remains in trailingSpacing (will be collapsed)
-      // 2. spacingBefore (30) - prevTrailing (20) = 10 additional spacing
-      // 3. Line height (20) is added
-      // 4. spacingAfter (20) is added at the end
-      // Result: 100 + 10 + 20 + 20 = 150
       expect(pageState.cursorY).toBe(150);
     });
 
@@ -1797,9 +1731,6 @@ describe('layoutParagraphBlock - contextualSpacing', () => {
 
       layoutParagraphBlock(ctx);
 
-      // No lastParagraphStyleId: contextualSpacing should NOT apply
-      // Normal spacing collapse applies
-      // Result: 100 + 10 + 20 + 20 = 150
       expect(pageState.cursorY).toBe(150);
     });
 
@@ -1816,7 +1747,6 @@ describe('layoutParagraphBlock - contextualSpacing', () => {
         id: 'test-block',
         runs: [{ text: 'Test', fontFamily: 'Arial', fontSize: 12 }],
         attrs: {
-          // styleId is undefined
           contextualSpacing: true,
           spacing: {
             before: 30,
@@ -1839,9 +1769,6 @@ describe('layoutParagraphBlock - contextualSpacing', () => {
 
       layoutParagraphBlock(ctx);
 
-      // No current styleId: contextualSpacing should NOT apply
-      // Normal spacing collapse applies
-      // Result: 100 + 10 + 20 + 20 = 150
       expect(pageState.cursorY).toBe(150);
     });
   });
@@ -1883,8 +1810,6 @@ describe('layoutParagraphBlock - contextualSpacing', () => {
 
       layoutParagraphBlock(ctx);
 
-      // contextualSpacing is false: normal spacing collapse should apply
-      // Result: 100 + 10 + 20 + 20 = 150
       expect(pageState.cursorY).toBe(150);
     });
 
@@ -1902,7 +1827,6 @@ describe('layoutParagraphBlock - contextualSpacing', () => {
         runs: [{ text: 'Test', fontFamily: 'Arial', fontSize: 12 }],
         attrs: {
           styleId: 'Normal',
-          // contextualSpacing not set
           spacing: {
             before: 30,
             after: 20,
@@ -1924,8 +1848,6 @@ describe('layoutParagraphBlock - contextualSpacing', () => {
 
       layoutParagraphBlock(ctx);
 
-      // contextualSpacing not set: normal spacing collapse should apply
-      // Result: 100 + 10 + 20 + 20 = 150
       expect(pageState.cursorY).toBe(150);
     });
   });
@@ -1968,8 +1890,6 @@ describe('layoutParagraphBlock - contextualSpacing', () => {
 
       layoutParagraphBlock(ctx);
 
-      // NaN should be treated as 0
-      // Result: 100 + 20 + 10 = 130
       expect(pageState.cursorY).toBe(130);
     });
 
@@ -2010,8 +1930,6 @@ describe('layoutParagraphBlock - contextualSpacing', () => {
 
       layoutParagraphBlock(ctx);
 
-      // Infinity should be treated as 0
-      // Result: 100 + 20 + 10 = 130
       expect(pageState.cursorY).toBe(130);
     });
 
@@ -2052,8 +1970,6 @@ describe('layoutParagraphBlock - contextualSpacing', () => {
 
       layoutParagraphBlock(ctx);
 
-      // Negative should be treated as 0
-      // Result: 100 + 20 + 10 = 130
       expect(pageState.cursorY).toBe(130);
     });
   });
@@ -2093,9 +2009,6 @@ describe('layoutParagraphBlock - contextualSpacing', () => {
 
       layoutParagraphBlock(ctx);
 
-      // Previous suppresses its own after → rewind trailing (100 - 20 = 80), trailingSpacing = 0.
-      // Current does NOT suppress its own before → spacingBefore (30) stays.
-      // Collapse: max(30 - 0, 0) = 30. cursorY = 80 + 30 + 20 + 10 = 140
       expect(pageState.cursorY).toBe(140);
     });
 
@@ -2133,9 +2046,6 @@ describe('layoutParagraphBlock - contextualSpacing', () => {
 
       layoutParagraphBlock(ctx);
 
-      // Previous does NOT suppress its own after → no rewind (trailingSpacing stays 20).
-      // Current suppresses its own before → spacingBefore = 0.
-      // Collapse: max(0 - 20, 0) = 0. cursorY = 100 + 0 + 20 + 10 = 130
       expect(pageState.cursorY).toBe(130);
     });
 
@@ -2145,7 +2055,6 @@ describe('layoutParagraphBlock - contextualSpacing', () => {
 
       const ensurePage = mock(() => pageState);
 
-      // A positioned-frame paragraph with contextualSpacing=true
       const frameBlock: ParagraphBlock = {
         kind: 'paragraph',
         id: 'frame-block',
@@ -2169,7 +2078,6 @@ describe('layoutParagraphBlock - contextualSpacing', () => {
         floatManager: makeFloatManager(),
       });
 
-      // After the positioned-frame early return, page state should carry the flag
       expect(pageState.lastParagraphStyleId).toBe('Normal');
       expect(pageState.lastParagraphContextualSpacing).toBe(true);
     });
@@ -2817,15 +2725,12 @@ describe('SD-3049: footnote demand survives advanceColumn within one iteration',
       id: 'block-x',
       runs: [{ text: 'Spilled block.', fontFamily: 'Arial', fontSize: 12 }],
     };
-    // 3 lines that easily fit on the next page; the block only spills because
-    // the starting cursor is near the page bottom on P.
     const measure = makeMeasure([
       { width: 100, lineHeight: 20, maxWidth: 200 },
       { width: 100, lineHeight: 20, maxWidth: 200 },
       { width: 100, lineHeight: 20, maxWidth: 200 },
     ]);
 
-    // P starts near the bottom so the first break decision must advance.
     const pageP: PageState = {
       ...makePageState(),
       page: { number: 1, fragments: [] },
@@ -2833,8 +2738,6 @@ describe('SD-3049: footnote demand survives advanceColumn within one iteration',
       contentBottom: 620,
     };
 
-    // Mirror the paginator: a fresh page Q with demand reset to 0 and cursor
-    // back at topMargin. Hold a reference so the test can read final state.
     const pageQ: PageState = {
       ...makePageState(),
       page: { number: 2, fragments: [] },
@@ -2852,9 +2755,6 @@ describe('SD-3049: footnote demand survives advanceColumn within one iteration',
       advanceColumn: mock(() => pageQ),
       columnX: mock(() => 50),
       floatManager: makeFloatManager(),
-      // Phase 1 (SD-2656): body uses ORDERED minimum from anchors, not the
-      // legacy block-demand getter. Demand transfer on spill must still hold
-      // — express it via anchors whose ordered-minimum equals BLOCK_DEMAND.
       getFootnoteAnchorsForBlockId: (blockId) =>
         blockId === 'block-x'
           ? [{ pmPos: 0, refId: 'r1', fullHeight: BLOCK_DEMAND, firstLineHeight: BLOCK_DEMAND }]
@@ -2883,10 +2783,6 @@ describe('layoutParagraphBlock - measuredAtMaxWidth width-change gate', () => {
   });
 
   it('does NOT remeasure a hanging-indent paragraph measured at the current column width', () => {
-    // Regression shape from a multi-column loan agreement: column 672, indent
-    // left 96, hanging 48. The FIRST line's available width (624) legitimately
-    // exceeds the body width (576); the legacy lines[0].maxWidth heuristic
-    // remeasured every such paragraph even though the constraint never changed.
     const remeasureParagraph = mock(() => makeMeasure([{ width: 100, lineHeight: 20, maxWidth: 576 }]));
     const block: ParagraphBlock = {
       kind: 'paragraph',
@@ -2896,8 +2792,8 @@ describe('layoutParagraphBlock - measuredAtMaxWidth width-change gate', () => {
     };
     const measure: ParagraphMeasure = {
       ...makeMeasure([
-        { width: 500, lineHeight: 20, maxWidth: 624 }, // first line: body width + hanging
-        { width: 480, lineHeight: 20, maxWidth: 576 }, // body lines
+        { width: 500, lineHeight: 20, maxWidth: 624 },
+        { width: 480, lineHeight: 20, maxWidth: 576 },
       ]),
       measuredAtMaxWidth: 672,
     };
@@ -2926,7 +2822,6 @@ describe('layoutParagraphBlock - measuredAtMaxWidth width-change gate', () => {
   });
 
   it('remeasures a stamped measure when the column is genuinely narrower', () => {
-    // Multi-column shape: measured single-column (672), placed in a 312px column.
     const remeasureParagraph = mock(() => makeMeasure([{ width: 100, lineHeight: 20, maxWidth: 312 }]));
     const block: ParagraphBlock = {
       kind: 'paragraph',
@@ -2945,7 +2840,6 @@ describe('layoutParagraphBlock - measuredAtMaxWidth width-change gate', () => {
   });
 
   it('falls back to the legacy first-line heuristic for unstamped measures', () => {
-    // Producers that predate the measuredAtMaxWidth stamp keep today's behavior.
     const remeasureParagraph = mock(() => makeMeasure([{ width: 100, lineHeight: 20, maxWidth: 576 }]));
     const block: ParagraphBlock = {
       kind: 'paragraph',
@@ -2953,7 +2847,6 @@ describe('layoutParagraphBlock - measuredAtMaxWidth width-change gate', () => {
       runs: [{ text: 'Test', fontFamily: 'Arial', fontSize: 12 }],
       attrs: { indent: { left: 96, hanging: 48 } },
     };
-    // No measuredAtMaxWidth: legacy predicate (624 > 672 - 96 = 576) fires.
     const measure = makeMeasure([{ width: 500, lineHeight: 20, maxWidth: 624 }]);
 
     layoutParagraphBlock(makeCtx(block, measure, 672, remeasureParagraph));

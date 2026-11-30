@@ -226,8 +226,6 @@ export const planFootnotePage = (input: FootnotePagePlanInput): FootnotePagePlan
     }
     actualBandHeight += slice.totalHeight;
   }
-  // Keep the existing ledger's cross-column diagnostic arithmetic. Physical
-  // admission uses actualReserve/overflowHeightByColumn, never this sum.
   if (slices.length > 0) actualBandHeight += overheadBase + safeGap * Math.max(0, slices.length - 1);
 
   let mandatoryReserve = 0;

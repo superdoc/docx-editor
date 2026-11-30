@@ -1,12 +1,3 @@
-/**
- * SD-3772 D3: stable furniture PAGE/NUMPAGES/SECTIONPAGES tokens (plain runs
- * AND fields nested in anchored textbox content — the exact SD-3772 footer
- * shape) must be cold-equivalent through checkpoint reuse, including across
- * page-count-changing edits at display-number digit boundaries (9→10 and
- * 99→100). If these fail, the canonical furniture pre-layout/final-layout
- * contract must be repaired — never hide the tokens from detection.
- */
-
 import { beforeEach, describe, expect, it } from 'vite-plus/test';
 import type {
   DrawingMeasure,
@@ -20,20 +11,14 @@ import type {
 import { clearIncrementalModuleState, incrementalLayout, type IncrementalLayoutReuseOptions } from '../src/index.js';
 
 const PAGE_SIZE = { w: 600, h: 500 };
-// Bottom margin 80 keeps the 36px footer band (12px paragraph + 24px
-// anchored textbox) below the inflation threshold, so body pagination is
-// exactly 6 lines per page.
 const DOC_MARGINS = { top: 40, right: 40, bottom: 80, left: 40, header: 20, footer: 20 };
-const LINES_PER_PAGE = 6; // floor((500 - 40 - 80) / 60)
+const LINES_PER_PAGE = 6;
 
 function paragraph(id: string, text: string, pmStart: number): ParagraphBlock {
   return {
     kind: 'paragraph',
     id,
     runs: [{ kind: 'text', text, pmStart, pmEnd: pmStart + text.length }],
-    // This test isolates incremental furniture-token equivalence; its
-    // synthetic one-line page packing intentionally opts out of Word's
-    // default widow/orphan pagination behavior.
     attrs: { widowControl: false },
   };
 }
@@ -51,11 +36,6 @@ function makeLine(lineHeight: number): Line {
   };
 }
 
-/**
- * Body paragraphs are one 60px line unless their text carries `grow:N`
- * (N extra lines). Footer paragraphs are 12px lines; the anchored footer
- * textbox drawing measures as a fixed 100x24 box.
- */
 async function measureBlock(block: FlowBlock): Promise<ParagraphMeasure | DrawingMeasure> {
   if (block.kind === 'drawing') {
     return {
@@ -80,7 +60,6 @@ async function measureBlock(block: FlowBlock): Promise<ParagraphMeasure | Drawin
   return { kind: 'paragraph', lines, totalHeight: lineCount * 60 };
 }
 
-/** The exact SD-3772 footer shape: plain token runs + an anchored textbox with nested PAGE fields. */
 function buildTokenFooterBlocks(): FlowBlock[] {
   return [
     {
@@ -275,8 +254,6 @@ describe('incrementalLayout furniture token equivalence (SD-3772 D3)', () => {
 
   it('keeps furniture output cold-equivalent across the 9→10 page-count digit boundary', async () => {
     const paragraphCount = 9 * LINES_PER_PAGE;
-    // The terminal paragraph grows past the last page boundary: the relaid
-    // terminal suffix adds page 10, so PAGE/NUMPAGES cross a digit boundary.
     const { previous, incremental, cold } = await runScenario(paragraphCount, `p${paragraphCount - 1}`, LINES_PER_PAGE);
     expect(previous.layout.pages.length).toBe(9);
     expect(cold.layout.pages.length).toBe(10);

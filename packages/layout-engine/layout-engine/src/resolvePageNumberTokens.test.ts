@@ -1,10 +1,3 @@
-/**
- * Unit tests for resolvePageNumberTokens module
- *
- * Tests the resolution of page number and total page count tokens with
- * section-aware numbering context support.
- */
-
 import { describe, it, expect } from 'bun:test';
 import { resolvePageNumberTokens } from './resolvePageTokens';
 import type { Layout, FlowBlock, ParagraphBlock, Measure, TextRun } from '@superdoc/contracts';
@@ -61,7 +54,7 @@ describe('resolvePageNumberTokens', () => {
           {
             physicalPage: 1,
             displayNumber: 1,
-            displayText: 'i', // Roman numeral
+            displayText: 'i',
             sectionIndex: 0,
           },
         ],
@@ -77,7 +70,6 @@ describe('resolvePageNumberTokens', () => {
       expect(updatedBlock.runs[1].text).toBe('i');
       expect(updatedBlock.runs[1].token).toBe('pageNumber');
 
-      // Verify original block is not mutated
       expect((blocks[0] as ParagraphBlock).runs[1].text).toBe('0');
       expect((blocks[0] as ParagraphBlock).runs[1].token).toBe('pageNumber');
     });
@@ -502,8 +494,6 @@ describe('resolvePageNumberTokens', () => {
         ],
       };
 
-      // Section 0: pages 1-2 with lowercase roman (i, ii)
-      // Section 1: page 3 with restart at 1 in decimal format
       const numberingCtx: NumberingContext = {
         totalPages: 3,
         displayPages: [
@@ -653,7 +643,6 @@ describe('resolvePageNumberTokens', () => {
 
       const result = resolvePageNumberTokens(layout, blocks, measures, numberingCtx);
 
-      // Should skip due to hasPageTokens: false optimization
       expect(result.affectedBlockIds.size).toBe(0);
     });
 
@@ -722,7 +711,6 @@ describe('resolvePageNumberTokens', () => {
 
       const result = resolvePageNumberTokens(layout, blocks, measures, invalidNumberingCtx);
 
-      // Should return empty result due to invalid context
       expect(result.affectedBlockIds.size).toBe(0);
       expect(result.updatedBlocks.size).toBe(0);
     });
@@ -781,16 +769,13 @@ describe('resolvePageNumberTokens', () => {
 
       const result = resolvePageNumberTokens(layout, blocks, measures, numberingCtx);
 
-      // Original block should not be mutated
       expect(originalRun.text).toBe('0');
       expect(originalRun.token).toBe('pageNumber');
 
-      // Updated block should have resolved token
       const updatedBlock = result.updatedBlocks.get('para-1') as ParagraphBlock;
       expect(updatedBlock.runs[0].text).toBe('1');
       expect(updatedBlock.runs[0].token).toBe('pageNumber');
 
-      // Other properties should be preserved
       expect(updatedBlock.runs[0].bold).toBe(true);
       expect(updatedBlock.runs[0].color).toBe('#FF0000');
     });
@@ -880,15 +865,13 @@ describe('resolvePageNumberTokens', () => {
         ],
       };
 
-      // Numbering context with no display pages
       const numberingCtx: NumberingContext = {
         totalPages: 1,
-        displayPages: [], // Empty array
+        displayPages: [],
       };
 
       const result = resolvePageNumberTokens(layout, blocks, measures, numberingCtx);
 
-      // Should handle gracefully and not process blocks
       expect(result.affectedBlockIds.size).toBe(0);
     });
 
@@ -966,11 +949,9 @@ describe('resolvePageNumberTokens', () => {
 
       const result = resolvePageNumberTokens(layout, blocks, measures, numberingCtx);
 
-      // Block should only be processed once
       expect(result.affectedBlockIds.size).toBe(1);
       expect(result.updatedBlocks.size).toBe(1);
 
-      // Should use display text from first page where block appears
       const updatedBlock = result.updatedBlocks.get('para-1') as ParagraphBlock;
       expect(updatedBlock.runs[0].text).toBe('1');
     });
@@ -1033,7 +1014,7 @@ describe('resolvePageNumberTokens', () => {
       const result = resolvePageNumberTokens(layout, blocks, measures, numberingCtx);
 
       const updatedBlock = result.updatedBlocks.get('para-1') as ParagraphBlock;
-      expect(updatedBlock.runs[1].text).toBe('10'); // Two digits
+      expect(updatedBlock.runs[1].text).toBe('10');
     });
 
     it('should handle digit count transitions (99 -> 100)', () => {
@@ -1087,18 +1068,10 @@ describe('resolvePageNumberTokens', () => {
       const result = resolvePageNumberTokens(layout, blocks, measures, numberingCtx);
 
       const updatedBlock = result.updatedBlocks.get('para-1') as ParagraphBlock;
-      expect(updatedBlock.runs[0].text).toBe('100'); // Three digits
+      expect(updatedBlock.runs[0].text).toBe('100');
     });
   });
 
-  // SD-1332: pin the body resolver's intentional limitation. Body tables can
-  // span multiple physical pages (one TableBlock, multiple table fragments,
-  // each with its own fromRow..toRow). Substituting the whole table once
-  // would resolve every PAGE field to the first fragment's page number.
-  // Per-fragment substitution is the correct fix and is deferred until a
-  // body-table-with-PAGE fixture motivates it (see the comment in
-  // resolvePageTokens.ts). For SD-1332 itself the substitution happens in
-  // layout-bridge/resolveHeaderFooterTokens.ts (page-local).
   describe('SD-1332: body tables intentionally not processed', () => {
     it('returns no affected blocks when the only token sits inside a body table', () => {
       const blocks: FlowBlock[] = [
@@ -1151,8 +1124,6 @@ describe('resolvePageNumberTokens', () => {
 
       const result = resolvePageNumberTokens(layout, blocks, measures, numberingCtx);
 
-      // Body resolver does not recurse into tables — the table block must NOT
-      // be reported as affected and the original tree must stay untouched.
       expect(result.affectedBlockIds.has('tbl-1')).toBe(false);
       expect(result.updatedBlocks.has('tbl-1')).toBe(false);
       const originalTable = blocks[0] as unknown as { rows: { cells: { paragraph: ParagraphBlock }[] }[] };

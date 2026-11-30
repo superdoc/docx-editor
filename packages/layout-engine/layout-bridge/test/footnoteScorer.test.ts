@@ -112,12 +112,7 @@ describe('SD-2656 footnote preferred-reserve scorer', () => {
   });
 
   it('also flags pages where the last anchor partially rendered but spilled', () => {
-    // SD-2656: a page is also a candidate when the last anchor rendered >1 line
-    // yet still spilled to the next page. The legacy filter (lastAnchorRenderedLines<=1)
-    // missed these "partial split" cases — footnotes splitting
-    // across pages even when preferred reserve would fit them on the anchor page.
     const ledgers = [
-      // mandatory-only first-line case (legacy candidate) — should still match.
       makeLedger(0, {
         anchorIds: ['1'],
         mandatoryReservePx: 36,
@@ -126,8 +121,6 @@ describe('SD-2656 footnote preferred-reserve scorer', () => {
         lastAnchorRenderedLines: 1,
         continuationOut: [{ id: '1', remainingRangeCount: 1, remainingHeightPx: 80 }],
       }),
-      // Partial-split regression: single anchor [4], mand=36, pref=82,
-      // actual=51, lastL=2, fn4 spilled. Old filter missed this (lastL>1).
       makeLedger(1, {
         anchorIds: ['4'],
         mandatoryReservePx: 36,
@@ -136,8 +129,6 @@ describe('SD-2656 footnote preferred-reserve scorer', () => {
         lastAnchorRenderedLines: 2,
         continuationOut: [{ id: '4', remainingRangeCount: 1, remainingHeightPx: 30 }],
       }),
-      // Second partial-split regression: single anchor [24], mand=42, pref=150, actual=116,
-      // lastL=5, fn24 spilled. Old filter missed this.
       makeLedger(2, {
         anchorIds: ['24'],
         mandatoryReservePx: 42,
@@ -146,7 +137,6 @@ describe('SD-2656 footnote preferred-reserve scorer', () => {
         lastAnchorRenderedLines: 5,
         continuationOut: [{ id: '24', remainingRangeCount: 2, remainingHeightPx: 30 }],
       }),
-      // Counter-example: last anchor rendered fully (no spill). Must NOT be a candidate.
       makeLedger(3, {
         anchorIds: ['5'],
         mandatoryReservePx: 36,
@@ -331,11 +321,6 @@ describe('SD-2656 footnote preferred-reserve scorer', () => {
   });
 
   it('allows extra dead-reserve growth when the trial eliminates a cluster split', () => {
-    // SD-2656: a trial that removes a footnote-spanning split is a direct
-    // user-visible win, so the scorer trades up to 2x the normal dead-reserve
-    // growth allowance. Without this, the scorer rejected the full preferred
-    // bump in the regression case (148 px doc-wide dead-reserve > 128 threshold)
-    // and accepted a smaller partial bump that left the split intact.
     const beforeLedger = [
       makeLedger(0, {
         anchorIds: ['2', '3'],
@@ -352,8 +337,6 @@ describe('SD-2656 footnote preferred-reserve scorer', () => {
         continuationIn: [{ id: '3', remainingRangeCount: 1, remainingHeightPx: 30 }],
       }),
     ];
-    // After bumping page 0 to preferred: fn3 fully renders, split eliminated,
-    // but 148 px of dead reserve appears doc-wide (over the 128 default).
     const afterLedger = [
       makeLedger(0, {
         anchorIds: ['2', '3'],

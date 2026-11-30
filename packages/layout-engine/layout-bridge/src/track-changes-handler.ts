@@ -54,7 +54,6 @@ export class TrackChangesHandler {
   extractSpans(doc: PMNode): TrackChangeSpan[] {
     const spans: TrackChangeSpan[] = [];
 
-    // Walk document and extract track change marks
     doc.descendants?.((node: PMNode, nodePos: number) => {
       if (node.marks) {
         for (const mark of node.marks) {
@@ -87,12 +86,9 @@ export class TrackChangesHandler {
 
     for (const span of spans) {
       if (span.type === 'deletion') {
-        // If position is after this deletion, subtract its length
         if (pmPos >= span.pmEnd) {
           visualPos -= span.pmEnd - span.pmStart;
-        }
-        // If position is within deletion, clamp to deletion start
-        else if (pmPos > span.pmStart && pmPos < span.pmEnd) {
+        } else if (pmPos > span.pmStart && pmPos < span.pmEnd) {
           visualPos = span.pmStart;
         }
       }

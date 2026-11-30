@@ -3,7 +3,6 @@
  *
  * @vitest-environment node
  */
-
 import { describe, it, expect } from 'vite-plus/test';
 import {
   hashBorderSpec,
@@ -82,7 +81,6 @@ describe('hashBorderSpec', () => {
   });
 
   it('produces consistent order regardless of property order', () => {
-    // TypeScript doesn't guarantee property order, but our hash should be deterministic
     const border1: BorderSpec = {
       color: '000000',
       width: 4,
@@ -198,7 +196,7 @@ describe('hashTableBorders', () => {
       right: { style: 'single', width: 4 },
     };
     const borders2: TableBorders = {
-      top: { style: 'double', width: 4 }, // Changed style
+      top: { style: 'double', width: 4 },
       right: { style: 'single', width: 4 },
     };
 
@@ -211,7 +209,6 @@ describe('hashTableBorders', () => {
   it('handles partial border definitions', () => {
     const borders: TableBorders = {
       top: { style: 'single', width: 4 },
-      // Only top border defined
     };
 
     const hash = hashTableBorders(borders);
@@ -223,7 +220,7 @@ describe('hashTableBorders', () => {
 
   it('handles null border values (inherit)', () => {
     const borders: TableBorders = {
-      top: null, // Inherit
+      top: null,
       right: { style: 'single', width: 4 },
     };
 
@@ -268,7 +265,6 @@ describe('hashTableBorders', () => {
 
     const hash = hashTableBorders(borders);
 
-    // Should always be in order: top, right, bottom, left, insideH, insideV
     const topIndex = hash.indexOf('t:[');
     const leftIndex = hash.indexOf('l:[');
     const insideVIndex = hash.indexOf('iv:[');
@@ -307,7 +303,7 @@ describe('hashCellBorders', () => {
     };
     const borders2: CellBorders = {
       top: { style: 'single', width: 4 },
-      right: { style: 'double', width: 4 }, // Changed style
+      right: { style: 'double', width: 4 },
     };
 
     const hash1 = hashCellBorders(borders1);
@@ -325,7 +321,6 @@ describe('hashCellBorders', () => {
   it('handles partial border definitions', () => {
     const borders: CellBorders = {
       top: { style: 'single', width: 4 },
-      // Only top border defined
     };
 
     const hash = hashCellBorders(borders);
@@ -357,7 +352,6 @@ describe('hashCellBorders', () => {
 
     const hash = hashCellBorders(borders);
 
-    // Should always be in order: top, right, bottom, left
     const topIndex = hash.indexOf('t:[');
     const rightIndex = hash.indexOf('r:[');
     const bottomIndex = hash.indexOf('b:[');

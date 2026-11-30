@@ -89,9 +89,6 @@ type FieldRunGroup = {
  * shared run would mutate the diff baseline and incorrectly retain its measure.
  */
 export function cloneLiveCrossReferenceFieldBlocks<T extends FlowBlock>(blocks: readonly T[]): T[] {
-  // The clone preserves every block's discriminant; keep the caller's
-  // narrower table-cell/textbox content union instead of widening it to the
-  // top-level FlowBlock union.
   return blocks.map((block) => cloneLiveCrossReferenceFieldBlock(block) as T);
 }
 
@@ -183,8 +180,6 @@ export function resolveLiveCrossReferences(bodyBlocks: FlowBlock[]): boolean {
   let changed = false;
 
   for (const group of groups) {
-    // text-run substitution cannot reproduce. Preserve its imported cache
-    // until a structure-aware field-result projector owns that case.
     if (group.paragraphOrders.size > 1) continue;
     const result = resolveFieldGroup({
       group,

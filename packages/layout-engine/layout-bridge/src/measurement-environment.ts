@@ -28,8 +28,6 @@ export function createLayoutMeasurementContext(
 ): LayoutMeasurementContext | null {
   if (options.context) return options.context;
   const ownerDocument = options.ownerDocument ?? (typeof document !== 'undefined' ? document : undefined);
-  // Node/SSR callers historically support approximate measurements. A worker must
-  // never silently use that headless behavior for a mounted exact render.
   const unavailable =
     options.unavailable ??
     (isWorkerRealm() || (!ownerDocument && typeof OffscreenCanvas !== 'undefined')

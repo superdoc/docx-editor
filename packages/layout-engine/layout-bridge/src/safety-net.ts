@@ -37,41 +37,18 @@ export interface SafetyConfig {
   cooldownPeriod: number;
 }
 
-/**
- * Maximum consecutive errors before triggering fallback.
- * After 3 errors in a row, system assumes optimization is broken and falls back to legacy.
- */
 const MAX_CONSECUTIVE_ERRORS = 3;
 
-/**
- * Maximum acceptable layout duration in milliseconds.
- * Layouts taking longer than 100ms are considered too slow and trigger fallback.
- */
 const MAX_LAYOUT_DURATION_MS = 100;
 
-/**
- * Maximum acceptable cursor update latency in milliseconds.
- * Cursor updates slower than 5ms degrade typing feel and trigger fallback.
- */
 const MAX_CURSOR_LATENCY_MS = 5;
 
-/**
- * Cooldown period before attempting recovery from fallback (milliseconds).
- * After falling back, wait 5 seconds before trying optimizations again.
- */
 const COOLDOWN_PERIOD_MS = 5000;
 
-/**
- * Default safety configuration.
- */
 const DEFAULT_CONFIG: SafetyConfig = {
-  /** Fallback after 3 consecutive errors */
   maxConsecutiveErrors: MAX_CONSECUTIVE_ERRORS,
-  /** 100ms layout budget */
   maxLayoutDuration: MAX_LAYOUT_DURATION_MS,
-  /** 5ms cursor latency budget */
   maxCursorLatency: MAX_CURSOR_LATENCY_MS,
-  /** 5 second cooldown before recovery */
   cooldownPeriod: COOLDOWN_PERIOD_MS,
 };
 
@@ -147,12 +124,10 @@ export class SafetyNet {
   recordError(error: Error): void {
     this.errorCount++;
 
-    // Log error for debugging
     if (this.config.maxConsecutiveErrors > 0) {
       console.error(`SafetyNet: Error ${this.errorCount}/${this.config.maxConsecutiveErrors}:`, error.message);
     }
 
-    // Trigger fallback if threshold exceeded
     if (this.errorCount >= this.config.maxConsecutiveErrors) {
       this.triggerFallback('error');
     }
@@ -240,7 +215,7 @@ export class SafetyNet {
    */
   triggerFallback(reason: FallbackReason): void {
     if (this.fallbackActive) {
-      return; // Already in fallback
+      return;
     }
 
     this.fallbackActive = true;
@@ -248,12 +223,10 @@ export class SafetyNet {
 
     console.warn(`SafetyNet: Triggering fallback (reason: ${reason})`);
 
-    // Notify handler
     if (this.onFallback) {
       this.onFallback(reason);
     }
 
-    // Schedule recovery attempt
     this.scheduleRecovery();
   }
 
@@ -273,11 +246,11 @@ export class SafetyNet {
    */
   attemptRecovery(): boolean {
     if (!this.fallbackActive) {
-      return true; // Already recovered
+      return true;
     }
 
     if (this.cooldownTimer !== null) {
-      return false; // Still in cooldown
+      return false;
     }
 
     console.log('SafetyNet: Attempting recovery from fallback');
@@ -286,7 +259,6 @@ export class SafetyNet {
     this.fallbackReason = null;
     this.errorCount = 0;
 
-    // Notify handler
     if (this.onRecovery) {
       this.onRecovery();
     }

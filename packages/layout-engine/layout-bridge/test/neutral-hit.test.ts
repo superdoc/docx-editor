@@ -1,17 +1,3 @@
-/**
- * Editor-neutral hit-test and range-mapping substrate (prep-001).
- *
- * Verifies that:
- *  - `hitTestNeutral` returns a `LayoutHit` with a stable, opaque
- *    `fragmentId`, `blockRef`, and `LAYOUT_BOUNDARY_SCHEMA`, even when the
- *    target fragment does not carry `pmStart`/`pmEnd`.
- *  - `legacyPm` mirrors the existing PM-shaped `clickToPositionGeometry`
- *    result so v1 callers can keep working.
- *  - `mapRangeToFragmentsNeutral` returns neutral subranges that surface the
- *    same identity the painter would stamp in the DOM.
- *  - The neutral substrate works on fixtures that omit `pmStart`/`pmEnd`
- *    entirely.
- */
 import { describe, it, expect } from 'vite-plus/test';
 import {
   LAYOUT_BOUNDARY_SCHEMA,
@@ -71,8 +57,6 @@ const layout: Layout = {
   ],
 };
 
-// Same layout, but with PM positions stripped from the paragraph fragment.
-// Used to prove the neutral substrate does not require `pmStart`/`pmEnd`.
 const layoutNoPm: Layout = {
   pageSize: { w: 400, h: 500 },
   layoutEpoch: 18,

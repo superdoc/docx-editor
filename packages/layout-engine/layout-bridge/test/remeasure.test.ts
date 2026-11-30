@@ -1,15 +1,3 @@
-/**
- * Comprehensive unit tests for remeasureParagraph and its helper functions.
- *
- * Tests cover:
- * - Input validation (invalid maxWidth, NaN values, undefined blocks)
- * - Basic functionality (single/multiple runs, line breaking)
- * - Tab stop resolution (explicit stops, default intervals, TWIPS conversion)
- * - Indentation (left, right, firstLine, hanging, combined indents)
- * - Line breaking (whitespace breaks, forced breaks, narrow widths)
- * - Edge cases (empty runs, very narrow widths, whitespace-only content)
- */
-
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { Window } from 'happy-dom';
 import {
@@ -191,32 +179,20 @@ describe('inline box fast remeasurement', () => {
   });
 });
 
-/**
- * Character width constant for consistent text measurement mocking.
- * All tests use 10px per character for predictable measurements.
- */
 const CHAR_WIDTH = 10;
 
-/**
- * TWIPS conversion constants matching the implementation.
- */
 const TWIPS_PER_INCH = 1440;
 const PX_PER_INCH = 96;
-const TWIPS_PER_PX = TWIPS_PER_INCH / PX_PER_INCH; // 15 twips per px
-const DEFAULT_TAB_INTERVAL_TWIPS = 720; // 0.5 inch
-const DEFAULT_TAB_INTERVAL_PX = DEFAULT_TAB_INTERVAL_TWIPS / TWIPS_PER_PX; // 48px
+const TWIPS_PER_PX = TWIPS_PER_INCH / PX_PER_INCH;
+const DEFAULT_TAB_INTERVAL_TWIPS = 720;
+const DEFAULT_TAB_INTERVAL_PX = DEFAULT_TAB_INTERVAL_TWIPS / TWIPS_PER_PX;
 
-/**
- * Creates a mock canvas context for text measurement in Node.js test environment.
- * Simulates browser canvas.measureText() behavior with fixed character width.
- */
 const ensureDocumentStub = (): void => {
   if (typeof document !== 'undefined') return;
 
   const ctx = {
     font: '',
     measureText(text: string) {
-      // Simple proportional width: each character = CHAR_WIDTH pixels
       return {
         width:
           text.length * CHAR_WIDTH + (this.font.includes('small-caps') ? (text.match(/[a-z]/g)?.length ?? 0) * 5 : 0),
@@ -235,13 +211,6 @@ const ensureDocumentStub = (): void => {
   } as Document;
 };
 
-/**
- * Helper to create a paragraph block with specified runs and optional attributes.
- *
- * @param runs - Array of runs (text, tabs, etc.) for the paragraph.
- * @param attrs - Optional paragraph attributes (indent, tabs, etc.).
- * @returns ParagraphBlock suitable for testing.
- */
 const createBlock = (runs: Run[], attrs?: ParagraphBlock['attrs']): ParagraphBlock => ({
   kind: 'paragraph',
   id: 'test-block',
@@ -249,13 +218,6 @@ const createBlock = (runs: Run[], attrs?: ParagraphBlock['attrs']): ParagraphBlo
   attrs,
 });
 
-/**
- * Helper to create a text run with default Arial 16px formatting.
- *
- * @param text - The text content of the run.
- * @param overrides - Optional property overrides (fontSize, fontFamily, etc.).
- * @returns TextRun with specified text and formatting.
- */
 const textRun = (text: string, overrides?: Partial<Run>): Run => ({
   text,
   fontFamily: 'Arial',
@@ -263,12 +225,6 @@ const textRun = (text: string, overrides?: Partial<Run>): Run => ({
   ...overrides,
 });
 
-/**
- * Helper to create a tab run.
- *
- * @param overrides - Optional property overrides.
- * @returns Tab run.
- */
 const tabRun = (overrides?: Partial<Run>): Run => ({
   kind: 'tab',
   text: '\t',
@@ -317,12 +273,6 @@ describe('immutable tab remeasurement', () => {
   });
 });
 
-/**
- * Helper to convert pixels to TWIPS for tab stop positions.
- *
- * @param px - Position in pixels.
- * @returns Position in TWIPS.
- */
 const pxToTwips = (px: number): number => Math.round(px * TWIPS_PER_PX);
 
 beforeAll(() => {
@@ -2511,18 +2461,16 @@ describe('remeasureParagraph', () => {
       expect(measure.lines).toHaveLength(1);
       expect(measure.lines[0].fromRun).toBe(0);
       expect(measure.lines[0].toRun).toBe(1);
-      expect(measure.lines[0].toChar).toBe(5); // End at char 5 of second run
-      expect(measure.lines[0].width).toBe(10 * CHAR_WIDTH); // "Hello" + "World"
+      expect(measure.lines[0].toChar).toBe(5);
+      expect(measure.lines[0].width).toBe(10 * CHAR_WIDTH);
     });
 
     it('breaks multiple runs spanning multiple lines', () => {
-      // "Hello" (5 chars) + "World" (5 chars) = 100px total
-      // With maxWidth=60, should break into 2 lines
       const block = createBlock([textRun('Hello'), textRun('World')]);
       const measure = remeasureParagraph(block, 60);
 
       expect(measure.lines.length).toBeGreaterThan(1);
-      expect(measure.totalHeight).toBeGreaterThan(16 * 1.15); // Multiple lines
+      expect(measure.totalHeight).toBeGreaterThan(16 * 1.15);
     });
 
     it('uses line-specific float widths and restores full width below the float', () => {
@@ -2753,25 +2701,21 @@ describe('remeasureParagraph', () => {
     });
 
     it('handles single character per line when maxWidth is very narrow', () => {
-      // With maxWidth=11 (barely fits 1 char at 10px + fudge), each char should be on its own line
       const block = createBlock([textRun('ABC')]);
       const measure = remeasureParagraph(block, 11);
 
       expect(measure.lines.length).toBeGreaterThan(1);
-      // Each line should contain approximately 1 character
       measure.lines.forEach((line) => {
         const charCount = line.toChar - line.fromChar;
-        expect(charCount).toBeLessThanOrEqual(2); // At most 1-2 chars per line
+        expect(charCount).toBeLessThanOrEqual(2);
       });
     });
 
     it('forces at least one character per line even if it exceeds maxWidth', () => {
-      // With maxWidth=1 (less than one char), should still output one char per line
       const block = createBlock([textRun('AB')]);
       const measure = remeasureParagraph(block, 1);
 
       expect(measure.lines.length).toBeGreaterThanOrEqual(2);
-      // Each line should have at least 1 character
       measure.lines.forEach((line) => {
         const charCount = line.toChar - line.fromChar;
         expect(charCount).toBeGreaterThanOrEqual(1);
@@ -2783,7 +2727,6 @@ describe('remeasureParagraph', () => {
       const measure = remeasureParagraph(block, 200);
 
       expect(measure.lines).toHaveLength(1);
-      // Line height should be based on largest font (24px * 1.15 = 27.6px)
       expect(measure.lines[0].lineHeight).toBe(24 * 1.15);
     });
 
@@ -2858,10 +2801,6 @@ describe('remeasureParagraph', () => {
 
   describe('Tab Stop Tests', () => {
     it('keeps a Word-authored tabbed suffix on the line when it is within the subpixel tolerance', () => {
-      // Reduced from SD-4125's engineering-form columns. The paragraph has
-      // 858 twips of column width, a 344-twip left indent, and an authored
-      // start tab at 787 twips. Canvas leaves the final glyph inside the real
-      // line edge but inside the historical 0.5px safety reservation.
       const block = createBlock([textRun('00'), tabRun(), textRun('0', { horizontalScale: 0.4672 })], {
         indent: { left: 344 / TWIPS_PER_PX },
         tabs: [{ pos: 787, val: 'start' }],
@@ -2875,14 +2814,12 @@ describe('remeasureParagraph', () => {
     });
 
     it('advances cursor to correct position for tab at explicit stop', () => {
-      // Tab at 48px (720 TWIPS = 0.5 inch)
       const tabStop: TabStop = { pos: 720, val: 'start' };
       const explicitTab = tabRun();
       const block = createBlock([textRun('A'), explicitTab, textRun('B')], { tabs: [tabStop] });
       const measure = remeasureParagraph(block, 200);
 
       expect(measure.lines).toHaveLength(1);
-      // "A" = 10px, tab advances to 48px, "B" starts at 48px
       const trailingText = measure.lines[0].segments?.find((segment) => segment.runIndex === 2);
       expect(measure.lines[0].tabWidths?.[1]).toBeCloseTo(38, 5);
       expect(trailingText?.x).toBeCloseTo(DEFAULT_TAB_INTERVAL_PX, 5);
@@ -2929,10 +2866,9 @@ describe('remeasureParagraph', () => {
     });
 
     it('advances cursor for multiple tabs in same line sequentially', () => {
-      // Two explicit tab stops at 48px and 96px
       const tabStops: TabStop[] = [
-        { pos: 720, val: 'start' }, // 48px
-        { pos: 1440, val: 'start' }, // 96px
+        { pos: 720, val: 'start' },
+        { pos: 1440, val: 'start' },
       ];
       const block = createBlock([textRun('A'), tabRun(), textRun('B'), tabRun(), textRun('C')], {
         tabs: tabStops,
@@ -2940,24 +2876,16 @@ describe('remeasureParagraph', () => {
       const measure = remeasureParagraph(block, 200);
 
       expect(measure.lines).toHaveLength(1);
-      // "A"=10px, tab1 advances to 48px, "B"=10px at 48px->58px, tab2 advances to 96px, "C" at 96px
-      // Total width should be ~96px + 10px = 106px
       expect(measure.lines[0].width).toBeGreaterThan(96);
     });
 
     it('falls back to default tab interval when explicit tabs are exhausted', () => {
-      const tabStop: TabStop = { pos: 720, val: 'start' }; // 48px
+      const tabStop: TabStop = { pos: 720, val: 'start' };
       const fallbackTab = tabRun();
-      const block = createBlock(
-        [
-          textRun('A'), // 0-10px
-          tabRun(), // advances to 48px (explicit)
-          textRun('B'), // 48-58px
-          fallbackTab, // advances to the 96px default grid position
-          textRun('C'), // 96-106px
-        ],
-        { tabs: [tabStop], tabIntervalTwips: DEFAULT_TAB_INTERVAL_TWIPS },
-      );
+      const block = createBlock([textRun('A'), tabRun(), textRun('B'), fallbackTab, textRun('C')], {
+        tabs: [tabStop],
+        tabIntervalTwips: DEFAULT_TAB_INTERVAL_TWIPS,
+      });
       const measure = remeasureParagraph(block, 200);
 
       expect(measure.lines).toHaveLength(1);
@@ -2968,15 +2896,9 @@ describe('remeasureParagraph', () => {
     });
 
     it('uses default tab interval when no explicit tabs are defined', () => {
-      // No explicit tabs, should use default 48px interval
-      const block = createBlock(
-        [
-          textRun('A'), // 0-10px
-          tabRun(), // advances to 48px
-          textRun('B'), // 48-58px
-        ],
-        { tabIntervalTwips: DEFAULT_TAB_INTERVAL_TWIPS },
-      );
+      const block = createBlock([textRun('A'), tabRun(), textRun('B')], {
+        tabIntervalTwips: DEFAULT_TAB_INTERVAL_TWIPS,
+      });
       const measure = remeasureParagraph(block, 200);
 
       expect(measure.lines).toHaveLength(1);
@@ -3017,9 +2939,6 @@ describe('remeasureParagraph', () => {
       const textSegment = measure.lines[0].segments?.find((segment) => segment.runIndex === 1);
       expect(textSegment?.x).toBeCloseTo(expectedTabAdvance * 2, 1);
       expect(textSegment?.precedingTabEndX).toBeCloseTo(expectedTabAdvance, 1);
-      // Explicit segment x is pre-painter geometry. The DOM painter later adds the
-      // negative paragraph indent, so the final fragment-local text position remains
-      // one indent width from the negative-left fragment origin: 2*indent - indent.
       expect((textSegment?.x ?? 0) + leftIndentPx).toBeCloseTo(expectedTabAdvance, 1);
     });
 
@@ -3054,8 +2973,6 @@ describe('remeasureParagraph', () => {
       const measure = remeasureParagraph(block, 600);
       const textSegment = measure.lines[0].segments?.find((segment) => segment.runIndex === 8);
 
-      // Start-tab segments intentionally carry x in remeasure, matching measuring/dom.
-      // Positive authored stops do not need the painter tab-span compensation signal.
       expect(textSegment?.x).toBeCloseTo(360, 1);
       expect(textSegment?.precedingTabEndX).toBeUndefined();
       expect((textSegment?.x ?? 0) + leftIndentPx).toBeCloseTo(336, 1);
@@ -3072,9 +2989,6 @@ describe('remeasureParagraph', () => {
 
       const result = remeasureParagraph(block, 200);
 
-      // The leading implicit zero stop is already behind the cursor:
-      // absCurrentX = 50px text + -40px indent = 10px, target = 190px.
-      // The old mixed model clamped at 160px and advanced only 150px.
       expect(result.lines[0].tabWidths?.[1]).toBeCloseTo(180, 1);
     });
 
@@ -3124,7 +3038,6 @@ describe('remeasureParagraph', () => {
       const measure = remeasureParagraph(block, 150);
 
       expect(measure.lines).toHaveLength(1);
-      // Leaders should be recorded on the line
       expect(measure.lines[0].leaders).toBeDefined();
       expect(measure.lines[0].leaders?.length).toBeGreaterThan(0);
       expect(measure.lines[0].leaders?.[0].style).toBe('dot');
@@ -3236,84 +3149,64 @@ describe('remeasureParagraph', () => {
     });
 
     it('handles tab at various positions within text', () => {
-      // Tab after some text should advance to next stop after current position
-      const tabStop: TabStop = { pos: 720, val: 'start' }; // 48px
-      const block = createBlock(
-        [
-          textRun('Hello'), // 0-50px (exceeds first tab stop)
-          tabRun(), // should advance to next interval: 50 + 48 = 98px
-          textRun('World'),
-        ],
-        { tabs: [tabStop], tabIntervalTwips: DEFAULT_TAB_INTERVAL_TWIPS },
-      );
+      const tabStop: TabStop = { pos: 720, val: 'start' };
+      const block = createBlock([textRun('Hello'), tabRun(), textRun('World')], {
+        tabs: [tabStop],
+        tabIntervalTwips: DEFAULT_TAB_INTERVAL_TWIPS,
+      });
       const measure = remeasureParagraph(block, 200);
 
       expect(measure.lines).toHaveLength(1);
-      // Width should reflect tab advancing past the 48px stop to default interval
       expect(measure.lines[0].width).toBeGreaterThan(50 + DEFAULT_TAB_INTERVAL_PX);
     });
 
     it('handles multiple tabs with no text between them', () => {
       const tabStops: TabStop[] = [
-        { pos: 720, val: 'start' }, // 48px
-        { pos: 1440, val: 'start' }, // 96px
+        { pos: 720, val: 'start' },
+        { pos: 1440, val: 'start' },
       ];
       const block = createBlock([tabRun(), tabRun(), textRun('A')], { tabs: tabStops });
       const measure = remeasureParagraph(block, 200);
 
       expect(measure.lines).toHaveLength(1);
-      // First tab advances to 48px, second to 96px, text at 96px
       expect(measure.lines[0].width).toBeGreaterThan(96);
     });
 
     it('converts TWIPS to pixels correctly for tab stop positions', () => {
-      // 1440 TWIPS = 1 inch = 96px at 96dpi
       const tabStop: TabStop = { pos: 1440, val: 'start' };
       const block = createBlock([textRun('A'), tabRun(), textRun('B')], { tabs: [tabStop] });
       const measure = remeasureParagraph(block, 200);
       expect(measure.lines).toHaveLength(1);
-      // Tab should advance to 96px (1 inch)
       expect(measure.lines[0].width).toBeGreaterThan(96);
     });
   });
 
   describe('Indentation Tests', () => {
     it('reduces available width by left indent', () => {
-      // Left indent of 20px reduces available width from 100px to 80px
       const block = createBlock([textRun('A'.repeat(10))], {
-        // 10 chars = 100px
         indent: { left: 20 },
       });
       const measure = remeasureParagraph(block, 100);
 
-      // With 80px available, 100px text should break into multiple lines
       expect(measure.lines.length).toBeGreaterThan(1);
     });
 
     it('reduces available width by right indent', () => {
-      // Right indent of 20px reduces available width from 100px to 80px
       const block = createBlock([textRun('A'.repeat(10))], {
-        // 10 chars = 100px
         indent: { right: 20 },
       });
       const measure = remeasureParagraph(block, 100);
 
-      // With 80px available, 100px text should break into multiple lines
       expect(measure.lines.length).toBeGreaterThan(1);
     });
 
     it('applies first line indent only to first line', () => {
-      // First line indent of 30px reduces first line width
       const block = createBlock([textRun('A'.repeat(20))], {
-        // 20 chars = 200px
         indent: { firstLine: 30 },
       });
       const measure = remeasureParagraph(block, 100);
 
       expect(measure.lines.length).toBeGreaterThan(1);
-      // First line has width reduced by firstLine indent (100 - 30 = 70px)
-      // Subsequent lines have full 100px available
-      // First line should have fewer characters than subsequent lines
       const firstLineChars = measure.lines[0].toChar - measure.lines[0].fromChar;
       const secondLineChars = measure.lines[1] ? measure.lines[1].toChar - measure.lines[1].fromChar : firstLineChars;
       expect(firstLineChars).toBeLessThan(secondLineChars);
@@ -3335,45 +3228,32 @@ describe('remeasureParagraph', () => {
     });
 
     it('increases subsequent line widths with hanging indent', () => {
-      // Hanging indent means first line has REDUCED width (negative offset from hanging)
-      // Subsequent lines have MORE width (hanging indent adds to available space)
       const block = createBlock([textRun('A'.repeat(20))], {
-        // 20 chars = 200px
         indent: { hanging: 30 },
       });
       const measure = remeasureParagraph(block, 100);
 
       expect(measure.lines.length).toBeGreaterThan(1);
-      // Hanging indent reduces first line width, subsequent lines have more space
-      // The implementation calculates: firstLineOffset = max(0, firstLineIndent - hanging)
-      // With hanging=30, firstLine=0: offset = max(0, 0-30) = 0, so no change expected
-      // This test verifies the hanging indent is processed without errors
       expect(measure.lines[0]).toBeDefined();
       expect(measure.lines[1]).toBeDefined();
     });
 
     it('calculates correct width with combined left and right indents', () => {
-      // Left=20px + Right=30px reduces 100px width to 50px
       const block = createBlock([textRun('A'.repeat(10))], {
-        // 10 chars = 100px
         indent: { left: 20, right: 30 },
       });
       const measure = remeasureParagraph(block, 100);
 
-      // With 50px available, 100px text should break into multiple lines
       expect(measure.lines.length).toBeGreaterThan(1);
     });
 
     it('handles combined firstLine and hanging indents correctly', () => {
-      // FirstLine=20px and Hanging=10px: first line gets 20-10=10px offset, next lines get 10px offset
       const block = createBlock([textRun('A'.repeat(20))], {
         indent: { firstLine: 20, hanging: 10 },
       });
       const measure = remeasureParagraph(block, 100);
 
       expect(measure.lines.length).toBeGreaterThan(1);
-      // The interaction between firstLine and hanging is: effectiveFirstLineOffset = firstLine - hanging
-      // This should be reflected in line breaking behavior
     });
 
     it('preserves negative left and right indents in available width calculations', () => {
@@ -3399,8 +3279,6 @@ describe('remeasureParagraph', () => {
       expect(measure.lines[1].maxWidth).toBe(250);
     });
 
-    // SD-2415: the guard was relaxed from `hasNegativeIndent` to `hasNegativeLeftIndent`.
-    // These tests pin the new behavior so a revert is caught.
     it('widens first line with hanging when only right indent is negative', () => {
       const maxWidth = 200;
       const block = createBlock([textRun('A'.repeat(40))], {
@@ -3409,7 +3287,6 @@ describe('remeasureParagraph', () => {
       const measure = remeasureParagraph(block, maxWidth);
 
       expect(measure.lines.length).toBeGreaterThan(1);
-      // First line widens by hanging amount; body lines use content width expanded by negative right indent.
       expect(measure.lines[0].maxWidth).toBe(250);
       expect(measure.lines[1].maxWidth).toBe(230);
     });
@@ -3422,17 +3299,10 @@ describe('remeasureParagraph', () => {
       const measure = remeasureParagraph(block, maxWidth);
 
       expect(measure.lines.length).toBeGreaterThan(1);
-      // SD-1401 originally guarded against premature body-line wrapping for
-      // negative-left + hanging paragraphs. The correct current model preserves
-      // the negative-left expanded content width, but does not add another
-      // hanging-width expansion on top of it.
       expect(measure.lines[0].maxWidth).toBe(220);
       expect(measure.lines[1].maxWidth).toBe(220);
     });
 
-    // SD-2415: remeasure must match the initial measurer on `suppressFirstLineIndent`.
-    // Without this, remeasure (triggered by typing, resize, style change) produces a
-    // different first-line offset than the initial measure and text jumps on redraw.
     it('honors suppressFirstLineIndent by not widening the first line', () => {
       const maxWidth = 200;
       const block = createBlock([textRun('A'.repeat(40))], {
@@ -3442,8 +3312,6 @@ describe('remeasureParagraph', () => {
       const measure = remeasureParagraph(block, maxWidth);
 
       expect(measure.lines.length).toBeGreaterThan(1);
-      // With suppressFirstLineIndent=true, firstLineOffset is forced to 0,
-      // so the first line uses the same width as body lines.
       expect(measure.lines[0].maxWidth).toBe(maxWidth);
       expect(measure.lines[1].maxWidth).toBe(maxWidth);
     });
@@ -3461,12 +3329,10 @@ describe('remeasureParagraph', () => {
     });
 
     it('respects firstLineIndent parameter for list markers', () => {
-      // firstLineIndent parameter (different from attrs.indent.firstLine) is for in-flow list markers
-      const block = createBlock([textRun('A'.repeat(15))]); // 15 chars = 150px
-      const measure = remeasureParagraph(block, 100, 30); // 30px firstLineIndent
+      const block = createBlock([textRun('A'.repeat(15))]);
+      const measure = remeasureParagraph(block, 100, 30);
 
       expect(measure.lines.length).toBeGreaterThan(1);
-      // First line has only 70px available (100 - 30), subsequent lines have 100px
       const firstLineChars = measure.lines[0].toChar - measure.lines[0].fromChar;
       const secondLineChars = measure.lines[1] ? measure.lines[1].toChar - measure.lines[1].fromChar : 0;
       expect(firstLineChars).toBeLessThan(secondLineChars);
@@ -3475,24 +3341,18 @@ describe('remeasureParagraph', () => {
 
   describe('Line Breaking Tests', () => {
     it('breaks at whitespace when exceeding maxWidth', () => {
-      // "Hello World" should break at space when width is constrained
       const block = createBlock([textRun('Hello World')]);
-      const measure = remeasureParagraph(block, 60); // Less than 11 chars (110px)
+      const measure = remeasureParagraph(block, 60);
 
       expect(measure.lines.length).toBeGreaterThan(1);
-      // Should break between "Hello" and "World"
     });
 
     it('uses width at the break point instead of overflow content', () => {
-      // Ensure the stored line width matches the text that actually fits before the break.
-      // Without rewinding to the break point, width would include overflow characters,
-      // resulting in zero justify slack in columns.
       const block = createBlock([textRun('Hello world')]);
-      const measure = remeasureParagraph(block, 85); // Forces wrap mid-second word
+      const measure = remeasureParagraph(block, 85);
 
       expect(measure.lines.length).toBe(2);
       const firstLine = measure.lines[0];
-      // Breaks after "Hello " (6 chars), but the consumed wrap space is not charged to line width.
       expect(firstLine.toChar - firstLine.fromChar).toBe(6);
       expect(firstLine.width).toBeCloseTo(5 * CHAR_WIDTH);
     });
@@ -3525,12 +3385,10 @@ describe('remeasureParagraph', () => {
     });
 
     it('breaks mid-word when no whitespace is available (forced break)', () => {
-      // Long word with no spaces should break mid-word
       const block = createBlock([textRun('HelloWorld')]);
-      const measure = remeasureParagraph(block, 60); // Less than 10 chars (100px)
+      const measure = remeasureParagraph(block, 60);
 
       expect(measure.lines.length).toBeGreaterThan(1);
-      // Should force break within "HelloWorld"
     });
 
     it('breaks at hyphen as a valid break point', () => {
@@ -3538,15 +3396,12 @@ describe('remeasureParagraph', () => {
       const measure = remeasureParagraph(block, 70);
 
       expect(measure.lines.length).toBeGreaterThanOrEqual(1);
-      // Hyphen is a valid break point (included in break character check)
     });
 
     it('breaks at tab character as a valid break point', () => {
-      // Implementation treats tab as a break opportunity
       const block = createBlock([textRun('Hello\tWorld')]);
       const measure = remeasureParagraph(block, 70);
 
-      // Note: This test verifies tab handling in text content (not tabRun)
       expect(measure.lines.length).toBeGreaterThanOrEqual(1);
     });
 
@@ -3554,32 +3409,27 @@ describe('remeasureParagraph', () => {
       const block = createBlock([textRun('Hello World')]);
       const measure = remeasureParagraph(block, 60);
 
-      // After breaking at space, verify the break position includes the space
       const line1Chars = measure.lines[0].toChar - measure.lines[0].fromChar;
       expect(line1Chars).toBeGreaterThan(0);
     });
 
     it('handles very long words that exceed maxWidth significantly', () => {
-      // 50 character word in 60px width (can fit ~6 chars per line)
       const block = createBlock([textRun('A'.repeat(50))]);
       const measure = remeasureParagraph(block, 60);
 
       expect(measure.lines.length).toBeGreaterThan(5);
-      // Should break into multiple lines, each with ~6 chars
     });
 
     it('handles mixed spaces and hyphens in line breaking', () => {
       const block = createBlock([textRun('Hello-Beautiful World')]);
       const measure = remeasureParagraph(block, 100);
 
-      // Should break at valid points (spaces and hyphens)
       expect(measure.lines.length).toBeGreaterThanOrEqual(1);
     });
 
     it('does not break before first character even if maxWidth is tiny', () => {
-      // Ensures at least one character per line (forced break logic)
       const block = createBlock([textRun('AB')]);
-      const measure = remeasureParagraph(block, 5); // Less than 1 char width
+      const measure = remeasureParagraph(block, 5);
 
       expect(measure.lines.length).toBeGreaterThanOrEqual(2);
       measure.lines.forEach((line) => {
@@ -3594,7 +3444,6 @@ describe('remeasureParagraph', () => {
       const block = createBlock([textRun('ABC')]);
       const measure = remeasureParagraph(block, 1);
 
-      // Should still produce lines with at least 1 character each
       expect(measure.lines.length).toBeGreaterThanOrEqual(3);
       measure.lines.forEach((line) => {
         const charCount = line.toChar - line.fromChar;
@@ -3606,7 +3455,6 @@ describe('remeasureParagraph', () => {
       const block = createBlock([textRun(''), textRun('Hello'), textRun('')]);
       const measure = remeasureParagraph(block, 100);
 
-      // Empty runs should not cause errors, measure should only reflect "Hello"
       expect(measure.lines.length).toBeGreaterThanOrEqual(1);
     });
 
@@ -3615,7 +3463,7 @@ describe('remeasureParagraph', () => {
       const measure = remeasureParagraph(block, 100);
 
       expect(measure.lines.length).toBeGreaterThanOrEqual(1);
-      expect(measure.lines[0].width).toBeGreaterThan(0); // Whitespace has width
+      expect(measure.lines[0].width).toBeGreaterThan(0);
     });
 
     it('handles runs with mixed whitespace and text', () => {
@@ -3626,7 +3474,6 @@ describe('remeasureParagraph', () => {
     });
 
     it('handles very long words with no break opportunities', () => {
-      // 100 character word should force many line breaks
       const block = createBlock([textRun('A'.repeat(100))]);
       const measure = remeasureParagraph(block, 50);
 
@@ -3644,20 +3491,14 @@ describe('remeasureParagraph', () => {
     });
 
     it('handles runs with different font sizes affecting line breaking', () => {
-      // Small font + large font combination
-      const block = createBlock([
-        textRun('Small', { fontSize: 10 }), // Narrower chars
-        textRun('Large', { fontSize: 30 }), // Wider chars (in real measurement)
-      ]);
+      const block = createBlock([textRun('Small', { fontSize: 10 }), textRun('Large', { fontSize: 30 })]);
       const measure = remeasureParagraph(block, 100);
 
-      // Line height should be based on largest font
       expect(measure.lines[0].lineHeight).toBe(30 * 1.15);
     });
 
     it('handles paragraph with no attrs defined', () => {
       const block = createBlock([textRun('Hello World')]);
-      // No attrs, should use defaults (no indent, default tab interval)
       const measure = remeasureParagraph(block, 100);
 
       expect(measure.lines.length).toBeGreaterThanOrEqual(1);
@@ -3665,7 +3506,7 @@ describe('remeasureParagraph', () => {
 
     it('handles paragraph with partial attrs (only some indent values)', () => {
       const block = createBlock([textRun('Hello World')], {
-        indent: { left: 10 }, // Only left indent, others undefined
+        indent: { left: 10 },
       });
       const measure = remeasureParagraph(block, 100);
 
@@ -3673,7 +3514,7 @@ describe('remeasureParagraph', () => {
     });
 
     it('handles text with unicode characters', () => {
-      const block = createBlock([textRun('Hello\u00A0World')]); // Non-breaking space
+      const block = createBlock([textRun('Hello\u00A0World')]);
       const measure = remeasureParagraph(block, 100);
 
       expect(measure.lines.length).toBeGreaterThanOrEqual(1);
@@ -3683,7 +3524,6 @@ describe('remeasureParagraph', () => {
       const block = createBlock([textRun('Hello'), { kind: 'break' } as Run, textRun('World')]);
       const measure = remeasureParagraph(block, 200);
 
-      // Break runs should be handled gracefully (likely contribute no width)
       expect(measure.lines.length).toBeGreaterThanOrEqual(1);
     });
 
@@ -3736,7 +3576,6 @@ describe('remeasureParagraph', () => {
       expect(measure.lines).toHaveLength(2);
       expect(measure.lines[0].fromRun).toBe(0);
       expect(measure.lines[0].toRun).toBe(0);
-      // Final empty line should be anchored to trailing break run.
       expect(measure.lines[1].fromRun).toBe(1);
       expect(measure.lines[1].toRun).toBe(1);
       expect(measure.lines[1].toChar).toBe(0);
@@ -3806,22 +3645,17 @@ describe('remeasureParagraph', () => {
     });
 
     it('handles maxWidth exactly equal to text width', () => {
-      const block = createBlock([textRun('Hello')]); // 5 chars = 50px
+      const block = createBlock([textRun('Hello')]);
       const measure = remeasureParagraph(block, 50);
 
-      // The line breaking algorithm checks: width + w > effectiveMaxWidth - WIDTH_FUDGE_PX
-      // For character-by-character iteration, this can cause breaks at boundaries
-      // Verify the text is measured without errors
       expect(measure.lines.length).toBeGreaterThanOrEqual(1);
       expect(measure.totalHeight).toBeGreaterThan(0);
     });
 
     it('handles maxWidth slightly less than text width (within fudge factor)', () => {
-      const block = createBlock([textRun('Hello')]); // 5 chars = 50px
-      const measure = remeasureParagraph(block, 49.7); // Within 0.5px fudge
+      const block = createBlock([textRun('Hello')]);
+      const measure = remeasureParagraph(block, 49.7);
 
-      // Due to character-by-character measurement, this may still break
-      // Verify the text is measured without errors
       expect(measure.lines.length).toBeGreaterThanOrEqual(1);
       expect(measure.totalHeight).toBeGreaterThan(0);
     });
@@ -3884,7 +3718,7 @@ describe('remeasureParagraph', () => {
 
   describe('Complex Scenarios', () => {
     it('handles paragraph with all features combined (indents + tabs + breaks)', () => {
-      const tabStops: TabStop[] = [{ pos: 720, val: 'start' }]; // 48px
+      const tabStops: TabStop[] = [{ pos: 720, val: 'start' }];
       const block = createBlock(
         [textRun('Start'), tabRun(), textRun('After Tab'), textRun(' More text that will wrap to next line')],
         {
@@ -3908,7 +3742,6 @@ describe('remeasureParagraph', () => {
       ]);
       const measure = remeasureParagraph(block, 100);
 
-      // Each line should have lineHeight based on max font size in that line
       expect(measure.lines.length).toBeGreaterThan(1);
       expect(measure.totalHeight).toBeGreaterThan(0);
     });
@@ -3921,16 +3754,15 @@ describe('remeasureParagraph', () => {
       ]);
       const measure = remeasureParagraph(block, 200);
 
-      // All runs on same line, lineHeight should be max (20 * 1.15 = 23)
       expect(measure.lines).toHaveLength(1);
       expect(measure.lines[0].lineHeight).toBe(20 * 1.15);
     });
 
     it('handles alternating text and tab runs', () => {
       const tabStops: TabStop[] = [
-        { pos: 720, val: 'start' }, // 48px
-        { pos: 1440, val: 'start' }, // 96px
-        { pos: 2160, val: 'start' }, // 144px
+        { pos: 720, val: 'start' },
+        { pos: 1440, val: 'start' },
+        { pos: 2160, val: 'start' },
       ];
       const block = createBlock(
         [textRun('A'), tabRun(), textRun('B'), tabRun(), textRun('C'), tabRun(), textRun('D')],
@@ -3942,15 +3774,12 @@ describe('remeasureParagraph', () => {
     });
 
     it('handles wordLayout.textStartPx for numbered lists', () => {
-      // wordLayout.textStartPx is used for list numbering to position first line
       const block = createBlock([textRun('A'.repeat(20))], {
         indent: { left: 0 },
         wordLayout: { textStartPx: 50 },
       });
       const measure = remeasureParagraph(block, 100);
 
-      // First line should have reduced width (100 - 50 = 50px)
-      // Subsequent lines should have full width (100px)
       expect(measure.lines.length).toBeGreaterThan(1);
     });
 
@@ -4033,8 +3862,6 @@ describe('remeasureParagraph', () => {
 
     it('preserves a list marker when the direct paragraph indent omits hanging', () => {
       const block = createBlock([textRun('A list paragraph')], {
-        // Imported DOCX paragraphs can override w:ind without repeating the
-        // numbering level's hanging value. wordLayout remains paint-ready.
         indent: { left: 38, right: 1, firstLine: 0 },
         wordLayout: {
           indentLeftPx: 38,
@@ -4064,14 +3891,11 @@ describe('remeasureParagraph', () => {
     });
 
     it('handles hanging indent with left indent for list formatting', () => {
-      // Common list pattern: left indent with hanging indent
       const block = createBlock([textRun('A'.repeat(30))], {
         indent: { left: 20, hanging: 20 },
       });
       const measure = remeasureParagraph(block, 100);
 
-      // First line starts at left edge (left - hanging = 0)
-      // Subsequent lines start at left indent (20px)
       expect(measure.lines.length).toBeGreaterThan(1);
     });
   });
@@ -4081,7 +3905,6 @@ describe('remeasureParagraph', () => {
       const block = createBlock([textRun('Hello')]);
       const measure = remeasureParagraph(block, 100);
 
-      // Implementation sets ascent/descent to 0 (full typography in measuring/dom)
       expect(measure.lines[0].ascent).toBe(0);
       expect(measure.lines[0].descent).toBe(0);
     });
@@ -4093,29 +3916,26 @@ describe('remeasureParagraph', () => {
       const measure = remeasureParagraph(block, 100);
 
       expect(measure.lines.length).toBeGreaterThan(1);
-      // First line has reduced maxWidth
       expect(measure.lines[0].maxWidth).toBeLessThan(measure.lines[1].maxWidth);
     });
 
     it('correctly sets fromRun, toRun, fromChar, toChar boundaries', () => {
       const block = createBlock([textRun('Hello'), textRun('World')]);
-      const measure = remeasureParagraph(block, 60); // Force break
+      const measure = remeasureParagraph(block, 60);
 
       measure.lines.forEach((line, i) => {
         expect(line.fromRun).toBeGreaterThanOrEqual(0);
         expect(line.toRun).toBeLessThanOrEqual(block.runs.length);
         expect(line.fromChar).toBeGreaterThanOrEqual(0);
-        // Each line should have content, but toChar can equal fromChar for empty runs or end boundaries
         expect(line.toChar).toBeGreaterThanOrEqual(line.fromChar);
       });
     });
 
     it('advances run and char correctly across line boundaries', () => {
-      const block = createBlock([textRun('AAAAAAAAAA')]); // 10 chars
-      const measure = remeasureParagraph(block, 50); // Force break at ~5 chars
+      const block = createBlock([textRun('AAAAAAAAAA')]);
+      const measure = remeasureParagraph(block, 50);
 
       expect(measure.lines.length).toBeGreaterThan(1);
-      // Second line should start where first line ended
       expect(measure.lines[1].fromRun).toBeGreaterThanOrEqual(measure.lines[0].toRun);
       if (measure.lines[1].fromRun === measure.lines[0].toRun) {
         expect(measure.lines[1].fromChar).toBeGreaterThanOrEqual(measure.lines[0].toChar);
@@ -4141,14 +3961,13 @@ describe('remeasureParagraph', () => {
 
     it('handles varying line heights across lines', () => {
       const block = createBlock([
-        textRun('Small', { fontSize: 12 }), // First line: 12 * 1.15 = 13.8
+        textRun('Small', { fontSize: 12 }),
         textRun(' '),
-        textRun('Large'.repeat(10), { fontSize: 24 }), // Subsequent lines: 24 * 1.15 = 27.6
+        textRun('Large'.repeat(10), { fontSize: 24 }),
       ]);
       const measure = remeasureParagraph(block, 100);
 
       expect(measure.lines.length).toBeGreaterThan(1);
-      // totalHeight should reflect sum of different line heights
       expect(measure.totalHeight).toBeGreaterThan(measure.lines[0].lineHeight);
     });
   });
@@ -4159,7 +3978,6 @@ describe('remeasureParagraph', () => {
       const measure = remeasureParagraph(block, 200);
 
       expect(measure.lines).toHaveLength(1);
-      // Transformed text "HELLO WORLD" should have same width as original (same char count)
       expect(measure.lines[0].width).toBe(11 * CHAR_WIDTH);
     });
 
@@ -4168,7 +3986,6 @@ describe('remeasureParagraph', () => {
       const measure = remeasureParagraph(block, 200);
 
       expect(measure.lines).toHaveLength(1);
-      // Transformed text "hello world" should have same width as original (same char count)
       expect(measure.lines[0].width).toBe(11 * CHAR_WIDTH);
     });
 
@@ -4177,7 +3994,6 @@ describe('remeasureParagraph', () => {
       const measure = remeasureParagraph(block, 200);
 
       expect(measure.lines).toHaveLength(1);
-      // Transformed text "Hello World" should have same width (same char count)
       expect(measure.lines[0].width).toBe(11 * CHAR_WIDTH);
     });
 
@@ -4186,7 +4002,6 @@ describe('remeasureParagraph', () => {
       const measure = remeasureParagraph(block, 300);
 
       expect(measure.lines).toHaveLength(1);
-      // Transformed to "Hello-Beautiful World" - same char count
       expect(measure.lines[0].width).toBe(21 * CHAR_WIDTH);
     });
 
@@ -4195,8 +4010,6 @@ describe('remeasureParagraph', () => {
       const measure = remeasureParagraph(block, 300);
 
       expect(measure.lines).toHaveLength(1);
-      // Numbers are word characters, so 'h' after 123 gets capitalized
-      // Result: "123Hello World456"
       expect(measure.lines[0].width).toBe(17 * CHAR_WIDTH);
     });
 
@@ -4205,7 +4018,6 @@ describe('remeasureParagraph', () => {
       const measure = remeasureParagraph(block, 200);
 
       expect(measure.lines).toHaveLength(1);
-      // Apostrophe is a word character, so "don't" stays as one word: "Don't Stop"
       expect(measure.lines[0].width).toBe(10 * CHAR_WIDTH);
     });
 
@@ -4214,7 +4026,6 @@ describe('remeasureParagraph', () => {
       const measure = remeasureParagraph(block, 200);
 
       expect(measure.lines).toHaveLength(1);
-      // No transformation applied
       expect(measure.lines[0].width).toBe(11 * CHAR_WIDTH);
     });
 
@@ -4223,27 +4034,23 @@ describe('remeasureParagraph', () => {
       const measure = remeasureParagraph(block, 200);
 
       expect(measure.lines).toHaveLength(1);
-      // No transformation when textTransform is undefined
       expect(measure.lines[0].width).toBe(11 * CHAR_WIDTH);
     });
 
     it('applies transformation when text wraps across multiple lines', () => {
       const block = createBlock([textRun('hello beautiful world', { textTransform: 'uppercase' })]);
-      const measure = remeasureParagraph(block, 100); // Force line breaks
+      const measure = remeasureParagraph(block, 100);
 
       expect(measure.lines.length).toBeGreaterThan(1);
-      // Total width across all lines should reflect uppercase transformation
       const totalWidth = measure.lines.reduce((sum, line) => sum + line.width, 0);
       expect(totalWidth).toBeGreaterThan(0);
     });
 
     it('applies capitalize correctly across line boundaries', () => {
-      // "hello world" breaks into multiple lines, capitalize should apply to each word
       const block = createBlock([textRun('hello world test', { textTransform: 'capitalize' })]);
-      const measure = remeasureParagraph(block, 70); // Force breaks
+      const measure = remeasureParagraph(block, 70);
 
       expect(measure.lines.length).toBeGreaterThan(1);
-      // Verify text was measured (transformation shouldn't break measurement)
       const totalWidth = measure.lines.reduce((sum, line) => sum + line.width, 0);
       expect(totalWidth).toBeGreaterThan(0);
     });
@@ -4253,7 +4060,6 @@ describe('remeasureParagraph', () => {
       const measure = remeasureParagraph(block, 100);
 
       expect(measure.lines.length).toBeGreaterThanOrEqual(0);
-      // Empty text should produce minimal output
     });
 
     it('handles whitespace-only text with transformation', () => {
@@ -4261,7 +4067,6 @@ describe('remeasureParagraph', () => {
       const measure = remeasureParagraph(block, 100);
 
       expect(measure.lines.length).toBeGreaterThanOrEqual(1);
-      // Whitespace transformed is still whitespace
       expect(measure.lines[0].width).toBe(3 * CHAR_WIDTH);
     });
 
@@ -4274,7 +4079,6 @@ describe('remeasureParagraph', () => {
       const measure = remeasureParagraph(block, 200);
 
       expect(measure.lines).toHaveLength(1);
-      // "HELLO World" = 11 chars
       expect(measure.lines[0].width).toBe(11 * CHAR_WIDTH);
     });
 
@@ -4283,7 +4087,6 @@ describe('remeasureParagraph', () => {
       const measure = remeasureParagraph(block, 200);
 
       expect(measure.lines).toHaveLength(1);
-      // "Hello  World" - spaces don't change
       expect(measure.lines[0].width).toBe(12 * CHAR_WIDTH);
     });
 
@@ -4292,7 +4095,6 @@ describe('remeasureParagraph', () => {
       const measure = remeasureParagraph(block, 200);
 
       expect(measure.lines).toHaveLength(1);
-      // "  Hello World" - leading spaces preserved
       expect(measure.lines[0].width).toBe(13 * CHAR_WIDTH);
     });
 
@@ -4301,7 +4103,6 @@ describe('remeasureParagraph', () => {
       const measure = remeasureParagraph(block, 200);
 
       expect(measure.lines).toHaveLength(1);
-      // "Hello World  " - trailing spaces preserved
       expect(measure.lines[0].width).toBe(13 * CHAR_WIDTH);
     });
 
@@ -4310,7 +4111,6 @@ describe('remeasureParagraph', () => {
       const measure = remeasureParagraph(block, 200);
 
       expect(measure.lines).toHaveLength(1);
-      // "HELLO@WORLD.COM" - special chars unchanged
       expect(measure.lines[0].width).toBe(15 * CHAR_WIDTH);
     });
 
@@ -4319,7 +4119,6 @@ describe('remeasureParagraph', () => {
       const measure = remeasureParagraph(block, 200);
 
       expect(measure.lines).toHaveLength(1);
-      // Unicode chars should be handled by JavaScript's toUpperCase
       expect(measure.lines[0].width).toBeGreaterThan(0);
     });
   });
@@ -4385,7 +4184,6 @@ describe('remeasureParagraph', () => {
 
       expect(measure.lines).toHaveLength(1);
       expect(measure.lines[0].inlineImageAlignments).toEqual([{ runIndex: 1, verticalAlign: 'baseline' }]);
-      // Image width is preserved in the reflowed line width (no longer dropped).
       expect(measure.lines[0].width).toBeGreaterThan(0);
     });
 
@@ -4420,12 +4218,6 @@ describe('remeasureParagraph', () => {
     });
   });
 
-  /**
-   * This fallback wrapper is used for narrow columns, float-constrained
-   * paragraphs, and textboxes. It must break CJK the same way the primary
-   * measurer in `measuring/dom` does, or the same document wraps differently
-   * depending on which path measured it.
-   */
   describe('CJK Line Breaking', () => {
     const FORBIDDEN_LINE_START = '、。，．：；！？）］｝〉》」』】〕';
     const FORBIDDEN_LINE_END = '（［｛〈《「『【〔';
@@ -4460,8 +4252,6 @@ describe('remeasureParagraph', () => {
     });
 
     it('applies kinsoku when the overflowing glyph is Latin', () => {
-      // `甲（` fits, `A` does not. The overflowing glyph is Latin, but the
-      // boundary still lands after a forbidden opener.
       const text = '甲（A';
       const texts = lineTexts(text, 25);
 
@@ -4472,8 +4262,6 @@ describe('remeasureParagraph', () => {
     });
 
     it('prefers a passed ideograph boundary over an earlier space', () => {
-      // The overflowing glyph is `A`, but `本合同` offered break opportunities
-      // after the space. Rewinding to the space strands `甲方` on a short line.
       const text = '甲方 本合同ABC';
       const texts = lineTexts(text, 65);
 
@@ -4493,8 +4281,6 @@ describe('remeasureParagraph', () => {
     });
 
     it('breaks between ideographs rather than rewinding to an earlier space', () => {
-      // Every ideograph is a break opportunity, so the fitter must not rewind to
-      // the space and strand `甲方` alone on the first line.
       const text = '甲方 本合同由甲乙双方签署并生效';
       const texts = lineTexts(text, 80);
 

@@ -4,7 +4,6 @@
  * Validates cursor and selection rendering behavior.
  * @vitest-environment jsdom
  */
-
 import { describe, it, expect, beforeEach, afterEach } from 'vite-plus/test';
 import { CursorRenderer, type CursorRect } from '../src/cursor-renderer';
 
@@ -13,14 +12,12 @@ describe('CursorRenderer', () => {
   let renderer: CursorRenderer;
 
   beforeEach(() => {
-    // Create container element
     container = document.createElement('div');
     container.style.position = 'relative';
     container.style.width = '800px';
     container.style.height = '1000px';
     document.body.appendChild(container);
 
-    // Create renderer
     renderer = new CursorRenderer({
       container,
       cursorWidth: 2,
@@ -48,8 +45,8 @@ describe('CursorRenderer', () => {
       const customRenderer = new CursorRenderer({ container });
       const cursorElement = container.querySelectorAll('[data-cursor="true"]')[1] as HTMLDivElement;
 
-      expect(cursorElement.style.width).toBe('2px'); // Default width
-      expect(cursorElement.style.backgroundColor).toBe('black'); // Default color
+      expect(cursorElement.style.width).toBe('2px');
+      expect(cursorElement.style.backgroundColor).toBe('black');
 
       customRenderer.destroy();
     });
@@ -233,13 +230,12 @@ describe('CursorRenderer', () => {
     });
 
     it('should toggle cursor opacity during blink', async () => {
-      renderer.setBlinkRate(100); // Fast blink for testing
+      renderer.setBlinkRate(100);
       renderer.startBlink();
 
       const cursorElement = container.querySelector('[data-cursor="true"]') as HTMLDivElement;
       const initialOpacity = cursorElement.style.opacity;
 
-      // Wait for one blink cycle
       await new Promise((resolve) => setTimeout(resolve, 150));
 
       const afterOpacity = cursorElement.style.opacity;

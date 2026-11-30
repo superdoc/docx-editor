@@ -289,9 +289,9 @@ test('prepared reuse is bound to the current source input identity', () => {
 test('engine input identity invalidates on every public producer helper without absorbing adjacent outputs', () => {
   withTemp((repoRoot) => {
     const helperPaths = [
-      'superdoc/public/scripts/audit-publish-artifact.mjs',
+      'superdoc/public/scripts/audit-publish-artifact.mts',
       'superdoc/public/scripts/engine-prepared-input.mjs',
-      'superdoc/public/scripts/engine-native-runtime.mjs',
+      'superdoc/public/scripts/engine-native-runtime.mts',
       'superdoc/public/scripts/superdoc-artifact-store.mjs',
       'superdoc/public/scripts/superdoc-build-timing.mjs',
     ];

@@ -20,11 +20,39 @@ import {
   SYNTHETIC_IDENTITIES,
   docxPrivacyFindings,
   writeZipEntries,
-} from '../lib/docx-privacy.mjs';
+} from '../lib/docx-privacy.mts';
 import { sanitizeDocxBuffer } from '../sanitize-docx.mjs';
 
-function makeDocx({ core = '', app = '', custom = '', document = '', footer = '', parts = {}, customXml = {} } = {}) {
-  const entries = new Map();
+interface DocxParts {
+  core?: string;
+  app?: string;
+  custom?: string;
+  document?: string;
+  footer?: string;
+  parts?: Record<string, string>;
+  customXml?: Record<string, string>;
+}
+
+class RequiredParts extends Map<string, Buffer> {
+  get(name: string): Buffer {
+    const content = super.get(name);
+    if (content === undefined) throw new Error(`Archive has no ${name} part.`);
+    return content;
+  }
+}
+
+const readParts = (buffer: Buffer): RequiredParts => new RequiredParts(readZipEntries(buffer));
+
+function makeDocx({
+  core = '',
+  app = '',
+  custom = '',
+  document = '',
+  footer = '',
+  parts = {},
+  customXml = {},
+}: DocxParts = {}): Buffer {
+  const entries = new Map<string, Buffer>();
   entries.set(
     '[Content_Types].xml',
     Buffer.from('<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"/>'),
@@ -50,7 +78,7 @@ const CORE_WITH_PERSON = `<?xml version="1.0"?><cp:coreProperties
 describe('zip round-trip', () => {
   it('reads back what it writes', () => {
     const buffer = makeDocx({ core: CORE_WITH_PERSON });
-    const entries = readZipEntries(buffer);
+    const entries = readParts(buffer);
     expect(entries.get('docProps/core.xml').toString()).toContain('Real Person');
   });
 
@@ -250,7 +278,7 @@ describe('sanitizeDocxBuffer', () => {
     const document =
       '<?xml version="1.0"?><w:document><w:ins w:id="7" w:author="Real Person" w:date="2026-01-01T00:00:00Z"><w:t>hi</w:t></w:ins></w:document>';
     const { buffer } = sanitizeDocxBuffer(makeDocx({ document }));
-    const xml = readZipEntries(buffer).get('word/document.xml').toString();
+    const xml = readParts(buffer).get('word/document.xml').toString();
     expect(xml).toContain('w:id="7"');
     expect(xml).toContain('w:date="2026-01-01T00:00:00Z"');
     expect(xml).toContain('<w:t>hi</w:t>');
@@ -265,7 +293,7 @@ describe('sanitizeDocxBuffer', () => {
       },
     });
     const { buffer, changed } = sanitizeDocxBuffer(source);
-    const xml = readZipEntries(buffer).get('word/people.xml').toString();
+    const xml = readParts(buffer).get('word/people.xml').toString();
     expect(changed).toBe(true);
     expect(xml).toContain('w15:providerId="AD"');
     expect(xml).toContain('w15:userId="S::reviewer@example.com::00000000-0000-0000-0000-000000000000"');
@@ -285,7 +313,7 @@ describe('sanitizeDocxBuffer', () => {
     const custom =
       '<?xml version="1.0"?><Properties><property name="ClientID"><vt:lpwstr>12345</vt:lpwstr></property><property name="SuperdocVersion"><vt:lpwstr>1.0</vt:lpwstr></property></Properties>';
     const { buffer } = sanitizeDocxBuffer(makeDocx({ custom }));
-    const xml = readZipEntries(buffer).get('docProps/custom.xml').toString();
+    const xml = readParts(buffer).get('docProps/custom.xml').toString();
     expect(xml).not.toContain('ClientID');
     expect(xml).toContain('SuperdocVersion');
   });
@@ -293,7 +321,7 @@ describe('sanitizeDocxBuffer', () => {
   it('redacts a footer stamp without disturbing the surrounding element', () => {
     const footer = '<?xml version="1.0"?><w:ftr><w:p><w:r><w:t>MCL-OFFICE-03 VERSION 1.8a</w:t></w:r></w:p></w:ftr>';
     const { buffer } = sanitizeDocxBuffer(makeDocx({ footer }));
-    const xml = readZipEntries(buffer).get('word/footer2.xml').toString();
+    const xml = readParts(buffer).get('word/footer2.xml').toString();
     expect(xml).not.toContain('MCL-OFFICE-03');
     expect(xml).toContain('<w:ftr><w:p><w:r><w:t>');
     expect(inspectDocx(buffer).bodyStamps).toEqual([]);
@@ -325,7 +353,7 @@ describe('sanitizeDocxBuffer', () => {
     const { buffer, changed } = sanitizeDocxBuffer(writeZipEntries(entries));
     expect(changed).toBe(true);
 
-    const after = readZipEntries(buffer);
+    const after = readParts(buffer);
     expect([...after.keys()]).not.toContain('customXml/item1.xml');
     expect([...after.keys()]).not.toContain('customXml/itemProps1.xml');
     expect([...after.keys()]).not.toContain('customXml/_rels/item1.xml.rels');
@@ -344,7 +372,7 @@ describe('sanitizeDocxBuffer', () => {
     entries.set('[Content_Types].xml', Buffer.from('<Types/>'));
     entries.set('customXml/item1.xml', Buffer.from('<r ma:contentTypeName="Document"/>'));
     const { buffer } = sanitizeDocxBuffer(writeZipEntries(entries));
-    expect([...readZipEntries(buffer).keys()]).toContain('customXml/item1.xml');
+    expect([...readParts(buffer).keys()]).toContain('customXml/item1.xml');
   });
 
   it('redacts a stamp split across adjacent runs', () => {
@@ -352,7 +380,7 @@ describe('sanitizeDocxBuffer', () => {
     const { buffer, changed } = sanitizeDocxBuffer(makeDocx({ footer }));
     expect(changed).toBe(true);
     expect(inspectDocx(buffer).bodyStamps).toEqual([]);
-    const xml = readZipEntries(buffer).get('word/footer2.xml').toString();
+    const xml = readParts(buffer).get('word/footer2.xml').toString();
     expect((xml.match(/<w:t/gu) || []).length).toBe(2);
   });
 
@@ -429,16 +457,17 @@ describe('gate and sanitizer stay in step on namespace aliases', () => {
   });
 
   it('drops customXml taxonomy wherever the gate finds it', () => {
-    for (const parts of [
+    const taxonomyStores: Record<string, string>[] = [
       { 'itemProps1.xml': '<r ma:contentTypeName="Acme Legal Document"/>' },
       { 'item1.xml': "<r ma:contentTypeName='Acme Legal Document'/>" },
-    ]) {
+    ];
+    for (const parts of taxonomyStores) {
       const source = makeDocx({ customXml: parts });
       expect(inspectDocx(source).taxonomy.length).toBeGreaterThan(0);
       expect(inspectDocx(sanitizeDocxBuffer(source).buffer).taxonomy).toEqual([]);
     }
     const generic = makeDocx({ customXml: { 'item1.xml': '<r ma:contentTypeName="Document"/>' } });
-    expect([...readZipEntries(sanitizeDocxBuffer(generic).buffer).keys()]).toContain('customXml/item1.xml');
+    expect([...readParts(sanitizeDocxBuffer(generic).buffer).keys()]).toContain('customXml/item1.xml');
   });
   it('reports a Creator custom property, and the sanitizer clears it', () => {
     const custom = `<?xml version="1.0"?><Properties><property name="Creator"><vt:lpwstr>Jane Q. Attorney</vt:lpwstr></property></Properties>`;
@@ -480,7 +509,7 @@ describe('gate and sanitizer stay in step on namespace aliases', () => {
 
     const { buffer } = sanitizeDocxBuffer(source);
     expect(inspectDocx(buffer).bodyStamps).toEqual([]);
-    const rewritten = readZipEntries(buffer).get('word/footer2.xml').toString('utf8');
+    const rewritten = readParts(buffer).get('word/footer2.xml').toString('utf8');
     expect(rewritten.startsWith('<w:p><w:r><w:t> VERSION 7.1</w:t></w:r></w:p>')).toBe(true);
   });
 
@@ -488,7 +517,7 @@ describe('gate and sanitizer stay in step on namespace aliases', () => {
     const footer = '<w:p><w:r><w:t>MCL-DOCS VERSION 3.2</w:t></w:r><w:r><w:t>63</w:t></w:r></w:p>';
     const once = sanitizeDocxBuffer(makeDocx({ footer })).buffer;
     const twice = sanitizeDocxBuffer(once).buffer;
-    const read = (buffer) => readZipEntries(buffer).get('word/footer2.xml').toString('utf8');
+    const read = (buffer: Buffer) => readParts(buffer).get('word/footer2.xml').toString('utf8');
     expect(read(twice)).toEqual(read(once));
   });
   it('refuses an archive with duplicate entry names', () => {
@@ -545,7 +574,7 @@ describe('gate and sanitizer stay in step on namespace aliases', () => {
       '<w:p><w:r><w:t>ACME-FILE</w:t></w:r><w:r><w:t> VERSION 7.1</w:t></w:r>' + '<w:r><w:t> x</w:t></w:r></w:p>';
     const { buffer } = sanitizeDocxBuffer(makeDocx({ footer }));
     expect(inspectDocx(buffer).bodyStamps).toEqual([]);
-    expect(readZipEntries(buffer).get('word/footer2.xml').toString('utf8')).not.toMatch(/>1</);
+    expect(readParts(buffer).get('word/footer2.xml').toString('utf8')).not.toMatch(/>1</);
   });
   it('reads custom properties with whitespace around the attribute equals', () => {
     const custom =
@@ -571,7 +600,7 @@ describe('gate and sanitizer stay in step on namespace aliases', () => {
         ['[Content_Types].xml', Buffer.from(types)],
         ['customXml/item1.xml', Buffer.from('<r ma:contentTypeName="Acme Legal Document"/>')],
       ]);
-      const cleaned = readZipEntries(sanitizeDocxBuffer(writeZipEntries(entries)).buffer);
+      const cleaned = readParts(sanitizeDocxBuffer(writeZipEntries(entries)).buffer);
       expect(cleaned.has('customXml/item1.xml')).toBe(false);
       expect(cleaned.get('[Content_Types].xml').toString('utf8')).not.toContain('item1.xml');
     }
@@ -612,7 +641,7 @@ describe('gate and sanitizer stay in step on namespace aliases', () => {
       ]),
     );
 
-    const cleaned = readZipEntries(sanitizeDocxBuffer(source).buffer).get('word/document.xml').toString();
+    const cleaned = readParts(sanitizeDocxBuffer(source).buffer).get('word/document.xml').toString();
     expect(cleaned).not.toContain('Real Person');
     expect(cleaned).not.toContain('"RP"');
     expect(cleaned).toContain('w:author = "SuperDoc Test User"');
@@ -620,7 +649,7 @@ describe('gate and sanitizer stay in step on namespace aliases', () => {
 
   it('sanitizes a part that carries initials but no author', () => {
     const source = makeDocx({ parts: { 'comments.xml': '<w:comments><w:comment w:initials="RP"/></w:comments>' } });
-    const cleaned = readZipEntries(sanitizeDocxBuffer(source).buffer).get('word/comments.xml').toString();
+    const cleaned = readParts(sanitizeDocxBuffer(source).buffer).get('word/comments.xml').toString();
     expect(cleaned).not.toContain('"RP"');
     expect(cleaned).toContain('w:initials="ST"');
   });
@@ -649,7 +678,7 @@ describe('gate and sanitizer stay in step on namespace aliases', () => {
       ['[Content_Types].xml', Buffer.from('<Types/>')],
       ['docProps/core.xml', Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(declared, 'utf16le')])],
     ]);
-    const cleaned = readZipEntries(sanitizeDocxBuffer(writeZipEntries(entries)).buffer).get('docProps/core.xml');
+    const cleaned = readParts(sanitizeDocxBuffer(writeZipEntries(entries)).buffer).get('docProps/core.xml');
     expect(cleaned[0] === 0xff && cleaned[1] === 0xfe).toBe(false);
     expect(cleaned.toString('utf8')).toContain('encoding="UTF-8"');
     expect(cleaned.toString('utf8')).not.toContain('UTF-16');
@@ -665,7 +694,7 @@ describe('gate and sanitizer stay in step on namespace aliases', () => {
         Buffer.from('<Relationships><Relationship Id="rId1" Target = "../customXml/item1.xml"/></Relationships>'),
       ],
     ]);
-    const cleaned = readZipEntries(sanitizeDocxBuffer(writeZipEntries(entries)).buffer);
+    const cleaned = readParts(sanitizeDocxBuffer(writeZipEntries(entries)).buffer);
     expect(cleaned.has('customXml/item1.xml')).toBe(false);
     expect(cleaned.get('word/_rels/document.xml.rels').toString()).not.toContain('customXml/item1.xml');
   });
@@ -678,7 +707,7 @@ describe('gate and sanitizer stay in step on namespace aliases', () => {
       ['customXml/_rels/item1.xml.rels', Buffer.from('<Relationships/>')],
       ['customXml/_rels/itemProps1.xml.rels', Buffer.from('<Relationships/>')],
     ]);
-    const cleaned = readZipEntries(sanitizeDocxBuffer(writeZipEntries(entries)).buffer);
+    const cleaned = readParts(sanitizeDocxBuffer(writeZipEntries(entries)).buffer);
     expect(cleaned.has('customXml/itemProps1.xml')).toBe(false);
     expect(cleaned.has('customXml/_rels/itemProps1.xml.rels')).toBe(false);
     expect(cleaned.has('customXml/_rels/item1.xml.rels')).toBe(false);
@@ -691,7 +720,7 @@ describe('gate and sanitizer stay in step on namespace aliases', () => {
       kind: 'Template',
       value: 'T:\\firmwide\\HouseStyle.dotx',
     });
-    const cleaned = readZipEntries(sanitizeDocxBuffer(source).buffer).get('docProps/app.xml').toString();
+    const cleaned = readParts(sanitizeDocxBuffer(source).buffer).get('docProps/app.xml').toString();
     expect(cleaned).not.toContain('HouseStyle');
     expect(cleaned).toContain('<Template>Normal.dotm</Template>');
 
@@ -729,24 +758,24 @@ describe('gate and sanitizer stay in step on namespace aliases', () => {
       expect(inspectDocx(source).identities.map((entry) => entry.value)).toContain('Real Person');
       const cleaned = sanitizeDocxBuffer(source);
       expect(cleaned.changed).toBe(true);
-      expect(readZipEntries(cleaned.buffer).get('docProps/core.xml').toString('utf16le')).not.toContain('Real Person');
+      expect(readParts(cleaned.buffer).get('docProps/core.xml').toString('utf16le')).not.toContain('Real Person');
       expect(inspectDocx(cleaned.buffer).identities.map((entry) => entry.value)).not.toContain('Real Person');
     }
   });
 
   it('classifies generic taxonomy the same way in the gate and the sanitizer', () => {
-    const store = (value) =>
+    const store = (value: string) =>
       makeDocx({
         customXml: { 'item1.xml': '<root/>', 'itemProps1.xml': `<r ma:contentTypeName="${value}"/>` },
       });
     for (const value of ['Document', 'document', 'Document ', ' Item', 'DOC']) {
       const source = store(value);
       expect(inspectDocx(source).taxonomy).toEqual([]);
-      expect(readZipEntries(sanitizeDocxBuffer(source).buffer).has('customXml/itemProps1.xml')).toBe(true);
+      expect(readParts(sanitizeDocxBuffer(source).buffer).has('customXml/itemProps1.xml')).toBe(true);
     }
     const named = store('Acme Matter');
     expect(inspectDocx(named).taxonomy.length).toBeGreaterThan(0);
-    expect(readZipEntries(sanitizeDocxBuffer(named).buffer).has('customXml/itemProps1.xml')).toBe(false);
+    expect(readParts(sanitizeDocxBuffer(named).buffer).has('customXml/itemProps1.xml')).toBe(false);
   });
 
   it('reads every taxonomy name in a part, not only the first', () => {
@@ -766,7 +795,7 @@ describe('gate and sanitizer stay in step on namespace aliases', () => {
         customXml: { 'item1.xml': '<root/>', 'itemProps1.xml': `<p:properties>${inner}</p:properties>` },
       });
       expect(inspectDocx(source).taxonomy.length).toBeGreaterThan(0);
-      expect(readZipEntries(sanitizeDocxBuffer(source).buffer).has('customXml/itemProps1.xml')).toBe(false);
+      expect(readParts(sanitizeDocxBuffer(source).buffer).has('customXml/itemProps1.xml')).toBe(false);
     }
 
     const shipped = makeDocx({
@@ -789,7 +818,7 @@ describe('gate and sanitizer stay in step on namespace aliases', () => {
         customXml: { 'item1.xml': '<root/>', 'itemProps1.xml': `<p:properties>${inner}</p:properties>` },
       });
       expect(inspectDocx(source).taxonomy.length).toBeGreaterThan(0);
-      expect(readZipEntries(sanitizeDocxBuffer(source).buffer).has('customXml/itemProps1.xml')).toBe(false);
+      expect(readParts(sanitizeDocxBuffer(source).buffer).has('customXml/itemProps1.xml')).toBe(false);
     }
 
     const shipped = makeDocx({
@@ -817,7 +846,7 @@ describe('gate and sanitizer stay in step on namespace aliases', () => {
         ),
       ],
     ]);
-    const cleaned = readZipEntries(sanitizeDocxBuffer(writeZipEntries(entries)).buffer);
+    const cleaned = readParts(sanitizeDocxBuffer(writeZipEntries(entries)).buffer);
     expect(cleaned.has('customXml/item1.xml')).toBe(false);
     expect(cleaned.get('word/_rels/document.xml.rels').toString()).not.toContain('customXml/item1.xml');
     expect(cleaned.get('[Content_Types].xml').toString()).not.toContain('itemProps1.xml');
@@ -827,7 +856,7 @@ describe('gate and sanitizer stay in step on namespace aliases', () => {
     const core = '<cp:coreProperties><dc:creator>Real Person</dc:creator ></cp:coreProperties>';
     const source = makeDocx({ core });
     expect(inspectDocx(source).identities.map((entry) => entry.value)).toContain('Real Person');
-    expect(readZipEntries(sanitizeDocxBuffer(source).buffer).get('docProps/core.xml').toString()).not.toContain(
+    expect(readParts(sanitizeDocxBuffer(source).buffer).get('docProps/core.xml').toString()).not.toContain(
       'Real Person',
     );
   });
@@ -842,7 +871,7 @@ describe('gate and sanitizer stay in step on namespace aliases', () => {
         Buffer.from('<Relationships><r:Relationship Id="rId1" Target="../customXml/item1.xml"/></Relationships>'),
       ],
     ]);
-    const cleaned = readZipEntries(sanitizeDocxBuffer(writeZipEntries(entries)).buffer);
+    const cleaned = readParts(sanitizeDocxBuffer(writeZipEntries(entries)).buffer);
     expect(cleaned.has('customXml/item1.xml')).toBe(false);
     expect(cleaned.get('word/_rels/document.xml.rels').toString()).not.toContain('customXml/item1.xml');
   });
@@ -854,7 +883,7 @@ describe('gate and sanitizer stay in step on namespace aliases', () => {
     ]) {
       const source = makeDocx({ custom: `<Properties>${property}</Properties>` });
       expect(inspectDocx(source).identities.length).toBeGreaterThan(0);
-      expect(readZipEntries(sanitizeDocxBuffer(source).buffer).get('docProps/custom.xml').toString()).not.toContain(
+      expect(readParts(sanitizeDocxBuffer(source).buffer).get('docProps/custom.xml').toString()).not.toContain(
         'ACME-4471',
       );
     }
@@ -868,7 +897,7 @@ describe('gate and sanitizer stay in step on namespace aliases', () => {
       const source = makeDocx({ footer: `<w:ftr>${run}</w:ftr>` });
       expect(inspectDocx(source).bodyStamps.length).toBeGreaterThan(0);
       const cleaned = sanitizeDocxBuffer(source);
-      expect(readZipEntries(cleaned.buffer).get('word/footer2.xml').toString()).not.toContain('ACME-CLIENT-4471');
+      expect(readParts(cleaned.buffer).get('word/footer2.xml').toString()).not.toContain('ACME-CLIENT-4471');
       expect(inspectDocx(cleaned.buffer).bodyStamps).toEqual([]);
     }
   });
@@ -880,14 +909,14 @@ describe('gate and sanitizer stay in step on namespace aliases', () => {
       expect(inspectDocx(source).bodyStamps.length).toBeGreaterThan(0);
       const cleaned = sanitizeDocxBuffer(source);
       expect(cleaned.changed).toBe(true);
-      expect(readZipEntries(cleaned.buffer).get('word/footer2.xml').toString()).not.toContain('ACME-FILE');
+      expect(readParts(cleaned.buffer).get('word/footer2.xml').toString()).not.toContain('ACME-FILE');
       expect(inspectDocx(cleaned.buffer).bodyStamps).toEqual([]);
     }
   });
 });
 
 describe('external relationship targets', () => {
-  const withTarget = (target) =>
+  const withTarget = (target: string) =>
     writeZipEntries(
       new Map([
         ['[Content_Types].xml', Buffer.from('<Types/>')],
@@ -948,7 +977,7 @@ describe('external relationship targets', () => {
       const cleaned = sanitizeDocxBuffer(source);
       expect(cleaned.changed).toBe(true);
       expect(inspectDocx(cleaned.buffer).relationships).toEqual([]);
-      const rels = readZipEntries(cleaned.buffer).get('word/_rels/document.xml.rels').toString();
+      const rels = readParts(cleaned.buffer).get('word/_rels/document.xml.rels').toString();
       expect(rels).toContain('Id="rId9"');
       expect(rels).toContain('https://example.com/');
       expect(rels).not.toContain(target);
@@ -967,7 +996,7 @@ describe('external relationship targets', () => {
 describe('package relationships', () => {
   const OFFICE_DOCUMENT =
     '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>';
-  const withPackageRelationship = (relationship) =>
+  const withPackageRelationship = (relationship: string) =>
     writeZipEntries(
       new Map([
         ['[Content_Types].xml', Buffer.from('<Types/>')],
@@ -980,7 +1009,7 @@ describe('package relationships', () => {
         ],
       ]),
     );
-  const externalThumbnail = (target) =>
+  const externalThumbnail = (target: string) =>
     `<Relationship Id="rId9" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/thumbnail" Target="${target}" TargetMode="External"/>`;
 
   it('reports an unreviewed external target in the package relationships part', () => {
@@ -992,7 +1021,7 @@ describe('package relationships', () => {
     const cleaned = sanitizeDocxBuffer(withPackageRelationship(externalThumbnail('https://client.example/matter/123')));
     expect(cleaned.changed).toBe(true);
     expect(inspectDocx(cleaned.buffer).relationships).toEqual([]);
-    const rels = readZipEntries(cleaned.buffer).get('_rels/.rels').toString();
+    const rels = readParts(cleaned.buffer).get('_rels/.rels').toString();
     expect(rels).toContain(OFFICE_DOCUMENT);
     expect(rels).toContain('Id="rId9"');
     expect(rels).toContain('Target="https://example.com/"');
@@ -1009,7 +1038,7 @@ describe('package relationships', () => {
 });
 
 describe('gate and sanitizer agree, and neither destroys ordinary content', () => {
-  const store = (item) =>
+  const store = (item: string) =>
     writeZipEntries(
       new Map([
         ['[Content_Types].xml', Buffer.from('<Types/>')],
@@ -1021,7 +1050,7 @@ describe('gate and sanitizer agree, and neither destroys ordinary content', () =
   it('leaves a custom store whose Class element is an ordinary word', () => {
     const source = store('<school><Class>Biology</Class></school>');
     expect(inspectDocx(source).taxonomy).toEqual([]);
-    expect(readZipEntries(sanitizeDocxBuffer(source).buffer).has('customXml/item1.xml')).toBe(true);
+    expect(readParts(sanitizeDocxBuffer(source).buffer).has('customXml/item1.xml')).toBe(true);
   });
 
   it('removes a store whose receivers name a third party', () => {
@@ -1029,20 +1058,20 @@ describe('gate and sanitizer agree, and neither destroys ordinary content', () =
       '<Receivers><Receiver><Assembly>Acme.ClientMatter.Receiver, V=1</Assembly></Receiver></Receivers>',
     );
     expect(inspectDocx(source).taxonomy.length).toBeGreaterThan(0);
-    expect(readZipEntries(sanitizeDocxBuffer(source).buffer).has('customXml/item1.xml')).toBe(false);
+    expect(readParts(sanitizeDocxBuffer(source).buffer).has('customXml/item1.xml')).toBe(false);
   });
 
   it('leaves a store that merely describes a taxonomy attribute in prose', () => {
     const source = store('<notes>the attribute contentTypeName="Acme Matter" is explained here</notes>');
     expect(inspectDocx(source).taxonomy).toEqual([]);
-    expect(readZipEntries(sanitizeDocxBuffer(source).buffer).has('customXml/item1.xml')).toBe(true);
+    expect(readParts(sanitizeDocxBuffer(source).buffer).has('customXml/item1.xml')).toBe(true);
   });
 
   it('does not rewrite field instructions', () => {
     const document = '<w:p><w:r><w:instrText> INCLUDETEXT "DMS-21251548" </w:instrText></w:r></w:p>';
     const source = makeDocx({ document });
     expect(inspectDocx(source).bodyStamps).toEqual([]);
-    const cleaned = readZipEntries(sanitizeDocxBuffer(source).buffer).get('word/document.xml').toString();
+    const cleaned = readParts(sanitizeDocxBuffer(source).buffer).get('word/document.xml').toString();
     expect(cleaned).toContain('INCLUDETEXT "DMS-21251548"');
   });
 
@@ -1051,7 +1080,7 @@ describe('gate and sanitizer agree, and neither destroys ordinary content', () =
     const source = makeDocx({ app });
     expect(inspectDocx(source).identities.map((entry) => entry.kind)).toContain('HyperlinkBase');
     const cleaned = sanitizeDocxBuffer(source);
-    expect(readZipEntries(cleaned.buffer).get('docProps/app.xml').toString()).not.toContain('client.example');
+    expect(readParts(cleaned.buffer).get('docProps/app.xml').toString()).not.toContain('client.example');
     expect(inspectDocx(cleaned.buffer).identities.map((entry) => entry.kind)).not.toContain('HyperlinkBase');
 
     const reviewed = makeDocx({ app: '<Properties><HyperlinkBase>https://superdoc.dev/</HyperlinkBase></Properties>' });
@@ -1066,7 +1095,7 @@ describe('XML entities are resolved before content is judged', () => {
       expect(inspectDocx(source).bodyStamps.length).toBeGreaterThan(0);
       const cleaned = sanitizeDocxBuffer(source);
       expect(inspectDocx(cleaned.buffer).bodyStamps).toEqual([]);
-      expect(readZipEntries(cleaned.buffer).get('word/footer2.xml').toString()).not.toContain('ACME');
+      expect(readParts(cleaned.buffer).get('word/footer2.xml').toString()).not.toContain('ACME');
     }
   });
 
@@ -1096,7 +1125,8 @@ describe('entity handling does not corrupt what it rewrites', () => {
   it('keeps surrounding text and entities intact when redacting a stamp', () => {
     const footer = '<w:ftr><w:p><w:r><w:t>&amp; ACME-FILE VERSION 1.0a tail</w:t></w:r></w:p></w:ftr>';
     const cleaned = sanitizeDocxBuffer(makeDocx({ footer })).buffer;
-    const text = /<w:t>([\s\S]*?)<\/w:t>/.exec(readZipEntries(cleaned).get('word/footer2.xml').toString())[1];
+    const text = /<w:t>([\s\S]*?)<\/w:t>/.exec(readParts(cleaned).get('word/footer2.xml').toString())?.[1];
+    expect(text).toBeDefined();
     expect(text).toContain('&amp;');
     expect(text).toContain('tail');
     expect(text).not.toContain('ACME');
@@ -1135,12 +1165,12 @@ describe('entity handling does not corrupt what it rewrites', () => {
     const approved = makeDocx({ app: '<Properties><HyperlinkBase>https://superdoc.dev/</HyperlinkBase></Properties>' });
     const cleaned = sanitizeDocxBuffer(approved);
     expect(cleaned.changed).toBe(false);
-    expect(readZipEntries(cleaned.buffer).get('docProps/app.xml').toString()).toContain('superdoc.dev');
+    expect(readParts(cleaned.buffer).get('docProps/app.xml').toString()).toContain('superdoc.dev');
 
     const rejected = makeDocx({
       app: '<Properties><HyperlinkBase>https://client.example/matter/1</HyperlinkBase></Properties>',
     });
-    expect(readZipEntries(sanitizeDocxBuffer(rejected).buffer).get('docProps/app.xml').toString()).not.toContain(
+    expect(readParts(sanitizeDocxBuffer(rejected).buffer).get('docProps/app.xml').toString()).not.toContain(
       'client.example',
     );
   });
@@ -1159,7 +1189,7 @@ describe('entity handling does not corrupt what it rewrites', () => {
 });
 
 describe('attribute and payload boundaries are respected', () => {
-  const withTarget = (target) =>
+  const withTarget = (target: string) =>
     writeZipEntries(
       new Map([
         ['[Content_Types].xml', Buffer.from('<Types/>')],
@@ -1196,14 +1226,14 @@ describe('attribute and payload boundaries are respected', () => {
     const source = makeDocx({ footer });
     expect(inspectDocx(source).bodyStamps.length).toBeGreaterThan(0);
     const cleaned = sanitizeDocxBuffer(source);
-    const text = readZipEntries(cleaned.buffer).get('word/footer2.xml').toString();
+    const text = readParts(cleaned.buffer).get('word/footer2.xml').toString();
     expect(text).toContain('<![CDATA[SUPERDOC-TEST VERSION 1.0a]]>');
     expect(text).not.toContain('&lt;![CDATA[');
     expect(inspectDocx(cleaned.buffer).bodyStamps).toEqual([]);
   });
 
   it('does not let an allowlisted host launder credentials or query material', () => {
-    const store = (url) =>
+    const store = (url: string) =>
       makeDocx({
         customXml: { 'item1.xml': `<p:properties><ns ref="${url}"/></p:properties>`, 'itemProps1.xml': '<r/>' },
       });
@@ -1236,7 +1266,7 @@ describe('attribute and payload boundaries are respected', () => {
       const source = makeDocx({ footer: `<w:ftr><w:p><w:r><w:t>${inner}</w:t></w:r></w:p></w:ftr>` });
       expect(inspectDocx(source).bodyStamps.length).toBeGreaterThan(0);
       const cleaned = sanitizeDocxBuffer(source);
-      expect(readZipEntries(cleaned.buffer).get('word/footer2.xml').toString()).not.toContain('ACME');
+      expect(readParts(cleaned.buffer).get('word/footer2.xml').toString()).not.toContain('ACME');
       expect(inspectDocx(cleaned.buffer).bodyStamps).toEqual([]);
     }
   });
@@ -1251,7 +1281,7 @@ describe('attribute and payload boundaries are respected', () => {
         Buffer.from('<Relationships><Relationship Id="rId1" Target="../customXml/item&#49;.xml"/></Relationships>'),
       ],
     ]);
-    const cleaned = readZipEntries(sanitizeDocxBuffer(writeZipEntries(entries)).buffer);
+    const cleaned = readParts(sanitizeDocxBuffer(writeZipEntries(entries)).buffer);
     expect(cleaned.has('customXml/item1.xml')).toBe(false);
     expect(cleaned.get('word/_rels/document.xml.rels').toString()).not.toContain('customXml/item');
   });
@@ -1261,7 +1291,7 @@ describe('attribute and payload boundaries are respected', () => {
       '<w:document><w:p><w:r><w:t>Example w:author="Jane Doe" in a sample</w:t></w:r></w:p></w:document>';
     const source = makeDocx({ document });
     expect(inspectDocx(source).identities).toEqual([]);
-    const cleaned = readZipEntries(sanitizeDocxBuffer(source).buffer).get('word/document.xml').toString();
+    const cleaned = readParts(sanitizeDocxBuffer(source).buffer).get('word/document.xml').toString();
     expect(cleaned).toContain('Jane Doe');
     expect(cleaned).not.toContain('SuperDoc Test User');
 
@@ -1272,7 +1302,7 @@ describe('attribute and payload boundaries are respected', () => {
     ]) {
       const real = makeDocx({ document: `<w:document>${tag}</w:document>` });
       expect(inspectDocx(real).identities.length).toBeGreaterThan(0);
-      expect(readZipEntries(sanitizeDocxBuffer(real).buffer).get('word/document.xml').toString()).not.toContain(
+      expect(readParts(sanitizeDocxBuffer(real).buffer).get('word/document.xml').toString()).not.toContain(
         'Real Person',
       );
     }
@@ -1291,7 +1321,7 @@ describe('attribute and payload boundaries are respected', () => {
         Buffer.from('<Relationships><Relationship Id="rId1" Target="../customXml/item1.xml"/></Relationships>'),
       ],
     ]);
-    const cleaned = readZipEntries(sanitizeDocxBuffer(writeZipEntries(entries)).buffer);
+    const cleaned = readParts(sanitizeDocxBuffer(writeZipEntries(entries)).buffer);
     expect(cleaned.has('customXml/itemProps1.xml')).toBe(false);
     expect(cleaned.get('[Content_Types].xml').toString()).not.toContain('itemProps');
     expect(cleaned.get('word/_rels/header1.xml.rels').toString()).not.toContain('customXml/item1.xml');
@@ -1301,7 +1331,7 @@ describe('attribute and payload boundaries are respected', () => {
     const document = '<w:document><w:ins data=">" w:author="Real Person"/></w:document>';
     const source = makeDocx({ document });
     expect(inspectDocx(source).identities.map((entry) => entry.value)).toContain('Real Person');
-    expect(readZipEntries(sanitizeDocxBuffer(source).buffer).get('word/document.xml').toString()).not.toContain(
+    expect(readParts(sanitizeDocxBuffer(source).buffer).get('word/document.xml').toString()).not.toContain(
       'Real Person',
     );
   });
@@ -1408,16 +1438,22 @@ describe('parser hardening', () => {
     const eocd = corrupted.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
     corrupted.writeUInt32LE(0xdeadbeef, corrupted.readUInt32LE(eocd + 16));
 
-    expect(() => readZipEntries(corrupted)).toThrow();
+    expect(() => readParts(corrupted)).toThrow();
 
     expect(() => inspectDocx(corrupted)).toThrow();
   });
 });
 
 describe('named privacy rules', () => {
-  const identityValues = (source) => inspectDocx(source).identities.map((identity) => `${identity.kind}|${identity.value}`);
-  const withRelationshipParts = (parts) =>
-    writeZipEntries(new Map([['[Content_Types].xml', Buffer.from('<Types/>')], ...Object.entries(parts).map(([name, xml]) => [name, Buffer.from(xml)])]));
+  const identityValues = (source: Buffer) =>
+    inspectDocx(source).identities.map((identity) => `${identity.kind}|${identity.value}`);
+  const withRelationshipParts = (parts: Record<string, string>) =>
+    writeZipEntries(
+      new Map([
+        ['[Content_Types].xml', Buffer.from('<Types/>')],
+        ...Object.entries(parts).map(([name, xml]): [string, Buffer] => [name, Buffer.from(xml)]),
+      ]),
+    );
 
   it('treats each schema host and each RFC 2606 reserved host as a standards namespace, and nothing near them', () => {
     for (const host of [
@@ -1452,7 +1488,7 @@ describe('named privacy rules', () => {
   });
 
   it('skips receivers shipped as Microsoft or System assemblies and reports the rest', () => {
-    const receivers = (name) => `<Receivers><Receiver><Assembly>${name}</Assembly></Receiver></Receivers>`;
+    const receivers = (name: string) => `<Receivers><Receiver><Assembly>${name}</Assembly></Receiver></Receivers>`;
     expect(organizationReceivers(receivers('Microsoft.SharePoint, V=1'))).toEqual([]);
     expect(organizationReceivers(receivers('System.Web, V=1'))).toEqual([]);
     expect(organizationReceivers(receivers('Systematic.Receivers, V=1'))).toEqual([
@@ -1500,7 +1536,7 @@ describe('named privacy rules', () => {
   });
 
   it('ignores each tool bookkeeping property and reports every other custom property', () => {
-    const property = (name) => `<property name="${name}"><vt:lpwstr>v</vt:lpwstr></property>`;
+    const property = (name: string) => `<property name="${name}"><vt:lpwstr>v</vt:lpwstr></property>`;
     const tools = ['SuperdocVersion', 'DocumentGuid', 'Created', 'Producer', 'LastSaved', 'AppVersion'];
     const custom = `<Properties>${[...tools, 'Creator', 'Reviewer'].map(property).join('')}</Properties>`;
     expect(identityValues(makeDocx({ custom }))).toEqual(['custom-property|Creator=v', 'custom-property|Reviewer=v']);
@@ -1520,7 +1556,7 @@ describe('named privacy rules', () => {
       'clientid',
     ];
     const ordinary = ['ClientIDs', 'XContentTypeId', 'MatterIDx', 'Document-ID-Copy'];
-    const property = (name) => `<property name="${name}"><vt:lpwstr></vt:lpwstr></property>`;
+    const property = (name: string) => `<property name="${name}"><vt:lpwstr></vt:lpwstr></property>`;
     const custom = `<Properties>${[...managed, ...ordinary].map(property).join('')}</Properties>`;
     expect(identityValues(makeDocx({ custom }))).toEqual([
       ...managed.map((name) => `dms-property|${name}`),
@@ -1615,7 +1651,7 @@ describe('named privacy rules', () => {
   });
 
   it('reads external relationships in every relationships part, whatever the case of the target mode', () => {
-    const rel = (mode) =>
+    const rel = (mode: string) =>
       `<Relationships><Relationship Id="r1" Target="https://client.example/m" TargetMode="${mode}"/></Relationships>`;
     const source = withRelationshipParts({
       'word/_rels/footer1.xml.rels': rel('external'),
@@ -1647,7 +1683,9 @@ describe('named privacy rules', () => {
   });
 
   it('refuses reviewer identities in a part outside word/', () => {
-    const source = withRelationshipParts({ 'annotations/comments.xml': '<w:comment w:author="Real Person" w:initials="RP"/>' });
+    const source = withRelationshipParts({
+      'annotations/comments.xml': '<w:comment w:author="Real Person" w:initials="RP"/>',
+    });
     expect(() => inspectDocx(source)).toThrow(/carries reviewer identities outside word\//);
   });
 
@@ -1665,7 +1703,8 @@ describe('named privacy rules', () => {
   it('reads a contentTypeName with or without a namespace prefix, in document order', () => {
     const source = makeDocx({
       customXml: {
-        'itemProps1.xml': '<r contentTypeName="Acme First"/><r x:contentTypeName="Acme Second" ma:contentTypeName="Acme Third"/>',
+        'itemProps1.xml':
+          '<r contentTypeName="Acme First"/><r x:contentTypeName="Acme Second" ma:contentTypeName="Acme Third"/>',
       },
     });
     expect(inspectDocx(source).taxonomy).toEqual([
@@ -1673,7 +1712,13 @@ describe('named privacy rules', () => {
       'customXml/itemProps1.xml: contentTypeName="Acme Second"',
       'customXml/itemProps1.xml: contentTypeName="Acme Third"',
     ]);
-    expect(readZipEntries(sanitizeDocxBuffer(makeDocx({ customXml: { 'item1.xml': '<root/>', 'itemProps1.xml': '<r contentTypeName="Acme"/>' } })).buffer).has('customXml/itemProps1.xml')).toBe(false);
+    expect(
+      readParts(
+        sanitizeDocxBuffer(
+          makeDocx({ customXml: { 'item1.xml': '<root/>', 'itemProps1.xml': '<r contentTypeName="Acme"/>' } }),
+        ).buffer,
+      ).has('customXml/itemProps1.xml'),
+    ).toBe(false);
   });
 
   it('does not read a contentTypeName written inside an XML comment', () => {
@@ -1681,7 +1726,7 @@ describe('named privacy rules', () => {
       customXml: { 'item1.xml': '<root/>', 'itemProps1.xml': '<r><!-- contentTypeName="Acme Matter" --></r>' },
     });
     expect(inspectDocx(source).taxonomy).toEqual([]);
-    expect(readZipEntries(sanitizeDocxBuffer(source).buffer).has('customXml/itemProps1.xml')).toBe(true);
+    expect(readParts(sanitizeDocxBuffer(source).buffer).has('customXml/itemProps1.xml')).toBe(true);
   });
 
   it('still reports a reviewed relationship target found inside custom XML', () => {
@@ -1690,7 +1735,9 @@ describe('named privacy rules', () => {
   });
 
   it('approves only plain encyclopedia article paths', () => {
-    expect(relationshipTargetProblem('https://en.wikipedia.org/wiki/Special:Export')).toBe('unreviewed external target');
+    expect(relationshipTargetProblem('https://en.wikipedia.org/wiki/Special:Export')).toBe(
+      'unreviewed external target',
+    );
     expect(relationshipTargetProblem('https://en.wikipedia.org/wiki/Ada?client=acme')).toBe(
       'external target carrying query or fragment',
     );
@@ -1730,7 +1777,7 @@ describe('named privacy rules', () => {
   });
 
   it('reads an OLE file as an encrypted package when it holds any encryption marker, in any case', () => {
-    const ole = (streams) => {
+    const ole = (streams: string[]) => {
       const header = Buffer.alloc(512);
       Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]).copy(header);
       header.writeUInt16LE(9, 30);
@@ -1817,7 +1864,13 @@ describe('approved synthetic identities', () => {
       }),
     ).buffer;
     const values = inspectDocx(sanitized).identities.map(({ value }) => value);
-    expect(values).toEqual(expect.arrayContaining(['SuperDoc Test User', 'ST', 'S::reviewer@example.com::00000000-0000-0000-0000-000000000000']));
+    expect(values).toEqual(
+      expect.arrayContaining([
+        'SuperDoc Test User',
+        'ST',
+        'S::reviewer@example.com::00000000-0000-0000-0000-000000000000',
+      ]),
+    );
     expect(values.filter((value) => !SYNTHETIC_IDENTITIES.has(value))).toEqual([]);
   });
 
@@ -1828,7 +1881,7 @@ describe('approved synthetic identities', () => {
   });
 });
 
-describe('check-docx-privacy.mjs as a command', () => {
+describe('check-docx-privacy.mts as a command', () => {
   const scripts = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
   it('runs and fails on a dirty fixture when invoked through a symlinked path', () => {
@@ -1836,16 +1889,21 @@ describe('check-docx-privacy.mjs as a command', () => {
     try {
       const checkout = path.join(root, 'checkout');
       mkdirSync(path.join(checkout, 'scripts/lib'), { recursive: true });
-      cpSync(path.join(scripts, 'check-docx-privacy.mjs'), path.join(checkout, 'scripts/check-docx-privacy.mjs'));
-      cpSync(path.join(scripts, 'lib/docx-privacy.mjs'), path.join(checkout, 'scripts/lib/docx-privacy.mjs'));
+      cpSync(path.join(scripts, 'check-docx-privacy.mts'), path.join(checkout, 'scripts/check-docx-privacy.mts'));
+      cpSync(path.join(scripts, 'lib/docx-privacy.mts'), path.join(checkout, 'scripts/lib/docx-privacy.mts'));
       writeFileSync(path.join(checkout, 'fixture.docx'), makeDocx({ core: CORE_WITH_PERSON }));
-      for (const args of [['init', '-q'], ['add', '.']]) {
+      for (const args of [
+        ['init', '-q'],
+        ['add', '.'],
+      ]) {
         expect(spawnSync('git', args, { cwd: checkout }).status).toBe(0);
       }
       const link = path.join(root, 'link');
       symlinkSync(checkout, link);
 
-      const gate = spawnSync(process.execPath, [path.join(link, 'scripts/check-docx-privacy.mjs')], { encoding: 'utf8' });
+      const gate = spawnSync(process.execPath, [path.join(link, 'scripts/check-docx-privacy.mts')], {
+        encoding: 'utf8',
+      });
 
       expect(gate.status).toBe(1);
       expect(gate.stderr).toContain('DOCX privacy gate FAILED: 1 of 1 fixtures');
@@ -1876,7 +1934,7 @@ describe('docxPrivacyFindings', () => {
 });
 
 describe('archive entries are read only when they are whole', () => {
-  const corrupt = (mutate) => {
+  const corrupt = (mutate: (bytes: Buffer, central: number, local: number) => void) => {
     const patched = Buffer.from(makeDocx({ core: CORE_WITH_PERSON }));
     const end = patched.length - 22;
     let directory = patched.readUInt32LE(end + 16);
@@ -1906,13 +1964,16 @@ describe('archive entries are read only when they are whole', () => {
   });
 
   it('refuses an entry whose bytes do not match its declared checksum', () => {
-    const patched = corrupt((bytes, central) => bytes.writeUInt32LE(bytes.readUInt32LE(central + 16) ^ 1, central + 16));
+    const patched = corrupt((bytes, central) =>
+      bytes.writeUInt32LE(bytes.readUInt32LE(central + 16) ^ 1, central + 16),
+    );
     expect(() => inspectDocx(patched)).toThrow(/declared size and checksum/);
   });
 });
 
 describe('identity parts cannot be hidden from the reader', () => {
-  const withEntries = (pairs) => writeZipEntries(new Map(pairs.map(([name, content]) => [name, Buffer.from(content)])));
+  const withEntries = (pairs: [string, string][]) =>
+    writeZipEntries(new Map(pairs.map(([name, content]): [string, Buffer] => [name, Buffer.from(content)])));
   const CORE_NAMESPACES =
     'xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/"';
 
@@ -1923,7 +1984,10 @@ describe('identity parts cannot be hidden from the reader', () => {
         '_rels/.rels',
         '<Relationships><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="metadata/identity.xml"/></Relationships>',
       ],
-      ['metadata/identity.xml', `<cp:coreProperties ${CORE_NAMESPACES}><dc:creator>Real Person</dc:creator></cp:coreProperties>`],
+      [
+        'metadata/identity.xml',
+        `<cp:coreProperties ${CORE_NAMESPACES}><dc:creator>Real Person</dc:creator></cp:coreProperties>`,
+      ],
     ]);
     expect(() => inspectDocx(moved)).toThrow(/stored outside docProps\/core\.xml/);
   });
@@ -1935,14 +1999,22 @@ describe('identity parts cannot be hidden from the reader', () => {
         '_rels/.rels',
         '<Relationships><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/extended-properties" Target="/docProps/app.xml"/></Relationships>',
       ],
-      ['docProps/core.xml', `<cp:coreProperties ${CORE_NAMESPACES}><dc:creator>Real Person</dc:creator></cp:coreProperties>`],
+      [
+        'docProps/core.xml',
+        `<cp:coreProperties ${CORE_NAMESPACES}><dc:creator>Real Person</dc:creator></cp:coreProperties>`,
+      ],
     ]);
     expect(inspectDocx(standard).identities).toContainEqual({ kind: 'dc:creator', value: 'Real Person' });
   });
 
   it('refuses a part whose element or attribute names are not ASCII', () => {
-    const prefixed = (core) => withEntries([['[Content_Types].xml', '<Types/>'], ['docProps/core.xml', core]]);
-    const element = '<cp:coreProperties xmlns:\u4f5c\u8005="http://purl.org/dc/elements/1.1/"><\u4f5c\u8005:creator>Real Person</\u4f5c\u8005:creator></cp:coreProperties>';
+    const prefixed = (core: string) =>
+      withEntries([
+        ['[Content_Types].xml', '<Types/>'],
+        ['docProps/core.xml', core],
+      ]);
+    const element =
+      '<cp:coreProperties xmlns:\u4f5c\u8005="http://purl.org/dc/elements/1.1/"><\u4f5c\u8005:creator>Real Person</\u4f5c\u8005:creator></cp:coreProperties>';
     expect(() => inspectDocx(prefixed(element))).toThrow(/XML name outside ASCII/);
     const attribute = makeDocx({ document: '<w:document><w:ins \u4f5c:author="Real Person"/></w:document>' });
     expect(() => inspectDocx(attribute)).toThrow(/XML name outside ASCII/);
@@ -1956,10 +2028,13 @@ describe('identity parts cannot be hidden from the reader', () => {
 });
 
 describe('XML the reader cannot see through is refused', () => {
-  const coreWith = (core) => writeZipEntries(new Map([
-    ['[Content_Types].xml', Buffer.from('<Types/>')],
-    ['docProps/core.xml', Buffer.isBuffer(core) ? core : Buffer.from(core)],
-  ]));
+  const coreWith = (core: string | Buffer) =>
+    writeZipEntries(
+      new Map([
+        ['[Content_Types].xml', Buffer.from('<Types/>')],
+        ['docProps/core.xml', Buffer.isBuffer(core) ? core : Buffer.from(core)],
+      ]),
+    );
 
   it('refuses a DOCTYPE, an entity, or an attribute-list default', () => {
     for (const declaration of [
@@ -1972,25 +2047,31 @@ describe('XML the reader cannot see through is refused', () => {
   });
 
   it('still reads comments and CDATA as ordinary content', () => {
-    const source = coreWith(`<cp:coreProperties ${'xmlns:dc="http://purl.org/dc/elements/1.1/"'}><!-- <!DOCTYPE x> --><dc:title><![CDATA[x]]></dc:title></cp:coreProperties>`);
+    const source = coreWith(
+      `<cp:coreProperties ${'xmlns:dc="http://purl.org/dc/elements/1.1/"'}><!-- <!DOCTYPE x> --><dc:title><![CDATA[x]]></dc:title></cp:coreProperties>`,
+    );
     expect(() => inspectDocx(source)).not.toThrow();
   });
 
   it('refuses a relationship written with an end tag it cannot parse', () => {
-    const source = writeZipEntries(new Map([
-      ['[Content_Types].xml', Buffer.from('<Types/>')],
-      [
-        '_rels/.rels',
-        Buffer.from('<Relationships><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="metadata/core.xml"><!--x--></Relationship></Relationships>'),
-      ],
-      ['metadata/core.xml', Buffer.from(CORE_WITH_PERSON)],
-    ]));
+    const source = writeZipEntries(
+      new Map([
+        ['[Content_Types].xml', Buffer.from('<Types/>')],
+        [
+          '_rels/.rels',
+          Buffer.from(
+            '<Relationships><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="metadata/core.xml"><!--x--></Relationship></Relationships>',
+          ),
+        ],
+        ['metadata/core.xml', Buffer.from(CORE_WITH_PERSON)],
+      ]),
+    );
     expect(() => inspectDocx(source)).toThrow(/relationship this reader cannot parse/);
   });
 
   it('refuses a UTF-16 part that does not begin with its markup', () => {
-    const utf16 = (text) => Buffer.from(text, 'utf16le');
-    const swap = (buffer) => Buffer.from(buffer).swap16();
+    const utf16 = (text: string) => Buffer.from(text, 'utf16le');
+    const swap = (buffer: Buffer) => Buffer.from(buffer).swap16();
     for (const encoded of [utf16(`  ${CORE_WITH_PERSON}`), swap(utf16(`  ${CORE_WITH_PERSON}`))]) {
       expect(() => inspectDocx(coreWith(encoded))).toThrow(/not in an encoding this reader understands/);
     }

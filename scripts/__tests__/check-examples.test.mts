@@ -4,9 +4,9 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 
-import { findExampleProblems } from '../check-examples.mjs';
+import { findExampleProblems } from '../check-examples.mts';
 
-function withCatalog(manifest, run) {
+function withCatalog(manifest: object, run: (root: string) => void): void {
   const root = mkdtempSync(path.join(tmpdir(), 'superdoc-examples-'));
   const example = path.join(root, 'quickstart');
   mkdirSync(example);

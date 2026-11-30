@@ -3,15 +3,16 @@ import { execFile } from 'node:child_process';
 import { access, chmod, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import test from 'node:test';
+import test, { type TestContext } from 'node:test';
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
+import { isRecord } from '../lib/object-guards.mts';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, '../..');
 const execFileAsync = promisify(execFile);
 
-async function readRepoFile(relativePath) {
+async function readRepoFile(relativePath: string): Promise<string> {
   return readFile(path.join(REPO_ROOT, relativePath), 'utf8');
 }
 
@@ -149,7 +150,62 @@ for (const scenario of [
   });
 }
 
-async function runMirrorSelection(t, { mirrors, unavailable = [], stalled = [], github = 'true', prepare = false }) {
+interface MirrorSelection {
+  mirrors: string;
+  unavailable?: string[];
+  stalled?: string[];
+  github?: string;
+  prepare?: boolean;
+}
+
+interface InstallerRun {
+  code: unknown;
+  stdout: string;
+}
+
+interface MirrorSelectionResult extends InstallerRun {
+  mirrors: string;
+  sources: string;
+  invocations: string;
+  budgets: string;
+}
+
+interface AptCall {
+  command: string;
+  uri: string;
+  args: string[];
+}
+
+function isAptCall(value: unknown): value is AptCall {
+  return (
+    isRecord(value) &&
+    typeof value.command === 'string' &&
+    typeof value.uri === 'string' &&
+    Array.isArray(value.args) &&
+    value.args.every((arg) => typeof arg === 'string')
+  );
+}
+
+function parseAptCalls(invocations: string): AptCall[] {
+  return invocations
+    .trim()
+    .split('\n')
+    .map((line) => {
+      const call: unknown = JSON.parse(line);
+      if (!isAptCall(call)) throw new Error(`Unexpected apt invocation record: ${line}`);
+      return call;
+    });
+}
+
+function failedRun(error: unknown): InstallerRun {
+  if (!isRecord(error)) return { code: undefined, stdout: '' };
+  return { code: error.code, stdout: typeof error.stdout === 'string' ? error.stdout : '' };
+}
+
+async function runMirrorSelection(
+  t: TestContext,
+  { mirrors, unavailable = [], stalled = [], github = 'true', prepare = false }: MirrorSelection,
+): Promise<MirrorSelectionResult> {
   const root = await mkdtemp(path.join(os.tmpdir(), 'canvas-mirror-selection-'));
   t.after(() => rm(root, { recursive: true, force: true }));
   const bin = path.join(root, 'bin');
@@ -206,9 +262,9 @@ async function runMirrorSelection(t, { mirrors, unavailable = [], stalled = [], 
       await chmod(file, 0o755);
     }),
   );
-  let result;
+  let result: InstallerRun;
   try {
-    result = await execFileAsync(
+    const { stdout } = await execFileAsync(
       'bash',
       [
         path.join(REPO_ROOT, 'scripts/install-canvas-system-dependencies.sh'),
@@ -232,9 +288,9 @@ async function runMirrorSelection(t, { mirrors, unavailable = [], stalled = [], 
         },
       },
     );
-    result.code = 0;
+    result = { code: 0, stdout };
   } catch (error) {
-    result = error;
+    result = failedRun(error);
   }
   return {
     ...result,
@@ -257,7 +313,7 @@ for (const azure of [true, false]) {
       stalled: ['mirrors.edge.kernel.org'],
     });
     assert.equal(result.code, 0, result.stdout);
-    const calls = result.invocations.trim().split('\n').map(JSON.parse);
+    const calls = parseAptCalls(result.invocations);
     assert.deepEqual(
       calls.map(({ command }) => command),
       ['update', 'install'],
@@ -275,7 +331,7 @@ test('canvas dependency installer retains kernel fallback when the canonical arc
     unavailable: ['archive.ubuntu.com'],
   });
   assert.equal(result.code, 0, result.stdout);
-  const calls = result.invocations.trim().split('\n').map(JSON.parse);
+  const calls = parseAptCalls(result.invocations);
   assert.deepEqual(
     calls.map(({ uri }) => uri),
     [
@@ -296,11 +352,7 @@ test('canvas dependency installer preserves the command budget when every mirror
   assert.match(result.stdout, /apt-get update timed out after 10m/);
   assert.equal(result.budgets, '10m\n');
   assert.deepEqual(
-    result.invocations
-      .trim()
-      .split('\n')
-      .map(JSON.parse)
-      .map(({ command }) => command),
+    parseAptCalls(result.invocations).map(({ command }) => command),
     ['update'],
   );
 });

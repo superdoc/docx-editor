@@ -3,10 +3,74 @@ import { readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { gunzipSync, gzipSync } from 'node:zlib';
-import { materializeCiSuperdocBuildArtifact, runWithCiSuperdocMaterialization, verifyCiSuperdocMaterialization } from '../ci-superdoc-build-artifact.mjs';
-import { writeEngineConsumerArtifactReceipt } from '../ci-docx-engine-artifact.mjs';
+import {
+  materializeCiSuperdocBuildArtifact,
+  runWithCiSuperdocMaterialization,
+  verifyCiSuperdocMaterialization,
+} from '../ci-superdoc-build-artifact.mts';
+import { writeEngineConsumerArtifactReceipt } from '../ci-docx-engine-artifact.mts';
 import { artifactCanonicalSha256, createSuperDocArtifactStore } from '../superdoc-artifact-store.mjs';
-import { createFixture, packFixture, replaceWithPreviousTrees, fixtureRuntimeOutputSources, git } from './fixtures/ci-superdoc-build-artifact.mjs';
+import {
+  createFixture,
+  packFixture,
+  replaceWithPreviousTrees,
+  fixtureRuntimeOutputSources,
+  git,
+} from './fixtures/ci-superdoc-build-artifact.mts';
+
+interface ArchiveComponent {
+  id: string;
+  payloadPath: string;
+}
+
+interface ArchiveJson {
+  manifest: {
+    components: ArchiveComponent[];
+    recipe: { components: string[] };
+    digest: string;
+  };
+  entries: { path: string; content: string }[];
+}
+
+interface EngineArtifactStore {
+  installObject(options: { sourceRoot: string }): Promise<{ digest: unknown }>;
+  promote(options?: {
+    components?: { id: string; objectDigest: unknown }[];
+    compatibilityViews?: { id: string; componentId: string; destination: string }[];
+  }): Promise<unknown>;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isArchiveComponent(value: unknown): value is ArchiveComponent {
+  return isRecord(value) && typeof value.id === 'string' && typeof value.payloadPath === 'string';
+}
+
+function isArchiveEntry(value: unknown): value is { path: string; content: string } {
+  return isRecord(value) && typeof value.path === 'string' && typeof value.content === 'string';
+}
+
+function isArchiveJson(value: unknown): value is ArchiveJson {
+  if (!isRecord(value) || !isRecord(value.manifest) || !Array.isArray(value.entries)) return false;
+  const { components, recipe, digest } = value.manifest;
+  return (
+    Array.isArray(components) &&
+    components.every(isArchiveComponent) &&
+    isRecord(recipe) &&
+    Array.isArray(recipe.components) &&
+    recipe.components.every((id) => typeof id === 'string') &&
+    typeof digest === 'string' &&
+    value.entries.every(isArchiveEntry)
+  );
+}
+
+function readArchiveJson(archivePath: string): ArchiveJson {
+  const archive: unknown = JSON.parse(gunzipSync(readFileSync(archivePath)).toString('utf8'));
+  assert.ok(isArchiveJson(archive));
+  return archive;
+}
 
 test('packs and transactionally materializes the complete receipt-bound build set', () => {
   const fixture = createFixture();
@@ -31,7 +95,10 @@ test('packs and transactionally materializes the complete receipt-bound build se
         ...Object.keys(fixtureRuntimeOutputSources).sort(),
       ],
     );
-    assert.equal(readFileSync(path.join(fixture.packageRoot, 'dist', 'superdoc.es.js'), 'utf8'), 'export const publicNpm = true;\n');
+    assert.equal(
+      readFileSync(path.join(fixture.packageRoot, 'dist', 'superdoc.es.js'), 'utf8'),
+      'export const publicNpm = true;\n',
+    );
     for (const [id, { source }] of Object.entries(fixtureRuntimeOutputSources)) {
       assert.equal(readFileSync(path.join(fixture.runtimeRoots[id], 'index.js'), 'utf8'), source);
     }
@@ -52,7 +119,7 @@ test('packs and transactionally materializes the complete receipt-bound build se
         }),
       /does not match the required digest/u,
     );
-    let childEnvironment;
+    let childEnvironment: NodeJS.ProcessEnv | undefined;
     assert.equal(
       runWithCiSuperdocMaterialization({
         workspaceRoot: fixture.workspaceRoot,
@@ -65,8 +132,8 @@ test('packs and transactionally materializes the complete receipt-bound build se
       }),
       0,
     );
-    assert.equal(childEnvironment.SUPERDOC_CLI_REQUIRE_PREBUILT_INPUTS, 'restored');
-    assert.equal(childEnvironment.SUPERDOC_CLI_RESTORED_ARTIFACT_DIGEST, packed.manifest.digest);
+    assert.equal(childEnvironment?.SUPERDOC_CLI_REQUIRE_PREBUILT_INPUTS, 'restored');
+    assert.equal(childEnvironment?.SUPERDOC_CLI_RESTORED_ARTIFACT_DIGEST, packed.manifest.digest);
   } finally {
     rmSync(fixture.repoRoot, { recursive: true, force: true });
   }
@@ -76,7 +143,7 @@ test('rejects a modified archive before touching any destination', () => {
   const fixture = createFixture();
   try {
     packFixture(fixture);
-    const archive = JSON.parse(gunzipSync(readFileSync(fixture.archivePath)).toString('utf8'));
+    const archive = readArchiveJson(fixture.archivePath);
     archive.entries[0].content = Buffer.from('tampered\n').toString('base64');
     writeFileSync(fixture.archivePath, gzipSync(Buffer.from(JSON.stringify(archive))));
     replaceWithPreviousTrees(fixture);
@@ -91,7 +158,10 @@ test('rejects a modified archive before touching any destination', () => {
       /content hash/u,
     );
     assert.equal(readFileSync(path.join(fixture.packageRoot, 'dist', 'previous.txt'), 'utf8'), 'previous dist\n');
-    assert.equal(readFileSync(path.join(fixture.engineArtifactRoot, 'previous.txt'), 'utf8'), 'previous .ci-docx-engine\n');
+    assert.equal(
+      readFileSync(path.join(fixture.engineArtifactRoot, 'previous.txt'), 'utf8'),
+      'previous .ci-docx-engine\n',
+    );
   } finally {
     rmSync(fixture.repoRoot, { recursive: true, force: true });
   }
@@ -105,11 +175,16 @@ test('restores native artifacts in a sparse checkout without private source and 
     git(fixture.repoRoot, ['update-index', '--skip-worktree', 'superdoc/v2/src/index.ts']);
     rmSync(path.join(fixture.v2Root, 'src'), { recursive: true });
     materializeCiSuperdocBuildArtifact({
-      workspaceRoot: fixture.workspaceRoot, v2Root: fixture.v2Root, archivePath: fixture.archivePath,
+      workspaceRoot: fixture.workspaceRoot,
+      v2Root: fixture.v2Root,
+      archivePath: fixture.archivePath,
     });
-    const verify = () => verifyCiSuperdocMaterialization({
-      workspaceRoot: fixture.workspaceRoot, v2Root: fixture.v2Root, expectedDigest: packed.manifest.digest,
-    });
+    const verify = () =>
+      verifyCiSuperdocMaterialization({
+        workspaceRoot: fixture.workspaceRoot,
+        v2Root: fixture.v2Root,
+        expectedDigest: packed.manifest.digest,
+      });
     assert.equal(verify().artifactDigest, packed.manifest.digest);
     writeFileSync(path.join(fixture.runtimeRoots['native-runtime'], 'index.js'), 'unsealed replacement');
     assert.throws(verify, /native-runtime|does not match/u);
@@ -122,8 +197,9 @@ test('rejects an archive that omits a producer-sealed runtime leaf before touchi
   const fixture = createFixture();
   try {
     packFixture(fixture);
-    const archive = JSON.parse(gunzipSync(readFileSync(fixture.archivePath)).toString('utf8'));
+    const archive = readArchiveJson(fixture.archivePath);
     const omitted = archive.manifest.components.find(({ id }) => id === 'leaf-editor-core');
+    assert.ok(omitted);
     archive.manifest.components = archive.manifest.components.filter(({ id }) => id !== omitted.id);
     archive.manifest.recipe.components = archive.manifest.recipe.components.filter((id) => id !== omitted.id);
     archive.entries = archive.entries.filter(({ path: entryPath }) => !entryPath.startsWith(`${omitted.payloadPath}/`));
@@ -154,7 +230,7 @@ test('rejects archive path traversal before touching any destination', () => {
   const fixture = createFixture();
   try {
     packFixture(fixture);
-    const archive = JSON.parse(gunzipSync(readFileSync(fixture.archivePath)).toString('utf8'));
+    const archive = readArchiveJson(fixture.archivePath);
     archive.entries[0].path = '../escape';
     writeFileSync(fixture.archivePath, gzipSync(Buffer.from(JSON.stringify(archive))));
     replaceWithPreviousTrees(fixture);
@@ -201,7 +277,11 @@ test('rolls every component back when promotion fails during or after the comple
   try {
     packFixture(fixture);
     replaceWithPreviousTrees(fixture);
-    for (const failurePoint of ['after-promote:leaf-editor-core', 'after-promote:native-runtime', 'after-post-verify']) {
+    for (const failurePoint of [
+      'after-promote:leaf-editor-core',
+      'after-promote:native-runtime',
+      'after-post-verify',
+    ]) {
       assert.throws(
         () =>
           materializeCiSuperdocBuildArtifact({
@@ -258,15 +338,17 @@ test('rejects a transitive runtime leaf changed after materialization', () => {
 test('packs runtime leaves from the immutable producer pointer instead of mutable compatibility views', async () => {
   const fixture = createFixture();
   try {
-    const store = createSuperDocArtifactStore({ root: path.join(fixture.v2Root, '.build-artifacts', 'engine') });
+    const store: EngineArtifactStore = createSuperDocArtifactStore({
+      root: path.join(fixture.v2Root, '.build-artifacts', 'engine'),
+    });
     const componentSources = [
       ['dist', path.join(fixture.v2Root, 'dist')],
       ['dist-cdn', path.join(fixture.v2Root, 'dist-cdn')],
       ...Object.entries(fixture.runtimeRoots),
       ['receipt', path.join(fixture.v2Root, 'build-receipts')],
     ];
-    const components = [];
-    const compatibilityViews = [];
+    const components: { id: string; objectDigest: unknown }[] = [];
+    const compatibilityViews: { id: string; componentId: string; destination: string }[] = [];
     for (const [id, sourceRoot] of componentSources) {
       const object = await store.installObject({ sourceRoot });
       components.push({ id, objectDigest: object.digest });

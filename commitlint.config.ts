@@ -5,4 +5,4 @@ module.exports = {
     'body-max-line-length': [0, 'always'],
     'footer-max-line-length': [0, 'always'],
   },
-};
+} satisfies { extends: string[]; rules: Record<string, readonly [0 | 1 | 2, 'always' | 'never', ...unknown[]]> };

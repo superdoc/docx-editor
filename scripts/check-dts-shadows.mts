@@ -5,9 +5,9 @@ import { join, relative, sep } from 'node:path';
 const ROOT = process.cwd();
 const SCAN = 'packages';
 
-const ALLOWLIST_PREFIXES = [];
+const ALLOWLIST_PREFIXES: string[] = [];
 
-function* walk(dir) {
+function* walk(dir: string): Generator<string> {
   let entries;
   try {
     entries = readdirSync(dir, { withFileTypes: true });
@@ -25,7 +25,7 @@ function* walk(dir) {
   }
 }
 
-const violations = [];
+const violations: string[] = [];
 for (const file of walk(join(ROOT, SCAN))) {
   if (!file.endsWith('.d.ts')) continue;
   const ts = file.replace(/\.d\.ts$/, '.ts');
@@ -39,7 +39,7 @@ for (const file of walk(join(ROOT, SCAN))) {
   violations.push(rel);
 }
 
-const print = (s) => process.stdout.write(`${s}\n`);
+const print = (s: string): boolean => process.stdout.write(`${s}\n`);
 
 if (violations.length === 0) {
   print('check-dts-shadows: OK');

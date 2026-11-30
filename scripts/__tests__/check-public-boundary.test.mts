@@ -6,13 +6,19 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const CHECKER = resolve(dirname(fileURLToPath(import.meta.url)), '../check-public-boundary.mjs');
+const CHECKER = resolve(dirname(fileURLToPath(import.meta.url)), '../check-public-boundary.mts');
 
-function runCheckerOn(files, { symlinks = {}, symlinksCheckedOutAsFiles = {} } = {}) {
+function runCheckerOn(
+  files: Record<string, string>,
+  {
+    symlinks = {},
+    symlinksCheckedOutAsFiles = {},
+  }: { symlinks?: Record<string, string>; symlinksCheckedOutAsFiles?: Record<string, string> } = {},
+) {
   const root = mkdtempSync(join(tmpdir(), 'public-boundary-'));
   try {
     mkdirSync(join(root, 'scripts'), { recursive: true });
-    cpSync(CHECKER, join(root, 'scripts', 'check-public-boundary.mjs'));
+    cpSync(CHECKER, join(root, 'scripts', 'check-public-boundary.mts'));
 
     for (const [relativePath, contents] of Object.entries(files)) {
       const absolute = join(root, relativePath);
@@ -33,11 +39,13 @@ function runCheckerOn(files, { symlinks = {}, symlinksCheckedOutAsFiles = {} } =
       const absolute = join(root, relativePath);
       mkdirSync(dirname(absolute), { recursive: true });
       writeFileSync(absolute, target);
-      const blob = execFileSync('git', ['hash-object', '-w', '--stdin'], { cwd: root, input: target }).toString().trim();
+      const blob = execFileSync('git', ['hash-object', '-w', '--stdin'], { cwd: root, input: target })
+        .toString()
+        .trim();
       execFileSync('git', ['update-index', '--add', '--cacheinfo', `120000,${blob},${relativePath}`], { cwd: root });
     }
 
-    const result = spawnSync(process.execPath, [join(root, 'scripts', 'check-public-boundary.mjs')], {
+    const result = spawnSync(process.execPath, [join(root, 'scripts', 'check-public-boundary.mts')], {
       cwd: root,
       encoding: 'utf8',
       maxBuffer: 64 * 1024 * 1024,
@@ -199,7 +207,7 @@ test('ignores scratch absolute paths that tests pass as synthetic arguments', ()
 
 test('an exemption approves only its own candidate, not the whole file', () => {
   const { status, output } = runCheckerOn({
-    'scripts/__tests__/check-public-boundary.test.mjs': [
+    'scripts/__tests__/check-public-boundary.test.mts': [
       "const approved = '../../labs/fixtures/source.docx';",
       `const unrelated = '/${'Users'}/someone-else/private/secret.docx';`,
       '',

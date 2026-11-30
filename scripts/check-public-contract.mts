@@ -9,16 +9,15 @@ const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const flags = new Set(process.argv.slice(2));
 const skipBuild = flags.has('--skip-build');
 const requirePreparedCandidate = process.env.SUPERDOC_V2_CI_REQUIRE_PREPARED === '1';
-const consumerMatrixArgs = skipBuild && requirePreparedCandidate
-  ? ['typecheck-matrix.mjs', '--use-existing-tarball']
-  : ['typecheck-matrix.mjs'];
+const consumerMatrixArgs =
+  skipBuild && requirePreparedCandidate ? ['typecheck-matrix.mjs', '--use-existing-tarball'] : ['typecheck-matrix.mjs'];
 
 const stages = [
   {
     name: 'v2-only-source',
     cwd: REPO_ROOT,
     cmd: 'node',
-    args: ['scripts/check-v2-only-source.mjs'],
+    args: ['scripts/check-v2-only-source.mts'],
     blurb:
       'v2-only source guard: fails when active public surfaces (apps, docs, ' +
       'examples, demos, packages/superdoc/src, build config) reference v1 ' +
@@ -208,8 +207,10 @@ if (failed) {
   console.log('');
   console.log('Re-run the failing stage directly to iterate:');
   const failedStage = stages.find((s) => s.name === failed.stage);
-  console.log(`  cd ${failedStage.cwd}`);
-  console.log(`  ${failedStage.cmd} ${failedStage.args.join(' ')}`);
+  if (failedStage) {
+    console.log(`  cd ${failedStage.cwd}`);
+    console.log(`  ${failedStage.cmd} ${failedStage.args.join(' ')}`);
+  }
   process.exit(failed.status);
 } else {
   const skipped = stages.length - ranCount;

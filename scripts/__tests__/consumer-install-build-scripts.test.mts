@@ -3,11 +3,12 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { isRecord } from '../lib/object-guards.mts';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, '../..');
 
-async function readRepoFile(relativePath) {
+async function readRepoFile(relativePath: string): Promise<string> {
   return readFile(path.join(REPO_ROOT, relativePath), 'utf8');
 }
 
@@ -35,10 +36,10 @@ test('the pinia catalog stays on a major without a vue-demi dependency', async (
 });
 
 test('the published vue range admits the pinia peer requirement', async () => {
-  const manifest = JSON.parse(await readRepoFile('packages/superdoc/package.json'));
-  const vueRange = manifest.dependencies?.vue;
+  const manifest: unknown = JSON.parse(await readRepoFile('packages/superdoc/package.json'));
+  const vueRange = isRecord(manifest) && isRecord(manifest.dependencies) ? manifest.dependencies.vue : undefined;
 
-  assert.ok(vueRange, 'superdoc no longer declares a vue dependency');
+  assert.ok(typeof vueRange === 'string', 'superdoc no longer declares a vue dependency');
   const floor = vueRange.replace(/^\D+/, '');
   const [major, minor, patch] = floor.split('.').map((part) => Number.parseInt(part, 10));
   assert.ok(

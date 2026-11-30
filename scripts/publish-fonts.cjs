@@ -2,7 +2,7 @@
 
 const { execFileSync } = require('node:child_process');
 const path = require('node:path');
-const { auditTarball } = require('./audit-publish-artifact.mjs');
+const { auditTarball } = require('./audit-publish-artifact.mts');
 const { publishWithMirror } = require('./npm-mirror-publish.cjs');
 
 const rootDir = path.resolve(__dirname, '..');
@@ -27,7 +27,7 @@ const KNOWN_ARTIFACT_VIOLATIONS = Object.freeze([
 const {
   ABSOLUTE_PATH_MARKERS,
   PRIVATE_SOURCE_PATH_MARKERS,
-} = require('./audit-publish-artifact.mjs');
+} = require('./audit-publish-artifact.mts');
 
 const assertNoLeakedMarkers = (tarballPath, label) => {
   const entries = execFileSync('tar', ['-tzf', tarballPath], { encoding: 'utf8' })

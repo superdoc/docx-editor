@@ -27,7 +27,7 @@ import {
   contentTypeNames,
   readZipEntries,
   writeZipEntries,
-} from './lib/docx-privacy.mjs';
+} from './lib/docx-privacy.mts';
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 

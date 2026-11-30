@@ -3,11 +3,38 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { hashEngineTree, observeEngineInputIdentity, verifyPreparedEngine, writeEngineProducerReceipt } from '../../engine-prepared-input.mjs';
-import { packCiSuperdocBuildArtifact } from '../../ci-superdoc-build-artifact.mjs';
-import { writeEngineConsumerArtifactReceipt } from '../../ci-docx-engine-artifact.mjs';
+import {
+  hashEngineTree,
+  observeEngineInputIdentity,
+  verifyPreparedEngine,
+  writeEngineProducerReceipt,
+} from '../../engine-prepared-input.mjs';
+import { packCiSuperdocBuildArtifact } from '../../ci-superdoc-build-artifact.mts';
+import { writeEngineConsumerArtifactReceipt } from '../../ci-docx-engine-artifact.mts';
 import { writePublicOutputReceipt } from '../../../packages/superdoc/scripts/public-output-receipt.mjs';
-import { ENGINE_NATIVE_RUNTIME_EXPORTS } from '../../engine-native-runtime.mjs';
+import { ENGINE_NATIVE_RUNTIME_EXPORTS } from '../../engine-native-runtime.mts';
+
+export interface CiSuperdocFixture {
+  archivePath: string;
+  documentApiRoot: string;
+  engineArtifactRoot: string;
+  engineReceipt: unknown;
+  packageRoot: string;
+  publicReceipt: unknown;
+  repoRoot: string;
+  runtimeRoots: Record<string, string>;
+  v2Root: string;
+  workspaceRoot: string;
+}
+
+interface FixtureRuntimeOutput {
+  digest: string;
+  fileCount: number;
+  sizeBytes: number;
+  destination: string;
+}
+
+type PackOptions = NonNullable<Parameters<typeof packCiSuperdocBuildArtifact>[0]>;
 
 const packageEnvironment = { ...process.env, SUPERDOC_ENGINE_INPUT: 'prepared', SUPERDOC_V2_RUNTIME_MODE: 'package' };
 const fixtureRuntimeOutputSources = Object.freeze({
@@ -41,20 +68,20 @@ const fixtureRuntimeOutputSources = Object.freeze({
   },
 });
 
-function sha256(value) {
+function sha256(value: string): string {
   return createHash('sha256').update(value).digest('hex');
 }
 
-function writeJson(filePath, value) {
+function writeJson(filePath: string, value: unknown): void {
   mkdirSync(path.dirname(filePath), { recursive: true });
   writeFileSync(filePath, `${JSON.stringify(value, null, 2)}\n`);
 }
 
-function git(repoRoot, args) {
+function git(repoRoot: string, args: string[]): string {
   return execFileSync('git', ['-C', repoRoot, ...args], { encoding: 'utf8' }).trim();
 }
 
-function writeEngineSurface(root, source) {
+function writeEngineSurface(root: string, source: string): void {
   mkdirSync(root, { recursive: true });
   writeFileSync(path.join(root, 'docx-engine.es.js'), source);
   writeJson(path.join(root, 'manifest.json'), {
@@ -65,7 +92,7 @@ function writeEngineSurface(root, source) {
   });
 }
 
-function createFixture({ nativeRuntime = false } = {}) {
+function createFixture({ nativeRuntime = false }: { nativeRuntime?: boolean } = {}): CiSuperdocFixture {
   const repoRoot = mkdtempSync(path.join(tmpdir(), 'ci-superdoc-artifact-'));
   const workspaceRoot = path.join(repoRoot, 'superdoc', 'public');
   const packageRoot = path.join(workspaceRoot, 'packages', 'superdoc');
@@ -106,7 +133,10 @@ function createFixture({ nativeRuntime = false } = {}) {
       'node_modules/',
     ].join('\n'),
   );
-  writeFileSync(path.join(v2Root, '.gitignore'), 'dist/\ndist-cdn/\ndist-native/\nbuild-receipts/\n.build-artifacts/\n');
+  writeFileSync(
+    path.join(v2Root, '.gitignore'),
+    'dist/\ndist-cdn/\ndist-native/\nbuild-receipts/\n.build-artifacts/\n',
+  );
   git(repoRoot, ['init', '-q']);
   git(repoRoot, ['config', 'user.email', 'test@example.com']);
   git(repoRoot, ['config', 'user.name', 'CI Artifact Test']);
@@ -116,8 +146,8 @@ function createFixture({ nativeRuntime = false } = {}) {
   writeEngineSurface(path.join(v2Root, 'dist'), 'export const engine = "npm";\n');
   writeEngineSurface(path.join(v2Root, 'dist-cdn'), 'export const engine = "cdn";\n');
   const inputIdentity = observeEngineInputIdentity({ v2Root, repoRoot });
-  const runtimeRoots = {};
-  const runtimeOutputs = {};
+  const runtimeRoots: Record<string, string> = {};
+  const runtimeOutputs: Record<string, FixtureRuntimeOutput> = {};
   const protection = { schema: 'engine-obfuscation.v1', tool: 'test', optionsSha256: 'a'.repeat(64) };
   for (const [id, { destination, source }] of Object.entries(fixtureRuntimeOutputSources)) {
     const root = path.join(v2Root, ...destination.split('/'));
@@ -140,10 +170,18 @@ function createFixture({ nativeRuntime = false } = {}) {
         banner,
         outputSha256: sha256(banner + source),
         inventorySha256: sha256(inventory),
-        protection: { ...protection, entries: [{
-          path: 'native-runtime.js', target: 'node', identifierNamesGenerator: 'hexadecimal',
-          sourceSha256: sha256(source), obfuscatedSha256: sha256(source),
-        }] },
+        protection: {
+          ...protection,
+          entries: [
+            {
+              path: 'native-runtime.js',
+              target: 'node',
+              identifierNamesGenerator: 'hexadecimal',
+              sourceSha256: sha256(source),
+              obfuscatedSha256: sha256(source),
+            },
+          ],
+        },
       });
     }
     const tree = hashEngineTree(root);
@@ -158,7 +196,15 @@ function createFixture({ nativeRuntime = false } = {}) {
   const engineSurfaces = Object.fromEntries(
     ['dist', 'dist-cdn'].map((surface) => {
       const tree = hashEngineTree(path.join(v2Root, surface));
-      return [surface, { digest: tree.digest, fileCount: tree.files.length, sizeBytes: tree.sizeBytes, ...(nativeRuntime ? { protection } : {}) }];
+      return [
+        surface,
+        {
+          digest: tree.digest,
+          fileCount: tree.files.length,
+          sizeBytes: tree.sizeBytes,
+          ...(nativeRuntime ? { protection } : {}),
+        },
+      ];
     }),
   );
   const engineReceipt = writeEngineProducerReceipt({
@@ -190,12 +236,13 @@ function createFixture({ nativeRuntime = false } = {}) {
   mkdirSync(engineArtifactRoot);
   const engineArchive = path.join(engineArtifactRoot, 'superdoc-docx-engine-1.2.3.tgz');
   writeFileSync(engineArchive, 'audited engine consumer tarball\n');
-  const verifiedEngine = verifyPreparedEngine({
+  const verification = {
     v2Root,
     expectedVersion: '1.2.3',
     surfaces: ['dist', 'dist-cdn'],
     currentInputIdentity: inputIdentity,
-  });
+  };
+  const verifiedEngine = verifyPreparedEngine(verification);
   writeEngineConsumerArtifactReceipt({ root: engineArtifactRoot, engineArchive, verifiedEngine });
 
   return {
@@ -212,7 +259,10 @@ function createFixture({ nativeRuntime = false } = {}) {
   };
 }
 
-function packFixture(fixture, options = {}) {
+function packFixture(
+  fixture: CiSuperdocFixture,
+  options: PackOptions = {},
+): ReturnType<typeof packCiSuperdocBuildArtifact> {
   return packCiSuperdocBuildArtifact({
     workspaceRoot: fixture.workspaceRoot,
     packageRoot: fixture.packageRoot,
@@ -225,7 +275,7 @@ function packFixture(fixture, options = {}) {
   });
 }
 
-function replaceWithPreviousTrees(fixture) {
+function replaceWithPreviousTrees(fixture: CiSuperdocFixture): void {
   for (const destination of [
     path.join(fixture.packageRoot, 'dist'),
     path.join(fixture.packageRoot, 'dist-cdn'),

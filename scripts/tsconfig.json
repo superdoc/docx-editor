@@ -1,0 +1,29 @@
+{
+  "compilerOptions": {
+    "composite": true,
+    "rootDir": "..",
+    "noEmit": true,
+    "target": "ES2023",
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "lib": ["ES2023"],
+    "types": ["node"],
+    "strict": true,
+    "allowJs": true,
+    "checkJs": false,
+    "allowImportingTsExtensions": true,
+    "erasableSyntaxOnly": true,
+    "verbatimModuleSyntax": true,
+    "resolveJsonModule": true,
+    "skipLibCheck": true
+  },
+  "include": [
+    "**/*.mts",
+    "**/*.ts",
+    "**/*.cts",
+    "**/*.mjs",
+    "**/*.cjs",
+    "../commitlint.config.ts",
+    "../packages/superdoc/scripts/public-output-receipt.mjs"
+  ]
+}

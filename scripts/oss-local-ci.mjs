@@ -331,7 +331,7 @@ const LANES = [
     id: 'ci-dts-shadows',
     title: 'Check .d.ts shadows',
     workflow: resolveOrbitWorkflow('.github/workflows/declarations.yml', '.d.ts shadow validation'),
-    stages: [{ id: 'check', title: 'Check .d.ts shadows', ...sh('node scripts/check-dts-shadows.mjs') }],
+    stages: [{ id: 'check', title: 'Check .d.ts shadows', ...sh('node scripts/check-dts-shadows.mts') }],
   },
   {
     id: 'ci-examples',
@@ -339,7 +339,7 @@ const LANES = [
     workflow: resolveOrbitWorkflow('.github/workflows/examples.yml', 'extended examples validation'),
     stages: [
       { id: 'go-links', title: 'Check permanent example links', ...sh('pnpm run check:go-links') },
-      { id: 'examples-reset', title: 'Verify the examples reset', ...sh('node scripts/check-examples.mjs') },
+      { id: 'examples-reset', title: 'Verify the examples reset', ...sh('node scripts/check-examples.mts') },
     ],
   },
 ];

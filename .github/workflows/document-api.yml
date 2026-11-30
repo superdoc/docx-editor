@@ -38,7 +38,7 @@ jobs:
               # fail this workflow.
               - 'apps/docs/scripts/generate-document-api-reference.ts'
               - 'apps/docs/lib/document-api-reference/**'
-              - 'scripts/check-public-docapi.mjs'
+              - 'scripts/check-public-docapi.mts'
               - '.nvmrc'
               - 'package.json'
               - 'pnpm-lock.yaml'

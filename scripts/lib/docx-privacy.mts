@@ -8,16 +8,7 @@ const DEFLATED = 8;
 const ENCRYPTED_ENTRY_FLAG = 0x0001;
 const LOCAL_SIGNATURE = 0x04034b50;
 
-/**
- * An XML part as text, honouring its byte-order mark.
- *
- * Word writes UTF-8, but a part saved as UTF-16 decodes to NUL-separated
- * letters under a UTF-8 read, and every metadata regex then matches nothing.
- *
- * @param {Buffer} raw
- * @returns {string}
- */
-export function decodeXmlPart(raw) {
+export function decodeXmlPart(raw: Buffer): string {
   if (raw.length >= 2 && raw[0] === 0xff && raw[1] === 0xfe) return raw.subarray(2).toString('utf16le');
   if (raw.length >= 2 && raw[0] === 0xfe && raw[1] === 0xff) {
     const body = raw.subarray(2);
@@ -35,40 +26,37 @@ export function decodeXmlPart(raw) {
   return raw.toString('utf8');
 }
 
-/**
- * Serialize XML back into a part, keeping the declaration true of the bytes.
- *
- * Everything here writes UTF-8, including parts that arrived as UTF-16 and were
- * decoded by `decodeXmlPart`. Writing UTF-8 bytes under an inherited
- * `encoding="UTF-16"` declaration produces a part that this gate reads back
- * fine — it sniffs the BOM — and that Word and any conforming XML parser
- * misdecode or reject. The declaration is the only thing a downstream reader
- * has to go on, so it has to name the encoding actually used.
- *
- * @param {string} text
- * @returns {Buffer}
- */
-export function encodeXmlPart(text) {
+export function encodeXmlPart(text: string): Buffer {
   const normalized = text.replace(
     /^(\uFEFF?\s*<\?xml\b[^?>]*?\bencoding\s*=\s*)(["'])[^"']*\2/i,
-    (whole, head, quote) => `${head}${quote}UTF-8${quote}`,
+    (whole: string, head: string, quote: string) => `${head}${quote}UTF-8${quote}`,
   );
   return Buffer.from(normalized, 'utf8');
 }
 
-export function readZipEntries(buffer) {
+export interface StoredDataSpan {
+  start: number;
+  end: number;
+}
+
+export interface ZipArchive {
+  entries: Map<string, Buffer>;
+  storedDataSpans: StoredDataSpan[];
+}
+
+export function readZipEntries(buffer: Buffer): Map<string, Buffer> {
   return readZipArchive(buffer).entries;
 }
 
-export function readZipArchive(buffer) {
+export function readZipArchive(buffer: Buffer): ZipArchive {
   const eocdOffset = findEndOfCentralDirectory(buffer);
   if (eocdOffset < 0) {
     throw new Error('Not a ZIP archive (no end-of-central-directory record).');
   }
   const entryCount = buffer.readUInt16LE(eocdOffset + 10);
   let offset = buffer.readUInt32LE(eocdOffset + 16);
-  const entries = new Map();
-  const storedDataSpans = [];
+  const entries = new Map<string, Buffer>();
+  const storedDataSpans: StoredDataSpan[] = [];
 
   for (let index = 0; index < entryCount; index += 1) {
     if (offset + 46 > buffer.length) {
@@ -127,7 +115,7 @@ export function readZipArchive(buffer) {
   return { entries, storedDataSpans };
 }
 
-function describesWholeDirectory(buffer, offset, size, entryCount) {
+function describesWholeDirectory(buffer: Buffer, offset: number, size: number, entryCount: number): boolean {
   let cursor = offset;
   for (let seen = 0; seen < entryCount; seen += 1) {
     if (cursor + 46 > buffer.length) return false;
@@ -140,7 +128,7 @@ function describesWholeDirectory(buffer, offset, size, entryCount) {
   return cursor - offset === size;
 }
 
-function findEndOfCentralDirectory(buffer) {
+function findEndOfCentralDirectory(buffer: Buffer): number {
   const minimum = Math.max(0, buffer.length - 66 * 1024);
   for (let index = buffer.length - 22; index >= minimum; index -= 1) {
     if (buffer.readUInt32LE(index) !== EOCD_SIGNATURE) continue;
@@ -164,19 +152,9 @@ function findEndOfCentralDirectory(buffer) {
   return -1;
 }
 
-/**
- * Serialize entries back into a ZIP archive.
- *
- * Everything is DEFLATE-compressed with a zeroed timestamp so sanitizing the
- * same fixture twice produces byte-identical output. That keeps fixture diffs
- * reviewable and avoids gratuitous churn in git history.
- *
- * @param {Map<string, Buffer>} entries
- * @returns {Buffer}
- */
-export function writeZipEntries(entries) {
-  const locals = [];
-  const centrals = [];
+export function writeZipEntries(entries: ReadonlyMap<string, Buffer>): Buffer {
+  const locals: Buffer[] = [];
+  const centrals: Buffer[] = [];
   let offset = 0;
 
   for (const [name, content] of entries) {
@@ -249,7 +227,7 @@ const CRC_TABLE = (() => {
   return table;
 })();
 
-function crc32(buffer) {
+function crc32(buffer: Uint8Array): number {
   let crc = -1;
   for (let index = 0; index < buffer.length; index += 1) {
     crc = (crc >>> 8) ^ CRC_TABLE[(crc ^ buffer[index]) & 0xff];
@@ -277,8 +255,8 @@ export const CONTENT_TYPE_NAME_PATTERN =
 
 const START_TAG_PATTERN = /<[A-Za-z_](?:[^>"']|"[^"]*"|'[^']*')*>/g;
 
-export function contentTypeNames(xml) {
-  const values = [];
+export function contentTypeNames(xml: string): string[] {
+  const values: string[] = [];
   START_TAG_PATTERN.lastIndex = 0;
   for (const tag of xml.matchAll(START_TAG_PATTERN)) {
     CONTENT_TYPE_NAME_PATTERN.lastIndex = 0;
@@ -289,20 +267,20 @@ export function contentTypeNames(xml) {
   return values;
 }
 
-export const elementNameSource = (localName) => `(?:[A-Za-z_][\\w.-]*:)?${localName}`;
+export const elementNameSource = (localName: string): string => `(?:[A-Za-z_][\\w.-]*:)?${localName}`;
 
-export const elementEndSource = (localName) => `</${elementNameSource(localName)}\\s*>`;
+export const elementEndSource = (localName: string): string => `</${elementNameSource(localName)}\\s*>`;
 
 const START_TAG_ATTRIBUTES = String.raw`(?:"[^"]*"|'[^']*'|[^>"'])*`;
 
-export function pairedElementPattern(localName, flags = 'gi') {
+export function pairedElementPattern(localName: string, flags = 'gi'): RegExp {
   return new RegExp(
     `(<${elementNameSource(localName)}${START_TAG_ATTRIBUTES}>)([\\s\\S]*?)(${elementEndSource(localName)})`,
     flags,
   );
 }
 
-export function emptyElementPattern(localName, flags = 'gi') {
+export function emptyElementPattern(localName: string, flags = 'gi'): RegExp {
   const open = `<${elementNameSource(localName)}${START_TAG_ATTRIBUTES}`;
   return new RegExp(`${open}/>|${open}>\\s*${elementEndSource(localName)}`, flags);
 }
@@ -311,8 +289,13 @@ const RECEIVER_NAME_TAGS = ['Assembly', 'Class'];
 
 const SHIPPED_WITH_SHAREPOINT = /^(?:Microsoft|System)\./;
 
-export function organizationReceivers(xml) {
-  const found = [];
+export interface OrganizationReceiver {
+  tag: string;
+  value: string;
+}
+
+export function organizationReceivers(xml: string): OrganizationReceiver[] {
+  const found: OrganizationReceiver[] = [];
   const receiverBlocks = [...xml.matchAll(pairedElementPattern('Receivers'))].map((match) => match[2]);
   if (receiverBlocks.length === 0) return found;
   const insideReceivers = receiverBlocks.join('\n');
@@ -326,7 +309,7 @@ export function organizationReceivers(xml) {
   return found;
 }
 
-export function isGenericContentTypeName(value) {
+export function isGenericContentTypeName(value: unknown): boolean {
   return WORD_DEFAULT_CONTENT_TYPE_NAMES.has(String(value).trim().toLowerCase());
 }
 
@@ -352,17 +335,17 @@ const TOOL_CUSTOM_PROPERTIES = new Set([
 const DOCUMENT_MANAGEMENT_PROPERTY_NAME =
   /^(_dlc_|ContentTypeId$|eDOCS|iManage|NRPortbl|ClientID$|MatterID$|db_contract|.*-Document-ID$)/i;
 
-export function isReportableCustomProperty(name) {
+export function isReportableCustomProperty(name: string): boolean {
   return !TOOL_CUSTOM_PROPERTIES.has(name);
 }
 
-function customProperties(xml) {
-  const results = [];
+function customProperties(xml: string): { name: string; value: string }[] {
+  const results: { name: string; value: string }[] = [];
   const pattern = new RegExp(
     `<${elementNameSource('property')}\\b[^>]*\\bname\\s*=\\s*(?:"([^"]*)"|'([^']*)')[^>]*>([\\s\\S]*?)${elementEndSource('property')}`,
     'gi',
   );
-  let match;
+  let match: RegExpExecArray | null;
   while ((match = pattern.exec(xml)) !== null) {
     const value = match[3].replace(/<[^>]*>/g, '').trim();
     results.push({ name: (match[1] ?? match[2] ?? '').trim(), value });
@@ -370,12 +353,12 @@ function customProperties(xml) {
   return results;
 }
 
-function addsCredentialsOrContent(url) {
+function addsCredentialsOrContent(url: URL): boolean {
   return Boolean(url.username || url.password || url.search || url.hash);
 }
 
-export function isStandardsNamespace(url) {
-  let parsed;
+export function isStandardsNamespace(url: string): boolean {
+  let parsed: URL;
   try {
     parsed = new URL(url);
   } catch {
@@ -385,29 +368,29 @@ export function isStandardsNamespace(url) {
   return STANDARDS_NAMESPACE_HOSTS.includes(parsed.hostname.toLowerCase());
 }
 
-function blankXmlCommentsKeepingOffsets(xml) {
+function blankXmlCommentsKeepingOffsets(xml: string): string {
   return xml.replace(/<!--[\s\S]*?-->/g, (match) => ' '.repeat(match.length));
 }
 
-const localNameOf = (tag) => (tag.includes(':') ? tag.split(':').pop() : tag);
+const localNameOf = (tag: string): string => (tag.includes(':') ? (tag.split(':').at(-1) ?? tag) : tag);
 
-function everyTextValueOf(xml, tag) {
+function everyTextValueOf(xml: string, tag: string): string[] {
   const localName = escapeRegex(localNameOf(tag));
   return [...blankXmlCommentsKeepingOffsets(xml).matchAll(pairedElementPattern(localName, 'gi'))]
     .map((match) => match[2].trim())
     .filter(Boolean);
 }
 
-function escapeRegex(value) {
+function escapeRegex(value: string): string {
   return String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-function startTagAttributeValues(xml, attribute) {
-  const values = [];
+function startTagAttributeValues(xml: string, attribute: string): string[] {
+  const values: string[] = [];
   const pattern = new RegExp(`${attribute}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`, 'gi');
   START_TAG_PATTERN.lastIndex = 0;
   const tags = [...xml.matchAll(START_TAG_PATTERN)].map((tag) => tag[0]).join('\n');
-  let match;
+  let match: RegExpExecArray | null;
   while ((match = pattern.exec(tags)) !== null) {
     const value = (match[1] ?? match[2] ?? '').trim();
     if (value) values.push(value);
@@ -424,28 +407,28 @@ const OLE_DIRECTORY_ENTRY_LENGTH = 128;
 const OLE_EMPTY_DIRECTORY_ENTRY = 0;
 const ENCRYPTED_PACKAGE_MARKERS = new Set(['ENCRYPTIONINFO', 'ENCRYPTEDPACKAGE', '\u0006DATASPACES']);
 
-export function isOleCompoundFile(buffer) {
+export function isOleCompoundFile(buffer: Buffer): boolean {
   return (
     buffer.length >= OLE_COMPOUND_FILE_MAGIC.length &&
     buffer.subarray(0, OLE_COMPOUND_FILE_MAGIC.length).equals(OLE_COMPOUND_FILE_MAGIC)
   );
 }
 
-export function oleDirectoryNames(buffer) {
+export function oleDirectoryNames(buffer: Buffer): string[] | null {
   if (!isOleCompoundFile(buffer) || buffer.length < OLE_HEADER_LENGTH) return null;
   const sectorShift = buffer.readUInt16LE(30);
   if (sectorShift !== 9 && sectorShift !== 12) return null;
   const sectorSize = 2 ** sectorShift;
-  const sectorStart = (sector) => (sector + 1) * sectorSize;
-  const sectorIsWhole = (sector) => sectorStart(sector) + sectorSize <= buffer.length;
+  const sectorStart = (sector: number): number => (sector + 1) * sectorSize;
+  const sectorIsWhole = (sector: number): boolean => sectorStart(sector) + sectorSize <= buffer.length;
   const fatSectorCount = buffer.readUInt32LE(44);
 
-  const fatSectors = [];
+  const fatSectors: number[] = [];
   for (let slot = 0; slot < OLE_HEADER_FAT_SECTOR_SLOTS && fatSectors.length < fatSectorCount; slot += 1) {
     fatSectors.push(buffer.readUInt32LE(76 + slot * 4));
   }
-  const difatSeen = new Set();
-  for (let difat = buffer.readUInt32LE(68); fatSectors.length < fatSectorCount; ) {
+  const difatSeen = new Set<number>();
+  for (let difat = buffer.readUInt32LE(68); fatSectors.length < fatSectorCount;) {
     if (difat === OLE_END_OF_CHAIN || difatSeen.has(difat) || !sectorIsWhole(difat)) return null;
     difatSeen.add(difat);
     for (let slot = 0; slot < sectorSize / 4 - 1 && fatSectors.length < fatSectorCount; slot += 1) {
@@ -456,14 +439,16 @@ export function oleDirectoryNames(buffer) {
   if (fatSectors.some((sector) => sector === OLE_FREE_SECTOR || !sectorIsWhole(sector))) return null;
 
   const entriesPerFatSector = sectorSize / 4;
-  const nextSector = (sector) => {
+  const nextSector = (sector: number): number | null => {
     const fatSector = fatSectors[Math.floor(sector / entriesPerFatSector)];
-    return fatSector === undefined ? null : buffer.readUInt32LE(sectorStart(fatSector) + (sector % entriesPerFatSector) * 4);
+    return fatSector === undefined
+      ? null
+      : buffer.readUInt32LE(sectorStart(fatSector) + (sector % entriesPerFatSector) * 4);
   };
 
-  const names = [];
-  const directorySeen = new Set();
-  for (let sector = buffer.readUInt32LE(48); sector !== OLE_END_OF_CHAIN; sector = nextSector(sector)) {
+  const names: string[] = [];
+  const directorySeen = new Set<number>();
+  for (let sector: number | null = buffer.readUInt32LE(48); sector !== OLE_END_OF_CHAIN; sector = nextSector(sector)) {
     if (sector === null || directorySeen.has(sector) || !sectorIsWhole(sector)) return null;
     directorySeen.add(sector);
     for (let entry = 0; entry < sectorSize / OLE_DIRECTORY_ENTRY_LENGTH; entry += 1) {
@@ -477,13 +462,13 @@ export function oleDirectoryNames(buffer) {
   return names;
 }
 
-export function isEncryptedDocx(buffer) {
+export function isEncryptedDocx(buffer: Buffer): boolean {
   if (!isOleCompoundFile(buffer)) return false;
   const names = oleDirectoryNames(buffer);
   return names === null || names.some((name) => ENCRYPTED_PACKAGE_MARKERS.has(name.toUpperCase()));
 }
 
-const XML_NAMED_ENTITIES = new Map([
+const XML_NAMED_ENTITIES = new Map<string, string>([
   ['amp', '&'],
   ['lt', '<'],
   ['gt', '>'],
@@ -491,75 +476,40 @@ const XML_NAMED_ENTITIES = new Map([
   ['apos', "'"],
 ]);
 
-/**
- * XML text as the character data it denotes.
- *
- * A parser resolves entities before anything reads the value, so
- * `ACME&#45;FILE` *is* `ACME-FILE` on the page and `https&#58;//host` is a URL.
- * Matching the raw spelling made the encoding the gate, the same way an escaped
- * JS string literal once did in the export scanner.
- *
- * @param {string} text
- * @returns {string}
- */
-export function decodeXmlEntities(text) {
+export function decodeXmlEntities(text: string): string {
   if (/<!\[CDATA\[[\s\S]*?\]\]>/.test(text)) {
     return text.replace(
       /<!\[CDATA\[([\s\S]*?)\]\]>|([\s\S]+?)(?=<!\[CDATA\[[\s\S]*?\]\]>|$)/g,
-      (whole, inside, outside) => (inside !== undefined ? inside : decodeEntitiesOnly(outside ?? '')),
+      (whole: string, inside: string | undefined, outside: string | undefined) =>
+        inside !== undefined ? inside : decodeEntitiesOnly(outside ?? ''),
     );
   }
   return decodeEntitiesOnly(text);
 }
 
-/**
- * Entity references only, with no CDATA handling. Split out so the CDATA branch
- * above cannot recurse into itself.
- *
- * @param {string} text
- * @returns {string}
- */
-function decodeEntitiesOnly(text) {
+function decodeEntitiesOnly(text: string): string {
   if (!text.includes('&')) return text;
-  return text.replace(/&(?:#(\d+)|#[xX]([0-9a-fA-F]+)|([A-Za-z][A-Za-z0-9]*));/g, (whole, decimal, hex, named) => {
-    if (decimal !== undefined || hex !== undefined) {
-      const value = Number.parseInt(decimal ?? hex, decimal !== undefined ? 10 : 16);
-      return Number.isFinite(value) && value >= 0 && value <= 0x10ffff ? String.fromCodePoint(value) : whole;
-    }
-    return XML_NAMED_ENTITIES.get(named.toLowerCase()) ?? whole;
-  });
+  return text.replace(
+    /&(?:#(\d+)|#[xX]([0-9a-fA-F]+)|([A-Za-z][A-Za-z0-9]*));/g,
+    (whole: string, decimal: string | undefined, hex: string | undefined, named: string) => {
+      const digits = decimal ?? hex;
+      if (digits !== undefined) {
+        const value = Number.parseInt(digits, decimal !== undefined ? 10 : 16);
+        return Number.isFinite(value) && value >= 0 && value <= 0x10ffff ? String.fromCodePoint(value) : whole;
+      }
+      return XML_NAMED_ENTITIES.get(named.toLowerCase()) ?? whole;
+    },
+  );
 }
 
-/**
- * An attribute's value, decoded.
- *
- * Delimiters are located in the raw text and only the value between them is
- * decoded, because an XML reader resolves character references inside a value
- * rather than around it. Decoding first lets an encoded quote act as a
- * delimiter and silently truncate the value.
- *
- * @param {string} element raw start tag
- * @param {string} name attribute local name
- * @returns {string}
- */
-export function attributeValueOf(element, name) {
+export function attributeValueOf(element: string, name: string): string {
   const match = new RegExp(`(?:^|\\s)(?:[A-Za-z_][\\w.-]*:)?${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`, 'i').exec(
     element,
   );
   return decodeXmlEntities(match?.[1] ?? match?.[2] ?? '');
 }
 
-/**
- * Character data as XML text.
- *
- * The inverse of `decodeXmlEntities`, for writing back text that was decoded
- * before it was matched. Only the characters that would otherwise change the
- * markup are escaped.
- *
- * @param {string} text
- * @returns {string}
- */
-export function encodeXmlText(text) {
+export function encodeXmlText(text: string): string {
   return text.replace(/[&<>]/g, (character) => (character === '&' ? '&amp;' : character === '<' ? '&lt;' : '&gt;'));
 }
 
@@ -568,7 +518,7 @@ export const TEXT_ELEMENTS = ['t', 'delText'];
 export const VISIBLE_TEXT_PARTS =
   /^word\/(?:document\d*|header\d*|footer\d*|footnotes\d*|endnotes\d*|comments\d*|commentsExtended\d*|commentsIds\d*)\.xml$/i;
 
-export function visibleTextReadings(xml) {
+export function visibleTextReadings(xml: string): { joined: string; spaced: string } {
   const nodes = TEXT_ELEMENTS.flatMap((localName) => [...xml.matchAll(pairedElementPattern(localName))])
     .sort((left, right) => left.index - right.index)
     .map((match) => decodeXmlEntities(match[2]));
@@ -608,7 +558,7 @@ const APPROVED_RELATIONSHIP_PATTERNS = [ENCYCLOPEDIA_ARTICLE];
 
 const RFC_2606_RESERVED_HOST_OR_SUBDOMAIN = /^(?:[^.]+\.)*example\.(?:com|org|net)$/i;
 
-function isPrivateHost(hostname) {
+function isPrivateHost(hostname: string): boolean {
   const host = hostname.toLowerCase().replace(/^\[|\]$/g, '');
   if (host === 'localhost' || host === '::1' || host.endsWith('.local') || host.endsWith('.internal')) return true;
   if (!host.includes('.') && !host.includes(':')) return true;
@@ -622,16 +572,18 @@ function isPrivateHost(hostname) {
   );
 }
 
-function isReviewedTarget(target) {
-  return APPROVED_RELATIONSHIP_TARGETS.has(target) || APPROVED_RELATIONSHIP_PATTERNS.some((pattern) => pattern.test(target));
+function isReviewedTarget(target: string): boolean {
+  return (
+    APPROVED_RELATIONSHIP_TARGETS.has(target) || APPROVED_RELATIONSHIP_PATTERNS.some((pattern) => pattern.test(target))
+  );
 }
 
-export function relationshipTargetProblem(target) {
+export function relationshipTargetProblem(target: unknown): string | null {
   const raw = String(target ?? '').trim();
   if (!raw) return null;
   if (isReviewedTarget(raw)) return null;
 
-  let url;
+  let url: URL;
   try {
     url = new URL(raw);
   } catch {
@@ -657,33 +609,39 @@ const MARKUP_TAG = /<\/?[^\s>/!?](?:[^>"']|"[^"]*"|'[^']*')*>/g;
 const QUOTED_VALUE = /"[^"]*"|'[^']*'/g;
 const NON_ASCII = /[^\x00-\x7f]/;
 
-function usesNonAsciiXmlName(xml) {
-  return [...blankXmlCommentsKeepingOffsets(xml).matchAll(MARKUP_TAG)]
-    .some((tag) => NON_ASCII.test(tag[0].replace(QUOTED_VALUE, '""')));
+function usesNonAsciiXmlName(xml: string): boolean {
+  return [...blankXmlCommentsKeepingOffsets(xml).matchAll(MARKUP_TAG)].some((tag) =>
+    NON_ASCII.test(tag[0].replace(QUOTED_VALUE, '""')),
+  );
 }
 
 const MARKUP_DECLARATION = /<!(?!--|\[CDATA\[)/;
 const ANY_RELATIONSHIP_START = /<(?:[A-Za-z_][\w.-]*:)?Relationship[\s/>]/g;
 
-function xmlPartProblem(name, raw) {
+function xmlPartProblem(name: string, raw: Buffer): string | null {
   const xml = decodeXmlPart(raw);
   if (xml.includes('\u0000')) return 'is not in an encoding this reader understands';
   if (MARKUP_DECLARATION.test(blankXmlCommentsKeepingOffsets(xml))) return 'declares a DOCTYPE or entity';
   if (usesNonAsciiXmlName(xml)) return 'uses an XML name outside ASCII';
   if (RELATIONSHIPS_PART.test(name)) {
     const starts = blankXmlCommentsKeepingOffsets(xml).match(ANY_RELATIONSHIP_START)?.length ?? 0;
-    const empty = [...blankXmlCommentsKeepingOffsets(xml).matchAll(emptyElementPattern('Relationship'))]
-      .filter((element) => !/>\s*<\//.test(element[0])).length;
+    const empty = [...blankXmlCommentsKeepingOffsets(xml).matchAll(emptyElementPattern('Relationship'))].filter(
+      (element) => !/>\s*<\//.test(element[0]),
+    ).length;
     if (starts !== empty) return 'has a relationship this reader cannot parse';
   }
-  if (!/^word\//i.test(name) && REVIEWER_IDENTITY_ATTRIBUTES.some(({ attribute }) =>
-    new RegExp(`\\s${attribute}\\s*=`).test(blankXmlCommentsKeepingOffsets(xml)))) {
+  if (
+    !/^word\//i.test(name) &&
+    REVIEWER_IDENTITY_ATTRIBUTES.some(({ attribute }) =>
+      new RegExp(`\\s${attribute}\\s*=`).test(blankXmlCommentsKeepingOffsets(xml)),
+    )
+  ) {
     return 'carries reviewer identities outside word/';
   }
   return null;
 }
 const PACKAGE_RELATIONSHIPS_PART = '_rels/.rels';
-const PROPERTY_PART_FOR_TYPE = new Map([
+const PROPERTY_PART_FOR_TYPE = new Map<string, string>([
   ['core-properties', CORE_PROPERTIES_PART],
   ['extended-properties', APP_PROPERTIES_PART],
   ['custom-properties', CUSTOM_PROPERTIES_PART],
@@ -691,7 +649,14 @@ const PROPERTY_PART_FOR_TYPE = new Map([
 const CUSTOM_XML_STORE_PART = /^customXml\/item(?:Props)?\d*\.xml$/i;
 export const RELATIONSHIPS_PART = /(?:^|\/)_rels\/[^/]*\.rels$/i;
 
-const CORE_IDENTITY_TAGS = ['dc:creator', 'cp:lastModifiedBy', 'dc:title', 'dc:subject', 'cp:keywords', 'dc:description'];
+const CORE_IDENTITY_TAGS = [
+  'dc:creator',
+  'cp:lastModifiedBy',
+  'dc:title',
+  'dc:subject',
+  'cp:keywords',
+  'dc:description',
+];
 const APP_IDENTITY_TAGS = ['Company', 'Manager'];
 
 const REVIEWER_IDENTITY_ATTRIBUTES = [
@@ -703,11 +668,32 @@ const REVIEWER_IDENTITY_ATTRIBUTES = [
 const HTTP_URL_ANY_SCHEME_CASE = /https?:\/\/[^\s"'<>]+/gi;
 const EXTERNAL_TARGET_MODE = /^External$/i;
 
-function addIdentity(identities, kind, value) {
+export interface DocxIdentity {
+  kind: string;
+  value: string;
+}
+
+export interface DocxInspection {
+  identities: DocxIdentity[];
+  taxonomy: string[];
+  bodyStamps: string[];
+  relationships: string[];
+  encrypted: boolean;
+}
+
+export interface DocxPrivacyFinding {
+  kind: string;
+  detail: string;
+}
+
+function addIdentity(identities: DocxIdentity[], kind: string, value: string): void {
   if (value && String(value).trim()) identities.push({ kind, value: String(value).trim() });
 }
 
-function addPropertyIdentities(identities, { core, app, custom }) {
+function addPropertyIdentities(
+  identities: DocxIdentity[],
+  { core, app, custom }: { core: string; app: string; custom: string },
+): void {
   for (const tag of CORE_IDENTITY_TAGS) {
     for (const value of everyTextValueOf(core, tag)) addIdentity(identities, tag, value);
   }
@@ -729,7 +715,7 @@ function addPropertyIdentities(identities, { core, app, custom }) {
   }
 }
 
-function addReviewerIdentities(identities, entries) {
+function addReviewerIdentities(identities: DocxIdentity[], entries: ReadonlyMap<string, Buffer>): void {
   for (const [name, content] of entries) {
     if (!ANY_WORD_XML_PART.test(name)) continue;
     const xml = decodeXmlPart(content);
@@ -739,8 +725,8 @@ function addReviewerIdentities(identities, entries) {
   }
 }
 
-function customXmlTaxonomy(entries) {
-  const taxonomy = [];
+function customXmlTaxonomy(entries: ReadonlyMap<string, Buffer>): string[] {
+  const taxonomy: string[] = [];
   for (const [name, content] of entries) {
     if (!CUSTOM_XML_STORE_PART.test(name)) continue;
     const xml = decodeXmlPart(content);
@@ -760,14 +746,14 @@ function customXmlTaxonomy(entries) {
   return taxonomy;
 }
 
-const isSanitizerStampOrItsPrefix = (stamp) => SANITIZER_SYNTHETIC_STAMP.startsWith(stamp);
+const isSanitizerStampOrItsPrefix = (stamp: string): boolean => SANITIZER_SYNTHETIC_STAMP.startsWith(stamp);
 
-function visibleDocumentStamps(entries) {
-  const bodyStamps = [];
+function visibleDocumentStamps(entries: ReadonlyMap<string, Buffer>): string[] {
+  const bodyStamps: string[] = [];
   for (const [name, content] of entries) {
     if (!VISIBLE_TEXT_PARTS.test(name)) continue;
     const { joined, spaced } = visibleTextReadings(decodeXmlPart(content));
-    const seenStamps = new Set();
+    const seenStamps = new Set<string>();
     for (const text of [spaced, joined]) {
       for (const match of text.matchAll(DOCUMENT_STAMP_PATTERN)) {
         const stamp = match[0].trim();
@@ -781,8 +767,8 @@ function visibleDocumentStamps(entries) {
   return bodyStamps;
 }
 
-function unpublishableRelationships(entries) {
-  const relationships = [];
+function unpublishableRelationships(entries: ReadonlyMap<string, Buffer>): string[] {
+  const relationships: string[] = [];
   for (const [name, content] of entries) {
     if (!RELATIONSHIPS_PART.test(name)) continue;
     for (const element of decodeXmlPart(content).matchAll(emptyElementPattern('Relationship'))) {
@@ -795,24 +781,27 @@ function unpublishableRelationships(entries) {
   return relationships;
 }
 
-export function inspectDocx(buffer) {
+export function inspectDocx(buffer: Buffer): DocxInspection {
   if (isEncryptedDocx(buffer)) {
     return { identities: [], taxonomy: [], bodyStamps: [], relationships: [], encrypted: true };
   }
   const entries = readZipEntries(buffer);
-  const read = (name) => (entries.has(name) ? decodeXmlPart(entries.get(name)) : '');
+  const read = (name: string): string => {
+    const content = entries.get(name);
+    return content === undefined ? '' : decodeXmlPart(content);
+  };
   for (const [name, content] of entries) {
     const problem = XML_PART.test(name) ? xmlPartProblem(name, content) : null;
     if (problem) throw new Error(`Part ${name} ${problem}.`);
   }
   for (const element of read(PACKAGE_RELATIONSHIPS_PART).matchAll(emptyElementPattern('Relationship'))) {
-    const expected = PROPERTY_PART_FOR_TYPE.get(attributeValueOf(element[0], 'Type').split('/').pop());
+    const expected = PROPERTY_PART_FOR_TYPE.get(attributeValueOf(element[0], 'Type').split('/').at(-1) ?? '');
     if (expected && attributeValueOf(element[0], 'Target').replace(/^\//, '') !== expected) {
       throw new Error(`Package properties are stored outside ${expected}.`);
     }
   }
 
-  const identities = [];
+  const identities: DocxIdentity[] = [];
   addPropertyIdentities(identities, {
     core: read(CORE_PROPERTIES_PART),
     app: read(APP_PROPERTIES_PART),
@@ -829,16 +818,16 @@ export function inspectDocx(buffer) {
   };
 }
 
-const REVIEWED_EXCEPTIONS = new Map([]);
+const REVIEWED_EXCEPTIONS = new Map<string, string>([]);
 
-const isWordOwnerFile = (relativePath) => relativePath.split('/').at(-1).startsWith('~$');
+const isWordOwnerFile = (relativePath: string): boolean => (relativePath.split('/').at(-1) ?? '').startsWith('~$');
 
-function isApprovedIdentity(value) {
+function isApprovedIdentity(value: unknown): boolean {
   const trimmed = String(value ?? '').trim();
   return !trimmed || SYNTHETIC_IDENTITIES.has(trimmed);
 }
 
-export function docxPrivacyFindings(relativePath, bytes) {
+export function docxPrivacyFindings(relativePath: string, bytes: Buffer): DocxPrivacyFinding[] {
   if (isWordOwnerFile(relativePath)) {
     return [
       {
@@ -851,14 +840,14 @@ export function docxPrivacyFindings(relativePath, bytes) {
   const digest = createHash('sha256').update(bytes).digest('hex');
   if (REVIEWED_EXCEPTIONS.has(digest)) return [];
 
-  let report;
+  let report: DocxInspection;
   try {
     report = inspectDocx(bytes);
   } catch (error) {
-    return [{ kind: 'unreadable', detail: error.message }];
+    return [{ kind: 'unreadable', detail: error instanceof Error ? error.message : String(error) }];
   }
 
-  const findings = [];
+  const findings: DocxPrivacyFinding[] = [];
   for (const { kind, value } of report.identities) {
     if (!isApprovedIdentity(value)) findings.push({ kind, detail: value });
   }

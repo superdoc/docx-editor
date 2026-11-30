@@ -7,6 +7,6 @@ export default defineConfig({
   test: {
     name: 'public-scripts',
     environment: 'node',
-    include: ['__tests__/docx-privacy.test.mjs'],
+    include: ['__tests__/docx-privacy.test.mts'],
   },
 });

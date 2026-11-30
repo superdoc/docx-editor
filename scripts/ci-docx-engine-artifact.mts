@@ -3,6 +3,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import {
+  type Stats,
   existsSync,
   lstatSync,
   mkdirSync,
@@ -17,11 +18,8 @@ import {
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import {
-  canonicalJson,
-  observeEngineInputIdentity,
-  verifyPreparedEngine,
-} from './engine-prepared-input.mjs';
+import { canonicalJson, observeEngineInputIdentity, verifyPreparedEngine } from './engine-prepared-input.mjs';
+import { isRecord } from './lib/object-guards.mts';
 
 export const ENGINE_CONSUMER_ARTIFACT_SCHEMA = 'superdoc-engine-consumer-artifact.v1';
 
@@ -32,27 +30,122 @@ const installedRoot = path.join(publicRoot, 'packages', 'superdoc', 'node_module
 const receiptName = 'engine-consumer-receipt.json';
 const digestPattern = /^[0-9a-f]{64}$/u;
 
-function sha256(value) {
+type JsonRecord = Record<string, unknown>;
+
+export interface EngineConsumerReceiptBody {
+  schema: typeof ENGINE_CONSUMER_ARTIFACT_SCHEMA;
+  package: { name: '@superdoc/docx-engine'; version: unknown };
+  producerReceiptDigest: string;
+  producerInputIdentityDigest: string;
+  surfaces: { dist: string; 'dist-cdn': string };
+  tarball: { path: string; sha256: string; sizeBytes: number };
+}
+
+export interface EngineConsumerReceipt extends JsonRecord {
+  schema: typeof ENGINE_CONSUMER_ARTIFACT_SCHEMA;
+  package: JsonRecord & { name: '@superdoc/docx-engine'; version: string };
+  producerReceiptDigest: string;
+  producerInputIdentityDigest: string;
+  surfaces: JsonRecord & { dist: string; 'dist-cdn': string };
+  tarball: JsonRecord & { path: string; sha256: string; sizeBytes: number };
+  digest: string;
+}
+
+export interface VerifiedEngineConsumerArtifact {
+  engineArchive: string;
+  receipt: EngineConsumerReceipt;
+  receiptPath: string;
+}
+
+export interface WrittenEngineConsumerReceipt {
+  filePath: string;
+  receipt: EngineConsumerReceiptBody & { digest: string };
+}
+
+interface RunOptions {
+  cwd?: string;
+  env?: NodeJS.ProcessEnv;
+}
+
+export type EngineArtifactCommandRunner = (executable: string, args: string[], options?: RunOptions) => void;
+
+type Checkpoint = (name: string) => void;
+
+interface PreparedEngineVerification {
+  v2Root: string;
+  expectedVersion: unknown;
+  surfaces?: string[];
+  currentInputIdentity?: unknown;
+  expectedBuildProfile?: 'canonical' | 'eval-fast';
+}
+
+interface PreparedEngineInputs {
+  verify(options: PreparedEngineVerification): { receipt: { digest: string; buildProfile: unknown } };
+}
+
+const preparedEngineInputs: PreparedEngineInputs = { verify: verifyPreparedEngine };
+
+function field(value: unknown, key: string): unknown {
+  return isRecord(value) ? value[key] : undefined;
+}
+
+function recordOrEmpty(value: unknown): JsonRecord {
+  return isRecord(value) ? value : {};
+}
+
+function isDigest(value: unknown): value is string {
+  return typeof value === 'string' && digestPattern.test(value);
+}
+
+function errorMessage(error: unknown): unknown {
+  return field(error, 'message');
+}
+
+function sha256(value: string | Buffer): string {
   return createHash('sha256').update(value).digest('hex');
 }
 
-function sha256File(filePath) {
+function sha256File(filePath: string): string {
   return sha256(readFileSync(filePath));
 }
 
-function withDigest(body) {
+function withDigest<Body extends object>(body: Body): Body & { digest: string } {
   return { ...body, digest: sha256(canonicalJson(body)) };
 }
 
-function assertExactKeys(value, expected, label) {
+function assertExactKeys(value: unknown, expected: readonly string[], label: string): asserts value is JsonRecord {
   const actual = Object.keys(value ?? {}).sort();
   const sortedExpected = [...expected].sort();
-  if (canonicalJson(actual) !== canonicalJson(sortedExpected)) {
+  if (canonicalJson(actual) !== canonicalJson(sortedExpected) || !isRecord(value)) {
     throw new Error(`${label} has unsupported fields: ${actual.join(', ')}.`);
   }
 }
 
-function writeJsonAtomic(filePath, value) {
+function hasConsumerReceiptShape(receipt: JsonRecord): receipt is EngineConsumerReceipt {
+  const { package: identity, surfaces, tarball } = receipt;
+  return (
+    receipt.schema === ENGINE_CONSUMER_ARTIFACT_SCHEMA &&
+    isDigest(receipt.digest) &&
+    isRecord(identity) &&
+    identity.name === '@superdoc/docx-engine' &&
+    typeof identity.version === 'string' &&
+    isDigest(receipt.producerReceiptDigest) &&
+    isDigest(receipt.producerInputIdentityDigest) &&
+    isRecord(surfaces) &&
+    isDigest(surfaces.dist) &&
+    isDigest(surfaces['dist-cdn']) &&
+    isRecord(tarball) &&
+    isDigest(tarball.sha256) &&
+    typeof tarball.sizeBytes === 'number' &&
+    Number.isSafeInteger(tarball.sizeBytes) &&
+    tarball.sizeBytes >= 0 &&
+    typeof tarball.path === 'string' &&
+    /^superdoc-docx-engine-.+\.tgz$/u.test(tarball.path) &&
+    !tarball.path.includes('/')
+  );
+}
+
+function writeJsonAtomic(filePath: string, value: unknown): void {
   mkdirSync(path.dirname(filePath), { recursive: true });
   const temporaryPath = `${filePath}.${process.pid}.${randomBytes(6).toString('hex')}.tmp`;
   try {
@@ -63,7 +156,7 @@ function writeJsonAtomic(filePath, value) {
   }
 }
 
-function assertRegularFile(filePath, label) {
+function assertRegularFile(filePath: string, label: string): Stats {
   const state = lstatSync(filePath, { throwIfNoEntry: false });
   if (!state?.isFile() || state.isSymbolicLink()) {
     throw new Error(`${label} must be a regular file: ${filePath}.`);
@@ -71,12 +164,12 @@ function assertRegularFile(filePath, label) {
   return state;
 }
 
-function assertPlainTree(root, label) {
+function assertPlainTree(root: string, label: string): void {
   const state = lstatSync(root, { throwIfNoEntry: false });
   if (!state?.isDirectory() || state.isSymbolicLink()) {
     throw new Error(`${label} must be a regular directory: ${root}.`);
   }
-  const walk = (directory) => {
+  const walk = (directory: string): void => {
     for (const entry of readdirSync(directory, { withFileTypes: true })) {
       const absolute = path.join(directory, entry.name);
       if (entry.isSymbolicLink()) throw new Error(`${label} contains a symlink: ${absolute}.`);
@@ -87,11 +180,15 @@ function assertPlainTree(root, label) {
   walk(root);
 }
 
-export function engineConsumerReceiptPath(root = archiveRoot) {
+export function engineConsumerReceiptPath(root: string = archiveRoot): string {
   return path.join(root, receiptName);
 }
 
-export function createEnginePackArguments({ v2Root = engineRoot, destination = archiveRoot, localOnly = false } = {}) {
+export function createEnginePackArguments({
+  v2Root = engineRoot,
+  destination = archiveRoot,
+  localOnly = false,
+}: { v2Root?: string; destination?: string; localOnly?: boolean } = {}): string[] {
   return [
     path.join(v2Root, 'scripts', 'pack-v2-package.mjs'),
     '--package',
@@ -108,32 +205,38 @@ export function writeEngineConsumerArtifactReceipt({
   root = archiveRoot,
   engineArchive,
   verifiedEngine,
-}) {
+}: {
+  root?: string;
+  engineArchive: string;
+  verifiedEngine: unknown;
+}): WrittenEngineConsumerReceipt {
   const archiveState = assertRegularFile(engineArchive, 'DOCX Engine consumer tarball');
   const archiveRelative = path.relative(root, engineArchive).split(path.sep).join('/');
-  if (
-    archiveRelative.includes('/') ||
-    !/^superdoc-docx-engine-.+\.tgz$/u.test(archiveRelative)
-  ) {
+  if (archiveRelative.includes('/') || !/^superdoc-docx-engine-.+\.tgz$/u.test(archiveRelative)) {
     throw new Error('DOCX Engine consumer tarball must be one file directly under its artifact root.');
   }
-  const producerReceipt = verifiedEngine?.receipt;
+  const producerReceipt = field(verifiedEngine, 'receipt');
+  const producerReceiptDigest = field(producerReceipt, 'digest');
+  const producerInputIdentityDigest = field(field(producerReceipt, 'inputIdentity'), 'digest');
+  const surfaces = field(verifiedEngine, 'surfaces');
+  const distDigest = field(field(surfaces, 'dist'), 'digest');
+  const cdnDigest = field(field(surfaces, 'dist-cdn'), 'digest');
   if (
-    !digestPattern.test(producerReceipt?.digest ?? '') ||
-    !digestPattern.test(producerReceipt?.inputIdentity?.digest ?? '') ||
-    !digestPattern.test(verifiedEngine?.surfaces?.dist?.digest ?? '') ||
-    !digestPattern.test(verifiedEngine?.surfaces?.['dist-cdn']?.digest ?? '')
+    !isDigest(producerReceiptDigest) ||
+    !isDigest(producerInputIdentityDigest) ||
+    !isDigest(distDigest) ||
+    !isDigest(cdnDigest)
   ) {
     throw new Error('Verified DOCX Engine input is incomplete; cannot bind its consumer tarball.');
   }
-  const body = {
+  const body: EngineConsumerReceiptBody = {
     schema: ENGINE_CONSUMER_ARTIFACT_SCHEMA,
-    package: { name: '@superdoc/docx-engine', version: verifiedEngine.engineVersion },
-    producerReceiptDigest: producerReceipt.digest,
-    producerInputIdentityDigest: producerReceipt.inputIdentity.digest,
+    package: { name: '@superdoc/docx-engine', version: field(verifiedEngine, 'engineVersion') },
+    producerReceiptDigest,
+    producerInputIdentityDigest,
     surfaces: {
-      dist: verifiedEngine.surfaces.dist.digest,
-      'dist-cdn': verifiedEngine.surfaces['dist-cdn'].digest,
+      dist: distDigest,
+      'dist-cdn': cdnDigest,
     },
     tarball: {
       path: archiveRelative,
@@ -150,52 +253,33 @@ export function writeEngineConsumerArtifactReceipt({
 export function verifyEngineConsumerArtifact({
   root = archiveRoot,
   expectedProducerReceiptDigest = null,
-} = {}) {
+}: { root?: string; expectedProducerReceiptDigest?: string | null } = {}): VerifiedEngineConsumerArtifact {
   assertPlainTree(root, 'DOCX Engine consumer artifact');
   const receiptPath = engineConsumerReceiptPath(root);
   assertRegularFile(receiptPath, 'DOCX Engine consumer receipt');
-  let receipt;
+  let receipt: unknown;
   try {
     receipt = JSON.parse(readFileSync(receiptPath, 'utf8'));
   } catch (error) {
-    throw new Error(`DOCX Engine consumer receipt is unreadable: ${error.message}`);
+    throw new Error(`DOCX Engine consumer receipt is unreadable: ${errorMessage(error)}`);
   }
-  if (receipt?.schema !== ENGINE_CONSUMER_ARTIFACT_SCHEMA) {
-    throw new Error(`Unsupported DOCX Engine consumer receipt schema: ${receipt?.schema}.`);
+  const schema = field(receipt, 'schema');
+  if (schema !== ENGINE_CONSUMER_ARTIFACT_SCHEMA) {
+    throw new Error(`Unsupported DOCX Engine consumer receipt schema: ${schema}.`);
   }
   assertExactKeys(
     receipt,
-    [
-      'schema',
-      'package',
-      'producerReceiptDigest',
-      'producerInputIdentityDigest',
-      'surfaces',
-      'tarball',
-      'digest',
-    ],
+    ['schema', 'package', 'producerReceiptDigest', 'producerInputIdentityDigest', 'surfaces', 'tarball', 'digest'],
     'DOCX Engine consumer receipt',
   );
   assertExactKeys(receipt.package, ['name', 'version'], 'DOCX Engine consumer package');
   assertExactKeys(receipt.surfaces, ['dist', 'dist-cdn'], 'DOCX Engine consumer surfaces');
   assertExactKeys(receipt.tarball, ['path', 'sha256', 'sizeBytes'], 'DOCX Engine consumer tarball');
   const { digest, ...body } = receipt;
-  if (!digestPattern.test(digest ?? '') || digest !== sha256(canonicalJson(body))) {
+  if (!isDigest(digest) || digest !== sha256(canonicalJson(body))) {
     throw new Error('DOCX Engine consumer receipt failed its self-digest check.');
   }
-  if (
-    receipt.package?.name !== '@superdoc/docx-engine' ||
-    typeof receipt.package?.version !== 'string' ||
-    !digestPattern.test(receipt.producerReceiptDigest ?? '') ||
-    !digestPattern.test(receipt.producerInputIdentityDigest ?? '') ||
-    !digestPattern.test(receipt.surfaces?.dist ?? '') ||
-    !digestPattern.test(receipt.surfaces?.['dist-cdn'] ?? '') ||
-    !digestPattern.test(receipt.tarball?.sha256 ?? '') ||
-    !Number.isSafeInteger(receipt.tarball?.sizeBytes) ||
-    receipt.tarball.sizeBytes < 0 ||
-    !/^superdoc-docx-engine-.+\.tgz$/u.test(receipt.tarball?.path ?? '') ||
-    receipt.tarball.path.includes('/')
-  ) {
+  if (!hasConsumerReceiptShape(receipt)) {
     throw new Error('DOCX Engine consumer receipt has an invalid shape.');
   }
   if (expectedProducerReceiptDigest && receipt.producerReceiptDigest !== expectedProducerReceiptDigest) {
@@ -221,7 +305,14 @@ export function packEngine({
   run = runChecked,
   checkpoint = () => {},
   expectedBuildProfile,
-} = {}) {
+}: {
+  publicWorkspaceRoot?: string;
+  v2Root?: string;
+  root?: string;
+  run?: EngineArtifactCommandRunner;
+  checkpoint?: Checkpoint;
+  expectedBuildProfile?: 'canonical' | 'eval-fast';
+} = {}): WrittenEngineConsumerReceipt | null {
   if (!existsSync(path.join(v2Root, 'package.json'))) {
     rmSync(root, { recursive: true, force: true });
     console.log('[ci:docx-engine] No internal engine workspace found; using the installed package.');
@@ -237,10 +328,10 @@ export function packEngine({
   let nextMoved = false;
   try {
     mkdirSync(nextRoot);
-    const manifest = JSON.parse(readFileSync(path.join(v2Root, 'package.json'), 'utf8'));
-    const verifiedInput = verifyPreparedEngine({
+    const manifest: unknown = JSON.parse(readFileSync(path.join(v2Root, 'package.json'), 'utf8'));
+    const verifiedInput = preparedEngineInputs.verify({
       v2Root,
-      expectedVersion: manifest.version,
+      expectedVersion: field(manifest, 'version'),
       surfaces: ['dist', 'dist-cdn'],
       currentInputIdentity: observeEngineInputIdentity({ v2Root }),
       ...(expectedBuildProfile ? { expectedBuildProfile } : {}),
@@ -254,9 +345,9 @@ export function packEngine({
     for (const file of readdirSync(nextRoot)) {
       if (file.endsWith('.tgz') && path.join(nextRoot, file) !== engineArchive) rmSync(path.join(nextRoot, file));
     }
-    const verifiedEngine = verifyPreparedEngine({
+    const verifiedEngine = preparedEngineInputs.verify({
       v2Root,
-      expectedVersion: manifest.version,
+      expectedVersion: field(manifest, 'version'),
       surfaces: ['dist', 'dist-cdn'],
       currentInputIdentity: observeEngineInputIdentity({ v2Root }),
       ...(expectedBuildProfile ? { expectedBuildProfile } : {}),
@@ -273,9 +364,7 @@ export function packEngine({
     nextMoved = true;
     checkpoint('after-promote');
     rmSync(previousRoot, { recursive: true, force: true });
-    console.log(
-      `[ci:docx-engine] Packed ${path.basename(engineArchive)} (${written.receipt.digest.slice(0, 12)}).`,
-    );
+    console.log(`[ci:docx-engine] Packed ${path.basename(engineArchive)} (${written.receipt.digest.slice(0, 12)}).`);
     return { ...written, filePath: engineConsumerReceiptPath(root) };
   } catch (error) {
     if (nextMoved) rmSync(root, { recursive: true, force: true });
@@ -293,7 +382,14 @@ export function materializeEngine({
   consumerRoots = null,
   run = runChecked,
   checkpoint = () => {},
-} = {}) {
+}: {
+  publicWorkspaceRoot?: string;
+  root?: string;
+  destination?: string;
+  consumerRoots?: readonly string[] | null;
+  run?: EngineArtifactCommandRunner;
+  checkpoint?: Checkpoint;
+} = {}): (VerifiedEngineConsumerArtifact & { linkedRoots: string[] }) | null {
   if (!existsSync(root)) {
     console.log('[ci:docx-engine] No internal engine artifact found; using the installed package.');
     return null;
@@ -313,9 +409,11 @@ export function materializeEngine({
       cwd: publicWorkspaceRoot,
     });
     assertPlainTree(extractedRoot, 'Materialized DOCX Engine package');
-    const manifest = JSON.parse(readFileSync(path.join(extractedRoot, 'package.json'), 'utf8'));
-    if (manifest.name !== '@superdoc/docx-engine' || manifest.version !== verified.receipt.package.version) {
-      throw new Error(`Unexpected materialized package identity: ${manifest.name}@${manifest.version}.`);
+    const manifest: unknown = JSON.parse(readFileSync(path.join(extractedRoot, 'package.json'), 'utf8'));
+    const name = field(manifest, 'name');
+    const version = field(manifest, 'version');
+    if (name !== '@superdoc/docx-engine' || version !== verified.receipt.package.version) {
+      throw new Error(`Unexpected materialized package identity: ${name}@${version}.`);
     }
     for (const required of [
       'DOCX-ENGINE-LICENSE.md',
@@ -351,15 +449,26 @@ export function materializeEngine({
   return { ...verified, linkedRoots };
 }
 
-export function main(argv = process.argv.slice(2)) {
+export function main(
+  argv: string[] = process.argv.slice(2),
+): ReturnType<typeof packEngine> | ReturnType<typeof materializeEngine> {
   const command = argv[0];
-  if (argv.length !== 1) throw new Error('Usage: node scripts/ci-docx-engine-artifact.mjs <pack|materialize>');
+  if (argv.length !== 1) throw new Error('Usage: node scripts/ci-docx-engine-artifact.mts <pack|materialize>');
   if (command === 'pack') return packEngine();
   if (command === 'materialize') return materializeEngine();
-  throw new Error('Usage: node scripts/ci-docx-engine-artifact.mjs <pack|materialize>');
+  throw new Error('Usage: node scripts/ci-docx-engine-artifact.mts <pack|materialize>');
 }
 
-function findSuperdocConsumerRoots(workspaceRoot = publicRoot) {
+function hasSuperdocDependency(manifest: unknown): boolean {
+  const dependencies = {
+    ...recordOrEmpty(field(manifest, 'dependencies')),
+    ...recordOrEmpty(field(manifest, 'devDependencies')),
+    ...recordOrEmpty(field(manifest, 'peerDependencies')),
+  };
+  return Boolean(field(dependencies, 'superdoc') || field(dependencies, '@superdoc/react'));
+}
+
+function findSuperdocConsumerRoots(workspaceRoot: string = publicRoot): string[] {
   const result = spawnSync('pnpm', ['--recursive', 'list', '--depth', '-1', '--json'], {
     cwd: workspaceRoot,
     encoding: 'utf8',
@@ -367,20 +476,26 @@ function findSuperdocConsumerRoots(workspaceRoot = publicRoot) {
   if (result.error) throw result.error;
   if (result.status !== 0) throw new Error('Failed to enumerate SuperDoc workspace consumers.');
 
-  return JSON.parse(result.stdout)
-    .map((workspace) => workspace.path)
-    .filter((workspacePath) => typeof workspacePath === 'string' && workspacePath.startsWith(workspaceRoot))
+  const workspaces: unknown = JSON.parse(result.stdout);
+  if (!Array.isArray(workspaces)) throw new TypeError('pnpm workspace list is not an array.');
+  return workspaces
+    .map((workspace: unknown) => field(workspace, 'path'))
+    .filter(
+      (workspacePath): workspacePath is string =>
+        typeof workspacePath === 'string' && workspacePath.startsWith(workspaceRoot),
+    )
     .filter((workspacePath) => {
       const manifestPath = path.join(workspacePath, 'package.json');
       if (!existsSync(manifestPath)) return false;
-      const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
-      const dependencies = { ...manifest.dependencies, ...manifest.devDependencies, ...manifest.peerDependencies };
-      return Boolean(dependencies.superdoc || dependencies['@superdoc/react']);
+      return hasSuperdocDependency(JSON.parse(readFileSync(manifestPath, 'utf8')));
     });
 }
 
-export function linkEngineIntoConsumerRoots(materializedEngineRoot, consumerRoots) {
-  const linkedRoots = [];
+export function linkEngineIntoConsumerRoots(
+  materializedEngineRoot: string,
+  consumerRoots: readonly string[],
+): string[] {
+  const linkedRoots: string[] = [];
   for (const consumerRoot of consumerRoots) {
     const nodeModulesRoot = path.join(consumerRoot, 'node_modules');
     if (!existsSync(nodeModulesRoot)) continue;
@@ -396,15 +511,21 @@ export function linkEngineIntoConsumerRoots(materializedEngineRoot, consumerRoot
   return linkedRoots;
 }
 
-function findEngineArchive(root = archiveRoot) {
+function findEngineArchive(root: string = archiveRoot): string {
   const archives = readdirSync(root)
     .filter((file) => /^superdoc-docx-engine-.+\.tgz$/u.test(file))
     .map((file) => path.join(root, file));
-  if (archives.length !== 1) throw new Error(`Expected one DOCX Engine archive, found ${archives.length}.`);
-  return archives[0];
+  const [archive] = archives;
+  if (archives.length !== 1 || archive === undefined)
+    throw new Error(`Expected one DOCX Engine archive, found ${archives.length}.`);
+  return archive;
 }
 
-function runChecked(executable, args, { cwd = publicRoot, env = process.env } = {}) {
+function runChecked(
+  executable: string,
+  args: string[],
+  { cwd = publicRoot, env = process.env }: RunOptions = {},
+): void {
   const result = spawnSync(executable, args, { cwd, env, stdio: 'inherit' });
   if (result.error) throw result.error;
   if (result.status !== 0) throw new Error(`${executable} exited with ${result.status ?? result.signal}.`);

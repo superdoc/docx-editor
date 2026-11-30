@@ -5,13 +5,31 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 
-import { findGoLinkProblems } from '../check-go-links.mjs';
+import { findGoLinkProblems } from '../check-go-links.mts';
 
-function git(root, args) {
+interface LinkEntry {
+  path: string;
+  repository?: string;
+}
+
+interface Registry {
+  version: number;
+  defaults: { repository: string; ref: string };
+  links: Record<string, LinkEntry>;
+}
+
+interface RegistryFixture {
+  root: string;
+  registry: Registry;
+  published: string[];
+  write: () => void;
+}
+
+function git(root: string, args: string[]): string {
   return execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();
 }
 
-function withRegistry(run) {
+function withRegistry(run: (fixture: RegistryFixture) => void): void {
   const root = mkdtempSync(path.join(tmpdir(), 'superdoc-go-links-'));
   const goLinks = path.join(root, 'go-links');
   mkdirSync(goLinks, { recursive: true });
@@ -21,7 +39,7 @@ function withRegistry(run) {
   const config = {
     links: { repo: 'superdoc/docx-editor', file: 'go-links/links.json' },
   };
-  const registry = {
+  const registry: Registry = {
     version: 1,
     defaults: { repository: 'superdoc/docx-editor', ref: 'main' },
     links: {
@@ -60,7 +78,16 @@ test('accepts explicit retirement against the baseline and full history, while r
     write();
     git(root, ['init', '--quiet']);
     git(root, ['add', '.']);
-    git(root, ['-c', 'user.name=SuperDoc CI', '-c', 'user.email=ci@superdoc.dev', 'commit', '--quiet', '-m', 'published']);
+    git(root, [
+      '-c',
+      'user.name=SuperDoc CI',
+      '-c',
+      'user.email=ci@superdoc.dev',
+      'commit',
+      '--quiet',
+      '-m',
+      'published',
+    ]);
     const baselineRef = git(root, ['rev-parse', 'HEAD']);
 
     delete registry.links.withdrawn;
@@ -69,7 +96,16 @@ test('accepts explicit retirement against the baseline and full history, while r
     writeFileSync(path.join(root, 'go-links', 'retired-routes.json'), JSON.stringify(['withdrawn']));
     assert.deepEqual(findGoLinkProblems(root, { baselineRef, historyRef: 'HEAD' }), []);
     git(root, ['add', '.']);
-    git(root, ['-c', 'user.name=SuperDoc CI', '-c', 'user.email=ci@superdoc.dev', 'commit', '--quiet', '-m', 'retired']);
+    git(root, [
+      '-c',
+      'user.name=SuperDoc CI',
+      '-c',
+      'user.email=ci@superdoc.dev',
+      'commit',
+      '--quiet',
+      '-m',
+      'retired',
+    ]);
     assert.deepEqual(findGoLinkProblems(root, { historyRef: 'HEAD' }), []);
 
     delete registry.links.comments;

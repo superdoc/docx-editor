@@ -46,6 +46,7 @@ const PACKAGE_GUARDS: readonly PackageGuard[] = [
     scope: 'packages/superdoc/',
     guard: { home: 'packages/superdoc/src/helpers/object-guards.ts', name: 'isPlainObject' },
   },
+  { scope: 'scripts/', guard: { home: 'scripts/lib/object-guards.mts', name: 'isRecord' } },
 ];
 
 const CONTRACTS_GUARD: GuardFromPackage = { name: 'isPlainObject', from: '@superdoc/contracts' };

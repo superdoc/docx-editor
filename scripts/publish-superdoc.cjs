@@ -8,7 +8,7 @@ const rootDir = path.resolve(__dirname, '..');
 const superdocDir = path.join(rootDir, 'packages', 'superdoc');
 const packageJsonPath = path.join(superdocDir, 'package.json');
 const sealedTarballPath = path.join(superdocDir, 'superdoc.tgz');
-const auditScript = path.join(rootDir, 'scripts', 'audit-publish-artifact.mjs');
+const auditScript = path.join(rootDir, 'scripts', 'audit-publish-artifact.mts');
 const defaultRegistry = process.env.NPM_CONFIG_REGISTRY || 'https://registry.npmjs.org';
 
 const run = (command, args, cwd) => {

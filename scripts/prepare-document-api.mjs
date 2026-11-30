@@ -4,7 +4,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { hashSourceInputClosure, hashEngineTree } from './engine-prepared-input.mjs';
-import { runBuildCommand } from './build-resources.mjs';
+import { runBuildCommand } from './build-resources.mts';
 import { createSuperDocArtifactStore } from './superdoc-artifact-store.mjs';
 
 const PUBLIC_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');

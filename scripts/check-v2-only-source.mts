@@ -21,14 +21,7 @@ const FORBIDDEN = [
   },
 ];
 
-const SCAN_DIRS = [
-  'apps/cli/src',
-  'apps/mcp/src',
-  'apps/docs/content',
-  'examples',
-  'demos',
-  'packages/superdoc/src',
-];
+const SCAN_DIRS = ['apps/cli/src', 'apps/mcp/src', 'apps/docs/content', 'examples', 'demos', 'packages/superdoc/src'];
 
 const SCAN_FILES = [
   'apps/cli/package.json',
@@ -39,9 +32,19 @@ const SCAN_FILES = [
 ];
 
 const SCANNED_EXTENSIONS = new Set([
-  '.ts', '.tsx', '.cts', '.mts',
-  '.js', '.jsx', '.cjs', '.mjs',
-  '.vue', '.mdx', '.md', '.json', '.css',
+  '.ts',
+  '.tsx',
+  '.cts',
+  '.mts',
+  '.js',
+  '.jsx',
+  '.cjs',
+  '.mjs',
+  '.vue',
+  '.mdx',
+  '.md',
+  '.json',
+  '.css',
 ]);
 
 const ALWAYS_IGNORED_DIRS = new Set([
@@ -57,18 +60,21 @@ const ALWAYS_IGNORED_DIRS = new Set([
   'fixtures-cli',
 ]);
 
-const ALLOWLIST = new Map([
-  ['scripts/check-v2-only-source.mjs', 'the guard itself defines the forbidden markers'],
-]);
+const ALLOWLIST = new Map([['scripts/check-v2-only-source.mts', 'the guard itself defines the forbidden markers']]);
 
-const ALLOWLIST_PREFIXES = [
-  'tests/consumer-typecheck/negative/',
-  'apps/docs/content/docs/editor/migrate-from-v1/',
-];
+const ALLOWLIST_PREFIXES = ['tests/consumer-typecheck/negative/', 'apps/docs/content/docs/editor/migrate-from-v1/'];
 
-const findings = [];
+interface Finding {
+  file: string;
+  line: number;
+  marker: string;
+  label: string;
+  text: string;
+}
 
-function shouldScanFile(absPath) {
+const findings: Finding[] = [];
+
+function shouldScanFile(absPath: string): boolean {
   const relPath = relative(REPO_ROOT, absPath).split(sep).join('/');
   const basename = relPath.slice(relPath.lastIndexOf('/') + 1);
   if (basename === 'AGENTS.md') return false;
@@ -79,12 +85,12 @@ function shouldScanFile(absPath) {
   return SCANNED_EXTENSIONS.has(ext);
 }
 
-function isAllowlisted(relPath) {
+function isAllowlisted(relPath: string): boolean {
   if (ALLOWLIST.has(relPath)) return true;
   return ALLOWLIST_PREFIXES.some((prefix) => relPath.startsWith(prefix));
 }
 
-function scanFileContent(absPath) {
+function scanFileContent(absPath: string): void {
   const relPath = relative(REPO_ROOT, absPath).split(sep).join('/');
   if (isAllowlisted(relPath)) return;
 
@@ -111,7 +117,7 @@ function scanFileContent(absPath) {
   });
 }
 
-function walk(absDir) {
+function walk(absDir: string): void {
   let entries;
   try {
     entries = readdirSync(absDir, { withFileTypes: true });
@@ -134,16 +140,14 @@ for (const dir of SCAN_DIRS) {
   const abs = resolve(REPO_ROOT, dir);
   try {
     if (statSync(abs).isDirectory()) walk(abs);
-  } catch {
-  }
+  } catch {}
 }
 
 for (const file of SCAN_FILES) {
   const abs = resolve(REPO_ROOT, file);
   try {
     if (statSync(abs).isFile()) scanFileContent(abs);
-  } catch {
-  }
+  } catch {}
 }
 
 if (findings.length === 0) {
@@ -153,10 +157,11 @@ if (findings.length === 0) {
 
 console.error('[check:v2-only-source] FAIL — active public surfaces still reference v1 super-editor:');
 console.error('');
-const byFile = new Map();
+const byFile = new Map<string, Finding[]>();
 for (const f of findings) {
-  if (!byFile.has(f.file)) byFile.set(f.file, []);
-  byFile.get(f.file).push(f);
+  const fileFindings = byFile.get(f.file) ?? [];
+  fileFindings.push(f);
+  byFile.set(f.file, fileFindings);
 }
 for (const [file, fileFindings] of [...byFile.entries()].sort()) {
   console.error(`  ${file}`);
@@ -167,5 +172,5 @@ for (const [file, fileFindings] of [...byFile.entries()].sort()) {
 console.error('');
 console.error(`Total: ${findings.length} reference(s) across ${byFile.size} file(s).`);
 console.error('Port the consumer to v2 (or fail closed) and remove the v1 reference.');
-console.error('Allowlist (minimal) lives in scripts/check-v2-only-source.mjs; do not add active source.');
+console.error('Allowlist (minimal) lives in scripts/check-v2-only-source.mts; do not add active source.');
 process.exit(1);

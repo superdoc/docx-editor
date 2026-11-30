@@ -62,8 +62,10 @@ if (failed) {
   console.log('');
   console.log('Re-run the failing stage directly to iterate:');
   const failedStage = stages.find((s) => s.name === failed.stage);
-  console.log(`  cd ${failedStage.cwd}`);
-  console.log(`  ${failedStage.cmd} ${failedStage.args.join(' ')}`);
+  if (failedStage) {
+    console.log(`  cd ${failedStage.cwd}`);
+    console.log(`  ${failedStage.cmd} ${failedStage.args.join(' ')}`);
+  }
   process.exit(failed.status);
 } else {
   console.log(`PASS: ${stages.length} stages, ${elapsed}s`);

@@ -3,14 +3,15 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isRecord } from './lib/object-guards.mts';
 
 const publicRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const defaultExamplesRoot = path.join(publicRoot, 'examples');
 const requiredFiles = ['README.md', 'package.json'];
 const requiredScripts = ['typecheck', 'test'];
 
-export function findExampleProblems(examplesRoot) {
-  const problems = [];
+export function findExampleProblems(examplesRoot: string): string[] {
+  const problems: string[] = [];
   const entries = readdirSync(examplesRoot, { withFileTypes: true }).filter((entry) => entry.name !== 'README.md');
 
   for (const entry of entries) {
@@ -27,13 +28,15 @@ export function findExampleProblems(examplesRoot) {
     const manifestPath = path.join(exampleRoot, 'package.json');
     if (!existsSync(manifestPath)) continue;
 
-    let manifest;
+    let parsed: unknown;
     try {
-      manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
+      parsed = JSON.parse(readFileSync(manifestPath, 'utf8'));
     } catch (error) {
-      problems.push(`${entry.name}: invalid package.json (${error.message})`);
+      problems.push(`${entry.name}: invalid package.json (${error instanceof Error ? error.message : String(error)})`);
       continue;
     }
+    const manifest = isRecord(parsed) ? parsed : {};
+    const scripts = isRecord(manifest.scripts) ? manifest.scripts : {};
 
     if (manifest.name !== `@superdoc-examples/${entry.name}`) {
       problems.push(`${entry.name}: package name must be @superdoc-examples/${entry.name}`);
@@ -41,12 +44,13 @@ export function findExampleProblems(examplesRoot) {
     if (manifest.private !== true) problems.push(`${entry.name}: package must be private`);
 
     for (const script of requiredScripts) {
-      if (typeof manifest.scripts?.[script] !== 'string' || manifest.scripts[script].trim() === '') {
+      const command = scripts[script];
+      if (typeof command !== 'string' || command.trim() === '') {
         problems.push(`${entry.name}: missing ${script} script`);
       }
     }
 
-    const publicDependencies = Object.entries(manifest.dependencies ?? {}).filter(
+    const publicDependencies = Object.entries(isRecord(manifest.dependencies) ? manifest.dependencies : {}).filter(
       ([name]) => name === 'superdoc' || name.startsWith('@superdoc/'),
     );
     if (publicDependencies.length === 0) problems.push(`${entry.name}: missing a public SuperDoc dependency`);

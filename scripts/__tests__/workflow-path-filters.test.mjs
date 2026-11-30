@@ -10,7 +10,7 @@ const TREE = [
   'packages/superdoc/README.md',
   'packages/layout-engine/painters/dom/src/renderer.ts',
   '.github/workflows/ci-superdoc.yml',
-  'scripts/check-workflow-paths.mjs',
+  'scripts/check-workflow-paths.mts',
 ];
 
 test('a directory glob matches files beneath it', () => {
@@ -23,7 +23,7 @@ test('a bare directory name does not stand in for a glob', () => {
 });
 
 test('an exact file path matches itself', () => {
-  assert.equal(matchesSomething('scripts/check-workflow-paths.mjs', TREE), true);
+  assert.equal(matchesSomething('scripts/check-workflow-paths.mts', TREE), true);
 });
 
 test('a deleted package is reported', () => {

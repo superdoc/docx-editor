@@ -1,10 +1,16 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { parseCpuList, resolveBuildResources } from '../build-resources.mjs';
+import { parseCpuList, resolveBuildResources } from '../build-resources.mts';
 
 test('resource budgets use cgroup quotas and memory rather than host totals', () => {
-  const resources = resolveBuildResources({ cpuMax: '400000 100000', memoryMax: String(8 * 1024 ** 3),
-    status: 'Cpus_allowed_list:\t8-55', cpus: 48, memory: 384 * 1024 ** 3, sequential: false });
+  const resources = resolveBuildResources({
+    cpuMax: '400000 100000',
+    memoryMax: String(8 * 1024 ** 3),
+    status: 'Cpus_allowed_list:\t8-55',
+    cpus: 48,
+    memory: 384 * 1024 ** 3,
+    sequential: false,
+  });
   assert.deepEqual(resources.cpuList, [8, 9, 10, 11]);
   assert.equal(resources.cpuCount, 4);
   assert.equal(resources.jobs, 2);

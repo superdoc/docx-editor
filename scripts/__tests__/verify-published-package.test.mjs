@@ -5,7 +5,7 @@ import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { auditTarball } from '../audit-publish-artifact.mjs';
+import { auditTarball } from '../audit-publish-artifact.mts';
 import { verifyPublishedPackage, verifyPublishedPair } from '../verify-published-package.mjs';
 
 const require = createRequire(import.meta.url);

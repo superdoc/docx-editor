@@ -58,14 +58,9 @@ function main() {
     process.exit(1);
   }
 
-  console.log(
-    `check:workflow-paths — ${workflows.length} workflows, every path filter resolves to tracked files.`,
-  );
+  console.log(`check:workflow-paths — ${workflows.length} workflows, every path filter resolves to tracked files.`);
 }
 
-if (
-  process.argv[1] &&
-  path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url))
-) {
+if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url))) {
   main();
 }

@@ -1,14 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import {
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  realpathSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -19,7 +11,7 @@ import {
   materializeEngine,
   verifyEngineConsumerArtifact,
   writeEngineConsumerArtifactReceipt,
-} from '../ci-docx-engine-artifact.mjs';
+} from '../ci-docx-engine-artifact.mts';
 
 test('reuses both the existing engine and Document API builds', () => {
   const args = createEnginePackArguments();
@@ -81,7 +73,10 @@ test('engine materialization verifies in staging and restores the previous packa
     mkdirSync(path.join(packageRoot, 'dist-cdn'), { recursive: true });
     mkdirSync(destination, { recursive: true });
     writeFileSync(path.join(destination, 'previous.txt'), 'previous package\n');
-    writeFileSync(path.join(packageRoot, 'package.json'), JSON.stringify({ name: '@superdoc/docx-engine', version: '1.2.3' }));
+    writeFileSync(
+      path.join(packageRoot, 'package.json'),
+      JSON.stringify({ name: '@superdoc/docx-engine', version: '1.2.3' }),
+    );
     writeFileSync(path.join(packageRoot, 'DOCX-ENGINE-LICENSE.md'), 'license\n');
     writeFileSync(path.join(packageRoot, 'build', 'license-banner.txt'), 'banner\n');
     writeFileSync(path.join(packageRoot, 'dist', 'docx-engine.es.js'), 'export {};\n');

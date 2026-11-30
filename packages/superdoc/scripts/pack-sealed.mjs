@@ -20,7 +20,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { auditSuperdocPackageArtifact } from '../../../scripts/audit-publish-artifact.mjs';
+import { auditSuperdocPackageArtifact } from '../../../scripts/audit-publish-artifact.mts';
 import { withUncompressedTarball } from '../../../scripts/tarball-audit.mjs';
 import {
   observeEngineInputIdentity,

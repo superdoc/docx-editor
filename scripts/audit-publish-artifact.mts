@@ -37,18 +37,40 @@ const PRIVATE_IMPL_PACKAGES = [
 const TEXT_SCAN_RE = /\.(?:[cm]?jsx?|[cm]?tsx?|d\.[cm]?ts|css|json|map)$/;
 const IMPORT_RE = /(?:\bfrom\s*|\brequire\(\s*|\bimport\(\s*|\bimport\s+)['"]([^'"]+)['"]/g;
 
-function isRawSourceEntry(relPath) {
+export interface AuditOptions {
+  label?: string;
+  allowMaps?: boolean;
+  allowPrivateImplImports?: boolean;
+  ignore?: (relPath: string) => boolean;
+}
+
+export interface AuditResult {
+  ok: boolean;
+  violations: string[];
+}
+
+interface AuditEntry {
+  relPath: string;
+  getContent: () => string | Buffer;
+}
+
+function objectFields(value: unknown): Map<string, unknown> {
+  if (typeof value !== 'object' || value === null) return new Map();
+  return new Map(Object.entries(value));
+}
+
+function isRawSourceEntry(relPath: string): boolean {
   if (relPath.endsWith('.d.ts') || relPath.endsWith('.d.cts') || relPath.endsWith('.d.mts')) {
     return false;
   }
   return /\.(?:[cm]?tsx?|vue)$/.test(relPath);
 }
 
-function isMapEntry(relPath) {
+function isMapEntry(relPath: string): boolean {
   return relPath.endsWith('.map');
 }
 
-function stripJsComments(source) {
+function stripJsComments(source: string): string {
   return source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/[^\n]*/g, '$1');
 }
 
@@ -73,22 +95,22 @@ const BINARY_ALLOWED_ABSOLUTE_PATH_RES = [
   /^\/Users\/administrator\/Library\/Services\/buildkite-agent\/builds\/darwin-(?:aarch64|x64)(?:-[a-z0-9]+)+\/bun\/bun\//,
 ];
 
-function isAllowedBinaryAbsolutePath(candidate) {
+function isAllowedBinaryAbsolutePath(candidate: string): boolean {
   return (
     BINARY_ALLOWED_ABSOLUTE_PATH_PREFIXES.some((prefix) => candidate.startsWith(prefix)) ||
     BINARY_ALLOWED_ABSOLUTE_PATH_RES.some((re) => re.test(candidate))
   );
 }
 
-function shouldScanBinaryEntry(relPath) {
+function shouldScanBinaryEntry(relPath: string): boolean {
   const basename = path.basename(relPath).toLowerCase();
   return basename === 'superdoc' || basename === 'superdoc.exe' || /(?:^|\/)bin\/[^/]+$/.test(relPath);
 }
 
-function scanBinaryContent(relPath, content) {
+function scanBinaryContent(relPath: string, content: string | Buffer): string[] {
   const body = Buffer.isBuffer(content) ? content.toString('latin1') : String(content);
-  const violations = [];
-  const offenders = new Set();
+  const violations: string[] = [];
+  const offenders = new Set<string>();
 
   for (const marker of PRIVATE_SOURCE_PATH_MARKERS) {
     if (body.includes(marker)) offenders.add(marker);
@@ -112,16 +134,8 @@ function scanBinaryContent(relPath, content) {
   return violations;
 }
 
-/**
- * Inspect one text entry's content and collect violations.
- *
- * @param {string} relPath relative entry path (for messages)
- * @param {string} content file contents
- * @param {object} opts
- * @returns {string[]} violation messages
- */
-function scanTextContent(relPath, content, opts) {
-  const violations = [];
+function scanTextContent(relPath: string, content: string, opts: AuditOptions): string[] {
+  const violations: string[] = [];
   const isDeclaration = /\.d\.[cm]?ts$/.test(relPath);
   const isManifest = path.basename(relPath) === 'package.json';
 
@@ -150,7 +164,7 @@ function scanTextContent(relPath, content, opts) {
         }
       }
     } else if (!isManifest && /\.[cm]?jsx?$/.test(relPath)) {
-      let m;
+      let m: RegExpExecArray | null;
       IMPORT_RE.lastIndex = 0;
       while ((m = IMPORT_RE.exec(scanBody)) !== null) {
         const spec = m[1];
@@ -166,41 +180,35 @@ function scanTextContent(relPath, content, opts) {
   return violations;
 }
 
-/**
- * Validate a packed package.json manifest: no workspace:/file: deps, no source
- * export conditions, not private.
- *
- * @param {string} relPath
- * @param {string} content raw package.json text
- * @returns {string[]}
- */
-function scanManifest(relPath, content) {
-  const violations = [];
-  let manifest;
+function scanManifest(relPath: string, content: string): string[] {
+  const violations: string[] = [];
+  let manifest: unknown;
   try {
     manifest = JSON.parse(content);
   } catch (error) {
-    return [`${relPath}: manifest is not valid JSON (${error.message})`];
+    return [`${relPath}: manifest is not valid JSON (${error instanceof Error ? error.message : String(error)})`];
   }
+  if (manifest === null) return [`${relPath}: manifest is null, not a JSON object`];
+  const fields = objectFields(manifest);
 
   for (const section of ['dependencies', 'peerDependencies', 'optionalDependencies']) {
-    const deps = manifest[section];
+    const deps = fields.get(section);
     if (!deps || typeof deps !== 'object') continue;
-    for (const [name, spec] of Object.entries(deps)) {
+    for (const [name, spec] of objectFields(deps)) {
       if (typeof spec === 'string' && (spec.startsWith('workspace:') || spec.startsWith('file:'))) {
         violations.push(`${relPath}: ${section}.${name} uses local spec "${spec}"`);
       }
     }
   }
 
-  const visitExport = (value, parts) => {
+  const visitExport = (value: unknown, parts: string[]): void => {
     if (value == null) return;
     if (Array.isArray(value)) {
       value.forEach((item, i) => visitExport(item, [...parts, String(i)]));
       return;
     }
     if (typeof value !== 'object') return;
-    for (const [key, nested] of Object.entries(value)) {
+    for (const [key, nested] of objectFields(value)) {
       if (key === 'source') {
         violations.push(`${relPath}: exports.${[...parts, key].join('.')} uses a "source" export condition`);
         continue;
@@ -208,35 +216,19 @@ function scanManifest(relPath, content) {
       visitExport(nested, [...parts, key]);
     }
   };
-  if (manifest.exports) visitExport(manifest.exports, []);
+  const exportsField = fields.get('exports');
+  if (exportsField) visitExport(exportsField, []);
 
   return violations;
 }
 
-/**
- * @typedef {object} AuditOptions
- * @property {string} [label] human label for messages
- * @property {boolean} [allowMaps] permit *.map entries (default false)
- * @property {boolean} [allowPrivateImplImports] permit imports/declarations of
- *   private implementation packages (only for the private `@superdoc/docx-engine`
- *   surface, which bundles them; never for public artifacts) (default false)
- * @property {(relPath: string) => boolean} [ignore] skip entries matching this
- */
-
-function shouldIgnore(relPath, opts) {
+function shouldIgnore(relPath: string, opts: AuditOptions): boolean {
   if (typeof opts.ignore === 'function' && opts.ignore(relPath)) return true;
   return false;
 }
 
-/**
- * Audit a list of {relPath, getContent} entries.
- *
- * @param {Array<{ relPath: string, getContent: () => string | Buffer }>} entries
- * @param {AuditOptions} opts
- * @returns {{ ok: boolean, violations: string[] }}
- */
-function auditEntries(entries, opts = {}) {
-  const violations = [];
+function auditEntries(entries: AuditEntry[], opts: AuditOptions = {}): AuditResult {
+  const violations: string[] = [];
   for (const entry of entries) {
     const relPath = entry.relPath.split(path.sep).join('/');
     if (shouldIgnore(relPath, opts)) continue;
@@ -252,7 +244,7 @@ function auditEntries(entries, opts = {}) {
     const shouldTextScan = TEXT_SCAN_RE.test(relPath);
     if (!shouldTextScan && !shouldScanBinaryEntry(relPath)) continue;
 
-    let content;
+    let content: string | Buffer;
     try {
       content = entry.getContent();
     } catch {
@@ -262,17 +254,18 @@ function auditEntries(entries, opts = {}) {
       violations.push(...scanBinaryContent(relPath, content));
       continue;
     }
+    const text = typeof content === 'string' ? content : content.toString('utf8');
     if (path.basename(relPath) === 'package.json') {
-      violations.push(...scanManifest(relPath, content));
+      violations.push(...scanManifest(relPath, text));
     }
-    violations.push(...scanTextContent(relPath, content, opts));
+    violations.push(...scanTextContent(relPath, text, opts));
   }
   return { ok: violations.length === 0, violations };
 }
 
-function walkDir(rootDir) {
-  const out = [];
-  const walk = (dir) => {
+function walkDir(rootDir: string): string[] {
+  const out: string[] = [];
+  const walk = (dir: string): void => {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
       const abs = path.join(dir, entry.name);
       if (entry.isDirectory()) walk(abs);
@@ -283,32 +276,24 @@ function walkDir(rootDir) {
   return out;
 }
 
-/**
- * Audit a directory tree (dist/, dist-cdn/, staged package dir, etc.).
- * @param {string} dir
- * @param {AuditOptions} opts
- */
-export function auditDirectory(dir, opts = {}) {
+export function auditDirectory(dir: string, opts: AuditOptions = {}): AuditResult {
   if (!existsSync(dir)) {
     return { ok: false, violations: [`${opts.label ?? dir}: directory does not exist`] };
   }
   const files = walkDir(dir);
-  const entries = files.map((abs) => ({
-    relPath: path.relative(dir, abs),
-    getContent: () => {
-      const relPath = path.relative(dir, abs).split(path.sep).join('/');
-      return TEXT_SCAN_RE.test(relPath) ? readFileSync(abs, 'utf8') : readFileSync(abs);
-    },
-  }));
+  const entries = files.map(
+    (abs): AuditEntry => ({
+      relPath: path.relative(dir, abs),
+      getContent: () => {
+        const relPath = path.relative(dir, abs).split(path.sep).join('/');
+        return TEXT_SCAN_RE.test(relPath) ? readFileSync(abs, 'utf8') : readFileSync(abs);
+      },
+    }),
+  );
   return auditEntries(entries, opts);
 }
 
-/**
- * Audit a native binary file directly.
- * @param {string} binaryPath
- * @param {AuditOptions} opts
- */
-export function auditNativeBinary(binaryPath, opts = {}) {
+export function auditNativeBinary(binaryPath: string, opts: AuditOptions = {}): AuditResult {
   if (!existsSync(binaryPath)) {
     return { ok: false, violations: [`${opts.label ?? binaryPath}: native binary does not exist`] };
   }
@@ -317,12 +302,7 @@ export function auditNativeBinary(binaryPath, opts = {}) {
   return { ok: violations.length === 0, violations };
 }
 
-/**
- * Audit a native binary file directly and THROW on violations.
- * @param {string} binaryPath
- * @param {AuditOptions} opts
- */
-export function assertNativeBinaryClean(binaryPath, opts = {}) {
+export function assertNativeBinaryClean(binaryPath: string, opts: AuditOptions = {}): AuditResult {
   const result = auditNativeBinary(binaryPath, opts);
   const label = opts.label ?? binaryPath;
   if (!result.ok) {
@@ -332,80 +312,64 @@ export function assertNativeBinaryClean(binaryPath, opts = {}) {
   return result;
 }
 
-function listTarballEntries(tarballPath) {
+function listTarballEntries(tarballPath: string): string[] {
   return execFileSync('tar', ['-tf', tarballPath], { encoding: 'utf8' })
     .split('\n')
     .map((line) => line.trim())
     .filter(Boolean);
 }
 
-function readTarballEntry(tarballPath, entry) {
+function readTarballEntry(tarballPath: string, entry: string): string {
   return execFileSync('tar', ['-xOf', tarballPath, entry], {
     encoding: 'utf8',
     maxBuffer: 64 * 1024 * 1024,
   });
 }
 
-/**
- * Audit an npm tarball (.tgz). npm tarballs nest everything under `package/`.
- * @param {string} tarballPath
- * @param {AuditOptions} opts
- */
-export function auditTarball(tarballPath, opts = {}) {
+export function auditTarball(tarballPath: string, opts: AuditOptions = {}): AuditResult {
   if (!existsSync(tarballPath)) {
     return { ok: false, violations: [`${opts.label ?? tarballPath}: tarball does not exist`] };
   }
   const rawEntries = listTarballEntries(tarballPath).filter((e) => !e.endsWith('/'));
-  const entries = rawEntries.map((entry) => ({
-    relPath: entry.replace(/^package\//, ''),
-    getContent: () => readTarballEntry(tarballPath, entry),
-  }));
+  const entries = rawEntries.map(
+    (entry): AuditEntry => ({
+      relPath: entry.replace(/^package\//, ''),
+      getContent: () => readTarballEntry(tarballPath, entry),
+    }),
+  );
   return auditEntries(entries, opts);
 }
 
-function listWheelEntries(wheelPath) {
+function listWheelEntries(wheelPath: string): string[] {
   return execFileSync('unzip', ['-Z1', wheelPath], { encoding: 'utf8' })
     .split('\n')
     .map((line) => line.trim())
     .filter(Boolean);
 }
 
-function readWheelEntry(wheelPath, entry) {
+function readWheelEntry(wheelPath: string, entry: string): string {
   return execFileSync('unzip', ['-p', wheelPath, entry], {
     encoding: 'utf8',
     maxBuffer: 64 * 1024 * 1024,
   });
 }
 
-/**
- * Audit a Python wheel (.whl, a zip archive). Python sources (.py) are the
- * legitimate payload, so raw-source banning is scoped to TS/Vue only (already
- * the case). Maps, sourceMappingURL, and private v2 path markers are still
- * rejected - these would only appear if a bundled JS/CLI artifact leaked them.
- * @param {string} wheelPath
- * @param {AuditOptions} opts
- */
-export function auditWheel(wheelPath, opts = {}) {
+export function auditWheel(wheelPath: string, opts: AuditOptions = {}): AuditResult {
   if (!existsSync(wheelPath)) {
     return { ok: false, violations: [`${opts.label ?? wheelPath}: wheel does not exist`] };
   }
   const entries = listWheelEntries(wheelPath)
     .filter((e) => !e.endsWith('/'))
-    .map((entry) => ({
-      relPath: entry,
-      getContent: () => readWheelEntry(wheelPath, entry),
-    }));
+    .map(
+      (entry): AuditEntry => ({
+        relPath: entry,
+        getContent: () => readWheelEntry(wheelPath, entry),
+      }),
+    );
   return auditEntries(entries, opts);
 }
 
-/**
- * Run the appropriate audit for a path (dir, .tgz, or .whl) and THROW on any
- * violation. Use this from build/pack/release scripts to fail closed.
- *
- * @param {string} target
- * @param {AuditOptions} opts
- */
-export function assertArtifactClean(target, opts = {}) {
+export function assertArtifactClean(target: string, opts: AuditOptions = {}): AuditResult {
   const result = auditArtifact(target, opts);
   const label = opts.label ?? target;
   if (!result.ok) {
@@ -415,7 +379,7 @@ export function assertArtifactClean(target, opts = {}) {
   return result;
 }
 
-export function auditArtifact(target, opts = {}) {
+export function auditArtifact(target: string, opts: AuditOptions = {}): AuditResult {
   if (target.endsWith('.tgz') || target.endsWith('.tar.gz')) return auditTarball(target, opts);
   if (target.endsWith('.whl')) return auditWheel(target, opts);
   return auditDirectory(target, opts);
@@ -424,35 +388,49 @@ export function auditArtifact(target, opts = {}) {
 const DOCX_ENGINE_PACKAGE = '@superdoc/docx-engine';
 const EXACT_ENGINE_VERSION_RE = /^0\.\d+\.\d+(?:-next\.\d+)?$/;
 const EXACT_ENGINE_SPECIFIER_RE = /["']@superdoc\/docx-engine["']/u;
-const ENGINE_BANNER_MARKERS = [
+const ENGINE_BANNER_MARKERS: ReadonlyArray<readonly [string, RegExp]> = [
   ['version banner', /DOCX Engine v\d+\.\d+\.\d+/u],
   ['license title', /DOCX Engine \S+ License Agreement/u],
   ['license filename', /DOCX-ENGINE-LICENSE\.md/u],
 ];
 const ENGINE_WORKER_RE = /^(?:browser|dom|collaboration)-worker-entry-[A-Za-z0-9_-]+\.js$/;
 
-function superdocArtifact(target) {
+interface SuperdocArtifact {
+  entries: string[];
+  read: (entry: string) => string;
+  tarball: boolean;
+}
+
+function artifactSource(sources: ReadonlyMap<string, string>, entry: string, target: string): string {
+  const source = sources.get(entry);
+  if (source === undefined) throw new Error(`${entry} is not an entry of ${target}`);
+  return source;
+}
+
+function superdocArtifact(target: string): SuperdocArtifact {
   if (target.endsWith('.tgz') || target.endsWith('.tar.gz')) {
     const rawEntries = listTarballEntries(target).filter((entry) => !entry.endsWith('/'));
     const entries = rawEntries.map((entry) => entry.replace(/^package\//, ''));
-    const sourceByEntry = new Map(rawEntries.map((entry, index) => [entries[index], entry]));
+    const sourceByEntry = new Map(rawEntries.map((entry, index): [string, string] => [entries[index], entry]));
     return {
       entries,
-      read: (entry) => readTarballEntry(target, sourceByEntry.get(entry)),
+      read: (entry) => readTarballEntry(target, artifactSource(sourceByEntry, entry, target)),
       tarball: true,
     };
   }
   if (!existsSync(target)) return { entries: [], read: () => '', tarball: false };
   const files = walkDir(target);
-  const byEntry = new Map(files.map((file) => [path.relative(target, file).split(path.sep).join('/'), file]));
+  const byEntry = new Map(
+    files.map((file): [string, string] => [path.relative(target, file).split(path.sep).join('/'), file]),
+  );
   return {
     entries: [...byEntry.keys()],
-    read: (entry) => readFileSync(byEntry.get(entry), 'utf8'),
+    read: (entry) => readFileSync(artifactSource(byEntry, entry, target), 'utf8'),
     tarball: false,
   };
 }
 
-export function auditSuperdocPackageArtifact(target, opts = {}) {
+export function auditSuperdocPackageArtifact(target: string, opts: AuditOptions = {}): AuditResult {
   const base = auditArtifact(target, opts);
   const artifact = superdocArtifact(target);
   const entries = new Set(artifact.entries);
@@ -472,14 +450,15 @@ export function auditSuperdocPackageArtifact(target, opts = {}) {
       if (entries.has(forbidden)) violations.push(`${forbidden} belongs to the separate DOCX Engine package`);
     }
     if (entries.has('package.json')) {
-      const manifest = JSON.parse(artifact.read('package.json'));
-      if (manifest.license !== 'AGPL-3.0') violations.push('package.json must keep license AGPL-3.0');
-      const engineVersion = manifest.dependencies?.[DOCX_ENGINE_PACKAGE];
-      if (!EXACT_ENGINE_VERSION_RE.test(engineVersion ?? '')) {
+      const manifest: unknown = JSON.parse(artifact.read('package.json'));
+      const fields = objectFields(manifest);
+      if (fields.get('license') !== 'AGPL-3.0') violations.push('package.json must keep license AGPL-3.0');
+      const engineVersion = objectFields(fields.get('dependencies')).get(DOCX_ENGINE_PACKAGE);
+      if (!EXACT_ENGINE_VERSION_RE.test(String(engineVersion ?? ''))) {
         violations.push(`package.json dependencies.${DOCX_ENGINE_PACKAGE} must be an exact 0.x version`);
       }
       for (const section of ['dependencies', 'peerDependencies', 'optionalDependencies']) {
-        if (Object.prototype.hasOwnProperty.call(manifest[section] ?? {}, 'rollup-plugin-copy')) {
+        if (objectFields(fields.get(section)).has('rollup-plugin-copy')) {
           violations.push(`package.json ${section}.rollup-plugin-copy is build-only and must not be published`);
         }
       }
@@ -529,7 +508,7 @@ export function auditSuperdocPackageArtifact(target, opts = {}) {
   return { ok: violations.length === 0, violations };
 }
 
-function isCliEntry() {
+function isCliEntry(): boolean {
   return process.argv[1] != null && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 }
 
@@ -541,7 +520,7 @@ if (isCliEntry()) {
         'audit-publish-artifact - fail closed on maps / private source leakage',
         '',
         'Usage:',
-        '  node scripts/audit-publish-artifact.mjs <dir|tarball.tgz|wheel.whl> [more...] [--label NAME] [--superdoc]',
+        '  node scripts/audit-publish-artifact.mts <dir|tarball.tgz|wheel.whl> [more...] [--label NAME] [--superdoc]',
         '',
         'Rejects: *.map, sourceMappingURL, raw .ts/.tsx/.vue, private v2 source',
         'path markers, workspace:/file: deps, "source" export conditions, and',
@@ -558,7 +537,7 @@ if (isCliEntry()) {
     (a) => a !== '--allow-private-impl-imports' && a !== '--allow-maps' && a !== '--superdoc',
   );
   const labelIdx = flagless.indexOf('--label');
-  let label;
+  let label: string | undefined;
   let targets = flagless;
   if (labelIdx >= 0) {
     label = flagless[labelIdx + 1];

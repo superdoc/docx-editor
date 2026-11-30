@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
-import { packEngine } from '../../scripts/ci-docx-engine-artifact.mjs';
+import { packEngine } from '../../scripts/ci-docx-engine-artifact.mts';
 
 export function consumerEngineTarball({ env = process.env, pack = packEngine } = {}) {
   if (env.SUPERDOC_DOCX_ENGINE_TARBALL) return env.SUPERDOC_DOCX_ENGINE_TARBALL;

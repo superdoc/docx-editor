@@ -4,9 +4,9 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { auditArtifact, auditNativeBinary, auditSuperdocPackageArtifact } from '../audit-publish-artifact.mjs';
+import { auditArtifact, auditNativeBinary, auditSuperdocPackageArtifact } from '../audit-publish-artifact.mts';
 
-function withTempDir(fn) {
+function withTempDir<T>(fn: (dir: string) => T): T {
   const dir = mkdtempSync(path.join(tmpdir(), 'superdoc-audit-'));
   try {
     return fn(dir);

@@ -10,6 +10,7 @@ import { loader } from 'fumadocs-core/source';
 
 const appRoot = fileURLToPath(new URL('../', import.meta.url));
 const contentRoot = new URL('../content/docs/', import.meta.url);
+const changelogRoot = new URL('../content/changelog/', import.meta.url);
 const RAW_TEXT = { serializers: [(text) => text] };
 const recording = (name) => fileURLToPath(new URL(`__snapshots__/content/${name}.txt`, import.meta.url));
 
@@ -507,6 +508,10 @@ async function collectMdxFiles(directory) {
   return files.flat();
 }
 
+async function collectAuthoredMdxFiles() {
+  return [...(await collectMdxFiles(contentRoot)), ...(await collectMdxFiles(changelogRoot))];
+}
+
 async function pathExists(path) {
   try {
     await access(path);
@@ -519,7 +524,7 @@ async function pathExists(path) {
 test('internal content, fixture, and media references resolve', async () => {
   const missingReferences = [];
 
-  for (const file of await collectMdxFiles(contentRoot)) {
+  for (const file of await collectAuthoredMdxFiles()) {
     const markdown = await readFile(file, 'utf8');
     const markdownLinks = [...markdown.matchAll(/\]\((\/[^)#?\s]+)/g)].map((match) => match[1]);
     const componentLinks = [...markdown.matchAll(/(?:href|fixture)=['"](\/[^'"#?\s]+)/g)].map((match) => match[1]);
@@ -555,7 +560,7 @@ test('internal content, fixture, and media references resolve', async () => {
 test('authored guides use the generated local Document API reference', async () => {
   const staleReferences = [];
 
-  for (const file of await collectMdxFiles(contentRoot)) {
+  for (const file of await collectAuthoredMdxFiles()) {
     const markdown = await readFile(file, 'utf8');
     if (/https:\/\/docs\.superdoc\.dev\/document-api\/reference|Mintlify reference remains canonical/u.test(markdown)) {
       staleReferences.push(file.pathname);
@@ -570,7 +575,7 @@ test('published install guidance targets stable v2 packages', async () => {
   const unqualifiedCanonicalPackageInstall =
     /\b(?:pnpm add(?:\s+--global)?|npm (?:install|i)|yarn add|bun add)\s+@superdoc\/(?:sdk|cli)(?=\s|$)/mu;
 
-  for (const file of await collectMdxFiles(contentRoot)) {
+  for (const file of await collectAuthoredMdxFiles()) {
     const markdown = await readFile(file, 'utf8');
     if (
       /(?:superdoc|@superdoc\/[a-z0-9-]+)@next|current `next` release|`next` dist-tag|@superdoc-dev\/(?:cli|sdk|mcp)/u.test(
@@ -602,7 +607,7 @@ test('install guidance cannot pin the current v2 major', () => {
 test('Markdown images include alt text and accessible SVG metadata', async () => {
   const accessibilityIssues = [];
 
-  for (const file of await collectMdxFiles(contentRoot)) {
+  for (const file of await collectAuthoredMdxFiles()) {
     const markdown = await readFile(file, 'utf8');
     const images = [...markdown.matchAll(/!\[([^\]]*)\]\(([^)\s]+)(?:\s+['"][^'"]*['"])?\)/g)];
 
@@ -4204,7 +4209,7 @@ test('the agent example derives tracked support from the SDK action authority', 
 test('MDX components and demo presets use the supported authoring vocabulary', async () => {
   const unsupported = [];
 
-  for (const file of await collectMdxFiles(contentRoot)) {
+  for (const file of await collectAuthoredMdxFiles()) {
     const markdown = await readFile(file, 'utf8');
     const prose = markdown.replace(/```[\s\S]*?```/g, '');
     const components = [...prose.matchAll(/<([A-Z][A-Za-z0-9]*)\b/g)].map((match) => match[1]);
@@ -4561,7 +4566,7 @@ test('Document API calls in code examples match the generated contract', async (
   const documentHandleMethods = new Set(['close', 'invoke', 'save']);
   const unknownCalls = [];
 
-  for (const file of await collectMdxFiles(contentRoot)) {
+  for (const file of await collectAuthoredMdxFiles()) {
     const markdown = await readFile(file, 'utf8');
     const codeBlocks = collectFencedCode(markdown);
 
@@ -4661,7 +4666,7 @@ test('included code resolves inside a typechecked source directory', async () =>
   const invalidIncludes = [];
   const includedSnippets = new Set();
 
-  for (const file of await collectMdxFiles(contentRoot)) {
+  for (const file of await collectAuthoredMdxFiles()) {
     const markdown = await readFile(file, 'utf8');
 
     for (const example of collectCodeIncludes(markdown, file)) {
@@ -4763,7 +4768,7 @@ test('identity claim example constructs SuperDoc and forwards the asynchronous c
 test('fenced code fragments parse', async () => {
   const issues = [];
 
-  for (const file of await collectMdxFiles(contentRoot)) {
+  for (const file of await collectAuthoredMdxFiles()) {
     const markdown = await readFile(file, 'utf8');
 
     for (const block of collectFencedCodeBlocks(markdown)) {
@@ -4903,4 +4908,21 @@ test('homepage agent prompts link to published guides and their Markdown routes'
     );
     assert.ok(found, `${task.id} prompt points agents at a missing Markdown guide for ${task.guideHref}`);
   }
+});
+
+test('changelog entries have a cover or a superdoc release version', async () => {
+  const issues = [];
+
+  for (const file of await collectMdxFiles(changelogRoot)) {
+    const frontmatter = (await readFile(file, 'utf8')).match(/^---\n([\s\S]*?)\n---/u)?.[1] ?? '';
+    const cover = frontmatter.match(/^cover: (\S+)$/mu)?.[1];
+    const isRelease = /^version: 'superdoc@\d+\.\d+\.\d+'$/mu.test(frontmatter);
+
+    if (cover && !(await pathExists(new URL(`../public${cover}`, import.meta.url)))) {
+      issues.push(`${file.pathname}: missing cover ${cover}`);
+    }
+    if (!cover && !isRelease) issues.push(`${file.pathname}: needs a cover or a superdoc@x.y.z version`);
+  }
+
+  assert.deepEqual(issues, []);
 });

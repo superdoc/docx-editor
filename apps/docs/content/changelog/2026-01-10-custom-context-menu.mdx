@@ -1,0 +1,22 @@
+---
+title: Custom context menu
+description: Add your own actions to the right-click menu, such as clauses, AI rewrites, and API calls.
+date: '2026-01-10'
+version: 'superdoc@0.22.0'
+cover: /changelog/covers/2026-01-10-custom-context-menu.webp
+---
+
+<Callout>
+  This feature shipped in `superdoc@0.22.0` in September 2025, before SuperDoc 1.0; this announcement followed later.
+  Its APIs changed in SuperDoc 2.0.
+</Callout>
+
+Applications could add their own sections and items to the right-click menu next to the built-in options. Each item
+had a label, an optional icon, an action handler, and an optional visibility check. The handler received the editor
+and a context describing the selection, whether the caret was in a table, list, or tracked change, the document mode,
+and whether the menu opened from a click or a slash command.
+
+## Current guides
+
+- [Configure the context menu](/editor/built-in-ui/context-menus)
+- [Build an application-owned context menu](/editor/custom-ui/context-menus)

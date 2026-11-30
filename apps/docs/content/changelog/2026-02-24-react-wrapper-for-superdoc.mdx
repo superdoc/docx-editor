@@ -1,0 +1,19 @@
+---
+title: React wrapper for SuperDoc
+description: Render SuperDoc in React with one component, typed props, and a ref for direct instance access.
+date: '2026-02-24'
+version: 'React 1.0.0'
+cover: /changelog/covers/2026-02-24-react-wrapper-for-superdoc.webp
+---
+
+<Callout>This announcement predates SuperDoc 2.0, so its package names and APIs may no longer apply.</Callout>
+
+The first React package, then published as `@superdoc-dev/react`, replaced hand-written wrappers with a
+`SuperDocEditor` component. Configuration became typed props, lifecycle hooks became callbacks such as `onReady`
+and `onEditorUpdate`, and the component cleaned up on unmount. A ref exposed `getInstance()` for imperative calls
+such as export or switching document mode.
+
+## Current guides
+
+- [Quickstart](/editor/quickstart), which covers React and Vanilla setup
+- [Package compatibility](/resources/package-compatibility), for the `@superdoc/react` peer requirements

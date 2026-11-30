@@ -1,0 +1,23 @@
+---
+title: Headless toolbar
+description: Build your own toolbar UI while SuperDoc provides the state and the commands.
+date: '2026-04-10'
+version: 'superdoc@1.25.0'
+cover: /changelog/covers/2026-04-10-headless-toolbar.webp
+---
+
+<Callout>This announcement predates SuperDoc 2.0, so its package names and APIs may no longer apply.</Callout>
+
+`createHeadlessToolbar` returned a controller for a SuperDoc instance with three parts: a snapshot of command state
+(`active`, `disabled`, `value`), a subscription for updates, and a typed `execute` function. It covered 38
+commands across text formatting, font, paragraph, document, track changes, tables, and images. Payloads were typed
+per command, so a wrong `execute` payload failed to compile.
+
+The snapshot's `context` reported the active surface (body, header, or footer), and `execute` dispatched to it.
+React and Vue hooks handled subscription and cleanup.
+
+## Current guides
+
+- [Commands and state](/editor/custom-ui/commands-and-state)
+- [Formatting controls](/editor/custom-ui/formatting-controls)
+- [Configure the built-in toolbar](/editor/built-in-ui/configure-the-toolbar)

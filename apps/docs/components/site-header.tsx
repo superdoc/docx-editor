@@ -13,9 +13,10 @@ import { VersionMenu } from '@/components/version-menu';
 import { repositoryUrl } from '@/lib/site-url';
 
 const DOCS_NAV_ITEMS = [
-  { label: 'Editor', href: '/editor', activePrefix: '/editor' },
-  { label: 'Agents & automation', href: '/agents/overview', activePrefix: '/agents' },
-  { label: 'Document API', href: '/document-api/mental-model', activePrefix: '/document-api' },
+  { label: 'Editor', href: '/editor', activePrefix: '/editor', inDocsSidebar: true },
+  { label: 'Agents & automation', href: '/agents/overview', activePrefix: '/agents', inDocsSidebar: true },
+  { label: 'Document API', href: '/document-api/mental-model', activePrefix: '/document-api', inDocsSidebar: true },
+  { label: 'Changelog', href: '/changelog', activePrefix: '/changelog', inDocsSidebar: false },
 ] as const;
 
 const CONTACT_URL = 'https://meetings.hubspot.com/caio-pizzol';
@@ -165,21 +166,19 @@ function SiteHeader({
 
       {menuOpen ? (
         <div className='sd-site-mobile-menu' id='sd-site-mobile-menu'>
-          {mobileMenuTrigger == null ? (
-            <nav aria-label='Mobile navigation'>
-              {DOCS_NAV_ITEMS.map((item) => (
-                <Link
-                  key={item.href}
-                  className='sd-site-mobile-link'
-                  data-active={isActivePath(pathname, item.activePrefix)}
-                  href={item.href}
-                  onClick={() => setOpenMenuPathname(null)}
-                >
-                  {item.label}
-                </Link>
-              ))}
-            </nav>
-          ) : null}
+          <nav aria-label='Mobile navigation'>
+            {DOCS_NAV_ITEMS.filter((item) => mobileMenuTrigger == null || !item.inDocsSidebar).map((item) => (
+              <Link
+                key={item.href}
+                className='sd-site-mobile-link'
+                data-active={isActivePath(pathname, item.activePrefix)}
+                href={item.href}
+                onClick={() => setOpenMenuPathname(null)}
+              >
+                {item.label}
+              </Link>
+            ))}
+          </nav>
           <div className='sd-site-mobile-utilities'>
             <a href={repositoryUrl} target='_blank' rel='noreferrer' aria-label='SuperDoc on GitHub'>
               <GithubIcon aria-hidden='true' />

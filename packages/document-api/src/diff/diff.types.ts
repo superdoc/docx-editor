@@ -10,16 +10,8 @@ import type { TextAddress, TrackedChangeAddress } from '../types/address.js';
 import type { StoryLocator } from '../types/story.types.js';
 import type { TrackChangeNavigationTarget } from '../types/track-changes.types.js';
 
-// ---------------------------------------------------------------------------
-// Engine identification
-// ---------------------------------------------------------------------------
-
 /** Identifier for the engine adapter that produced the opaque payload. */
 export type DiffEngineId = 'superdoc-v2';
-
-// ---------------------------------------------------------------------------
-// Coverage
-// ---------------------------------------------------------------------------
 
 /** Declares which document components are included in a snapshot or diff. */
 export interface DiffCoverage {
@@ -30,10 +22,6 @@ export interface DiffCoverage {
   headerFooters: boolean;
 }
 
-// ---------------------------------------------------------------------------
-// Snapshot
-// ---------------------------------------------------------------------------
-
 /** Versioned, fingerprinted snapshot of a document's diffable state. */
 export interface DiffSnapshot {
   version: 'sd-diff-snapshot/v1' | 'sd-diff-snapshot/v2';
@@ -43,10 +31,6 @@ export interface DiffSnapshot {
   /** Opaque engine-owned snapshot data. Do not inspect or modify. */
   payload: Record<string, unknown>;
 }
-
-// ---------------------------------------------------------------------------
-// Diff result types
-// ---------------------------------------------------------------------------
 
 /** Coarse change summary for a diff payload. */
 export interface DiffSummary {
@@ -164,10 +148,6 @@ export interface DiffApplyResult {
   numberingChanges?: { changeMode: 'direct'; partUris: string[] };
 }
 
-// ---------------------------------------------------------------------------
-// Operation inputs
-// ---------------------------------------------------------------------------
-
 /** Input for `diff.compare`. */
 export interface DiffCompareInput {
   targetSnapshot: DiffSnapshot;
@@ -186,10 +166,6 @@ export interface DiffApplyInput {
   settingsChangeMode?: 'direct';
   numberingChangeMode?: 'direct';
 }
-
-// ---------------------------------------------------------------------------
-// Change mode (re-exported for convenience)
-// ---------------------------------------------------------------------------
 
 /** How body content changes are applied. */
 export type DiffChangeMode = 'direct' | 'tracked';

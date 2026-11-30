@@ -21,12 +21,6 @@ export type { TextSearchCommentTarget, TrackedChangeCommentTarget, TrackedChange
 export type { CommentCreateAttributionInput, CommentMetadata, CommentMetadataValue } from './comments.types.js';
 
 function isTrackedChangeCommentTarget(value: unknown): value is TrackedChangeCommentTarget {
-  // Accept both the canonical `{ kind: 'trackedChange', trackedChangeId }`
-  // shape and the Labs compatibility shape `{ trackedChangeId }` with no
-  // explicit `kind`. Either way the downstream
-  // `validateTrackedChangeCommentTarget` enforces non-empty trackedChangeId,
-  // side enum, and no unknown fields. Targets that look like a TextAddress
-  // (kind === 'text') are routed to the text validator instead.
   if (!isRecord(value)) return false;
   const kind = (value as { kind?: unknown }).kind;
   if (kind === 'trackedChange') return true;
@@ -112,10 +106,6 @@ export interface GoToCommentInput {
 export interface GetCommentInput {
   commentId: string;
 }
-
-// ---------------------------------------------------------------------------
-// Canonical consolidated inputs
-// ---------------------------------------------------------------------------
 
 /**
  * Input for `comments.create`: creates a new comment thread or a reply.
@@ -284,9 +274,6 @@ const CREATE_COMMENT_ALLOWED_KEYS = new Set([
   'expectedText',
 ]);
 
-/**
- * Validates CommentsCreateInput for root comments (non-reply) and throws DocumentApiValidationError on violations.
- */
 function normalizeCreateCommentInput(input: unknown): CommentsCreateInput {
   if (!isRecord(input)) {
     throw new DocumentApiValidationError('INVALID_INPUT', 'comments.create input must be a non-null object.');
@@ -307,9 +294,6 @@ function normalizeCreateCommentInput(input: unknown): CommentsCreateInput {
     );
   }
 
-  // Keep the standard V2 path allocation-free. The compatibility path is
-  // normalized once at the public boundary so adapters only ever receive the
-  // canonical externalId spelling.
   let normalizedRecord = input;
   if (Object.prototype.hasOwnProperty.call(input, 'commentId')) {
     const { commentId: _commentId, ...rest } = input;
@@ -356,7 +340,6 @@ function normalizeCreateCommentInput(input: unknown): CommentsCreateInput {
     );
   }
 
-  // Replies only need parentCommentId + text: skip target validation
   if (isReply) {
     if (typeof normalizedParentCommentId !== 'string' || normalizedParentCommentId.length === 0) {
       throw new DocumentApiValidationError('INVALID_INPUT', 'parentCommentId must be a non-empty string.', {
@@ -500,10 +483,6 @@ function validateTrackedChangeCommentTarget(target: TrackedChangeCommentTarget, 
 
 const PATCH_COMMENT_ALLOWED_KEYS = new Set(['commentId', 'target', 'text', 'status', 'isInternal']);
 
-/**
- * Validates CommentsPatchInput target fields and throws DocumentApiValidationError on violations.
- * Only validates target-related fields when a target is being patched.
- */
 function validatePatchCommentInput(input: unknown): asserts input is CommentsPatchInput {
   if (!isRecord(input)) {
     throw new DocumentApiValidationError('INVALID_INPUT', 'comments.patch input must be a non-null object.');
@@ -521,7 +500,6 @@ function validatePatchCommentInput(input: unknown): asserts input is CommentsPat
     });
   }
 
-  // Enforce exactly one mutation field per call to guarantee atomicity.
   const mutationFields = ['text', 'target', 'status', 'isInternal'] as const;
   const providedFields = mutationFields.filter((f) => input[f] !== undefined);
   if (providedFields.length === 0) {
@@ -584,11 +562,6 @@ function validatePatchCommentInput(input: unknown): asserts input is CommentsPat
   }
 }
 
-// ---------------------------------------------------------------------------
-// Execute wrappers: canonical interception point for input normalization
-// and validation. These route to the fine-grained adapter methods.
-// ---------------------------------------------------------------------------
-
 /**
  * Execute `comments.create`: routes to `adapter.add` or `adapter.reply`
  * depending on whether `parentCommentId` is provided.
@@ -602,8 +575,6 @@ export function executeCommentsCreate(
   input: CommentsCreateInput,
   options?: RevisionGuardOptions,
 ): CommentsCreateReceipt {
-  // Normalize the public parentId alias before dispatch so adapters only see
-  // the internal parentCommentId spelling.
   const normalizedInput = normalizeCreateCommentInput(input);
   const creation = projectCommentCreationInput(normalizedInput);
 
@@ -624,8 +595,6 @@ export function executeCommentsCreate(
       options,
     );
   }
-  // Preserve the allocation-free default root path: normalizedInput itself is
-  // already a valid AddCommentInput when no reply/shorthand projection is needed.
   return adapter.add(normalizedInput, options);
 }
 
@@ -673,7 +642,6 @@ export function executeCommentsPatch(
     return adapter.setInternal({ commentId: input.commentId, isInternal: input.isInternal }, options);
   }
 
-  // Unreachable after validation: throw if we somehow get here.
   throw new DocumentApiValidationError(
     'INTERNAL_ERROR',
     'comments.patch: no mutation field matched after validation. This is a bug.',

@@ -15,7 +15,6 @@ export type NodeKind = 'block' | 'inline';
 export const NODE_KINDS = ['block', 'inline'] as const satisfies readonly NodeKind[];
 
 export type NodeType =
-  // Block-level
   | 'paragraph'
   | 'heading'
   | 'listItem'
@@ -23,7 +22,6 @@ export type NodeType =
   | 'tableRow'
   | 'tableCell'
   | 'tableOfContents'
-  // Inline-level
   | 'run'
   | 'bookmark'
   | 'comment'
@@ -37,8 +35,6 @@ export type NodeType =
   | 'sequenceField'
   | 'tab'
   | 'lineBreak'
-
-  // Both block and inline
   | 'image'
   | 'sdt';
 

@@ -14,10 +14,6 @@ import type {
   FieldsListResult,
 } from './fields.types.js';
 
-// ---------------------------------------------------------------------------
-// Adapter / API interfaces
-// ---------------------------------------------------------------------------
-
 export interface FieldsApi {
   list(query?: FieldListInput): FieldsListResult;
   get(input: FieldGetInput): FieldInfo;
@@ -27,10 +23,6 @@ export interface FieldsApi {
 }
 
 export type FieldsAdapter = FieldsApi;
-
-// ---------------------------------------------------------------------------
-// Target validation
-// ---------------------------------------------------------------------------
 
 function validateFieldTarget(target: unknown, operationName: string): asserts target is FieldAddress {
   assertTargetPresent(target, operationName);
@@ -44,10 +36,6 @@ function validateFieldTarget(target: unknown, operationName: string): asserts ta
     );
   }
 }
-
-// ---------------------------------------------------------------------------
-// Execute wrappers
-// ---------------------------------------------------------------------------
 
 export function executeFieldsList(adapter: FieldsAdapter, query?: FieldListInput): FieldsListResult {
   return adapter.list(query);

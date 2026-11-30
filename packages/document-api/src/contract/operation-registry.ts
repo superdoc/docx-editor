@@ -69,8 +69,6 @@ type MethodInvokeRequest<T extends OperationId> = OperationRegistry[T]['options'
       options?: OperationRegistry[T]['options'];
     };
 
-// MethodArguments projects the last direct overload. Preserve the earlier
-// attributed overload's input/options correlation so only tracked writes carry an author or date.
 type AttributedInvokeRequest<T extends OperationId> = T extends 'insert'
   ?
       | {

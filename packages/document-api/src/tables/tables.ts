@@ -26,18 +26,8 @@ import type {
 } from '../types/table-operations.types.js';
 import { isRecord } from '../object-guards.js';
 
-// ---------------------------------------------------------------------------
-// Locator validation
-// ---------------------------------------------------------------------------
-
 type RowLocatorInput = { target?: unknown; nodeId?: unknown; rowIndex?: unknown };
 
-/**
- * Validates that a table locator has exactly one of `target` or `nodeId`.
- *
- * This is the single validation function for all table operations.
- * Every table operation uses the same `target`/`nodeId` locator vocabulary.
- */
 function validateTableLocator(input: { target?: unknown; nodeId?: unknown }, operationName: string): void {
   const hasTarget = input.target !== undefined;
   const hasNodeId = input.nodeId !== undefined;
@@ -160,16 +150,6 @@ export function hasTableScopedCellCoordinates(input: CellOrTableScopedCellLocato
   return input.rowIndex != null && input.columnIndex != null;
 }
 
-/**
- * Validates a mixed cell locator: either a direct cell locator (target/nodeId
- * pointing at a cell, no coordinates) or a table-scoped cell locator
- * (target/nodeId pointing at a table + rowIndex + columnIndex).
- *
- * Rejects:
- * - table target without both coordinates
- * - only one of rowIndex / columnIndex
- * - cell target plus coordinates
- */
 function validateCellOrTableScopedCellLocator(input: CellOrTableScopedCellLocatorInput, operationName: string): void {
   validateTableLocator(input, operationName);
 
@@ -187,7 +167,6 @@ function validateCellOrTableScopedCellLocator(input: CellOrTableScopedCellLocato
 
   const hasCoordinates = hasTableScopedCellCoordinates(input);
 
-  // When target is a block address, check that coordinates match the node type.
   if (isRecord(input.target) && input.target.kind === 'block') {
     if (input.target.nodeType === 'tableCell' && hasCoordinates) {
       throw new DocumentApiValidationError(
@@ -218,10 +197,6 @@ export function normalizeInsertRowAtTableEdge<T extends { target?: unknown; rowI
   return input;
 }
 
-// ---------------------------------------------------------------------------
-// tables.split input normalization
-// ---------------------------------------------------------------------------
-
 /**
  * Normalizes legacy `atRowIndex` to canonical `rowIndex` for tables.split.
  *
@@ -244,10 +219,6 @@ export function normalizeTablesSplitInput<T extends { rowIndex?: number }>(input
   const { atRowIndex: _legacy, ...rest } = input as Record<string, unknown>;
   return { ...rest, rowIndex: legacy } as T;
 }
-
-// ---------------------------------------------------------------------------
-// Typed execute helpers
-// ---------------------------------------------------------------------------
 
 /**
  * Execute a table operation that uses the standard locator (target/nodeId).
@@ -319,10 +290,6 @@ export function executeDocumentLevelTableOp<TInput, TResult>(
 ): TResult {
   return adapter(input, normalizeMutationOptions(options));
 }
-
-// ---------------------------------------------------------------------------
-// Convenience operation validation helpers
-// ---------------------------------------------------------------------------
 
 const VALID_STYLE_OPTION_FLAGS = new Set([
   'headerRow',
@@ -413,9 +380,6 @@ function validateBorderPatchEdge(
   validateBorderSpec(value, `edges.${edgeName}`, operationName);
 }
 
-// TABLE_BORDER_COLOR_PATTERN imported above from ./color-formats.js — single
-// source of truth shared with the schema validator in contract/schemas.ts.
-
 const VALID_APPLY_TO_VALUES = new Set([
   'all',
   'outside',
@@ -463,10 +427,6 @@ export function normalizeTablesSetBordersInput(input: TablesSetBordersInput): Ta
   }
   return { ...input, edges };
 }
-
-// ---------------------------------------------------------------------------
-// Convenience operation execute wrappers
-// ---------------------------------------------------------------------------
 
 /**
  * Validate and execute `tables.applyStyle`.

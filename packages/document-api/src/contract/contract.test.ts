@@ -28,9 +28,6 @@ const TRACK_CHANGES_DECIDE_RECEIPT_FAILURE_CODES = [
   'COMMENT_CASCADE_PARTIAL',
 ] as const satisfies readonly ReceiptFailureCode[];
 
-// Every TemplatesApplyFailureCode that the adapter can surface in a returned
-// { success: false, failure } receipt. The satisfies guard below fails to
-// compile if the contract's failure-code union and this list ever diverge.
 const TEMPLATES_APPLY_RECEIPT_FAILURE_CODES = [
   'UNSUPPORTED_SOURCE',
   'INVALID_PACKAGE',
@@ -38,8 +35,6 @@ const TEMPLATES_APPLY_RECEIPT_FAILURE_CODES = [
   'UNSUPPORTED_TEMPLATE_CONTENT',
 ] as const satisfies readonly TemplatesApplyFailureCode[];
 
-// Exhaustiveness: assigning the union to the array's element type (and vice
-// versa) guarantees the list above covers every TemplatesApplyFailureCode value.
 type _TemplatesFailureCoverageForward =
   TemplatesApplyFailureCode extends (typeof TEMPLATES_APPLY_RECEIPT_FAILURE_CODES)[number] ? true : never;
 const _templatesFailureCoverage: _TemplatesFailureCoverageForward = true;
@@ -491,7 +486,6 @@ describe('document-api contract catalog', () => {
       TEMPLATES_APPLY_RECEIPT_FAILURE_CODES,
       'templates.apply possibleFailureCodes',
     );
-    // The contract must not over-declare codes the adapter cannot produce.
     const declared = [...(COMMAND_CATALOG['templates.apply'].possibleFailureCodes ?? [])].sort();
     expect(declared).toEqual([...TEMPLATES_APPLY_RECEIPT_FAILURE_CODES].sort());
   });

@@ -140,8 +140,6 @@ function validateCommentMetadataContainer<T>(
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   if (value === null || typeof value !== 'object') return false;
   const prototype = Object.getPrototypeOf(value);
-  // A realm's Object.prototype always terminates the prototype chain. This
-  // admits plain objects passed from an iframe without admitting class values.
   return prototype === null || Object.getPrototypeOf(prototype) === null;
 }
 

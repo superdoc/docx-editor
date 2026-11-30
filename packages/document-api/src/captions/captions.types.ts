@@ -2,19 +2,11 @@ import type { BlockNodeAddress } from '../types/base.js';
 import type { AdapterMutationFailure } from '../types/adapter-result.js';
 import type { DiscoveryOutput } from '../types/discovery.js';
 
-// ---------------------------------------------------------------------------
-// Address (caption is a paragraph with a SEQ field)
-// ---------------------------------------------------------------------------
-
 export interface CaptionAddress {
   kind: 'block';
   nodeType: 'paragraph';
   nodeId: string;
 }
-
-// ---------------------------------------------------------------------------
-// Input types
-// ---------------------------------------------------------------------------
 
 export interface CaptionListInput {
   label?: string;
@@ -49,10 +41,6 @@ export interface CaptionConfigureInput {
   chapterStyle?: string;
 }
 
-// ---------------------------------------------------------------------------
-// Info / Domain
-// ---------------------------------------------------------------------------
-
 export interface CaptionInfo {
   address: CaptionAddress;
   label: string;
@@ -69,10 +57,6 @@ export interface CaptionDomain {
   instruction: string;
 }
 
-// ---------------------------------------------------------------------------
-// Mutation results
-// ---------------------------------------------------------------------------
-
 export interface CaptionMutationSuccess {
   success: true;
   appliedChangeMode?: 'direct' | 'tracked';
@@ -86,9 +70,5 @@ export interface CaptionConfigSuccess {
 }
 
 export type CaptionConfigResult = CaptionConfigSuccess | AdapterMutationFailure;
-
-// ---------------------------------------------------------------------------
-// List result
-// ---------------------------------------------------------------------------
 
 export type CaptionsListResult = DiscoveryOutput<CaptionDomain>;

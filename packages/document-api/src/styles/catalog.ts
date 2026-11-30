@@ -22,10 +22,6 @@ import { DocumentApiValidationError } from '../errors.js';
 import type { SDThemeColorName, SDThemeFontRef } from '../types/sd-props.js';
 import { isRecord } from '../object-guards.js';
 
-// ---------------------------------------------------------------------------
-// Enumerations
-// ---------------------------------------------------------------------------
-
 /** Catalogue view selector. `inUse` lists styles referenced by document content. */
 export type StyleCatalogView = 'quickGallery' | 'recommended' | 'currentDocument' | 'all' | 'inUse';
 
@@ -73,10 +69,6 @@ export const STYLE_CATALOG_FILTER_TYPES: readonly StyleCatalogFilterType[] = [
   'table',
   'numbering',
 ];
-
-// ---------------------------------------------------------------------------
-// Item shape
-// ---------------------------------------------------------------------------
 
 export interface StyleCatalogItemVisibility {
   /** Belongs in the Word-style quick gallery (Home-tab Styles gallery). */
@@ -185,10 +177,6 @@ export interface StyleCatalogSourceStatus {
   view: StyleCatalogViewStatus;
 }
 
-// ---------------------------------------------------------------------------
-// Input / Output
-// ---------------------------------------------------------------------------
-
 export interface StylesGetCatalogInput {
   /** Which list to return as `items`. Defaults to `all`. */
   view?: StyleCatalogView;
@@ -220,10 +208,6 @@ export interface StylesGetCatalogResult {
   sourceStatus: StyleCatalogSourceStatus;
   diagnostics: StyleCatalogDiagnostic[];
 }
-
-// ---------------------------------------------------------------------------
-// Adapter + execution
-// ---------------------------------------------------------------------------
 
 export interface StylesGetCatalogAdapter {
   getCatalog(input?: StylesGetCatalogInput): StylesGetCatalogResult;

@@ -83,7 +83,6 @@ export const PAGE_NUMBER_FORMATS: readonly SectionPageNumberingFormat[] = [
   'lowerRoman',
   'upperRoman',
   'numberInDash',
-  // Word's Hebrew numerals: hebrew1 is gematria, hebrew2 counts the alphabet.
   'hebrew1',
   'hebrew2',
 ];
@@ -416,7 +415,6 @@ export function executeSectionsSetPageNumbering(
     );
   }
 
-  // null clears the start, so numbering continues from the previous section.
   if (input.start !== undefined && input.start !== null) {
     assertPositiveInteger(input.start, 'sections.setPageNumbering.start');
   }

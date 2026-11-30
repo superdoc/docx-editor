@@ -45,11 +45,6 @@ export interface CreateApi {
 
 export type CreateAdapter = CreateApi & { readonly supportsTrackedInsertionProvenance?: boolean };
 
-/**
- * Validates target-only create locations (paragraph, heading, section break)
- * when `before`/`after` is used.
- * These operations require `at.target` and do not accept `at.nodeId`.
- */
 function validateTargetOnlyCreateLocation(
   at: ParagraphCreateLocation | HeadingCreateLocation | SectionBreakCreateLocation,
   operationName: string,
@@ -78,10 +73,6 @@ function validateTargetOnlyCreateLocation(
   }
 }
 
-/**
- * Validates create locations that support either `at.target` or `at.nodeId`
- * when `before`/`after` is used.
- */
 function validateTargetOrNodeIdCreateLocation(at: TableCreateLocation, operationName: string): void {
   if (at.kind === 'inParagraph') {
     const loc = at as { target?: unknown; offset?: unknown; coordinateSpace?: unknown };
@@ -139,17 +130,8 @@ function validateTargetOrNodeIdCreateLocation(at: TableCreateLocation, operation
   }
 }
 
-/**
- * All create-location union types share `{ kind: 'documentEnd' }` as a member,
- * so we use that as the common base constraint. The generic preserves the
- * concrete location type at each call site.
- */
 type CreateLocation = { kind: string };
 
-/**
- * Normalises an optional create-location to a concrete value (defaulting to
- * `{ kind: 'documentEnd' }`) and runs the caller-supplied validation against it.
- */
 function normalizeCreateLocation<T extends CreateLocation>(location: T | undefined, validate: (loc: T) => void): T {
   const normalized = (location ?? { kind: 'documentEnd' }) as T;
   validate(normalized);
@@ -162,13 +144,6 @@ const SECTION_BREAK_REPRESENTATIONS: readonly SectionBreakRepresentation[] = [
   'attachToPreviousParagraph',
 ] as const;
 
-/**
- * Shape-validates an optional `styleId` input: undefined or a non-empty
- * string. Whether the style id actually exists in the document cannot be
- * checked here (no session/document access at this layer) — that check
- * happens in the adapter and surfaces as `INVALID_INPUT` /
- * `style-reference-not-found` without mutating the document.
- */
 function validateStyleId(value: unknown, operationName: string): void {
   if (value === undefined) return;
   if (typeof value !== 'string' || value.trim().length === 0) {
@@ -360,8 +335,6 @@ export function executeCreateTableOfContents(
   options?: MutationOptions,
 ): CreateTableOfContentsResult {
   const at = normalizeCreateLocation<TocCreateLocation>(input.at, (loc) => {
-    // TocCreateLocation only supports the `target` form, not the legacy `nodeId` form.
-    // Reject `nodeId` explicitly when callers send untyped payloads.
     if ((loc.kind === 'before' || loc.kind === 'after') && 'nodeId' in loc) {
       throw new DocumentApiValidationError(
         'INVALID_TARGET',

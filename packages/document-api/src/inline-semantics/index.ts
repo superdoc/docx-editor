@@ -9,7 +9,6 @@
  * and document-engine adapter layers.
  */
 
-// Property identifiers
 export {
   CORE_PROPERTY_IDS,
   CORE_PROPERTY_ID_SET,
@@ -19,7 +18,6 @@ export {
 
 export type { CorePropertyId, CoreTogglePropertyId } from './property-ids.js';
 
-// Token acceptance sets
 export {
   ST_ON_OFF_VALUES,
   ST_ON_OFF_VALUE_SET,
@@ -33,7 +31,6 @@ export {
 
 export type { StOnOffValue, StUnderlineValue, StThemeColorValue } from './token-sets.js';
 
-// Token parsers
 export {
   parseStOnOff,
   parseStUnderline,
@@ -50,7 +47,6 @@ export type {
   StUnderlineParsed,
 } from './token-parsers.js';
 
-// Error types
 export { REQUIRED_RESOLUTION_FIELDS } from './error-types.js';
 
 export type {
@@ -65,7 +61,6 @@ export type {
   RequiredResolutionField,
 } from './error-types.js';
 
-// Directive state model and transitions
 export {
   derivePropertyStateFromDirect,
   derivePropertyStateWithCascade,

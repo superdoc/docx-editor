@@ -182,7 +182,6 @@ const STEP_OP_CATALOG_UNFROZEN = [
     referenceOperationId: 'tables.clearCellSpacing',
   }),
 
-  // Structural content operations
   step('structural.insert', 'structural', 'Insert structural content (SDFragment) at a target position.', {
     referenceOperationId: 'insert',
   }),
@@ -190,7 +189,6 @@ const STEP_OP_CATALOG_UNFROZEN = [
     referenceOperationId: 'replace',
   }),
 
-  // Internal bridge op used by wrappers that execute pre-compiled plans with _handler closures.
   step('domain.command', 'internal', 'Internal wrapper bridge op. Not a user-authored step.', {
     surface: 'internal',
   }),

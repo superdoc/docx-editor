@@ -1,5 +1,3 @@
-// SD-4787: `styles.getTheme` is a public read of the document theme (colors,
-// fonts, color mapping) without fetching the whole document through doc.get().
 import { describe, expect, it, mock } from 'bun:test';
 import { createDocumentApi, type DocumentApiAdapters } from '../index.js';
 import { DocumentApiValidationError } from '../errors.js';

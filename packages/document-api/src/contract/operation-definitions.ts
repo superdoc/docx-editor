@@ -1,20 +1,3 @@
-/**
- * Canonical operation definitions: single source of truth for keys, metadata, and paths.
- *
- * Every operation in the Document API is defined exactly once here.
- * All downstream artifacts (COMMAND_CATALOG, OPERATION_MEMBER_PATH_MAP,
- * OPERATION_REFERENCE_DOC_PATH_MAP, REFERENCE_OPERATION_GROUPS) are
- * projected from this object.
- *
- * ## Adding a new operation
- *
- * 1. **Here** (`operation-definitions.ts`): add an entry to `OPERATION_DEFINITIONS`
- *    with `memberPath`, `description`, `expectedResult`, `metadata`, `referenceDocPath`, and `referenceGroup`.
- * 2. **Implement** the API method on `DocumentApiSurface` and its adapter.
- *
- * The invoke types and dispatch, catalog, maps, and reference docs derive from
- * those two declarations. An invalid member path fails the contract build.
- */
 import type { ReceiptFailureCode } from '../types/receipt.js';
 import type {
   CommandStaticMetadata,
@@ -23,9 +6,6 @@ import type {
   PreApplyThrowCode,
 } from './metadata-types.js';
 import { INLINE_PROPERTY_REGISTRY, type InlineRunPatchKey } from '../format/inline-run-patch.js';
-// ---------------------------------------------------------------------------
-// Reference group key
-// ---------------------------------------------------------------------------
 export type ReferenceGroupKey =
   | 'core'
   | 'blocks'
@@ -69,9 +49,6 @@ export type ReferenceGroupKey =
   | 'permissionRanges'
   | 'customXml'
   | 'metadata';
-// ---------------------------------------------------------------------------
-// Entry shape
-// ---------------------------------------------------------------------------
 export interface OperationDefinitionEntry {
   memberPath: string;
   description: string;
@@ -90,9 +67,6 @@ export interface OperationDefinitionEntry {
   /** Stable transport aliases, keyed by external name and pointing to the canonical input field. */
   inputAliases?: Readonly<Record<string, string>>;
 }
-// ---------------------------------------------------------------------------
-// Intent group metadata: tool-level names and descriptions
-// ---------------------------------------------------------------------------
 export interface IntentGroupMeta {
   toolName: string;
   description: string;
@@ -359,25 +333,17 @@ export const INTENT_GROUP_META: Record<string, IntentGroupMeta> = {
       'LIST-TO-TABLE:\n' +
       '(1) superdoc_create action:"table" with the desired rows/columns. (2) Populate cells with set_cell_text using rowIndex/columnIndex (one call per cell). (3) DELETE THE WHOLE LIST in one call: superdoc_list({action:"delete", target:{kind:"block", nodeType:"listItem", nodeId:"<any-item-id>"}}). The op walks the contiguous list and removes all items.\n' +
       'Wrong paths for list deletion (all leave bullets/empty paragraphs behind): text.delete, superdoc_edit action:"delete" on text refs, lists.detach, lists.convertToText.',
-    // One canonical example per non-obvious shape. Other actions follow the
-    // same {action, nodeId, ...args} pattern documented in the prose above.
     inputExamples: [
-      // Append a row at the end (no rowIndex/position needed).
       { action: 'insert_row', nodeId: '<tableNodeId>' },
-      // Insert a column at the end (use 'first' / 'last' to skip columnIndex).
       { action: 'insert_column', nodeId: '<tableNodeId>', position: 'last' },
-      // Merge a rectangular range.
       {
         action: 'merge_cells',
         nodeId: '<tableNodeId>',
         start: { rowIndex: 0, columnIndex: 0 },
         end: { rowIndex: 1, columnIndex: 1 },
       },
-      // Fill a cell with text using table+row+col coordinates.
       { action: 'set_cell_text', nodeId: '<tableNodeId>', rowIndex: 0, columnIndex: 0, text: 'Q1 Revenue' },
-      // Set row height (rule: atLeast | exact | auto).
       { action: 'set_row', nodeId: '<tableNodeId>', rowIndex: 0, heightPt: 24, rule: 'atLeast' },
-      // Border with a hex color (accepts #RRGGBB, RRGGBB, #RGB, RGB, or 'auto').
       {
         action: 'set_borders',
         nodeId: '<tableNodeId>',
@@ -385,13 +351,11 @@ export const INTENT_GROUP_META: Record<string, IntentGroupMeta> = {
         applyTo: 'all',
         border: { lineStyle: 'single', lineWeightPt: 1, color: '#000000' },
       },
-      // Shade a single cell (use color: null to clear, or apply to a table nodeId for whole-table fill).
       {
         action: 'set_shading',
         target: { kind: 'block', nodeType: 'tableCell', nodeId: '<cellNodeId>' },
         color: '#E3F2FD',
       },
-      // Toggle one or more cnf flags in a single call.
       {
         action: 'set_style_options',
         nodeId: '<tableNodeId>',
@@ -568,9 +532,6 @@ export const INTENT_GROUP_META: Record<string, IntentGroupMeta> = {
     ],
   },
 };
-// ---------------------------------------------------------------------------
-// Metadata helpers (moved from command-catalog.ts)
-// ---------------------------------------------------------------------------
 const NONE_FAILURES: readonly ReceiptFailureCode[] = [];
 const NONE_THROWS: readonly PreApplyThrowCode[] = [];
 const FOOTNOTE_MUTATION_FAILURES: readonly ReceiptFailureCode[] = ['INVALID_FRAGMENT', 'CAPABILITY_UNAVAILABLE'];
@@ -635,10 +596,8 @@ function mutationOperation(options: {
     returnsReceipt: options.returnsReceipt,
   };
 }
-// Throw-code shorthand arrays
 const T_NOT_FOUND = ['TARGET_NOT_FOUND'] as const;
 const T_NOT_FOUND_CAPABLE = ['TARGET_NOT_FOUND', 'CAPABILITY_UNAVAILABLE'] as const;
-// Plan-engine throw-code arrays
 const T_PLAN_ENGINE = [
   'REVISION_MISMATCH',
   'MATCH_NOT_FOUND',
@@ -656,13 +615,8 @@ const T_PLAN_ENGINE = [
   'DOCUMENT_IDENTITY_CONFLICT',
   'CAPABILITY_UNAVAILABLE',
 ] as const;
-// Table-command throw-code arrays.
-// All mutation operations include CAPABILITY_UNAVAILABLE (contract invariant).
-// _TRACKED suffix signals the operation also supports tracked change mode.
 const T_NOT_FOUND_COMMAND = ['TARGET_NOT_FOUND', 'INVALID_TARGET', 'CAPABILITY_UNAVAILABLE'] as const;
-// Image operations can throw AMBIGUOUS_TARGET when multiple images share an sdImageId.
 const T_IMAGE_COMMAND = ['TARGET_NOT_FOUND', 'AMBIGUOUS_TARGET', 'INVALID_TARGET', 'CAPABILITY_UNAVAILABLE'] as const;
-// Content controls throw-code families
 const T_CC_READ = ['TARGET_NOT_FOUND', 'INVALID_INPUT', 'CAPABILITY_UNAVAILABLE'] as const;
 const T_CC_MUTATION = [
   'TARGET_NOT_FOUND',
@@ -702,7 +656,6 @@ const T_HEADER_FOOTER_MUTATION = [
   'CAPABILITY_UNAVAILABLE',
   'INTERNAL_ERROR',
 ] as const;
-// Story-scoped throw-code arrays
 const T_STORY = [
   'STORY_NOT_FOUND',
   'STORY_MISMATCH',
@@ -710,12 +663,10 @@ const T_STORY = [
   'CROSS_STORY_PLAN',
   'MATERIALIZATION_FAILED',
 ] as const;
-// Reference-namespace throw-code shorthand arrays
 const T_REF_READ_LIST = ['CAPABILITY_UNAVAILABLE', 'INVALID_INPUT'] as const;
 const T_REF_MUTATION = ['TARGET_NOT_FOUND', 'INVALID_TARGET', 'INVALID_INPUT', 'CAPABILITY_UNAVAILABLE'] as const;
 const T_REF_MUTATION_REMOVE = ['TARGET_NOT_FOUND', 'INVALID_TARGET', 'CAPABILITY_UNAVAILABLE'] as const;
 const T_REF_INSERT = ['TARGET_NOT_FOUND', 'INVALID_TARGET', 'INVALID_INPUT', 'CAPABILITY_UNAVAILABLE'] as const;
-// Protection / permission-range throw-code arrays
 const T_PROTECTION_READ = ['CAPABILITY_UNAVAILABLE'] as const;
 const T_PROTECTION_MUTATION = ['INVALID_INPUT', 'CAPABILITY_UNAVAILABLE'] as const;
 const T_PERM_RANGE_READ = ['TARGET_NOT_FOUND', 'CAPABILITY_UNAVAILABLE'] as const;
@@ -767,9 +718,6 @@ const FORMAT_INLINE_ALIAS_OPERATION_DEFINITIONS: FormatInlineAliasOperationDefin
     return [operationId, definition];
   }),
 ) as FormatInlineAliasOperationDefinitions;
-// ---------------------------------------------------------------------------
-// Canonical definitions
-// ---------------------------------------------------------------------------
 export const OPERATION_DEFINITIONS = {
   get: {
     memberPath: 'get',
@@ -1325,22 +1273,11 @@ export const OPERATION_DEFINITIONS = {
       'Returns a StylesCreateReceipt reporting whether the style was created or redefined, with per-channel before/after state for the paragraph and run properties.',
     requiresDocumentContext: true,
     metadata: mutationOperation({
-      // Conditional, not idempotent: under the default conflictPolicy 'fail' a
-      // second identical call fails, and only 'replace' makes it repeatable.
-      // Publishing 'idempotent' would invite an orchestrator to replay the call
-      // after a transport timeout and take a hard conflict, or clobber a style
-      // edited in between.
       idempotency: 'conditional',
       supportsDryRun: true,
       trackedSupport: 'never',
-      // DUPLICATE_ID: the id exists under conflictPolicy 'fail'. STYLE_CONFLICT:
-      // another style (or, under 'fail', a latent style) has the name.
-      // PRECONDITION_FAILED: unresolved or wrong-type basedOn/next, a basedOn
-      // cycle, a type change or linked style on redefinition, or no styles part.
       possibleFailureCodes: ['DUPLICATE_ID', 'STYLE_CONFLICT', 'PRECONDITION_FAILED'],
       throws: ['INVALID_INPUT', 'CAPABILITY_UNAVAILABLE', 'REVISION_MISMATCH'],
-      // Writes word/styles.xml outside the document history, exactly as
-      // styles.apply does.
       historyUnsafe: true,
     }),
     referenceDocPath: 'styles/create.mdx',
@@ -1379,9 +1316,6 @@ export const OPERATION_DEFINITIONS = {
       idempotency: 'conditional',
       supportsDryRun: true,
       trackedSupport: 'never',
-      // The adapter bridges runtime engine failures into receipt failures, so
-      // possibleFailureCodes must list every code that can appear in a returned
-      // { success: false, failure } receipt (see contract.test.ts parity test).
       possibleFailureCodes: [
         'UNSUPPORTED_SOURCE',
         'INVALID_PACKAGE',
@@ -1390,9 +1324,6 @@ export const OPERATION_DEFINITIONS = {
       ],
       throws: ['INVALID_INPUT', 'CAPABILITY_UNAVAILABLE', 'REVISION_MISMATCH'],
       historyUnsafe: true,
-      // First async Document API operation (SD-3247): the receipt-returning path
-      // resolves a Promise (async OPC/ZIP source loading). Pre-apply throws above
-      // still fire synchronously. Callers must await editor.doc.templates.apply().
       returnsPromise: true,
     }),
     referenceDocPath: 'templates/apply.mdx',
@@ -1748,7 +1679,6 @@ export const OPERATION_DEFINITIONS = {
     referenceDocPath: 'sections/clear-page-borders.mdx',
     referenceGroup: 'sections',
   },
-  // --- styles.paragraph.* ---
   'styles.paragraph.setStyle': {
     memberPath: 'styles.paragraph.setStyle',
     description:
@@ -1801,7 +1731,6 @@ export const OPERATION_DEFINITIONS = {
     referenceDocPath: 'styles/paragraph/clear-style.mdx',
     referenceGroup: 'styles.paragraph',
   },
-  // --- format.paragraph.* ---
   'format.paragraph.resetDirectFormatting': {
     memberPath: 'format.paragraph.resetDirectFormatting',
     description:
@@ -2229,13 +2158,7 @@ export const OPERATION_DEFINITIONS = {
     metadata: mutationOperation({
       idempotency: 'conditional',
       supportsDryRun: true,
-      // The v2 adapter authors tracked attach via
-      // prepareTrackedListDefinitionMutation (pPrChange-backed numPr revision);
-      // the catalog flag was lagging the adapter and blocked CLI-transport hosts.
       trackedSupport: 'always',
-      // PRECONDITION_FAILED is reachable in tracked mode:
-      // prepareTrackedListDefinitionMutation returns it when no author is
-      // configured or the target paragraph carries a conflicting pPrChange.
       possibleFailureCodes: ['INVALID_TARGET', 'NO_OP', 'PRECONDITION_FAILED'],
       throws: [...T_NOT_FOUND_CAPABLE, 'INVALID_TARGET'],
     }),
@@ -2839,7 +2762,6 @@ export const OPERATION_DEFINITIONS = {
     referenceDocPath: 'lists/set-level-layout.mdx',
     referenceGroup: 'lists',
   },
-  // v2 numbering-aware list operation surface.
   'lists.getState': {
     memberPath: 'lists.getState',
     description:
@@ -3395,9 +3317,6 @@ export const OPERATION_DEFINITIONS = {
     referenceGroup: 'capabilities',
     skipAsATool: true,
   },
-  // -------------------------------------------------------------------------
-  // Create: table
-  // -------------------------------------------------------------------------
   'create.table': {
     memberPath: 'create.table',
     description: 'Create a new table at the target position.',
@@ -3415,9 +3334,6 @@ export const OPERATION_DEFINITIONS = {
     intentGroup: 'create',
     intentAction: 'table',
   },
-  // -------------------------------------------------------------------------
-  // Tables: lifecycle
-  // -------------------------------------------------------------------------
   'tables.convertFromText': {
     memberPath: 'tables.convertFromText',
     description:
@@ -3512,9 +3428,6 @@ export const OPERATION_DEFINITIONS = {
     referenceDocPath: 'tables/convert-to-text.mdx',
     referenceGroup: 'tables',
   },
-  // -------------------------------------------------------------------------
-  // Tables: layout
-  // -------------------------------------------------------------------------
   'tables.setLayout': {
     memberPath: 'tables.setLayout',
     description:
@@ -3534,9 +3447,6 @@ export const OPERATION_DEFINITIONS = {
     intentGroup: 'table',
     intentAction: 'set_layout',
   },
-  // -------------------------------------------------------------------------
-  // Tables: row structure
-  // -------------------------------------------------------------------------
   'tables.insertRow': {
     memberPath: 'tables.insertRow',
     description:
@@ -3639,9 +3549,6 @@ export const OPERATION_DEFINITIONS = {
     intentGroup: 'table',
     intentAction: 'set_row_options',
   },
-  // -------------------------------------------------------------------------
-  // Tables: column structure
-  // -------------------------------------------------------------------------
   'tables.insertColumn': {
     memberPath: 'tables.insertColumn',
     description:
@@ -3734,9 +3641,6 @@ export const OPERATION_DEFINITIONS = {
     referenceDocPath: 'tables/distribute-columns.mdx',
     referenceGroup: 'tables',
   },
-  // -------------------------------------------------------------------------
-  // Tables: cell structure
-  // -------------------------------------------------------------------------
   'tables.insertCell': {
     memberPath: 'tables.insertCell',
     description: 'Insert a new cell into a table row.',
@@ -3850,17 +3754,7 @@ export const OPERATION_DEFINITIONS = {
     metadata: mutationOperation({
       idempotency: 'idempotent',
       supportsDryRun: true,
-      // Cell text is authored as a structural replacement of the cell body, so
-      // this operation cannot emit its own reviewable revision and must not
-      // advertise unconditional tracked support.
       trackedSupport: 'conditional',
-      // It is nonetheless permitted for one target class: a cell whose row was
-      // tracked-inserted by the same author. That row's `<w:ins>` already owns
-      // the accept/reject fate of everything inside it, so filling the cell
-      // directly is what the editor does when you type into such a row, and
-      // rejecting the row removes the text with it. Only the adapter can tell
-      // whether a given cell qualifies, so transports must forward the tracked
-      // call and let it decide instead of rejecting on metadata alone.
       possibleFailureCodes: ['INVALID_TARGET', 'NO_OP'],
       throws: T_NOT_FOUND_COMMAND,
     }),
@@ -3869,9 +3763,6 @@ export const OPERATION_DEFINITIONS = {
     intentGroup: 'table',
     intentAction: 'set_cell_text',
   },
-  // -------------------------------------------------------------------------
-  // Tables: data + accessibility
-  // -------------------------------------------------------------------------
   'tables.sort': {
     memberPath: 'tables.sort',
     description:
@@ -3903,9 +3794,6 @@ export const OPERATION_DEFINITIONS = {
     referenceDocPath: 'tables/set-alt-text.mdx',
     referenceGroup: 'tables',
   },
-  // -------------------------------------------------------------------------
-  // Tables: style
-  // -------------------------------------------------------------------------
   'tables.setStyle': {
     memberPath: 'tables.setStyle',
     description: 'Apply a named table style to the target table, or clear the style when styleId is omitted.',
@@ -4089,9 +3977,6 @@ export const OPERATION_DEFINITIONS = {
     referenceDocPath: 'tables/clear-cell-spacing.mdx',
     referenceGroup: 'tables',
   },
-  // -------------------------------------------------------------------------
-  // Tables: convenience operations (SD-2129)
-  // -------------------------------------------------------------------------
   'tables.applyStyle': {
     memberPath: 'tables.applyStyle',
     description:
@@ -4186,9 +4071,6 @@ export const OPERATION_DEFINITIONS = {
     referenceDocPath: 'tables/list-presets.mdx',
     referenceGroup: 'tables',
   },
-  // -------------------------------------------------------------------------
-  // Tables: read operations (B4 ref handoff)
-  // -------------------------------------------------------------------------
   'tables.get': {
     memberPath: 'tables.get',
     description: 'Retrieve table structure and dimensions by locator.',
@@ -4267,9 +4149,6 @@ export const OPERATION_DEFINITIONS = {
     referenceDocPath: 'tables/clear-default-style.mdx',
     referenceGroup: 'tables',
   },
-  // -------------------------------------------------------------------------
-  // Create: table of contents
-  // -------------------------------------------------------------------------
   'create.tableOfContents': {
     memberPath: 'create.tableOfContents',
     description: 'Insert a new table of contents at the target position.',
@@ -4285,9 +4164,6 @@ export const OPERATION_DEFINITIONS = {
     referenceDocPath: 'create/table-of-contents.mdx',
     referenceGroup: 'create',
   },
-  // -------------------------------------------------------------------------
-  // TOC: lifecycle + configuration
-  // -------------------------------------------------------------------------
   'toc.list': {
     memberPath: 'toc.list',
     description: 'List all tables of contents in the document.',
@@ -4357,9 +4233,6 @@ export const OPERATION_DEFINITIONS = {
     referenceDocPath: 'toc/remove.mdx',
     referenceGroup: 'toc',
   },
-  // -------------------------------------------------------------------------
-  // TOC: TC entry management (SD-1977)
-  // -------------------------------------------------------------------------
   'toc.markEntry': {
     memberPath: 'toc.markEntry',
     description: 'Insert a TC (table of contents entry) field at the target paragraph.',
@@ -4429,9 +4302,6 @@ export const OPERATION_DEFINITIONS = {
     referenceDocPath: 'toc/edit-entry.mdx',
     referenceGroup: 'toc',
   },
-  // -------------------------------------------------------------------------
-  // History
-  // -------------------------------------------------------------------------
   'history.beginGroup': {
     memberPath: 'history.beginGroup',
     description:
@@ -4587,9 +4457,6 @@ export const OPERATION_DEFINITIONS = {
     referenceGroup: 'changes',
     batchable: false,
   },
-  // -------------------------------------------------------------------------
-  // Create: image
-  // -------------------------------------------------------------------------
   'create.image': {
     memberPath: 'create.image',
     description:
@@ -4607,9 +4474,6 @@ export const OPERATION_DEFINITIONS = {
     referenceDocPath: 'create/image.mdx',
     referenceGroup: 'create',
   },
-  // -------------------------------------------------------------------------
-  // Images: lifecycle + placement
-  // -------------------------------------------------------------------------
   'images.list': {
     memberPath: 'images.list',
     description: 'List all images in the document.',
@@ -4799,7 +4663,6 @@ export const OPERATION_DEFINITIONS = {
     referenceDocPath: 'images/set-z-order.mdx',
     referenceGroup: 'images',
   },
-  // --- SD-2100: Geometry ---
   'images.scale': {
     memberPath: 'images.scale',
     description: 'Scale an image by a uniform factor applied to both dimensions.',
@@ -4890,7 +4753,6 @@ export const OPERATION_DEFINITIONS = {
     referenceDocPath: 'images/reset-crop.mdx',
     referenceGroup: 'images',
   },
-  // --- SD-2100: Content replacement ---
   'images.replaceSource': {
     memberPath: 'images.replaceSource',
     description: 'Replace the image source while preserving identity and placement.',
@@ -4906,7 +4768,6 @@ export const OPERATION_DEFINITIONS = {
     referenceDocPath: 'images/replace-source.mdx',
     referenceGroup: 'images',
   },
-  // --- SD-2100: Semantic metadata ---
   'images.setAltText': {
     memberPath: 'images.setAltText',
     description: 'Set the accessibility description (alt text) for an image.',
@@ -4967,7 +4828,6 @@ export const OPERATION_DEFINITIONS = {
     referenceDocPath: 'images/set-hyperlink.mdx',
     referenceGroup: 'images',
   },
-  // --- SD-2100: Caption lifecycle ---
   'images.insertCaption': {
     memberPath: 'images.insertCaption',
     description: 'Insert a caption paragraph below the image.',
@@ -5013,9 +4873,6 @@ export const OPERATION_DEFINITIONS = {
     referenceDocPath: 'images/remove-caption.mdx',
     referenceGroup: 'images',
   },
-  // -------------------------------------------------------------------------
-  // Hyperlinks: discovery + CRUD
-  // -------------------------------------------------------------------------
   'hyperlinks.list': {
     memberPath: 'hyperlinks.list',
     description:
@@ -5122,9 +4979,6 @@ export const OPERATION_DEFINITIONS = {
     referenceDocPath: 'hyperlinks/remove.mdx',
     referenceGroup: 'hyperlinks',
   },
-  // =========================================================================
-  // headerFooters.*
-  // =========================================================================
   'headerFooters.list': {
     memberPath: 'headerFooters.list',
     description: 'List header/footer slot entries across sections.',
@@ -5322,9 +5176,6 @@ export const OPERATION_DEFINITIONS = {
     referenceDocPath: 'header-footers/page-numbers/remove.mdx',
     referenceGroup: 'headerFooters',
   },
-  // =========================================================================
-  // watermarks.*
-  // =========================================================================
   'watermarks.apply': {
     memberPath: 'watermarks.apply',
     description:
@@ -5406,10 +5257,6 @@ export const OPERATION_DEFINITIONS = {
     referenceDocPath: 'watermarks/remove.mdx',
     referenceGroup: 'watermarks',
   },
-  // =========================================================================
-  // Content Controls (SD-2070)
-  // =========================================================================
-  // --- A. Core CRUD + Discovery ---
   'create.contentControl': {
     memberPath: 'create.contentControl',
     description:
@@ -5720,7 +5567,6 @@ export const OPERATION_DEFINITIONS = {
     referenceDocPath: 'content-controls/insert-after.mdx',
     referenceGroup: 'contentControls',
   },
-  // --- B. Data Binding + Raw/Compatibility ---
   'contentControls.getBinding': {
     memberPath: 'contentControls.getBinding',
     description: 'Get the data binding metadata (w:dataBinding) of a content control.',
@@ -5824,7 +5670,6 @@ export const OPERATION_DEFINITIONS = {
     referenceDocPath: 'content-controls/normalize-tag-payload.mdx',
     referenceGroup: 'contentControls',
   },
-  // --- C. Typed Controls ---
   'contentControls.text.setMultiline': {
     memberPath: 'contentControls.text.setMultiline',
     description: 'Set or clear the multiline attribute on a plain-text content control.',
@@ -6053,7 +5898,6 @@ export const OPERATION_DEFINITIONS = {
     referenceDocPath: 'content-controls/choice-list/set-selected.mdx',
     referenceGroup: 'contentControls',
   },
-  // --- D. Repeating Section + Group ---
   'contentControls.repeatingSection.listItems': {
     memberPath: 'contentControls.repeatingSection.listItems',
     description: 'List the repeating section items inside a repeating section content control.',
@@ -6168,8 +6012,6 @@ export const OPERATION_DEFINITIONS = {
     referenceDocPath: 'content-controls/group/ungroup.mdx',
     referenceGroup: 'contentControls',
   },
-  // Bookmarks
-  // -------------------------------------------------------------------------
   'bookmarks.list': {
     memberPath: 'bookmarks.list',
     description: 'List all bookmarks in the document.',
@@ -6241,9 +6083,6 @@ export const OPERATION_DEFINITIONS = {
     referenceDocPath: 'bookmarks/remove.mdx',
     referenceGroup: 'bookmarks',
   },
-  // -------------------------------------------------------------------------
-  // Footnotes
-  // -------------------------------------------------------------------------
   'footnotes.list': {
     memberPath: 'footnotes.list',
     description: 'List all footnotes and endnotes in the document.',
@@ -6335,9 +6174,6 @@ export const OPERATION_DEFINITIONS = {
     referenceDocPath: 'footnotes/configure.mdx',
     referenceGroup: 'footnotes',
   },
-  // -------------------------------------------------------------------------
-  // Clipboard
-  // -------------------------------------------------------------------------
   'clipboard.parse': {
     memberPath: 'clipboard.parse',
     description:
@@ -6397,9 +6233,6 @@ export const OPERATION_DEFINITIONS = {
     referenceDocPath: 'clipboard/serialize-selection.mdx',
     referenceGroup: 'clipboard',
   },
-  // -------------------------------------------------------------------------
-  // Cross-References
-  // -------------------------------------------------------------------------
   'crossRefs.list': {
     memberPath: 'crossRefs.list',
     description: 'List all cross-reference fields in the document.',
@@ -6470,9 +6303,6 @@ export const OPERATION_DEFINITIONS = {
     referenceDocPath: 'cross-refs/remove.mdx',
     referenceGroup: 'crossRefs',
   },
-  // -------------------------------------------------------------------------
-  // Index
-  // -------------------------------------------------------------------------
   'index.list': {
     memberPath: 'index.list',
     description: 'List all index blocks in the document.',
@@ -6556,9 +6386,6 @@ export const OPERATION_DEFINITIONS = {
     referenceDocPath: 'index/remove.mdx',
     referenceGroup: 'index',
   },
-  // -------------------------------------------------------------------------
-  // Index: XE entry management
-  // -------------------------------------------------------------------------
   'index.entries.list': {
     memberPath: 'index.entries.list',
     description: 'List all XE (index entry) fields in the document.',
@@ -6627,9 +6454,6 @@ export const OPERATION_DEFINITIONS = {
     referenceDocPath: 'index/entries-remove.mdx',
     referenceGroup: 'index',
   },
-  // -------------------------------------------------------------------------
-  // Captions
-  // -------------------------------------------------------------------------
   'captions.list': {
     memberPath: 'captions.list',
     description: 'List all caption paragraphs in the document.',
@@ -6714,9 +6538,6 @@ export const OPERATION_DEFINITIONS = {
     referenceDocPath: 'captions/configure.mdx',
     referenceGroup: 'captions',
   },
-  // -------------------------------------------------------------------------
-  // Fields
-  // -------------------------------------------------------------------------
   'fields.list': {
     memberPath: 'fields.list',
     description: 'List all fields in the document.',
@@ -6785,9 +6606,6 @@ export const OPERATION_DEFINITIONS = {
     referenceDocPath: 'fields/remove.mdx',
     referenceGroup: 'fields',
   },
-  // -------------------------------------------------------------------------
-  // Citations
-  // -------------------------------------------------------------------------
   'citations.list': {
     memberPath: 'citations.list',
     description: 'List all citation marks in the document.',
@@ -6856,9 +6674,6 @@ export const OPERATION_DEFINITIONS = {
     referenceDocPath: 'citations/remove.mdx',
     referenceGroup: 'citations',
   },
-  // -------------------------------------------------------------------------
-  // Citations: sources
-  // -------------------------------------------------------------------------
   'citations.sources.list': {
     memberPath: 'citations.sources.list',
     description: 'List all citation sources in the document store.',
@@ -6927,9 +6742,6 @@ export const OPERATION_DEFINITIONS = {
     referenceDocPath: 'citations/sources-remove.mdx',
     referenceGroup: 'citations',
   },
-  // -------------------------------------------------------------------------
-  // Citations: bibliography
-  // -------------------------------------------------------------------------
   'citations.bibliography.get': {
     memberPath: 'citations.bibliography.get',
     description: 'Get information about the bibliography block.',
@@ -7002,9 +6814,6 @@ export const OPERATION_DEFINITIONS = {
     referenceDocPath: 'citations/bibliography-remove.mdx',
     referenceGroup: 'citations',
   },
-  // -------------------------------------------------------------------------
-  // Authorities
-  // -------------------------------------------------------------------------
   'authorities.list': {
     memberPath: 'authorities.list',
     description: 'List all table-of-authorities blocks in the document.',
@@ -7088,9 +6897,6 @@ export const OPERATION_DEFINITIONS = {
     referenceDocPath: 'authorities/remove.mdx',
     referenceGroup: 'authorities',
   },
-  // -------------------------------------------------------------------------
-  // Authorities: TA entry management
-  // -------------------------------------------------------------------------
   'authorities.entries.list': {
     memberPath: 'authorities.entries.list',
     description: 'List all TA (authority entry) fields in the document.',
@@ -7159,9 +6965,6 @@ export const OPERATION_DEFINITIONS = {
     referenceDocPath: 'authorities/entries-remove.mdx',
     referenceGroup: 'authorities',
   },
-  // ---------------------------------------------------------------------------
-  // diff.*
-  // ---------------------------------------------------------------------------
   'diff.capture': {
     memberPath: 'diff.capture',
     description:
@@ -7217,9 +7020,6 @@ export const OPERATION_DEFINITIONS = {
     referenceGroup: 'diff',
     skipAsATool: true,
   },
-  // =========================================================================
-  // export.*
-  // =========================================================================
   'export.toDocx': {
     memberPath: 'export.toDocx',
     description:
@@ -7242,9 +7042,6 @@ export const OPERATION_DEFINITIONS = {
     referenceGroup: 'export',
     skipAsATool: true,
   },
-  // =========================================================================
-  // protection.*
-  // =========================================================================
   'documentProperties.get': {
     memberPath: 'documentProperties.get',
     description: 'Read the five core document properties. Author is the document creator.',
@@ -7317,9 +7114,6 @@ export const OPERATION_DEFINITIONS = {
     referenceGroup: 'protection',
     skipAsATool: true,
   },
-  // =========================================================================
-  // permissionRanges.*
-  // =========================================================================
   'permissionRanges.list': {
     memberPath: 'permissionRanges.list',
     description:
@@ -7393,9 +7187,6 @@ export const OPERATION_DEFINITIONS = {
     referenceGroup: 'permissionRanges',
     skipAsATool: true,
   },
-  // -------------------------------------------------------------------------
-  // Custom XML Parts (ECMA-376 Part 1 §15.2.5, §15.2.6, §22.5)
-  // -------------------------------------------------------------------------
   'customXml.parts.list': {
     memberPath: 'customXml.parts.list',
     description:
@@ -7474,9 +7265,6 @@ export const OPERATION_DEFINITIONS = {
     referenceDocPath: 'custom-xml/parts/remove.mdx',
     referenceGroup: 'customXml',
   },
-  // -------------------------------------------------------------------------
-  // Anchored metadata (composition over customXml.parts + contentControls)
-  // -------------------------------------------------------------------------
   'metadata.attach': {
     memberPath: 'metadata.attach',
     description:
@@ -7566,9 +7354,6 @@ export const OPERATION_DEFINITIONS = {
     referenceGroup: 'metadata',
   },
 } as const satisfies Record<string, OperationDefinitionEntry>;
-// ---------------------------------------------------------------------------
-// Derived identities (immutable)
-// ---------------------------------------------------------------------------
 export type OperationId = keyof typeof OPERATION_DEFINITIONS;
 export const OPERATION_IDS: readonly OperationId[] = Object.freeze(Object.keys(OPERATION_DEFINITIONS) as OperationId[]);
 export const SINGLETON_OPERATION_IDS: readonly OperationId[] = Object.freeze(
@@ -7577,9 +7362,6 @@ export const SINGLETON_OPERATION_IDS: readonly OperationId[] = Object.freeze(
 export const NAMESPACED_OPERATION_IDS: readonly OperationId[] = Object.freeze(
   OPERATION_IDS.filter((id) => id.includes('.')),
 );
-// ---------------------------------------------------------------------------
-// Typed projection helper (single contained cast)
-// ---------------------------------------------------------------------------
 /**
  * Projects a value from each operation definition entry into a keyed record.
  *

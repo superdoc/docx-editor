@@ -14,10 +14,6 @@ const XPATH_U_THEME = '/w:document/w:body/w:p/w:r/w:rPr/w:u/@w:themeColor';
 const XPATH_U_TINT = '/w:document/w:body/w:p/w:r/w:rPr/w:u/@w:themeTint';
 const XPATH_U_SHADE = '/w:document/w:body/w:p/w:r/w:rPr/w:u/@w:themeShade';
 
-// ---------------------------------------------------------------------------
-// ST_OnOff (bold/italic/strike)
-// ---------------------------------------------------------------------------
-
 describe('parseStOnOff', () => {
   it('bare element (null val) → ON', () => {
     const result = parseStOnOff('bold', null, XPATH_B);
@@ -45,10 +41,6 @@ describe('parseStOnOff', () => {
     }
   });
 });
-
-// ---------------------------------------------------------------------------
-// ST_Underline (underline w:val)
-// ---------------------------------------------------------------------------
 
 describe('parseStUnderline', () => {
   it('bare element (null val) → ON single', () => {
@@ -98,10 +90,6 @@ describe('parseStUnderline', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Underline color
-// ---------------------------------------------------------------------------
-
 describe('parseUnderlineColor', () => {
   it('null → undefined', () => {
     expect(parseUnderlineColor(null, XPATH_U_COLOR)).toEqual({ ok: true, value: undefined });
@@ -136,10 +124,6 @@ describe('parseUnderlineColor', () => {
     }
   });
 });
-
-// ---------------------------------------------------------------------------
-// Underline themeColor
-// ---------------------------------------------------------------------------
 
 describe('parseUnderlineThemeColor', () => {
   it('null → undefined', () => {
@@ -181,10 +165,6 @@ describe('parseUnderlineThemeColor', () => {
     expect(result.ok).toBe(false);
   });
 });
-
-// ---------------------------------------------------------------------------
-// Underline themeTint / themeShade
-// ---------------------------------------------------------------------------
 
 describe('parseUnderlineThemeModifier', () => {
   it('null → undefined', () => {

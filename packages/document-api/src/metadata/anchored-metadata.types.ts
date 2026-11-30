@@ -23,10 +23,6 @@ import type { DiscoveryOutput } from '../types/discovery.js';
 import type { SelectionTarget, TextTarget } from '../types/address.js';
 import type { StoryLocator } from '../types/story.types.js';
 
-// ---------------------------------------------------------------------------
-// Stable identity
-// ---------------------------------------------------------------------------
-
 /**
  * Stable opaque identifier for an anchored-metadata entry. Lives in the
  * anchor SDT's `w:tag` (ECMA-376 Part 1 §17.5.2.34) and links the anchor
@@ -37,10 +33,6 @@ import type { StoryLocator } from '../types/story.types.js';
  * strings — SuperDoc does not assume GUID or URN shape.
  */
 export type AnchoredMetadataId = string;
-
-// ---------------------------------------------------------------------------
-// Anchor target
-// ---------------------------------------------------------------------------
 
 /**
  * Where to place a new anchored-metadata entry in the document. The
@@ -64,10 +56,6 @@ export type AnchoredMetadataId = string;
  */
 export type MetadataTarget = SelectionTarget | TextTarget;
 
-// ---------------------------------------------------------------------------
-// Payload (JSON)
-// ---------------------------------------------------------------------------
-
 /**
  * Caller-owned JSON payload. Any JSON-serializable value: object, array,
  * string, number, boolean, or null. SuperDoc serializes the payload via
@@ -80,10 +68,6 @@ export type MetadataTarget = SelectionTarget | TextTarget;
  * should use `customXml.parts.*` directly.
  */
 export type AnchoredMetadataPayload = unknown;
-
-// ---------------------------------------------------------------------------
-// Input types
-// ---------------------------------------------------------------------------
 
 export interface AnchoredMetadataAttachInput {
   /**
@@ -160,10 +144,6 @@ export interface AnchoredMetadataRemoveInput {
 
 export type AnchoredMetadataResolveInput = AnchoredMetadataGetInput;
 
-// ---------------------------------------------------------------------------
-// Info / domain
-// ---------------------------------------------------------------------------
-
 /**
  * Light view of an entry returned by `list()`. Carries identity and the
  * package coordinates of its backing storage part, but NOT the payload —
@@ -201,10 +181,6 @@ export interface AnchoredMetadataResolveInfo {
   target: SelectionTarget | TextTarget;
 }
 
-// ---------------------------------------------------------------------------
-// Mutation results
-// ---------------------------------------------------------------------------
-
 export interface AnchoredMetadataAttachSuccess {
   success: true;
   /** The id assigned to the new entry (caller-supplied or generated). */
@@ -238,9 +214,5 @@ export interface AnchoredMetadataMutationSuccess {
 }
 
 export type AnchoredMetadataMutationResult = AnchoredMetadataMutationSuccess | AdapterMutationFailure;
-
-// ---------------------------------------------------------------------------
-// List result
-// ---------------------------------------------------------------------------
 
 export type AnchoredMetadataListResult = DiscoveryOutput<AnchoredMetadataSummary>;

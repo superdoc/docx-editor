@@ -4,10 +4,6 @@ import type { StoryLocator } from '../types/story.types.js';
 import type { AdapterMutationFailure } from '../types/adapter-result.js';
 import type { DiscoveryOutput } from '../types/discovery.js';
 
-// ---------------------------------------------------------------------------
-// Bookmark address
-// ---------------------------------------------------------------------------
-
 export interface BookmarkAddress {
   kind: 'entity';
   entityType: 'bookmark';
@@ -25,10 +21,6 @@ export interface BookmarkAddress {
    */
   story?: StoryLocator;
 }
-
-// ---------------------------------------------------------------------------
-// Input types
-// ---------------------------------------------------------------------------
 
 export interface BookmarkListInput {
   limit?: number;
@@ -70,10 +62,6 @@ export interface BookmarkRemoveInput {
   target: BookmarkAddress;
 }
 
-// ---------------------------------------------------------------------------
-// Info / domain
-// ---------------------------------------------------------------------------
-
 export interface BookmarkInfo {
   logicalChangeIds?: readonly string[];
   address: BookmarkAddress;
@@ -94,10 +82,6 @@ export interface BookmarkDomain {
   tableColumn?: { colFirst: number; colLast: number };
 }
 
-// ---------------------------------------------------------------------------
-// Mutation results
-// ---------------------------------------------------------------------------
-
 export interface BookmarkMutationSuccess {
   success: true;
   appliedChangeMode?: 'direct' | 'tracked';
@@ -105,9 +89,5 @@ export interface BookmarkMutationSuccess {
 }
 
 export type BookmarkMutationResult = BookmarkMutationSuccess | AdapterMutationFailure;
-
-// ---------------------------------------------------------------------------
-// List result
-// ---------------------------------------------------------------------------
 
 export type BookmarksListResult = DiscoveryOutput<BookmarkDomain>;

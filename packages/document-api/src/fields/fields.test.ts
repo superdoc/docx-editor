@@ -22,7 +22,6 @@ function makeAdapter(): FieldsAdapter {
 const validTarget = { kind: 'field', blockId: 'b1', occurrenceIndex: 0, nestingDepth: 0 } as const;
 
 describe('fields validation', () => {
-  // ── Target validation ───────────────────────────────────────────────
   describe('validateFieldTarget', () => {
     it('throws INVALID_TARGET for null target', () => {
       const adapter = makeAdapter();
@@ -76,7 +75,6 @@ describe('fields validation', () => {
     });
   });
 
-  // ── Input validation ────────────────────────────────────────────────
   describe('executeFieldsInsert', () => {
     it('throws INVALID_INPUT when mode is not raw', () => {
       const adapter = makeAdapter();
@@ -188,7 +186,6 @@ describe('fields validation', () => {
     });
   });
 
-  // ── Delegation tests ────────────────────────────────────────────────
   describe('executeFieldsList', () => {
     it('delegates to adapter.list', () => {
       const adapter = makeAdapter();

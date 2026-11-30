@@ -177,10 +177,6 @@ const stubAdapter = () =>
     },
   }) as any;
 
-// ---------------------------------------------------------------------------
-// Input shape guard — shared across all target-bearing operations
-// ---------------------------------------------------------------------------
-
 describe('input shape guard', () => {
   it('contentControls.get rejects null', () => {
     expect(() => executeContentControlsGet(stubAdapter(), null as any)).toThrow(/non-null object/);
@@ -190,10 +186,6 @@ describe('input shape guard', () => {
     expect(() => executeContentControlsGet(stubAdapter(), undefined as any)).toThrow(/non-null object/);
   });
 });
-
-// ---------------------------------------------------------------------------
-// Target validation
-// ---------------------------------------------------------------------------
 
 describe('target validation', () => {
   it('rejects missing target', () => {
@@ -264,10 +256,6 @@ describe('target validation', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Discovery operations
-// ---------------------------------------------------------------------------
-
 describe('discovery operations', () => {
   it('list accepts undefined query', () => {
     const adapter = stubAdapter();
@@ -293,10 +281,6 @@ describe('discovery operations', () => {
     expect(() => executeContentControlsSelectByTitle(stubAdapter(), { title: '' })).toThrow(/non-empty string/);
   });
 });
-
-// ---------------------------------------------------------------------------
-// Operations with extra required fields
-// ---------------------------------------------------------------------------
 
 describe('listChildren validates target', () => {
   it('rejects null input', () => {
@@ -555,10 +539,6 @@ describe('patchRawProperties validates patches array', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Typed controls
-// ---------------------------------------------------------------------------
-
 describe('text.setMultiline validates boolean', () => {
   it('rejects non-boolean', () => {
     expect(() =>
@@ -682,14 +662,6 @@ describe('group.wrap validates target', () => {
     expect(adapter.group.wrap).toHaveBeenCalled();
   });
 });
-
-// ---------------------------------------------------------------------------
-// create.contentControl
-// ---------------------------------------------------------------------------
-
-// ---------------------------------------------------------------------------
-// Deeper payload validation (round 2)
-// ---------------------------------------------------------------------------
 
 describe('patch validates all typed fields', () => {
   it('rejects non-boolean temporary', () => {

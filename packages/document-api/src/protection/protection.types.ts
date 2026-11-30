@@ -1,15 +1,7 @@
 import type { AdapterMutationFailure } from '../types/adapter-result.js';
 
-// ---------------------------------------------------------------------------
-// Editing restriction modes
-// ---------------------------------------------------------------------------
-
 /** Word document protection modes from `w:edit` attribute values. */
 export type EditingRestrictionMode = 'none' | 'readOnly' | 'comments' | 'trackedChanges' | 'forms';
-
-// ---------------------------------------------------------------------------
-// Protection state (returned by protection.get)
-// ---------------------------------------------------------------------------
 
 export interface EditingRestrictionState {
   /** Active protection mode. `'none'` when `w:documentProtection` is absent. */
@@ -41,10 +33,6 @@ export interface DocumentProtectionState {
   readOnlyRecommended: boolean;
 }
 
-// ---------------------------------------------------------------------------
-// Default state (no protection)
-// ---------------------------------------------------------------------------
-
 export const DEFAULT_PROTECTION_STATE: DocumentProtectionState = {
   editingRestriction: {
     mode: 'none',
@@ -60,10 +48,6 @@ export const DEFAULT_PROTECTION_STATE: DocumentProtectionState = {
   readOnlyRecommended: false,
 };
 
-// ---------------------------------------------------------------------------
-// Input types
-// ---------------------------------------------------------------------------
-
 /** Input for `protection.get`: empty object, no parameters needed. */
 export type ProtectionGetInput = Record<string, never> | undefined;
 
@@ -77,10 +61,6 @@ export interface SetEditingRestrictionInput {
 
 /** Input for `protection.clearEditingRestriction`. */
 export type ClearEditingRestrictionInput = Record<string, never> | undefined;
-
-// ---------------------------------------------------------------------------
-// Mutation results
-// ---------------------------------------------------------------------------
 
 export interface ProtectionMutationSuccess {
   success: true;

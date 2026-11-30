@@ -174,8 +174,6 @@ function makeAdapters() {
       diagnostics: [],
     }),
   };
-  // templates.apply is the first async Document API operation (SD-3247): the
-  // adapter resolves a Promise<TemplatesApplyReceipt>.
   const templatesAdapter: TemplatesAdapter = {
     apply: mock(
       async (): Promise<TemplatesApplyReceipt> => ({
@@ -820,7 +818,6 @@ describe('invoke', () => {
       const direct = api.templates.apply(input);
       const invoked = api.invoke({ operationId: 'templates.apply', input });
 
-      // Type-level assertions: both call shapes must be Promise<TemplatesApplyReceipt>.
       const directType: Promise<TemplatesApplyReceipt> = direct;
       const invokedType: Promise<TemplatesApplyReceipt> = invoked;
       expect(directType).toBeInstanceOf(Promise);

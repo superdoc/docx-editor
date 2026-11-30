@@ -10,10 +10,6 @@
 import type { SectionAddress } from '../sections/sections.types.js';
 import { isRecord } from '../object-guards.js';
 
-// ---------------------------------------------------------------------------
-// Story type constants
-// ---------------------------------------------------------------------------
-
 /** All recognized story types. */
 export const STORY_TYPES = ['body', 'headerFooterSlot', 'headerFooterPart', 'footnote', 'endnote', 'textbox'] as const;
 
@@ -35,10 +31,6 @@ export type StoryHeaderFooterKind = (typeof STORY_HEADER_FOOTER_KINDS)[number];
 export type StoryHeaderFooterVariant = (typeof STORY_HEADER_FOOTER_VARIANTS)[number];
 export type StoryHeaderFooterResolution = (typeof STORY_HEADER_FOOTER_RESOLUTIONS)[number];
 export type StoryHeaderFooterOnWrite = (typeof STORY_HEADER_FOOTER_ON_WRITE_VALUES)[number];
-
-// ---------------------------------------------------------------------------
-// StoryLocator: discriminated union
-// ---------------------------------------------------------------------------
 
 /** The main document body. */
 export interface BodyStoryLocator {
@@ -128,10 +120,6 @@ export type StoryLocator =
   | EndnoteStoryLocator
   | TextboxStoryLocator;
 
-// ---------------------------------------------------------------------------
-// Type guards & helpers
-// ---------------------------------------------------------------------------
-
 /**
  * Type guard: returns `true` if `value` is a valid {@link StoryLocator}.
  *
@@ -192,10 +180,6 @@ export function getStoryHeaderFooterOnWrite(
 ): StoryHeaderFooterOnWrite {
   return locator.onWrite ?? 'materializeIfInherited';
 }
-
-// ---------------------------------------------------------------------------
-// Canonical key serialization
-// ---------------------------------------------------------------------------
 
 /**
  * Converts a {@link StoryLocator} to a canonical string key.

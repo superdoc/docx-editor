@@ -9,9 +9,6 @@ import type {
   TextRangeShift,
 } from '../types/index.js';
 import type { DiscoveryOutput } from '../types/discovery.js';
-// ---------------------------------------------------------------------------
-// Address types
-// ---------------------------------------------------------------------------
 export type ListItemAddress = {
   kind: 'block';
   nodeType: 'listItem';
@@ -34,9 +31,6 @@ export type ListWithinAddress = {
   nodeType: BlockNodeType;
   nodeId: string;
 };
-// ---------------------------------------------------------------------------
-// Enums and constants
-// ---------------------------------------------------------------------------
 export type ListKind = 'ordered' | 'bullet';
 export type ListInsertPosition = 'before' | 'after';
 export type JoinDirection = 'withPrevious' | 'withNext';
@@ -140,9 +134,6 @@ export function listLevelMatchesPreset(
     (level.lvlText != null && level.lvlText === LIST_PRESET_EARLIER_LEVEL_TEXT[preset])
   );
 }
-// ---------------------------------------------------------------------------
-// Failure code enums
-// ---------------------------------------------------------------------------
 export type ListsFailureCode =
   | 'NO_OP'
   | 'INVALID_TARGET'
@@ -158,9 +149,6 @@ export type ListsFailureCode =
   | 'INVALID_INPUT';
 export type CanContinueReason = 'NO_PREVIOUS_LIST' | 'INCOMPATIBLE_DEFINITIONS' | 'ALREADY_CONTINUOUS';
 export type CanJoinReason = 'NO_ADJACENT_SEQUENCE' | 'INCOMPATIBLE_DEFINITIONS' | 'ALREADY_SAME_SEQUENCE';
-// ---------------------------------------------------------------------------
-// Discovery / query types
-// ---------------------------------------------------------------------------
 export interface ListsListQuery {
   in?: StoryLocator;
   within?: ListWithinAddress;
@@ -194,9 +182,6 @@ export interface ListItemDomain {
   text?: string;
 }
 export type ListsListResult = DiscoveryOutput<ListItemDomain>;
-// ---------------------------------------------------------------------------
-// Input types: kept operations
-// ---------------------------------------------------------------------------
 export interface ListInsertInput {
   target: ListItemAddress;
   position: ListInsertPosition;
@@ -207,9 +192,6 @@ export interface ListInsertInput {
 export interface ListTargetInput {
   target: ListItemAddress;
 }
-// ---------------------------------------------------------------------------
-// Input types: new SD-1272 operations
-// ---------------------------------------------------------------------------
 /**
  * Create a new list from existing paragraphs.
  *
@@ -315,9 +297,6 @@ export interface ListsConvertToTextInput {
   target: ListItemAddress;
   includeMarker?: boolean;
 }
-// ---------------------------------------------------------------------------
-// SD-1973 template and formatting types
-// ---------------------------------------------------------------------------
 export const LIST_CUSTOM_NUMBERING_FORMATS = [
   '01, 02, 03, ...',
   '001, 002, 003, ...',
@@ -348,9 +327,6 @@ export interface ListTemplate {
   version: 1;
   levels: ListLevelTemplate[];
 }
-// ---------------------------------------------------------------------------
-// SD-2025 user-facing style aliases and new types
-// ---------------------------------------------------------------------------
 /** Reusable list style object: alias of ListTemplate for user-facing naming. */
 export type ListStyle = ListTemplate;
 /** Reusable level style: alias of ListLevelTemplate for user-facing naming. */
@@ -371,9 +347,6 @@ export interface ListLevelLayout {
   followCharacter?: TrailingCharacter;
   tabStopAt?: number | null;
 }
-// ---------------------------------------------------------------------------
-// Input types: SD-1973 formatting operations
-// ---------------------------------------------------------------------------
 export interface ListsApplyTemplateInput {
   target: ListItemAddress;
   template: ListTemplate;
@@ -442,9 +415,6 @@ export interface ListsClearLevelOverridesInput {
   target: ListItemAddress;
   level: number;
 }
-// ---------------------------------------------------------------------------
-// Input types: SD-2025 user-facing operations
-// ---------------------------------------------------------------------------
 export interface ListsGetStyleInput {
   target: ListItemAddress;
   levels?: number[];
@@ -478,25 +448,16 @@ export interface ListsSetLevelLayoutInput {
   level: number;
   layout: ListLevelLayout;
 }
-// ---------------------------------------------------------------------------
-// Result types: SD-2025
-// ---------------------------------------------------------------------------
 export interface ListsGetStyleSuccessResult {
   success: true;
   style: ListStyle;
 }
 export type ListsGetStyleResult = ListsGetStyleSuccessResult | ListsFailureResult;
-// ---------------------------------------------------------------------------
-// Result types: SD-1973
-// ---------------------------------------------------------------------------
 export interface ListsCaptureTemplateSuccessResult {
   success: true;
   template: ListTemplate;
 }
 export type ListsCaptureTemplateResult = ListsCaptureTemplateSuccessResult | ListsFailureResult;
-// ---------------------------------------------------------------------------
-// Result types
-// ---------------------------------------------------------------------------
 export interface ListsInsertSuccessResult extends ReceiptSuccess {
   success: true;
   appliedChangeMode?: 'direct' | 'tracked';
@@ -595,9 +556,6 @@ export interface ListsDeleteSuccessResult extends ReceiptSuccess {
   deletedCount: number;
 }
 export type ListsDeleteResult = ListsDeleteSuccessResult | ListsFailureResult;
-// ---------------------------------------------------------------------------
-// v2 numbering-aware list operation surface.
-// ---------------------------------------------------------------------------
 /**
  * Target shape accepted by the v2 list operations. We accept paragraph
  * blocks (the substrate identifies them by w14:paraId; the public type

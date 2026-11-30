@@ -46,7 +46,6 @@ describe('validateInlineRunPatch: rejects Object.prototype keys', () => {
   });
 
   it('rejects __proto__ as an unknown inline property', () => {
-    // JSON.parse produces __proto__ as an own property (not the setter)
     const patch = JSON.parse('{"__proto__": true}');
     expect(() => validateInlineRunPatch(patch)).toThrow(DocumentApiValidationError);
   });

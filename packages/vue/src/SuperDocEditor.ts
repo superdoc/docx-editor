@@ -87,10 +87,6 @@ function raw<T>(value: T): T {
   return value === null || typeof value !== 'object' ? value : toRaw(value);
 }
 
-/**
- * Reads nested fields so Vue tracks in-place changes, while equal plain values
- * share a key. Callers compare non-serializable values by reference.
- */
 function valueKey(value: unknown): string | null {
   try {
     return JSON.stringify(value) ?? 'undefined';
@@ -99,42 +95,20 @@ function valueKey(value: unknown): string | null {
   }
 }
 
-/**
- * Always renders stable mount elements for SuperDoc and SSR hydration. Uses
- * `defineComponent` instead of an SFC so the package does not need the SFC
- * compiler.
- */
 const SuperDocEditorImplementation = defineComponent({
   name: 'SuperDocEditor',
   props: {
-    /** URL, File, or Blob to open. Changing it rebuilds the editor. */
-    // `null` lets a file picker start empty; the wrapper omits it from core.
     document: { type: [String, Object] as PropType<SuperDocConfig['document'] | null>, default: undefined },
-    /** Editing mode. Supports `v-model:document-mode` without rebuilding. */
     documentMode: { type: String as PropType<DocumentMode>, default: 'editing' },
-    /** Permission role. Changing it rebuilds the editor. */
     role: { type: String as PropType<UserRole>, default: 'editor' },
-    /** Current user. Compared by value. */
     user: { type: Object as PropType<SuperDocUser>, default: undefined },
-    /** All users. Compared by value. */
     users: { type: Array as PropType<SuperDocConfig['users']>, default: undefined },
-    /**
-     * Module config. Compared by reference because it can contain live
-     * collaboration objects. Replace the object to rebuild.
-     */
     modules: { type: Object as PropType<SuperDocModules>, default: undefined },
-    /** Built-in UI config. Compared by reference; changing it rebuilds. */
     ui: { type: [Object, Boolean] as PropType<SuperDocUIConfig>, default: undefined },
     locale: { type: [String, Array] as PropType<SuperDocConfig['locale']>, default: undefined },
     translations: { type: Object as PropType<SuperDocConfig['translations']>, default: undefined },
-    /** Custom-UI binding returned by `provideSuperDocUI()`. Managed in place. */
     uiBinding: { type: Object as PropType<SuperDocEditorUIBinding>, default: undefined },
-    /** Fit and scroll inside a fixed-height parent. */
     contained: { type: Boolean, default: false },
-    /**
-     * Other core options. Read at startup; later changes log a warning and are
-     * ignored.
-     */
     config: { type: Object as PropType<SuperDocEditorConfig>, default: undefined },
   },
   emits: {
@@ -161,21 +135,15 @@ const SuperDocEditorImplementation = defineComponent({
     const bootError = shallowRef<unknown>(null);
 
     let instance: SuperDocInstance | null = null;
-    /** Invalidates stale async setup after a rebuild or unmount. */
     let generation = 0;
     let isInitializing = false;
     const languageKey = (): string | null => valueKey([props.locale, props.translations]);
     let mountedLanguage: { readonly key: string | null } | null = null;
-    /** Mode requested during setup; applied on ready. */
     let pendingMode: DocumentMode | null = null;
-    /** Last applied mode, used to stop v-model echo loops. */
     let appliedMode: DocumentMode | null = null;
-    /** Stops wrapper teardown from emitting a second destroy event. */
     let coreEmittedDestroy = false;
-    /** Binding currently publishing this component's ready instance. */
     let boundUiBinding: SuperDocEditorUIBinding | null = null;
 
-    // Render a toolbar host unless it is disabled or the consumer supplies one.
     const rendersToolbar = (): boolean => {
       const ui = props.ui;
       const uiToolbar = ui === false ? false : ui?.toolbar;
@@ -197,15 +165,10 @@ const SuperDocEditorImplementation = defineComponent({
       coreEmittedDestroy = false;
       if (current) replaceUiBinding(current, null);
       try {
-        // Keep the generation valid while core may emit `onEditorDestroy`.
         current?.destroy();
       } catch (error) {
-        // Collaboration providers can throw during cleanup. Keep rebuilding so
-        // one failed disconnect cannot leave stale callbacks active.
         console.error('[SuperDocEditor] Failed to destroy SuperDoc:', error);
       } finally {
-        // Core does not currently call `onEditorDestroy`. Emit for wrapper-owned
-        // teardown, but avoid a duplicate if core starts calling it.
         if (current && !coreEmittedDestroy) emit('editor-destroy');
         generation += 1;
         isInitializing = false;
@@ -222,7 +185,6 @@ const SuperDocEditorImplementation = defineComponent({
       isInitializing = true;
 
       try {
-        // Core reads browser globals at module scope, so load it after mount.
         const superdocModule = await import('superdoc');
         await nextTick();
         if (gen !== generation) return;
@@ -252,7 +214,6 @@ const SuperDocEditorImplementation = defineComponent({
             isInitializing = false;
             replaceUiBinding(event.superdoc, props.uiBinding ? raw(props.uiBinding) : null);
             if (pendingMode && pendingMode !== mode) {
-              // Assign before calling: the mode-change event fires synchronously and must not echo into v-model.
               appliedMode = pendingMode;
               event.superdoc.setDocumentMode(appliedMode);
             }
@@ -296,7 +257,6 @@ const SuperDocEditorImplementation = defineComponent({
         instance = created;
         appliedMode = mode;
 
-        // Feed external mode changes into v-model without echoing prop changes.
         created.on?.('document-mode-change', (event: { documentMode?: DocumentMode }) => {
           if (gen !== generation) return;
           const next = event?.documentMode;
@@ -322,8 +282,6 @@ const SuperDocEditorImplementation = defineComponent({
     onMounted(() => void init());
     onBeforeUnmount(destroyInstance);
 
-    // Plain user data is compared by value. Modules and UI can contain live
-    // objects, so their identity controls rebuilds.
     watch(
       () =>
         [
@@ -343,7 +301,6 @@ const SuperDocEditorImplementation = defineComponent({
         const byReferenceChanged = next
           .slice(0, 5)
           .some((value, index) => !Object.is(value, (previous as readonly unknown[])[index]));
-        // Fall back to identity when a value cannot be serialized.
         const changedByValue = (
           nextKey: string | null,
           previousKey: string | null,
@@ -369,23 +326,17 @@ const SuperDocEditorImplementation = defineComponent({
       );
     });
 
-    // Apply mode changes in place, or queue them until ready.
     watch(
       () => props.documentMode,
       (mode) => {
         if (mode === appliedMode) {
-          // A pre-ready `editing → viewing → editing` sequence must clear
-          // the queued `viewing` mode.
           pendingMode = null;
           return;
         }
         if (instance && !isInitializing) {
-          // Assign before calling: the mode-change event fires synchronously
-          // and must not echo into v-model.
           appliedMode = mode;
           instance.setDocumentMode(mode);
         } else if (isInitializing) {
-          // Core rejects `setDocumentMode` until ready.
           pendingMode = mode;
         }
       },
@@ -399,7 +350,6 @@ const SuperDocEditorImplementation = defineComponent({
       },
     );
 
-    // Read nested config fields so in-place changes still trigger the warning.
     watch(
       () => [props.config, valueKey(props.config)] as const,
       () => {
@@ -412,7 +362,6 @@ const SuperDocEditorImplementation = defineComponent({
     );
 
     expose({
-      // Keep the internal instance for teardown, but expose it only after ready.
       getInstance: () => (isInitializing ? null : instance),
     });
 
@@ -422,8 +371,6 @@ const SuperDocEditorImplementation = defineComponent({
         'div',
         {
           class: 'superdoc-wrapper',
-          // Resolve the fixed parent height so the flexing editor scrolls
-          // instead of expanding the page in contained mode.
           style: props.contained ? { display: 'flex', flexDirection: 'column', height: '100%' } : undefined,
         },
         [

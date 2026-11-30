@@ -233,7 +233,7 @@ describe('executeTablesSetBorders validation', () => {
       executeTablesSetBorders('tables.setBorders', MOCK_ADAPTER, {
         nodeId,
         mode: 'edges',
-        edges: { top: { lineStyle: 'single', lineWeightPt: 1 } }, // missing color
+        edges: { top: { lineStyle: 'single', lineWeightPt: 1 } },
       } as any),
     ).toThrow('color');
   });
@@ -476,10 +476,6 @@ describe('executeTablesSetTableOptions validation', () => {
     ).not.toThrow();
   });
 });
-
-// ---------------------------------------------------------------------------
-// SD-2540 — review fixes (validator regressions)
-// ---------------------------------------------------------------------------
 
 describe('row-locator append-at-end shorthand (allowAppendShorthand flag)', () => {
   it('accepts {nodeId} alone when allowAppendShorthand: true', () => {

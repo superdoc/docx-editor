@@ -14,10 +14,6 @@ import type {
   CrossRefsListResult,
 } from './cross-refs.types.js';
 
-// ---------------------------------------------------------------------------
-// Adapter / API interfaces
-// ---------------------------------------------------------------------------
-
 export interface CrossRefsApi {
   list(query?: CrossRefListInput): CrossRefsListResult;
   get(input: CrossRefGetInput): CrossRefInfo;
@@ -27,10 +23,6 @@ export interface CrossRefsApi {
 }
 
 export type CrossRefsAdapter = CrossRefsApi;
-
-// ---------------------------------------------------------------------------
-// Target validation
-// ---------------------------------------------------------------------------
 
 function validateCrossRefTarget(target: unknown, operationName: string): asserts target is CrossRefAddress {
   assertTargetPresent(target, operationName);
@@ -44,10 +36,6 @@ function validateCrossRefTarget(target: unknown, operationName: string): asserts
     );
   }
 }
-
-// ---------------------------------------------------------------------------
-// Execute wrappers
-// ---------------------------------------------------------------------------
 
 export function executeCrossRefsList(adapter: CrossRefsAdapter, query?: CrossRefListInput): CrossRefsListResult {
   return adapter.list(query);

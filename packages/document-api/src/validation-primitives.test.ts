@@ -129,10 +129,7 @@ describe('isTextTarget', () => {
     expect(
       isTextTarget({
         kind: 'text',
-        segments: [
-          { blockId: 'p1', range: { start: 0, end: 5 } },
-          { blockId: 'p2' }, // missing range
-        ],
+        segments: [{ blockId: 'p1', range: { start: 0, end: 5 } }, { blockId: 'p2' }],
       }),
     ).toBe(false);
   });

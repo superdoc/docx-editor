@@ -15,10 +15,6 @@ import type {
   BookmarksListResult,
 } from './bookmarks.types.js';
 
-// ---------------------------------------------------------------------------
-// Adapter / API interface
-// ---------------------------------------------------------------------------
-
 export interface BookmarksApi {
   list(query?: BookmarkListInput): BookmarksListResult;
   get(input: BookmarkGetInput): BookmarkInfo;
@@ -28,10 +24,6 @@ export interface BookmarksApi {
 }
 
 export type BookmarksAdapter = BookmarksApi;
-
-// ---------------------------------------------------------------------------
-// Target validation
-// ---------------------------------------------------------------------------
 
 function validateBookmarkTarget(target: unknown, operationName: string): asserts target is BookmarkAddress {
   assertTargetPresent(target, operationName);
@@ -48,10 +40,6 @@ function validateBookmarkTarget(target: unknown, operationName: string): asserts
     validateStoryLocator(t.story, `${operationName}.target.story`);
   }
 }
-
-// ---------------------------------------------------------------------------
-// Execute wrappers
-// ---------------------------------------------------------------------------
 
 export function executeBookmarksList(adapter: BookmarksAdapter, query?: BookmarkListInput): BookmarksListResult {
   if (query?.in !== undefined) {

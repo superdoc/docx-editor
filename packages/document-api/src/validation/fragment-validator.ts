@@ -22,14 +22,9 @@ import { SD_CONTENT_NODE_KINDS, SD_INLINE_NODE_KINDS } from '../types/fragment.j
 import { DocumentApiValidationError } from '../errors.js';
 import { isRecord } from '../object-guards.js';
 
-// ---------------------------------------------------------------------------
-// Kind sets
-// ---------------------------------------------------------------------------
-
 const CONTENT_KIND_SET: ReadonlySet<string> = new Set(SD_CONTENT_NODE_KINDS);
 const INLINE_KIND_SET: ReadonlySet<string> = new Set(SD_INLINE_NODE_KINDS);
 
-/** Legacy top-level types (for backward-compatible validation of type-discriminated shapes). */
 const LEGACY_TOP_LEVEL_TYPES: ReadonlySet<string> = new Set([
   'paragraph',
   'heading',
@@ -40,10 +35,6 @@ const LEGACY_TOP_LEVEL_TYPES: ReadonlySet<string> = new Set([
   'tableOfContents',
   'sdt',
 ]);
-
-// ---------------------------------------------------------------------------
-// Public entry points
-// ---------------------------------------------------------------------------
 
 /**
  * Validates an SDM/1 fragment for structural correctness.
@@ -75,23 +66,16 @@ export function validateDocumentFragment(fragment: unknown): asserts fragment is
     throw new DocumentApiValidationError('INVALID_PAYLOAD', 'Fragment must contain at least one node.');
   }
 
-  // Detect shape by checking the first node's discriminant
   const first = nodes[0];
   if (isRecord(first) && typeof (first as Record<string, unknown>).kind === 'string') {
-    // SDM/1 path: delegate to full SDM/1 validator
     validateSDFragment(fragment);
     return;
   }
 
-  // Legacy path: validate type-discriminated shapes
   for (const node of nodes) {
     validateLegacyTopLevelNode(node);
   }
 }
-
-// ---------------------------------------------------------------------------
-// SDM/1 validation: content nodes
-// ---------------------------------------------------------------------------
 
 function normalizeToNodeArray(fragment: unknown, errorCode: string): unknown[] {
   if (fragment === null || fragment === undefined) {
@@ -110,24 +94,16 @@ function validateContentNode(node: unknown, seenIds: Set<string>): void {
   const rec = node as Record<string, unknown>;
   const kind = assertKindField(rec);
 
-  // Rule 9: Unknown kinds only via ext.*
   if (!CONTENT_KIND_SET.has(kind) && !kind.startsWith('ext.')) {
     throw new DocumentApiValidationError('INVALID_PAYLOAD', `"${kind}" is not a valid content node kind.`, { kind });
   }
 
-  // Rule 2: kind must match exactly one payload key
   validatePayloadKeyMatchesKind(rec, kind);
 
-  // Rule 3: IDs must be unique when provided
   collectAndCheckId(rec, seenIds);
 
-  // Dispatch kind-specific content validation
   validateContentByKind(rec, kind, seenIds);
 }
-
-// ---------------------------------------------------------------------------
-// Shape assertions
-// ---------------------------------------------------------------------------
 
 function assertPlainObject(node: unknown): void {
   if (!isRecord(node)) {
@@ -145,12 +121,9 @@ function assertKindField(rec: Record<string, unknown>): string {
   return rec.kind;
 }
 
-/** Rule 2: the node must have a payload key matching its kind. */
 function validatePayloadKeyMatchesKind(rec: Record<string, unknown>, kind: string): void {
-  // Extension nodes don't require a matching payload key
   if (kind.startsWith('ext.')) return;
 
-  // Certain "marker" kinds have no required payload (break, tab, lineBreak, etc.)
   const markerKinds: ReadonlySet<string> = new Set([
     'break',
     'sectionBreak',
@@ -174,10 +147,6 @@ function validatePayloadKeyMatchesKind(rec: Record<string, unknown>, kind: strin
   }
 }
 
-// ---------------------------------------------------------------------------
-// Rule 3: unique IDs
-// ---------------------------------------------------------------------------
-
 function collectAndCheckId(rec: Record<string, unknown>, seenIds: Set<string>): void {
   const id = rec.id;
   if (typeof id !== 'string') return;
@@ -187,10 +156,6 @@ function collectAndCheckId(rec: Record<string, unknown>, seenIds: Set<string>): 
   }
   seenIds.add(id);
 }
-
-// ---------------------------------------------------------------------------
-// Kind-specific validation dispatch
-// ---------------------------------------------------------------------------
 
 function validateContentByKind(rec: Record<string, unknown>, kind: string, seenIds: Set<string>): void {
   switch (kind) {
@@ -225,15 +190,10 @@ function validateContentByKind(rec: Record<string, unknown>, kind: string, seenI
   }
 }
 
-// ---------------------------------------------------------------------------
-// Paragraph / heading
-// ---------------------------------------------------------------------------
-
 function validateParagraphPayload(rec: Record<string, unknown>, seenIds: Set<string>): void {
   const payload = rec.paragraph as Record<string, unknown> | undefined;
   if (!payload) return;
 
-  // Rule 13: paragraph.numbering.level must be 0..8
   if (payload.numbering != null && isRecord(payload.numbering)) {
     const numbering = payload.numbering as Record<string, unknown>;
     if (typeof numbering.level === 'number') {
@@ -248,7 +208,6 @@ function validateParagraphPayload(rec: Record<string, unknown>, seenIds: Set<str
     }
   }
 
-  // Rule 14: paragraph.tabs[*].position must be positive
   if (Array.isArray(payload.tabs)) {
     for (const tab of payload.tabs as unknown[]) {
       if (isRecord(tab)) {
@@ -264,7 +223,6 @@ function validateParagraphPayload(rec: Record<string, unknown>, seenIds: Set<str
     }
   }
 
-  // Rule 4: inline arrays must be valid
   if (payload.inlines !== undefined) {
     validateInlinesArray(payload.inlines, 'paragraph', seenIds);
   }
@@ -276,7 +234,6 @@ function validateHeadingPayload(rec: Record<string, unknown>, seenIds: Set<strin
     throw new DocumentApiValidationError('INVALID_PAYLOAD', 'heading payload must be an object.');
   }
 
-  // Rule 5: heading level must be 1–9
   const level = payload.level;
   if (typeof level !== 'number' || !Number.isInteger(level) || level < 1 || level > 9) {
     throw new DocumentApiValidationError(
@@ -286,15 +243,10 @@ function validateHeadingPayload(rec: Record<string, unknown>, seenIds: Set<strin
     );
   }
 
-  // Rule 4: inline arrays must be valid
   if (payload.inlines !== undefined) {
     validateInlinesArray(payload.inlines, 'heading', seenIds);
   }
 }
-
-// ---------------------------------------------------------------------------
-// Table
-// ---------------------------------------------------------------------------
 
 function validateTablePayload(rec: Record<string, unknown>, seenIds: Set<string>): void {
   const payload = rec.table as Record<string, unknown> | undefined;
@@ -323,7 +275,6 @@ function validateTablePayload(rec: Record<string, unknown>, seenIds: Set<string>
       const cellRec = cell as Record<string, unknown>;
       collectAndCheckId(cellRec, seenIds);
 
-      // Rule 6: row/cell spans must be valid positive integers
       validatePositiveInt(cellRec, 'rowSpan');
       validatePositiveInt(cellRec, 'colSpan');
       const rowSpan = (cellRec.rowSpan as number | undefined) ?? 1;
@@ -348,7 +299,6 @@ function validateTablePayload(rec: Record<string, unknown>, seenIds: Set<string>
         });
       }
 
-      // Validate cell content (block-level children)
       if (!Array.isArray(cellRec.content)) {
         throw new DocumentApiValidationError('INVALID_PAYLOAD', 'Table cell content must be an array.', {
           field: 'content',
@@ -390,10 +340,6 @@ function validatePositiveInt(rec: Record<string, unknown>, field: string): void 
   }
 }
 
-// ---------------------------------------------------------------------------
-// List
-// ---------------------------------------------------------------------------
-
 function validateListPayload(rec: Record<string, unknown>, seenIds: Set<string>): void {
   const payload = rec.list as Record<string, unknown> | undefined;
   if (!payload) {
@@ -409,29 +355,19 @@ function validateListPayload(rec: Record<string, unknown>, seenIds: Set<string>)
     const itemRec = item as Record<string, unknown>;
     collectAndCheckId(itemRec, seenIds);
 
-    // Validate item inlines (flat list items)
     if (itemRec.inlines !== undefined) {
       validateInlinesArray(itemRec.inlines, 'listItem', seenIds);
     }
 
-    // Validate item content (block-level children)
     if (Array.isArray(itemRec.content)) {
       for (const child of itemRec.content as unknown[]) {
         validateContentNode(child, seenIds);
-        // Rule 16: paragraph.numbering inside SDList is a conflict
         rejectNumberingInsideListItem(child);
       }
     }
   }
 }
 
-/**
- * Rule 16: Conflicting list context and paragraph.numbering metadata.
- *
- * When a paragraph is inside an SDList item, its numbering is determined
- * by the list context. Explicitly providing `paragraph.props.numbering`
- * (or `heading.props.numbering`) would conflict with the list semantics.
- */
 function rejectNumberingInsideListItem(node: unknown): void {
   if (!isRecord(node)) return;
   const rec = node as Record<string, unknown>;
@@ -453,10 +389,6 @@ function rejectNumberingInsideListItem(node: unknown): void {
   }
 }
 
-// ---------------------------------------------------------------------------
-// Image
-// ---------------------------------------------------------------------------
-
 function validateImagePayload(rec: Record<string, unknown>): void {
   const payload = rec.image as Record<string, unknown> | undefined;
   if (!payload) {
@@ -470,10 +402,6 @@ function validateImagePayload(rec: Record<string, unknown>): void {
   }
 }
 
-// ---------------------------------------------------------------------------
-// SDT / CustomXml: Rule 7
-// ---------------------------------------------------------------------------
-
 function validateSdtPayload(rec: Record<string, unknown>, kind: string, seenIds: Set<string>): void {
   const payload = rec[kind] as Record<string, unknown> | undefined;
   if (!payload) return;
@@ -481,7 +409,6 @@ function validateSdtPayload(rec: Record<string, unknown>, kind: string, seenIds:
   const hasInlines = payload.inlines !== undefined;
   const hasContent = payload.content !== undefined;
 
-  // Rule 7: exactly one of inlines/content
   if (hasInlines && hasContent) {
     throw new DocumentApiValidationError(
       'INVALID_PAYLOAD',
@@ -500,10 +427,6 @@ function validateSdtPayload(rec: Record<string, unknown>, kind: string, seenIds:
   }
 }
 
-// ---------------------------------------------------------------------------
-// TOC: Rules 10, 11, 12
-// ---------------------------------------------------------------------------
-
 function validateTocPayload(rec: Record<string, unknown>): void {
   const payload = rec.toc as Record<string, unknown> | undefined;
   if (!payload) return;
@@ -513,7 +436,6 @@ function validateTocPayload(rec: Record<string, unknown>): void {
     ? (payload.displayConfig as Record<string, unknown>)
     : undefined;
 
-  // Rule 10: sourceConfig.outlineLevels: ranges 1..9, from <= to
   if (sourceConfig && isRecord(sourceConfig.outlineLevels)) {
     const range = sourceConfig.outlineLevels as Record<string, unknown>;
     const from = range.from;
@@ -538,7 +460,6 @@ function validateTocPayload(rec: Record<string, unknown>): void {
     }
   }
 
-  // Rule 10b: sourceConfig.tcFieldLevels: same range constraints
   if (sourceConfig && isRecord(sourceConfig.tcFieldLevels)) {
     const range = sourceConfig.tcFieldLevels as Record<string, unknown>;
     const from = range.from;
@@ -563,7 +484,6 @@ function validateTocPayload(rec: Record<string, unknown>): void {
     }
   }
 
-  // Rule 11: displayConfig.includePageNumbers vs displayConfig.omitPageNumberLevels mutual exclusion
   if (displayConfig) {
     if (displayConfig.includePageNumbers === false && isRecord(displayConfig.omitPageNumberLevels)) {
       throw new DocumentApiValidationError(
@@ -572,7 +492,6 @@ function validateTocPayload(rec: Record<string, unknown>): void {
       );
     }
 
-    // Rule 12: displayConfig.tabLeader vs displayConfig.separator mutual exclusion
     if (displayConfig.tabLeader !== undefined && displayConfig.separator !== undefined) {
       throw new DocumentApiValidationError(
         'INVALID_PAYLOAD',
@@ -582,15 +501,10 @@ function validateTocPayload(rec: Record<string, unknown>): void {
   }
 }
 
-// ---------------------------------------------------------------------------
-// SectionBreak: shape check (Rule 15 contextual check is adapter-level)
-// ---------------------------------------------------------------------------
-
 function validateSectionBreakPayload(rec: Record<string, unknown>): void {
   const payload = rec.sectionBreak as Record<string, unknown> | undefined;
   if (!payload) return;
 
-  // Shape check only: targetSectionId must be a non-empty string when present
   if (payload.targetSectionId !== undefined) {
     if (typeof payload.targetSectionId !== 'string' || payload.targetSectionId.length === 0) {
       throw new DocumentApiValidationError(
@@ -601,10 +515,6 @@ function validateSectionBreakPayload(rec: Record<string, unknown>): void {
     }
   }
 }
-
-// ---------------------------------------------------------------------------
-// Inline validation: Rules 4, 8
-// ---------------------------------------------------------------------------
 
 function validateInlinesArray(inlines: unknown, parentKind: string, seenIds: Set<string>): void {
   if (!Array.isArray(inlines)) {
@@ -622,7 +532,6 @@ function validateInlineNode(node: unknown, parentKind: string, seenIds: Set<stri
 
   const rec = node as Record<string, unknown>;
 
-  // Inline nodes use `kind` discriminant
   if (typeof rec.kind !== 'string') {
     throw new DocumentApiValidationError(
       'INVALID_PAYLOAD',
@@ -632,7 +541,6 @@ function validateInlineNode(node: unknown, parentKind: string, seenIds: Set<stri
 
   const kind = rec.kind;
 
-  // Check against known inline kinds + extensions
   if (!INLINE_KIND_SET.has(kind) && !kind.startsWith('ext.')) {
     throw new DocumentApiValidationError(
       'INVALID_PAYLOAD',
@@ -643,7 +551,6 @@ function validateInlineNode(node: unknown, parentKind: string, seenIds: Set<stri
 
   collectAndCheckId(rec, seenIds);
 
-  // Rule 8: Hyperlink nesting forbidden
   if (kind === 'hyperlink') {
     if (insideHyperlink) {
       throw new DocumentApiValidationError('INVALID_NESTING', 'Hyperlinks cannot be nested inside other hyperlinks.');
@@ -656,10 +563,6 @@ function validateInlineNode(node: unknown, parentKind: string, seenIds: Set<stri
     }
   }
 }
-
-// ---------------------------------------------------------------------------
-// Legacy shape validation (type-discriminated, backward compat)
-// ---------------------------------------------------------------------------
 
 function validateLegacyTopLevelNode(node: unknown): void {
   assertLegacyNodeShape(node);
@@ -727,13 +630,6 @@ function validateLegacyHeading(node: Record<string, unknown>): void {
 }
 
 function validateLegacyTable(node: Record<string, unknown>): void {
-  // Two interoperable legacy table shapes are accepted:
-  //   - the simplified legacy shape: rows under `rows`, cells under `cells`,
-  //     cell type `tableCell`;
-  //   - the ProseMirror/SuperDoc node shape: rows under `content`, cells under
-  //     `content`, cell type `tableCell` OR `tableHeader`.
-  // The PM shape is the public `presetContent.json` table contract the v1
-  // baseline ingests; accepting it here keeps v2 at parity (TB-PAR-022).
   const rows = Array.isArray(node.rows)
     ? (node.rows as unknown[])
     : Array.isArray(node.content)

@@ -37,17 +37,9 @@ import type {
 } from './images.types.js';
 import { isUnsignedInt32, Z_ORDER_RELATIVE_HEIGHT_MAX, Z_ORDER_RELATIVE_HEIGHT_MIN } from './z-order.js';
 
-// ---------------------------------------------------------------------------
-// Valid value sets
-// ---------------------------------------------------------------------------
-
 const VALID_WRAP_TYPES = new Set(['Inline', 'None', 'Square', 'Tight', 'Through', 'TopAndBottom']);
 const VALID_WRAP_SIDES = new Set(['bothSides', 'left', 'right', 'largest']);
 const VALID_IMAGE_SIZE_UNITS = new Set(['px', 'pt', 'twip']);
-
-// ---------------------------------------------------------------------------
-// Adapter interface
-// ---------------------------------------------------------------------------
 
 export interface ImagesAdapter {
   list(input?: ImagesListInput): ImagesListResult;
@@ -85,10 +77,6 @@ export interface ImagesAdapter {
 
 export type ImagesApi = ImagesAdapter;
 
-// ---------------------------------------------------------------------------
-// Validation helpers
-// ---------------------------------------------------------------------------
-
 function requireString(value: unknown, field: string): asserts value is string {
   if (typeof value !== 'string' || value.length === 0) {
     throw new DocumentApiValidationError('INVALID_INPUT', `${field} must be a non-empty string.`, { field });
@@ -122,10 +110,6 @@ function requireUnsignedInt32(value: unknown, field: string): asserts value is n
     );
   }
 }
-
-// ---------------------------------------------------------------------------
-// Execute functions
-// ---------------------------------------------------------------------------
 
 export function executeImagesList(adapter: ImagesAdapter, input?: ImagesListInput): ImagesListResult {
   return adapter.list(input ?? {});
@@ -300,10 +284,6 @@ export function executeImagesSetZOrder(
   return adapter.setZOrder(input, options);
 }
 
-// ---------------------------------------------------------------------------
-// SD-2100: Geometry execute functions
-// ---------------------------------------------------------------------------
-
 export function executeImagesScale(
   adapter: ImagesAdapter,
   input: ScaleInput,
@@ -414,10 +394,6 @@ export function executeImagesResetCrop(
   return adapter.resetCrop(input, options);
 }
 
-// ---------------------------------------------------------------------------
-// SD-2100: Content replacement execute function
-// ---------------------------------------------------------------------------
-
 export function executeImagesReplaceSource(
   adapter: ImagesAdapter,
   input: ReplaceSourceInput,
@@ -427,10 +403,6 @@ export function executeImagesReplaceSource(
   requireString(input.src, 'src');
   return adapter.replaceSource(input, options);
 }
-
-// ---------------------------------------------------------------------------
-// SD-2100: Semantic metadata execute functions
-// ---------------------------------------------------------------------------
 
 export function executeImagesSetAltText(
   adapter: ImagesAdapter,
@@ -493,10 +465,6 @@ export function executeImagesSetHyperlink(
   return adapter.setHyperlink(input, options);
 }
 
-// ---------------------------------------------------------------------------
-// SD-2100: Caption lifecycle execute functions
-// ---------------------------------------------------------------------------
-
 export function executeImagesInsertCaption(
   adapter: ImagesAdapter,
   input: InsertCaptionInput,
@@ -525,10 +493,6 @@ export function executeImagesRemoveCaption(
   requireImageId(input);
   return adapter.removeCaption(input, options);
 }
-
-// ---------------------------------------------------------------------------
-// Create image execute (lives here alongside images domain)
-// ---------------------------------------------------------------------------
 
 export interface CreateImageAdapter {
   image(input: CreateImageInput, options?: MutationOptions): CreateImageResult;

@@ -13,10 +13,6 @@ import type {
 } from './sd-props.js';
 import type { SDResolvedProvenance } from './sd-objects.js';
 
-// ---------------------------------------------------------------------------
-// Style dictionaries
-// ---------------------------------------------------------------------------
-
 export interface SDStyleBase<TProps> {
   name?: string;
   basedOn?: string;
@@ -92,10 +88,6 @@ export interface SDStyles {
   table?: Record<string, SDTableStyleDef>;
 }
 
-// ---------------------------------------------------------------------------
-// Theme model
-// ---------------------------------------------------------------------------
-
 /** Theme color roles that `w:clrSchemeMapping` maps onto theme color slots. */
 export type SDThemeColorRole =
   | 'bg1'
@@ -126,10 +118,6 @@ export interface SDTheme {
   /** From `w:settings/w:clrSchemeMapping`; absent when the document declares none. */
   colorSchemeMapping?: Partial<Record<SDThemeColorRole, SDThemeColorName>>;
 }
-
-// ---------------------------------------------------------------------------
-// Document defaults
-// ---------------------------------------------------------------------------
 
 export interface SDDocDefaults {
   run?: SDRunProps;

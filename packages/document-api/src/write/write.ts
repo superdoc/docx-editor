@@ -56,7 +56,6 @@ export function validateContentWriteHistoryOptions(operation: string, input: unk
 
 export type ChangeMode = 'direct' | 'tracked';
 
-/** The canonical set of accepted `changeMode` values. */
 const CHANGE_MODE_VALUES: ReadonlySet<string> = new Set<ChangeMode>(['direct', 'tracked']);
 
 /**
@@ -310,10 +309,6 @@ export function normalizeMutationOptions(
       );
     }
   }
-  // `offsetSpace` is a PRIVATE V2 adapter extension (browser editable
-  // selections count an inline object as one caret position). It is not part
-  // of the public MutationOptions contract; normalization forwards it opaquely
-  // so internal callers that cast it in do not lose it at the dispatch seam.
   const offsetSpace = (options as { offsetSpace?: unknown } | undefined)?.offsetSpace;
   const tableCellSelection = (
     options as { tableCellSelection?: { anchorBlockId?: unknown; focusBlockId?: unknown } } | undefined

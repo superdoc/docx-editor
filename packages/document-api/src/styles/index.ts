@@ -4,7 +4,6 @@
  * Public surface only: internal validation/schema helpers are not exposed.
  */
 
-// Registry: types, constants, and property definitions
 export type { ValueSchema, StylesChannel, StylesScope, MergeStrategy, PropertyDefinition } from './registry.js';
 export {
   PROPERTY_REGISTRY,
@@ -24,10 +23,8 @@ export {
   ST_JUSTIFICATION,
 } from './registry.js';
 
-// Schema: JSON Schema builders (consumed by contract/schemas.ts)
 export { toJsonSchema, buildPatchSchema, buildStateSchema } from './schema.js';
 
-// Apply: types, interfaces, and execution
 export type {
   StylesBooleanState,
   StylesNumberState,
@@ -55,7 +52,6 @@ export type {
 } from './apply.js';
 export { STYLE_RUN_XML_PATH, executeStylesApply } from './apply.js';
 
-// Create: define or redefine a named style (`styles.create`)
 export type {
   StyleRunPatch,
   StyleConflictPolicy,
@@ -79,7 +75,6 @@ export {
   validateStylesCreateOptions,
 } from './create.js';
 
-// Catalog: read-only style catalogue projection (`styles.getCatalog`)
 export type {
   StyleCatalogView,
   StyleCatalogItemType,
@@ -111,7 +106,6 @@ export {
   validateStylesGetCatalogInput,
 } from './catalog.js';
 
-// Theme: read-only document theme projection (`styles.getTheme`)
 export type {
   StylesGetThemeInput,
   StylesThemeSourceStatus,
@@ -120,6 +114,5 @@ export type {
 } from './theme.js';
 export { executeStylesGetTheme, validateStylesGetThemeInput } from './theme.js';
 
-// Validation: exported for adapter use (excluded-key checking, patch key classification)
 export type { PatchKeyClassification } from './validation.js';
 export { validateValue, classifyPatchKey, validatePatchObject, validateStylesApplyInput } from './validation.js';

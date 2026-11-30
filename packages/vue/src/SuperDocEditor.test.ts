@@ -4,7 +4,6 @@ import type { App } from 'vue';
 
 import { SuperDocEditor } from './SuperDocEditor';
 import type { SuperDocEditorExpose, SuperDocEditorUIBinding } from './types';
-// The Vitest alias makes this the same class the component imports at runtime.
 import { SuperDoc as MockSuperDoc } from 'superdoc';
 
 type MockInstance = InstanceType<typeof MockSuperDoc> & {
@@ -232,7 +231,6 @@ describe('SuperDocEditor', () => {
   });
 
   it('still rebuilds when teardown throws', async () => {
-    // Consumer-owned collaboration cleanup can throw from destroy().
     const error = vi.spyOn(console, 'error').mockImplementation(() => {});
     const destroyed = vi.fn();
     const { props } = mount({ document: 'first.docx', 'onEditor-destroy': destroyed });

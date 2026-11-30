@@ -123,14 +123,10 @@ describe('executeStylesCreate: capability', () => {
   it('fails closed when the engine provides no create hook', () => {
     expectValidationError(() => executeStylesCreate({}, MINIMAL), 'CAPABILITY_UNAVAILABLE', /styles\.create/);
     expectValidationError(() => executeStylesCreate(undefined, MINIMAL), 'CAPABILITY_UNAVAILABLE');
-    // A host that supplies the key with the wrong type must still fail closed
-    // rather than crash: failing closed is this operation's whole behaviour today.
     expectValidationError(() => executeStylesCreate({ create: 'x' } as never, MINIMAL), 'CAPABILITY_UNAVAILABLE');
   });
 
   it('validates input before reporting the capability as unavailable', () => {
-    // A malformed call must be reported as malformed. Reversing these would
-    // tell a caller to change runtime when the fix is to change the argument.
     expectValidationError(() => executeStylesCreate({}, { id: '', name: 'x', type: 'paragraph' }), 'INVALID_INPUT');
   });
 });
@@ -163,8 +159,6 @@ describe('executeStylesCreate validation: identity', () => {
   });
 
   it('accepts an id containing a space, as setStyleRef does', () => {
-    // w:styleId is an ST_String and real documents carry ids with spaces. A
-    // stricter rule here would let setStyleRef apply a style this cannot author.
     const adapter = makeAdapter();
     executeStylesCreate(adapter, { id: 'Body Text', name: 'Body Text', type: 'paragraph' });
     expect(adapter.create).toHaveBeenCalledTimes(1);
@@ -190,16 +184,12 @@ describe('executeStylesCreate validation: identity', () => {
   });
 
   it('accepts a priority outside Word’s 0..99 UI band, and null', () => {
-    // w:uiPriority is an ST_DecimalNumber; the catalogue reads it back as
-    // `number | null`. Capping it here would reject what getCatalog returns.
     const adapter = makeAdapter();
     executeStylesCreate(adapter, { ...MINIMAL, priority: 4000 });
     executeStylesCreate(adapter, { ...MINIMAL, priority: null });
     expect(adapter.create).toHaveBeenCalledTimes(2);
   });
 
-  // Driven off the constant so the assertion cannot drift from it: pinning one
-  // flag made the whole loop look covered while five of its six were not.
   for (const flag of ['qFormat', 'hidden', 'semiHidden', 'unhideWhenUsed', 'locked', 'custom'] as const) {
     it(`rejects a non-boolean ${flag}`, () => {
       const adapter = makeAdapter();
@@ -256,7 +246,6 @@ describe('executeStylesCreate validation: aliases', () => {
   });
 
   it('rejects an alias containing a comma', () => {
-    // w:aliases is one comma-delimited value, so this would read back as two.
     const adapter = makeAdapter();
     expectValidationError(
       () => executeStylesCreate(adapter, { ...MINIMAL, aliases: ['Question, Answer'] }),
@@ -271,9 +260,6 @@ describe('executeStylesCreate validation: aliases', () => {
   });
 
   it('accepts an alias equal to the style name', () => {
-    // Redundant, not corrupting — and JSON Schema cannot compare sibling
-    // fields, so rejecting it here would put the validator and the published
-    // schema into disagreement over an input that harms nothing.
     const adapter = makeAdapter();
     executeStylesCreate(adapter, { ...MINIMAL, aliases: ['Kushya'] });
     expect(adapter.create).toHaveBeenCalledTimes(1);
@@ -310,8 +296,6 @@ describe('executeStylesCreate validation: character styles carry no paragraph su
 
 describe('executeStylesCreate validation: patch surface', () => {
   it('accepts the four run properties docDefaults forbids', () => {
-    // The whole point of the `style` scope: a right-to-left style is not
-    // expressible without w:rtl.
     const adapter = makeAdapter();
     executeStylesCreate(adapter, { ...MINIMAL, run: { rtl: true, cs: true, oMath: false, highlight: 'cyan' } });
     expect(adapter.create).toHaveBeenCalledTimes(1);
@@ -349,8 +333,6 @@ describe('executeStylesCreate validation: patch surface', () => {
       'INVALID_INPUT',
       /^Unknown run key/,
     );
-    // The "Allowed keys" list is scope-filtered, so it must not offer a key
-    // this scope would then reject.
     try {
       executeStylesCreate(adapter, { ...MINIMAL, run: { nope: true } as never });
     } catch (err) {
@@ -385,8 +367,6 @@ describe('executeStylesCreate validation: patch surface', () => {
   });
 
   it('rejects an empty patch object on either channel', () => {
-    // The published schema says minProperties: 1. A caller pre-validating
-    // against the contract would reject what the library accepted.
     const adapter = makeAdapter();
     expectValidationError(() => executeStylesCreate(adapter, { ...MINIMAL, run: {} }), 'INVALID_INPUT', /run/);
     expectValidationError(
@@ -397,8 +377,6 @@ describe('executeStylesCreate validation: patch surface', () => {
   });
 
   it('rejects a highlight value outside ST_HighlightColor', () => {
-    // A free string here writes an invalid w:highlight into styles.xml, which
-    // Word reports as a damaged document rather than as a rejected call.
     const adapter = makeAdapter();
     expectValidationError(
       () => executeStylesCreate(adapter, { ...MINIMAL, run: { highlight: '#FFFF00' as never } }),
@@ -413,8 +391,6 @@ describe('executeStylesCreate validation: patch surface', () => {
   });
 
   it('rejects a non-object patch on either channel', () => {
-    // Without the guard these reach Object.keys(null) and throw a raw
-    // TypeError across the API boundary instead of a validation error.
     const adapter = makeAdapter();
     for (const bad of [null, 'x', []] as never[]) {
       expectValidationError(() => executeStylesCreate(adapter, { ...MINIMAL, run: bad }), 'INVALID_INPUT');
@@ -423,8 +399,6 @@ describe('executeStylesCreate validation: patch surface', () => {
   });
 
   it('reports an excluded key against the style scope, not against docDefaults', () => {
-    // The message names the destination. Saying "docDefaults" here would tell
-    // the caller they violated a restriction that does not apply to them.
     const adapter = makeAdapter();
     try {
       executeStylesCreate(adapter, { ...MINIMAL, run: { rStyle: 'Emphasis' } as never });
@@ -465,14 +439,6 @@ describe('executeStylesCreate validation: options', () => {
   });
 });
 
-/**
- * `schemas.ts` writes its XML paths as literals rather than referencing the
- * exported constants — `styles.apply` does the same two entries above this one.
- * That is deliberate for a published wire format: a schema that follows a
- * constant changes the contract whenever the constant moves, silently. What it
- * must not do is drift from the type, and `StylesCreateResolution.xmlPath` is
- * pinned to `STYLE_XML_PATH`, so this asserts the two still agree.
- */
 describe('published xmlPath matches the exported constant', () => {
   const schemas = buildInternalContractSchemas().operations;
 

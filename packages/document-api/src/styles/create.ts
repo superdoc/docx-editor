@@ -243,12 +243,6 @@ function normalizeOptions(options?: StylesCreateOptions): NormalizedStylesCreate
   };
 }
 
-/**
- * An empty `run: {}` would ask the adapter to write an empty `w:rPr`, and the
- * published schema rejects it (`minProperties: 1`). `styles.apply` rejects an
- * empty patch for the same reason; omitting the channel is how you say
- * "no properties".
- */
 function assertNonEmptyPatch(patch: Record<string, unknown>, field: string): void {
   if (Object.keys(patch).length === 0) {
     throw new DocumentApiValidationError('INVALID_INPUT', `${field} must include at least one property.`, { field });
@@ -358,18 +352,6 @@ export function validateStylesCreateInput(input: unknown): asserts input is Styl
   }
 }
 
-/**
- * `w:aliases` is a single element carrying one comma-delimited string, so an
- * alias containing a comma is silently split into two by every consumer that
- * parses it — including Word. That is the one alias rule worth enforcing here,
- * and it is expressible as a `pattern` in the published schema.
- *
- * An alias equal to the style's own name is deliberately **not** rejected. It
- * is redundant rather than corrupting, and JSON Schema cannot compare sibling
- * fields — so the rule would live only in the validator, and a caller
- * pre-validating against the published contract (which is what the generated
- * agent artifacts are for) would get a green light and then a throw.
- */
 function validateAliases(value: unknown): void {
   if (value === undefined) return;
 

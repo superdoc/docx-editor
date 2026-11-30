@@ -17,10 +17,6 @@ import { isRecord } from '../object-guards.js';
 import { isSelectionTarget } from '../validation/selection-target-validator.js';
 import { validateStoryLocator } from '../validation/story-validator.js';
 
-// ---------------------------------------------------------------------------
-// Public input type
-// ---------------------------------------------------------------------------
-
 export type DeleteInput = TargetLocator & {
   /** Explicit selection target. Exactly one of `target` or `ref` is required. */
   target?: SelectionTarget;
@@ -36,10 +32,6 @@ export type DeleteInput = TargetLocator & {
   in?: StoryLocator;
 };
 
-// ---------------------------------------------------------------------------
-// Validation
-// ---------------------------------------------------------------------------
-
 const DELETE_INPUT_ALLOWED_KEYS = new Set(['target', 'ref', 'behavior', 'in']);
 const VALID_BEHAVIORS: ReadonlySet<string> = new Set(['selection', 'exact']);
 
@@ -53,7 +45,6 @@ function validateDeleteInput(input: unknown): asserts input is DeleteInput {
 
   const { target, ref, behavior } = input;
 
-  // Exactly one of target or ref
   const hasTarget = target !== undefined;
   const hasRef = ref !== undefined;
 
@@ -93,10 +84,6 @@ function validateDeleteInput(input: unknown): asserts input is DeleteInput {
     );
   }
 }
-
-// ---------------------------------------------------------------------------
-// Execution
-// ---------------------------------------------------------------------------
 
 export function executeDelete(
   adapter: SelectionMutationAdapter,

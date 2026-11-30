@@ -8,18 +8,10 @@
 
 import type { SDMarkdownToFragmentResult } from '../types/sd-contract.js';
 
-// ---------------------------------------------------------------------------
-// Input
-// ---------------------------------------------------------------------------
-
 export interface MarkdownToFragmentInput {
   /** The Markdown source text to convert. */
   markdown: string;
 }
-
-// ---------------------------------------------------------------------------
-// Adapter
-// ---------------------------------------------------------------------------
 
 /**
  * Engine-specific adapter that the markdownToFragment API delegates to.
@@ -27,10 +19,6 @@ export interface MarkdownToFragmentInput {
 export interface MarkdownToFragmentAdapter {
   markdownToFragment(input: MarkdownToFragmentInput): SDMarkdownToFragmentResult;
 }
-
-// ---------------------------------------------------------------------------
-// Executor
-// ---------------------------------------------------------------------------
 
 /**
  * Execute a markdownToFragment operation via the provided adapter.

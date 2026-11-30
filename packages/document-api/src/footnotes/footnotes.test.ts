@@ -24,7 +24,6 @@ function makeAdapter(): FootnotesAdapter {
 const validTarget = { kind: 'entity', entityType: 'footnote', noteId: 'fn-1' };
 
 describe('footnotes validation', () => {
-  // ── Target validation ───────────────────────────────────────────────
   describe('validateFootnoteTarget', () => {
     it('throws INVALID_TARGET for null target', () => {
       const adapter = makeAdapter();
@@ -83,7 +82,6 @@ describe('footnotes validation', () => {
     });
   });
 
-  // ── Input validation ────────────────────────────────────────────────
   describe('executeFootnotesInsert', () => {
     it.each(['changeMode', 'dryRun'])('rejects misplaced %s before delegating a body-story insertion', (field) => {
       const adapter = makeAdapter();
@@ -227,7 +225,6 @@ describe('footnotes validation', () => {
     });
   });
 
-  // ── Delegation tests ────────────────────────────────────────────────
   describe('executeFootnotesList', () => {
     it('delegates to adapter.list', () => {
       const adapter = makeAdapter();

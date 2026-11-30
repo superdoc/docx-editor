@@ -10,7 +10,6 @@ import { INLINE_PROPERTY_REGISTRY, type InlineRunPatch } from './inline-run-patc
 import { DocumentApiValidationError } from '../errors.js';
 import type { SelectionTarget } from '../types/address.js';
 
-/** Type-only assertion — validates at compile time, no-op at runtime. */
 function assertType<T>(_value: T): void {}
 
 const TARGET: SelectionTarget = {
@@ -135,7 +134,6 @@ describe('FormatReadSelectionResult type contract', () => {
     assertType<InlineReadState<'rFonts'>>({ state: 'uniform', value: { ascii: 'Arial', eastAsia: 'MS Mincho' } });
     // @ts-expect-error fontSize values are numbers, never strings
     assertType<InlineReadState<'fontSize'>>({ state: 'uniform', value: '12' });
-    // A uniform value can be passed straight back to format.apply.
     const state = { state: 'uniform', value: 12 } as InlineReadState<'fontSize'>;
     if (state.state === 'uniform') assertType<InlineRunPatch['fontSize']>(state.value);
   });

@@ -7,10 +7,6 @@ import type { SelectionTarget, TextAddress } from './address.js';
 import type { ReceiptEffects, ReceiptSuccess, TextMutationRange } from './receipt.js';
 import type { BodyStoryLocator } from './story.types.js';
 
-// ---------------------------------------------------------------------------
-// Error model (normative)
-// ---------------------------------------------------------------------------
-
 export type SDErrorCode =
   | 'INVALID_INPUT'
   | 'INVALID_PAYLOAD'
@@ -53,10 +49,6 @@ export interface SDError {
   target?: BlockNodeAddress | TextAddress | SelectionTarget | BodyStoryLocator;
   details?: Record<string, unknown>;
 }
-
-// ---------------------------------------------------------------------------
-// Mutation receipt
-// ---------------------------------------------------------------------------
 
 /**
  * Discriminated target in a mutation resolution.
@@ -108,10 +100,6 @@ export interface SDMutationReceipt {
   effects?: ReceiptEffects;
   conversion?: SDMutationConversionReport;
 }
-
-// ---------------------------------------------------------------------------
-// Diagnostics and inbound conversion
-// ---------------------------------------------------------------------------
 
 export const SD_CONVERSION_FORMATS = ['html', 'markdown'] as const;
 
@@ -211,10 +199,6 @@ export interface SDMutationConversionReport {
   lossy: boolean;
   diagnostics: SDConversionDiagnostic[];
 }
-
-// ---------------------------------------------------------------------------
-// Inbound conversion results
-// ---------------------------------------------------------------------------
 
 export interface SDContentToFragmentResult<TDiagnostic extends SDDiagnostic = SDDiagnostic> {
   fragment: import('./fragment.js').SDFragment;

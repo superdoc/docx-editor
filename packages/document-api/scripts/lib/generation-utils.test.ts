@@ -37,10 +37,8 @@ describe('checkGeneratedFiles determinism', () => {
 
   it('does NOT false-fail when a stale gitignored output exists on disk', async () => {
     makeWorkspace();
-    // Tracked output matches the in-memory build.
     mkdirSync('tracked', { recursive: true });
     writeFileSync('tracked/a.json', '{}\n');
-    // Stale gitignored output that disagrees with the in-memory build.
     mkdirSync('gitignored', { recursive: true });
     writeFileSync('gitignored/b.json', '{"stale":true}\n');
 
@@ -51,7 +49,6 @@ describe('checkGeneratedFiles determinism', () => {
       ],
       { roots: ['tracked'], inMemoryRoots: ['gitignored'] },
     );
-    // The stale gitignored copy must not surface as an issue.
     expect(issues).toEqual([]);
   }, 60_000);
 

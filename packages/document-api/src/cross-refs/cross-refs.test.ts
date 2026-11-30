@@ -22,7 +22,6 @@ function makeAdapter(): CrossRefsAdapter {
 const validTarget = { kind: 'inline', nodeType: 'crossRef' };
 
 describe('cross-refs validation', () => {
-  // ── Target validation ───────────────────────────────────────────────
   describe('validateCrossRefTarget', () => {
     it('throws INVALID_TARGET for null target', () => {
       const adapter = makeAdapter();
@@ -58,7 +57,6 @@ describe('cross-refs validation', () => {
     });
   });
 
-  // ── Input validation ────────────────────────────────────────────────
   describe('executeCrossRefsInsert', () => {
     it('throws INVALID_INPUT when target is missing', () => {
       const adapter = makeAdapter();
@@ -92,7 +90,6 @@ describe('cross-refs validation', () => {
     });
   });
 
-  // ── Delegation tests ────────────────────────────────────────────────
   describe('executeCrossRefsList', () => {
     it('delegates to adapter.list', () => {
       const adapter = makeAdapter();

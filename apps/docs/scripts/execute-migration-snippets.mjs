@@ -1,21 +1,3 @@
-/**
- * Executes the documented V2 migration examples.
- *
- * AIDEV-NOTE: What each layer of this lane actually proves, because the
- * distinction has been overstated before and it matters when reading a green run:
- *
- *   - The typecheck proves the examples compile against the public API. It says
- *     nothing about what they do.
- *   - These Node cases prove the authored call flow and payload: which
- *     operations run, in what order, with what input. The document is a stub,
- *     so a call that is well-formed but semantically wrong still passes. Every
- *     behavioral defect found in review so far was of exactly that kind.
- *   - The headless cases (MIGRATION_SNIPPETS_CONTRACT_ONLY unset) run against a
- *     real DOCX and are the strongest evidence here.
- *
- * None of them compares v1 and v2 behavior. Equivalence is a claim the prose
- * makes and a human has to check.
- */
 import assert from 'node:assert/strict';
 import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -25,9 +7,6 @@ import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 
 const appRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-// AIDEV-NOTE: Every page in the migration section, not one hardcoded file.
-// When the advanced recipes moved out of overview.mdx, a hardcoded path silently
-// dropped 27 of the 44 examples from this check while still reporting success.
 const migrationDir = resolve(appRoot, 'content/docs/editor/migrate-from-v1');
 const pages = (await readdir(migrationDir)).filter((name) => name.endsWith('.mdx')).sort();
 const lines = [];

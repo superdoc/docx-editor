@@ -9,9 +9,6 @@ const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'
 const cliAvailable = existsSync(path.join(repoRoot, 'apps/cli/package.json'));
 const sdkAvailable = existsSync(path.join(repoRoot, 'packages/sdk/package.json'));
 
-/**
- * Run a command and return its exit code.
- */
 function run(command, commandArgs) {
   const result = spawnSync(command, commandArgs, { stdio: 'inherit' });
   if (result.error) {
@@ -23,7 +20,6 @@ function run(command, commandArgs) {
 
 const vitestExitCode = run(pnpmCommand, ['exec', 'vp', 'test', 'run', ...args]);
 
-// Always run bun test for migrated packages
 const bunTestExitCode = run(pnpmCommand, ['-r', '--parallel', '--filter', '@superdoc/document-api',
   '--filter', '@superdoc/layout-engine', '--filter', '@superdoc/style-engine',
   '--filter', '@superdoc/geometry-utils', '--filter', '@superdoc/word-layout',
@@ -45,9 +41,6 @@ if (args.length === 0 && sdkAvailable) {
 }
 
 if (args.length === 0 && cliAvailable && sdkAvailable) {
-  // The smoke package's pretest builds both private workspaces. Keep it in
-  // Orbit's default suite, but do not advertise it from a projection that
-  // intentionally omits those sources.
   const documentApiSmokeExitCode = run(pnpmCommand, [
     '--silent',
     '--filter',

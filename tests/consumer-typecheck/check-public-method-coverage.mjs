@@ -1,49 +1,4 @@
 #!/usr/bin/env node
-/**
- * Public-method fixture coverage gate.
- *
- * Strict-zero obligation gate over public SuperDoc methods + getters.
- * For each public member, the gate computes what fixture coverage is
- * meaningful (`parameters`, `returns`, or `call`) and fails on any
- * unmet obligation. There is no debt snapshot, no `--write`, and no
- * grandfathering.
- *
- * Obligations (per member, computed from the AST):
- *
- *   - **method with >=1 parameter** → requires `parameters` coverage
- *   - **method with non-void return** → requires `returns` coverage
- *   - **getter** → requires `returns` coverage
- *   - **zero-param method that returns void / Promise<void>** → requires
- *     `call` coverage (otherwise renaming the method would silently slip
- *     past)
- *
- * Satisfaction patterns (scanned across every `.ts` / `.cts` / `.mts`
- * file under `tests/consumer-typecheck/src/`):
- *
- *   - `parameters` → `Parameters<SuperDoc['name']>`
- *   - `returns` (method) → `ReturnType<SuperDoc['name']>`
- *   - `returns` (getter) → `SuperDoc['name']` (bare indexed access) or
- *      `typeof (superdoc|sd).name`
- *   - `call` → `(superdoc|sd).name(`
- *
- * Call sites do NOT satisfy parameter or return obligations on their
- * own (TypeScript would accept a wrong-typed argument if the consumer
- * matched the signature). This is the central distinction from a
- * "mentioned somewhere" gate: the gate must catch the
- * `search(text: string)` regression class, where a call site
- * `sd.search('hello')` shipped while `Parameters<SuperDoc['search']>`
- * was never asserted.
- *
- * Allowlist: `tests/consumer-typecheck/public-method-coverage-allowlist.cjs`.
- * Use only for members that are intentionally not consumer-callable
- * (e.g. internal lifecycle relays that escaped `private` for runtime
- * reasons). Each entry requires (a) a key that matches an actual public
- * member of `SuperDoc`, and (b) a non-empty string reason. The gate
- * validates both. The allowlist is the only escape hatch — there is
- * no grandfathered debt snapshot.
- *
- * Wrapper stage: `public-method-coverage` in `scripts/check-public-contract.mjs`.
- */
 
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { dirname, resolve, join } from 'node:path';
@@ -59,9 +14,6 @@ const ALLOWLIST_PATH = resolve(HERE, 'public-method-coverage-allowlist.cjs');
 const require = createRequire(import.meta.url);
 const ts = require('typescript');
 
-// --write was used during the ratchet phase to refresh a grandfathered
-// debt snapshot. Strict-zero mode rejects it loudly so contributors
-// don't accidentally re-introduce grandfathering.
 if (process.argv.includes('--write')) {
   console.error(
     '[public-method-coverage] --write is no longer supported. The gate is\n' +
@@ -86,7 +38,6 @@ function loadAllowlist() {
   return mod;
 }
 
-/** Enumerate public members and compute their obligations. */
 function enumerateObligations() {
   const src = readFileSync(SUPERDOC_TS, 'utf8');
   const sf = ts.createSourceFile(SUPERDOC_TS, src, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
@@ -118,9 +69,6 @@ function enumerateObligations() {
     const isGetter = ts.isGetAccessorDeclaration(m);
     const hasParams = !isGetter && (m.parameters?.length ?? 0) > 0;
 
-    // Return-type meaningfulness: meaningful unless explicitly declared void
-    // / Promise<void>. Undeclared returns are treated as meaningful (i.e.
-    // the gate prefers requiring an assertion over silently letting it pass).
     let returnsMeaningful = true;
     if (!isGetter && m.type) {
       const rtText = m.type.getText(sf).trim();
@@ -141,13 +89,6 @@ function enumerateObligations() {
   return members;
 }
 
-/**
- * Recursively walk FIXTURE_DIR and return every `.ts` / `.cts` / `.mts`
- * file path, relative to FIXTURE_DIR. Manual recursion (not
- * `readdirSync(..., { recursive: true })`) so the gate works on any
- * Node version this repo supports without depending on the recursive
- * option being available.
- */
 function listFixtureFiles(dir, rel = '') {
   const out = [];
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -169,7 +110,6 @@ function loadFixtures() {
     .join('\n');
 }
 
-/** Test whether a specific obligation is satisfied by any fixture. */
 function isSatisfied(fixtures, name, kind, obligation) {
   const n = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   if (obligation === 'parameters') {
@@ -179,7 +119,6 @@ function isSatisfied(fixtures, name, kind, obligation) {
     if (kind === 'method') {
       return new RegExp(`ReturnType<\\s*SuperDoc\\[['"]${n}['"]\\]\\s*>`).test(fixtures);
     }
-    // Getter: accept bare indexed access OR typeof on a SuperDoc instance.
     if (new RegExp(`SuperDoc\\[['"]${n}['"]\\](?!\\.)`).test(fixtures)) return true;
     if (new RegExp(`typeof\\s+(?:superdoc|sd)\\.${n}\\b`).test(fixtures)) return true;
     return false;
@@ -190,15 +129,12 @@ function isSatisfied(fixtures, name, kind, obligation) {
   return false;
 }
 
-// ─── Main ────────────────────────────────────────────────────────────
-
 const members = enumerateObligations();
 const fixtures = loadFixtures();
 const allowlist = loadAllowlist();
 const allowlistKeys = new Set(Object.keys(allowlist));
 const memberNames = new Set(members.map((m) => m.name));
 
-// Validate allowlist BEFORE applying it.
 const allowlistFailures = [];
 for (const [k, v] of Object.entries(allowlist)) {
   if (!memberNames.has(k)) {
@@ -210,7 +146,6 @@ for (const [k, v] of Object.entries(allowlist)) {
   }
 }
 
-// Compute current unmet obligations (skip allowlisted members entirely).
 const unmetNow = [];
 for (const m of members) {
   if (allowlistKeys.has(m.name)) continue;

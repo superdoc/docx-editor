@@ -54,18 +54,15 @@ function changeText(change: TrackChangesItem) {
   );
 }
 
-/** A row's exact occurrence: the id plus its story when the change is outside the body. */
 function decisionTarget(change: TrackChangesItem): { id: string; story?: unknown } {
   const story = change.address?.story;
   return story ? { id: change.id, story } : { id: change.id };
 }
 
-/** Stable per-occurrence key. The same id can appear in the body and in a footnote or header. */
 function rowKey(change: TrackChangesItem): string {
   return `${change.id}:${JSON.stringify(change.address?.story ?? null)}`;
 }
 
-/** Whether this row is the active occurrence, not merely a row sharing the active id. */
 function isActiveRow(change: TrackChangesItem, activeId: string | null, activeRow: ActiveRow | null): boolean {
   if (change.id !== activeId) return false;
   return activeRow === null || activeRow.id !== activeId || activeRow.key === rowKey(change);
@@ -84,9 +81,6 @@ export function CustomTrackChangesDemo() {
   const [state, setState] = useState<DemoState>('idle');
   const [trackChanges, setTrackChanges] = useState<TrackChangesSlice>(INITIAL_TRACK_CHANGES);
   const [pendingDecision, setPendingDecision] = useState<PendingDecision | null>(null);
-  // The occurrence this panel focused. `activeId` alone cannot tell a body row
-  // from a same-id footnote or header row, so the panel remembers which one it
-  // asked for and only trusts it while the controller still reports that id.
   const [activeRow, setActiveRow] = useState<ActiveRow | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [zoom, setZoom] = useState<ZoomSlice>(INITIAL_ZOOM);
@@ -223,8 +217,6 @@ export function CustomTrackChangesDemo() {
   async function showChange(change: TrackChangesItem) {
     const instance = instanceRef.current;
     const trackChangesHandle = instance?.ui.trackChanges;
-    // The row's { id, story } pins the clicked occurrence. The pinned runtime's
-    // scrollTo takes a bare id and resolves the story from the loaded row.
     const target = decisionTarget(change);
     if (!trackChangesHandle?.setActive(target)) {
       setMessage('That tracked change is no longer available.');
@@ -241,7 +233,6 @@ export function CustomTrackChangesDemo() {
     const instance = instanceRef.current;
     const trackChangesHandle = instance?.ui.trackChanges;
     if (!trackChangesHandle || pendingDecision) return;
-    // Navigation picks the occurrence, so the panel stops asserting its own.
     setActiveRow(null);
 
     const result =
@@ -257,19 +248,12 @@ export function CustomTrackChangesDemo() {
     setPendingDecision({ key: rowKey(change), decision });
     setMessage(decision === 'accept' ? 'Accepting change…' : 'Rejecting change…');
 
-    // The pinned runtime predates `acceptAsync()`, and its `executeAsync()`
-    // waits on a fresh selection read before an id-scoped decision. So the demo
-    // awaits the one Document API operation the controller's decision routes
-    // to, which settles with the receipt and never consults the selection. The
-    // snippets on this page use `acceptAsync()` / `rejectAsync()`, which await
-    // the same operation on a current runtime.
     const doc = instance.activeEditor?.doc;
     if (!doc) {
       setPendingDecision(null);
       setMessage('The review decision is unavailable.');
       return;
     }
-    // The row's address carries the typed story locator the Document API wants.
     const story = change.address?.story;
     let outcome: string;
     try {
@@ -283,7 +267,6 @@ export function CustomTrackChangesDemo() {
           : 'Change rejected.'
         : receipt.failure.message;
     } catch (cause) {
-      // A runtime or worker failure rejects instead of returning a receipt.
       outcome = cause instanceof Error ? cause.message : 'The review decision could not run.';
     }
     if (!mountedRef.current || instanceRef.current !== instance) return;
@@ -308,13 +291,10 @@ export function CustomTrackChangesDemo() {
     try {
       if (document.fullscreenElement === node) await document.exitFullscreen();
       else await node.requestFullscreen();
-    } catch {
-      // The inline demo remains usable when the browser refuses fullscreen.
-    }
+    } catch {}
   }
 
   const controlsReady = state === 'ready';
-  // The CDN runtime pinned in config/editor-demo-runtime.json can predate listStatus.
   const changesReady = (trackChanges.listStatus ?? trackChanges.status) !== 'pending';
   const fitActive = zoom.mode === 'fit-width';
 

@@ -1,4 +1,3 @@
-/** Build the one-page statement of work used by the Editor Quickstart. */
 import { writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';

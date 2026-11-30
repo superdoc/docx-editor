@@ -1,23 +1,4 @@
 #!/usr/bin/env node
-/**
- * SD-3213b unified snapshot CLI.
- *
- * One entry point that routes to family modules under ./snapshot/. Each
- * family module exports `FAMILY`, `DESCRIPTION`, and `run({ mode })`
- * returning `{ code: number }`.
- *
- * Usage:
- *   node tests/consumer-typecheck/snapshot.mjs --all --check
- *   node tests/consumer-typecheck/snapshot.mjs --all --write
- *   node tests/consumer-typecheck/snapshot.mjs --family root --check
- *   node tests/consumer-typecheck/snapshot.mjs --family v2-only-resolution --check
- *
- * --check (default) compares against committed snapshots and exits non-zero
- * on drift. --write regenerates snapshots in place.
- *
- * CI workflows call `snapshot.mjs --all --check`. The packed-tarball fixture
- * must be installed first; the typecheck-matrix step in CI handles that.
- */
 import * as v2OnlyResolution from './snapshot/v2-only-resolution.mjs';
 import * as root from './snapshot/root-exports.mjs';
 

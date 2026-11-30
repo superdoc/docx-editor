@@ -1,30 +1,4 @@
 #!/usr/bin/env node
-/**
- * Workflow path-filter guard.
- *
- * Fails when a `paths:` / `paths-ignore:` filter in `.github/workflows/**.yml`
- * matches nothing in the tracked tree.
- *
- * Why this exists
- * ---------------
- * A path filter that matches nothing is silent. GitHub does not warn, the
- * workflow simply never triggers, and the check stays green because a job that
- * never runs cannot fail. That reads identically to "everything passed".
- *
- * Renaming or deleting a package is exactly when this happens, and exactly when
- * the lost coverage matters most. The tree that this guard was written against
- * had four lanes still filtering on `packages/super-editor/**` and two whole
- * workflows whose every trigger path had been deleted.
- *
- * What it does not do
- * -------------------
- * It checks that a filter CAN match, not that it matches the right thing.
- * Pointing a lane at the wrong live package is still a review question.
- *
- * Parsing is shared with the Orbit-side guard through
- * `scripts/lib/workflow-path-filters.mjs`; see that file for which syntax is
- * covered and why negations are exempt.
- */
 import { execFileSync } from 'node:child_process';
 import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
@@ -36,7 +10,6 @@ import { collectPathFilters, matchesSomething } from './lib/workflow-path-filter
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const workflowDir = path.join(repoRoot, '.github', 'workflows');
 
-/** Tracked files, so untracked scratch files cannot make a dead filter look alive. */
 function trackedFiles() {
   const out = execFileSync('git', ['ls-files'], { cwd: repoRoot, encoding: 'utf8' });
   return out.split('\n').filter(Boolean);
@@ -60,8 +33,6 @@ function main() {
     for (const { line, text } of unparsed) unreadable.push({ relative, line, text });
   }
 
-  // Fail closed on syntax the parser recognizes but cannot read. Skipping it
-  // silently is the same failure this guard exists to catch, one level up.
   if (unreadable.length > 0) {
     console.error('Unreadable workflow path filters (recognized syntax this guard cannot parse):\n');
     for (const { relative, line, text } of unreadable) {

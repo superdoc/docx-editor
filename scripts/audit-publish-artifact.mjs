@@ -1,38 +1,12 @@
 #!/usr/bin/env node
-//
-// audit-publish-artifact.mjs - shared publish-artifact auditor.
-//
-// One reusable gate for every SuperDoc publish surface: the public browser
-// package tarball/dist, the browser CDN dir, the private `@superdoc/docx-engine`
-// dist/dist-cdn, CLI dist/stage dirs, the Node SDK tarball, and Python wheels.
-//
-// The goal of the v2 publishing boundary is narrow and explicit:
-//   - compiled / browser-delivered v2 code IS allowed in published artifacts;
-//   - private *source* (raw .ts/.tsx/.vue, private v2 source paths, source
-//     export conditions) is NOT;
-//   - source maps are NEVER allowed in published artifacts.
-//
-// This module exposes a programmatic API (`auditDirectory`, `auditTarball`,
-// `auditWheel`, `assertArtifactClean`) plus a CLI so package/build/release
-// scripts can fail closed before anything is published.
-//
-// Important nuance (from the accepted plan): do NOT globally ban every path
-// containing `src/`. Public declaration output legitimately lives under paths
-// like `dist/superdoc/src/public/index.d.ts`. The strict bans target source
-// maps, raw source files, and PRIVATE v2 source-path markers only.
 
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-// --- Detection rules ---------------------------------------------------------
-
 const SOURCE_MAPPING_URL_RE = /[#@]\s*sourceMappingURL\s*=/;
 
-// Private v2 source-path markers. These are path fragments that only appear if
-// raw private v2 source (or a source-resolving alias) leaked into an artifact.
-// Each is specific enough not to collide with public `dist/**/src/**` outputs.
 export const PRIVATE_SOURCE_PATH_MARKERS = [
   '../v2/src',
   '/v2/src/',
@@ -47,8 +21,6 @@ export const PRIVATE_SOURCE_PATH_MARKERS = [
   'v2-host/src',
 ];
 
-// Private implementation package specifiers that must never survive as an
-// unresolved bare import in published JS, nor be named in published .d.ts.
 const PRIVATE_IMPL_PACKAGES = [
   '@superdoc/v2-browser-shell',
   '@superdoc/editor-core',
@@ -62,7 +34,6 @@ const PRIVATE_IMPL_PACKAGES = [
   '@superdoc/headless',
 ];
 
-// Text file extensions whose contents we scan for sourceMappingURL / markers.
 const TEXT_SCAN_RE = /\.(?:[cm]?jsx?|[cm]?tsx?|d\.[cm]?ts|css|json|map)$/;
 const IMPORT_RE = /(?:\bfrom\s*|\brequire\(\s*|\bimport\(\s*|\bimport\s+)['"]([^'"]+)['"]/g;
 
@@ -81,16 +52,9 @@ function stripJsComments(source) {
   return source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/[^\n]*/g, '$1');
 }
 
-// Local absolute-path markers (developer machine / CI workspace). These should
-// never be embedded in a published artifact and usually signal a leaked source
-// map content or an un-rewritten alias.
 export const ABSOLUTE_PATH_MARKERS = [
   /\/Users\/[^/"'\s]+\//,
   /\/home\/[^/"'\s]+\//,
-  // Both a literal Windows path (C:\Users\...) and one that has been escaped
-  // into a JS or JSON string (C:\\Users\\...). The pattern previously required
-  // two literal backslashes, so it matched only the escaped form and let a real
-  // path through.
   /[A-Za-z]:\\{1,2}Users\\{1,2}/,
   /\/private\/var\/folders\//,
 ];
@@ -100,8 +64,6 @@ const BINARY_ABSOLUTE_PATH_RES = [
   /\/home\/[^/\s"'\x00]+(?:\/[^\s"'\x00]*)?/g,
 ];
 const BINARY_ALLOWED_ABSOLUTE_PATH_PREFIXES = [
-  // Bun native binaries embed WebKit/JSC build paths from Bun's own release
-  // build. These are toolchain metadata, not local source paths from this repo.
   '/Users/runner/work/_temp/webkit-release/',
   '/Users/administrator/Library/Services/buildkite-agent/builds/bun-release/',
   '/Users/administrator/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/',
@@ -167,9 +129,6 @@ function scanTextContent(relPath, content, opts) {
     violations.push(`${relPath}: contains a sourceMappingURL reference`);
   }
 
-  // Path markers / private package names. For JS we strip comments first so a
-  // descriptive comment does not trip the gate; declarations are scanned raw
-  // (they should never contain these regardless).
   const scanBody = isDeclaration ? content : stripJsComments(content);
   for (const marker of PRIVATE_SOURCE_PATH_MARKERS) {
     if (scanBody.includes(marker)) {
@@ -183,11 +142,6 @@ function scanTextContent(relPath, content, opts) {
     }
   }
 
-  // The private `@superdoc/docx-engine` package legitimately imports its own bundled
-  // implementation packages (e.g. `@superdoc/editor-core` resolved via
-  // bundledDependencies). The public superdoc/CLI/SDK artifacts must NOT - for
-  // those, an unresolved private import is a leak. `allowPrivateImplImports`
-  // scopes that distinction.
   if (!opts.allowPrivateImplImports) {
     if (isDeclaration) {
       for (const name of PRIVATE_IMPL_PACKAGES) {
@@ -302,7 +256,7 @@ function auditEntries(entries, opts = {}) {
     try {
       content = entry.getContent();
     } catch {
-      continue; // unreadable; nothing scannable here
+      continue;
     }
     if (!shouldTextScan) {
       violations.push(...scanBinaryContent(relPath, content));
@@ -410,7 +364,6 @@ export function auditTarball(tarballPath, opts = {}) {
 }
 
 function listWheelEntries(wheelPath) {
-  // `unzip -Z1` lists archive members one per line.
   return execFileSync('unzip', ['-Z1', wheelPath], { encoding: 'utf8' })
     .split('\n')
     .map((line) => line.trim())
@@ -575,8 +528,6 @@ export function auditSuperdocPackageArtifact(target, opts = {}) {
 
   return { ok: violations.length === 0, violations };
 }
-
-// --- CLI ---------------------------------------------------------------------
 
 function isCliEntry() {
   return process.argv[1] != null && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);

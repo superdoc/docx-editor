@@ -30,9 +30,6 @@ export function isEngineRuntimeOutputDestination(id, destination) {
 const sha256 = (value) => createHash('sha256').update(value).digest('hex');
 const builtins = new Set([...builtinModules, ...builtinModules.map((name) => `node:${name}`)]);
 
-// The producer receipt must verify the complete tree before this structural
-// check. This manifest binds the rendered origins to the raw/protected bytes;
-// it is not an independent grant of build or publication authority.
 export function verifyEngineNativeRuntime(directory, expectedProtection) {
   const manifest = JSON.parse(readFileSync(path.join(directory, 'manifest.json'), 'utf8'));
   const inventoryBytes = readFileSync(path.join(directory, 'rendered-origins.json'));

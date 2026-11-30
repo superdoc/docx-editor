@@ -3,7 +3,6 @@ import test from 'node:test';
 
 import { collectPathFilters, globToRegExp, matchesSomething } from '../lib/workflow-path-filters.mjs';
 
-// The parser returns `{ entries, unparsed }`; these cases assert on entries.
 const collectFilters = (source) => collectPathFilters(source).entries;
 
 const TREE = [
@@ -19,10 +18,6 @@ test('a directory glob matches files beneath it', () => {
 });
 
 test('a bare directory name does not stand in for a glob', () => {
-  // Deliberately false. This test asserted the opposite until review pointed out
-  // that the lane selector matches the anchored glob, so `packages/superdoc`
-  // selects no change while `packages/superdoc/**` selects everything beneath.
-  // Reporting the first as live described a trigger that cannot fire.
   assert.equal(matchesSomething('packages/superdoc', TREE), false);
   assert.equal(matchesSomething('packages/superdoc/**', TREE), true);
 });
@@ -40,34 +35,24 @@ test('a deleted exact file is reported', () => {
 });
 
 test('a single star does not span directories', () => {
-  // `packages/*` names the children of packages/, not files at any depth.
   assert.equal(globToRegExp('packages/*').test('packages/superdoc/src/index.ts'), false);
   assert.equal(globToRegExp('packages/**').test('packages/superdoc/src/index.ts'), true);
 });
 
 test('a repo-wide extension filter is never reported', () => {
-  // `**/*.md` names a kind of file, not a location: it cannot go stale when a
-  // package moves, and a tree with no Markdown today is not a broken filter.
   assert.equal(matchesSomething('**/*.md', TREE), true);
   assert.equal(matchesSomething('**/*.rs', TREE), true);
 });
 
 test('a root-level kind filter is never reported', () => {
-  // Sometimes matching nothing is the point: a filter can watch for the first
-  // root-level file of a kind.
   assert.equal(matchesSomething('*.[dD][oO][cC][xX]', TREE), true);
   assert.equal(matchesSomething('*.lock', TREE), true);
 });
 
 test('a specific basename under **/ is still checked', () => {
-  // The exemption is for filters naming a KIND of file, so the leaf has to
-  // start with a wildcard. `**/renamed-package.json` names one basename that was
-  // expected to exist: once the last one is deleted it selects nothing, which is
-  // exactly the rot this guard exists to catch. Same rule the lane guard uses.
   assert.equal(matchesSomething('**/renamed-package.json', TREE), false);
   assert.equal(matchesSomething('**/gone-file.txt', TREE), false);
 
-  // A live basename still passes on its own merits.
   assert.equal(matchesSomething('**/README.md', TREE), true);
 });
 
@@ -90,7 +75,6 @@ test('collectFilters records each entry with its line number', () => {
 });
 
 test('collectFilters skips negative patterns', () => {
-  // `!foo` subtracts from a set and may legitimately name an absent path.
   const workflow = ["on:", "  pull_request:", "    paths:", "      - '**/*.md'", "      - '!packages/gone/**'"].join(
     '\n',
   );
@@ -98,15 +82,11 @@ test('collectFilters skips negative patterns', () => {
 });
 
 test('collectFilters skips paths-ignore entries', () => {
-  // Every entry under paths-ignore is an exclusion, so one matching nothing does
-  // not make the workflow unreachable. Same reasoning as `!foo`.
   const workflow = ['on:', '  push:', '    paths-ignore:', "      - 'docs/**'"].join('\n');
   assert.deepEqual(collectFilters(workflow), []);
 });
 
 test('a paths-ignore block does not swallow a following paths block', () => {
-  // The exclusion block must end at dedent, or a real dead trigger after it goes
-  // unchecked.
   const workflow = [
     'on:',
     '  push:',
@@ -120,8 +100,6 @@ test('a paths-ignore block does not swallow a following paths block', () => {
 });
 
 test('collectFilters stops at the end of the block', () => {
-  // `runs-on` is a sibling key, not a path entry; a parser that kept reading
-  // would report workflow syntax as a dead filter.
   const workflow = [
     'on:',
     '  pull_request:',
@@ -136,8 +114,6 @@ test('collectFilters stops at the end of the block', () => {
 });
 
 test('collectFilters reads dorny/paths-filter blocks', () => {
-  // A stale entry here does not stop the workflow, it makes a job's `if:`
-  // never fire, which is the same silent pass one level down.
   const workflow = [
     'jobs:',
     '  detect:',
@@ -161,8 +137,6 @@ test('collectFilters reads dorny/paths-filter blocks', () => {
 });
 
 test('collectFilters does not read past a dorny block', () => {
-  // `- run:` and `- uses:` are steps, not paths. Treating them as globs would
-  // report every workflow as broken.
   const workflow = [
     'jobs:',
     '  detect:',
@@ -180,9 +154,6 @@ test('collectFilters does not read past a dorny block', () => {
 });
 
 test('the shared parser reads every filter form both guards see', () => {
-  // These shapes were each fixed once in the Orbit-side parser while this one
-  // still missed them. Sharing the implementation is what keeps them in step,
-  // so the coverage lives with the shared module.
   const cases = [
     ["on:\n  push:\n    paths: ['scripts/**']", ['scripts/**']],
     ["on:\n  push:\n    paths: ['scripts/**'] # inputs", ['scripts/**']],
@@ -203,8 +174,6 @@ test('the shared parser reads every filter form both guards see', () => {
 });
 
 test('an uninterpretable filter value is reported rather than skipped', () => {
-  // Silently finding nothing is the same failure the guard exists to catch, one
-  // level up: a shape the parser cannot read must not read as "no filters".
   const anchor = collectPathFilters("on:\n  push:\n    paths: &alias\n");
   assert.equal(anchor.entries.length, 0);
   assert.equal(anchor.unparsed.length, 1);
@@ -213,13 +182,10 @@ test('an uninterpretable filter value is reported rather than skipped', () => {
   const unterminated = collectPathFilters("on:\n  push:\n    paths: ['a/**',\n");
   assert.equal(unterminated.unparsed.length, 1);
 
-  // A form it does read reports nothing unparsed.
   assert.deepEqual(collectPathFilters("on:\n  push:\n    paths: ['a/**']\n").unparsed, []);
 });
 
 test('sequence entries may sit at the same indentation as their key', () => {
-  // Valid YAML, and a strict `>` check dropped the first entry then abandoned
-  // the block, omitting every filter written this way.
   const workflow = ['on:', '  push:', '    paths:', "    - 'packages/gone/**'", "    - 'scripts/**'"].join('\n');
   assert.deepEqual(
     collectFilters(workflow).map((entry) => entry.glob),
@@ -228,8 +194,6 @@ test('sequence entries may sit at the same indentation as their key', () => {
 });
 
 test('a per-entry comment in a multiline flow sequence is stripped', () => {
-  // Keeping it fused the comment onto the next entry and produced one bogus
-  // glob out of two live ones, failing a workflow whose filters were all fine.
   const workflow = [
     'on:',
     '  push:',
@@ -245,7 +209,6 @@ test('a per-entry comment in a multiline flow sequence is stripped', () => {
 });
 
 test('a hash inside a quoted glob is part of the path', () => {
-  // Comment stripping must be quote aware, or a legitimate `#` truncates.
   const workflow = ['on:', '  push:', '    paths:', "      - 'docs/c#-guide/**'"].join('\n');
   assert.deepEqual(
     collectFilters(workflow).map((entry) => entry.glob),
@@ -254,26 +217,18 @@ test('a hash inside a quoted glob is part of the path', () => {
 });
 
 test('? makes the preceding character optional, per the Actions dialect', () => {
-  // GitHub's docs: "the question mark (?) can be used to match zero or one
-  // occurrence of the preceding character." Reading it as a single-character
-  // wildcard calls a live filter dead, which blocks a correct workflow.
   const pattern = globToRegExp('.github/workflows/superdoc-quality.ym?l');
   assert.equal(pattern.test('.github/workflows/superdoc-quality.yml'), true);
   assert.equal(pattern.test('.github/workflows/superdoc-quality.yl'), true);
   assert.equal(pattern.test('.github/workflows/superdoc-quality.yXl'), false);
 
-  // `?` after a wildcard makes that whole atom optional.
   assert.equal(globToRegExp('a/*?b').test('a/b'), true);
   assert.equal(globToRegExp('a/*?b').test('a/xxb'), true);
 
-  // A leading `?` has no preceding atom; treat it as an optional character
-  // rather than throwing.
   assert.equal(globToRegExp('?a').test('a'), true);
 });
 
 test('+ is one-or-more of the preceding character', () => {
-  // GitHub lists `+` alongside `*`, `**`, `?`, and `!` as a filter operator.
-  // Escaping it as a literal calls a live filter dead.
   const pattern = globToRegExp('.github/workflows/superdoc-quality.ym+l');
   assert.equal(pattern.test('.github/workflows/superdoc-quality.yml'), true);
   assert.equal(pattern.test('.github/workflows/superdoc-quality.ymml'), true);
@@ -287,24 +242,16 @@ test('a backslash escapes an operator so it matches literally', () => {
 });
 
 test('a kind filter inside a directory needs that directory to exist', () => {
-  // `*.docx` names a kind of file wherever it sits, so the leaf cannot go stale.
-  // The directory half can: a deleted package makes `packages/gone/*.ts`
-  // unreachable. Both guards must agree, so the rule lives here.
   const tree = ['superdoc/public/package.json', 'packages/live/src/a.ts'];
 
   assert.equal(matchesSomething('superdoc/public/*.[dD]ocx', tree), true);
   assert.equal(matchesSomething('packages/gone/*.ts', tree), false);
 
-  // A caller may resolve the directory itself, for a dir with no tracked files.
   assert.equal(matchesSomething('empty/dir/*.docx', tree, (dir) => dir === 'empty/dir'), true);
   assert.equal(matchesSomething('empty/dir/*.docx', tree, () => false), false);
 });
 
 test('every legal YAML shape for a path filter is either read or reported', () => {
-  // A table rather than one case per shape, because the recurring failure here
-  // was not any single form: it was discovering, one review round at a time,
-  // that some legal spelling slipped through unseen. Silence is the bug, so the
-  // requirement is that each shape is SEEN or explicitly flagged, never ignored.
   const shapes = [
     ['block sequence, deeper indent', "on:\n  push:\n    paths:\n      - 'X/**'\n"],
     ['block sequence, same indent', "on:\n  push:\n    paths:\n    - 'X/**'\n"],
@@ -330,8 +277,6 @@ test('every legal YAML shape for a path filter is either read or reported', () =
 });
 
 test('the documented glob operators all behave as GitHub specifies', () => {
-  // Checked against the workflow-syntax reference. Each of `?`, `+`, and the
-  // backslash escape reached review as a bug, so they are pinned together.
   const cases = [
     ['**/a.md', 'x/y/a.md', true],
     ['p/*', 'p/q/r.ts', false],
@@ -363,9 +308,6 @@ test('an unreadable value is reported even inside a flow mapping', () => {
 });
 
 test('a paths key outside the on: block is not a path filter', () => {
-  // A `strategy.matrix.paths` axis is a legal matrix dimension. Reading `fast`
-  // and `thorough` as globs and checking them against the tree fails a correct
-  // workflow, which is the wrong direction for this guard.
   const matrix = [
     'jobs:',
     '  build:',
@@ -376,7 +318,6 @@ test('a paths key outside the on: block is not a path filter', () => {
   assert.deepEqual(collectPathFilters(matrix).entries, []);
   assert.deepEqual(collectPathFilters(matrix).unparsed, []);
 
-  // Block form of the same non-filter key.
   const blockMatrix = [
     'jobs:',
     '  build:',
@@ -389,8 +330,6 @@ test('a paths key outside the on: block is not a path filter', () => {
 });
 
 test('a character class survives inside a flow mapping', () => {
-  // The class's own `]` is not the array closer. The line-leading flow parser
-  // already scanned for it outside quotes; the mapping parser has to as well.
   const workflow = "on: { push: { paths: ['scripts/[Ss]uperdoc-workflow-policy.mjs'] } }";
   assert.deepEqual(
     collectPathFilters(workflow).entries.map((entry) => entry.glob),
@@ -399,8 +338,6 @@ test('a character class survives inside a flow mapping', () => {
 });
 
 test('dorny filters are still read from under jobs:', () => {
-  // Only the `paths:` forms are scoped to `on:`. A dorny block is recognized by
-  // its own key and lives under `jobs:`, so scoping must not swallow it.
   const workflow = [
     'jobs:',
     '  detect:',
@@ -418,22 +355,15 @@ test('dorny filters are still read from under jobs:', () => {
 });
 
 test('a bare directory name is not treated as a prefix', () => {
-  // GitHub's `paths:` semantics would expand `scripts` to everything beneath it,
-  // but the lane selector matches the anchored glob, so `scripts` selects no
-  // change. Calling it live would report a trigger as healthy that cannot
-  // activate its own lane. Write `scripts/**` if that is the intent.
   const tree = ['scripts/a.mjs', 'package.json'];
   assert.equal(matchesSomething('scripts', tree), false);
   assert.equal(matchesSomething('scripts/', tree), false);
   assert.equal(matchesSomething('scripts/**', tree), true);
 
-  // An exact tracked file still matches itself.
   assert.equal(matchesSomething('package.json', tree), true);
 });
 
 test('a quoted YAML key is the same key', () => {
-  // `'on':` and `"paths":` are equivalent spellings and appear in hand-written
-  // workflows. Missing them meant a dead filter passed silently.
   const cases = [
     "'on':\n  push:\n    paths:\n      - 'pkg/gone/**'\n",
     'on:\n  push:\n    "paths": ["pkg/gone/**"]\n',
@@ -450,11 +380,6 @@ test('a quoted YAML key is the same key', () => {
 });
 
 test('a comment on any line a glob passes through is stripped', () => {
-  // A table because this bug arrived four separate times: the entry line, the
-  // continuation line, the block-scalar header, and finally the flow opener,
-  // each fixed in isolation while the next one waited. The requirement is that
-  // no comment survives into a glob on ANY path through the parser, so the
-  // shapes are enumerated rather than discovered.
   const shapes = [
     ['block entry', "on:\n  push:\n    paths:\n      - 'a/**' # c\n"],
     ['block key line', "on:\n  push:\n    paths: # c\n      - 'a/**'\n"],
@@ -478,10 +403,6 @@ test('a comment on any line a glob passes through is stripped', () => {
 });
 
 test('every recognized key accepts every legal spelling', () => {
-  // A quoted key is the same key in YAML. `paths` and `on` were fixed for this
-  // one round before `filters` was reported with the identical gap, because each
-  // key defined its own quoting. The quoting rule is now shared, and this table
-  // is what makes a new key that forgets it visible.
   const shapes = [
     ['on', (key) => `${key}:\n  push:\n    paths:\n      - 'X/**'\n`],
     ['paths', (key) => `on:\n  push:\n    ${key}:\n      - 'X/**'\n`],
@@ -505,11 +426,6 @@ test('every recognized key accepts every legal spelling', () => {
 });
 
 test('a dorny change-type mapping yields its paths, not the mapping', () => {
-  // dorny's own FilterItemYaml is
-  //   string | { [changeTypes]: string | string[] } | FilterItemYaml[]
-  // so an entry may carry `added`, `modified`, `deleted`, joined by `|`, with a
-  // single glob or a list. Those types are metadata; passing the whole mapping
-  // through as a glob reports a live filter as dead.
   const wrap = (body) => `jobs:\n d:\n  steps:\n   - with:\n      filters: |\n        g:\n${body}`;
   const cases = [
     ["          - 'X/**'\n", ['X/**']],
@@ -529,7 +445,6 @@ test('a dorny change-type mapping yields its paths, not the mapping', () => {
     );
   }
 
-  // A path that merely starts with a change-type word is not a mapping.
   assert.deepEqual(
     collectPathFilters(wrap("          - 'added-files/**'\n")).entries.map((e) => e.glob),
     ['added-files/**'],

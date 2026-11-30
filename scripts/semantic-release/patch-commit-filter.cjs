@@ -1,25 +1,3 @@
-/**
- * Shared git-log-parser patch for semantic-release.
- *
- * semantic-release only analyzes commits that touch the package's own directory
- * by default. For packages that bundle multiple sub-packages (CLI bundles
- * layout-engine and related runtime packages), we need git-log to also return commits
- * from those dependency paths so that a `fix(layout-engine):` commit can
- * trigger a CLI or SDK release.
- *
- * This works by monkey-patching git-log-parser's `parse()` to append extra
- * `-- <path>` arguments to the underlying `git log` command.
- *
- * IMPORTANT: This helper REPLACES the `semantic-release-commit-filter` plugin.
- * Do NOT use both — the filter plugin restricts commits to the package's CWD,
- * which undoes the path expansion this patch provides.
- *
- * Tech debt: This relies on git-log-parser's internal module structure
- * (node_modules/git-log-parser/src/index.js exporting a `parse` function).
- * If that changes, the patch will throw a loud error rather than silently
- * degrade. Pin git-log-parser in the lockfile.
- */
-
 const path = require('path');
 
 /**
@@ -58,12 +36,6 @@ function patchCommitFilter(includePaths) {
     mod.exports.parse = (config, options) => {
       const repoRoot = path.resolve(options.cwd, '..', '..');
 
-      // The `--` is load-bearing. Without it git resolves each entry as a
-      // revision first and aborts the entire log with "no such path in the
-      // working tree" the moment one path no longer exists. git-log-parser then
-      // yields nothing, semantic-release counts zero commits, and the run exits
-      // 0 with "no new version is released" — a stale path silently disables
-      // the release instead of failing.
       const expandedPaths = ['--', ...includePaths.map((p) => path.join(repoRoot, p))];
 
       if (Array.isArray(config._)) {

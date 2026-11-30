@@ -1,23 +1,9 @@
-/**
- * Unit tests for the pure validator exported from
- * `scripts/report-public-contract.mjs`. Runs under `node --test`.
- *
- * Each test builds a tiny in-memory publicContract + exports map,
- * calls `validatePublicContract`, and asserts the failure list
- * matches expectations. No fs / no spawn / no process exit.
- *
- * Local usage:
- *   node --test scripts/report-public-contract.test.mjs
- */
-
 import { describe, it } from 'node:test';
 import { strict as assert } from 'node:assert';
 import { validatePublicContract } from './report-public-contract.mjs';
 
-/** Minimal exports entry shape with a types path. */
 const ent = (typesPath) => ({ types: typesPath, import: typesPath.replace(/\.d\.ts$/, '.js') });
 
-/** Minimal valid contract - used as a starting point and mutated per test. */
 function baseContract() {
   return {
     supported: [{ subpath: '.', tier: 'supported', note: 'root' }],
@@ -59,8 +45,6 @@ describe('validatePublicContract', () => {
       const contract = baseContract();
       contract.legacy.push({ subpath: '.', tier: 'legacy', note: 'duplicate' });
       const failures = validatePublicContract(contract, baseExports());
-      // Duplicate detection triggers two failures: the tier-mismatch on
-      // the duplicate entry AND the partition violation.
       assert.ok(
         failures.some((f) => /appears in multiple tiers: supported and legacy/.test(f)),
         `expected partition failure, got: ${failures.join('\n')}`,
@@ -71,7 +55,6 @@ describe('validatePublicContract', () => {
   describe('per-entry tier field', () => {
     it('flags an entry whose tier disagrees with its bucket', () => {
       const contract = baseContract();
-      // Misclassified: lives in `supported` but tier label says legacy.
       contract.supported[0].tier = 'legacy';
       const failures = validatePublicContract(contract, baseExports());
       assert.ok(
@@ -151,7 +134,6 @@ describe('validatePublicContract', () => {
       contract.legacyRaw.push({ subpath: './raw', tier: 'legacy-raw', note: '' });
       const exportsMap = {
         ...baseExports(),
-        // Routes under public/ - should not be in legacyRaw.
         './raw': ent('./dist/superdoc/src/public/raw.d.ts'),
       };
       const failures = validatePublicContract(contract, exportsMap);
@@ -207,9 +189,6 @@ describe('validatePublicContract', () => {
 
   describe('conditional types divergence', () => {
     it('flags a supported entry whose types.require routes outside src/public/**', () => {
-      // types.import is routed correctly, types.require routes to the
-      // wrong directory. Earlier validator only checked types.import and
-      // missed this; both conditional branches must be checked now.
       const exportsMap = {
         '.': {
           types: {

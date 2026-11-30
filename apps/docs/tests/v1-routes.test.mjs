@@ -138,13 +138,6 @@ test('route probe reports a wrong destination without retrying it', async () => 
   assert.equal(result.failure, 'expected /document-api/reference/footnotes/get/');
 });
 
-/**
- * A manifest file for the redirect-writing tests.
- *
- * Those tests exercise how rules reach the deployed file, not what V1 contained,
- * so they supply the smallest manifest that reads as valid rather than a copy of
- * the real one.
- */
 async function writeManifestFixture(directory, { redirects = [], redirectPatterns = [] } = {}) {
   const manifestPath = join(directory, 'v1-manifest.json');
   await writeFile(
@@ -207,8 +200,6 @@ test('reports a released-package link that no rule would answer', async () => {
     manifest: { ...manifest, live: [] },
     dispositions: parseDispositions(dispositionConfig),
     v2Routes: new Set(routeManifest.routes.map((route) => route.replace(/\/$/u, ''))),
-    // A link printed by a released package outlives the release that printed
-    // it, so it cannot be fixed after the fact.
     shippedLinks: ['/a-guide-that-never-existed'],
   });
 
@@ -249,8 +240,6 @@ test('orders redirect rules so the most specific pattern wins', async () => {
       return { source, destination, status };
     });
 
-  // Cloudflare takes the first matching rule, so a broad pattern placed above a
-  // narrow one silently swallows it.
   const firstMatch = (path) =>
     rules.find((rule) =>
       rule.source.endsWith('/*') ? path.startsWith(rule.source.slice(0, -1)) : rule.source === path,
@@ -261,14 +250,11 @@ test('orders redirect rules so the most specific pattern wins', async () => {
     return rule.destination.replace(':splat', path.slice(rule.source.length - 1));
   };
 
-  // Both of these are published inside released packages and resolve only
-  // through a wildcard.
   assert.equal(resolve('/core/superdoc/configuration'), 'https://docs-v1.superdoc.dev/editor/superdoc/configuration');
   assert.equal(
     resolve('/modules/collaboration/overview'),
     'https://docs-v1.superdoc.dev/editor/collaboration/overview',
   );
-  // The broad /modules/* rule still catches everything else.
   assert.equal(resolve('/modules/toolbar'), 'https://docs-v1.superdoc.dev/editor/built-in-ui/toolbar');
 
   const patternIndex = (source) => rules.findIndex((rule) => rule.source === source);
@@ -287,8 +273,6 @@ test('emits both slash variants and stays inside the Cloudflare rule limit', asy
     resolveTerminalPaths(manifest.redirects),
   ).split('\n');
 
-  // Cloudflare matches sources exactly, so a visitor arriving at the other form
-  // would miss the redirect entirely.
   assert.ok(rules.some((rule) => rule.startsWith('/getting-started/quickstart ')));
   assert.ok(rules.some((rule) => rule.startsWith('/getting-started/quickstart/ ')));
   assert.ok(rules.length <= 2000, `redirect output must fit the Cloudflare limit, got ${rules.length}`);
@@ -315,12 +299,9 @@ test('resolves V1 redirect chains to their terminal destination', () => {
     { source: '/anchored', destination: '/target#section' },
   ]);
 
-  // An archive rule pointing at a path V1 redirects again costs a second hop.
   assert.equal(terminal.get('/a'), '/c');
   assert.equal(terminal.get('/b'), '/c');
   assert.equal(terminal.get('/loop'), '/loop');
-  // The fragment is part of where V1 sends the request, and these sources
-  // carry none of their own for the browser to preserve.
   assert.equal(terminal.get('/anchored'), '/target#section');
 });
 
@@ -336,8 +317,6 @@ test('writes the V1 rules into the redirect file the deployment serves', async (
   const result = await appendDispositionRedirects({ dispositionsPath, outputDirectory, manifestPath });
   const written = await readFile(join(outputDirectory, '_redirects'), 'utf8');
 
-  // Validating the registry proves nothing if the rules never reach the file
-  // Cloudflare reads.
   assert.match(written, /^\/docs\/old\/ \/docs\/new\/ 301$/mu);
   assert.match(written, /^\/legacy\/guide https:\/\/docs-v1\.superdoc\.dev\/legacy\/guide 302$/mu);
   assert.equal(result.v1RuleCount, 2);
@@ -350,8 +329,6 @@ test('refuses to overwrite a rule the V2 tooling already generated', async (t) =
   const dispositionsPath = join(outputDirectory, 'dispositions.json');
   const manifestPath = await writeManifestFixture(outputDirectory);
 
-  // Both sets share one file and one namespace, so a duplicated source means
-  // one of the two silently wins depending on order.
   await writeFile(join(outputDirectory, '_redirects'), '/legacy/guide /docs/guide/ 301\n');
   await writeFile(dispositionsPath, JSON.stringify({ dispositions: [{ source: '/legacy/guide', kind: 'archive' }] }));
 
@@ -367,8 +344,6 @@ test('drops a V1 rule the V2 tooling already generated identically', async (t) =
   const dispositionsPath = join(outputDirectory, 'dispositions.json');
   const manifestPath = await writeManifestFixture(outputDirectory);
 
-  // A V1 route whose replacement page later moved is redirected by both tools
-  // to the same destination. The same rule twice is not a conflict.
   await writeFile(join(outputDirectory, '_redirects'), '/docs/old /docs/new/ 301\n/docs/old/ /docs/new/ 301\n');
   await writeFile(
     dispositionsPath,
@@ -384,8 +359,6 @@ test('drops a V1 rule the V2 tooling already generated identically', async (t) =
 });
 
 test('propagates a failed package scan instead of reporting no links', async () => {
-  // git grep exits 1 for both "no matches" and "no such path", so a renamed
-  // directory would otherwise read as a clean result.
   await assert.rejects(collectShippedLinks(['no-such-directory']), /these paths do not exist/u);
   assert.ok((await collectShippedLinks(['packages'])).length > 0);
 });
@@ -399,9 +372,6 @@ test('keeps a more specific V1 redirect that its wildcard would get wrong', asyn
     resolveTerminalPaths(manifest.redirects),
   ).split('\n');
 
-  // V1 sends /modules/collaboration/backend to .../configuration, which is why
-  // the exact redirect exists alongside the pattern. Dropping it because a
-  // wildcard covers the path would land visitors on a different page.
   assert.ok(
     rules.includes(
       '/modules/collaboration/backend https://docs-v1.superdoc.dev/editor/collaboration/configuration 302',
@@ -409,7 +379,6 @@ test('keeps a more specific V1 redirect that its wildcard would get wrong', asyn
     'the specific redirect survives its wildcard',
   );
 
-  // A path the wildcard resolves identically needs no rule of its own.
   assert.ok(!rules.some((rule) => rule.startsWith('/modules/toolbar ')));
 });
 
@@ -420,13 +389,8 @@ test('a retired route is refused rather than redirected', async () => {
     ],
   });
 
-  // Retired means the 404 page, which offers a search for the requested path and
-  // a link into the archive. A blanket redirect home would read as a soft 404
-  // and lose what the visitor asked for, so no rule is emitted at all.
   assert.deepEqual(renderDispositionRedirects(dispositions).split('\n').filter(Boolean), []);
 
-  // And the reason is mandatory: retiring a URL without saying why leaves nobody
-  // able to tell a decision from an oversight.
   assert.throws(
     () => parseDispositions({ dispositions: [{ source: '/x', kind: 'retired' }] }),
     /must explain why \/x was retired/u,
@@ -436,16 +400,12 @@ test('a retired route is refused rather than redirected', async () => {
 test('the frozen manifest records where it came from and where those URLs now resolve', async () => {
   const manifest = await readV1Manifest();
 
-  // Without provenance the file is an unattributable blob: nobody can tell what
-  // revision it describes, or which deployment still answers its archive routes.
   assert.equal(manifest.capture.sourcePath, 'superdoc/public/apps/docs');
   assert.equal(manifest.capture.sourceRepository, 'https://github.com/superdoc/orbit');
   assert.equal(manifest.capture.archiveOrigin, archiveHost);
   assert.match(manifest.capture.sourceCommit, /^[0-9a-f]{40}$/u);
   assert.ok(manifest.live.length > 0);
 
-  // The capture is permanent, so the shape is checked on every read rather than
-  // trusted to a generator that no longer exists.
   assert.deepEqual(validateManifest({ ...manifest, live: [] }), [
     'live must not be empty; V1 answered routes and an empty capture would silently pass every check.',
   ]);
@@ -461,10 +421,6 @@ test('the frozen manifest records where it came from and where those URLs now re
 test('the frozen manifest agrees with itself about what was crawled', async () => {
   const manifest = await readV1Manifest();
 
-  // V1 is frozen, so this can no longer drift on its own. What it catches is a
-  // hand edit: a route added to the inventory without a crawl result has no
-  // evidence either way, and one removed from the inventory leaves a crawled
-  // path nothing accounts for.
   assert.deepEqual(validateManifestConsistency(manifest), []);
   assert.deepEqual(
     validateManifestConsistency({ ...manifest, candidates: [...manifest.candidates, '/invented-by-hand'] }),
@@ -494,8 +450,6 @@ test('generates the same redirect file however often it runs', async (t) => {
 
   const first = await appendDispositionRedirects({ dispositionsPath, outputDirectory, manifestPath });
   const afterFirst = await readFile(join(outputDirectory, '_redirects'), 'utf8');
-  // Rerunning must replace this command's own output rather than read it as a
-  // collision with the V2 tooling.
   const second = await appendDispositionRedirects({ dispositionsPath, outputDirectory, manifestPath });
   const afterSecond = await readFile(join(outputDirectory, '_redirects'), 'utf8');
 
@@ -505,9 +459,6 @@ test('generates the same redirect file however often it runs', async (t) => {
 });
 
 test('requires V2 destinations to be the route the export actually serves', async () => {
-  // next.config.mjs sets trailingSlash, so V2 pages are directory indexes and
-  // the canonical route ends in a slash. A slashless destination 301s to a URL
-  // that immediately redirects again, costing every inbound V1 link a hop.
   assert.throws(
     () => parseDispositions({ dispositions: [{ source: '/old', kind: 'v2', destination: '/docs/new' }] }),
     /must be a canonical V2 route ending in a slash/u,
@@ -526,12 +477,7 @@ test('requires V2 destinations to be the route the export actually serves', asyn
 test('serves a same-path replacement directly instead of redirecting to itself', () => {
   const dispositions = parseDispositions({
     dispositions: [
-      // The V1 path and its V2 replacement are the same page once the pages own
-      // the root namespace. Cloudflare already resolves /x to /x/, so a rule
-      // here would only add a hop to something the export serves directly.
       { source: '/document-api/reference', kind: 'v2', destination: '/document-api/reference/' },
-      // A genuine move still needs both slash variants, since Cloudflare
-      // matches sources exactly.
       { source: '/getting-started/quickstart', kind: 'v2', destination: '/editor/quickstart/' },
     ],
   });
@@ -553,9 +499,6 @@ test('suppresses same-path rules across the whole shipped registry', async () =>
       .map((rule) => rule.split(' ')[0]),
   );
 
-  // Most of the registry is same-path after the namespace move, so most of it
-  // should produce no rule at all. A regression here would reintroduce hundreds
-  // of self-redirects without failing anything else.
   const samePath = [...dispositions.values()].filter(
     (entry) => entry.kind === 'v2' && entry.destination === `${entry.source}/`,
   );
@@ -579,7 +522,6 @@ test('the deployed-route verifier accepts the intended setup-page merge and noth
   ];
   assert.deepEqual(collapsedRoutes(merged), []);
 
-  // A third route absorbed by the same page is still a defect.
   const widened = [...merged, { source: '/editor/custom-ui/vue-setup', kind: 'v2', landed: landed(setup) }];
   assert.equal(collapsedRoutes(widened).length, 1);
 });

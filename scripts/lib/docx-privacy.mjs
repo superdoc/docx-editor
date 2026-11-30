@@ -1,14 +1,3 @@
-/**
- * Shared DOCX privacy inspection.
- *
- * Reads the identity-bearing parts of a .docx without a ZIP dependency: a
- * DOCX is an ordinary ZIP, and Node's zlib can inflate its entries, so the
- * gate stays runnable from a clean checkout with no install step.
- *
- * Used by scripts/check-docx-privacy.mjs (report) and scripts/sanitize-docx.mjs
- * (rewrite).
- */
-
 import { createHash } from 'node:crypto';
 import { deflateRawSync, inflateRawSync } from 'node:zlib';
 
@@ -32,16 +21,9 @@ export function decodeXmlPart(raw) {
   if (raw.length >= 2 && raw[0] === 0xff && raw[1] === 0xfe) return raw.subarray(2).toString('utf16le');
   if (raw.length >= 2 && raw[0] === 0xfe && raw[1] === 0xff) {
     const body = raw.subarray(2);
-    // swap16 needs an even length, and a truncated part need not have one.
     const even = body.length % 2 === 0 ? body : body.subarray(0, body.length - 1);
     return Buffer.from(even).swap16().toString('utf16le');
   }
-  // A BOM is not required. XML's own encoding autodetection reads the first
-  // character instead, which must be `<`: a UTF-16LE part begins `3C 00` and a
-  // UTF-16BE part `00 3C`. Falling straight through to UTF-8 turns such a part
-  // into NUL-separated letters, and every metadata pattern in this module then
-  // matches nothing — the part reads as empty rather than as unreadable, so an
-  // author survives in the archive while the gate reports the fixture clean.
   if (raw.length >= 4 && raw[0] === 0x3c && raw[1] === 0x00 && raw[3] === 0x00) {
     const even = raw.length % 2 === 0 ? raw : raw.subarray(0, raw.length - 1);
     return even.toString('utf16le');
@@ -89,10 +71,6 @@ export function readZipArchive(buffer) {
   const storedDataSpans = [];
 
   for (let index = 0; index < entryCount; index += 1) {
-    // Throw rather than break. Returning the entries parsed so far would make a
-    // truncated or malformed archive look like one that simply lacks the part
-    // holding an author, so the gate would report it clean: a fail-open on
-    // exactly the input most likely to be hiding something.
     if (offset + 46 > buffer.length) {
       throw new Error(`central directory entry ${index} runs past the end of the archive`);
     }
@@ -109,17 +87,12 @@ export function readZipArchive(buffer) {
     const localOffset = buffer.readUInt32LE(offset + 42);
     const name = buffer.toString('utf8', offset + 46, offset + 46 + nameLength);
     if (entries.has(name)) {
-      // A later member silently replaces an earlier one, so a real core.xml
-      // followed by a clean copy inspects as clean while the archive still
-      // publishes both. Word never writes duplicates; refuse the archive.
       throw new Error(`Duplicate archive entry: ${name}.`);
     }
     if (localOffset + 30 > buffer.length || buffer.readUInt32LE(localOffset) !== LOCAL_SIGNATURE) {
       throw new Error(`Archive entry ${name} has no local header.`);
     }
 
-    // The local header repeats the name/extra lengths, and its extra field can
-    // differ in length from the central one, so read them from the local record.
     if ((flags | buffer.readUInt16LE(localOffset + 6)) & ENCRYPTED_ENTRY_FLAG) {
       throw new Error(`Encrypted archive entry: ${name}.`);
     }
@@ -142,16 +115,11 @@ export function readZipArchive(buffer) {
       entries.set(name, content);
       if (method === STORED) storedDataSpans.push({ start: dataStart, end: dataStart + compressedSize });
     } else {
-      // Dropping the entry would make an uninspectable part look like an absent
-      // one, and the gate would call the fixture clean. Refuse the archive.
       throw new Error(`Unsupported compression method ${method} for ${name}.`);
     }
 
     offset += 46 + nameLength + extraLength + commentLength;
   }
-  // A directory that advertises more members than it yields is malformed in a
-  // way the loop above may not have caught. Refuse it rather than inspecting a
-  // subset and calling the result clean.
   if (entries.size !== entryCount) {
     throw new Error(`central directory advertises ${entryCount} entries but yielded ${entries.size}`);
   }
@@ -159,14 +127,6 @@ export function readZipArchive(buffer) {
   return { entries, storedDataSpans };
 }
 
-/**
- * Whether `entryCount` central-directory headers starting at `offset` occupy
- * exactly `size` bytes.
- *
- * Walking the headers is the only way to tie a declared count to the directory
- * it claims to describe. Comparing the two catches a record that under-declares
- * its count to hide trailing entries.
- */
 function describesWholeDirectory(buffer, offset, size, entryCount) {
   let cursor = offset;
   for (let seen = 0; seen < entryCount; seen += 1) {
@@ -185,21 +145,9 @@ function findEndOfCentralDirectory(buffer) {
   for (let index = buffer.length - 22; index >= minimum; index -= 1) {
     if (buffer.readUInt32LE(index) !== EOCD_SIGNATURE) continue;
 
-    // A ZIP comment is arbitrary bytes, so it can contain an EOCD signature of
-    // its own. Scanning backward for the first signature therefore lets an
-    // archive nominate a forged zero-entry record as its directory, and every
-    // part goes uninspected while the gate reports the file clean.
-    //
-    // The real record is the one whose declared comment ends exactly at the end
-    // of the archive. Check that rather than trusting the signature.
     const commentLength = buffer.readUInt16LE(index + 20);
     if (index + 22 + commentLength !== buffer.length) continue;
 
-    // The comment check alone is not enough: an appended forgery also ends at
-    // the end of the archive, and the backward scan reaches it first. So verify
-    // the record actually describes a directory, by checking that the offset it
-    // gives lands on a central-directory signature. A zero-entry forgery
-    // pointing at offset 0 fails here, and the real record behind it wins.
     const entryCount = buffer.readUInt16LE(index + 10);
     const directorySize = buffer.readUInt32LE(index + 12);
     const directoryOffset = buffer.readUInt32LE(index + 16);
@@ -207,22 +155,8 @@ function findEndOfCentralDirectory(buffer) {
     if (directoryOffset + 4 > buffer.length) continue;
     if (buffer.readUInt32LE(directoryOffset) !== CENTRAL_SIGNATURE) continue;
 
-    // Pointing at a real directory is still not enough. A forgery can reuse the
-    // genuine offset and size while under-declaring the count, and the reader
-    // then stops early: the parts it never reaches look absent, so an identity
-    // in a later entry goes unreported and the gate calls the file clean.
-    //
-    // So walk exactly `entryCount` headers and require them to consume exactly
-    // `directorySize` bytes. An under-declared count leaves bytes over and a
-    // over-declared one runs past, either way failing this record and letting
-    // the genuine one behind it win.
     if (!describesWholeDirectory(buffer, directoryOffset, directorySize, entryCount)) continue;
 
-    // The directory must also end exactly where this record begins. Without
-    // that, a forgery can declare one entry and the size of just that entry:
-    // internally consistent, pointing at a real directory, and still stopping
-    // the reader before the entry that holds the identity. Anchoring the end to
-    // the record leaves no room to under-declare.
     if (directoryOffset + directorySize !== index) continue;
 
     return index;
@@ -252,24 +186,24 @@ export function writeZipEntries(entries) {
 
     const local = Buffer.alloc(30 + nameBuffer.length);
     local.writeUInt32LE(0x04034b50, 0);
-    local.writeUInt16LE(20, 4); // version needed
-    local.writeUInt16LE(0, 6); // flags
+    local.writeUInt16LE(20, 4);
+    local.writeUInt16LE(0, 6);
     local.writeUInt16LE(DEFLATED, 8);
-    local.writeUInt16LE(0, 10); // mod time
-    local.writeUInt16LE(0x0021, 12); // mod date (1980-01-01)
+    local.writeUInt16LE(0, 10);
+    local.writeUInt16LE(0x0021, 12);
     local.writeUInt32LE(crc, 14);
     local.writeUInt32LE(compressed.length, 18);
     local.writeUInt32LE(content.length, 22);
     local.writeUInt16LE(nameBuffer.length, 26);
-    local.writeUInt16LE(0, 28); // extra length
+    local.writeUInt16LE(0, 28);
     nameBuffer.copy(local, 30);
     locals.push(local, compressed);
 
     const central = Buffer.alloc(46 + nameBuffer.length);
     central.writeUInt32LE(CENTRAL_SIGNATURE, 0);
-    central.writeUInt16LE(20, 4); // version made by
-    central.writeUInt16LE(20, 6); // version needed
-    central.writeUInt16LE(0, 8); // flags
+    central.writeUInt16LE(20, 4);
+    central.writeUInt16LE(20, 6);
+    central.writeUInt16LE(0, 8);
     central.writeUInt16LE(DEFLATED, 10);
     central.writeUInt16LE(0, 12);
     central.writeUInt16LE(0x0021, 14);
@@ -277,11 +211,11 @@ export function writeZipEntries(entries) {
     central.writeUInt32LE(compressed.length, 20);
     central.writeUInt32LE(content.length, 24);
     central.writeUInt16LE(nameBuffer.length, 28);
-    central.writeUInt16LE(0, 30); // extra
-    central.writeUInt16LE(0, 32); // comment
-    central.writeUInt16LE(0, 34); // disk number
-    central.writeUInt16LE(0, 36); // internal attrs
-    central.writeUInt32LE(0, 38); // external attrs
+    central.writeUInt16LE(0, 30);
+    central.writeUInt16LE(0, 32);
+    central.writeUInt16LE(0, 34);
+    central.writeUInt16LE(0, 36);
+    central.writeUInt32LE(0, 38);
     central.writeUInt32LE(offset, 42);
     nameBuffer.copy(central, 46);
     centrals.push(central);
@@ -569,15 +503,6 @@ const XML_NAMED_ENTITIES = new Map([
  * @returns {string}
  */
 export function decodeXmlEntities(text) {
-  // CDATA sections are literal character data wherever they appear, and a text
-  // node may mix them with ordinary content or place several side by side —
-  // `ACME<![CDATA[ VERSION 1.0a]]>` renders as one string. Each section's
-  // payload is taken as-is and the text around it is decoded normally;
-  // unwrapping only a whole-node section left the delimiters in the middle of
-  // the value and the stamp unmatched.
-  // Only when a section is actually closed. An unmatched `<![CDATA[` — inside a
-  // comment, say — made the outside branch re-enter this function on the same
-  // tail forever, which threw RangeError and took the whole scan with it.
   if (/<!\[CDATA\[[\s\S]*?\]\]>/.test(text)) {
     return text.replace(
       /<!\[CDATA\[([\s\S]*?)\]\]>|([\s\S]+?)(?=<!\[CDATA\[[\s\S]*?\]\]>|$)/g,
@@ -599,8 +524,6 @@ function decodeEntitiesOnly(text) {
   return text.replace(/&(?:#(\d+)|#[xX]([0-9a-fA-F]+)|([A-Za-z][A-Za-z0-9]*));/g, (whole, decimal, hex, named) => {
     if (decimal !== undefined || hex !== undefined) {
       const value = Number.parseInt(decimal ?? hex, decimal !== undefined ? 10 : 16);
-      // Out of Unicode range is not a character; leave the source text alone
-      // rather than decode it into something shorter than it really is.
       return Number.isFinite(value) && value >= 0 && value <= 0x10ffff ? String.fromCodePoint(value) : whole;
     }
     return XML_NAMED_ENTITIES.get(named.toLowerCase()) ?? whole;

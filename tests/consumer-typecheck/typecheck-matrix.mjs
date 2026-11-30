@@ -1,14 +1,3 @@
-/**
- * TypeScript compatibility matrix for the v2 public package contract.
- *
- * The fixture installs SuperDoc and its optional font bundle from packed tarballs, so the matrix
- * tests the customer-visible package surfaces rather than workspace symlinks.
- *
- * Run: npm run typecheck:matrix
- *
- * Pass --use-existing-tarball to freshly install an already-built
- * superdoc.tgz, or --skip-pack to reuse the already-installed fixture.
- */
 import { execFile, execFileSync, execSync } from 'child_process';
 import { promisify } from 'node:util';
 import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'fs';

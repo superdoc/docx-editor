@@ -1,22 +1,3 @@
-// superdoc-build-timing.mjs - the one versioned build-timing evidence payload.
-//
-// Schema `superdoc-build-timing.v1` is the single timing format shared by the
-// direct public build, the engine (private V2) producer, the CI candidate, and
-// pack/release commands. A payload records monotonic outer and stage spans plus
-// per-raw-obfuscation-transform spans, and is bound into the existing
-// receipt/evidence protocol by reference and hash. Timing is evidence about a
-// run; it is never part of stable artifact byte identity and must never be
-// written into a sealed dist root.
-//
-// Design constraints (build-pipeline redesign plan, Release 0a):
-// - Durations come from a monotonic clock; ISO timestamps are correlation-only.
-// - Failed commands still emit a payload, marked failed, with incomplete
-//   stages marked incomplete rather than dropped.
-// - Cache dispositions use a closed vocabulary so hits and recomputation are
-//   distinguishable across runs.
-// - The longest raw obfuscation transform is reported as the CURRENT
-//   task-partition lower bound, never as an irreducible algorithmic floor.
-
 import { createHash } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -26,11 +7,6 @@ export const BUILD_TIMING_SCHEMA = 'superdoc-build-timing.v1';
 export const BUILD_TIMING_CLOCK_METHOD = 'node:perf_hooks/performance.now';
 export const BUILD_TIMING_FILE_ENV = 'SUPERDOC_BUILD_TIMING_FILE';
 
-// Stable command-target vocabulary. `engine` is the private V2 producer,
-// `public` the public superdoc producer, `candidate` the integrated CI
-// candidate, `protection` a standalone obfuscation/hardening run, and
-// `pack`/`release`/`verify` the packaging, release-derivation, and
-// verification commands.
 export const BUILD_TIMING_TARGETS = Object.freeze([
   'engine',
   'public',
@@ -42,9 +18,6 @@ export const BUILD_TIMING_TARGETS = Object.freeze([
   'benchmark',
 ]);
 
-// Closed cache-disposition vocabulary. `recomputed` means the work ran with no
-// cache in play; `hit`/`miss` describe an actual cache lookup; `bypassed`
-// means a cache existed but was deliberately not consulted.
 export const CACHE_DISPOSITIONS = Object.freeze(['recomputed', 'hit', 'miss', 'bypassed', 'not-applicable']);
 
 export const STAGE_VERDICTS = Object.freeze(['ok', 'failed', 'incomplete']);
@@ -62,10 +35,6 @@ function round(value) {
   return Math.round(value * 1000) / 1000;
 }
 
-/**
- * Merge possibly-overlapping [start, end] spans and return total covered time.
- * Used for the coarse unexplained-residual estimate over top-level stages.
- */
 export function intervalUnionMs(spans) {
   const sorted = spans
     .filter((span) => Number.isFinite(span.startOffsetMs) && Number.isFinite(span.durationMs))
@@ -108,7 +77,6 @@ export function startBuildTiming({ target, command, argv = [], meta = {} }) {
     return performance.now() - originMs;
   }
 
-  /** Translate an absolute performance.now() value into a recorder offset. */
   function toOffset(absolutePerfMs) {
     return absolutePerfMs - originMs;
   }
@@ -150,7 +118,6 @@ export function startBuildTiming({ target, command, argv = [], meta = {} }) {
     };
   }
 
-  /** Run `fn` inside a stage span; failures mark the stage failed and rethrow. */
   async function stage(id, options, fn) {
     if (typeof options === 'function') {
       fn = options;
@@ -167,10 +134,6 @@ export function startBuildTiming({ target, command, argv = [], meta = {} }) {
     }
   }
 
-  /**
-   * Record one raw obfuscation transform span. Offsets are milliseconds from
-   * the recorder origin; callers translate their own clocks with `originNowMs`.
-   */
   function addTransform({
     path: relativePath,
     target: transformTarget,
@@ -244,10 +207,6 @@ export function startBuildTiming({ target, command, argv = [], meta = {} }) {
     return summary;
   }
 
-  /**
-   * Close the payload. Open stages are marked incomplete; a failed/incomplete
-   * status is preserved so partial evidence from failed builds stays usable.
-   */
   function finalize({ status = 'ok', transformStage = null, resources = null } = {}) {
     assertOneOf(status, STAGE_VERDICTS.map((verdict) => (verdict === 'incomplete' ? 'incomplete' : verdict)), 'payload status');
     if (finalized) return finalized;
@@ -293,10 +252,6 @@ export function sha256Json(payload) {
   return createHash('sha256').update(`${JSON.stringify(payload, null, 2)}\n`).digest('hex');
 }
 
-/**
- * Validate a superdoc-build-timing.v1 payload. Throws with an exact reason.
- * Used by receipt binding and by consumers before trusting timing evidence.
- */
 export function validateBuildTimingPayload(payload) {
   if (payload?.schema !== BUILD_TIMING_SCHEMA) {
     throw new Error(`timing payload schema must be ${BUILD_TIMING_SCHEMA}`);

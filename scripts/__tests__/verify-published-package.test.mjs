@@ -11,21 +11,14 @@ import { verifyPublishedPackage, verifyPublishedPair } from '../verify-published
 const require = createRequire(import.meta.url);
 const { KNOWN_ARTIFACT_VIOLATIONS } = require('../publish-fonts.cjs');
 
-// The fonts release most recently published under the legacy name. Immutable,
-// so it is a stable fixture for both the install checks and the artifact
-// baseline.
 const FONTS_MIRROR = '@superdoc-dev/fonts';
 const FONTS_VERSION = '0.2.0';
 const REGISTRY = process.env.NPM_CONFIG_REGISTRY || 'https://registry.npmjs.org';
 const silent = { log() {} };
 
-// These tests hit the real registry. This version is published and immutable,
-// so it is a stable fixture for both the verifier's guarantees and the fonts
-// artifact baseline.
 const FIXTURE = { packageName: FONTS_MIRROR, version: FONTS_VERSION };
 
 test('a check that neither imports nor opts into install-only is rejected', () => {
-  // An install that never imports proves the tarball downloaded, nothing more.
   assert.throws(
     () => verifyPublishedPackage({ ...FIXTURE, logger: silent }),
     /pass importCheck .* or installOnly/u,
@@ -33,9 +26,6 @@ test('a check that neither imports nor opts into install-only is rejected', () =
 });
 
 test('a pair whose two names are equal is rejected', () => {
-  // Runs no install: the guard must reject before either verification starts.
-  // Otherwise a typo verifies the canonical package twice and reports a green
-  // pair while the mirror, the whole reason the pair exists, goes untested.
   assert.throws(
     () =>
       verifyPublishedPair({
@@ -64,15 +54,6 @@ test('a pair whose import check omits the placeholder is rejected', () => {
 });
 
 test('secret-bearing variables are absent from the installed package environment', () => {
-  // Scope: this asserts the environment scrub only. It is not a proof of
-  // isolation, and should not be read as one: on Linux a child can still reach
-  // the parent's secrets through /proc/<ppid>/environ, and a persisted git
-  // credential lives on disk rather than in the environment. Those are handled
-  // by running the verifier from a credential-free job with
-  // persist-credentials: false, which no unit test can assert.
-  //
-  // What this does prove is that the allowlist has not silently widened to
-  // admit a secret, which is the regression most likely to happen here.
   const previous = {
     NPM_TOKEN: process.env.NPM_TOKEN,
     ANTHROPIC_API_KEY: process.env.ANTHROPIC_API_KEY,
@@ -98,9 +79,6 @@ test('secret-bearing variables are absent from the installed package environment
 });
 
 test('home directories are redirected, not just HOME', () => {
-  // USERPROFILE matters as much as HOME: it is what Windows resolves `~` and
-  // per-user npm config from, so leaving it pointed at the real profile would
-  // hand installed code the caller's npmrc.
   const { output } = verifyPublishedPackage({
     ...FIXTURE,
     importCheck:
@@ -142,17 +120,9 @@ test('install-only mode is allowed when opted into explicitly', () => {
 });
 
 test('the fonts artifact baseline still matches the published package', () => {
-  // The hermetic baseline tests use a synthetic tarball. This one pins that
-  // baseline to reality: if the real package's contents drift, the exemption
-  // list is wrong and the next release would either fail confusingly or carry a
-  // stale entry.
   const dir = mkdtempSync(path.join(os.tmpdir(), 'fonts-baseline-real-'));
 
   try {
-    // Pin the registry. Without it the pack follows whatever mirror or proxy the
-    // environment configures, so the baseline could be compared against an
-    // artifact that is not the published one, or fail for reasons unrelated to
-    // the package.
     execFileSync(
       'npm',
       ['pack', `${FONTS_MIRROR}@${FONTS_VERSION}`, '--registry', REGISTRY, '--silent'],

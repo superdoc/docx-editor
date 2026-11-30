@@ -110,9 +110,6 @@ function publishFromSemanticRelease(context, publish = publishPackages) {
   return publish({
     distTag: (nextRelease && nextRelease.channel) || 'latest',
     publishUnscoped: true,
-    // semantic-release-pnpm stamps the release version during prepare. Build
-    // after that mutation so the producer receipt, packed manifest, and bundle
-    // all describe the version that is actually published.
     build: true,
     logger,
   });

@@ -4,9 +4,6 @@ import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 
 const appRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-// AIDEV-NOTE: Every page in the migration section, not one hardcoded file.
-// A hardcoded path silently dropped 27 of 44 examples from this check when a
-// page split moved them, while still reporting success.
 const migrationDir = resolve(appRoot, 'content/docs/editor/migrate-from-v1');
 const pages = (await readdir(migrationDir)).filter((name) => name.endsWith('.mdx')).sort();
 const snippets = [];
@@ -21,10 +18,6 @@ for (const page of pages) {
     if (headingMatch) heading = headingMatch[1];
     if (lines[index].trim() !== '<MigrationExampleTabs>') continue;
 
-    // AIDEV-NOTE: Read the whole tab block, not just the V2 example. An earlier
-    // version scanned for V2 openers alone, so a block that lost its V1 half —
-    // or a page that lost every block — still reported success. The structure
-    // is the thing worth asserting: one V1 and one V2, side by side.
     const where = `${page}:${index + 1} (${heading || 'no heading'})`;
     const versions = [];
     let v2Source;
@@ -54,19 +47,8 @@ for (const page of pages) {
   }
 }
 
-// Every teaching page must carry at least one example. Without this a deleted or
-// emptied page passes silently: the global count stays above zero because the
-// other pages still have theirs. Verified by emptying a page, which dropped its
-// examples while the old check still reported success.
-//
-// `removed-apis.mdx` is exempt because it is generated from the catalog and is a
-// lookup table by design, not a page of worked examples.
 const REFERENCE_PAGES = new Set(['removed-apis.mdx', 'legacy-collaboration-server.mdx']);
 
-// Deleting a page entirely is invisible to a loop over the pages that exist, so
-// the expected set is named here. This is the one place a content change has to
-// edit this file, and that is the point: removing a page from the migration
-// guide should be a deliberate two-file change, not a silent loss of coverage.
 const EXPECTED_PAGES = ['overview.mdx', 'removed-apis.mdx'];
 
 for (const expected of EXPECTED_PAGES) {

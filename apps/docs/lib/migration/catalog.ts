@@ -1,16 +1,5 @@
 import type { MigrationCatalog, MigrationDisposition, MigrationEntry } from './types';
 
-/**
- * Authored migration mappings for SuperDoc v1 → v2.
- *
- * AIDEV-NOTE: This file owns migration SEMANTICS (what replaces what, and why
- * the replacement differs). It does NOT own the symbol inventory. The removed
- * runtime-export list is derived from the real v1 and v2 package surfaces by
- * `scripts/generate-migration-catalog.ts`, and `tests/migration-catalog.test.mjs`
- * fails when this file and the packages disagree. Add an entry here when the
- * generator reports an unmapped removal; never delete an entry to silence it.
- */
-
 const REMOVED_SUBPATHS: MigrationEntry[] = [
   {
     id: 'subpath.types',
@@ -142,7 +131,6 @@ const REMOVED_ROOT_EXPORTS: MigrationEntry[] = [
     notes:
       'The mounting capability survives, the component does not. v1 rendered a Vue component taking `fileSource`, `documentId`, `state`, and `options` props; v2 mounts imperatively with `new SuperDoc({ selector, document })`. A React or Vue wrapper is now application code around that instance.',
     docsPath: '/editor/quickstart',
-    // Bare class name, so there is no member path to derive a marker from.
     docsMarker: 'SuperDoc',
   },
   {
@@ -491,15 +479,6 @@ const REMOVED_ROOT_EXPORTS: MigrationEntry[] = [
   },
 ];
 
-/**
- * Usages that survive the build and then fail, or fail silently, at runtime.
- *
- * AIDEV-NOTE: These are the migration's hardest cases precisely because
- * TypeScript does not catch them. `editorExtensions` and `modules.collaboration`
- * still typecheck against the v2 `Config`; the runtime warns and refuses. The
- * facade sets `commands`, `state`, and `view` to null rather than deleting them,
- * so property access throws a generic error that names nothing about v1 or v2.
- */
 const RUNTIME_TRAPS: MigrationEntry[] = [
   {
     id: 'runtime.commands',
@@ -562,11 +541,6 @@ const RUNTIME_TRAPS: MigrationEntry[] = [
       'Route known entities through their feature handle: `ui.trackChanges.scrollTo(changeId)`, `ui.comments.scrollTo(commentId)`, or `ui.contentControls.scrollIntoView({ id })`. For a paragraph block id, wrap it in a `TextAddress` and call `ui.viewport.scrollIntoView({ target })`, carrying the paragraph `story` when it is not in the body: an omitted story defaults to body and the paragraph never resolves. That form is a single-block text range resolved through the paragraph index, so a table, image, or content-control id needs the surface that owns it instead. Every one of these reveals one bounded step per call, so retry while `success` is false against a fixed step budget: a stale or unreachable id fails forever, and an unbounded loop never terminates. Do not substitute `superdoc.scrollToElement()` or `superdoc.navigateTo()`: both read the renderer runtime slot that nothing on the V2 path populates, so they return `false` for every target in current V2 packages.',
     docsPath: '/editor/migrate-from-v1/overview',
   },
-  // AIDEV-NOTE: Semantic breaks, not removed symbols. `editor.view` itself has
-  // no replacement, but the things people did WITH it mostly do, and an agent
-  // reading only `editor.view -> null / unsupported` classifies a supported
-  // migration as impossible. These entries key on the v1 CALL rather than the
-  // object, so a project scan matches what the code actually contains.
   {
     id: 'runtime.view.dispatchSelection',
     v1: 'editor.view.dispatch(tr.setSelection(...))',
@@ -579,10 +553,6 @@ const RUNTIME_TRAPS: MigrationEntry[] = [
       'Setting the selection programmatically is supported. Pass a `SelectionTarget` to `selection.apply()` rather than dispatching a transaction. Read it from `selection.current().selectionTarget` or a query result; there is no ProseMirror position to hand it.',
     docsPath: '/editor/custom-ui/selection-reference',
   },
-  // AIDEV-NOTE: `coordsAtPos` and `posAtCoords` are inverse operations and get
-  // separate rows. Collapsing them sends doc-position-to-geometry callers to a
-  // hit-test that cannot accept a position, and the generated JSON is what an
-  // agent scans.
   {
     id: 'runtime.view.posAtCoords',
     v1: 'editor.view.posAtCoords',
@@ -648,34 +618,9 @@ const RUNTIME_TRAPS: MigrationEntry[] = [
   },
 ];
 
-/**
- * Operation-level breaks: the things people DID with the removed internals.
- *
- * AIDEV-NOTE: These key on the v1 CALL, not the object, so a project scan
- * matches what a consumer's source actually contains. `editor.state` and
- * `editor.view` already have entries above, but those say only "no equivalent".
- * An agent reading `editor.state -> null / unsupported` and stopping there
- * classifies a supported migration as impossible, which is the specific failure
- * this section exists to prevent.
- *
- * Several v1 usages here are plain DOM reads rather than SuperDoc calls. They
- * belong in a migration catalog because v2 paints its own DOM: the selectors
- * keep parsing, keep typechecking, and silently match nothing. That is a harder
- * failure to notice than a missing export, not an easier one.
- *
- * Entries stay `unsupported` with `v2: null` when v2 has no public answer, even
- * where a partial workaround exists. Naming a surface that cannot do the job is
- * how a catalog stops being trustworthy.
- */
 const SEMANTIC_BREAKS: MigrationEntry[] = [
   {
-    // AIDEV-NOTE: One v1 call, two v2 migrations, so it is two rows rather than
-    // one row with two links. A reader arriving from `replaceWithFieldAnnotation`
-    // has to pick a branch before anything else is actionable, and a single
-    // `docsPath` can only ever teach one of them.
     id: 'runtime.commands.replaceWithFieldAnnotation.citation',
-    // The label carries the branch; `v1Symbols` keeps the exact call a scanner
-    // greps for addressable, since neither row's `v1` is the bare symbol.
     isGroup: true,
     v1: 'editor.commands.replaceWithFieldAnnotation (citation)',
     v1Symbols: ['editor.commands.replaceWithFieldAnnotation'],
@@ -802,10 +747,6 @@ const SEMANTIC_BREAKS: MigrationEntry[] = [
   },
   {
     id: 'runtime.dom.commentAnchor',
-    // AIDEV-NOTE: Singular `data-comment-id` genuinely matches nothing, unlike
-    // the `data-pm-*` entries. The near-miss below is deliberate: `sed`-ing the
-    // selector to the plural attribute is the obvious next move and it lands
-    // right back on renderer-owned DOM.
     v1: 'document.querySelector(\'[data-comment-id="..."]\')',
     v2: 'superdoc.ui.viewport.getRect',
     disposition: 'redesign',
@@ -819,10 +760,6 @@ const SEMANTIC_BREAKS: MigrationEntry[] = [
   },
   {
     id: 'runtime.dom.trackedChangeAnchor',
-    // AIDEV-NOTE: `data-track-change-id`, not `data-tracked-change-id`. v1 spelled
-    // it without the `ed` throughout PresentationEditor and its DOM helpers, and
-    // `v1` is the key a project scan matches, so the wrong spelling matches no
-    // real consumer code.
     v1: 'document.querySelector(\'[data-track-change-id="..."]\').scrollIntoView()',
     v2: 'superdoc.ui.trackChanges.scrollTo',
     disposition: 'redesign',
@@ -932,7 +869,6 @@ const SEMANTIC_BREAKS: MigrationEntry[] = [
     notes:
       'The v2 browser facade can route reads and mutations through a worker even when the underlying operation is synchronous in headless Node, so the same code is sync in one host and async in the other. Await browser calls, or normalize shared browser and headless code with `await Promise.resolve(call)`, and keep other scoped state active until an awaited mutation settles. Tracked plain-text author names are copied per call with `{ author: { name } }`; there is no session-wide author override to restore.',
     docsPath: '/document-api/mental-model',
-    // `v2` is prose here, so the derived marker would be the word `the`.
     docsMarker: 'Promise-shaped',
   },
   {
@@ -984,16 +920,6 @@ const SEMANTIC_BREAKS: MigrationEntry[] = [
   },
 ];
 
-/**
- * Names that disappeared from a subpath that still exists.
- *
- * AIDEV-NOTE: These are invisible to a key-only comparison of the exports map.
- * `superdoc/ui` resolves in both versions, but v2 rebuilt it as a v2-native
- * controller instead of re-exporting v1, so importing one of these names from a
- * path that still works is a build error the rest of this catalog would not
- * mention. `tests/migration-catalog.test.mjs` compares the snapshotted v1 names
- * against the live v2 entry and fails when a dropped name is undocumented.
- */
 const DROPPED_SUBPATH_EXPORTS: MigrationEntry[] = [
   {
     id: 'subpath-export.ui-types',
@@ -1041,16 +967,6 @@ export const MIGRATION_CATALOG: MigrationCatalog = {
   ],
 };
 
-/**
- * Public definitions of what each disposition promises.
- *
- * AIDEV-NOTE: This is the automation-safety contract, and it lives here rather
- * than in the generator so `tests/migration-catalog.test.mjs` can assert the
- * exact text reaches both projections. An earlier guard checked only that the
- * page contained the legend's heading, which let the definitions themselves be
- * deleted while the test stayed green -- the same "assert something adjacent to
- * the real thing" mistake this catalog exists to prevent.
- */
 export const DISPOSITION_DEFINITIONS: Record<MigrationDisposition, string> = {
   mechanical:
     'A direct substitution with equivalent behavior. Safe to apply mechanically, and required to be backed by a compiled fixture before it carries this label.',
@@ -1059,7 +975,6 @@ export const DISPOSITION_DEFINITIONS: Record<MigrationDisposition, string> = {
   unsupported: 'No v2 equivalent. The capability must be removed or rebuilt outside SuperDoc.',
 };
 
-/** Human-readable column values for each disposition. */
 export const DISPOSITION_LABELS: Record<MigrationDisposition, string> = {
   mechanical: 'Mechanical',
   redesign: 'Redesign',

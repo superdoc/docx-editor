@@ -57,8 +57,6 @@ async function cancelBody(response) {
   try {
     await response.body?.cancel();
   } catch {
-    // The status, location, and final URL are the contract. A body that already
-    // closed does not change that result.
   }
 }
 

@@ -1,7 +1,3 @@
-/**
- * Consumer typecheck: the built-in toolbar has a named, readonly-friendly
- * startup contract and exposes the types used by its callback and font rows.
- */
 import type {
   Config,
   BorrowedSuperDocUI,
@@ -34,8 +30,6 @@ const _config: Config = {
   ui: { toolbar },
 };
 
-// Previous spellings remain source-compatible while their declarations point
-// consumers to `ui.toolbar`.
 const _legacyConfig: Config = {
   selector: '#editor',
   toolbar: '#toolbar',

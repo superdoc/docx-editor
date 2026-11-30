@@ -1,38 +1,4 @@
 #!/usr/bin/env node
-/**
- * v2-only source guard.
- *
- * Fails when active `superdoc/public` consumer surfaces (apps, docs, examples,
- * demos, the published `superdoc` package source, and build/workspace config)
- * reference the v1 `super-editor` editor as a live public surface.
- *
- * Why this exists
- * ---------------
- * The public repository has one document editor lifecycle: v2. The
- * `superdoc@2` package consumes the separate `@superdoc/docx-engine` runtime; no public
- * consumer should depend on, instantiate, or document the v1
- * `super-editor` editor (`@superdoc/super-editor`, `Editor.open`, `SuperEditor`,
- * `PresentationEditor`, the `superdoc/super-editor` subpath, the removed legacy
- * `superdoc/*` subpaths, or `editors/v1`).
- *
- * Scope decision
- * --------------
- * The guard scans the surfaces a customer or downstream consumer sees, plus
- * the build/workspace config that decides whether v1 stays wired. It does not
- * scan unrelated historical architecture notes or tests unless those tests are
- * the explicit public contract absence checks.
- *
- * Allowlist policy
- * ----------------
- * The allowlist is intentionally minimal: the guard's own files, negative
- * contract tests that PROVE v1 imports fail to resolve, and explicit migration
- * notes. It must never allowlist active docs, examples, demos, package source,
- * CLI, or MCP.
- *
- * Run directly:
- *   node scripts/check-v2-only-source.mjs
- *   pnpm run check:v2-only-source
- */
 
 import { readFileSync, statSync, readdirSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
@@ -40,11 +6,6 @@ import { fileURLToPath } from 'node:url';
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
-/**
- * Forbidden v1 markers. Each entry has a stable id (for messages/allowlist
- * reasoning) and a matcher. Matchers are deliberately specific so the guard
- * does not flag unrelated identifiers.
- */
 const FORBIDDEN = [
   { id: 'pkg-super-editor', re: /@superdoc\/super-editor/, label: '@superdoc/super-editor package import/dependency' },
   { id: 'subpath-super-editor', re: /\bsuperdoc\/super-editor\b/, label: 'superdoc/super-editor subpath' },
@@ -53,11 +14,6 @@ const FORBIDDEN = [
   { id: 'PresentationEditor', re: /\bPresentationEditor\b/, label: 'PresentationEditor v1 surface' },
   { id: 'packages-super-editor', re: /packages\/super-editor/, label: 'packages/super-editor path reference' },
   { id: 'editors-v1', re: /\beditors\/v1\b/, label: 'editors/v1 path reference' },
-  // Removed legacy public superdoc/* subpaths (import specifiers only).
-  // NOTE: `superdoc/ui`, `superdoc/ui/react`, and `superdoc/ui/vue` are
-  // intentionally NOT listed — they are v2-native public custom-UI entries
-  // (packages/superdoc/src/public/ui.ts / ui-react.ts / ui-vue.ts), not the
-  // removed v1 editor UI subpaths.
   {
     id: 'legacy-subpath',
     re: /['"`]superdoc\/(super-editor|types|converter|docx-zipper|file-zipper|headless-toolbar(\/(react|vue))?)['"`]/,
@@ -65,11 +21,6 @@ const FORBIDDEN = [
   },
 ];
 
-/**
- * Directories (relative to repo root) whose ACTIVE source the guard scans.
- * The published package source is scanned; the internal v1 engine and the
- * layout-engine rendering pipeline are not (see "Scope decision" above).
- */
 const SCAN_DIRS = [
   'apps/cli/src',
   'apps/mcp/src',
@@ -79,10 +30,6 @@ const SCAN_DIRS = [
   'packages/superdoc/src',
 ];
 
-/**
- * Individual config/workspace files the guard scans. These decide whether v1
- * stays wired into builds, tests, lint, and resolution.
- */
 const SCAN_FILES = [
   'apps/cli/package.json',
   'apps/mcp/package.json',
@@ -97,9 +44,6 @@ const SCANNED_EXTENSIONS = new Set([
   '.vue', '.mdx', '.md', '.json', '.css',
 ]);
 
-/**
- * Path segments that are never scanned regardless of where they appear.
- */
 const ALWAYS_IGNORED_DIRS = new Set([
   'node_modules',
   'dist',
@@ -113,22 +57,10 @@ const ALWAYS_IGNORED_DIRS = new Set([
   'fixtures-cli',
 ]);
 
-/**
- * Minimal allowlist. Keyed by repo-relative path. Each entry documents WHY the
- * file is permitted to mention a v1 marker. Limited to: the guard itself,
- * negative contract tests, and explicit migration notes.
- */
 const ALLOWLIST = new Map([
   ['scripts/check-v2-only-source.mjs', 'the guard itself defines the forbidden markers'],
 ]);
 
-/**
- * Allowlisted path PREFIXES (directories) for negative-test fixtures that must
- * reference removed v1 subpaths to prove they fail to resolve, and for the
- * migration guide, whose whole subject is which v1 APIs are gone and what
- * replaced them. A migration guide that could not name a removed API would
- * have nothing to say.
- */
 const ALLOWLIST_PREFIXES = [
   'tests/consumer-typecheck/negative/',
   'apps/docs/content/docs/editor/migrate-from-v1/',
@@ -203,7 +135,6 @@ for (const dir of SCAN_DIRS) {
   try {
     if (statSync(abs).isDirectory()) walk(abs);
   } catch {
-    /* directory may not exist after relocation; that is fine */
   }
 }
 
@@ -212,7 +143,6 @@ for (const file of SCAN_FILES) {
   try {
     if (statSync(abs).isFile()) scanFileContent(abs);
   } catch {
-    /* file may have been removed by the cleanup; that is fine */
   }
 }
 

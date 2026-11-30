@@ -1,17 +1,3 @@
-/**
- * Checks that unknown URLs stay unknown.
- *
- * The recovery page is only useful if the platform still reports the URL as
- * missing. A 200, a redirect to the home page, or a client-side jump would each
- * tell a crawler the broken link is fine and hide it from whoever should fix it,
- * so those are the failures worth catching automatically.
- *
- * The search results themselves are rendered in the browser from the static
- * index, so they cannot be asserted here. What can be asserted is that the
- * document ships the pieces the browser needs.
- *
- * Usage: node scripts/verify-not-found.mjs [origin]
- */
 import { archiveHost } from './v1-routes.mjs';
 
 const origin = new URL(process.argv[2] ?? 'https://superdoc-docs-next.pages.dev').origin;
@@ -23,8 +9,6 @@ const unknownPaths = [
   '/docs/editor/quickstart-gone/',
 ];
 
-// A trailing-slash 404 is served from 404.html; the slashless form may be
-// normalized first. Both have to end in a 404 either way.
 const navigationPatterns = [
   /location\.href\s*=/u,
   /location\.replace\(/u,
@@ -56,13 +40,9 @@ for (const path of unknownPaths) {
   }
   if (!/noindex/iu.test(body)) failures.push(`${path}: missing noindex`);
   if (!body.includes(archiveHost)) failures.push(`${path}: no ${archiveHost} recovery link`);
-  // The search UI is a client component; its hydration payload has to be present
-  // for the reader to get results at all.
   if (!/_next\/static/u.test(body)) failures.push(`${path}: no client bundle, so search cannot run`);
 }
 
-// The recovery page searches the same prebuilt index the site's own search box
-// uses, so an empty or missing index would leave every 404 with no suggestions.
 const searchIndex = await fetch(`${origin}/api/search`, { signal: AbortSignal.timeout(30_000) });
 if (!searchIndex.ok) {
   failures.push(`/api/search: expected 200, got ${searchIndex.status}`);

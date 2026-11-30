@@ -1,22 +1,5 @@
-/**
- * Shared utilities for list marker positioning and text start calculation.
- *
- * This module provides a unified implementation of list marker text positioning logic
- * that is used consistently across the measuring and layout subsystems. The core
- * function `resolveListTextStartPx` determines where paragraph text begins after
- * accounting for list markers, tabs, and various justification modes.
- *
- * This module is extracted to ensure consistency across:
- * - remeasure.ts (fast canvas-based remeasurement)
- * - list-indent-utils.ts (layout bridge utilities)
- * - measuring/dom/src/index.ts (full typography measurement)
- */
-
 import { SPACE_SUFFIX_GAP_PX, DEFAULT_TAB_INTERVAL_PX } from './layout-constants.js';
 
-/**
- * Minimal marker run formatting information for text measurement.
- */
 export type MinimalMarkerRun = {
   fontFamily?: string;
   fontSize?: number;
@@ -25,39 +8,19 @@ export type MinimalMarkerRun = {
   color?: string;
   letterSpacing?: number;
   vanish?: boolean;
-  // SD-2656: caps mark on the level rPr ( w:caps ). When true the marker
-  // text is rendered with CSS text-transform: uppercase, matching Word's
-  // legal/contract list styles ("FIRST:", "SECOND:", "THIRD:").
   allCaps?: boolean;
   smallCaps?: boolean;
 };
 
-/**
- * Tracked-change review metadata for a list marker glyph (Plan 5).
- *
- * Structurally mirrors the canonical `MarkerTrackedChange` in
- * `@superdoc/contracts` (which reuses `TrackedChangeMeta`). It is re-declared
- * here so `@superdoc/common` stays dependency-free; the painter accepts both
- * shapes through one permissive view. Keep the two declarations in sync.
- */
 export type MinimalMarkerTrackedChange = {
-  /** Primary tracked-change id, stamped as `data-track-change-id`. */
   id: string;
-  /** Review kind driving base class + marker color/decoration. */
   kind: 'insert' | 'delete' | 'format';
-  /** All affected ids for `data-track-change-ids`, when more than one. */
   groupedIds?: readonly string[];
-  /** Raw structural change type (e.g. `paragraph-mark`, `list-properties`). */
   type?: string;
-  /** Logical structural subtype. */
   subtype?: string;
-  /** Structural target kind (e.g. `list-item`). */
   targetKind?: string;
-  /** Semantic color category (e.g. `insertion`, `move-from`). */
   semanticColorKey?: string;
-  /** Paint-ready semantic color. */
   semanticColor?: string;
-  /** Per-author color. */
   color?: string;
   author?: string;
   authorEmail?: string;
@@ -65,84 +28,37 @@ export type MinimalMarkerTrackedChange = {
   storyKey?: string;
 };
 
-/**
- * Minimal marker information required for text start calculation.
- *
- * This type represents the essential properties needed from a marker object
- * to calculate where text should start after the marker. It's designed to be
- * compatible with various marker representations across different subsystems.
- */
 export type MinimalMarker = {
-  /** Pre-measured width of the entire marker box in pixels */
   markerBoxWidthPx?: number;
-  /** Pre-measured width of the marker glyph/text in pixels */
   glyphWidthPx?: number;
-  /** Horizontal position where marker is drawn (used in firstLineIndentMode) */
   markerX?: number;
-  /** Horizontal position where text should start (used in firstLineIndentMode) */
   textStartX?: number;
-  /** Marker justification: 'left', 'center', or 'right' */
   justification?: 'left' | 'center' | 'right';
-  /** What follows the marker: 'tab', 'space', or 'nothing' */
   suffix?: 'tab' | 'space' | 'nothing';
-  /** The text content of the marker (for measurement if glyphWidthPx not available) */
   markerText?: string;
   originalMarkerLength?: number;
-  /** Formatting information for the marker (for measurement if needed) */
   run?: MinimalMarkerRun;
-  /**
-   * Optional tracked-change review metadata for the marker glyph (Plan 5).
-   * Carried through the `wordLayout.marker` legacy paint path so the painter
-   * can stamp marker review identity/styling. Absent for normal markers.
-   */
   trackedChange?: MinimalMarkerTrackedChange;
 };
 
-/**
- * Minimal word layout configuration for text start calculation.
- *
- * Contains the subset of word layout properties needed to determine text positioning.
- */
 export type MinimalWordLayout = {
   textStartMode?: 'paragraph';
   firstLinePx?: number;
   hangingPx?: number;
-  /** Whether this list uses first-line indent mode (input-rule created lists) */
   firstLineIndentMode?: boolean;
-  /** Pre-calculated horizontal position where text should start */
   textStartPx?: number;
-  /** Left indent in pixels from word-layout marker positioning */
   indentLeftPx?: number;
-  /** Array of tab stop positions in pixels (for firstLineIndentMode) */
   tabsPx?: number[];
   numberingTabsPx?: number[];
-  /** Marker information */
   marker?: MinimalMarker;
 };
 
-/**
- * Function type for measuring marker text width.
- *
- * Different subsystems use different text measurement approaches:
- * - remeasure.ts: Canvas-based measurement with getCtx()
- * - measuring/dom: Canvas-based measurement with cached context
- * - list-indent-utils: May not have access to canvas, provides markerWidth parameter
- */
 export type MarkerTextMeasurer = (markerText: string, marker: MinimalMarker) => number;
 
-/**
- * Resolved list prefix geometry for a single numbered or bulleted paragraph line.
- *
- * All coordinates are measured from the left edge of the paragraph content area.
- */
 export type ResolvedListMarkerGeometry = {
-  /** Left edge where the visible marker glyph should be painted. */
   markerStartPx: number;
-  /** Visible marker glyph width in pixels. */
   markerTextWidthPx: number;
-  /** Horizontal position where paragraph text begins after marker + suffix. */
   textStartPx: number;
-  /** Width contributed by the suffix separator (tab, space, or nothing). */
   suffixWidthPx: number;
 };
 
@@ -265,20 +181,6 @@ const resolveExplicitStandardSuffixTabPx = (
   return undefined;
 };
 
-/**
- * Resolves full marker geometry for a list prefix on a paragraph line.
- *
- * This is the canonical geometry source for marker start, suffix width, and
- * paragraph text start. Measurement and painting should both use this helper
- * so they stay aligned on numbered-list first lines.
- *
- * @param wordLayout - Word list layout metadata for the paragraph
- * @param indentLeft - Paragraph left indent in pixels
- * @param firstLine - Paragraph first-line indent in pixels
- * @param hanging - Paragraph hanging indent in pixels
- * @param measureMarkerText - Callback used when marker glyph width is not precomputed
- * @returns Resolved list prefix geometry, or undefined when the paragraph has no marker
- */
 export function resolveListMarkerGeometry(
   wordLayout: MinimalWordLayout | undefined,
   indentLeft: number,
@@ -357,13 +259,6 @@ export function resolveListMarkerGeometry(
   }
 
   if (justification !== 'left') {
-    // Right/center-justified markers separate from their text with a tab that
-    // advances to the same stop the painter targets (computeTabWidth: the
-    // hanging-indent text start, or the next default tab stop when a first-line
-    // indent applies), not a fixed marker gutter. Using the gutter here left the
-    // caret/text-start short of the painted text on hanging-indent levels, so
-    // the caret rendered ~one glyph to the left of the clicked position
-    // (SD-3778). This mirrors the firstLineIndentMode branch above.
     const markerCurrentPosPx = justification === 'right' ? anchorPx : markerContentEndPx;
     const suffixWidthPx = computeTabWidth(
       markerCurrentPosPx,
@@ -381,15 +276,6 @@ export function resolveListMarkerGeometry(
     };
   }
 
-  // Standard hanging-indent: text usually lands at the hanging-indent text start
-  // (indent.left), not the next paragraph tab stop. A valid explicit paragraph
-  // tab between the marker and that inherited text start is the marker suffix
-  // stop; later tabs are for inline w:tab characters and must not be consumed.
-  //
-  // Gap: w:doNotUseIndentAsNumberingTabStop and w:noTabHangInd can opt out of this
-  // behavior, but those compat flags are not yet plumbed through the word-layout
-  // contract. Until they are, this unconditionally assumes the default Word mode.
-  // That is correct for the vast majority of documents.
   const wordTextStartPx = getFiniteNumber(wordLayout?.textStartPx);
   const hasNoIndent = indentLeft === 0 && firstLine === 0 && hanging === 0;
   const explicitSuffixTabPx =
@@ -416,10 +302,6 @@ export function resolveListMarkerGeometry(
     };
   }
 
-  // A zero-indent numbering level can use a direct paragraph tab as the
-  // numbering suffix stop. There is no hanging-indent text start to prefer in
-  // this shape, so falling back to the default 0.5-inch stop creates a much
-  // larger marker gap than Word (for example, 284 twips / 18.93 px).
   if (hasNoIndent) {
     const explicitNumberingTabPx = wordLayout?.tabsPx?.find(
       (tabStopPx) => Number.isFinite(tabStopPx) && tabStopPx > markerContentEndPx,
@@ -449,18 +331,6 @@ export function resolveListMarkerGeometry(
   };
 }
 
-/**
- * Convenience wrapper that returns only the text-start X coordinate from
- * {@link resolveListMarkerGeometry}. Falls back to `wordLayout.textStartPx`
- * for firstLineIndentMode paragraphs that have no marker.
- *
- * @param wordLayout - Word list layout metadata for the paragraph
- * @param indentLeft - Paragraph left indent in pixels
- * @param firstLine - Paragraph first-line indent in pixels
- * @param hanging - Paragraph hanging indent in pixels
- * @param measureMarkerText - Callback used when marker glyph width is not precomputed
- * @returns Horizontal pixel position where text content should begin, or undefined if no marker present
- */
 export function resolveListTextStartPx(
   wordLayout: MinimalWordLayout | undefined,
   indentLeft: number,
@@ -480,12 +350,6 @@ export function resolveListTextStartPx(
   return undefined;
 }
 
-/**
- * Type guard to check if a value is a valid MinimalWordLayout object.
- *
- * Validates that the object has the expected structure for MinimalWordLayout
- * without unsafe type assertions. Shared across resolver and painter.
- */
 export function isMinimalWordLayout(value: unknown): value is MinimalWordLayout {
   if (typeof value !== 'object' || value === null) {
     return false;
@@ -545,12 +409,6 @@ export function isMinimalWordLayout(value: unknown): value is MinimalWordLayout 
   return true;
 }
 
-/**
- * Compute the width of the tab separator between a list marker and its text content.
- *
- * Used for marker modes whose rendering contract differs from the shared geometry
- * helper, such as right/center-justified markers and firstLineIndentMode paragraphs.
- */
 export type MarkerIndent = {
   anchorIndentPx: number;
   firstLinePx: number;

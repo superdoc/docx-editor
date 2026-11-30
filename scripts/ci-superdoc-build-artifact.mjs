@@ -780,7 +780,6 @@ export function materializeCiSuperdocBuildArtifact({
         try {
           rmSync(promotion.backup, { recursive: true, force: true });
         } catch {
-          // The verified new set is committed; stale backups are disposable.
         }
       }
     } catch (error) {

@@ -1,26 +1,4 @@
 #!/usr/bin/env node
-// CI gate: forbid sibling .ts + .d.ts files in packages/.
-//
-// Hand-maintained .d.ts files next to .ts source override TS inference
-// silently, drift from the source, and ship phantom APIs that compile but
-// fail at runtime. The .ts source is the only source of truth.
-//
-// Tracking: SD-2922.
-//
-// AIDEV-NOTE: This gate only targets hand-written source declaration shadows:
-// src/foo.d.ts next to src/foo.ts. Do not extend it to dist/ or generated
-// declaration output. Public/generated types must come from the package
-// build (tsup --dts, vite-plugin-dts, tsc --build emit to dist/). If a
-// package intentionally needs source-side .d.ts shadows for its declaration
-// build, allowlist that package prefix with a reason.
-//
-// AIDEV-NOTE: One adjacent danger case is not auto-checked: a package.json
-// "types" or "exports.types" pointing at a hand-written src/*.d.ts. We
-// manually verified at SD-2922 time that no package does this; either
-// types resolve to src/*.ts (source-consumed internal) or to dist/*.d.ts
-// (built public). If that pattern appears later, deleting the .d.ts will
-// break the package's published types - audit before deletion.
-//
 import { readdirSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 
@@ -56,8 +34,6 @@ for (const file of walk(join(ROOT, SCAN))) {
   } catch {
     continue;
   }
-  // Normalize separators so the forward-slash ALLOWLIST_PREFIXES match on Windows,
-  // where path.relative() returns backslash-separated paths.
   const rel = relative(ROOT, file).split(sep).join('/');
   if (ALLOWLIST_PREFIXES.some((p) => rel.startsWith(p))) continue;
   violations.push(rel);

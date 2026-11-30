@@ -1,28 +1,4 @@
 #!/usr/bin/env node
-/**
- * Document API public-surface gate. Sibling of `check-public-contract.mjs`
- * (SuperDoc); same staged shape, same failure UX.
- *
- * Non-mutating, clean-checkout safe: stage 2 builds gitignored
- * artifacts in memory so `generate:docapi` is not a prerequisite.
- * Cheap-to-expensive ordering — contract drift fails in seconds.
- *
- * Stages:
- *   1. contract-parity      - operation IDs, member maps, runtime API
- *                             shape must agree.
- *   2. contract-outputs     - schemas and agent artifacts match the
- *                             contract. Built in memory, so a clean
- *                             checkout needs no prior generate step.
- *   3. documented-operations - every contract operation is rendered by
- *                             the documentation site, and the site
- *                             documents nothing the contract omits.
- *
- * Local usage:
- *   pnpm check:public           (umbrella, runs SuperDoc + Document API)
- *   pnpm check:public:docapi    (Document API only, this script)
- *
- * Legacy alias preserved: `pnpm run docapi:check`.
- */
 
 import { spawnSync } from 'node:child_process';
 import { dirname, resolve } from 'node:path';

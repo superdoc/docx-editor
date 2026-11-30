@@ -55,7 +55,6 @@ const _disabled: Config = {
   hyperlinks: false,
 };
 
-// Deprecated public types and configuration remain source-compatible in v2.
 const legacyResolver: LinkPopoverResolver = () => ({ type: 'default' });
 const _legacyOptions: LinkPopoverConfig = { popoverResolver: legacyResolver };
 const _legacyActivationResult: HyperlinkActivationResult = { type: 'none' };

@@ -156,8 +156,6 @@ async function ensureLabel(token, name, color) {
     `, { name, color });
     return created.issueLabelCreate.issueLabel;
   } catch (error) {
-    // Two package releases can race to create the same version label. Re-query
-    // once before treating the create failure as fatal.
     const existingAfterRace = await findLabel();
     if (existingAfterRace) {
       return existingAfterRace;

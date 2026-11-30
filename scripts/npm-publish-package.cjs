@@ -13,9 +13,6 @@ const run = (command, args, cwd = rootDir) => {
   execFileSync(command, args, { stdio: 'inherit', cwd });
 };
 
-// Bound once for the common path. Callers that need to intercept the registry
-// (tests, dry runs) pass their own `effects` to publishPackage instead, matching
-// how npm-mirror-publish.cjs threads them through.
 const isVersionPublished = makeRegistryLookup();
 
 const getPackageMetadata = (packageDir) => {

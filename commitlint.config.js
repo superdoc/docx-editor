@@ -1,23 +1,8 @@
 module.exports = {
   extends: ['@commitlint/config-conventional'],
   rules: {
-    'type-enum': [
-      2,
-      'always',
-      [
-        'feat', // New feature
-        'fix', // Bug fix
-        'docs', // Documentation
-        'style', // Code style changes (formatting, etc)
-        'refactor', // Code refactoring
-        'perf', // Performance improvements
-        'test', // Test updates
-        'chore', // Build, tooling changes
-        'ci', // CI/CD changes
-        'revert', // Revert commits
-      ],
-    ],
-    'body-max-line-length': [0, 'always'], // Disable body line length limit
+    'type-enum': [2, 'always', ['feat', 'fix', 'docs', 'style', 'refactor', 'perf', 'test', 'chore', 'ci', 'revert']],
+    'body-max-line-length': [0, 'always'],
     'footer-max-line-length': [0, 'always'],
   },
 };

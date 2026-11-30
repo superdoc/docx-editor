@@ -1,56 +1,4 @@
 #!/usr/bin/env node
-/**
- * Single script with two modes for the SuperDoc public-contract tier
- * metadata defined in `packages/superdoc/scripts/type-surface.config.cjs`
- * (`publicContract`):
- *
- *   - default (no flags): print the tiers as a human-readable report.
- *     Exit 0 regardless of drift. Use this when reading the contract,
- *     comparing tiers, or auditing what is currently published.
- *
- *   - `--check`: run the pure validator over the same data and fail
- *     non-zero on any invariant violation. This is the enforcing gate
- *     that runs as stage 2 of `check:public:superdoc` (after the
- *     validator's own unit tests).
- *
- * Both modes read the same two inputs (`type-surface.config.cjs` and
- * `packages/superdoc/package.json`). The validator is pure and exported
- * so it can be unit-tested without filesystem or process state.
- *
- * Invariants enforced by `--check` (cheap; only reads package.json and
- * the JS config, no build-output traversal):
- *
- *   1. Every `package.json#exports` subpath has a `publicContract`
- *      entry. A new subpath added without a contract entry is a
- *      regression: the report says "internal by definition" and the
- *      consumer-facing tier promise is silently empty.
- *   2. Every `publicContract` subpath actually exists in
- *      `package.json#exports`. Stale entries lie about what's published.
- *   3. No subpath appears in more than one tier. The metadata is a
- *      partition.
- *   4. Each entry's `tier` field matches the bucket it lives in.
- *      A `{ subpath: '.', tier: 'legacy' }` entry placed inside
- *      `publicContract.supported` would otherwise lie about its
- *      classification.
- *   5. Routing rules:
- *      - `supported` subpaths must resolve types under
- *        `dist/superdoc/src/public/` AND NOT under
- *        `dist/superdoc/src/public/legacy/`. Supported APIs route
- *        through the curated public facade.
- *      - `legacy` subpaths must resolve types under
- *        `dist/superdoc/src/public/legacy/`.
- *      - `legacyRaw` must be empty in superdoc@2. V1 raw subpaths were removed
- *        with the public v2-only cleanup.
- *      - `asset` subpaths have no type field requirement.
- *   6. `legacyRaw` may not contain any subpath. Raw legacy entries bypass the
- *      curated facade and would recreate the removed v1 package surface.
- *
- * Usage:
- *   pnpm report:public:superdoc            # print the report
- *   pnpm exec node scripts/report-public-contract.mjs --check   # gate
- *
- * Tracking: SD-3256 (taxonomy) / SD-673 (enforcement consolidation).
- */
 
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -60,11 +8,6 @@ import { fileURLToPath } from 'node:url';
 export const PUBLIC_DIR_PREFIX = './dist/superdoc/src/public/';
 export const PUBLIC_LEGACY_PREFIX = './dist/superdoc/src/public/legacy/';
 
-/**
- * Maps bucket-key to the kebab-case tier value carried on each entry.
- * Kept separate from the JS object-key (`legacyRaw`) because the data
- * uses `legacy-raw` for the entry-level `tier` field.
- */
 const BUCKET_TO_TIER = {
   supported: 'supported',
   legacy: 'legacy',
@@ -73,14 +16,6 @@ const BUCKET_TO_TIER = {
   deprecated: 'deprecated',
 };
 
-/**
- * Pull every types path out of an exports entry. Returns a deduped
- * array of candidate paths so routing rules can be validated against
- * each conditional target (otherwise a divergent `types.require` could
- * route through the wrong directory and the gate would miss it).
- * Accepts the conditional shapes the SuperDoc package uses: a string,
- * or an object with `types: '...'` / `types: { import: '...', require: '...' }`.
- */
 export function resolveTypesPaths(entry) {
   if (typeof entry === 'string') return [entry];
   if (entry && typeof entry === 'object') {
@@ -117,8 +52,6 @@ export function validatePublicContract(publicContract, exportsMap) {
     ['deprecated', publicContract.deprecated ?? []],
   ];
 
-  // 3. Subpath partition.
-  // 4. Per-entry `tier` field matches its bucket.
   const subpathTier = new Map();
   for (const [bucket, entries] of tiers) {
     const expectedTierValue = BUCKET_TO_TIER[bucket];
@@ -141,7 +74,6 @@ export function validatePublicContract(publicContract, exportsMap) {
   const exportSubpaths = new Set(Object.keys(exportsMap));
   const contractSubpaths = new Set(subpathTier.keys());
 
-  // 1. Every exports subpath has a contract entry.
   for (const s of exportSubpaths) {
     if (!contractSubpaths.has(s)) {
       fail(
@@ -150,7 +82,6 @@ export function validatePublicContract(publicContract, exportsMap) {
     }
   }
 
-  // 2. Every contract entry exists in exports.
   for (const s of contractSubpaths) {
     if (!exportSubpaths.has(s)) {
       fail(
@@ -159,9 +90,6 @@ export function validatePublicContract(publicContract, exportsMap) {
     }
   }
 
-  // 5. Routing rules per tier. Each conditional types target
-  //    (types.import AND types.require) is validated independently
-  //    so a divergent CJS path can't slip through unchecked.
   for (const e of publicContract.supported ?? []) {
     if (!exportsMap[e.subpath]) continue;
     const paths = resolveTypesPaths(exportsMap[e.subpath]);
@@ -199,7 +127,6 @@ export function validatePublicContract(publicContract, exportsMap) {
   }
 
   for (const e of publicContract.legacyRaw ?? []) {
-    // 6. superdoc@2 has no raw legacy subpaths.
     fail(`legacyRaw "${e.subpath}": raw legacy subpaths are not allowed in superdoc@2`);
     if (!exportsMap[e.subpath]) continue;
     for (const t of resolveTypesPaths(exportsMap[e.subpath])) {
@@ -210,9 +137,6 @@ export function validatePublicContract(publicContract, exportsMap) {
       }
     }
   }
-
-  // `asset` and `deprecated` carry no routing requirement; they exist so
-  // the report has full coverage of every exports subpath.
 
   return failures;
 }
@@ -302,7 +226,6 @@ function runCheck(publicContract, exportsMap) {
   process.exit(1);
 }
 
-// CLI entry: only runs when invoked as a script (not when imported).
 if (import.meta.url === `file://${process.argv[1]}`) {
   const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
   const require = createRequire(import.meta.url);

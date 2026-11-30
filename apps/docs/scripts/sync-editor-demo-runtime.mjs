@@ -1,26 +1,4 @@
 #!/usr/bin/env node
-/**
- * Keeps the docs editor demo on an exact stable release.
- *
- * `config/editor-demo-runtime.json` feeds a live jsDelivr URL in
- * `components/embeds/editor-demo.tsx`. Its exact runtime and engine versions
- * are deliberate stable pins: public examples should match the installation
- * guidance, even while the repository manifest advances through prereleases.
- *
- * `public/_headers` pins the same versions again, as exact CDN URLs in the CSP
- * allowlist. That copy is the dangerous one: a stale entry does not fail at
- * build time, it makes the browser block the editor runtime, styles, engine and
- * worker on the deployed site. `test:export` is the only thing connecting the
- * two, and it runs after the build that changes them.
- *
- * So this owns both derived surfaces. The local manifest supplies package and
- * export names, the config owns the stable version pair, and the CSP is derived
- * from the config. `test:content` rejects prerelease pins and `test:export`
- * asserts the generated CSP agrees.
- *
- * Usage:
- *   node scripts/sync-editor-demo-runtime.mjs [--check]
- */
 
 import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -66,13 +44,6 @@ const expected = {
 
 const drifted = Object.keys(expected).filter((key) => expected[key] !== config[key]);
 
-/**
- * Rewrites every pinned CDN URL in the CSP to the versions the config now names.
- *
- * Matches on package and path rather than on the old version, so it repairs a
- * header that drifted to any version, not only the one we happen to be
- * replacing. Anything that is not one of these two packages is left alone.
- */
 function retargetHeaders(headers) {
   const runtime = `${expected.cdnOrigin}/${expected.runtimePackage}@`;
   const engine = `${expected.cdnOrigin}/${expected.enginePackage}@`;

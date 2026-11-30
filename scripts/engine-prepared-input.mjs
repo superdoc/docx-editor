@@ -1,23 +1,3 @@
-// engine-prepared-input.mjs - explicit installed-versus-prepared engine input contracts.
-//
-// The public `superdoc` package consumes `@superdoc/docx-engine` through exactly
-// two verified input contracts:
-//
-//   installed  An exported public checkout or registry consumer resolves the
-//              packaged engine through node_modules. Verification binds the
-//              exact declared dependency version, the packaged manifest, and
-//              per-file content hashes.
-//
-//   prepared   An Orbit checkout consumes the locally built engine component.
-//              Verification requires a producer receipt written by the one
-//              authorized engine build, an exact-tree hash match for each
-//              consumed surface, and the exact package version.
-//
-// Selection is explicit (SUPERDOC_ENGINE_INPUT) with a topology-derived
-// default; verification is never skipped in package mode. File existence is
-// not a valid readiness state: a dist tree without a matching producer receipt
-// fails closed with the one canonical preparation command.
-
 import { createHash, randomBytes } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import {
@@ -47,8 +27,6 @@ export const ENGINE_BUILD_PROFILES = Object.freeze(['canonical', 'eval-fast']);
 
 export const ENGINE_INPUT_MODES = Object.freeze(['installed', 'prepared']);
 
-// The one canonical preparation command. Every fail-closed consumer error
-// names this command; no consumer invents its own recursive remediation.
 export const ENGINE_PREPARE_COMMAND = 'pnpm run prepare:engine (from the Orbit repository root)';
 
 export class EngineInputError extends Error {
@@ -281,13 +259,6 @@ function resolveGitRoot(startDirectory) {
   return path.resolve(result.stdout.trim());
 }
 
-/**
- * Bind prepared output to the exact checkout inputs that can change engine
- * bytes. HEAD alone is insufficient because local builds commonly run from a
- * dirty tree; the tracked diff and every relevant untracked file are hashed.
- */
-// Reusable compilation identity is independent of commit provenance. Git's
-// inventory excludes ignored build outputs while file bytes include local edits.
 export function observeEngineContentIdentity({ v2Root, repoRoot = path.resolve(v2Root, '../..') }) {
   const gitRoot = resolveGitRoot(repoRoot);
   const inputPaths = gitRoot
@@ -385,7 +356,6 @@ export function assertEngineInputIdentity(receiptIdentity, currentIdentity) {
   }
 }
 
-/** Stable key-sorted JSON so digests do not depend on property order. */
 export function canonicalJson(value) {
   if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`;
   if (value && typeof value === 'object') {
@@ -403,10 +373,6 @@ function compareUtf8(left, right) {
   return Buffer.compare(Buffer.from(left, 'utf8'), Buffer.from(right, 'utf8'));
 }
 
-/**
- * List every regular file under `root` as sorted POSIX-relative paths.
- * Symlinks and unexpected filesystem entries fail exact-tree verification.
- */
 export function listTreeFiles(root) {
   const files = [];
   const walk = (dir) => {
@@ -424,10 +390,6 @@ export function listTreeFiles(root) {
   return files.sort(compareUtf8);
 }
 
-/**
- * Exact-tree hash of a directory: every file, sorted, content-hashed.
- * Returns `{ files: [{path, sha256, sizeBytes}], digest, sizeBytes }`.
- */
 export function hashEngineTree(root) {
   if (lstatSync(root, { throwIfNoEntry: false })?.isSymbolicLink()) {
     throw new EngineInputError(`engine tree root must not be a symlink: ${root}`, { code: 'engine-tree-symlink' });
@@ -508,7 +470,6 @@ export function quarantineInvalidEngineProducerSelection(v2Root, error) {
   return { sourcePath, quarantinePath: destination, kind };
 }
 
-/** Attach the self-digest over the canonical receipt body. */
 function withReceiptDigest(receipt) {
   const { digest: _ignored, ...unsigned } = receipt;
   return { ...unsigned, digest: sha256Canonical(unsigned) };
@@ -582,11 +543,6 @@ function readSelfDigestedJson(filePath, label, schema) {
   return value;
 }
 
-/**
- * Resolve the authoritative immutable component roots. The fixed dist paths
- * are compatibility views and are consulted only when no local pointer exists,
- * as happens after a sealed candidate is restored on another runner.
- */
 export function readEngineProducerSelection(v2Root) {
   const storeRoot = engineArtifactStoreRoot(v2Root);
   const pointerPath = path.join(storeRoot, 'pointers', 'current.json');
@@ -712,7 +668,6 @@ export function readEngineProducerReceipt(v2Root) {
   return readEngineProducerSelection(v2Root).receipt;
 }
 
-/** Normalize `workspace:0.5.0-next.1` / `0.5.0-next.1` to the exact version. */
 export function normalizeExactEngineVersion(specifier, { label = 'engine dependency' } = {}) {
   if (typeof specifier !== 'string' || specifier.length === 0) {
     throw new EngineInputError(`${label} specifier is missing`, { code: 'engine-version-spec' });
@@ -758,11 +713,6 @@ function verifyManifestFile(surfaceRoot, surfaceLabel) {
   return manifest;
 }
 
-/**
- * Verify one surface directory (e.g. `dist`) against the per-file hashes in
- * its own manifest.json, and require the on-disk tree to be exactly the
- * manifest set plus the manifest itself. Returns the exact-tree hash.
- */
 export function verifyEngineSurface(surfaceRoot, surfaceLabel) {
   if (!existsSync(surfaceRoot)) {
     throw new EngineInputError(`${surfaceLabel} does not exist at ${surfaceRoot}`, {
@@ -872,7 +822,6 @@ export function verifyPreparedEngine({
   return { mode: 'prepared', engineVersion: receipt.engineVersion, receipt, surfaces: verifiedSurfaces };
 }
 
-/** Locate the installed engine by walking node_modules (bundler-equivalent). */
 export function findInstalledEngineRoot(packageRoot) {
   let dir = packageRoot;
   for (;;) {
@@ -895,11 +844,6 @@ const INSTALLED_REQUIRED_FILES = Object.freeze([
   'dist/NOTICE.md',
 ]);
 
-/**
- * Verify an installed engine package (public checkout / registry consumer):
- * exact version, required runtime/legal files, and packaged-manifest content
- * hashes for every file the manifest records.
- */
 export function verifyInstalledEngine({ packageRoot, expectedVersion }) {
   const engineRoot = findInstalledEngineRoot(packageRoot);
   if (!engineRoot) {
@@ -912,9 +856,6 @@ export function verifyInstalledEngine({ packageRoot, expectedVersion }) {
     );
   }
   if (existsSync(path.join(engineRoot, 'src', 'superdoc', 'index.ts'))) {
-    // In an Orbit checkout the workspace symlink resolves to the private v2
-    // workspace. That is never a valid *installed* engine: it must be consumed
-    // through the verified prepared contract instead.
     throw new EngineInputError(
       `installed-engine resolution reached the private v2 workspace at ${engineRoot}. ` +
         'Use the prepared contract (default in Orbit) or install the packaged engine.',
@@ -958,11 +899,6 @@ export function verifyInstalledEngine({ packageRoot, expectedVersion }) {
   return { mode: 'installed', engineRoot, engineVersion: manifest.version };
 }
 
-/**
- * Resolve which engine input contract applies. Explicit env selection wins;
- * otherwise the checkout topology decides: a private v2 workspace selects the
- * prepared contract, its absence selects the installed contract.
- */
 export function resolveEngineInputContract({ env = process.env, v2Root }) {
   const requested = env[ENGINE_INPUT_ENV];
   if (requested !== undefined && !ENGINE_INPUT_MODES.includes(requested)) {
@@ -972,9 +908,6 @@ export function resolveEngineInputContract({ env = process.env, v2Root }) {
     );
   }
   if (requested) return { mode: requested, reason: `explicit ${ENGINE_INPUT_ENV}=${requested}` };
-  // The marker is private source, not package.json: in a public checkout the
-  // engine package root is the installed dist-only package, which also has a
-  // package.json but never private source.
   const privateV2SourceExists = existsSync(path.join(v2Root, 'src', 'superdoc', 'index.ts'));
   return privateV2SourceExists
     ? { mode: 'prepared', reason: 'private v2 workspace present (Orbit checkout default)' }

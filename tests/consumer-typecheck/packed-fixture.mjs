@@ -29,9 +29,6 @@ export function installPackedSuperdocFixture({ fixtureRoot, superdocTarball, eng
       throw new Error(`Packed fixture workspace already exists: ${workspacePath}`);
     }
 
-    // Keep the fixture isolated from repository overrides while allowing the
-    // freshly published engine version that the packed SuperDoc artifact pins.
-    // pnpm 11 reads both settings only from pnpm-workspace.yaml.
     const workspace = [
       'packages:',
       '  - "."',

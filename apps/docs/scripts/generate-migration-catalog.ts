@@ -1,15 +1,3 @@
-/**
- * Projects the typed migration catalog into published artifacts.
- *
- * Outputs:
- *   content/docs/editor/migrate-from-v1/removed-apis.mdx - the human reference page
- *   public/migration/v1-to-v2.json         - the machine-readable mapping
- *
- * AIDEV-NOTE: Both outputs are generated and tracked.
- * `tests/migration-catalog.test.mjs` regenerates and compares, so editing
- * either by hand fails CI. Change `lib/migration/catalog.ts` and rerun instead.
- */
-
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -39,7 +27,6 @@ const DISPOSITION_LEGEND = (Object.keys(DISPOSITION_DEFINITIONS) as MigrationDis
   .map((disposition) => `- **${DISPOSITION_LABELS[disposition]}** — ${DISPOSITION_DEFINITIONS[disposition]}`)
   .join('\n');
 
-/** Escapes pipes so a replacement path never breaks the Markdown table. */
 function cell(value: string): string {
   return value.replace(/\|/g, '\\|');
 }
@@ -48,20 +35,9 @@ function code(value: string): string {
   return `\`${cell(value)}\``;
 }
 
-/**
- * Renders a migration table.
- *
- * AIDEV-NOTE: `withSymptom` exists because the import tables share one symptom
- * across all their rows (module resolution fails; the named export is absent),
- * so repeating it 32 times is noise -- that text is stated once in the section
- * prose instead. The runtime table mixes four distinct symptoms, and telling
- * them apart is the whole point of that section, so it renders the column.
- */
 function renderTable(entries: MigrationEntry[], { withSymptom = false } = {}): string {
   const rows = entries.map((entry) => {
     const replacement = entry.v2 ? code(entry.v2) : '_None_';
-    // Grouped entries carry their concrete symbols in `v1Symbols`; list them so
-    // a reader searching the page for one name still lands on the right row.
     const symbols = entry.v1Symbols?.length ? `${entry.v1Symbols.map(code).join(', ')}. ` : '';
     const notes = entry.notes ? cell(entry.notes) : '';
     const link = entry.docsPath ? ` [Read more](${entry.docsPath})` : '';
@@ -84,12 +60,6 @@ function renderPage(v2Version: string, surviving: SurvivingSurface): string {
     (entry) => entry.failureMode === 'runtime' || entry.failureMode === 'config-silent',
   );
 
-  // AIDEV-NOTE: Buckets are derived from `failureMode` and partitioned so every
-  // import failure lands in exactly one of them. An earlier version selected by
-  // id prefix (`subpath.` / `root.`), which silently dropped
-  // `subpath-export.*` from the page while leaving it in the JSON. Do not
-  // reintroduce prefix matching here: `tests/migration-catalog.test.mjs` asserts
-  // that every catalog entry reaches the page.
   const subpaths = importFailures.filter((entry) => entry.failureMode === 'unresolved-path');
   const nameFailures = importFailures.filter((entry) => entry.failureMode === 'missing-export');
   const droppedFromSurviving = nameFailures.filter((entry) => entry.v1.includes('/'));
@@ -190,9 +160,6 @@ function renderJson(v2Version: string): string {
     v1Version: MIGRATION_CATALOG.v1Version,
     v2Version,
     dispositions: DISPOSITION_DEFINITIONS,
-    // `docsMarker` is how the catalog test checks that a `docsPath` teaches the
-    // row. It says nothing about the migration, so it stays out of the artifact
-    // agents read.
     entries: MIGRATION_CATALOG.entries.map(({ docsMarker: _docsMarker, ...entry }) => entry),
   };
   return `${JSON.stringify(payload, null, 2)}\n`;
@@ -201,13 +168,7 @@ function renderJson(v2Version: string): string {
 const v2Version = await readPackageVersion(v2PackageJson);
 const surviving = await readSurvivingSurface(v2PackageJson, v2Entry);
 
-// AIDEV-NOTE: Formatting the output here (rather than emitting pre-formatted
-// text) keeps the repository formatter as the single formatting authority.
-// `vp fmt --check` covers apps/docs, so a generator that emitted its own table
-// padding would drift the moment the `fmt` block in vite.config.ts changed.
-// `--stdin-filepath` is what tells Oxfmt which parser and options apply.
 function format(source: string, filepath: string): string {
-  // Run the JavaScript CLI through Node so pnpm's Windows `.cmd` shim is never involved.
   const vitePlusCli = fileURLToPath(import.meta.resolve('vite-plus/bin'));
   return execFileSync(process.execPath, [vitePlusCli, 'fmt', '--stdin-filepath', filepath], {
     input: source,

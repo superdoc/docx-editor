@@ -1,12 +1,3 @@
-/**
- * The openapi-types dependency patch is gone because nothing in this
- * repository consumes the package. Keep that absence explicit so a future
- * consumer cannot silently depend on the removed ESM wrapper.
- *
- * Run:
- *   node --test scripts/__tests__/removed-patches-stay-unnecessary.test.mjs
- */
-
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { dirname, resolve } from 'node:path';

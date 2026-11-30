@@ -1,26 +1,3 @@
-/**
- * SD-3212 family: no-growth gate + evidence inventory for the `superdoc`
- * ROOT entry.
- *
- * The root entry resolves through four package.json#exports fields,
- * which can diverge:
- *   - types.import → dist/superdoc/src/public/index.d.ts
- *   - types.require → dist/superdoc/src/public/index.d.cts
- *   - import → dist/superdoc.es.js
- *   - require → dist/superdoc.cjs
- *
- * This snapshot locks the exported-name set of each of the four sources
- * against drift. Cross-source mismatches are surfaced as evidence rows
- * in the companion `.md` report but are NOT a drift blocker on their own;
- * the four name sets each have their own committed baseline.
- *
- * Requires the fixture to be packed-and-installed first. The CLI runs
- * this after `typecheck-matrix.mjs`, which packs and installs.
- *
- * Extracted from the standalone `snapshot-superdoc-root-exports.mjs`
- * script during SD-3213b snapshot-script consolidation. The CLI entry
- * point is now `tests/consumer-typecheck/snapshot.mjs`.
- */
 import { readFileSync, writeFileSync, existsSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve, join, relative } from 'node:path';

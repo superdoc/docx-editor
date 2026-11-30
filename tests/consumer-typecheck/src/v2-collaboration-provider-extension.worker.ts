@@ -1,6 +1,3 @@
-// Collaboration worker module for a provider extension, as shown in
-// apps/docs/content/docs/editor/collaboration/use-your-own-provider.mdx.
-// The adapter opens a real Hocuspocus connection on the runtime-owned Y.Doc.
 import { HocuspocusProvider, HocuspocusProviderWebsocket } from '@hocuspocus/provider';
 import {
   bootstrapSuperDocCollaborationWorker,

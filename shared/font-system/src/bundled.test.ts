@@ -69,8 +69,6 @@ describe('installBundledSubstitutes URL resolution', () => {
   it('ignores a non-function resolveAssetUrl (raw misconfig), warns, and falls back to assetBaseUrl', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const reg = new RecordingRegistry();
-    // A hand-written `fonts.resolveAssetUrl` may be a string; calling it would throw at init. It must
-    // be ignored (warned once) and fall back to the base-URL resolver instead of crashing.
     expect(() =>
       installBundledSubstitutes(reg.asRegistry(), {
         resolveAssetUrl: '/cdn/' as unknown as () => string,
@@ -91,7 +89,7 @@ describe('installBundledSubstitutes URL resolution', () => {
       assetBaseUrl: 'https://cdn.example.com/fonts/',
     };
     installBundledSubstitutes(handle, opts);
-    installBundledSubstitutes(handle, opts); // idempotent for the same registry: must not re-warn
+    installBundledSubstitutes(handle, opts);
     expect(warn.mock.calls.filter((c) => /resolveAssetUrl must be a function/.test(String(c[0])))).toHaveLength(1);
     warn.mockRestore();
   });
@@ -139,8 +137,8 @@ describe('installBundledSubstitutes URL resolution', () => {
     const handle = reg.asRegistry();
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     installBundledSubstitutes(handle, { assetBaseUrl: '/first/' });
-    installBundledSubstitutes(handle, { assetBaseUrl: '/second/' }); // conflicting -> ignored + warns
-    expect(reg.registered).toHaveLength(FACE_COUNT); // not re-registered
+    installBundledSubstitutes(handle, { assetBaseUrl: '/second/' });
+    expect(reg.registered).toHaveLength(FACE_COUNT);
     expect(reg.sourcesFor('Carlito')).toContain('url(/first/Carlito-Regular.woff2)');
     expect(reg.sourcesFor('Carlito')).not.toContain('url(/second/Carlito-Regular.woff2)');
     expect(warn).toHaveBeenCalledTimes(1);

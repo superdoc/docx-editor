@@ -1,8 +1,3 @@
-/**
- * Tracks document opens for usage-based billing.
- * Sends each event immediately. Delivery failures do not affect the Editor.
- */
-
 declare const __APP_VERSION__: string;
 
 export interface TelemetryConfig {
@@ -37,9 +32,6 @@ export interface TelemetryPayload {
 
 const DEFAULT_ENDPOINT = 'https://ingest.superdoc.dev/v1/collect';
 
-/**
- * Community license key for AGPLv3 / evaluation usage.
- */
 export const COMMUNITY_LICENSE_KEY = 'community-and-eval-agplv3';
 
 function getSuperdocVersion(): string {
@@ -86,11 +78,6 @@ export class Telemetry {
     };
   }
 
-  /**
-   * Sends a document-open event without waiting for delivery.
-   * @param documentId Document identifier, or `null` when unavailable.
-   * @param documentCreatedAt Value from `dcterms:created`, or `null` when unavailable.
-   */
   trackDocumentOpen(documentId: string | null, documentCreatedAt: string | null = null): void {
     if (!this.enabled) return;
 
@@ -121,8 +108,6 @@ export class Telemetry {
         body: JSON.stringify(payload),
         credentials: 'omit',
       });
-    } catch {
-      // Telemetry delivery must not affect Editor behavior.
-    }
+    } catch {}
   }
 }

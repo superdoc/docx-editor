@@ -1,53 +1,3 @@
-/**
- * Builds the short fixtures used by focused Editor demos:
- *
- * - `public/fixtures/formatting-sample.docx`
- * - `public/fixtures/document-modes.docx`
- * - `public/fixtures/tracked-review.docx`
- * - `public/fixtures/comments-sample.docx`
- * - `public/fixtures/custom-comments-workflow.docx`
- * - `public/fixtures/custom-track-changes-workflow.docx`
- * - `public/fixtures/custom-content-controls-workflow.docx`
- * - `public/fixtures/custom-selection-workflow.docx`
- * - `public/fixtures/search-sample.docx`
- * - `public/fixtures/hyperlinks-sample.docx`
- * - `public/fixtures/context-menu-sample.docx`
- * - `public/fixtures/content-controls-sample.docx`
- * - `public/fixtures/clause-library-sample.docx`
- *
- * The other two fixtures are full synthetic NDAs, sized for guides that need a
- * realistic contract. These demos need the opposite: each reader has one job,
- * so every extra paragraph is something to scroll past first. The documents
- * are authored here rather than trimmed from `nda.docx` so only the relevant
- * content remains.
- *
- * The formatting and document-mode fixtures are deliberately plain. The
- * built-in comments fixture has one short thread because its page teaches
- * configuration. The tracked-review fixture has one replacement because its
- * page teaches one human decision. The custom comments fixture puts two threads
- * on separate pages because its page teaches application-owned navigation. The
- * custom tracked-changes fixture puts three review decisions on separate pages
- * for the same reason. The custom content-controls fixture puts a text field and a
- * checkbox on separate pages so its application panel can demonstrate field
- * navigation as well as typed mutations. The custom selection fixture puts
- * selectable text on two pages so a floating prompt can follow painted
- * geometry through scroll and zoom changes. The search fixture follows the
- * same rule:
- * three large-type paragraphs across three short pages, with enough repeated
- * terms to show the real search surface moving between results and one pending
- * deletion for the tracked-deletion search option. The hyperlinks fixture contains one real
- * external hyperlink. The context-menu fixture keeps one selectable instruction
- * sentence in view. The content-controls fixture has one text control and one
- * checkbox so readers can inspect the built-in chrome and the metadata reported
- * when they click a control. The clause-library fixture has one block-level
- * control whose paragraph can be replaced.
- *
- * Written as a minimal OOXML package rather than through a library so the bytes
- * are stable: no timestamps, no generated ids, no zip metadata that changes
- * between runs. Regenerating produces no git diff.
- *
- * Run: node scripts/build-demo-fixtures.mjs
- */
 import { writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -99,13 +49,6 @@ const HYPERLINKS_DOCUMENT_RELS = DOCUMENT_RELS.replace(
   '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="https://docs.superdoc.dev/" TargetMode="External"/></Relationships>',
 );
 
-/**
- * Word's defaults only, at 16pt rather than the usual 11pt.
- *
- * The embed scales the page to fit its container width, so a normal body size
- * renders small and reads as a zoomed-out document. Authoring larger means the
- * fitted result looks like text someone would actually work with.
- */
 const STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:cs="Calibri"/><w:sz w:val="32"/><w:szCs w:val="32"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="160" w:line="259" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style></w:styles>`;
 
@@ -153,17 +96,6 @@ const TRACKED_REVIEW_DOCUMENT = `<?xml version="1.0" encoding="UTF-8" standalone
   'The confidentiality obligations continue after this agreement ends.',
 )}<w:sectPr><w:pgSz w:w="12240" w:h="6480"/><w:pgMar w:top="720" w:right="1080" w:bottom="720" w:left="1080" w:header="360" w:footer="360" w:gutter="0"/></w:sectPr></w:body></w:document>`;
 
-/**
- * A short page, not US Letter.
- *
- * Three paragraphs on an 11in page is mostly blank paper, and the embed would
- * either scroll through it or shrink the text to fit its height. At 4.5in the
- * whole document is visible at once, so the frame needs no scrollbars and the
- * reader sees the sentence they are asked to select without moving anything.
- *
- * The width stays 8.5in so the fitted zoom is computed from a familiar page
- * width; margins are tightened to give the text more of it.
- */
 const documentXml = (paragraphs) => `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${paragraphs
   .map(paragraph)
@@ -273,15 +205,6 @@ const CONTENT_CONTROLS_DOCUMENT = `<?xml version="1.0" encoding="UTF-8" standalo
 const CLAUSE_LIBRARY_DOCUMENT = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>Confidentiality</w:t></w:r></w:p><w:sdt><w:sdtPr><w:alias w:val="Confidentiality clause"/><w:tag w:val="agreement.confidentiality"/><w:id w:val="2601"/></w:sdtPr><w:sdtContent><w:p><w:r><w:t>Each party must protect the other party's confidential information and use it only to perform this agreement.</w:t></w:r></w:p></w:sdtContent></w:sdt><w:p><w:r><w:t>These obligations survive termination for three years.</w:t></w:r></w:p><w:sectPr><w:pgSz w:w="12240" w:h="6480"/><w:pgMar w:top="720" w:right="1080" w:bottom="720" w:left="1080" w:header="360" w:footer="360" w:gutter="0"/></w:sectPr></w:body></w:document>`;
 
-/**
- * Every core property stays empty, including title and description.
- *
- * `scripts/check-docx-privacy.mjs` scans every tracked DOCX in the repo and
- * treats any populated core property as metadata to review, not just author
- * fields — a title travels with the file if someone downloads it. The other
- * docs fixtures are sanitized the same way; what the document is for belongs in
- * `public/fixtures/README.md`, which is not shipped inside the DOCX.
- */
 const CORE_PROPERTIES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title></dc:title><dc:subject></dc:subject><dc:creator></dc:creator><cp:keywords></cp:keywords><dc:description></dc:description><cp:lastModifiedBy></cp:lastModifiedBy><cp:revision>1</cp:revision><dcterms:created xsi:type="dcterms:W3CDTF">2025-01-15T00:00:00Z</dcterms:created><dcterms:modified xsi:type="dcterms:W3CDTF">2025-01-15T00:00:00Z</dcterms:modified><cp:category></cp:category></cp:coreProperties>`;
 
@@ -291,7 +214,6 @@ const appProperties = (paragraphCount) => `<?xml version="1.0" encoding="UTF-8" 
 async function writeDocx(fileName, parts) {
   const zip = new JSZip();
   for (const [name, content] of parts) {
-    // A fixed date keeps the archive byte-stable across runs.
     zip.file(name, content, { createFolders: false, date: new Date('2025-01-15T00:00:00Z') });
   }
 

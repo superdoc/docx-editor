@@ -9,7 +9,6 @@ import {
   type SuperDocCollaborationConnectionState,
 } from 'superdoc';
 
-// SD-4997: v2 collaboration transport loss and recovery are observable.
 const config = {
   selector: '#editor',
   collaborationRecoveryKey: 'account-opaque-room-key',

@@ -11,9 +11,6 @@ type ProofingPresentation = {
   example?: ConfigFieldExample;
 };
 
-// TypeScript owns the API contract. This overlay contains only information a
-// type cannot infer: how readers scan the fields, representative examples, and
-// which exported fields the current runtime has not implemented yet.
 const presentation = {
   enabled: {
     group: 'core',

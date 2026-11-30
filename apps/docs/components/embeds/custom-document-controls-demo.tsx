@@ -113,9 +113,6 @@ export function CustomDocumentControlsDemo() {
         onContentError: ({ error }) => {
           if (!isCurrent()) return;
           console.error(error);
-          // After onReady the document is live and may hold unsaved edits, so
-          // report an update failure beside the controls instead of tearing
-          // the session down. Teardown is reserved for the initial load.
           if (readyRef.current) {
             setRuntimeError('The document could not be updated.');
             return;

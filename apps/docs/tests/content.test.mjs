@@ -148,7 +148,6 @@ test('Editor navigation places setup and accessibility before feature depth', as
 });
 const snippetsRoot = fileURLToPath(new URL('../snippets/', import.meta.url));
 const snippetsRootPrefix = snippetsRoot.endsWith('/') ? snippetsRoot : `${snippetsRoot}/`;
-// Runnable examples own their typecheck and are included directly so the guide cannot drift from the app.
 const examplesRoot = fileURLToPath(new URL('../../../examples/', import.meta.url));
 const examplesRootPrefix = examplesRoot.endsWith('/') ? examplesRoot : `${examplesRoot}/`;
 const runtimeConfigUrl = new URL('../config/editor-demo-runtime.json', import.meta.url);
@@ -331,11 +330,6 @@ const pythonSdkExampleUrl = new URL('../snippets/headless/python-accept-changes.
 const cliExampleUrl = new URL('../snippets/headless/cli-accept-changes.sh', import.meta.url);
 const commandCatalogUrl = new URL('../../../packages/superdoc/src/public/ui/commands.ts', import.meta.url);
 const superdocPackageUrl = new URL('../../../packages/superdoc/package.json', import.meta.url);
-// The Document API operation inventory, taken from the canonical contract rather
-// than from the generated model these tests are checking. A test that asked the
-// model to agree with itself would pass no matter what the generator dropped.
-// `check-documented-operations.ts` in the contract package guards the same
-// invariant from the other side.
 async function readContractOperationIds() {
   const { OPERATION_IDS } = await import('@superdoc/document-api');
   return new Set(OPERATION_IDS);
@@ -527,10 +521,6 @@ test('internal content, fixture, and media references resolve', async () => {
 
   for (const file of await collectMdxFiles(contentRoot)) {
     const markdown = await readFile(file, 'utf8');
-    // Any root-relative reference, not just a fixed set of prefixes. The pages
-    // own the root namespace, so an internal link is simply /something: a regex
-    // naming prefixes would skip the links it exists to check, and a broken one
-    // would pass silently.
     const markdownLinks = [...markdown.matchAll(/\]\((\/[^)#?\s]+)/g)].map((match) => match[1]);
     const componentLinks = [...markdown.matchAll(/(?:href|fixture)=['"](\/[^'"#?\s]+)/g)].map((match) => match[1]);
     const markdownImages = [...markdown.matchAll(/!\[[^\]]*\]\(([^)\s]+)(?:\s+['"][^'"]*['"])?\)/g)].map(
@@ -538,8 +528,6 @@ test('internal content, fixture, and media references resolve', async () => {
     );
 
     for (const link of new Set([...markdownLinks, ...componentLinks])) {
-      // A reference with a file extension is a public asset rather than a page
-      // route, so it resolves against public/ instead of the content tree.
       if (/\.[a-z0-9]+$/iu.test(link)) {
         const assetPath = new URL(`../public${link}`, import.meta.url);
         if (!(await pathExists(assetPath))) missingReferences.push(`${file.pathname}: ${link}`);
@@ -599,8 +587,6 @@ test('published install guidance targets stable v2 packages', async () => {
   if (/superdoc@next/u.test(docsHome)) staleInstallTargets.push(docsHomeUrl.pathname);
 
   assert.deepEqual(staleInstallTargets, []);
-  // The bare package name is deliberate: `latest` is the v2 line, so pinning a
-  // major in the hero would only go stale at v3 while saying nothing today.
   assert.match(docsHome, /npm install superdoc'/u);
 });
 
@@ -914,20 +900,15 @@ test('the custom toolbar continues the setup project with selection-aware contro
   assert.match(react, /fontFamily\.executeAsync\(event\.target\.value\)/u);
   assert.match(react, /fontSize\.executeAsync\(event\.target\.value\)/u);
 
-  // `Mixed` reports an indeterminate selection; choosing it would dispatch an
-  // empty payload, so both examples keep it visible but not selectable.
   assert.match(vanilla, /mixed\.disabled = true/u);
   assert.equal(react.match(/<option disabled value=''>/gu)?.length, 2);
 
-  // A uniform value outside the preset list is one value, not a mixed one.
   assert.match(vanilla, /\[\{ value: selected, label: selected \}, \.\.\.options\]/u);
   assert.match(react, /getPickerChoices\(fontOptions, fontFamily\.value\)/u);
   assert.match(react, /getPickerChoices\(sizeOptions, fontSize\.value\)/u);
 
-  // Commands run one at a time, as the setup guide's control does.
   assert.match(vanilla, /boldButton\.disabled = pending \|\| !boldState\.enabled/u);
   assert.match(vanilla, /if \(pending\) return;/u);
-  // The select is rebuilt when a command starts, so the chosen value is read first.
   assert.match(vanilla, /const value = fontFamilySelect\.value;\s+return run\(\(\) => fontFamily\.executeAsync\(value\)/u);
   assert.match(vanilla, /const value = fontSizeSelect\.value;\s+return run\(\(\) => fontSize\.executeAsync\(value\)/u);
   assert.match(react, /disabled=\{pending \|\| !bold\.enabled\}/u);
@@ -969,13 +950,11 @@ test('the custom UI overview separates the core path from optional workflows', a
   assert.match(overview, /\/editor\/theming/u);
 });
 
-/** Slugs linked from the numbered list under a heading, in the order they are listed. */
 function orderedCorePathSlugs(overview) {
   const section = overview.split('## Start with one control')[1]?.split('\n## ')[0] ?? '';
   return [...section.matchAll(/^\d+\.\s.*?\/editor\/custom-ui\/([a-z0-9-]+)\)/gmu)].map(([, slug]) => slug);
 }
 
-/** Slugs linked from the workflow table rows, which must stay disjoint from the core path. */
 function workflowTableSlugs(overview) {
   const section = overview.split('## Choose a workflow')[1]?.split('\n## ')[0] ?? '';
   return [...section.matchAll(/^\|.*?\/editor\/custom-ui\/([a-z0-9-]+)\)/gmu)].map(([, slug]) => slug);
@@ -1143,8 +1122,6 @@ test('the custom comments examples replace one surface with a focused workflow',
   assert.match(demo, /capture\.quotedText/u);
   assert.match(demo, /key=\{thread\.address\.entityId\}/u);
 
-  // Creation settles asynchronously. The composer must lock until the receipt
-  // arrives so one draft cannot be submitted twice.
   assert.match(vanilla, /if \(!capture \|\| pendingCapture\) return;/u);
   assert.match(vanilla, /pendingCapture = capture;/u);
   assert.match(react, /if \(!ui \|\| !capture \|\| pending\) return;/u);
@@ -1174,16 +1151,13 @@ test('the custom tracked-change examples build one application-owned review pane
   for (const example of [vanilla, react]) {
     assert.match(example, /document(?:=|:)\s*['"]\/contract\.docx['"]/u);
     assert.match(example, /comments: false/u);
-    // Show in document pins the clicked occurrence for both focus and reveal.
     assert.match(example, /trackChanges\.setActive\(target\)/u);
     assert.match(example, /trackChanges\.scrollTo\(target\)/u);
     assert.match(example, /trackChanges\.navigatePrevious/u);
     assert.match(example, /trackChanges\.navigateNext/u);
-    // Decisions await settlement so a late failure clears the pending state.
     assert.match(example, /await ui\.trackChanges\.acceptAsync\(target\)/u);
     assert.match(example, /await ui\.trackChanges\.rejectAsync\(target\)/u);
     assert.doesNotMatch(example, /trackChanges\.accept\(|trackChanges\.reject\(/u);
-    // A row decides its exact occurrence: id plus story for non-body changes.
     assert.match(example, /const story = change\.address\?\.story;/u);
     assert.match(example, /Alex Rivera/u);
     assert.doesNotMatch(example, /commands\.executeAsync|acceptAllAsync|rejectAllAsync/u);
@@ -1191,13 +1165,10 @@ test('the custom tracked-change examples build one application-owned review pane
 
   assert.match(vanilla, /trackChanges\.observe\(render\)/u);
   assert.match(vanilla, /toolbar: \{ container: toolbar, responsiveTo: 'container' \}/u);
-  // Pending rerenders reuse the observed directory, not the page-bounded passive snapshot.
   assert.match(vanilla, /lastChanges = changes;/u);
   assert.doesNotMatch(vanilla, /trackChanges\.getSnapshot\(\)/u);
   assert.match(react, /useSuperDocTrackChanges\(\)/u);
   assert.match(react, /key=\{rowKey\(change\)\}/u);
-  // Active and pending state are tracked per occurrence, not per id, so a
-  // same-id body and footnote row never light up together.
   for (const example of [vanilla, react]) {
     assert.match(example, /function isActiveRow\(/u);
     assert.match(example, /activeRow\.key === rowKey\(change\)/u);
@@ -1223,11 +1194,8 @@ test('the custom tracked-change examples build one application-owned review pane
   assert.match(demo, /fitRuntimeEditorToWidth\(instanceRef\.current\)/u);
   assert.match(demo, /trackChangesHandle\.navigatePrevious/u);
   assert.match(demo, /trackChangesHandle\.navigateNext/u);
-  // The demo awaits the one Document API operation a decision routes to, so
-  // it never dispatches twice or waits on the pinned runtime's selection read.
   assert.match(demo, /await doc\.trackChanges\.decide\(\{\s+decision,\s+target: story \? \{ kind: 'id', id: change\.id, story \}/u);
   assert.doesNotMatch(demo, /commands\.executeAsync|trackChangesHandle\.accept\(|handle\.accept\(/u);
-  // A rejected operation must still clear the pending state and report.
   assert.match(demo, /try \{\s+const receipt = await doc\.trackChanges\.decide\(/u);
   assert.match(demo, /\} catch \(cause\) \{[\s\S]{0,400}setPendingDecision\(null\)/u);
   assert.match(demo, /trackChangesHandle\?\.setActive\(target\)/u);
@@ -1277,18 +1245,15 @@ test('the custom content-control examples build one application-owned field pane
   }
 
   assert.match(vanilla, /contentControls\.observe\(\(snapshot\)/u);
-  // A failed update keeps the submitted draft instead of resetting the input.
   assert.match(vanilla, /drafts\.set\(control\.id, value\);\s+pendingMutation = \{ controlId/u);
   assert.match(vanilla, /lastControls = controls;/u);
   assert.match(vanilla, /request !== catalogRequest/u);
   assert.match(vanilla, /update\.disabled = locked \|\| pendingMutation !== null \|\| input\.value === currentValue/u);
-  // A successful update clears the draft so later document changes show through.
   assert.match(vanilla, /drafts\.delete\(completedMutation\.controlId\)/u);
   assert.match(react, /delete next\[pendingMutation\.controlId\]/u);
   assert.match(react, /contentControls\.observe\(/u);
   assert.match(react, /request !== catalogRequest\.current/u);
   assert.match(react, /useSuperDocHost\(\)/u);
-  // The demo reports a refresh failure separately from the mutation receipt.
   assert.match(demo, /refreshPinnedRuntimeCatalog\(instance, mutation\)/u);
   assert.match(demo, /The field list will refresh on the next change\./u);
 
@@ -1368,9 +1333,7 @@ test('the custom Search examples replace only the built-in surface', async () =>
     assert.match(example, /\bsearch\.replace\(/u);
     assert.match(example, /\bsearch\.replaceAll\(/u);
     assert.match(example, /canReplace/u);
-    // Replace needs a match: canReplace alone is document mutability.
     assert.match(example, /!hasMatches \|\| !(?:snapshot|search)\.canReplace \|\| replacementPending/u);
-    // Replace all has its own capability: a truncated session refuses it.
     assert.match(example, /canReplaceAll/u);
     assert.match(example, /replacementPending/u);
     assert.match(example, /runReplacement/u);
@@ -1380,12 +1343,10 @@ test('the custom Search examples replace only the built-in surface', async () =>
   assert.match(vanilla, /search\.observe\(render\)/u);
   assert.match(react, /useSuperDocSearch\(\)/u);
 
-  // Both examples expose the tracked-deletion option the verification step needs.
   for (const example of [vanilla, react]) {
     assert.match(example, /includeTrackedDeletions: include/u);
   }
   assert.match(page, /Include pending deletions\*\* and search for `Legacy`/u);
-  // Text typed before the Editor is ready still searches once it is.
   assert.match(vanilla, /includeDeletions\.addEventListener\('change', runSearch\);\s+\/\/[^\n]*\n\s+runSearch\(\);/u);
 });
 
@@ -1429,20 +1390,15 @@ test('the custom context-menu examples replace only the built-in surface', async
     assert.match(example, /trackChanges\.acceptAsync/u);
     assert.match(example, /trackChanges\.rejectAsync/u);
     assert.match(example, /event\.shiftKey && event\.key === 'F10'/u);
-    // A decision in flight disables both buttons, and a late decision closes
-    // only the menu that started it.
     assert.match(example, /decisionPending/u);
     assert.match(example, /menuId(?:Ref\.current)? === (?:menuId|startedFrom)/u);
-    // Dismissal retires the open menu so a late action cannot steal focus.
     assert.match(example, /closeMenu[\s\S]{0,200}menuId(?:Ref\.current)? \+= 1/u);
     assert.doesNotMatch(example, /viewport\.contextAt|commands\.executeAsync/u);
   }
 
   const [vanilla, react] = examples;
-  // Copy follows the live selection rather than the snapshot taken at open time.
   assert.match(vanilla, /ui\.selection\.observe\(/u);
   assert.match(react, /useSuperDocSelection\(\)/u);
-  // Only events from inside the editor container open the document menu.
   assert.match(react, /closest\('\.superdoc-editor-container'\)/u);
   assert.match(vanilla, /editorHost\.addEventListener\('contextmenu'/u);
 
@@ -1496,8 +1452,6 @@ test('the custom document controls demo shows a partial ownership handoff', asyn
   assert.match(demo, /ui\.document\.observe\(setDocumentState\)/u);
   assert.match(demo, /if \(!ui \|\| exportInFlightRef\.current\) return;/u);
   assert.match(demo, /disabled=\{!controlsReady \|\| isExporting\}/u);
-  // A content error after onReady is reported beside the live editor; only an
-  // initial-load failure tears the session down.
   assert.match(demo, /if \(readyRef\.current\) \{\s+setRuntimeError\(/u);
   assert.match(demo, />\s*Your application\s*</u);
   assert.match(demo, />\s*SuperDoc UI\s*</u);
@@ -1511,8 +1465,6 @@ test('the dialogs and surfaces guide demonstrates both lifecycle slots', async (
   );
 
   assert.match(page, /<SurfaceLifecycleDemo \/>/u);
-  // The trap is scoped to the dialog backdrop, so the guide must say the application owns
-  // everything outside it rather than implying the trap covers the whole page.
   assert.match(page, /are not part of it/u);
   assert.match(page, /`inert` on the surrounding region is enough/u);
   assert.match(page, /mode: 'dialog'/u);
@@ -1539,22 +1491,11 @@ test('the dialogs and surfaces guide demonstrates both lifecycle slots', async (
   assert.match(example, /onContentError: reportDocumentError/u);
   assert.match(example, /onException: reportDocumentError/u);
   assert.match(example, /Could not open the document\. Reload to try again\./u);
-  // A modal owns focus: the dialog's trap is bound to its own backdrop and the host stands
-  // down from floating Escape while a dialog exists, so a floating surface must not be
-  // openable on top of one.
   assert.match(demo, /disabled=\{!controlsReady \|\| isDialogOpen \|\| !isPreviewExpanded\}/u);
-  // A collapsed preview clips the canvas the teleported host is sized to.
   assert.match(demo, /disabled=\{!controlsReady \|\| !isPreviewExpanded \|\| isDialogOpen\}/u);
-  // The preview renders its own toggle outside `children`, so it needs gating too, and the
-  // dialog restores focus while the opener is still disabled.
   assert.match(demo, /toggleDisabled=\{isDialogOpen\}/u);
-  // A promise callback's state update renders in a later task, so a microtask queued beside it
-  // still sees the disabled opener. The restore must run after the commit that re-enables it.
   assert.doesNotMatch(demo, /queueMicrotask/u);
   assert.match(demo, /restoreOpenerFocusRef\.current = true;/u);
-  // Teleported toolbar menus sit above the surface host and outside the inert toolbar mount, so
-  // they must be dismissed — but only after openSurface(), because SurfaceHost's floating Escape
-  // handler defers to an open dialog and would otherwise close the inspector.
   const openIndex = demo.indexOf('instance.openSurface<ConfirmationResult>(');
   const dismissIndex = demo.indexOf("document.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'Escape' }));");
   assert.ok(openIndex > 0 && dismissIndex > openIndex, 'the toolbar dismissal runs after the dialog opens');
@@ -1562,20 +1503,12 @@ test('the dialogs and surfaces guide demonstrates both lifecycle slots', async (
     demo,
     /useLayoutEffect\(\(\) => \{\n    if \(isDialogOpen \|\| !restoreOpenerFocusRef\.current\) return;[\s\S]*?\}, \[isDialogOpen\]\);/u,
   );
-  // onContentError also covers update failures; a post-ready one must not destroy the session.
   assert.match(demo, /if \(readyRef\.current\) \{[\s\S]*?Your edits are still here/u);
-  // Everything outside the dialog backdrop must be unreachable while a modal is open,
-  // not just the surface buttons: the trap only sees keydowns bubbling through it.
   assert.match(demo, /inert=\{isDialogOpen\}/u);
-  // Fullscreen is owned by document.documentElement, which outlives this component.
-  // Cleanup must not read a DOM ref: React detaches host refs before passive effect
-  // cleanup, so ownership is tracked independently.
   assert.match(demo, /ownsFullscreenRef\.current && document\.fullscreenElement/u);
-  // A request that settles after unmount must hand fullscreen back itself.
   assert.match(demo, /if \(!mountedRef\.current\) \{\s*\n\s*void document\.exitFullscreen/u);
   assert.doesNotMatch(demo, /rootRef\.current\?\.dataset\.fullscreen/u);
   assert.match(demo, /document\.exitFullscreen\(\)\.catch/u);
-  // A superseded dialog settles after dialogRef points at its replacement.
   assert.match(demo, /if \(activeRef\.current !== handle\)/u);
   assert.match(example, /case 'submitted'/u);
   assert.match(example, /case 'closed'/u);
@@ -1591,9 +1524,6 @@ test('the dialogs and surfaces guide demonstrates both lifecycle slots', async (
     styles,
     /\.sd-surface-lifecycle-demo\[data-fullscreen='true'\][\s\S]*?z-index: calc\(var\(--sd-ui-surface-z-index, 100\) - 1\)/u,
   );
-  // An unthemed teleported surface host must keep light surface tokens in dark mode, or its
-  // text resolves near-white on a white background. The playground opts out via the root
-  // attribute rather than the fallback being deleted for every surface demo.
   assert.match(styles, /html\.dark:not\(\[data-sd-theme-active\]\) \.sd-surface-host \{[\s\S]*?--sd-ui-text: #202124;/u);
   assert.doesNotMatch(styles, /^\.dark \.sd-surface-host \{/mu);
 });
@@ -1610,21 +1540,15 @@ test('the theming guide moves from semantic tokens to one component override', a
   );
 
   assert.match(page, /<ThemePlayground \/>/u);
-  // A post-ready content error must not destroy the session, and collapsing the preview must
-  // make its clipped content unreachable rather than merely invisible.
   assert.match(demo, /if \(readyRef\.current\) \{[\s\S]*?Your edits are still here/u);
   assert.match(preview, /inert=\{!expanded\}/u);
   assert.match(page, /Start with semantic tokens/u);
   assert.match(page, /Override one component/u);
   assert.match(page, /document\.documentElement/u);
   assert.match(page, /`buildTheme\(\)`/u);
-  // `colors.bg` also feeds --sd-layout-page-bg, so both the example and the playground must
-  // pin the document page or a dark UI surface repaints pages behind unchanged DOCX text.
   assert.match(example, /'--sd-layout-page-bg': '#ffffff'/u);
   assert.match(demo, /'--sd-layout-page-bg': '#ffffff'/u);
   assert.match(page, /'--sd-layout-page-bg': '#ffffff'/u);
-  // The page must not teach document fonts, but it must hand that reader onward:
-  // /editor/themes-and-fonts/ redirects here and used to cover both.
   assert.doesNotMatch(page, /fonts\.map|onFontsChanged/iu);
   assert.match(page, /`vars` accepts arbitrary string keys/u);
   assert.match(page, /Choose a token/u);
@@ -1639,31 +1563,21 @@ test('the theming guide moves from semantic tokens to one component override', a
   assert.match(demo, /value: 80/u);
   assert.match(demo, /runtime\.createTheme\(themeConfig\)/u);
   assert.match(demo, /document\.documentElement\.classList\.add\(themeClass\)/u);
-  // Fullscreen is owned by document.documentElement, which outlives this component.
   assert.match(demo, /ownsFullscreenRef\.current && document\.fullscreenElement/u);
-  // The dialog's trap is backdrop-scoped, so nothing outside it may stay reachable.
   assert.match(demo, /className='sd-theme-playground-controls' inert=\{isDialogOpen\}/u);
   assert.match(demo, /className='sd-theme-playground-toolbar' inert=\{isDialogOpen\}/u);
   assert.match(demo, /<div inert=\{isDialogOpen\}>\s*\n\s*<DynamicCodeBlock/u);
-  // The preview's own Collapse button renders outside `children`.
   assert.match(demo, /toggleDisabled=\{isDialogOpen\}/u);
-  // A collapsed preview clips the canvas the surface host is sized to, and the dialog's
-  // focus restore lands while the opener is still inert.
   assert.match(demo, /disabled=\{!controlsReady \|\| !isPreviewExpanded\}/u);
-  // A promise callback's state update renders in a later task, so a microtask queued beside it
-  // still sees the inert region. The restore must run after the commit that clears `inert`.
   assert.doesNotMatch(demo, /queueMicrotask/u);
   assert.match(demo, /restoreOpenerFocusRef\.current = true;/u);
   assert.match(
     demo,
     /useLayoutEffect\(\(\) => \{\n    if \(isDialogOpen \|\| !restoreOpenerFocusRef\.current\) return;[\s\S]*?\}, \[isDialogOpen\]\);/u,
   );
-  // Teleported toolbar menus must be dismissed, but only after openSurface() claims the dialog
-  // slot, so SurfaceHost's floating handlers defer instead of closing a surface beside it.
   const themeOpenIndex = demo.indexOf('instance.openSurface(');
   const themeDismissIndex = demo.indexOf("document.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'Escape' }));");
   assert.ok(themeOpenIndex > 0 && themeDismissIndex > themeOpenIndex, 'the dismissal runs after the dialog opens');
-  // A collapsed preview hides the header these controls live in.
   assert.match(demo, /disabled=\{!controlsReady \|\| isDialogOpen \|\| !isPreviewExpanded\}/u);
   assert.match(demo, /if \(!mountedRef\.current\) \{\s*\n\s*void document\.exitFullscreen/u);
   assert.match(demo, /'--sd-ui-toolbar-bg'/u);
@@ -1736,16 +1650,12 @@ test('the custom commands guide shares one application action across two control
   assert.match(example, /event\.composedPath\(\)\.includes\(commandDemo\)/u);
   assert.match(example, /if \(event\.repeat\) return/u);
   assert.match(example, /event\.key\.toLowerCase\(\) !== 'y'/u);
-  // An IME keydown must not fire the command mid-composition.
   assert.match(example, /if \(event\.isComposing\) return;/u);
   assert.match(example, /insertClause\.addEventListener\('mousedown', preserveSelection\)/u);
   assert.match(example, /selection\.selectionTarget \?\? selection\.target/u);
   assert.match(example, /'selection-required'/u);
-  // Insert degrades to replace at a non-collapsed range, so the command needs a caret.
   assert.match(example, /&& selection\.empty/u);
   assert.match(demo, /&& selection\.empty/u);
-  // onContentError also covers update failures, so a post-ready error must not destroy the
-  // session and the reader's edits with it.
   assert.match(demo, /if \(readyRef\.current\) \{[\s\S]*?Your edits are still here/u);
   assert.match(demo, /selection\.selectionTarget \?\? selection\.target/u);
   assert.match(page, /Custom commands do not create an authorization boundary/u);
@@ -1757,7 +1667,6 @@ test('the custom commands guide shares one application action across two control
     matchesCustomCommandShortcut({ altKey: false, ctrlKey: true, key: 'Y', metaKey: false, shiftKey: true }),
     true,
   );
-  // An IME keydown during composition must not fire the command.
   assert.equal(
     matchesCustomCommandShortcut({
       altKey: false,
@@ -1784,9 +1693,6 @@ test('the custom selection examples preserve identity and remeasure geometry', a
 
   for (const example of [vanilla, react]) {
     assert.match(example, /document(?:=|:)\s*['"]\/contract\.docx['"]/u);
-    // The observer must ignore unsettled and collapsed snapshots: a capture is
-    // kept on purpose while focus sits in the prompt, so only a ready non-empty
-    // selection replaces it.
     assert.match(example, /selection\.status !== 'ready' \|\| selection\.empty/u);
     assert.match(example, /selection\.capture\(\)/u);
     assert.match(example, /viewport\.getRect\(\{ target, relativeTo:/u);
@@ -1878,7 +1784,6 @@ test('selection prompts hide only when their range is outside the viewport', asy
         status: { textContent: '' }, interactionStatus: '', PROMPT_EDGE: 8, PROMPT_GAP: 12,
         setPromptPosition: (value) => { position = value; }, setPosition: (value) => { position = value; },
         setGeometryMessage: () => {}, setGeometryStatus: () => {},
-        // Unhiding the Vanilla card must restore focus, so the body now reads these.
         composer: { hidden: true }, question: { focus: () => focused.push('question') },
         openPromptButton: { focus: () => focused.push('openPrompt') },
         document: { activeElement: null }, restorePromptFocus: false,
@@ -1887,8 +1792,6 @@ test('selection prompts hide only when their range is outside the viewport', asy
       Function(...Object.keys(context), body)(...Object.values(context));
       assert.equal(vanilla ? !promptCard.hidden : position !== null, visible, `${url.pathname}: ${name}`);
       if (vanilla) {
-        // The card must not steal focus from the Editor on first appearance; only a card that
-        // owned focus when it was hidden gets it back.
         assert.deepEqual(focused, [], `${url.pathname}: ${name} does not steal focus`);
       }
       if (name.startsWith('later')) {
@@ -1901,11 +1804,7 @@ test('React selection prompts remeasure when their card remounts', async () => {
   for (const url of [reactCustomSelectionExampleUrl, customSelectionDemoUrl]) {
     const source = await readFile(url, 'utf8');
     assert.match(source, /const isPromptVisible = (?:position|promptPosition) !== null;/u);
-    // The card unmounts while the range is out of view, so focus restoration must also
-    // depend on visibility or a keyboard user loses the prompt on the way back.
     assert.match(source, /\}, \[isComposerOpen, isPromptVisible\]\);/u);
-    // Neither branch may steal focus: opening the composer refocuses it, a scroll-back only
-    // restores focus the prompt already owned.
     assert.match(source, /composerJustOpened/u);
     assert.match(source, /restoreComposerFocusRef\.current = promptControlName\(promptRef\.current\);/u);
     const effect = source.match(/useLayoutEffect\(positionPrompt, \[[^\]]+\]\);/u)?.[0]
@@ -1935,9 +1834,6 @@ test('React selection prompts remeasure when their card remounts', async () => {
 });
 
 test('the comments guide does not promise the tracked panel continues its interface', async () => {
-  // tracked-changes.mdx restarts from the setup guide and replaces index.html with
-  // custom-tracked-review.html, which carries no comments markup, so the link must not read as
-  // an addition to the panel the reader just built.
   const page = await readFile(
     new URL('../content/docs/editor/custom-ui/comments.mdx', import.meta.url),
     'utf8',
@@ -1953,17 +1849,12 @@ test('the comments guide does not promise the tracked panel continues its interf
 });
 
 test('the fidelity checklist requires line-break-safe evidence for substitutions', async () => {
-  // A bundled substitute can report loaded + missing:false and still reflow the document, so
-  // resolution evidence alone is not a fidelity check.
   const page = await readFile(new URL('../content/docs/editor/fonts.mdx', import.meta.url), 'utf8');
-  // Scoped to the reasons that actually carry evidence — report.ts emits it only for rendered
-  // substitutes, so telling readers to check it for "any" substitution points at undefined.
   assert.match(page, /Rows whose `reason` is `bundled_substitute` or `category_fallback` also carry `evidence`/u);
   assert.match(page, /verdict: 'visual_only'/u);
   assert.match(page, /treat them as a layout change to review rather than a\n  passing fidelity check/u);
   assert.match(page, /the `custom_mapping` this page's Inter mapping produces, leaves\n  `evidence` undefined/u);
 
-  // Pinned to the emit rule, so the scoping fails if the runtime widens or narrows it.
   const reportSource = await readFile(
     new URL('../../../shared/font-system/src/report.ts', import.meta.url),
     'utf8',
@@ -1974,14 +1865,12 @@ test('the fidelity checklist requires line-break-safe evidence for substitutions
     'evidence is still emitted for exactly these reasons',
   );
 
-  // Readers can only apply that rule if the diagnostic helper surfaces the field.
   const diagnostics = await readFile(
     new URL('../snippets/editor/fonts-diagnostics.ts', import.meta.url),
     'utf8',
   );
   assert.match(diagnostics, /evidence: font\.evidence,/u);
 
-  // Pinned to the runtime case the checklist cites, so the example cannot go stale.
   const report = await readFile(
     new URL('../../../shared/font-system/src/report.test.ts', import.meta.url),
     'utf8',
@@ -1991,10 +1880,6 @@ test('the fidelity checklist requires line-break-safe evidence for substitutions
 });
 
 test('no source claims SuperDoc fetches no font assets without a pack', async () => {
-  // installCoreSymbolFallback() runs before the pack check in v2-host/src/fonts/runtime.ts, so a
-  // bundled .woff2 is requested for covered glyphs with no `fonts` configuration. Every place
-  // that states the opposite sends integrators to a CSP that blocks it.
-  // Only public-tree sources: a public clone has no v2 sibling to read.
   const sources = [
     '../../../packages/superdoc/src/core/types/index.ts',
     '../../../packages/superdoc/src/cdn-entry.ts',
@@ -2009,8 +1894,6 @@ test('no source claims SuperDoc fetches no font assets without a pack', async ()
     }
   }
 
-  // The public-tree anchor for those corrections: the provider registers its bundled asset with
-  // no configuration input, so nothing downstream can make the request conditional on a pack.
   const fallback = await readFile(
     new URL('../../../shared/font-system/src/core-symbol-fallback.ts', import.meta.url),
     'utf8',
@@ -2021,8 +1904,6 @@ test('no source claims SuperDoc fetches no font assets without a pack', async ()
 });
 
 test('the surfaces guide qualifies the dialog focus trap', async () => {
-  // SurfaceDialog's trapFocus() returns early when its focusable query is empty, so the
-  // unconditional "dialogs trap focus" claim needs the empty-content case spelled out.
   const page = await readFile(
     new URL('../content/docs/editor/dialogs-and-surfaces.mdx', import.meta.url),
     'utf8',
@@ -2031,7 +1912,6 @@ test('the surfaces guide qualifies the dialog focus trap', async () => {
   assert.match(page, /has no cycle\nto enforce and Tab leaves it on the first press/u);
   assert.match(page, /at least one enabled control/u);
 
-  // Pinned to the runtime behaviour the paragraph describes.
   const dialog = await readFile(
     new URL('../../../packages/superdoc/src/components/surfaces/SurfaceDialog.vue', import.meta.url),
     'utf8',
@@ -2040,22 +1920,17 @@ test('the surfaces guide qualifies the dialog focus trap', async () => {
 });
 
 test('the fonts guide discloses the built-in core-symbol request', async () => {
-  // prepareForBlocks() requests CORE_SYMBOL_FALLBACK_FAMILY whenever covered glyphs appear, with
-  // no fonts configuration, so the no-fetch statement has to name that exception.
   const page = await readFile(new URL('../content/docs/editor/fonts.mdx', import.meta.url), 'utf8');
   assert.match(page, /One built-in provider is the exception/u);
   assert.match(page, /Content Security Policy even before you add a provider/u);
   assert.match(page, /never substitutes a document\nfamily/u);
 
-  // The claim is pinned to the runtime: U+2022 must stay inside the covered range.
   const fallback = await readFile(
     new URL('../../../shared/font-system/src/core-symbol-fallback.ts', import.meta.url),
     'utf8',
   );
   assert.match(fallback, /U\+2022/u, 'the bullet is still covered by the core-symbol provider');
 
-  // The generated Config reference is the other place integrators read this from, so the
-  // canonical JSDoc must not keep claiming core ships no fonts at all.
   const reference = await readFile(
     new URL('../generated/editor-config-reference.json', import.meta.url),
     'utf8',
@@ -2065,8 +1940,6 @@ test('the fonts guide discloses the built-in core-symbol request', async () => {
 });
 
 test('the selection reference separates SelectionTarget from the geometry fallback', async () => {
-  // apply() takes SelectionTarget; SelectionSlice.target is a TextTarget that only getRect()
-  // accepts, so the `selectionTarget ?? target` fallback must not be copied into apply().
   const page = await readFile(new URL('../content/docs/editor/custom-ui/selection-reference.mdx', import.meta.url), 'utf8');
   assert.match(page, /`selection\.apply\(\)` takes a `SelectionTarget`/u);
   assert.match(page, /only `selectionTarget` is accepted by\n`apply\(\)`/u);
@@ -2096,20 +1969,15 @@ test('entityAt migrations reach the detailed selection reference', async () => {
       `${entry.id} must point at the page that documents entityAt`,
     );
   }
-  // A runnable handler, not just the summary table row.
   assert.match(page, /ui\.viewport\.entityAt\(\{ x: event\.clientX, y: event\.clientY \}\)/u);
   assert.match(page, /ui\.viewport\.getHost\(\)/u);
   assert.match(page, /removeEventListener/u, 'the citation listener shows its cleanup');
-  // The caveats are the reason this guidance cannot be reduced to the table row.
   assert.match(page, /doc\.metadata\.resolve\(\{ id: hit\.tag \}\)/u);
   assert.match(page, /painted ids are unique only within that part/u);
   assert.match(page, /Only tracked-change hits carry it/u);
 });
 
 test('prompt focus restoration yields to a deliberate focus move', async () => {
-  // A card that owned focus when it scrolled away reclaims it on the way back only if nobody
-  // else took it, and returns the reader to the exact control they were using. Closing the
-  // composer is deliberate and always lands focus on the compact action button.
   const stripTypes = (code) => code.replace(/:\s*(HTMLElement \| null|string \| null|boolean|string)(?=[,)\s{])/gu, '');
   for (const url of [reactCustomSelectionExampleUrl, customSelectionDemoUrl]) {
     const source = await readFile(url, 'utf8');
@@ -2172,7 +2040,6 @@ test('prompt focus restoration yields to a deliberate focus move', async () => {
     }
   }
 
-  // The Vanilla card is hidden rather than unmounted, so it keeps the control element itself.
   const vanilla = await readFile(customSelectionExampleUrl, 'utf8');
   assert.match(vanilla, /restorePromptFocus = focusedPromptControl\(promptCard\);/u);
   assert.match(vanilla, /control\.isConnected \? control : composer\.hidden \? openPromptButton : question/u);
@@ -2197,8 +2064,6 @@ test('the custom selection demo keeps the real editor and AI prompt in one frame
   assert.match(demo, /ui\.selection\.observe\(handleSelection\)/u);
   assert.match(demo, /selection\.status !== 'ready' \|\| selection\.empty/u);
   assert.match(demo, /ui\.viewport\.observe\(\(\) => positionPrompt\(\)\)/u);
-  // The prompt card unmounts when the captured range scrolls out of view, so focus
-  // restoration has to depend on visibility, not only on the composer flag.
   assert.match(demo, /\}, \[isComposerOpen, isPromptVisible\]\);/u);
   assert.match(demo, /selection\.restore\(currentCapture\)/u);
   assert.match(demo, /geometryMessage \?\? interactionMessage/u);
@@ -2243,9 +2108,6 @@ test('the review findings guide turns an AI finding into a tracked suggestion', 
   assert.match(page, /Only the newest `refresh\(\)` publishes/u);
   assert.match(page, /rejects a selection that spans\nparagraphs/u);
   assert.match(demo, /finding\.anchorStatus !== 'resolved'/u);
-  // The demo reimplements the controller inline, so it must carry the same guarantees:
-  // one-paragraph capture, edit invalidation, coalesced mutation refreshes, paint dropped
-  // when a re-resolve fails.
   assert.match(demo, /queueMutationRefresh/u);
   assert.match(demo, /highlightLayer\.replace\(\[\]\);\s*\n\s*setFindings\(\[\]\);/u);
 
@@ -2269,19 +2131,11 @@ test('the review findings guide turns an AI finding into a tracked suggestion', 
   assert.match(example, /if \(activeSource === source\) activeSource = null/u);
   assert.match(example, /function bindSelection\(capture: SelectionCapture\)/u);
   assert.match(example, /captureIsCurrent\(context, doc\)/u);
-  // suggest() rejects a truncated verification preview, so save() must not accept a capture
-  // longer than the preview limit.
   assert.match(example, /MAX_VERIFIABLE_CAPTURE_LENGTH = 200/u);
-  // A quote that disagrees with the anchored text makes suggest() fail forever.
   assert.match(example, /payload\.quote !== capture\.quotedText/u);
-  // An empty suggestion proposes deleting the anchored text; only an absent one means no edit.
   assert.match(example, /finding\.payload\.suggestedText === undefined/u);
-  // A panel that re-renders immutably produces copies; bindings must survive that.
-  // A copy must stay valid, but a row retained across a document swap must not: a replacement
-  // DOCX can reuse metadata IDs, so the row carries a per-activation token instead.
   assert.match(example, /sourceToken: string;/u);
   assert.match(example, /value\.sourceToken === activeSourceToken/u);
-  // Two controllers must not mint the same token on their first activation.
   assert.match(example, /crypto\.randomUUID\(\)/u);
   assert.doesNotMatch(example, /sourceBindings\.set\(row\.finding/u);
   assert.doesNotMatch(example, /if \(!suggestedText\)/u);
@@ -2298,8 +2152,6 @@ test('the review findings guide turns an AI finding into a tracked suggestion', 
 });
 
 test('the review findings guide refreshes after a rolled-back replacement', async () => {
-  // A rejected replaceFile() reopens and remounts the previous document, and the panel was
-  // already cleared by refresh(null), so refreshing only on success strands that document.
   const page = await readFile(reviewHighlightsPageUrl, 'utf8');
   assert.match(page, /Refresh on both outcomes, not only on success/u);
   assert.match(page, /reopened and\nremounted/u);
@@ -2311,8 +2163,6 @@ test('rebinding the document retires rows and captures from the previous one', a
   const reviewFindings = createReviewFindings();
   reviewFindings.extension.activate(createReviewFindingsContext());
 
-  // Two Editors showing copies of one DOCX: same metadata IDs, same activation, so neither the
-  // id nor the activation token can tell the rows apart.
   const makeDocument = () => ({
     metadata: {
       list: async () => ({ evaluatedRevision: 1, items: [{ anchorStatus: 'resolved', id: 'finding-1' }] }),
@@ -2330,13 +2180,10 @@ test('rebinding the document retires rows and captures from the previous one', a
   assert.ok(capture);
   assert.ok(fromFirst);
 
-  // Rebinding is allowed — a replacement document, or a swap racing an in-flight refresh.
   const second = makeDocument();
   const [fromSecond] = await reviewFindings.refresh(second);
   assert.ok(fromSecond, 'refresh may bind a different document');
 
-  // But the retained row and capture belong to the previous binding and must be refused, even
-  // though they carry the same activation token and the caller passes the currently bound doc.
   assert.equal(fromFirst.sourceToken, fromSecond.sourceToken, 'same activation, so only the epoch differs');
   assert.deepEqual(await reviewFindings.remove(second, fromFirst), {
     message: 'The document changed after this finding was listed. Refresh the findings.',
@@ -2347,7 +2194,6 @@ test('rebinding the document retires rows and captures from the previous one', a
     { message: 'The document changed after this text was selected. Select the text again.', success: false },
   );
 
-  // The freshly listed row still works against its own binding.
   assert.deepEqual(await reviewFindings.remove(second, fromSecond), { id: 'finding-1', success: true });
 });
 
@@ -2383,8 +2229,6 @@ test('the review findings controller refuses actions carrying another document',
   const [finding] = await reviewFindings.refresh(boundDocument);
   assert.ok(finding);
 
-  // A second Editor showing a copy of the same DOCX reuses block IDs, so its metadata would
-  // accept this target and attach the finding to unrelated content. Refuse before reading it.
   let otherDocumentRead = false;
   const markRead = async () => {
     otherDocumentRead = true;
@@ -2410,7 +2254,6 @@ test('the review findings controller refuses actions carrying another document',
   });
   assert.equal(otherDocumentRead, false, 'the other document is never read');
 
-  // The document this activation listed still works, so the guard is not a blanket refusal.
   assert.deepEqual(await reviewFindings.remove(boundDocument, finding), { id: 'finding-1', success: true });
   assert.equal(removedFromBoundDocument, 'finding-1');
 });
@@ -2542,7 +2385,6 @@ test('the review findings controller creates a tracked suggestion from the curre
   assert.equal(paintedTargets.at(-1).length, 1);
   assert.deepEqual(await reviewFindings.suggest(doc, finding), { success: true, id: 'finding-1' });
   assert.deepEqual(paintedTargets.at(-1), []);
-  // The row still carries suggestedText, so a re-rendered panel must not apply it twice.
   assert.deepEqual(await reviewFindings.suggest(doc, finding), {
     success: false,
     message: 'This finding already has a tracked suggestion.',
@@ -2590,8 +2432,6 @@ test('the review findings controller stops accepting actions as soon as its sour
   });
   assert.ok(finding);
 
-  // `replaceFile()` disposes the extension before the replacement document opens, so the teardown window is the
-  // dangerous one: the replacement is reachable but its activation has not run yet.
   activation.dispose();
 
   let metadataRead = false;
@@ -2639,8 +2479,6 @@ test('the review findings controller refuses a capture that an edit moved', asyn
   const reviewSelection = reviewFindings.bindSelection(createReviewFindingsCapture());
   assert.ok(reviewSelection);
 
-  // The reader edits the paragraph while the model request is still in flight. The document
-  // identity is unchanged, so only the edit count can tell the frozen offsets are stale.
   ctx.emitMutation();
 
   let metadataRead = false;
@@ -2675,7 +2513,6 @@ test('the review findings controller refuses a selection that spans paragraphs',
     { blockId: 'paragraph-2', range: { start: 0, end: 6 } },
   ];
 
-  // `suggest()` can only replace text inside one paragraph, so saving this would strand the finding.
   assert.equal(reviewFindings.bindSelection(capture), null);
 
   let metadataRead = false;
@@ -2807,7 +2644,6 @@ test('the review findings controller lets only the newest refresh publish', asyn
   );
   const paintedByNewer = paintedTargets.at(-1);
 
-  // The superseded call finishes last and must not restore its two-row listing.
   older.release();
   await assert.rejects(olderRefresh, /A newer refresh replaced this one/u);
   assert.deepEqual(paintedTargets.at(-1), paintedByNewer);
@@ -2879,7 +2715,6 @@ test('the review findings controller suggests the stored payload, not the listed
   const [finding] = await reviewFindings.refresh(doc);
   assert.ok(finding);
 
-  // Another writer revises the finding after the panel listed it.
   storedSuggestion = 'the greater of twelve months of fees or USD 500,000';
 
   assert.deepEqual(await reviewFindings.suggest(doc, finding), { success: true, id: 'finding-1' });
@@ -2913,7 +2748,6 @@ test('the review findings controller re-resolves its anchors after an edit', asy
   await reviewFindings.refresh(doc);
   assert.deepEqual(paintedTargets.at(-1), [{ kind: 'text', blockId: 'paragraph-1', range: { start: 12, end: 33 } }]);
 
-  // An edit before the finding moves the durable anchor; the cached paint must follow it.
   resolvedRange = { start: 40, end: 61 };
   ctx.emitMutation();
   await new Promise((resolve) => setImmediate(resolve));
@@ -3009,7 +2843,6 @@ test('the review findings controller coalesces mutation refreshes and drops pain
   const afterInitial = listCalls;
   assert.equal(paintedTargets.at(-1).length, 1);
 
-  // A typing burst must not start one listing per keystroke.
   ctx.emitMutation();
   ctx.emitMutation();
   ctx.emitMutation();
@@ -3017,7 +2850,6 @@ test('the review findings controller coalesces mutation refreshes and drops pain
   await new Promise((resolve) => setTimeout(resolve, 10));
   assert.ok(listCalls - afterInitial <= 2, `expected at most 2 coalesced refreshes, saw ${listCalls - afterInitial}`);
 
-  // A genuine failure must drop the pre-edit paint rather than leave it over moved text.
   failList = true;
   ctx.emitMutation();
   await new Promise((resolve) => setTimeout(resolve, 10));
@@ -3137,9 +2969,6 @@ test('suggestions refuse a quote another writer changed after the reservation', 
     compilerOptions: { target: ts.ScriptTarget.ES2022 },
   }).outputText;
 
-  // The reservation pins suggestionStatus, not the rest of the payload. A writer that rewrites
-  // `quote` in that window leaves the verification below comparing against the pre-reservation
-  // quote, so the edit would be applied against text the stored finding no longer describes.
   const buildDoc = () => {
     let payload = { kind: 'risk', question: 'q', quote: 'old', summary: 's', suggestedText: 'new' };
     const state = { pendingLeft: false, replaceCalls: 0, updates: 0 };
@@ -3156,7 +2985,6 @@ test('suggestions refuse a quote another writer changed after the reservation', 
           return { success: true, id: 'f1' };
         },
       },
-      // The document still reads as the original quote, so only the payload check can catch this.
       ranges: { resolve: async () => ({ preview: { text: 'old', truncated: false } }) },
       replace: async () => {
         state.replaceCalls += 1;
@@ -3174,7 +3002,6 @@ test('suggestions refuse a quote another writer changed after the reservation', 
   assert.equal(result.success, false);
   assert.match(result.message, /finding changed while requesting its suggestion/u);
   assert.equal(state.replaceCalls, 0);
-  // The reservation was ours, so refusing must not leave the finding durably pending.
   assert.equal(state.pendingLeft, false, 'the reservation is released after a quote-only refusal');
 
   const demoState = buildDoc();
@@ -3203,9 +3030,6 @@ test('suggestions refuse a quote another writer changed after the reservation', 
 
 test('a suggestion is not marked created from a quote rewritten after the edit', async () => {
   const example = await readFile(reviewHighlightsExampleUrl, 'utf8');
-  // Promoting to `created` records the quote the tracked replacement came from and suppresses
-  // further suggestions, so a quote rewritten between doc.replace() and the post-edit read must
-  // not be recorded as that source.
   let payload = { kind: 'risk', question: 'q', quote: 'old', summary: 's', suggestedText: 'new' };
   const statuses = [];
   const doc = {
@@ -3449,7 +3273,6 @@ test('saving a finding never copies caller-supplied suggestion status', async ()
       attach: async ({ payload }) => { saved = payload; return { success: true, id: 'f1' }; },
     } };
     const context = controller.bindSelection(createReviewFindingsCapture());
-    // The quote must match the bound capture; this test is about suggestionStatus, not the quote.
     const payload = { question: 'q', quote: 'Twelve months', summary: 's', suggestedText: 'new', suggestionStatus };
     assert.equal((await controller.save(doc, context, payload)).success, true);
     assert.deepEqual(saved, { kind: 'risk', question: 'q', quote: 'Twelve months', summary: 's', suggestedText: 'new' });
@@ -4326,9 +4149,6 @@ test('mutation and headless examples keep their safety guards', async () => {
 });
 
 test('every meta.json page entry resolves to real content', async () => {
-  // A renamed section leaves the parent meta.json pointing at a directory that
-  // no longer exists. Nothing else catches it: the build silently drops the
-  // missing entry, so the section just stops appearing in the sidebar.
   const unresolved = [];
 
   async function checkMeta(directory) {
@@ -4339,7 +4159,6 @@ test('every meta.json page entry resolves to real content', async () => {
       const meta = JSON.parse(await readFile(metaUrl, 'utf8'));
 
       for (const page of meta.pages ?? []) {
-        // Fumadocs control entries (separators, rest globs) name no file.
         if (typeof page !== 'string' || page.startsWith('...') || page.startsWith('---')) continue;
 
         const candidates = [`${page}.mdx`, `${page}/meta.json`, `${page}/index.mdx`];
@@ -4673,26 +4492,17 @@ test('the font resolution explorer keeps render providers separate from DOCX exp
   assert.match(page, /Host a proprietary font/u);
   assert.match(page, /The `Config\['fonts'\]` type/u);
   assert.match(page, /fonts\.onReport\(\)/u);
-  // Face-level rows repeat a family, so the projection must identify which face.
   assert.match(page, /\| `face`/u);
-  // The sample's numbering sets bullet markers in Symbol, so the report lists it.
   assert.match(page, /bullet markers are set in `Symbol`/u);
-  // The helper is exported but inert unless the guide shows it being called and released.
   assert.match(page, /stopFontReport = observeDocumentFonts\(superdoc\)/u);
-  // The wiring calls a helper from another file, so the guide must say where it lives and
-  // show the import, or the identifier is undefined in the reader's project.
   assert.match(page, /Save this helper as `src\/font-report\.ts`/u);
   assert.equal((page.match(/import \{ observeDocumentFonts \} from '\.\/font-report';/gu) ?? []).length, 2);
-  // The wiring blocks are additions, not replacements: a partial constructor silently drops
-  // the export button and error handlers the complete files set up.
   assert.equal((page.match(/additions to the file you already have/gu) ?? []).length, 2);
   assert.match(page, /import \{ useEffect \} from 'react';/u);
   assert.doesNotMatch(page, /const superdoc = new SuperDoc\(\{[\s\S]*?stopFontReport/u);
   assert.match(page, /stopFontReport\.current = observeDocumentFonts\(instance\)/u);
   assert.match(page, /stopFontReport\?\.\(\)/u);
 
-  // The guide tells the reader to swap one declaration and leave the constructor alone, so
-  // the identifier has to agree across both snippets or the assembled project will not compile.
   const [application, mapping, reactApplication, reactMapping] = await Promise.all(
     ['fonts-application.ts', 'fonts-mapping.ts', 'react-fonts-application-app.tsx', 'react-fonts-mapping-app.tsx'].map(
       (name) =>
@@ -4703,30 +4513,19 @@ test('the font resolution explorer keeps render providers separate from DOCX exp
   assert.ok(consumed, 'the hosted-font example must pass a named fonts config');
   assert.match(application, new RegExp(`const ${consumed}\\b`, 'u'));
   assert.match(mapping, new RegExp(`const ${consumed}\\b`, 'u'));
-  // The guide is framework-tabbed, so the React path must configure the same fonts.
   assert.match(reactApplication, new RegExp(`const ${consumed}\\b`, 'u'));
   assert.match(reactApplication, new RegExp(`fonts=\\{${consumed}\\}`, 'u'));
   assert.match(page, /<FrameworkExample filename='src\/App\.tsx' framework='React'>/u);
-  // The Quickstart mounts src/App.tsx through src/main.tsx, so the React path has to
-  // configure that component rather than an unreferenced one.
   assert.match(reactApplication, /export default function App\(\)/u);
-  // Every step a React reader can reach must stay on the React path; a bare Vanilla include
-  // switches them back to code their project cannot run.
   assert.match(reactMapping, /export default function App\(\)/u);
   assert.match(reactMapping, /map: \{/u);
-  // The Quickstart guards against overlapping exports; a replacement that drops it turns a
-  // double click into duplicate downloads.
   for (const source of [reactApplication, reactMapping]) {
     assert.match(source, /if \(exportingRef\.current\) return;/u);
     assert.match(source, /disabled=\{!ready \|\| exporting\}/u);
   }
-  // Every asset the examples request must have an instruction to place it.
   for (const file of new Set([...mapping.matchAll(/\/fonts\/([\w.-]+)/gu)].map(([, name]) => name))) {
     assert.match(page, new RegExp(file.replace('.', '\\.'), 'u'));
   }
-  // Every step that builds an editor must offer both frameworks, or a React reader is handed
-  // Vanilla code partway through. `fonts-diagnostics.ts` is exempt: it takes a SuperDoc
-  // instance as a parameter, so both frameworks call the same helper.
   const tabGroups = page.match(/<FrameworkExampleTabs>[\s\S]*?<\/FrameworkExampleTabs>/gu) ?? [];
   assert.ok(tabGroups.length >= 2);
   for (const group of tabGroups) {
@@ -4737,20 +4536,13 @@ test('the font resolution explorer keeps render providers separate from DOCX exp
     (include) => !tabGroups.some((group) => group.includes(include)),
   );
   assert.deepEqual(untabbed, ['snippets/editor/fonts-diagnostics.ts']);
-  // The checklist tells readers to export and reopen, so every tab must keep the
-  // Quickstart's export path rather than replacing it with a bare editor.
   for (const source of [application, mapping, reactApplication, reactMapping]) {
     assert.match(source, /export(?:Button|Document|Type)/u);
   }
-  // The page must name the identifier the snippets share, however it phrases the swap.
   assert.match(page, new RegExp(`\`${consumed}\``, 'u'));
   assert.match(page, /systemAvailability: 'unknown'/u);
-  // `missing: false` is withheld-not-proven while availability is checking/unknown, so the
-  // fidelity checklist must require positive evidence instead.
   assert.match(page, /Both halves are needed/u);
   assert.match(page, /`category_fallback` loads successfully and still reports `missing: true`/u);
-  // The mapping section follows the diagnostics wiring, so a whole-file replacement would delete
-  // the subscription the fidelity checklist below depends on.
   assert.match(page, /Change only the `documentFonts` value in the file you already have/u);
   assert.match(page, /including the `observeDocumentFonts` wiring from the previous section/u);
   assert.match(page, /npm install @superdoc\/fonts/u);
@@ -5085,11 +4877,8 @@ function collectFencedCodeBlocks(markdown) {
 test('derives search terms from a requested path', async () => {
   const { searchTermsFromPath } = await import('../lib/site-url.ts');
 
-  // A 404 already knows what the reader wanted; it is in the URL. These become
-  // the search query so nobody has to retype it.
   assert.equal(searchTermsFromPath('/ai/agents/architecture'), 'ai agents architecture');
   assert.equal(searchTermsFromPath('/editor/custom-ui/controller-setup'), 'editor custom ui controller setup');
-  // A file extension is noise in a search query.
   assert.equal(searchTermsFromPath('/md/editor/quickstart.md'), 'md editor quickstart');
   assert.equal(searchTermsFromPath('/'), '');
 });

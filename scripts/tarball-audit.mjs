@@ -3,8 +3,6 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { gunzipSync } from 'node:zlib';
 
-// AIDEV-NOTE: All member checks still use tar; only repeated gzip decompression
-// is avoided. Member paths are never extracted onto the filesystem.
 export function withUncompressedTarball(tarballPath, audit) {
   const bytes = readFileSync(tarballPath);
   if (bytes[0] !== 0x1f || bytes[1] !== 0x8b) return audit(tarballPath);

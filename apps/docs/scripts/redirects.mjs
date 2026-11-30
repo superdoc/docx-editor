@@ -14,8 +14,6 @@ const defaultRedirectsPath = resolve(scriptDirectory, '../config/redirects.json'
 const defaultRoutesPath = resolve(scriptDirectory, '../config/routes.json');
 const defaultContentRoot = resolve(scriptDirectory, '../content/docs');
 const regenerateRoutesCommand = 'pnpm --filter @superdoc/docs generate:routes';
-// Where the export writes documentation pages, relative to the export root.
-// `.` once the pages own the root namespace.
 const defaultDocumentationRoot = '.';
 const allowedStatuses = new Set([301, 302]);
 const execFileAsync = promisify(execFile);
@@ -43,11 +41,6 @@ function validatePath(path, label) {
   }
 }
 
-// Root paths the export owns for something other than a documentation page.
-// Once pages are served from the root namespace, a page whose first segment is
-// one of these would collide with the search endpoint, the machine-readable
-// routes, or the metadata files Next.js generates from app/robots.ts and
-// app/sitemap.ts.
 const reservedRootSegments = new Set([
   'api',
   'md',
@@ -58,18 +51,8 @@ const reservedRootSegments = new Set([
   'sitemap.xml',
 ]);
 
-// The exact routes the export owns under those segments. Only these are skipped
-// during discovery; anything else beneath a reserved segment is an authored page
-// colliding with them, which has to be reported rather than dropped. A page
-// silently omitted here would have no route history and no sitemap entry, and
-// would still ship.
 const machineReadableRoutes = new Set(['/api/search/']);
 
-// Pages Next.js generates for itself. They are exported as directory indexes
-// exactly like a documentation page, so root discovery would otherwise record
-// them as routes: the manifest would gain entries nobody authored, and the
-// sitemap would advertise an error page. Under a namespace they never appeared,
-// because they are written to the export root rather than into it.
 const generatedRootRoutes = new Set(['/404/', '/_not-found/']);
 
 function validateDocumentationPageRoute(path, label, documentationRoot = defaultDocumentationRoot) {
@@ -78,14 +61,9 @@ function validateDocumentationPageRoute(path, label, documentationRoot = default
     throw new Error(`${label} must be a canonical documentation page route ending in a slash: ${path}`);
   }
   if (path === '/') {
-    // `/` is the documentation home only once the pages own the root. Under a
-    // namespace it is the application root, which discovery never emits as a
-    // page, so accepting it there would generate a root redirect for something
-    // that is not a documentation route.
     if (documentationRoot !== '.') {
       throw new Error(`${label} is not a documentation page route while the pages live under /${documentationRoot}/.`);
     }
-    // It carries no segment to reserve.
     return;
   }
   const [firstSegment] = path.slice(1).split('/');
@@ -94,35 +72,12 @@ function validateDocumentationPageRoute(path, label, documentationRoot = default
   }
 }
 
-/**
- * Maps a documentation page route to its Markdown route, or `undefined` for a
- * namespace root.
- *
- * `namespacePrefixes` lists every prefix a page route may carry, longest match
- * first. A page move can cross namespaces: when pages move to the root, the
- * source still carries the retired prefix while the destination does not.
- * Stripping only the configured root would emit a redirect from a Markdown path
- * that never existed and leave the real one returning 404 -- which the
- * destination check cannot catch, because the destination is correct either
- * way.
- *
- * The home page has no per-page Markdown export: `app/md/[...slug]` needs at
- * least one slug segment, so a root would map to the nonexistent `/md/.md`.
- * The whole-corpus text routes cover that content instead.
- *
- * Mirrors `lib/markdown-url.ts`, which does the same mapping for the rendered
- * page.
- */
 export function markdownPathForDocumentationRoute(route, namespacePrefixes) {
   const prefix = namespacePrefixes.find((candidate) => route.startsWith(candidate)) ?? '/';
   const slug = route.slice(prefix.length, -1);
   return slug.length === 0 ? undefined : `/md/${slug}.md`;
 }
 
-/**
- * Every prefix a page route may carry, longest first so the retired namespace
- * wins over the bare root during a launch epoch.
- */
 function namespacePrefixesFor(documentationRoot, launchEpoch) {
   const configured = documentationRoot === '.' ? '/' : `/${documentationRoot}/`;
   return [...new Set([launchEpoch?.retiredPrefix, configured, '/'].filter(Boolean))].sort(
@@ -138,11 +93,6 @@ function parseLaunchEpoch(value, label) {
 
   const { retiredPrefix, reason } = value;
   validatePath(retiredPrefix, `${label}.retiredPrefix`);
-  // A namespace, not a subtree. The epoch exempts everything under its prefix
-  // from the append-only guard, so accepting `/docs/editor/quickstart/` or
-  // `/editor/platform/` would let a single page or an arbitrary branch of the
-  // tree be deleted under cover of a migration. Only a top-level segment is a
-  // namespace the site can stop serving as a whole.
   if (!/^\/[^/]+\/$/u.test(retiredPrefix)) {
     throw new Error(`${label}.retiredPrefix must be a single top-level namespace, such as /docs/: ${retiredPrefix}`);
   }
@@ -198,14 +148,8 @@ function parseRedirectConfig(value, documentationRoot = defaultDocumentationRoot
       const markdownSource = markdownPathForDocumentationRoute(source, namespacePrefixes);
       const markdownDestination = markdownPathForDocumentationRoute(destination, namespacePrefixes);
       return [
-        // `/` has no slashless form to redirect; slicing it would emit an empty
-        // source.
         ...(source === '/' ? [] : [{ source: source.slice(0, -1), destination, status: 301, reason }]),
         { source, destination, status: 301, reason },
-        // No Markdown redirect when a page only changed namespace, because the
-        // namespace was never part of its Markdown path and the rule would
-        // point a live path at itself. None either when a namespace root is
-        // involved, since a root has no per-page Markdown export to redirect.
         ...(markdownSource === undefined || markdownDestination === undefined || markdownSource === markdownDestination
           ? []
           : [{ source: markdownSource, destination: markdownDestination, status: 301, reason }]),
@@ -238,8 +182,6 @@ function parseRedirectConfig(value, documentationRoot = defaultDocumentationRoot
     if (`${source} ${destination} ${status}`.length > 1000) {
       throw new Error(`Redirect exceeds the Cloudflare Pages limit of 1,000 characters: ${source}`);
     }
-    // AIDEV-NOTE: Cloudflare Pages matches redirect sources exactly.
-    // `/old` and `/old/` are intentionally distinct registry keys.
     if (sources.has(source)) throw new Error(`Redirect source is duplicated: ${source}`);
     sources.add(source);
 
@@ -288,10 +230,6 @@ function parseRouteManifest(value) {
   const routes = new Set();
   for (const [index, route] of value.routes.entries()) {
     validatePath(route, `routes[${index}]`);
-    // Deliberately looser than validateDocumentationPageRoute: this also parses
-    // the base-ref manifest during the launch-epoch migration, which still holds
-    // the pre-migration namespace. Rejecting that shape here would fail while
-    // reading history rather than while validating the change.
     if (!route.endsWith('/')) {
       throw new Error(`routes[${index}] must be a canonical documentation page route: ${route}`);
     }
@@ -302,17 +240,6 @@ function parseRouteManifest(value) {
 }
 
 export function validateRouteHistory(knownRoutes, baseRoutes, launchEpoch, redirectState = {}) {
-  // A launch epoch is the single point where the manifest may shrink: the site
-  // changed which namespace it serves before any of those routes shipped as
-  // canonical URLs. It is declared in config/redirects.json and names the exact
-  // prefix being retired, so the exception is reviewable and cannot quietly
-  // cover an unrelated deletion.
-  //
-  // It applies to exactly one transition: the one that empties the namespace.
-  // This runs before the no-removals shortcut below, because a change that only
-  // ADDS a route under the retired prefix removes nothing and would otherwise
-  // skip the check entirely -- repopulating the namespace and leaving the
-  // declaration free to excuse deleting it again later.
   if (launchEpoch) {
     const retained = [...knownRoutes].filter((route) => route.startsWith(launchEpoch.retiredPrefix)).sort();
     if (retained.length > 0) {
@@ -326,9 +253,6 @@ export function validateRouteHistory(knownRoutes, baseRoutes, launchEpoch, redir
       );
     }
 
-    // The epoch is spent once the base manifest no longer carries its prefix:
-    // the transition it describes has already happened, so it has nothing left
-    // to excuse and must not be able to cover a later deletion.
     const baseCarriesPrefix = [...baseRoutes].some((route) => route.startsWith(launchEpoch.retiredPrefix));
     if (!baseCarriesPrefix) {
       throw new Error(
@@ -347,22 +271,10 @@ export function validateRouteHistory(knownRoutes, baseRoutes, launchEpoch, redir
 
   if (launchEpoch) {
     const { redirectSources = new Set(), retiredPaths = new Set(), supersededPaths = new Set() } = redirectState;
-    // Retiring a namespace moves its pages; it does not delete them. Each route
-    // must still exist somewhere, or a page accidentally dropped from the new
-    // build would leave with the namespace and take its 404 with it.
-    //
-    // Routes the previous configuration had already superseded are the
-    // exception: a page move or retirement recorded before the epoch took them
-    // out of service while the namespace still existed, and the epoch retires
-    // that record along with the namespace it points into.
     const stranded = removedRoutes.filter((route) => {
       if (!route.startsWith(launchEpoch.retiredPrefix)) return false;
       if (supersededPaths.has(route)) return false;
       const migrated = `/${route.slice(launchEpoch.retiredPrefix.length)}`;
-      // The counterpart has to be new. A route that already existed at the
-      // migrated path before the epoch is a coincidence, not evidence that this
-      // page survived: an accidentally deleted /docs/editor/lost/ would be
-      // waved through by an unrelated /editor/lost/ that predates it.
       const arrived = knownRoutes.has(migrated) && !baseRoutes.has(migrated);
       return !arrived && !redirectSources.has(route) && !retiredPaths.has(route);
     });
@@ -419,14 +331,6 @@ async function readBaseRoutes(routesPath, baseRef) {
   return manifest === undefined ? new Set() : parseRouteManifest(manifest);
 }
 
-/**
- * Routes the base configuration had already taken out of service.
- *
- * A launch epoch retires the page moves and retirements that point into its
- * namespace, so the routes they superseded have nowhere left to arrive. They
- * were already not being served before the migration, which is why they are not
- * treated as accidentally dropped.
- */
 async function readBaseSupersededPaths(redirectsPath, baseRef) {
   const config = await readFileAtRef(redirectsPath, baseRef);
   if (!config) return new Set();
@@ -477,18 +381,6 @@ export async function collectBuiltPaths(outputDirectory = defaultOutputDirectory
   );
 }
 
-/**
- * Finds every exported documentation page route.
- *
- * `documentationRoot` is the directory the pages are exported into, relative to
- * the export root. It is a parameter rather than a constant so the same
- * discovery works before and after the pages move out of their own namespace.
- *
- * The export writes the search endpoint and the machine-readable routes beside
- * the pages once they own the root. Those exact paths are skipped; any other
- * index under a reserved segment is an authored page colliding with them, and
- * is reported rather than quietly dropped.
- */
 export async function collectDocumentationRoutes(
   outputDirectory = defaultOutputDirectory,
   documentationRoot = defaultDocumentationRoot,
@@ -609,10 +501,6 @@ export function validateRedirectState({
   const retiredPaths = new Set(retiredRoutes.map((retiredRoute) => retiredRoute.path));
 
   for (const pageMove of pageMoves) {
-    // A launch epoch retires its namespace outright, so a page move that starts
-    // there is retired with it: the destination is reached by the new route, not
-    // by replaying a pre-launch rename. Keeping such a move would fail the
-    // manifest check below, since the reset removed its source.
     if (launchEpoch && pageMove.source.startsWith(launchEpoch.retiredPrefix)) {
       throw new Error(
         `Page move source belongs to the retired ${launchEpoch.retiredPrefix} namespace: ${pageMove.source}. ` +
@@ -650,10 +538,6 @@ export function validateRedirectState({
 
   for (const route of manifestRoutes) {
     if (currentRoutes.has(route) || redirectSources.has(route) || retiredPaths.has(route)) continue;
-    // The launch epoch retires a whole namespace at once, before any of its
-    // routes shipped as canonical URLs, so those disappearances are the point
-    // of the change rather than an accident. Anything outside the retired
-    // prefix still needs an explicit redirect or retirement.
     if (launchEpoch && route.startsWith(launchEpoch.retiredPrefix)) continue;
     throw new Error(`Known documentation route disappeared without a redirect or retirement: ${route}`);
   }
@@ -719,9 +603,6 @@ export async function checkRedirects({
   outputDirectory = defaultOutputDirectory,
   documentationRoot = defaultDocumentationRoot,
   baseRef = process.env.DOCS_REDIRECT_BASE_REF,
-  // How the previous manifest and redirect configuration are read. Defaults to
-  // git, and is injectable so a test can supply a fixed prior state instead of
-  // depending on repository history it would also be rewriting.
   readBase = { routes: readBaseRoutes, supersededPaths: readBaseSupersededPaths },
 } = {}) {
   const state = await loadState({ redirectsPath, routesPath, outputDirectory, documentationRoot });
@@ -740,9 +621,6 @@ export async function checkRedirects({
   const outputPath = resolve(outputDirectory, '_redirects');
   const expected = renderRedirects(redirects);
   const actual = await readFile(outputPath, 'utf8').catch(() => '');
-  // The V1 disposition rules are appended to this file after generation, so the
-  // check verifies that this tooling's own rules are present and current rather
-  // than that it owns the whole file.
   if (!actual.startsWith(expected)) {
     throw new Error(`Generated redirect output is missing or stale: ${outputPath}`);
   }
@@ -766,8 +644,6 @@ export async function generateRouteManifest({
   ]);
   const knownRoutes = parseRouteManifest(routeManifest);
   const { launchEpoch } = parseRedirectConfig(redirectConfig, documentationRoot);
-  // A launch epoch retires a namespace outright, so its routes must not be
-  // carried into the manifest it is retiring them from.
   const retained = launchEpoch
     ? [...knownRoutes].filter((route) => !route.startsWith(launchEpoch.retiredPrefix))
     : [...knownRoutes];

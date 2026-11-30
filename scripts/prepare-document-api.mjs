@@ -32,7 +32,7 @@ export async function prepareDocumentApi({ publicRoot = PUBLIC_ROOT, compilerRoo
         console.log('[document-api] reusing verified compiled output');
         return;
       }
-    } catch { /* Missing or changed output is rebuilt. */ }
+    } catch { }
     console.log('[document-api] compiling shared runtime and types');
     await runBuildCommand(process.execPath, [compiler, '-b', '--clean', 'packages/document-api'], { cwd: publicRoot });
     await runBuildCommand(process.execPath, [compiler, '-b', 'packages/document-api'], { cwd: publicRoot });

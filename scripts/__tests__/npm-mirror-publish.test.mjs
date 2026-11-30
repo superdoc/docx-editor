@@ -36,11 +36,6 @@ const withTempPackage = (manifest, run) => {
   }
 };
 
-/**
- * Records every command instead of running it, so publish ordering and argument
- * shape can be asserted without touching a registry. Pack calls create a stub
- * file so the caller's real filesystem handling still runs.
- */
 const recordingEffects = ({ packOutput = 'package.tgz' } = {}) => {
   const calls = [];
   return {
@@ -72,8 +67,6 @@ const sdkManifest = (overrides = {}) => ({
 
 const SDK_PLATFORMS = ['@superdoc/sdk-darwin-arm64', '@superdoc/sdk-linux-x64'];
 
-// --- version alignment -------------------------------------------------------
-
 test('platform packages pinned to the root version pass', () => {
   assert.doesNotThrow(() =>
     assertPlatformVersionsAligned({ manifest: sdkManifest(), platformPackages: SDK_PLATFORMS }),
@@ -95,9 +88,6 @@ test('a platform package left on an older version is rejected', () => {
 });
 
 test('a platform package starting a fresh version line is rejected', () => {
-  // The failure this guards against: a renamed platform family published at
-  // 0.1.0 while its root is on 1.22.0. Install succeeds, then the binary is
-  // missing at runtime.
   const manifest = sdkManifest({
     optionalDependencies: {
       '@superdoc/sdk-darwin-arm64': '0.1.0',
@@ -141,11 +131,7 @@ test('a package with no platform family skips the check', () => {
   );
 });
 
-// --- registry preflight ------------------------------------------------------
-
 test('publishing is blocked until every platform package is on the registry', () => {
-  // A correct manifest pin proves nothing about whether the package exists.
-  // npm skips an unresolvable optional dependency silently at install time.
   const isPublished = (name) => name !== '@superdoc/sdk-linux-x64';
 
   assert.throws(
@@ -189,11 +175,7 @@ test('the preflight checks the root version, not just presence', () => {
   ]);
 });
 
-// --- mirror manifest rewrite -------------------------------------------------
-
 test('the mirror keeps new-scope platform dependencies', () => {
-  // The mirror's own name is the only legacy identity in the artifact. Rewriting
-  // its companions back to the old scope would fork the platform family.
   withTempPackage(sdkManifest(), (packageRoot, dir) => {
     const { manifest } = buildMirrorTarball({
       packageRoot,
@@ -274,8 +256,6 @@ test('the rewrite changes nothing except name and access', () => {
 });
 
 test('the mirror tarball is renamed so it cannot collide with the canonical one', () => {
-  // npm derives the tarball filename from the manifest, and two names that
-  // differ only by scope produce the same basename.
   withTempPackage(sdkManifest(), (packageRoot, dir) => {
     const { tarballPath } = buildMirrorTarball({
       packageRoot,
@@ -289,11 +269,7 @@ test('the mirror tarball is renamed so it cannot collide with the canonical one'
   });
 });
 
-// --- publish sequence --------------------------------------------------------
-
 test('publishing uploads the tarball by path, not the directory', () => {
-  // Publishing a directory makes npm build a fresh tarball, so the audited bytes
-  // would not be the uploaded bytes.
   const effects = recordingEffects();
 
   publishTarball({
@@ -312,8 +288,6 @@ test('publishing uploads the tarball by path, not the directory', () => {
 });
 
 test('an already-published version repairs its dist-tag instead of failing', () => {
-  // Republishing an existing version is a hard error, so a release that failed
-  // partway has to be resumable - but only after proving the artifact matches.
   withTarball('published build', (tarballPath) => {
     const effects = recordingEffects();
 
@@ -343,8 +317,6 @@ test('an already-published version repairs its dist-tag instead of failing', () 
 });
 
 test('deprecation targets one exact version, never a range', () => {
-  // npm deprecate is retroactive: it marks versions that exist when it runs and
-  // stores no rule, so a range here would sweep in unrelated versions.
   const effects = recordingEffects();
 
   deprecateVersion({
@@ -432,8 +404,6 @@ test('mirror deprecation stops retrying when npm keeps returning 404', () => {
   assert.deepEqual(waits, Array(10).fill(30_000));
 });
 
-// --- resume safety -----------------------------------------------------------
-
 const withTarball = (contents, run) => {
   const dir = mkdtempSync(path.join(os.tmpdir(), 'tarball-test-'));
   const tarballPath = path.join(dir, 'package.tgz');
@@ -446,8 +416,6 @@ const withTarball = (contents, run) => {
 };
 
 test('local checksums are computed the way npm records them', () => {
-  // Verified against the registry: @superdoc-dev/fonts@0.2.0 hashes to the same
-  // sha512 and sha1 values npm reports as dist.integrity and dist.shasum.
   withTarball('hello', (tarballPath) => {
     assert.equal(
       tarballIntegrity(tarballPath),
@@ -461,8 +429,6 @@ test('local checksums are computed the way npm records them', () => {
 });
 
 test('resuming onto a version built from a different artifact fails closed', () => {
-  // Without this, a rerun on a changed build leaves canonical at the old code
-  // and publishes the mirror from the new code at the same version.
   withTarball('rebuilt artifact', (tarballPath) => {
     assert.throws(
       () =>
@@ -490,8 +456,6 @@ test('resuming onto the same artifact is allowed', () => {
 });
 
 test('a version with only the legacy shasum still gets compared', () => {
-  // Packages published before dist.integrity existed carry sha1 only. Falling
-  // back keeps the check meaningful instead of skipping it.
   withTarball('legacy artifact', (tarballPath) => {
     assert.doesNotThrow(() =>
       assertPublishedArtifactMatches({
@@ -514,8 +478,6 @@ test('a version with only the legacy shasum still gets compared', () => {
 });
 
 test('a registry version with no checksum at all is refused, not skipped', () => {
-  // Degrading to a no-op here would let the caller retag a version it cannot
-  // prove it built.
   withTarball('anything', (tarballPath) => {
     assert.throws(
       () =>
@@ -543,7 +505,6 @@ test('resume without a checksum lookup is refused outright', () => {
 });
 
 test('the resume branch mutates nothing when identity cannot be proven', () => {
-  // The tag mutation must not be reachable from an unverified resume.
   const effects = recordingEffects();
 
   assert.throws(() =>
@@ -582,13 +543,6 @@ test('the resume branch refuses to retag a mismatched artifact', () => {
   });
 });
 
-// --- full orchestration ------------------------------------------------------
-
-/**
- * Drives publishWithMirror against a fake workspace package. `pnpm pack` and
- * `npm pack` are simulated by writing a stub tarball containing a real manifest,
- * so the whole sequence runs without a registry or a build.
- */
 const runPublishWithMirror = ({
   manifest,
   published = new Set(),
@@ -596,9 +550,6 @@ const runPublishWithMirror = ({
   expectThrow = null,
   overrides = {},
 }) => {
-  // Tmpdir, with the containment root pointed at it. Writing a fixture into the
-  // repository would make `check:release-scripts` mutate the working tree, and
-  // the naming convention is that `check:*` never does.
   const workspace = mkdtempSync(path.join(os.tmpdir(), 'mirror-ws-'));
   const packageDir = '.';
   const calls = [];
@@ -628,10 +579,7 @@ const runPublishWithMirror = ({
           error.stderr = 'npm error code E404';
           throw error;
         }
-        // A resumed release must prove the published version came from the
-        // tarball in hand, so the fake registry reports the stub's real hashes.
         const which = spec.startsWith('@superdoc-dev/') ? 'mirror' : 'canonical';
-        // Simulates a mirror version that exists but was built from other bytes.
         if (divergentMirror && which === 'mirror') {
           if (args[2] === 'dist.integrity') return 'sha512-someoneelsesbytes';
           if (args[2] === 'dist.shasum') return '0000000000000000000000000000000000000000';
@@ -642,9 +590,6 @@ const runPublishWithMirror = ({
       }
       const destIndex = args.indexOf('--pack-destination');
       if (destIndex !== -1) {
-        // Canonical and mirror packs both land here; give each distinct bytes so
-        // a checksum comparison is meaningful. The caller renames the mirror
-        // tarball afterwards, so hash the bytes rather than a fixed path.
         const isCanonical = command === 'pnpm';
         const name = isCanonical ? 'pkg.tgz' : 'mirror-src.tgz';
         const body = isCanonical ? 'canonical-stub' : 'mirror-stub';
@@ -721,8 +666,6 @@ test('dry runs audit both tarballs without publishing, retagging or deprecating'
 const fontsManifest = { name: '@superdoc/fonts', version: '0.2.0' };
 
 test('canonical publishes before the mirror, and the mirror is deprecated last', () => {
-  // Order matters: the mirror carries canonical dependencies, so publishing it
-  // first would reference packages that do not exist yet.
   const { calls } = runPublishWithMirror({ manifest: fontsManifest });
 
   const sequence = calls
@@ -746,8 +689,6 @@ test('both names publish at the same version', () => {
 });
 
 test('an audit callback sees both tarballs before anything is published', () => {
-  // PR 3 uses this to run the shared artifact auditor against the exact bytes
-  // that will upload.
   let seen = null;
   const { calls } = runPublishWithMirror({
     manifest: fontsManifest,
@@ -781,12 +722,6 @@ test('an audit failure stops the release before any publish', () => {
 });
 
 test('a packed version other than the requested one publishes nothing', () => {
-  // The interrupted-prerelease shape. `packages/fonts/.releaserc.cjs` adds
-  // @semantic-release/git only for non-prereleases, so a `main` bump is never
-  // committed: a rerun where semantic-release no-ops leaves the tag at
-  // 0.3.0-next.1 and package.json at 0.2.0. Publishing the packed 0.2.0 would
-  // drag the `next` dist-tag backwards onto an older release while the verifier
-  // waited on a version nothing repaired.
   const { calls } = runPublishWithMirror({
     manifest: fontsManifest,
     overrides: { expectedVersion: '0.3.0-next.1' },
@@ -812,8 +747,6 @@ test('a packed version matching the requested one releases normally', () => {
 });
 
 test('omitting the requested version leaves the packed version unchallenged', () => {
-  // Callers that do not know the version up front, such as a plain local
-  // publish, must keep working.
   const { result } = runPublishWithMirror({ manifest: fontsManifest });
 
   assert.equal(result.version, '0.2.0');
@@ -867,7 +800,6 @@ test('the temp directory is cleaned up even when the release fails', () => {
 });
 
 test('a resumed release retags instead of republishing', () => {
-  // The canonical half already landed; only the mirror should publish.
   const { calls, result } = runPublishWithMirror({
     manifest: fontsManifest,
     published: new Set(['@superdoc/fonts@0.2.0']),
@@ -884,11 +816,6 @@ test('a resumed release retags instead of republishing', () => {
 });
 
 test('a divergent published mirror aborts before the canonical publish', () => {
-  // The exact fonts-pilot shape: the mirror version already exists from the
-  // legacy pipeline, the canonical one does not. Published versions are
-  // immutable, so if this check ran per-tarball the canonical half would land
-  // first and the pair would be permanently stuck on different artifacts at the
-  // same version. Nothing may publish.
   const { calls } = runPublishWithMirror({
     manifest: fontsManifest,
     published: new Set(['@superdoc-dev/fonts@0.2.0']),
@@ -903,9 +830,6 @@ test('a divergent published mirror aborts before the canonical publish', () => {
 });
 
 test('a divergent published mirror aborts before the audit callback runs', () => {
-  // The callback is a public extension point, so it must not observe a release
-  // that is already guaranteed to abort. The fonts publisher only reads the
-  // tarballs here, but a future caller could publish a report.
   let seen = false;
   runPublishWithMirror({
     manifest: fontsManifest,
@@ -923,8 +847,6 @@ test('a divergent published mirror aborts before the audit callback runs', () =>
 });
 
 test('a matching published mirror still lets the canonical half publish', () => {
-  // Same resume shape, matching bytes. This must stay a working resume path, or
-  // the fonts pilot could never publish its first canonical version.
   const { result, calls } = runPublishWithMirror({
     manifest: fontsManifest,
     published: new Set(['@superdoc-dev/fonts@0.2.0']),
@@ -938,15 +860,11 @@ test('a matching published mirror still lets the canonical half publish', () => 
   assert.match(path.basename(publishes[0][2]), /^pkg\.tgz$/u);
 });
 
-// --- workspace containment ---------------------------------------------------
-
 test('a packageDir inside the repository resolves', () => {
   assert.ok(resolveWorkspacePath('packages/fonts').endsWith(path.join('packages', 'fonts')));
 });
 
 test('a packageDir that escapes the repository is rejected', () => {
-  // A miscomputed packageDir would otherwise pack and publish whatever sits at
-  // that path, and publish time is a bad place to discover it.
   for (const escape of ['../../etc', 'packages/../../..', '/tmp', '../']) {
     assert.throws(
       () => resolveWorkspacePath(escape),
@@ -957,9 +875,6 @@ test('a packageDir that escapes the repository is rejected', () => {
 });
 
 test('a mirror pack that overwrites the canonical tarball is refused', () => {
-  // npm derives the tarball filename from the package name, and two names can
-  // flatten to the same basename: `@a/b-c` and `@a-b/c` both give `a-b-c`.
-  // Scope-only renames do not collide, but the helper is not scope-only.
   withTempPackage(sdkManifest(), (packageRoot, dir) => {
     const collidingPath = path.join(dir, 'package.tgz');
 
@@ -979,16 +894,10 @@ test('a mirror pack that overwrites the canonical tarball is refused', () => {
 });
 
 test('a symlink inside the repository that points outside is rejected', (t) => {
-  // A lexical prefix check passes here because the path *looks* internal, but
-  // pnpm pack follows the link and would pack whatever it targets.
   const root = mkdtempSync(path.join(os.tmpdir(), 'symlink-root-'));
   const outside = mkdtempSync(path.join(os.tmpdir(), 'symlink-outside-'));
 
   try {
-    // 'junction' is the one directory-link type Windows creates without elevation
-    // or Developer Mode; it is ignored on POSIX. If the platform still refuses,
-    // skip rather than fail: the guard is what is under test, not the ability to
-    // make a symlink.
     try {
       symlinkSync(outside, path.join(root, 'link'), 'junction');
     } catch (error) {
@@ -1011,8 +920,6 @@ test('a symlink inside the repository that points outside is rejected', (t) => {
 });
 
 test('a path that does not exist yet is still checked lexically', () => {
-  // realpath cannot resolve a missing path; the containment rule must still
-  // apply rather than silently passing.
   const root = mkdtempSync(path.join(os.tmpdir(), 'symlink-root-'));
 
   try {

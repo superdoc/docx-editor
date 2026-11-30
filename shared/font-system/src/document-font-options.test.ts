@@ -11,7 +11,6 @@ import {
   type UsedFace,
 } from './index';
 
-/** Face-aware fake registry: per-face load status + which faces are registered (hasFace). */
 class FaceRegistry {
   readonly faceStatuses = new Map<string, FontLoadStatus>();
   readonly registered = new Set<string>();
@@ -38,7 +37,6 @@ class FaceRegistry {
 
 const regular = (logicalFamily: string): UsedFace => ({ logicalFamily, weight: '400', style: 'normal' });
 
-/** A registry with the bundled clone pack loaded (so substitutes resolve) + one customer/embedded face. */
 function loadedRegistry(): FaceRegistry {
   const reg = new FaceRegistry();
   const faces = [
@@ -48,9 +46,9 @@ function loadedRegistry(): FaceRegistry {
     ['700', 'italic'],
   ] as const;
   for (const clone of ['Carlito', 'Caladea', 'Liberation Sans', 'Liberation Serif', 'Liberation Mono']) {
-    for (const [w, s] of faces) reg.setFace(clone, w, s, 'loaded'); // the bundled clones are four-face fonts
+    for (const [w, s] of faces) reg.setFace(clone, w, s, 'loaded');
   }
-  reg.setFace('BrandSans', '400', 'normal', 'loaded'); // a document-embedded / customer-added real face
+  reg.setFace('BrandSans', '400', 'normal', 'loaded');
   return reg;
 }
 
@@ -139,11 +137,8 @@ describe('buildFontFamilyOptions (custom UI font picker rows)', () => {
   });
 
   it('baseline built-in rows preview in the logical family; configured rows preview in the physical clone', () => {
-    // In baseline the physical clone (e.g. Liberation Serif) is neither registered nor served, so the
-    // row must preview in the logical family that actually renders - not the clone.
     const baselineTnr = buildFontFamilyOptions([], BASELINE_BUNDLED).find((o) => o.label === 'Times New Roman');
     expect(baselineTnr?.previewFamily).toBe('Times New Roman');
-    // With the pack configured the clone is served, so the preview uses the physical clone.
     const richTnr = buildFontFamilyOptions([], FULLY_ACTIVE_BUNDLED).find((o) => o.label === 'Times New Roman');
     expect(richTnr?.previewFamily).not.toBe('Times New Roman');
   });
@@ -155,8 +150,6 @@ describe('buildFontFamilyOptions (custom UI font picker rows)', () => {
   });
 
   it('canonicalizes a document CSS-stack family to its first family and dedupes against the baseline', () => {
-    // A document run can carry a fallback stack as its family. The picker must advertise the
-    // logical font ("Arial"), not the stack, and must not list both "Arial" and "Arial, sans-serif".
     const options = buildFontFamilyOptions([
       { logicalFamily: 'Arial, sans-serif', previewFamily: 'Arial' },
       { logicalFamily: '"Times New Roman", serif', previewFamily: 'Times New Roman' },
@@ -164,7 +157,6 @@ describe('buildFontFamilyOptions (custom UI font picker rows)', () => {
     expect(options.map((o) => o.label)).toEqual(['Arial', 'Courier New', 'Times New Roman']);
     expect(options.filter((o) => o.label === 'Arial')).toHaveLength(1);
     expect(options.filter((o) => o.label === 'Times New Roman')).toHaveLength(1);
-    // The applied value is the canonical family, never the raw stack.
     expect(options.find((o) => o.label === 'Arial')).toMatchObject({ value: 'Arial' });
     expect(options.some((o) => o.value.includes(','))).toBe(false);
   });
@@ -176,9 +168,6 @@ describe('buildFontFamilyOptions (custom UI font picker rows)', () => {
     expect(options.some((o) => o.label === 'Brand Sans, sans-serif')).toBe(false);
   });
 
-  // The font-config matrix (SD-3515): the picker list each scenario advertises. Baseline and the
-  // full pack are covered above; these pin the include / exclude / custom + full scenarios. Every
-  // scenario must stay free of duplicate canonical families and raw fallback-stack labels.
   const noStacksNoDupes = (options: ReturnType<typeof buildFontFamilyOptions>): void => {
     expect(options.some((o) => o.label.includes(',') || o.value.includes(','))).toBe(false);
     const labels = options.map((o) => o.label);
@@ -189,8 +178,6 @@ describe('buildFontFamilyOptions (custom UI font picker rows)', () => {
     const activation = createBundledActivation({ packConfigured: true, include: ['Georgia', 'Verdana'] });
     const options = buildFontFamilyOptions([], activation);
     expect(options.map((o) => o.label)).toEqual(['Georgia', 'Verdana']);
-    // A bundled family not in the include list is absent (incl. the browser-safe baseline names,
-    // which are bundled families gated by the same predicate).
     expect(options.some((o) => o.label === 'Tahoma')).toBe(false);
     expect(options.some((o) => o.label === 'Arial')).toBe(false);
     noStacksNoDupes(options);
@@ -226,7 +213,6 @@ describe('buildFontFamilyOptions (custom UI font picker rows)', () => {
     const acme = options.find((o) => o.label === 'Acme, Inc Sans');
     expect(acme).toMatchObject({ label: 'Acme, Inc Sans', value: 'Acme, Inc Sans' });
     expect(options.some((o) => o.label === 'Foo, Bar')).toBe(true);
-    // The leading family is taken whole, never split to "Acme" / "Foo".
     expect(options.some((o) => o.label === 'Acme')).toBe(false);
     expect(options.some((o) => o.label === 'Foo')).toBe(false);
   });

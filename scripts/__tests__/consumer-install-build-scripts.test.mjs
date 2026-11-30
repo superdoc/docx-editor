@@ -11,27 +11,7 @@ async function readRepoFile(relativePath) {
   return readFile(path.join(REPO_ROOT, relativePath), 'utf8');
 }
 
-/**
- * A first `pnpm add superdoc` on pnpm 11 used to exit 1:
- *
- *   ERR_PNPM_IGNORED_BUILDS: Ignored build scripts: vue-demi@0.14.10
- *
- * The chain was superdoc -> pinia 2 -> vue-demi, whose postinstall needs an
- * approval pnpm no longer grants by default. It reproduced on every clean
- * checkout, container build, and cache miss — anywhere the dependency tree had
- * to be materialized — so it blocked CI, Docker builds, and scaffolding tools
- * rather than being a one-time onboarding papercut.
- *
- * Pinia 3 has no vue-demi, which removes the script and the approval. These
- * assertions fail if a dependency carrying an unapproved build script returns
- * to the published graph, which is the defining outcome of that change and is
- * otherwise only visible to someone installing the package from scratch.
- */
 test('vue-demi stays out of the published package graph', async () => {
-  // Scoped to vue-demi deliberately. A general "no dependency has an install
-  // script" assertion would need to resolve every package's manifest, and the
-  // name would then promise more than a lockfile grep can deliver. vue-demi is
-  // the package that broke installs, and it only ever arrived through Pinia 2.
   const lock = await readRepoFile('pnpm-lock.yaml');
   assert.equal(
     lock.includes('vue-demi'),
@@ -42,10 +22,6 @@ test('vue-demi stays out of the published package graph', async () => {
 });
 
 test('the pinia catalog stays on a major without a vue-demi dependency', async () => {
-  // Only this workspace's catalog is read. `superdoc/public` builds and tests
-  // from a standalone clone, so reaching up to the Orbit catalog would throw
-  // ENOENT in the exported repository, and this is the catalog the published
-  // package resolves through.
   const catalog = await readRepoFile('pnpm-workspace.yaml');
 
   const entry = catalog.match(/^\s*pinia:\s*(\S+)/m);
@@ -59,9 +35,6 @@ test('the pinia catalog stays on a major without a vue-demi dependency', async (
 });
 
 test('the published vue range admits the pinia peer requirement', async () => {
-  // Pinia 3 requires vue ^3.5.11. Publishing a wider range would trade the
-  // install failure for an unmet-peer warning on versions the package claims
-  // to support, which is a quieter version of the same problem.
   const manifest = JSON.parse(await readRepoFile('packages/superdoc/package.json'));
   const vueRange = manifest.dependencies?.vue;
 

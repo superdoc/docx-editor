@@ -8,8 +8,6 @@ let cached;
 let upstreamCalls;
 let clock;
 
-// Models the parts of Cloudflare's cache the function relies on: entries expire
-// after their Cache-Control max-age, and 4xx/5xx responses are not kept.
 beforeEach(() => {
   cached = new Map();
   upstreamCalls = [];
@@ -83,7 +81,6 @@ test('a rate limit is honored: GitHub is not asked again until its retry window 
   const limited = await request();
   assert.equal(limited.status, 502);
   assert.match((await limited.json()).error, /403/);
-  // Browsers must not keep the error; only the function's cache waits out the window.
   assert.equal(limited.headers.get('Cache-Control'), 'no-store');
 
   clock = 119;

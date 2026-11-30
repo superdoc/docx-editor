@@ -246,7 +246,6 @@ describe('Telemetry', () => {
 
       const telemetry = new Telemetry(testConfig);
 
-      // Should not throw
       expect(() => telemetry.trackDocumentOpen('doc-123')).not.toThrow();
 
       await new Promise((resolve) => setTimeout(resolve, 0));

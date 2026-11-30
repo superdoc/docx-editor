@@ -10,9 +10,7 @@ type CollapsibleEditorPreviewProps = {
   defaultExpanded?: boolean;
   expandedMaxHeight?: CSSProperties['maxHeight'];
   onCollapse?: () => void;
-  /** Called with the new state whenever the reader toggles the preview. */
   onExpandedChange?: (expanded: boolean) => void;
-  /** Blocks the preview's own toggle, which renders outside `children`. */
   toggleDisabled?: boolean;
 };
 
@@ -42,7 +40,6 @@ export function CollapsibleEditorPreview({
       <div
         className={`sd-editor-preview-content ${contentClassName}`.trim()}
         id={contentId}
-        // Collapsing clips the content; without this its controls stay tabbable while invisible.
         inert={!expanded}
         style={expanded && expandedMaxHeight !== undefined ? { maxHeight: expandedMaxHeight } : undefined}
       >

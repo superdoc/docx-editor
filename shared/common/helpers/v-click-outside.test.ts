@@ -54,12 +54,10 @@ describe('v-click-outside directive', () => {
 
     const handler = addEventListenerMock.mock.calls[0][1];
 
-    // Trigger an outside click
     const outsideEvent = { target: {} };
     handler(outsideEvent);
     expect(binding.value).toHaveBeenCalledWith(outsideEvent);
 
-    // Trigger an inside click
     binding.value.mockClear();
     containsMock.mockReturnValue(true);
     handler({ target: {} });

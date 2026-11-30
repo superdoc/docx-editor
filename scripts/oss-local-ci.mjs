@@ -50,12 +50,6 @@ const LANES = [
     title: 'Shared setup',
     workflow: '(local prelude)',
     stages: [
-      // Both gates run before `pnpm install` in the hosted workflow, and every
-      // other job is gated on them. Running them after the shared install
-      // inverted that: a configuration the ownership gate rejects had already
-      // steered resolution and run dependency lifecycle scripts by the time it
-      // was reported. They also need no installed dependencies, which is what
-      // makes running them here possible at all.
       { id: 'pnpm-config', title: 'pnpm config ownership', ...sh('pnpm run check:pnpm-config') },
       { id: 'vite-plus', title: 'Vite+ toolchain guard', ...sh('pnpm run check:vite-plus') },
       {
@@ -68,23 +62,14 @@ const LANES = [
   {
     id: 'ci-superdoc',
     title: superdocLaneTitle,
-    // Orbit and the standalone repository intentionally own different hosted
-    // workflows. Report the one that exists so --list/--plan never directs a
-    // public contributor to an exporter-omitted path.
     workflow: superdocWorkflow,
     stages: [
-      // Repeated from the shared setup so an explicitly selected core lane
-      // remains self-contained. In the standalone projection, setup and docs
-      // own the other v2-public-validation steps reported in the metadata.
       { id: 'pnpm-config', title: 'pnpm config ownership', ...sh('pnpm run check:pnpm-config') },
       { id: 'vite-plus', title: 'Vite+ toolchain guard', ...sh('pnpm run check:vite-plus') },
       { id: 'lint', title: 'Lint', ...sh('NODE_OPTIONS=--max-old-space-size=4096 pnpm run lint') },
       { id: 'format', title: 'Format check', ...sh('pnpm run format:check') },
       { id: 'build', title: 'Build', ...sh('pnpm run build') },
       { id: 'typecheck', title: 'Typecheck', ...sh('pnpm run type-check') },
-      // Needs the installed tree: the guard walks both dependencies' real
-      // importer chains rather than reading the lockfile, so it runs after the
-      // build stages like the hosted workflow does.
       {
         id: 'removed-patches',
         title: 'Removed dependency patches stay unnecessary',
@@ -171,8 +156,6 @@ const LANES = [
               ...sh('pnpm run build:superdoc'),
             },
             {
-              // test:cli runs the TypeScript sources through Bun, so only this
-              // step sees a bundling break; Orbit's hosted lane runs it too.
               id: 'cli-build',
               title: 'Build CLI',
               ...sh('pnpm --prefix apps/cli run build'),
@@ -204,9 +187,6 @@ const LANES = [
     id: 'ci-docs',
     title: 'CI Docs',
     workflow: resolveOrbitWorkflow('.github/workflows/ci-docs.yml', 'extended docs validation'),
-    // Mirrors every step of that workflow in Orbit. Availability guards remove
-    // only stages owned by private workspaces that the exporter omits; the
-    // projected repository runs the required public aggregate instead.
     stages: [
       { id: 'docs-pnpm-config', title: 'Check pnpm config', ...sh('pnpm run check:pnpm-config') },
       { id: 'docs-typecheck', title: 'Typecheck docs', ...sh('pnpm --filter @superdoc/docs typecheck') },
@@ -240,8 +220,6 @@ const LANES = [
         title: 'Test docs redirects',
         ...sh('pnpm --filter @superdoc/docs test:redirects'),
       },
-      // Builds the SDK and CLI through its own pretest, so it is slower than the
-      // rest of the lane but needs nothing a checkout does not have.
       ...(cliAvailable && sdkAvailable
         ? [{
             id: 'docs-document-api-smoke',
@@ -251,13 +229,6 @@ const LANES = [
         : []),
       { id: 'docs-build', title: 'Build docs', ...sh('pnpm --filter @superdoc/docs build') },
       { id: 'docs-links', title: 'Check docs links', ...sh('pnpm --filter @superdoc/docs check:links') },
-      // The workflow passes the PR base SHA, and without it `check:redirects`
-      // silently skips the append-only route-history check: a page and its
-      // routes.json entry removed together pass here and fail in CI. The local
-      // stand-in is the merge base with the branch this work targets, which is
-      // what the PR base resolves to. `|| true` keeps the stage runnable in a
-      // checkout with no such ref rather than failing on the lookup; the check
-      // then degrades to what it did before, which is still worth running.
       {
         id: 'docs-redirects',
         title: 'Check docs redirects',
@@ -318,9 +289,6 @@ const LANES = [
         ...sh('pnpm --filter @superdoc/vue type-check'),
       },
       {
-        // Builds the package, then type-checks a real SFC against the built
-        // types. This is the stage that catches a public contract that only
-        // breaks once a consumer writes a template.
         id: 'vue-typecheck-consumer',
         title: 'Typecheck Vue SFC consumer',
         ...sh('pnpm --filter @superdoc/vue type-check:consumer'),
@@ -494,10 +462,6 @@ function verifyEnv(plans) {
   return missing;
 }
 
-// Report a missing tool as itself, before any stage runs. `bun` is not part of
-// the documented Node and pnpm setup, so without this a contributor following
-// CONTRIBUTING gets `bash: bun: command not found` partway through a lane and
-// has to work out which stage needed it.
 function verifyTools(plans) {
   const missing = [];
   const seen = new Set();

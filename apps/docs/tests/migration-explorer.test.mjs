@@ -5,16 +5,10 @@ import { test } from 'node:test';
 import { DISPOSITION_LABELS as CATALOG_DISPOSITION_LABELS, MIGRATION_CATALOG } from '../lib/migration/catalog.ts';
 import { DISPOSITION_LABELS, EXPLORER_ROWS, buildFacets, filterRows } from '../lib/migration/explorer.ts';
 
-// The explorer exists to answer one question: "my build printed this name, what
-// replaces it?" These tests protect that path, not the rendering.
-
 test('every catalog entry becomes a row', () => {
   assert.equal(EXPLORER_ROWS.length, MIGRATION_CATALOG.entries.length);
 });
 
-// The explorer and the generated page print the same disposition text. A second
-// definition would let them drift with nothing failing, so the explorer
-// re-exports the catalog's mapping rather than declaring its own.
 test('disposition labels come from the catalog, not a copy', async () => {
   const source = await readFile(new URL('../lib/migration/explorer.ts', import.meta.url), 'utf8');
 
@@ -26,11 +20,6 @@ test('disposition labels come from the catalog, not a copy', async () => {
   );
 });
 
-// AIDEV-NOTE: The reason `v1Symbols` exists. A reader who hit `ZoomMode` has
-// that exact string and nothing else; the row is labelled
-// `superdoc/ui type exports`, which they would never think to search for. If
-// this breaks, the grouped entry becomes unreachable by the only name the
-// reader has.
 test('searching a grouped symbol finds the row that covers it', () => {
   for (const symbol of ['ZoomMode', 'DocumentExportInput', 'ContextMenuContribution']) {
     const matches = filterRows(EXPLORER_ROWS, { search: symbol });
@@ -113,8 +102,6 @@ test('facets cover every row and omit empty ones', () => {
   assert.equal(sum(facets.failureModes), EXPLORER_ROWS.length, 'failure modes must partition the rows');
   assert.equal(sum(facets.dispositions), EXPLORER_ROWS.length, 'dispositions must partition the rows');
 
-  // A zero-count chip is a dead end. The catalog has no mechanical entries, so
-  // that facet must not render at all.
   for (const facet of [...facets.failureModes, ...facets.dispositions]) {
     assert.ok(facet.count > 0, `${facet.label} renders with no rows behind it`);
   }

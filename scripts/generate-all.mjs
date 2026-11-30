@@ -1,20 +1,5 @@
 #!/usr/bin/env node
 
-/**
- * Full generation DAG — produces all derived artifacts from source-of-truth inputs.
- *
- * Phases (after cleanup: 1, 2-3, and 4 run concurrently; 3 requires 2):
- *   1. docapi:sync             → packages/document-api/generated/**
- *   2. cli:export-sdk-contract → apps/cli/generated/sdk-contract.json
- *   3. sdk codegen             → generated clients, tool catalogs, and native-binary embeddings
- *   4. @superdoc/fonts generate → packages/fonts/src/{asset-urls,bundled-families}.ts (from font-system)
- *
- * Before generation, gitignored output directories are cleaned to prevent stale file accumulation.
- *
- * Documentation is not generated here. The documentation site owns its own
- * reference and regenerates it during dev, build, test, and typecheck.
- */
-
 import { spawn } from 'node:child_process';
 import { rm } from 'node:fs/promises';
 import path from 'node:path';
@@ -61,7 +46,6 @@ async function clean() {
 async function main() {
   console.log('generate:all — producing all derived artifacts...\n');
 
-  // Clean stale outputs
   await clean();
 
   await runGenerationPhases();

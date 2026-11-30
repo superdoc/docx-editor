@@ -39,7 +39,7 @@ describe('historical prefixes at the current paragraph text start', () => {
 });
 
 describe('resolveListTextStartPx', () => {
-  const mockMeasureMarkerText = (text: string): number => text.length * 8; // 8px per character
+  const mockMeasureMarkerText = (text: string): number => text.length * 8;
   const twipsToPx = (twips: number): number => twips / 15;
 
   describe('edge cases and validation', () => {
@@ -62,7 +62,7 @@ describe('resolveListTextStartPx', () => {
         },
       };
       const result = resolveListTextStartPx(wordLayout, 0, 0, 0, mockMeasureMarkerText);
-      expect(result).toBe(0); // markerStartPos(0) + markerTextWidth(0)
+      expect(result).toBe(0);
     });
 
     it('handles negative markerBoxWidthPx by using 0', () => {
@@ -73,7 +73,7 @@ describe('resolveListTextStartPx', () => {
         },
       };
       const result = resolveListTextStartPx(wordLayout, 0, 0, 0, mockMeasureMarkerText);
-      expect(result).toBe(0); // markerStartPos(0) + markerTextWidth(0)
+      expect(result).toBe(0);
     });
 
     it('handles NaN markerX in firstLineIndentMode by falling back to standard calculation', () => {
@@ -86,8 +86,6 @@ describe('resolveListTextStartPx', () => {
         },
       };
       const result = resolveListTextStartPx(wordLayout, 36, 0, 18, mockMeasureMarkerText);
-      // When markerX is NaN, falls back to: indentLeft - hanging + firstLine = 36 - 18 + 0 = 18
-      // markerStartPos(18) + glyphWidth(20) = 38
       expect(result).toBe(38);
     });
   });
@@ -104,20 +102,20 @@ describe('resolveListTextStartPx', () => {
           firstLineIndentMode: true,
         };
         const result = resolveListTextStartPx(wordLayout, 0, 0, 0, mockMeasureMarkerText);
-        expect(result).toBe(15 + SPACE_SUFFIX_GAP_PX); // 15 + 4 = 19
+        expect(result).toBe(15 + SPACE_SUFFIX_GAP_PX);
       });
 
       it('uses measured width when glyphWidthPx not provided', () => {
         const wordLayout: MinimalWordLayout = {
           marker: {
-            markerText: 'ABC', // 3 chars * 8px = 24px
+            markerText: 'ABC',
             markerX: 0,
             suffix: 'space',
           },
           firstLineIndentMode: true,
         };
         const result = resolveListTextStartPx(wordLayout, 0, 0, 0, mockMeasureMarkerText);
-        expect(result).toBe(24 + SPACE_SUFFIX_GAP_PX); // 24 + 4 = 28
+        expect(result).toBe(24 + SPACE_SUFFIX_GAP_PX);
       });
     });
 
@@ -132,7 +130,7 @@ describe('resolveListTextStartPx', () => {
           firstLineIndentMode: true,
         };
         const result = resolveListTextStartPx(wordLayout, 0, 0, 0, mockMeasureMarkerText);
-        expect(result).toBe(30); // markerX(10) + glyphWidth(20)
+        expect(result).toBe(30);
       });
     });
 
@@ -147,7 +145,7 @@ describe('resolveListTextStartPx', () => {
           textStartPx: 48,
         };
         const result = resolveListTextStartPx(wordLayout, 0, 0, 0, mockMeasureMarkerText);
-        expect(result).toBe(48); // Advances to textStartPx
+        expect(result).toBe(48);
       });
     });
   });
@@ -165,11 +163,6 @@ describe('resolveListTextStartPx', () => {
         const indentLeft = 36;
         const firstLine = 0;
         const hanging = 18;
-        // markerStartPos = 36 - 18 + 0 = 18
-        // currentPos = 18 + 20 = 38
-        // textStart = 36, tabWidth = 36 - 38 = -2 → overflow
-        // nextDefaultTab = 38 + 48 - (38 % 48) = 48
-        // result = 48
         const result = resolveListTextStartPx(wordLayout, indentLeft, firstLine, hanging, mockMeasureMarkerText);
         expect(result).toBe(48);
       });
@@ -186,8 +179,6 @@ describe('resolveListTextStartPx', () => {
         const indentLeft = 36;
         const firstLine = 0;
         const hanging = 18;
-        // markerStartPos = 18, currentPos = 38, textStartPx=50 => gap = max(50-38=12, gutter 8) = 12
-        // result = 38 + 12 = 50
         const result = resolveListTextStartPx(wordLayout, indentLeft, firstLine, hanging, mockMeasureMarkerText);
         expect(result).toBe(50);
       });
@@ -260,7 +251,7 @@ describe('resolveListTextStartPx', () => {
         tabsPx: [24, 48, 72],
         marker: {
           markerX: 0,
-          glyphWidthPx: 18, // currentPos = 0 + 18 = 18
+          glyphWidthPx: 18,
           suffix: 'tab',
         },
       };
@@ -294,10 +285,10 @@ describe('resolveListTextStartPx', () => {
     it('uses the next default tab stop when no explicit tab stop is found', () => {
       const wordLayout: MinimalWordLayout = {
         firstLineIndentMode: true,
-        tabsPx: [12, 24], // All tabs before marker end
+        tabsPx: [12, 24],
         marker: {
           markerX: 0,
-          glyphWidthPx: 30, // currentPos = 30
+          glyphWidthPx: 30,
           textStartX: 56,
           suffix: 'tab',
         },
@@ -340,8 +331,8 @@ describe('resolveListTextStartPx', () => {
         firstLineIndentMode: true,
         marker: {
           markerX: 0,
-          glyphWidthPx: 20, // currentPos = 20
-          textStartX: 22, // Would give tabWidth = 2, less than LIST_MARKER_GAP (8)
+          glyphWidthPx: 20,
+          textStartX: 22,
           suffix: 'tab',
         },
       };
@@ -399,15 +390,11 @@ describe('resolveListTextStartPx', () => {
     });
 
     it('ignores later paragraph tab stops when textStartPx is present', () => {
-      // Regression: tabs after the inherited text start are for inline w:tab
-      // characters, not list-prefix positioning.
       const wordLayout: MinimalWordLayout = {
         marker: { glyphWidthPx: 10, suffix: 'tab' },
         textStartPx: 24,
         tabsPx: [48, 96],
       };
-      // markerStart = 24 - 18 = 6, markerContentEnd = 16
-      // textStartPx = 24 clears the glyph → used directly
       const result = resolveListTextStartPx(wordLayout, 24, 0, 18, mockMeasureMarkerText);
 
       expect(result).toBe(24);
@@ -419,14 +406,14 @@ describe('resolveListTextStartPx', () => {
           glyphWidthPx: 6,
           suffix: 'tab',
         },
-        textStartPx: 90, // inherited numbering left: 1350 twips
-        tabsPx: [42], // explicit paragraph tab: 630 twips
+        textStartPx: 90,
+        tabsPx: [42],
       };
 
       const geometry = resolveListMarkerGeometry(wordLayout, 90, 0, 66, mockMeasureMarkerText);
 
       expect(geometry).toEqual({
-        markerStartPx: 24, // inherited left 1350 twips - direct hanging 990 twips
+        markerStartPx: 24,
         markerTextWidthPx: 6,
         textStartPx: 42,
         suffixWidthPx: 12,
@@ -437,13 +424,13 @@ describe('resolveListTextStartPx', () => {
       const marker: MinimalMarker = { glyphWidthPx: 6, suffix: 'tab' };
       const controlLayout: MinimalWordLayout = {
         marker,
-        textStartPx: 42, // direct left: 630 twips
+        textStartPx: 42,
         tabsPx: [42],
       };
       const reproLayout: MinimalWordLayout = {
         marker,
-        textStartPx: 90, // inherited numbering left: 1350 twips
-        tabsPx: [42], // explicit paragraph tab: 630 twips
+        textStartPx: 90,
+        tabsPx: [42],
       };
 
       const controlTextStart = resolveListTextStartPx(controlLayout, 42, 0, 18, mockMeasureMarkerText);
@@ -523,8 +510,8 @@ describe('resolveListTextStartPx', () => {
     it('uses an explicit suffix tab before the next default stop when firstLine=0 overruns the indent target', () => {
       const wordLayout: MinimalWordLayout = {
         marker: { glyphWidthPx: 6, suffix: 'tab' },
-        textStartPx: 24, // direct left: 360 twips
-        tabsPx: [42], // explicit paragraph tab: 630 twips
+        textStartPx: 24,
+        tabsPx: [42],
       };
 
       const geometry = resolveListMarkerGeometry(wordLayout, 24, 0, 0, mockMeasureMarkerText);
@@ -550,12 +537,10 @@ describe('resolveListTextStartPx', () => {
     });
 
     it('ignores numbering-tab metadata drift in tabsPx', () => {
-      // Regression (list-mixed-abstract-ids): numbering tab metadata in tabsPx
-      // must not nudge text a few px past the hanging-indent text start.
       const wordLayout: MinimalWordLayout = {
         marker: { glyphWidthPx: 8, suffix: 'tab' },
         textStartPx: 24,
-        tabsPx: [26], // numbering tab slightly past textStartPx
+        tabsPx: [26],
       };
       const result = resolveListTextStartPx(wordLayout, 24, 0, 18, mockMeasureMarkerText);
 
@@ -563,12 +548,10 @@ describe('resolveListTextStartPx', () => {
     });
 
     it('leaves later inline tabs alone when resolving list prefix', () => {
-      // Regression (HVY-20): a later paragraph tab stop (e.g. after "Payment.")
-      // must not be consumed by the list-prefix helper.
       const wordLayout: MinimalWordLayout = {
         marker: { glyphWidthPx: 6, suffix: 'tab' },
         textStartPx: 24,
-        tabsPx: [192], // far-right tab for inline w:tab use
+        tabsPx: [192],
       };
       const result = resolveListTextStartPx(wordLayout, 24, 0, 18, mockMeasureMarkerText);
 
@@ -576,18 +559,9 @@ describe('resolveListTextStartPx', () => {
     });
 
     it('advances a right-justified marker to the hanging text start, not the fixed gutter (SD-3778)', () => {
-      // Regression (SD-3778): a right-justified numbering marker (e.g. a roman
-      // "i." level) separates from its text with a tab that lands at the same
-      // stop the painter targets via computeTabWidth — the hanging text start,
-      // not the fixed LIST_MARKER_GAP gutter. Using the gutter left the caret /
-      // text-start ~one glyph left of the painted text, so clicking between two
-      // characters placed the caret over the wrong character.
       const wordLayout: MinimalWordLayout = {
         marker: { glyphWidthPx: 10, justification: 'right', suffix: 'tab' },
       };
-      // indentLeft 144, firstLine 0, hanging 12 -> anchor = markerContentEnd = 132.
-      // computeTabWidth (right, no positive first-line indent) -> hanging (12),
-      // so text starts at 144 — NOT 132 + gutter(8) = 140.
       const result = resolveListTextStartPx(wordLayout, 144, 0, 12, mockMeasureMarkerText);
       expect(result).toBe(144);
     });
@@ -631,12 +605,6 @@ describe('resolveListTextStartPx', () => {
       const indentLeft = 36;
       const firstLine = 0;
       const hanging = 18;
-      // markerStartPos = indentLeft - hanging + firstLine = 36 - 18 + 0 = 18
-      // currentPos = 18 + 18 = 36
-      // textStart = indentLeft + firstLine = 36 + 0 = 36
-      // tabWidth = textStart - currentPos = 36 - 36 = 0 → overflow
-      // nextDefaultTab = 36 + 48 - (36 % 48) = 48
-      // result = 48
       const result = resolveListTextStartPx(wordLayout, indentLeft, firstLine, hanging, mockMeasureMarkerText);
       expect(result).toBe(48);
     });
@@ -644,19 +612,13 @@ describe('resolveListTextStartPx', () => {
     it('uses minimum gutter when currentPos exceeds textStart', () => {
       const wordLayout: MinimalWordLayout = {
         marker: {
-          glyphWidthPx: 30, // Long marker
+          glyphWidthPx: 30,
           suffix: 'tab',
         },
       };
       const indentLeft = 36;
       const firstLine = 0;
       const hanging = 18;
-      // markerStartPos = 36 - 18 + 0 = 18
-      // currentPos = 18 + 30 = 48
-      // textStart = 36 + 0 = 36
-      // tabWidth = textStart - currentPos = 36 - 48 = -12 → overflow
-      // nextDefaultTab = 48 + 48 - (48 % 48) = 96
-      // result = 96
       const result = resolveListTextStartPx(wordLayout, indentLeft, firstLine, hanging, mockMeasureMarkerText);
       expect(result).toBe(96);
     });
@@ -671,12 +633,8 @@ describe('resolveListTextStartPx', () => {
       const indentLeft = 36;
       const firstLine = 0;
       const hanging = 18;
-      // markerStartPos = 36 - 18 + 0 = 18
-      // currentPos = 18 + 10 = 28
-      // textStart = 36 + 0 = 36
-      // gap = 36 - 28 = 8, so text starts at the indent target.
       const result = resolveListTextStartPx(wordLayout, indentLeft, firstLine, hanging, mockMeasureMarkerText);
-      expect(result).toBe(36); // textStart
+      expect(result).toBe(36);
     });
 
     it('uses actual tab width when positive (matches renderer)', () => {
@@ -689,66 +647,41 @@ describe('resolveListTextStartPx', () => {
       const indentLeft = 36;
       const firstLine = 0;
       const hanging = 18;
-      // markerStartPos = 36 - 18 + 0 = 18
-      // currentPos = 18 + 12 = 30
-      // textStart = 36 + 0 = 36
-      // tabWidth = 36 - 30 = 6 (positive, used as-is to match renderer)
       const result = resolveListTextStartPx(wordLayout, indentLeft, firstLine, hanging, mockMeasureMarkerText);
-      expect(result).toBe(36); // text starts at textStart position
+      expect(result).toBe(36);
     });
   });
 
-  // ---------------------------------------------------------------------------
-  // Step 8 hotfix regression guards
-  //
-  // These tests lock the hanging-overflow safeguard behavior that prevents
-  // the 48px DEFAULT_TAB_INTERVAL_PX jump. Each test targets a specific
-  // branch in Step 8 (standard hanging mode, lines 318–346).
-  // ---------------------------------------------------------------------------
-
   describe('Step 8: hanging-overflow advances to next default tab stop', () => {
     it('advances to next default tab stop when marker overruns hanging space', () => {
-      // Marker wider than hanging indent, no textStartPx.
-      // Must advance to next 48px-aligned tab stop, matching the renderer's computeTabWidth().
       const wordLayout: MinimalWordLayout = {
         marker: {
-          glyphWidthPx: 25, // wider than hanging (18px)
+          glyphWidthPx: 25,
           suffix: 'tab',
         },
       };
       const indentLeft = 36;
       const hanging = 18;
-      // markerStartPos = 36 - 18 = 18
-      // currentPosStandard = 18 + 25 = 43 (past indentLeft 36)
-      // textStart = 36, tabWidth = 36 - 43 = -7 → overflow
-      // nextDefaultTab = 43 + 48 - (43 % 48) = 48
       const result = resolveListTextStartPx(wordLayout, indentLeft, 0, hanging, mockMeasureMarkerText);
 
-      expect(result).toBe(48); // advances to next default tab stop
+      expect(result).toBe(48);
     });
 
     it('advances to next default tab stop when marker reaches the indent target', () => {
-      // Edge case: marker width equals the hanging indent, so there is no
-      // positive gap before the indent target.
       const wordLayout: MinimalWordLayout = {
         marker: {
-          glyphWidthPx: 18, // exactly equals hanging
+          glyphWidthPx: 18,
           suffix: 'tab',
         },
       };
       const indentLeft = 36;
       const hanging = 18;
-      // markerStartPos = 36 - 18 = 18
-      // currentPosStandard = 18 + 18 = 36 (exactly at indentLeft)
-      // textStart = 36, currentPosStandard has reached textStart, so advance.
-      // nextDefaultTab = 36 + 48 - (36 % 48) = 48
       const result = resolveListTextStartPx(wordLayout, indentLeft, 0, hanging, mockMeasureMarkerText);
 
-      expect(result).toBe(48); // advances to next default tab stop
+      expect(result).toBe(48);
     });
 
     it('advances to next default tab stop when hanging is zero and no textStartPx', () => {
-      // hanging=0 → markerStartPos = indentLeft, textStart = indentLeft → tabWidth = -markerWidth
       const wordLayout: MinimalWordLayout = {
         marker: {
           glyphWidthPx: 10,
@@ -757,13 +690,9 @@ describe('resolveListTextStartPx', () => {
       };
       const indentLeft = 24;
       const hanging = 0;
-      // markerStartPos = 24 - 0 = 24
-      // currentPosStandard = 24 + 10 = 34
-      // textStart = 24, tabWidth = 24 - 34 = -10 → overflow
-      // nextDefaultTab = 34 + 48 - (34 % 48) = 48
       const result = resolveListTextStartPx(wordLayout, indentLeft, 0, hanging, mockMeasureMarkerText);
 
-      expect(result).toBe(48); // advances to next default tab stop
+      expect(result).toBe(48);
     });
   });
 
@@ -778,12 +707,9 @@ describe('resolveListTextStartPx', () => {
       };
       const indentLeft = 36;
       const hanging = 18;
-      // markerStartPos = 36 - 18 = 18
-      // currentPosStandard = 18 + 10 = 28
-      // gap = max(36 - 28, 8) = max(8, 8) = 8
       const result = resolveListTextStartPx(wordLayout, indentLeft, 0, hanging, mockMeasureMarkerText);
 
-      expect(result).toBe(36); // 28 + 8 = 36
+      expect(result).toBe(36);
     });
 
     it('uses textStartPx directly when it already clears the visible marker glyph', () => {
@@ -796,9 +722,6 @@ describe('resolveListTextStartPx', () => {
       };
       const indentLeft = 36;
       const hanging = 18;
-      // markerStartPos = 36 - 18 = 18
-      // markerContentEnd = 18 + 15 = 33
-      // textStartPx = 36 already clears the visible marker glyph, so it is used as-is
       const result = resolveListTextStartPx(wordLayout, indentLeft, 0, hanging, mockMeasureMarkerText);
 
       expect(result).toBe(36);
@@ -829,12 +752,9 @@ describe('resolveListTextStartPx', () => {
       };
       const indentLeft = 36;
       const hanging = 18;
-      // markerStartPos = 36 - 18 = 18
-      // currentPosStandard = 18 + 8 = 26
-      // textStart = 36, tabWidth = 36 - 26 = 10 (>= LIST_MARKER_GAP, used as-is)
       const result = resolveListTextStartPx(wordLayout, indentLeft, 0, hanging, mockMeasureMarkerText);
 
-      expect(result).toBe(36); // 26 + 10 = 36
+      expect(result).toBe(36);
     });
 
     it('uses actual tab width for small positive gap (matches renderer)', () => {
@@ -846,11 +766,9 @@ describe('resolveListTextStartPx', () => {
       };
       const indentLeft = 36;
       const hanging = 18;
-      // markerStartPos = 18, currentPosStandard = 18 + 14 = 32
-      // textStart = 36, tabWidth = 36 - 32 = 4 (used as-is, matching renderer)
       const result = resolveListTextStartPx(wordLayout, indentLeft, 0, hanging, mockMeasureMarkerText);
 
-      expect(result).toBe(36); // text starts at textStart position (indentLeft)
+      expect(result).toBe(36);
     });
   });
 
@@ -858,10 +776,10 @@ describe('resolveListTextStartPx', () => {
     it('uses a close explicit tab stop without flooring to LIST_MARKER_GAP', () => {
       const wordLayout: MinimalWordLayout = {
         firstLineIndentMode: true,
-        tabsPx: [22], // tab at 22, just 2px past marker end at 20
+        tabsPx: [22],
         marker: {
           markerX: 0,
-          glyphWidthPx: 20, // currentPos = 20
+          glyphWidthPx: 20,
           suffix: 'tab',
         },
       };
@@ -873,45 +791,29 @@ describe('resolveListTextStartPx', () => {
     it('uses real tab stop gap when it exceeds LIST_MARKER_GAP', () => {
       const wordLayout: MinimalWordLayout = {
         firstLineIndentMode: true,
-        tabsPx: [36], // tab at 36, 16px past marker end at 20
+        tabsPx: [36],
         marker: {
           markerX: 0,
-          glyphWidthPx: 20, // currentPos = 20
+          glyphWidthPx: 20,
           suffix: 'tab',
         },
       };
       const result = resolveListTextStartPx(wordLayout, 0, 0, 0, mockMeasureMarkerText);
 
-      // tabWidth = 36 - 20 = 16, which is >= LIST_MARKER_GAP → used as-is
       expect(result).toBe(36);
     });
   });
 
-  // ---------------------------------------------------------------------------
-  // Regression-value tests
-  //
-  // These use representative indent/hanging/marker-width values from common
-  // DOCX list patterns to guard against regressions in real-world documents.
-  // Values derived from word-layout defaults:
-  //   DEFAULT_LIST_INDENT_BASE_PX = 24
-  //   DEFAULT_LIST_INDENT_STEP_PX = 24
-  //   DEFAULT_LIST_HANGING_PX = 18
-  // ---------------------------------------------------------------------------
-
   describe('regression-value tests (representative doc patterns)', () => {
-    // Pattern: standard level-1 list (indentLeft=24, hanging=18)
-    // Common in most DOCX files. Marker sits in the 18px hanging area.
     describe('standard level-1 list (indentLeft=24, hanging=18)', () => {
       it('short numbered marker "1." fits in hanging area', () => {
         const wordLayout: MinimalWordLayout = {
           marker: { glyphWidthPx: 8, suffix: 'tab' },
           textStartPx: 24,
         };
-        // markerStartPos = 24 - 18 = 6, currentPosStandard = 6 + 8 = 14
-        // gap = max(24 - 14, 8) = max(10, 8) = 10
         const result = resolveListTextStartPx(wordLayout, 24, 0, 18, mockMeasureMarkerText);
 
-        expect(result).toBe(24); // text starts at indentLeft
+        expect(result).toBe(24);
       });
 
       it('wide numbered marker "viii." overflows hanging area and snaps to next default tab stop', () => {
@@ -919,11 +821,9 @@ describe('resolveListTextStartPx', () => {
           marker: { glyphWidthPx: 22, suffix: 'tab' },
           textStartPx: 24,
         };
-        // markerStartPos = 6, markerContentEnd = 6 + 22 = 28
-        // overflow (28 > 24) → snap to next default tab stop after 28 = 48
         const result = resolveListTextStartPx(wordLayout, 24, 0, 18, mockMeasureMarkerText);
 
-        expect(result).toBe(DEFAULT_TAB_INTERVAL_PX); // 48
+        expect(result).toBe(DEFAULT_TAB_INTERVAL_PX);
       });
 
       it('bullet marker "•" fits comfortably in hanging area', () => {
@@ -931,39 +831,30 @@ describe('resolveListTextStartPx', () => {
           marker: { glyphWidthPx: 6, suffix: 'tab' },
           textStartPx: 24,
         };
-        // markerStartPos = 6, currentPosStandard = 6 + 6 = 12
-        // gap = max(24 - 12, 8) = max(12, 8) = 12
         const result = resolveListTextStartPx(wordLayout, 24, 0, 18, mockMeasureMarkerText);
 
-        expect(result).toBe(24); // text starts at indentLeft
+        expect(result).toBe(24);
       });
     });
 
-    // Pattern: level-2 list (indentLeft=48, hanging=18)
     describe('level-2 list (indentLeft=48, hanging=18)', () => {
       it('sub-item marker fits in hanging area', () => {
         const wordLayout: MinimalWordLayout = {
           marker: { glyphWidthPx: 12, suffix: 'tab' },
           textStartPx: 48,
         };
-        // markerStartPos = 48 - 18 = 30, markerContentEnd = 30 + 12 = 42
-        // textStartPx = 48 already clears the visible marker glyph, so it is used as-is
         const result = resolveListTextStartPx(wordLayout, 48, 0, 18, mockMeasureMarkerText);
 
         expect(result).toBe(48);
       });
     });
 
-    // Pattern: tiny spacing (small indents, marker nearly fills available space)
-    // Representative of tight-spacing documents like tiny-spacing.docx
     describe('tiny spacing pattern (small indents)', () => {
       it('marker fills entire indent with no overflow', () => {
         const wordLayout: MinimalWordLayout = {
           marker: { glyphWidthPx: 10, suffix: 'tab' },
           textStartPx: 12,
         };
-        // indentLeft=12, hanging=12 → markerStartPos = 0
-        // markerContentEnd = 10, so textStartPx = 12 is valid and used directly
         const result = resolveListTextStartPx(wordLayout, 12, 0, 12, mockMeasureMarkerText);
 
         expect(result).toBe(12);
@@ -974,29 +865,21 @@ describe('resolveListTextStartPx', () => {
           marker: { glyphWidthPx: 15, suffix: 'tab' },
           textStartPx: 12,
         };
-        // indentLeft=12, hanging=10 → markerStartPos = 2
-        // markerContentEnd = 2 + 15 = 17, overflows textStartPx=12
-        // → snap to next default tab stop after 17 = 48
         const result = resolveListTextStartPx(wordLayout, 12, 0, 10, mockMeasureMarkerText);
 
-        expect(result).toBe(DEFAULT_TAB_INTERVAL_PX); // 48
+        expect(result).toBe(DEFAULT_TAB_INTERVAL_PX);
       });
     });
 
-    // Pattern: legal numbering (wider markers like "(a)", "1.1.1")
-    // Representative of template_format.docx and sd-1356 patterns
     describe('legal numbering pattern (wide markers)', () => {
       it('compound marker "1.1.1" overflows standard hanging and snaps to next default tab stop', () => {
         const wordLayout: MinimalWordLayout = {
           marker: { glyphWidthPx: 30, suffix: 'tab' },
           textStartPx: 36,
         };
-        // indentLeft=36, hanging=18 → markerStartPos = 18
-        // markerContentEnd = 18 + 30 = 48 (overflows textStartPx=36)
-        // → snap to next default tab stop strictly past 48 = 48 + 48 = 96
         const result = resolveListTextStartPx(wordLayout, 36, 0, 18, mockMeasureMarkerText);
 
-        expect(result).toBe(2 * DEFAULT_TAB_INTERVAL_PX); // 96
+        expect(result).toBe(2 * DEFAULT_TAB_INTERVAL_PX);
       });
 
       it('parenthetical marker "(a)" fits in standard hanging', () => {
@@ -1004,41 +887,29 @@ describe('resolveListTextStartPx', () => {
           marker: { glyphWidthPx: 16, suffix: 'tab' },
           textStartPx: 36,
         };
-        // indentLeft=36, hanging=18 → markerStartPos = 18
-        // markerContentEnd = 18 + 16 = 34
-        // textStartPx = 36 already clears the visible marker glyph, so it is used directly
         const result = resolveListTextStartPx(wordLayout, 36, 0, 18, mockMeasureMarkerText);
 
         expect(result).toBe(36);
       });
     });
 
-    // Pattern: no textStartPx (wordLayout missing or textStartPx absent)
-    // Falls to implicit indent fallback in Step 8
     describe('implicit indent fallback (no textStartPx)', () => {
       it('level-1 list with no textStartPx uses indentLeft', () => {
         const wordLayout: MinimalWordLayout = {
           marker: { glyphWidthPx: 8, suffix: 'tab' },
-          // textStartPx intentionally omitted
         };
-        // markerStartPos = 24 - 18 = 6, currentPosStandard = 6 + 8 = 14
-        // textStart = 24, tabWidth = 24 - 14 = 10 (>= LIST_MARKER_GAP)
         const result = resolveListTextStartPx(wordLayout, 24, 0, 18, mockMeasureMarkerText);
 
-        expect(result).toBe(24); // text at indentLeft
+        expect(result).toBe(24);
       });
 
       it('wide marker with no textStartPx advances to next default tab stop', () => {
         const wordLayout: MinimalWordLayout = {
           marker: { glyphWidthPx: 25, suffix: 'tab' },
-          // textStartPx intentionally omitted
         };
-        // markerStartPos = 24 - 18 = 6, currentPosStandard = 6 + 25 = 31
-        // textStart = 24, tabWidth = 24 - 31 = -7 → overflow
-        // nextDefaultTab = 31 + 48 - (31 % 48) = 48
         const result = resolveListTextStartPx(wordLayout, 24, 0, 18, mockMeasureMarkerText);
 
-        expect(result).toBe(48); // advances to next default tab stop
+        expect(result).toBe(48);
       });
     });
   });
@@ -1054,14 +925,14 @@ describe('resolveListTextStartPx', () => {
       const wordLayout: MinimalWordLayout = {
         marker: {
           glyphWidthPx: 25,
-          markerText: 'ABC', // Should not be measured
+          markerText: 'ABC',
           suffix: 'nothing',
         },
       };
 
       const result = resolveListTextStartPx(wordLayout, 0, 0, 0, trackingMeasure);
-      expect(result).toBe(25); // Uses glyphWidthPx
-      expect(measureCalls).toHaveLength(0); // measureMarkerText not called
+      expect(result).toBe(25);
+      expect(measureCalls).toHaveLength(0);
     });
 
     it('measures markerText when glyphWidthPx not provided', () => {
@@ -1073,14 +944,14 @@ describe('resolveListTextStartPx', () => {
 
       const wordLayout: MinimalWordLayout = {
         marker: {
-          markerText: 'ABC', // 3 * 8 = 24
+          markerText: 'ABC',
           suffix: 'nothing',
         },
       };
 
       const result = resolveListTextStartPx(wordLayout, 0, 0, 0, trackingMeasure);
-      expect(result).toBe(24); // Measured width
-      expect(measureCalls).toEqual(['ABC']); // measureMarkerText called
+      expect(result).toBe(24);
+      expect(measureCalls).toEqual(['ABC']);
     });
 
     it('falls back to markerBoxWidthPx when measurement fails', () => {
@@ -1095,7 +966,7 @@ describe('resolveListTextStartPx', () => {
       };
 
       const result = resolveListTextStartPx(wordLayout, 0, 0, 0, failingMeasure);
-      expect(result).toBe(20); // Uses markerBoxWidthPx fallback
+      expect(result).toBe(20);
     });
 
     it('uses 0 when no width information available', () => {
@@ -1106,7 +977,7 @@ describe('resolveListTextStartPx', () => {
       };
 
       const result = resolveListTextStartPx(wordLayout, 0, 0, 0, mockMeasureMarkerText);
-      expect(result).toBe(0); // All widths default to 0
+      expect(result).toBe(0);
     });
   });
 });

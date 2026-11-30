@@ -26,10 +26,6 @@ test('a package that does not exist reads as not found', () => {
 });
 
 test('a 404 for an unpublished package reads as not found', () => {
-  // npm returns byte-identical text for "does not exist" and "you cannot see
-  // it", both ending in the permission wording, so the registry does not leak
-  // private package existence. Classifying on that phrase would reject a
-  // genuinely unpublished package, which is exactly what a first publish is.
   assert.equal(
     isVersionLookupNotFoundError(
       asError(
@@ -62,16 +58,10 @@ test('transport failures never read as not found', () => {
 });
 
 test('an unrecognised failure is not treated as absence', () => {
-  // Fail closed: an error we cannot classify must stop the publish rather than
-  // imply the version is free.
   assert.equal(isVersionLookupNotFoundError(asError('something unexpected went wrong')), false);
 });
 
 test('publishPackage can be driven without touching a registry', () => {
-  // The single-name publisher binds its lookup once for the common path. A
-  // caller that passes effects must be able to intercept both the lookup and
-  // the commands, the same way the dual-name flow does, or this path can only
-  // be exercised against the real registry.
   const { publishPackage } = require('../npm-publish-package.cjs');
   const calls = [];
 

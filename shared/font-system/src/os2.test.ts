@@ -1,23 +1,18 @@
 import { describe, it, expect } from 'vite-plus/test';
 import { parseEmbeddingPolicy } from './os2';
 
-/**
- * Build a minimal SFNT font with a single OS/2 table at a known offset, so the parser can be tested
- * deterministically without a real font fixture. Layout: 12-byte offset table + one 16-byte table
- * directory record (tag "OS/2") + the OS/2 table (only usWeightClass/fsType/fsSelection are set).
- */
 function makeFont(opts: { usWeightClass: number; fsType: number; fsSelection: number; tag?: string }): ArrayBuffer {
   const tag = opts.tag ?? 'OS/2';
-  const os2Offset = 28; // 12 (offset table) + 16 (one directory record)
-  const os2Length = 64; // through fsSelection @62-63
+  const os2Offset = 28;
+  const os2Length = 64;
   const buf = new ArrayBuffer(os2Offset + os2Length);
   const dv = new DataView(buf);
-  dv.setUint32(0, 0x00010000); // sfnt version (TrueType)
-  dv.setUint16(4, 1); // numTables
+  dv.setUint32(0, 0x00010000);
+  dv.setUint16(4, 1);
   for (let i = 0; i < 4; i += 1) dv.setUint8(12 + i, tag.charCodeAt(i));
-  dv.setUint32(16, 0); // checksum
-  dv.setUint32(20, os2Offset); // table offset
-  dv.setUint32(24, os2Length); // table length
+  dv.setUint32(16, 0);
+  dv.setUint32(20, os2Offset);
+  dv.setUint32(24, os2Length);
   dv.setUint16(os2Offset + 4, opts.usWeightClass);
   dv.setUint16(os2Offset + 8, opts.fsType);
   dv.setUint16(os2Offset + 62, opts.fsSelection);
@@ -65,15 +60,12 @@ describe('parseEmbeddingPolicy (OS/2)', () => {
   });
 
   it('returns null for non-SFNT / truncated bytes and for a font with no OS/2 table', () => {
-    expect(parseEmbeddingPolicy(new ArrayBuffer(4))).toBeNull(); // too short
+    expect(parseEmbeddingPolicy(new ArrayBuffer(4))).toBeNull();
     expect(parseEmbeddingPolicy(makeFont({ usWeightClass: 400, fsType: 0, fsSelection: 0, tag: 'cmap' }))).toBeNull();
   });
 
   it('honors a typed-array view byteOffset (a subarray into a larger pooled buffer)', () => {
     const font = makeFont({ usWeightClass: 700, fsType: 0x0002, fsSelection: 0x01 });
-    // Place the font at a non-zero offset inside a bigger buffer, then view it via subarray - the
-    // shape a deobfuscated Node Buffer / Uint8Array.subarray() takes. Reading from buffer offset 0
-    // would parse the leading padding, not the font.
     const padded = new Uint8Array(font.byteLength + 128);
     padded.set(new Uint8Array(font), 64);
     const view = padded.subarray(64, 64 + font.byteLength);

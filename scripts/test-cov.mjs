@@ -1,12 +1,4 @@
 #!/usr/bin/env node
-/*
- * Runs coverage across the whole monorepo through Vite+ (`vp test run`).
- * Usage: npm run test:cov -- [path/glob or flags]
- *
- * Notes:
- * - Aggregates coverage for the superdoc package.
- * - Accepts any Vitest CLI flags and test path globs relative to repo root.
- */
 import { spawn } from 'child_process';
 import path from 'path';
 import fs from 'fs';
@@ -20,10 +12,8 @@ const vpBin = path.resolve(
   process.platform === 'win32' ? 'vp.cmd' : 'vp'
 );
 
-// Pass through any user-provided arguments unchanged
 const userArgs = process.argv.slice(2);
 
-// Default coverage opts suitable for the whole monorepo
 const coverageExcludePatterns = [
   '**/dist/**',
   '**/examples/**',

@@ -84,7 +84,6 @@ function SiteHeader({
   useEffect(() => {
     const controller = new AbortController();
 
-    // Served by functions/api/github-stars.ts, which caches GitHub's answer.
     fetch('/api/github-stars', { signal: controller.signal })
       .then((response) => (response.ok ? response.json() : null))
       .then((data: unknown) => {
@@ -100,11 +99,6 @@ function SiteHeader({
   return (
     <header id='nd-nav' className={`sd-site-header ${className ?? ''}`} {...props}>
       <nav className='sd-site-header-inner' aria-label='Primary navigation'>
-        {/* The brand link and the version share one grid item. The header grid
-            declares three columns, so a fourth child would drop the actions
-            block into an implicit second row and overflow the 64px header. They
-            stay separate elements because a version selector nested inside the
-            home link would not be independently clickable. */}
         <div className='sd-site-brand-group'>
           <Link className='sd-site-brand' href='/' aria-label='SuperDoc documentation home'>
             <Image
@@ -233,9 +227,6 @@ export function DocsArticleHeader(props: ComponentProps<'header'>) {
       themeSwitch={ThemeSwitch ? <ThemeSwitch /> : null}
       mobileMenuTrigger={
         SidebarTrigger ? (
-          /* A distinct icon from the site menu beside it. Two identical
-             hamburgers give no clue that one opens the page tree and the other
-             opens site utilities. */
           <SidebarTrigger className='sd-site-menu-button' aria-label='Browse documentation'>
             <PanelLeft aria-hidden='true' />
           </SidebarTrigger>

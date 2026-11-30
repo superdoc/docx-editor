@@ -8,7 +8,6 @@ import {
   type FontFaceLike,
 } from './index';
 
-/** Extract the quoted family from a CSS `font` shorthand like `16px "Carlito"`. */
 function parseFamily(font: string): string {
   const match = font.match(/"((?:[^"\\]|\\.)*)"/);
   return match ? match[1].replace(/\\(.)/g, '$1') : font.trim().split(/\s+/).slice(1).join(' ');
@@ -28,7 +27,6 @@ class FakeFontFace implements FontFaceLike {
   }
 }
 
-/** Controllable FontFaceSet stand-in: per-family behavior + manual availability. */
 class FakeFontSet implements FontSetLike {
   readonly added: FontFaceLike[] = [];
   readonly removed: FontFaceLike[] = [];
@@ -65,7 +63,6 @@ class FakeFontSet implements FontSetLike {
   }
 }
 
-/** Injectable timer the test can fire by hand, so `timed_out` is deterministic. */
 function makeManualTimer() {
   const pending: Array<() => void> = [];
   return {
@@ -115,12 +112,10 @@ describe('FontRegistry skeleton contract', () => {
     const again = registry.register({ family: 'Carlito', source: 'url(carlito.woff2)' });
 
     expect(again.changed).toBe(false);
-    expect(fontSet.added.filter((f) => f.family === 'Carlito')).toHaveLength(1); // not added twice
+    expect(fontSet.added.filter((f) => f.family === 'Carlito')).toHaveLength(1);
   });
 
   it('treats url() quote variants of the same file as one source (idempotent, not a conflict)', () => {
-    // The bundled pack registers `url(/x.woff2)` (unquoted) while `fonts.add` quotes to
-    // `url("/x.woff2")`. They name the same file, so re-adding must be idempotent, not throw.
     const { registry } = makeRegistry(fontSet);
     registry.register({ family: 'Carlito', source: 'url(/fonts/Carlito.woff2)' });
     const again = registry.register({ family: 'Carlito', source: 'url("/fonts/Carlito.woff2")' });
@@ -128,7 +123,7 @@ describe('FontRegistry skeleton contract', () => {
 
     expect(again.changed).toBe(false);
     expect(singleQuoted.changed).toBe(false);
-    expect(fontSet.added.filter((f) => f.family === 'Carlito')).toHaveLength(1); // not added per-variant
+    expect(fontSet.added.filter((f) => f.family === 'Carlito')).toHaveLength(1);
   });
 
   it('re-registering the same face with a DIFFERENT source throws (no silent overwrite)', () => {
@@ -226,7 +221,7 @@ describe('FontRegistry skeleton contract', () => {
     const [handle] = registry.getRequiredFaces(['Carlito'], 1000);
 
     expect(handle.family).toBe('Carlito');
-    expect(handle.status).toBe('unloaded'); // synchronous snapshot, before the await settles
+    expect(handle.status).toBe('unloaded');
     expect((await handle.ready).status).toBe('loaded');
   });
 
@@ -288,7 +283,6 @@ describe('FontRegistry face-aware APIs', () => {
       descriptors: { weight: 'bold', style: 'normal' },
     });
     expect(registry.getFaceStatus({ family: 'Carlito', weight: '700', style: 'normal' })).toBe('unloaded');
-    // A different face of the same family is not implied by registering one.
     expect(registry.getFaceStatus({ family: 'Carlito', weight: '400', style: 'italic' })).toBe('unloaded');
   });
 
@@ -298,7 +292,7 @@ describe('FontRegistry face-aware APIs', () => {
     const res = await registry.awaitFaceRequest({ family: 'Carlito', weight: '700', style: 'italic' }, 1000);
     expect(res.status).toBe('loaded');
     expect(registry.getFaceStatus({ family: 'Carlito', weight: '700', style: 'italic' })).toBe('loaded');
-    expect(registry.getStatus('Carlito')).toBe('loaded'); // family rollup for diagnostics
+    expect(registry.getStatus('Carlito')).toBe('loaded');
   });
 
   it('passes a text probe through so unicode-range can select a glyph-capable face', async () => {
@@ -317,7 +311,7 @@ describe('FontRegistry face-aware APIs', () => {
     const results = await registry.awaitFaceRequests(
       [
         { family: 'Liberation Sans', weight: '400', style: 'normal' },
-        { family: 'Liberation Sans', weight: '400', style: 'normal' }, // dup
+        { family: 'Liberation Sans', weight: '400', style: 'normal' },
         { family: 'Liberation Sans', weight: '700', style: 'normal' },
       ],
       { timeoutMs: 1000 },
@@ -395,7 +389,6 @@ describe('FontRegistry.registerOwnedFace (document-scoped embedded fonts)', () =
   it('registers a binary face that hasFace sees, and its disposer removes exactly that face', () => {
     const fontSet = new FakeFontSet();
     const { registry } = makeRegistry(fontSet);
-    // Two embedded faces of one family (binary) + an unrelated bundled/customer (URL) face.
     const releaseReg = registry.registerOwnedFace({
       family: 'EmbeddedCalibri',
       source: new ArrayBuffer(8),
@@ -410,16 +403,15 @@ describe('FontRegistry.registerOwnedFace (document-scoped embedded fonts)', () =
     });
     registry.register({ family: 'Carlito', source: 'url(carlito.woff2)' });
 
-    expect(registry.hasFace('EmbeddedCalibri', '400', 'normal')).toBe(true); // registered_face oracle sees it
+    expect(registry.hasFace('EmbeddedCalibri', '400', 'normal')).toBe(true);
     expect(releaseReg).toBeTypeOf('function');
 
     expect(releaseReg?.()).toBe(true);
-    expect(registry.hasFace('EmbeddedCalibri', '400', 'normal')).toBe(false); // released
-    expect(registry.hasFace('EmbeddedCalibri', '700', 'normal')).toBe(true); // sibling face untouched
-    expect(registry.hasFace('Carlito', '400', 'normal')).toBe(true); // other family untouched
-    expect(fontSet.removed).toHaveLength(1); // exactly one face deleted from the set
+    expect(registry.hasFace('EmbeddedCalibri', '400', 'normal')).toBe(false);
+    expect(registry.hasFace('EmbeddedCalibri', '700', 'normal')).toBe(true);
+    expect(registry.hasFace('Carlito', '400', 'normal')).toBe(true);
+    expect(fontSet.removed).toHaveLength(1);
 
-    // A second release is a no-op (idempotent disposer): no further removal.
     expect(releaseReg?.()).toBe(false);
     expect(fontSet.removed).toHaveLength(1);
   });
@@ -441,15 +433,13 @@ describe('FontRegistry.registerOwnedFace (document-scoped embedded fonts)', () =
     });
 
     r400?.();
-    expect(registry.isManaged('Doc')).toBe(true); // 700 still there
+    expect(registry.isManaged('Doc')).toBe(true);
     r700?.();
-    expect(registry.isManaged('Doc')).toBe(false); // family fully released
+    expect(registry.isManaged('Doc')).toBe(false);
     expect(registry.hasFace('Doc', '700', 'normal')).toBe(false);
   });
 
   it('keeps a shared key alive while another owner (a second document) still holds it', () => {
-    // The registry is shared per FontFaceSet, so two documents can each register the SAME
-    // family|weight|style. Releasing one document's face must NOT drop the other's.
     const fontSet = new FakeFontSet();
     const { registry } = makeRegistry(fontSet);
     const releaseDocA = registry.registerOwnedFace({
@@ -464,14 +454,14 @@ describe('FontRegistry.registerOwnedFace (document-scoped embedded fonts)', () =
       weight: '400',
       style: 'normal',
     });
-    expect(fontSet.added).toHaveLength(2); // two distinct faces (binary is never de-duped)
+    expect(fontSet.added).toHaveLength(2);
 
     expect(releaseDocA?.()).toBe(true);
-    expect(registry.hasFace('Calibri', '400', 'normal')).toBe(true); // doc B's face still provides it
+    expect(registry.hasFace('Calibri', '400', 'normal')).toBe(true);
     expect(fontSet.removed).toHaveLength(1);
 
     expect(releaseDocB?.()).toBe(true);
-    expect(registry.hasFace('Calibri', '400', 'normal')).toBe(false); // last owner gone
+    expect(registry.hasFace('Calibri', '400', 'normal')).toBe(false);
     expect(fontSet.removed).toHaveLength(2);
   });
 
@@ -480,7 +470,7 @@ describe('FontRegistry.registerOwnedFace (document-scoped embedded fonts)', () =
     expect(
       registry.registerOwnedFace({ family: 'X', source: new ArrayBuffer(8), weight: '400', style: 'normal' }),
     ).toBeNull();
-    expect(registry.hasFace('X', '400', 'normal')).toBe(false); // resolver falls through to the bundled substitute
+    expect(registry.hasFace('X', '400', 'normal')).toBe(false);
   });
 });
 
@@ -491,8 +481,6 @@ describe('hasFace oracle (provider-only, failure-aware, weight-bucketed)', () =>
     registry.register({ family: 'Real', source: 'url(real.woff2)' });
     expect(registry.hasFace('Real', '400', 'normal')).toBe(true);
 
-    // Awaiting an unregistered family tracks it for the status rollup, but it must NOT become a
-    // provider face - else an as_requested family would flip to registered_face after the first await.
     await registry.awaitFaceRequest({ family: 'Ghost', weight: '400', style: 'normal' }, 1000);
     expect(registry.hasFace('Ghost', '400', 'normal')).toBe(false);
   });
@@ -502,28 +490,26 @@ describe('hasFace oracle (provider-only, failure-aware, weight-bucketed)', () =>
     const { registry, timer } = makeRegistry(fontSet);
     registry.register({ family: 'Broken', source: 'url(broken.woff2)' });
     registry.register({ family: 'Slow', source: 'url(slow.woff2)' });
-    expect(registry.hasFace('Broken', '400', 'normal')).toBe(true); // unloaded != failed
+    expect(registry.hasFace('Broken', '400', 'normal')).toBe(true);
     expect(registry.hasFace('Slow', '400', 'normal')).toBe(true);
 
     fontSet.behaviors.set('Broken', 'reject');
     await registry.awaitFaceRequest({ family: 'Broken', weight: '400', style: 'normal' }, 1000);
-    expect(registry.hasFace('Broken', '400', 'normal')).toBe(false); // failed -> ladder steps down to the clone
+    expect(registry.hasFace('Broken', '400', 'normal')).toBe(false);
 
     fontSet.behaviors.set('Slow', 'never');
     const slow = registry.awaitFaceRequest({ family: 'Slow', weight: '400', style: 'normal' }, 1000);
-    timer.fire(); // -> timed_out
+    timer.fire();
     await slow;
-    expect(registry.hasFace('Slow', '400', 'normal')).toBe(true); // timed_out stays available (late-load recovers)
+    expect(registry.hasFace('Slow', '400', 'normal')).toBe(true);
   });
 
   it('an off-bucket registered weight answers the bucket key AND builds the FontFace at that weight (Fix 4)', () => {
     const fontSet = new FakeFontSet();
     const { registry } = makeRegistry(fontSet);
     registry.register({ family: 'Heavy', source: 'url(heavy.woff2)', descriptors: { weight: '500' } });
-    // 500 buckets to 400: it answers the 400 query, not 700.
     expect(registry.hasFace('Heavy', '400', 'normal')).toBe(true);
     expect(registry.hasFace('Heavy', '700', 'normal')).toBe(false);
-    // ...and the FontFace is built at the bucketed weight, so it renders 400 (not its true 500).
     const face = fontSet.added.find((f) => f.family === 'Heavy') as unknown as { descriptors?: { weight?: string } };
     expect(face?.descriptors?.weight).toBe('400');
   });
@@ -547,7 +533,6 @@ describe('bundled-substitute load-failure warning', () => {
     warn.mock.calls.map((c) => String(c[0])).filter((m) => /Bundled fallback fonts failed to load/.test(m));
 
   it('routes a failed bundled substitute to one actionable warning', async () => {
-    // "Carlito" is a bundled substitute (in BUNDLED_MANIFEST).
     fontSet.behaviors.set('Carlito', 'reject');
     const { registry } = makeRegistry(fontSet);
 
@@ -578,7 +563,6 @@ describe('bundled-substitute load-failure warning', () => {
     await registry.awaitFace('MyBrandFont', 1000);
 
     expect(bundledWarnings()).toHaveLength(0);
-    // the generic per-family warning still fires, so the failure is never silent.
     const generic = warn.mock.calls.map((c) => String(c[0]));
     expect(generic.some((m) => /font asset failed to load for "MyBrandFont"/.test(m))).toBe(true);
   });

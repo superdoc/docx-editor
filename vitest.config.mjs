@@ -5,8 +5,6 @@ const testPool = process.env.VITEST_POOL ?? 'threads';
 const minWorkers = process.env.VITEST_MIN_WORKERS ?? '50%';
 const maxWorkers = process.env.VITEST_MAX_WORKERS ?? '75%';
 
-// Packages migrated to bun test: document-api, layout-engine/{layout-engine,style-engine,geometry-utils},
-// word-layout, shared/{common,font-utils,url-validation}.
 export const publicTestProjectDirectories = [
   './packages/superdoc',
   './shared/font-system',

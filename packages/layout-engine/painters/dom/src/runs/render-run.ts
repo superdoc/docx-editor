@@ -39,10 +39,6 @@ const renderEmptySdtPlaceholderRun = (run: TextRun, renderContext: RunRenderCont
   return elem;
 };
 
-/**
- * Dynamic page fields are display-only in page furniture. Body fields remain
- * editable source content and keep the body's coordinate requirement.
- */
 const PAGE_FIELD_TOKENS = new Set(['pageNumber', 'totalPageCount', 'sectionPageCount']);
 
 const isRenderOnlyPageField = (run: Run, context: FragmentRenderContext): boolean => {
@@ -50,15 +46,6 @@ const isRenderOnlyPageField = (run: Run, context: FragmentRenderContext): boolea
   return context.section !== 'body' && typeof token === 'string' && PAGE_FIELD_TOKENS.has(token);
 };
 
-/**
- * Record one content-free position-coverage observation for a rendered run.
- *
- * This is the single position-validation point for rendered runs. It has both
- * the run kind and the fragment story/section, so classification is
- * story-aware. Dark by default: when the painter did not enable the collector
- * this returns after one branch, allocating nothing. Only rendered runs
- * (non-null element) are recorded, matching where the old assertions fired.
- */
 const recordRunPosition = (
   renderContext: RunRenderContext,
   context: FragmentRenderContext,
@@ -89,35 +76,28 @@ export const renderRun = (
   renderContext: RunRenderContext,
   trackedConfig?: TrackedChangesRenderConfig,
 ): HTMLElement | null => {
-  // Handle ImageRun
   if (isImageRun(run)) {
     const el = renderImageRun(run, renderContext, trackedConfig);
     recordRunPosition(renderContext, context, run, 'image', el);
     return el;
   }
 
-  // Handle FieldAnnotationRun - inline pill-styled form fields
   if (isFieldAnnotationRun(run)) {
     const el = renderFieldAnnotationRun(run, renderContext);
     recordRunPosition(renderContext, context, run, 'field', el);
     return el;
   }
 
-  // Handle MathRun - inline math rendered as MathML
   if (isMathRun(run)) {
     const el = renderMathRun(run, renderContext);
     recordRunPosition(renderContext, context, run, 'math', el);
     return el;
   }
 
-  // Handle LineBreakRun - line breaks are handled by the measurer creating new lines,
-  // so we don't render anything for them in the DOM. They exist in the run array for
-  // proper PM position tracking but don't need visual representation.
   if (isLineBreakRun(run)) {
     return null;
   }
 
-  // Handle BreakRun - similar to LineBreakRun, breaks are handled by the measurer
   if (isBreakRun(run)) {
     return null;
   }
@@ -126,7 +106,6 @@ export const renderRun = (
     return renderEmptySdtPlaceholderRun(run, renderContext);
   }
 
-  // Handle TextRun
   if (!('text' in run) || !run.text) {
     return null;
   }

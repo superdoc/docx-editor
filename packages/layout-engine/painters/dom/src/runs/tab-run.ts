@@ -113,12 +113,6 @@ export const renderInlineTabRun = (
   tabEl.style.width = `${tabWidth}px`;
   const shouldPaintUnderline = paintUnderline && canPaintUnderlineAsBorder(run);
   if (shouldPaintUnderline) {
-    // Underlined tabs render the underline as a border-bottom (the tab has no glyphs to
-    // carry a text-decoration, and a transparent-filler text-decoration would become
-    // selectable content and break line selection). A full-height, bottom-aligned box
-    // would put the border ~descent+half-leading below the text-decoration underline of
-    // adjacent text and look broken (SD-3330), so the box ends at the computed underline
-    // offset with its top pinned to the line-box top, landing the border at the baseline.
     tabEl.style.height = `${underlineOffsetFromLineTop(line, getRunFontSize(run))}px`;
     tabEl.style.verticalAlign = 'top';
   } else {
@@ -172,10 +166,6 @@ export const renderPositionedTabRun = (
     return { element: tabEl, tabEndX: tabStartX, actualTabWidth: 0 };
   }
 
-  // The tab should span from where previous content ended to where next content begins.
-  // If layout supplied a tab-end boundary for the next segment, prefer it.
-  // Otherwise, use the next segment's explicit X (from tab alignment) or the
-  // tab's measured width.
   const measuredTabEndX = tabStartX + (tabWidthFromCache ?? run.width ?? 0);
   const tabEndX = immediateNextSegment?.precedingTabEndX ?? immediateNextSegment?.x ?? measuredTabEndX;
   const actualTabWidth = tabEndX - tabStartX;
@@ -186,8 +176,6 @@ export const renderPositionedTabRun = (
   tabEl.style.left = `${tabStartX + indentOffset}px`;
   tabEl.style.top = '0px';
   tabEl.style.width = `${actualTabWidth}px`;
-  // Underlined positioned tabs use the same computed offset as inline tabs, while
-  // non-underlined positioned tabs keep the full line height and are hidden below.
   const shouldPaintUnderline = paintUnderline && canPaintUnderlineAsBorder(run);
   tabEl.style.height = shouldPaintUnderline
     ? `${underlineOffsetFromLineTop(line, getRunFontSize(run))}px`
@@ -224,8 +212,6 @@ export const renderPositionedTabRun = (
  * the resolved line metrics. The painter never measures the DOM (SD-2957).
  */
 export const underlineOffsetFromLineTop = (line: Line, fallbackFontSize = 16): number => {
-  // Fast remeasurement retains line height but intentionally omits ascent and descent.
-  // Its zero pair is missing data, not a baseline at the center of the line box.
   const missingMetrics = line.ascent === 0 && line.descent === 0;
   const fontSize = Number.isFinite(fallbackFontSize) && fallbackFontSize > 0 ? fallbackFontSize : 16;
   const ascent = missingMetrics ? fontSize * 0.8 : line.ascent;
@@ -236,14 +222,6 @@ export const underlineOffsetFromLineTop = (line: Line, fallbackFontSize = 16): n
   return baselineFromTop + underlineGap;
 };
 
-/**
- * Underlined tabs (signature / fill-in lines) draw the underline as a border-bottom. The
- * tab has no glyphs to carry a text-decoration, so the weight is matched to adjacent text
- * by using the same font-scaled thickness text runs apply via text-decoration-thickness
- * (underlineThicknessPx), giving a uniform line across text and tabs (SD-3330). The run
- * carries the font size even though the rendered span sets none. An explicit color is used
- * (not currentColor) because the tab has no visible text to inherit a color from.
- */
 const applyTabUnderlineBorder = (tabEl: HTMLElement, run: Extract<Run, { kind: 'tab' }>): void => {
   const border = underlineBorderForRun(run);
   if (!border) return;

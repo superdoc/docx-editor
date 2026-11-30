@@ -43,9 +43,6 @@ describe('page number formatting', () => {
     expect(formatPageNumber(4000, 'upperRoman')).toBe('4000');
   });
 
-  // Pinned to Word 16, read from a PAGE field in a document whose sectPr
-  // carries <w:pgNumType w:fmt="hebrew1"/> (and hebrew2). 15 and 16 are טו and
-  // טז at every hundreds level so they do not spell the divine names יה and יו.
   it('formats hebrew1 page numbers as gematria', () => {
     expect(formatPageNumber(1, 'hebrew1')).toBe('א');
     expect(formatPageNumber(10, 'hebrew1')).toBe('י');
@@ -57,8 +54,6 @@ describe('page number formatting', () => {
     expect(formatPageNumber(392, 'hebrew1')).toBe('שצב');
   });
 
-  // hebrew2 counts the 22-letter alphabet and carries a leading U+200F that
-  // hebrew1 does not.
   it('formats hebrew2 page numbers as alphabet counting', () => {
     expect(formatPageNumber(1, 'hebrew2')).toBe('\u200fא');
     expect(formatPageNumber(11, 'hebrew2')).toBe('\u200fכ');
@@ -67,10 +62,6 @@ describe('page number formatting', () => {
     expect(formatPageNumber(392, 'hebrew2')).toBe('\u200fתתתתתתתתתתתתתתתתתצ');
   });
 
-  // Word stops representing Hebrew numerals above 392. On a PAGE field it
-  // substitutes a localized error string rather than wrapping the way a list
-  // marker does, and that string cannot be reproduced outside Word's own UI
-  // language, so the page keeps a readable decimal instead.
   it('falls back to decimal for Hebrew page numbers beyond 392', () => {
     expect(formatPageNumber(393, 'hebrew1')).toBe('393');
     expect(formatPageNumber(393, 'hebrew2')).toBe('393');
@@ -117,9 +108,6 @@ describe('page number formatting', () => {
   });
 
   it('documents unsupported numeric picture features for PAGEREF page values', () => {
-    // PAGEREF only formats integer page numbers here. Backtick numbered-item
-    // references, localized separators, and fractional rounding are out of
-    // scope for this numeric-picture subset.
     expect(formatIntegerWithNumericPicture(5, '`1`')).toBe('`1`');
     expect(formatIntegerWithNumericPicture(1234, '#.##0')).toBe('1234.0');
     expect(formatIntegerWithNumericPicture(5, '0.9')).toBe('5.9');

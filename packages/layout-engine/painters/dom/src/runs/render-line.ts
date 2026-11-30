@@ -43,10 +43,6 @@ import {
 import type { RenderLineParams } from './types.js';
 import { groupTrackedDeletionBands } from './tracked-changes.js';
 
-/**
- * Type guard narrowing to the shared word layout contract type.
- * Delegates structural validation to the shared isMinimalWordLayout guard.
- */
 function isMinimalWordLayout(value: unknown): value is MinimalWordLayout {
   return isMinimalWordLayoutShared(value);
 }
@@ -87,15 +83,6 @@ const isParagraphMarkDeletionAnchorRun = (run: Run | undefined): run is TextRun 
 const isTransparentVanishedSegment = (run: Run | undefined, segment: LineSegment): boolean =>
   isVanishedTextRun(run) && segment.width === 0 && !hasTabBoundaryGeometry(segment);
 
-/**
- * Word's workaround for a top-aligned, line-expanding inline image: normal text
- * beside it is dropped to the bottom of the (expanded) line box so the text
- * baseline sits below the tall image instead of being centered against it.
- *
- * Scoped to lines that actually contain a line-expanding (top-aligned) image.
- * Glyph-like baseline images do NOT trigger this — their line height matches the
- * text, so the surrounding text must keep its natural baseline alignment.
- */
 const alignNormalTextBesideLineExpandingImage = (
   element: HTMLElement,
   run: Run,
@@ -158,16 +145,6 @@ const wrapShiftedTextWithBaseBaseline = (
 
 const LINE_EXPANDING_IMAGE_TOLERANCE_PX = 0.5;
 
-/**
- * Copy the measured per-line inline-image vertical alignment onto the image runs
- * of a paragraph block, returning a shallow-cloned block when anything changed.
- *
- * Effective alignment order (highest first): an authored `run.verticalAlign`,
- * then the measured `line.inlineImageAlignments` entry, then the painter's
- * legacy `'top'` default. Resolving here (once per line, before the branch
- * split) keeps the inline-flow and segment-positioned branches consistent and
- * is pure data shaping — no DOM measurement.
- */
 const resolveLineInlineImageRuns = (block: ParagraphBlock, line: Line): ParagraphBlock => {
   const alignments = line.inlineImageAlignments;
   if (!alignments || alignments.length === 0) return block;
@@ -175,7 +152,6 @@ const resolveLineInlineImageRuns = (block: ParagraphBlock, line: Line): Paragrap
   for (const { runIndex, verticalAlign } of alignments) {
     const run = block.runs[runIndex];
     if (!run || !isImageRun(run)) continue;
-    // An authored alignment is the source of truth and always wins.
     if ((run as ImageRun).verticalAlign != null) continue;
     if (!runs) runs = [...block.runs];
     runs[runIndex] = { ...(run as ImageRun), verticalAlign };
@@ -183,7 +159,6 @@ const resolveLineInlineImageRuns = (block: ParagraphBlock, line: Line): Paragrap
   return runs ? { ...block, runs } : block;
 };
 
-/** True when a resolved image run is top/default aligned and expands the line box. */
 const isLineExpandingImageRun = (run: Run, line: Line): boolean => {
   if (!isImageRun(run)) return false;
   const va = (run as ImageRun).verticalAlign;
@@ -280,8 +255,6 @@ const preserveUnmeasuredAlignmentSpaces = (
 ): void => {
   if (element.textContent !== run.text) return;
   const doc = element.ownerDocument;
-  // PaintDocument supports construction, not browser TreeWalker/Range APIs.
-  // Keep the source suffix inside its styled leaf without advancing alignment.
   setTextContentWithFormattingSpaceMarks(element, run.text.slice(0, -count), doc, showFormattingMarks);
   const wrapper = doc.createElement('span');
   wrapper.classList.add('superdoc-unmeasured-wrap-space');
@@ -349,9 +322,6 @@ const normalizeJustifiedRuns = (runsForLine: Run[]): Run[] => {
     merged.push(textRun);
   }
 
-  // Suppress trailing wrap-point spaces on justified lines. With `white-space: pre`, they would
-  // otherwise consume width and be stretched by word-spacing, producing a ragged visible edge.
-  // Preserve intentionally space-only lines (rare but supported).
   const hasNonSpaceText = merged.some(
     (run) => (run.kind === 'text' || run.kind === undefined) && 'text' in run && (run.text ?? '').trim().length > 0,
   );
@@ -390,11 +360,6 @@ type UnderlineOverlaySpan = {
 
 const isTextRun = (run: Run): run is TextRun => (run.kind === 'text' || run.kind === undefined) && 'text' in run;
 
-// The overlay can only measure and cover text and tab runs - their widths come from line segments
-// or run.width. Atomic runs (field annotations, inline images, math) carry their width elsewhere
-// (run.size), so a line containing one would mis-advance the overlay cursor and could suppress an
-// atomic run's native underline without painting a replacement (SD-3330 review). Restrict the
-// overlay to lines built only from text / tab / line-break runs, with an overlay-eligible tab.
 const isOverlaySafeRunKind = (run: Run): boolean => {
   const kind = run.kind ?? 'text';
   return kind === 'text' || kind === 'tab' || kind === 'lineBreak' || kind === 'break';
@@ -447,13 +412,6 @@ const runInlinePaintWidth = (
   return 0;
 };
 
-/**
- * Resolve the measured advance for one sliced inline text run without reading
- * DOM geometry. Production runs carry PM ranges, which let us intersect the
- * rendered slice with the line's measured segments. The text/signature fallback
- * keeps synthetic tests and legacy producers deterministic when PM ranges are
- * absent.
- */
 const measuredInlineTextAdvance = (
   run: TextRun,
   block: ParagraphBlock,
@@ -501,11 +459,6 @@ const measuredInlineTextAdvance = (
   return null;
 };
 
-/**
- * CSS transforms change glyph geometry but not inline advance. RTL lines must
- * remain in browser bidi flow, so a measured-width outer box owns the advance
- * while the existing run element paints the transformed glyphs inside it.
- */
 const wrapScaledRtlRunWithMeasuredAdvance = (
   element: HTMLElement,
   measuredAdvance: number,
@@ -528,9 +481,6 @@ const wrapScaledRtlRunWithMeasuredAdvance = (
   return wrapper;
 };
 
-// Builds underline spans for the normal inline-flow branch. Spans are in line-relative px
-// (the paragraph indent is folded into `from`/`to`) so a single coordinate space is shared
-// with the segment-positioned branch and the draw step below.
 const buildInlineUnderlineSpans = (
   block: ParagraphBlock,
   line: import('@superdoc/contracts').Line,
@@ -564,10 +514,6 @@ const buildInlineUnderlineSpans = (
   return spans;
 };
 
-// Draws one absolutely-positioned underline element per span. Because the overlay owns the
-// underline for both text and tabs in the covered range, text, preserved spaces, and tabs
-// share one y, thickness, style and color - removing the text-decoration vs tab-border seam
-// that two separate painters produced (SD-3330). `span.from`/`span.to` are line-relative px.
 const renderUnderlineSpans = (spans: UnderlineOverlaySpan[], top: number, el: HTMLElement, doc: Document): void => {
   spans.forEach((span) => {
     const overlay = doc.createElement('div');
@@ -598,10 +544,6 @@ export function* renderLineWork({
   paragraphMarkLeftOffsetOverride,
   runContext,
 }: RenderLineParams): RenderWork<HTMLElement> {
-  // Apply the measured per-line inline-image alignment to the image runs before
-  // anything reads them, so both render branches and the expanded-run path see
-  // the same effective verticalAlign. When the line carries no image alignment,
-  // this is the original block (and the preExpandedRuns fast path is preserved).
   const resolvedBlock = resolveLineInlineImageRuns(block as ParagraphBlock, line);
   const hasResolvedImageAlignments = resolvedBlock !== block;
   const expandedBlock = {
@@ -643,7 +585,6 @@ export function* renderLineWork({
   }
   const trackedConfig = runContext.resolveTrackedChangesConfig(block);
 
-  // Preserve PM positions for DOM caret mapping on empty lines.
   if (runsForLine.length === 0) {
     const span = runContext.doc.createElement('span');
     span.classList.add('superdoc-empty-run');
@@ -663,7 +604,6 @@ export function* renderLineWork({
     el.appendChild(span);
   }
 
-  // Render tab leaders (absolute positioned overlays)
   if (line.leaders && line.leaders.length > 0) {
     line.leaders.forEach((ld) => {
       const leaderEl = runContext.doc.createElement('div');
@@ -672,14 +612,12 @@ export function* renderLineWork({
       leaderEl.style.position = 'absolute';
       leaderEl.style.left = `${ld.from}px`;
       leaderEl.style.width = `${Math.max(0, ld.to - ld.from)}px`;
-      // Align leaders closer to the text baseline using measured descent
       const baselineOffset = Math.max(1, Math.round(Math.max(1, line.descent * 0.5)));
       leaderEl.style.bottom = `${baselineOffset}px`;
       leaderEl.style.height = ld.style === 'heavy' ? '2px' : '1px';
       leaderEl.style.pointerEvents = 'none';
-      leaderEl.style.zIndex = '0'; // Same layer as line, text will be z-index: 1
+      leaderEl.style.zIndex = '0';
 
-      // Map leader styles to CSS
       if (ld.style === 'dot' || ld.style === 'middleDot') {
         leaderEl.style.borderBottom = '1px dotted currentColor';
       } else if (ld.style === 'hyphen') {
@@ -694,7 +632,6 @@ export function* renderLineWork({
     });
   }
 
-  // Render bar tabs (vertical hairlines)
   if (line.bars && line.bars.length > 0) {
     line.bars.forEach((bar) => {
       const barEl = runContext.doc.createElement('div');
@@ -711,7 +648,6 @@ export function* renderLineWork({
     });
   }
 
-  // Check if any segments have explicit X positioning (from tab stops)
   const hasExplicitPositioning = line.segments?.some((seg) => seg.x !== undefined);
   const explicitPositionedSegmentCount = line.segments?.filter((seg) => seg.x !== undefined).length ?? 0;
   const hasMultipleExplicitPositionedSegments = explicitPositionedSegmentCount > 1;
@@ -722,18 +658,12 @@ export function* renderLineWork({
     hasExplicitPositioning: hasExplicitPositioning ?? false,
     hasExplicitTabStops: line.hasExplicitTabStops === true,
     justifyAfterHangingTab: line.justifyAfterHangingTab === true,
-    // Caller already folds last-line + trailing lineBreak behavior into skipJustify.
     isLastLineOfParagraph: false,
     paragraphEndsWithLineBreak: false,
     skipJustifyOverride: skipJustify || hasMultipleExplicitPositionedSegments,
   });
 
   if (justifyShouldApply) {
-    // The measurer trims wrap-point trailing spaces from line ranges, but slicing can still
-    // produce whitespace-only runs at style boundaries. These runs are especially problematic
-    // for justify because `word-spacing` behavior is inconsistent on pure-whitespace spans.
-    //
-    // Normalize by merging whitespace-only slices into adjacent runs with identical styling.
     runsForLine = normalizeJustifiedRuns(runsForLine);
   }
 
@@ -761,8 +691,6 @@ export function* renderLineWork({
     interCharacterSpacing,
     line.justificationPlan?.boundaries ?? [],
   );
-  // Only a top-aligned, line-expanding image triggers the Word text-bottom
-  // workaround. Glyph-like baseline images leave the surrounding text alone.
   const lineContainsLineExpandingImage = runsForLine.some((run) => isLineExpandingImageRun(run, line));
   const useTextBaselineBoxes =
     lineContainsLineExpandingImage &&
@@ -773,31 +701,11 @@ export function* renderLineWork({
       runContext.showFormattingMarks === true && trackedConfig?.enabled === true && trackedConfig.mode !== 'off',
       runContext.resolvePhysical,
     );
-  // CSS inline baseline alignment has no font strut when a line contains only
-  // an image (the line container intentionally uses font-size: 0). Route that
-  // structural case through the deterministic measured-baseline painter used
-  // by explicitly positioned segments. Mixed text/image lines keep native
-  // inline composition.
   const isBaselineImageOnlyLine =
     runsForLine.length > 0 &&
     runsForLine.every((run) => isImageRun(run) && (run as ImageRun).verticalAlign === 'baseline');
   const useSegmentPositioning =
     usesPositionedTextGeometry(line, runsForLine, isRtl) || (!isRtl && isBaselineImageOnlyLine);
-  // Enabled for both inline-flow and segment-positioned lines: a single measured underline
-  // overlay owns the mark across text + preserved spaces + tabs, so the two never disagree
-  // on the underline's y (SD-3330). The segment-positioned branch captures span geometry as
-  // it renders; the inline branch builds it from segment/tab widths.
-  // The inline-flow overlay builds left-origin offsets that only line up with the content when the
-  // content actually starts at the left. Several layouts shift it the overlay can't see:
-  //  - RTL: positioned text geometry is disabled, so RTL falls to inline flow where the browser
-  //    bidi-places the tabs - the LTR overlay would land on the wrong side.
-  //  - center / right alignment: the browser shifts the in-flow content; the overlay does not.
-  //  - hanging or negative indent: renderParagraphContent's CSS clamps negative indent and treats
-  //    hanging continuation lines differently than the overlay's resolveLineIndentOffset, so the two
-  //    origins diverge.
-  // In all of these, keep native underlines (don't suppress) rather than paint a misplaced overlay.
-  // The segment-positioned branch is exempt: it captures spans at the same absolute x it positions
-  // runs at, so it stays correct under any alignment/indent.
   const overlayAlignment = (block.attrs as ParagraphAttrs | undefined)?.alignment;
   const overlayIndent = (block.attrs as ParagraphAttrs | undefined)?.indent;
   const inlineOverlayOriginMatchesContent =
@@ -848,13 +756,9 @@ export function* renderLineWork({
   const paragraphMarkLeftOffsetPx = lineTextStartOffsetPx;
 
   if (spacingPerSpace !== 0) {
-    // Each rendered line is its own block; relying on text-align-last is brittle, so we use word-spacing.
     el.style.wordSpacing = `${spacingPerSpace}px`;
   }
 
-  // Collects measured underline spans (line-relative px) from whichever branch renders, so a
-  // single draw step paints them. The segment-positioned branch fills it during rendering
-  // (using the same coordinates it positions runs at); the inline branch builds it afterwards.
   const underlineSpans: UnderlineOverlaySpan[] = [];
 
   if (useSegmentPositioning) {
@@ -930,14 +834,12 @@ export function* renderLineWork({
     runContext.showFormattingMarks,
   );
 
-  // Post-process: Apply tooltip accessibility for any links with pending tooltips
-  // This must happen after elements are in the DOM so aria-describedby can reference siblings
   const anchors = el.querySelectorAll('a[href]');
   anchors.forEach((anchor) => {
     const pendingTooltip = runContext.pendingTooltips.get(anchor as HTMLElement);
     if (pendingTooltip) {
       applyTooltipAccessibility(anchor as HTMLAnchorElement, pendingTooltip, runContext);
-      runContext.pendingTooltips.delete(anchor as HTMLElement); // Clean up memory
+      runContext.pendingTooltips.delete(anchor as HTMLElement);
     }
   });
 
@@ -980,17 +882,8 @@ function* renderExplicitlyPositionedRuns({
   useLineUnderlineOverlay: boolean;
   underlineSpanCollector?: UnderlineOverlaySpan[];
 }): RenderWork<void> {
-  // Use segment-based rendering with absolute positioning for tab-aligned text.
-  // Positioned geometry is disabled for RTL because the layout engine computes
-  // tab positions in LTR order; RTL lines fall through to inline-flow rendering
-  // where dir="rtl" lets the browser handle tab positioning.
-  //
-  // The segment x positions from layout are relative to the content area (left margin = 0).
-  // We need to add the paragraph indent to ALL positions (both explicit and calculated).
-  // Segment x positions and paragraph marks both need the visual text start,
-  // including list marker/suffix space when the resolved layout provides it.
   const indentOffset = lineTextStartOffsetPx;
-  let cumulativeX = 0; // Start at 0, we'll add indentOffset when positioning
+  let cumulativeX = 0;
   const visibleRunStarts: number[] = [];
   let visibleOffset = 0;
   for (const run of block.runs) {
@@ -1010,28 +903,6 @@ function* renderExplicitlyPositionedRuns({
     }
   });
 
-  /**
-   * Finds the next visible adjacent segment carrying tab geometry after a given run index.
-   * This handles tab-aligned text and compensated tab paint geometry.
-   *
-   * WHY ONLY VISIBLE ADJACENCY:
-   * When rendering a tab, we need to know where the content IMMEDIATELY after this tab begins
-   * to correctly size the tab element. We only skip vanished zero-width text segments because
-   * they are addressable source ranges but not visible tab-adjacent content. We don't look
-   * beyond other runs because:
-   * 1. Each tab is independent and should only consider its directly adjacent content
-   * 2. Looking further ahead would incorrectly span multiple tabs or unrelated runs
-   * 3. If there's another tab between this tab and some content, that intermediate tab is
-   *    responsible for its own layout - we shouldn't reach across it
-   *
-   * For example, given: "Text[TAB1]Content[TAB2]MoreContent"
-   * - When sizing TAB1, we only check "Content" (immediate next run)
-   * - We don't check "MoreContent" because TAB2 is in between
-   * - TAB2 will independently check "MoreContent" when it's rendered
-   *
-   * @param fromRunIndex - The run index to search after
-   * @returns The immediate next tab-positioned segment, or undefined if not found or not immediate
-   */
   const findImmediateNextSegment = (fromRunIndex: number): LineSegment | undefined => {
     for (let nextRunIdx = fromRunIndex + 1; nextRunIdx <= line.toRun; nextRunIdx += 1) {
       const nextRun = block.runs[nextRunIdx];
@@ -1039,8 +910,6 @@ function* renderExplicitlyPositionedRuns({
       const nextSegments = segmentsByRun.get(nextRunIdx);
       if (nextSegments && nextSegments.length > 0) {
         const firstSegment = nextSegments[0];
-        // Return only the first segment; later segments in the same run are
-        // not immediately adjacent to this tab.
         if (hasTabBoundaryGeometry(firstSegment)) return firstSegment;
         if (nextSegments.every((segment) => isTransparentVanishedSegment(nextRun, segment))) continue;
         return undefined;
@@ -1051,10 +920,6 @@ function* renderExplicitlyPositionedRuns({
     return undefined;
   };
 
-  // Inline SDT wrapping for geometry path (absolute-positioned elements).
-  // Same concept as the run-based path's SDT wrapper, but here elements use
-  // position:absolute so the wrapper itself must be absolutely positioned to
-  // span from the leftmost to rightmost child element.
   let geoSdtWrapper: HTMLElement | null = null;
   let geoSdtId: string | null = null;
   let geoSdtWrapperLeft = 0;
@@ -1069,10 +934,6 @@ function* renderExplicitlyPositionedRuns({
     }
   };
 
-  /**
-   * Append an element to the line, routing through an inline SDT wrapper
-   * when the run has inline structuredContent metadata.
-   */
   const appendToLineGeo = (elem: HTMLElement, runForSdt: Run, elemLeftPx: number, elemWidthPx: number) => {
     const resolved = runContext.resolveRunSdtId(runForSdt);
     const thisRunSdtId = resolved?.sdtId ?? null;
@@ -1119,13 +980,9 @@ function* renderExplicitlyPositionedRuns({
     if (!baseRun) continue;
 
     if (baseRun.kind === 'tab') {
-      // Find where the immediate next content begins (if it's right after this tab)
       const immediateNextSegment = findImmediateNextSegment(runIndex);
       const tabSegment = segmentsByRun.get(runIndex)?.[0];
       const tabStartX = tabSegment?.x ?? cumulativeX;
-      // When the line-level underline overlay owns this tab's underline, render the tab box
-      // without its own border and let the overlay draw the mark; capture the tab's measured
-      // span so the overlay covers exactly the geometry the tab occupies.
       const coveredByOverlay = useLineUnderlineOverlay && canPaintUnderlineOverlay(baseRun);
       const {
         element: tabEl,
@@ -1154,34 +1011,22 @@ function* renderExplicitlyPositionedRuns({
         );
       }
 
-      // Update cumulativeX to where the next content begins
-      // This ensures proper positioning for subsequent elements
       cumulativeX = tabEndX;
       continue;
     }
 
-    // Handle ImageRun - render as-is (no slicing needed, atomic unit)
     if (isImageRun(baseRun)) {
       const elem = renderRun(baseRun, context, runContext, trackedConfig);
       if (elem) {
         if (styleId) {
           elem.setAttribute('styleid', styleId);
         }
-        // Position image using explicit segment X when available; fallback to cumulative flow
-        // Add indentOffset to position content at the correct paragraph indent.
         const runSegments = segmentsByRun.get(runIndex);
         const baseSegX = runSegments && runSegments[0]?.x !== undefined ? runSegments[0].x : cumulativeX;
         const segX = baseSegX + indentOffset;
-        // LineSegment.width is required by contract; producer (measuring-dom) always emits it.
-        // No paint-time DOM measurement (SD-2957).
         const segWidth = runSegments?.[0]?.width ?? 0;
         elem.style.position = 'absolute';
         elem.style.left = `${segX}px`;
-        // CSS `vertical-align` is ignored once the element is absolutely
-        // positioned, so for a measured baseline (glyph) image we set a
-        // deterministic top from line-derived metrics: the image box bottom sits
-        // on the text baseline. No DOM measurement (SD-2957). Top/legacy images
-        // keep top:auto (line top).
         if ((baseRun as ImageRun).verticalAlign === 'baseline') {
           const baselineTop = baselineImageTopFromLine(line, (baseRun as ImageRun).height);
           elem.style.top = `${baselineTop}px`;
@@ -1192,25 +1037,20 @@ function* renderExplicitlyPositionedRuns({
       continue;
     }
 
-    // Handle LineBreakRun - line breaks are handled by line creation, skip here
     if (isLineBreakRun(baseRun)) {
       continue;
     }
 
-    // Handle BreakRun - breaks are handled by line creation, skip here
     if (isBreakRun(baseRun)) {
       continue;
     }
 
-    // Handle FieldAnnotationRun - render as-is (no slicing needed, atomic unit like images)
     if (isFieldAnnotationRun(baseRun)) {
       const elem = renderRun(baseRun, context, runContext, trackedConfig);
       if (elem) {
         if (styleId) {
           elem.setAttribute('styleid', styleId);
         }
-        // Position using explicit segment X when available; fallback to cumulative flow
-        // Add indentOffset to position content at the correct paragraph indent.
         const runSegments = segmentsByRun.get(runIndex);
         const baseSegX = runSegments && runSegments[0]?.x !== undefined ? runSegments[0].x : cumulativeX;
         const segX = baseSegX + indentOffset;
@@ -1223,7 +1063,6 @@ function* renderExplicitlyPositionedRuns({
       continue;
     }
 
-    // Handle MathRun - render as-is (atomic unit like images)
     if (isMathRun(baseRun)) {
       const elem = renderRun(baseRun, context, runContext, trackedConfig);
       if (elem) {
@@ -1284,7 +1123,6 @@ function* renderExplicitlyPositionedRuns({
       continue;
     }
 
-    // At this point, baseRun must be TextRun (has .text property)
     if (!('text' in baseRun)) {
       continue;
     }
@@ -1293,9 +1131,6 @@ function* renderExplicitlyPositionedRuns({
     const runPmStart = baseRun.pmStart ?? null;
     const fallbackPmEnd =
       runPmStart != null && baseRun.pmEnd == null ? runPmStart + baseText.length : (baseRun.pmEnd ?? null);
-    // When the overlay owns this run's underline, render the text without text-decoration and
-    // let the overlay paint a single continuous mark spanning the text (incl. preserved
-    // trailing spaces) and the adjacent tabs (SD-3330).
     const coveredByOverlay = useLineUnderlineOverlay && canPaintUnderlineOverlay(baseRun);
 
     for (const segment of runSegments) {
@@ -1359,9 +1194,6 @@ function* renderExplicitlyPositionedRuns({
         const positionedElement = useTextBaselineBoxes
           ? wrapShiftedTextWithBaseBaseline(elem, segmentRun, runContext)
           : elem;
-        // Determine X position for this segment
-        // Layout positions are relative to content area start (0).
-        // Add indentOffset to position content at the correct paragraph indent.
         const baseX = segment.x !== undefined ? segment.x : cumulativeX;
         const positionedX = baseX + inlineBoxAdvanceBeforeOffset(line.inlineBoxes, segmentOffset);
         const xPos = positionedX + indentOffset;
@@ -1377,33 +1209,23 @@ function* renderExplicitlyPositionedRuns({
         }
         appendToLineGeo(positionedElement, segmentRun, xPos, segment.width);
 
-        // Advance cumulative X by the resolved segment width. LineSegment.width is the
-        // sole source of truth. The painter does not measure inline elements (SD-2957).
-        // Use baseX (without indent) to keep cumulativeX relative to content area,
-        // matching how segment.x values are calculated in layout.
         const width = segment.width;
         const justifyExtraWidth =
           spacingPerSpace !== 0 && !isVanishedTextRun(baseRun) ? spacingPerSpace * countSpaces(segmentText) : 0;
         const visualWidth = width + justifyExtraWidth;
-        // Span the visual width so the mark meets the next element (tab or run) flush.
         if (coveredByOverlay && underlineSpanCollector) {
           appendUnderlineOverlaySpan(underlineSpanCollector, xPos, xPos + visualWidth, underlineBorderForRun(baseRun));
         }
         cumulativeX = baseX + visualWidth;
-        // Update SDT wrapper width if actual measured width differs from initial estimate
         if (geoSdtWrapper) {
           geoSdtMaxRight = Math.max(geoSdtMaxRight, xPos + visualWidth);
         }
       }
     }
   }
-  // Close any remaining SDT wrapper at end of geometry rendering
   closeGeoSdtWrapper();
 }
 
-// Builds a Map from tab run object reference → measured width in px from Line.tabWidths.
-// Tab runs in runsForLine are the same object references as in block.runs (sliceRunsForLine
-// pushes tab runs as-is), so the Map correctly identifies them even if pmStart has shifted.
 const buildTabWidthByRun = (block: ParagraphBlock, line: import('@superdoc/contracts').Line): Map<Run, number> => {
   const map = new Map<Run, number>();
   const { tabWidths } = line;
@@ -1418,10 +1240,6 @@ const buildTabWidthByRun = (block: ParagraphBlock, line: import('@superdoc/contr
   return map;
 };
 
-// Conservatively retain native bidi composition for the RTL-reserved ranges,
-// including unassigned characters, from Unicode 17 DerivedBidiClass.txt:
-// https://www.unicode.org/Public/17.0.0/ucd/extracted/DerivedBidiClass.txt
-// Directional controls can span images even when all visible letters are LTR.
 const TEXT_GROUP_BIDI_GUARD_RE =
   /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF\u{10800}-\u{10FFF}\u{1E800}-\u{1EFFF}\p{Bidi_Control}]/u;
 
@@ -1499,14 +1317,12 @@ const hasUniformTextGroupBaseTypography = (
     const size = resolveBaseFontSizeForVerticalText(run.fontSize, run);
     if (!Number.isFinite(size)) return false;
     commonSize ??= size;
-    // Recovering the authored size from scaled scripts can introduce rounding.
     if (Math.abs(size - commonSize) > 0.001) return false;
     const weight = run.bold ? '700' : '400';
     const style = run.italic ? 'italic' : 'normal';
     const family = resolvePhysical(run.fontFamily, { weight, style }).toLowerCase();
     commonFamily ??= family;
     if (family !== commonFamily) return false;
-    // Faces in one resolved family can still have incompatible native descents.
     const face = `${weight}/${style}`;
     commonFace ??= face;
     if (face !== commonFace) return false;
@@ -1537,8 +1353,6 @@ function* renderInlineRuns({
   isRtl: boolean;
   spacingPerSpace: number;
 }): RenderWork<void> {
-  // Room projection can join a separate authored separator to its following
-  // text. Use the same native inline shaping boundary for either source form.
   if (
     !isRtl &&
     !runsForLine.some((run) => isTextRun(run) && (run.bidi?.rtl || TEXT_GROUP_BIDI_GUARD_RE.test(run.text)))
@@ -1546,13 +1360,9 @@ function* renderInlineRuns({
     runsForLine = mergeLeadingWhitespaceRuns(runsForLine);
   }
   const omittedAlignmentSpaces = unmeasuredAlignmentSpaces(block, line, runsForLine);
-  // Use run-based rendering for normal text flow
-  // Track current inline SDT wrapper to group adjacent runs with the same SDT id
   let currentInlineSdtWrapper: HTMLElement | null = null;
   let currentInlineSdtId: string | null = null;
   let currentTextGroup: HTMLElement | null = null;
-  // Atomic inline blocks hide their strong characters from paragraph bidi
-  // ordering. Keep mixed-direction lines on the existing native inline path.
   const useNativeTextGroups =
     useTextBaselineBoxes &&
     !isRtl &&
@@ -1576,11 +1386,9 @@ function* renderInlineRuns({
   for (const run of runsForLine) {
     yield;
     if (!isTextRun(run)) currentTextGroup = null;
-    // Check if this run has inline structuredContent SDT
     const resolved = runContext.resolveRunSdtId(run);
     const runSdtId = resolved?.sdtId ?? null;
 
-    // If SDT context changed, close the current wrapper
     if (runSdtId !== currentInlineSdtId) {
       closeCurrentWrapper();
     }
@@ -1588,7 +1396,6 @@ function* renderInlineRuns({
     const suppressUnderline = useLineUnderlineOverlay && canPaintUnderlineOverlay(run);
     const runForRender = suppressUnderline ? cloneRunWithoutUnderline(run) : run;
 
-    // Special handling for TabRuns (e.g., signature lines with underlines)
     const elem =
       run.kind === 'tab'
         ? renderInlineTabRun(
@@ -1598,8 +1405,6 @@ function* renderInlineRuns({
             runContext.layoutEpoch,
             styleId,
             !suppressUnderline,
-            // Use original run reference for Map lookup — runForRender may be a
-            // clone (cloneRunWithoutUnderline) that is not in the Map.
             tabWidthByRun.get(run as Extract<Run, { kind: 'tab' }>),
           )
         : renderRun(runForRender, context, runContext, trackedConfig);
@@ -1645,7 +1450,6 @@ function* renderInlineRuns({
           ? alignedElement
           : wrapScaledRtlRunWithMeasuredAdvance(alignedElement, measuredAdvance, runContext.doc);
 
-      // If this run has inline SDT, add to or create wrapper
       if (resolved) {
         if (!currentInlineSdtWrapper) {
           currentInlineSdtWrapper = runContext.createInlineSdtWrapper(resolved.sdt);
@@ -1658,15 +1462,11 @@ function* renderInlineRuns({
         if (isImageRun(run)) {
           currentInlineSdtWrapper.dataset.containsInlineImage = 'true';
         }
-        // Typography is set when wrapper is created from the first run.
-        // Follow-up (SD-2744): define a deterministic mixed-typography rule.
         runContext.expandSdtWrapperPmRange(currentInlineSdtWrapper, run.pmStart, run.pmEnd);
       }
       const parent = currentInlineSdtWrapper ?? el;
       if (useNativeTextGroups && isTextRun(run) && !elem.hasAttribute(PAGE_BREAK_DELETION_ANCHOR_ATTR)) {
         if (!currentTextGroup) {
-          // Keep the native base-font baseline even when this region contains
-          // only scripts. The CSS strut has no source or editable DOM text.
           currentTextGroup = runContext.doc.createElement('span');
           currentTextGroup.classList.add('superdoc-inline-text-group');
           currentTextGroup.style.display = 'inline-block';
@@ -1684,12 +1484,7 @@ function* renderInlineRuns({
           currentTextGroup.style.fontWeight = elem.style.fontWeight || 'normal';
           currentTextGroup.style.fontStyle = elem.style.fontStyle || 'normal';
         }
-        // Let the base-font strut set the group extent. Native fallback glyph
-        // fonts can otherwise give identically styled regions different descents.
         elem.style.lineHeight = '0';
-        // Numeric vertical-align changes the native line extent as well as the
-        // glyph position. Move only the glyph so lowered runs cannot lift the
-        // whole region's ordinary baseline away from adjacent text.
         const shift = /^(-?\d+(?:\.\d+)?)(px|pt)$/.exec(elem.style.verticalAlign);
         if (shift) {
           elem.style.position = 'relative';
@@ -1703,7 +1498,6 @@ function* renderInlineRuns({
     }
   }
 
-  // Close any remaining wrapper at end of line
   closeCurrentWrapper();
 }
 

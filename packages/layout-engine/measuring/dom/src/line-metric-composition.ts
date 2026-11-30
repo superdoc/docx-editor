@@ -1,4 +1,3 @@
-/** Physical font metrics normalized into a Word-compatible natural line box. */
 export type FontLineMetricEnvelope = {
   glyphAscent: number;
   glyphDescent: number;
@@ -30,15 +29,6 @@ function naturalHeightWithGlyphBounds(
   return roundedBoundsFit ? height : Math.max(glyphHeight, height);
 }
 
-/**
- * Add one font face to a line's shared baseline envelope.
- *
- * Word composes a line from the maximum ascent and maximum descent of every
- * participating face. Selecting one run loses the small but cumulative
- * Times/Arial baseline difference. Scale each face's physical ascent/descent
- * to its natural line height before merging so intrinsic leading stays on the
- * correct side of the baseline.
- */
 export function extendFontLineMetricEnvelope(
   current: FontLineMetricEnvelope | undefined,
   sample: FontLineMetricSample,

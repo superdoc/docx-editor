@@ -1,21 +1,7 @@
-/**
- * Paragraph border DOM layer creation and CSS styling.
- *
- * Creates absolutely-positioned overlay elements for paragraph borders
- * and shading, with indent-aware sizing and between-border group support.
- *
- * @ooxml w:pPr/w:pBdr — paragraph border properties
- * @ooxml w:pPr/w:pBdr/w:top, w:bottom, w:left, w:right — side borders
- * @ooxml w:pPr/w:pBdr/w:between — between border (rendered as bottom within groups)
- * @ooxml w:pPr/w:shd — paragraph shading (background fill)
- * @spec  ECMA-376 §17.3.1.24 (pBdr), §17.3.1.31 (shd)
- */
 import type { ParagraphAttrs, ParagraphBorder, ParagraphBorders } from '@superdoc/contracts';
 import type { BetweenBorderInfo } from './group-analysis.js';
 
 const PX_PER_PT = 96 / 72;
-
-// ─── Border box sizing ─────────────────────────────────────────────
 
 /**
  * Computes the indent-aware bounding box for paragraph border/shading layers.
@@ -39,8 +25,6 @@ export const getParagraphBorderBox = (
   };
 };
 
-// ─── Border space (padding between border and text) ─────────────────
-
 /**
  * Computes the outward expansion for the border/shading layers based on
  * the `space` attribute (OOXML: distance between border and text, in points).
@@ -61,8 +45,6 @@ export const computeBorderSpaceExpansion = (
   const showBetween = betweenInfo?.showBetweenBorder ?? false;
 
   return {
-    // When top is suppressed (non-first group member), use the between border's space
-    // to extend upward and fill the gap left by the previous paragraph's reduced extension.
     top: suppressTop
       ? borders.between?.space
         ? borders.between.space * PX_PER_PT
@@ -75,8 +57,6 @@ export const computeBorderSpaceExpansion = (
     right: borders.right?.space ? borders.right.space * PX_PER_PT : 0,
   };
 };
-
-// ─── Decoration layer factory ──────────────────────────────────────
 
 /**
  * Builds overlay elements for paragraph shading and borders.
@@ -102,22 +82,11 @@ export const createParagraphDecorationLayers = (
   const borderBox = getParagraphBorderBox(fragmentWidth, attrs.indent);
   const space = computeBorderSpaceExpansion(attrs.borders, betweenInfo);
 
-  // Extend layers into the spacing gap for continuous group borders.
-  // Both real between (showBetweenBorder) and nil/none between (suppressBottomBorder)
-  // need gap extension to keep left/right borders continuous through the spacing gap.
-  //
-  // For showBetweenBorder: reduce extension by between.space so the between border
-  // (drawn as CSS bottom border) sits higher in the gap, creating padding to the next
-  // paragraph. The next paragraph's top expansion fills the remaining gap portion.
   const betweenSpaceBelow =
     betweenInfo?.showBetweenBorder && attrs.borders?.between?.space ? attrs.borders.between.space * PX_PER_PT : 0;
   const rawGap = betweenInfo?.showBetweenBorder || betweenInfo?.suppressBottomBorder ? betweenInfo!.gapBelow : 0;
   const gapExtension = Math.max(0, rawGap - betweenSpaceBelow);
 
-  // Border widths for each rendered side. With box-sizing: border-box, CSS borders are
-  // drawn INSIDE the element. To position the border's inner edge at `space` distance
-  // from the text, the border layer must be expanded by space + borderWidth.
-  // The shading layer only needs space (it has no CSS borders).
   const bw = computeRenderedBorderWidths(attrs.borders, betweenInfo);
 
   const shadingBottom = gapExtension + space.bottom;
@@ -157,10 +126,6 @@ export const createParagraphDecorationLayers = (
   return { shadingLayer, borderLayer };
 };
 
-/**
- * Computes the rendered CSS border widths per side, accounting for suppressed sides.
- * Used to expand the border layer so the inner edge is at the correct `space` offset.
- */
 const computeRenderedBorderWidths = (
   borders?: ParagraphBorders,
   betweenInfo?: BetweenBorderInfo,
@@ -177,8 +142,6 @@ const computeRenderedBorderWidths = (
     right: borders.right?.width ?? 0,
   };
 };
-
-// ─── Border CSS application ────────────────────────────────────────
 
 type CssBorderSide = 'top' | 'right' | 'bottom' | 'left';
 const BORDER_SIDES: CssBorderSide[] = ['top', 'right', 'bottom', 'left'];
@@ -209,8 +172,6 @@ export const applyParagraphBorderStyles = (
     setBorderSideStyle(element, side, border);
   });
 
-  // Between border renders as a bottom border, overwriting any normal bottom border
-  // when the fragment is within a border group (consecutive paragraphs with matching borders)
   if (showBetweenBorder && borders.between) {
     setBorderSideStyle(element, 'bottom', borders.between);
   }
@@ -234,8 +195,6 @@ const setBorderSideStyle = (element: HTMLElement, side: CssBorderSide, border: P
   element.style.setProperty(`border-${side}-color`, border.color ?? '#000');
 };
 
-// ─── Dataset stamping ─────────────────────────────────────────────
-
 /**
  * Stamps between-border info onto an element's dataset for debugging
  * and incremental update cache invalidation.
@@ -247,8 +206,6 @@ export const stampBetweenBorderDataset = (element: HTMLElement, betweenInfo?: Be
   if (betweenInfo.suppressBottomBorder) element.dataset.suppressBottomBorder = 'true';
   if (betweenInfo.gapBelow) element.dataset.gapBelow = String(betweenInfo.gapBelow);
 };
-
-// ─── Shading CSS application ───────────────────────────────────────
 
 /**
  * Applies paragraph shading (background color) to an HTML element.

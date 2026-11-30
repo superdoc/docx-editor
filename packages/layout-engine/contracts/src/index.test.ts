@@ -134,7 +134,6 @@ describe('contracts', () => {
       lineHeight: 18,
       inlineImageAlignments: [{ runIndex: 1, verticalAlign: 'baseline' }],
     };
-    // Helpers that clone/normalize lines must not drop the measured channel.
     const cloned: Line = { ...line };
     expect(cloned.inlineImageAlignments).toEqual([{ runIndex: 1, verticalAlign: 'baseline' }]);
   });

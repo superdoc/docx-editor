@@ -13,12 +13,9 @@
  * @ooxml w:pPr/w:shd — paragraph shading
  * @spec  ECMA-376 §17.3.1.24 (pBdr), §17.3.1.31 (shd)
  */
-
-// Group analysis
 export { computeBetweenBorderFlags } from './group-analysis.js';
 export type { BetweenBorderInfo } from './group-analysis.js';
 
-// DOM layers and CSS
 export {
   createParagraphDecorationLayers,
   applyParagraphBorderStyles,

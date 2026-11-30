@@ -182,11 +182,6 @@ describe('renderTableRow', () => {
     await expectPaintedRows('explicit-border-cell-spans-final-column', takePaintedRow());
   });
 
-  // SD-3028: a tblPrEx override on the row BELOW that suppresses the shared horizontal edge
-  // (insideH none/nil) means the lower cell — which owns that interior edge in the single-owner
-  // model — won't draw it. When the upper row's border comes from the table/style (no cell
-  // tcBorder for the neighbor path to pick up), the grid bottom would be dropped. §17.4.66
-  // (present beats none) requires the upper row to close the grid by drawing its own insideH.
   const collapsedStyleRow = (overrides: Record<string, unknown> = {}) =>
     createDeps({
       rowIndex: 0,
@@ -233,9 +228,6 @@ describe('renderTableRow', () => {
     await expectPaintedRows('next-row-override-keeps-shared-edge', takePaintedRow());
   });
 
-  // SD-3028: "some borders" tables set a cell's shared vertical edge to w:val="nil" on BOTH
-  // sides to remove a divider, while the table style (TableGrid) defines insideV. The explicit
-  // nil on both cells must suppress the divider (§17.4.66); it must NOT fall back to insideV.
   const twoCellRow = (cell0Borders: unknown, cell1Borders: unknown) =>
     createDeps({
       rowIndex: 0,
@@ -271,7 +263,6 @@ describe('renderTableRow', () => {
   });
 
   it('still inherits the table insideV divider when only ONE side is explicitly nil (the other is unset)', async () => {
-    // cell-2 left = nil, cell-1 right = unset (inherits insideV, present) -> §17.4.66 present wins.
     renderTableRow(twoCellRow({ bottom: { style: 'single', width: 1, color: '#000000' } }, bottomOnly) as never);
     await expectPaintedRows('one-cell-nil-shared-vertical-edge', takePaintedRow());
   });
@@ -339,11 +330,6 @@ describe('renderTableRow', () => {
     await expectPaintedRows('top-defers-to-double-ring-above', takePaintedRow());
   });
 
-  // SD-1797: a single row's measure only lists cells that START in it, so on a w:vMerge
-  // (rowspan) continuation row the columns held by a cell spanning from above look empty.
-  // `rowOccupiedRightCol` / `nextRowOccupiedRightCol` count that occupancy so the single-owner
-  // edge ownership doesn't misfire (a leftmost cell drawing a right border, or a covered column
-  // mistaken for a gridAfter gap) and double the shared edge.
   const sparseRow = (overrides: Record<string, unknown> = {}) =>
     createDeps({
       rowIndex: 2,
@@ -356,15 +342,11 @@ describe('renderTableRow', () => {
     });
 
   it('does not draw a right border on a leftmost cell of a rowspan-continuation row', async () => {
-    // Columns 1-3 are covered by a vMerge cell spanning from above (rowOccupiedRightCol = 4),
-    // so this leftmost cell is NOT the rightmost column and must not draw insideV as its right.
     renderTableRow(sparseRow({ rowOccupiedRightCol: 4 }) as never);
     await expectPaintedRows('rowspan-continuation-leftmost-cell', takePaintedRow());
   });
 
   it('does not treat a rowspan-covered column below a spanning cell as a gridAfter gap', async () => {
-    // A cell spanning all 4 columns; the row below is fully covered (occupancy 4) -> no gap,
-    // so the spanning cell does NOT draw its own bottom (the cell below owns the shared edge).
     renderTableRow(
       sparseRow({
         rowMeasure: { height: 20, cells: [{ width: 400, height: 20, gridColumnStart: 0, colSpan: 4, rowSpan: 1 }] },
@@ -375,8 +357,6 @@ describe('renderTableRow', () => {
   });
 
   it('still treats a genuine gridAfter gap as a bottom boundary (SD-3345 preserved)', async () => {
-    // The cell spans all 4 columns but the row below only reaches column 2 (real gridAfter gap),
-    // so the spanning cell must draw its own bottom across the uncovered span.
     renderTableRow(
       sparseRow({
         rowMeasure: { height: 20, cells: [{ width: 400, height: 20, gridColumnStart: 0, colSpan: 4, rowSpan: 1 }] },
@@ -464,7 +444,6 @@ describe('renderTableRow', () => {
           row: {
             id: 'row-1',
             cells: [{ id: 'cell-1', blocks: [{ kind: 'paragraph', id: 'p1', runs: [] }] }],
-            // no attrs.borders — falls through to the table borders
           },
         }) as never,
       );
@@ -474,15 +453,12 @@ describe('renderTableRow', () => {
 
   describe('trailing gridAfter columns (w:gridAfter)', () => {
     it('draws the right border on the rightmost real cell when gridAfter pads the grid', async () => {
-      // FWC form pattern: two content columns + one trailing gridAfter spacer column.
-      // The rightmost real cell (col 1) does not reach totalCols (3), but it is the
-      // row's right edge, so it must own the table/row right border (Word behaviour).
       renderTableRow(
         createDeps({
           rowIndex: 0,
           totalRows: 1,
           cellSpacingPx: 0,
-          columnWidths: [100, 100, 20], // col 2 is the empty gridAfter spacer
+          columnWidths: [100, 100, 20],
           rowMeasure: {
             height: 20,
             cells: [
@@ -632,7 +608,6 @@ describe('renderTableRow', () => {
     });
 
     it('draws a shared interior vertical edge once (no doubling) for adjacent cells with identical borders', async () => {
-      // The M&A checklist case: no table-level borders, every cell has all 4 sides.
       renderTableRow(
         createDeps({
           rowIndex: 0,
@@ -660,11 +635,6 @@ describe('renderTableRow', () => {
     });
 
     it('keeps BOTH side borders on a cell whose neighbors are borderless (SD-3345 RTL start/end)', async () => {
-      // The RTL tcBorders fixture in logical space: the first cell declares left (start) AND
-      // right (end) borders; the other cells are borderless. Both must stay on that cell —
-      // after the downstream RTL swap they become visual-right (start) and visual-left (end),
-      // not move onto a borderless neighbor. (Regression: single-owner used to delegate the
-      // interior right, dropping the cell's own end border.)
       const start = { style: 'single' as const, width: 2, color: '#FF0000' };
       const end = { style: 'single' as const, width: 2, color: '#0000FF' };
       renderTableRow(
@@ -700,7 +670,6 @@ describe('renderTableRow', () => {
     });
 
     it('keeps the above cell bottom border when this cell has no top (asymmetric → no dropped line)', async () => {
-      // The it1007 regression case: header has a bottom border, the body cell below has no top.
       const black = { style: 'single' as const, width: 1, color: '#000000' };
       renderTableRow(
         createDeps({
@@ -712,7 +681,6 @@ describe('renderTableRow', () => {
           rowMeasure: { height: 20, cells: [{ width: 100, height: 20, gridColumnStart: 0, colSpan: 1, rowSpan: 1 }] },
           row: {
             id: 'r1',
-            // body cell: borders on left/right/bottom but NOT top
             cells: [
               {
                 id: 'cb',
@@ -741,11 +709,6 @@ describe('renderTableRow', () => {
     });
 
     it('paints the above cell bottom border on a fully BORDERLESS row below it (SD-2969 clause-header)', async () => {
-      // The SD-2969 case: a clause-header row has top+bottom borders; the row directly
-      // below it has NO border attribute at all. Single-owner gives the shared edge to
-      // the lower cell, so without the §17.4.66 fallback the header's bottom border is
-      // dropped entirely (the cell above suppressed its own bottom, the borderless cell
-      // below never drew it).
       const black = { style: 'single' as const, width: 1, color: '#000000' };
       renderTableRow(
         createDeps({
@@ -757,7 +720,6 @@ describe('renderTableRow', () => {
           rowMeasure: { height: 8, cells: [{ width: 100, height: 8, gridColumnStart: 0, colSpan: 1, rowSpan: 1 }] },
           row: {
             id: 'r1',
-            // borderless cell: no `borders` attribute at all
             cells: [{ id: 'cs', attrs: {}, blocks: [{ kind: 'paragraph', id: 'ps', runs: [] }] }],
           },
           prevRow: {
@@ -780,11 +742,6 @@ describe('renderTableRow', () => {
     });
 
     it('draws its own bottom border when the next row leaves a gridAfter gap under it (SD-3345 callout corner)', async () => {
-      // SD-3345 23_notification: the callout cell spans the full grid (gridSpan), but the
-      // row below has a gridAfter so its real cells do not reach the callout's rightmost
-      // column. Single-owner would defer the callout's bottom to the row below, which then
-      // stops short of the right edge → a gap at the bottom-right corner. The callout must
-      // draw its own bottom across the uncovered span instead.
       const blue = { style: 'single' as const, width: 1, color: '#342D8C' };
       renderTableRow(
         createDeps({
@@ -793,7 +750,6 @@ describe('renderTableRow', () => {
           cellSpacingPx: 0,
           columnWidths: [100, 100],
           tableBorders: undefined,
-          // full-width callout cell (spans both columns)
           rowMeasure: { height: 20, cells: [{ width: 200, height: 20, gridColumnStart: 0, colSpan: 2, rowSpan: 1 }] },
           row: {
             id: 'r0',
@@ -805,7 +761,6 @@ describe('renderTableRow', () => {
               },
             ],
           },
-          // next row covers only col0 (col1 is a gridAfter spacer → not a real cell)
           nextRowMeasure: {
             height: 20,
             cells: [{ width: 100, height: 20, gridColumnStart: 0, colSpan: 1, rowSpan: 1 }],
@@ -816,9 +771,6 @@ describe('renderTableRow', () => {
     });
 
     it('suppresses this row top border when the cell above spans past it (gridAfter) so the edge is drawn once', async () => {
-      // The companion to the case above: when the spanning cell owns the shared bottom edge,
-      // the narrower row below must NOT also draw its top, or the two adjacent cell divs stack
-      // into a doubled line (this painter has no border-collapse). (SD-3345 callout)
       const blue = { style: 'single' as const, width: 1, color: '#342D8C' };
       renderTableRow(
         createDeps({
@@ -827,13 +779,11 @@ describe('renderTableRow', () => {
           cellSpacingPx: 0,
           columnWidths: [100, 100],
           tableBorders: undefined,
-          // this row covers only col0 (col1 is its gridAfter spacer)
           rowMeasure: { height: 20, cells: [{ width: 100, height: 20, gridColumnStart: 0, colSpan: 1, rowSpan: 1 }] },
           row: {
             id: 'r1',
             cells: [{ id: 'opt', attrs: {}, blocks: [{ kind: 'paragraph', id: 'po', runs: [] }] }],
           },
-          // the cell above spans BOTH columns and has a bottom border (it owns the shared edge)
           prevRow: {
             id: 'r0',
             cells: [
@@ -1032,10 +982,6 @@ describe('renderTableRow', () => {
         expect(cell.dataset.trackChangeSemanticColorKey).toBe('table-row-insertion');
         expect(cell.dataset.trackChangeTargetKind).toBe('row');
         expect(cell.dataset.trackChangeAuthorColor).toBe('#abcdef');
-        // CSS-only category: the stylesheet rules keyed on the semantic
-        // dataset own the color (`--sd-tracked-changes-table-row-insertion-*`).
-        // No inline variable may be stamped — an inline var would beat any
-        // host `:root` CSS override.
         expect(cell.style.getPropertyValue('--sd-tracked-changes-insert-border')).toBe('');
         expect(cell.style.getPropertyValue('--sd-tracked-changes-insert-background-focused')).toBe('');
         expect(cell.style.getPropertyValue('--sd-tracked-changes-semantic-color')).toBe('');
@@ -1073,8 +1019,6 @@ describe('renderTableRow', () => {
         expect(cell.dataset.trackChangeId).toBe('table-tc-del');
         expect(cell.dataset.trackChangeSemanticColorKey).toBe('table-deletion');
         expect(cell.dataset.trackChangeTargetKind).toBe('table');
-        // CSS-only category: no inline delete-family vars, even from the
-        // author color — `--sd-tracked-changes-table-deletion-*` owns paint.
         expect(cell.style.getPropertyValue('--sd-tracked-changes-delete-border')).toBe('');
         expect(cell.style.getPropertyValue('--sd-tracked-changes-delete-text')).toBe('');
       }
@@ -1121,17 +1065,10 @@ describe('renderTableRow', () => {
       const cells = Array.from(container.children) as HTMLElement[];
       expect(cells).toHaveLength(2);
       const overlapped = cells[0]!;
-      // The single-valued semantic dataset is overwritten by the cell key —
-      // which is exactly why the CSS-only category rules key on the CLASS:
-      // classes accumulate, so the row category paint (and any host
-      // `--sd-tracked-changes-table-row-insertion-*` override) still applies.
       expect(overlapped.dataset.trackChangeSemanticColorKey).toBe('table-cell-insertion');
       expect(overlapped.classList.contains('table-row-insertion')).toBe(true);
       expect(overlapped.classList.contains('table-cell-insertion')).toBe(true);
-      // Row precedence: the same-kind cell change must not stamp inline
-      // insert-family vars over the CSS-owned row category paint.
       expect(overlapped.style.getPropertyValue('--sd-tracked-changes-insert-border')).toBe('');
-      // The non-overlapped cell keeps plain row-carrier metadata.
       expect(cells[1]!.dataset.trackChangeSemanticColorKey).toBe('table-row-insertion');
       expect(cells[1]!.classList.contains('table-row-insertion')).toBe(true);
     });
@@ -1258,16 +1195,13 @@ describe('renderTableRow', () => {
       expect(tracked.classList.contains('track-cell-dec')).toBe(true);
       expect(tracked.classList.contains('highlighted')).toBe(true);
       expect(tracked.classList.contains('table-cell-insertion')).toBe(true);
-      // Cell-level marker only — never the row marker.
       expect(tracked.classList.contains('track-row-cell-dec')).toBe(false);
-      // Cell-structural semantic categories own their visual variable.
       expect(tracked.style.getPropertyValue('--sd-tracked-changes-insert-border')).toBe('#1f6feb');
       expect(tracked.style.getPropertyValue('--sd-tracked-changes-insert-background-focused')).toBe('#1f6feb44');
       expect(tracked.dataset.trackChangeKind).toBe('insert');
       expect(tracked.dataset.trackChangeStructural).toBe('cell');
       expect(tracked.dataset.trackChangeSemanticColorKey).toBe('table-cell-insertion');
       expect(tracked.dataset.trackChangeSemanticColor).toBe('#1f6feb');
-      // Author color preserved, not repurposed.
       expect(tracked.dataset.trackChangeAuthorColor).toBe('#abcdef');
 
       expect(untracked.classList.contains('track-insert-dec')).toBe(false);
@@ -1416,17 +1350,13 @@ describe('renderTableRow', () => {
       );
 
       const tracked = container.children[0] as HTMLElement;
-      // Neither structural marker is dropped.
       expect(tracked.classList.contains('track-row-cell-dec')).toBe(true);
       expect(tracked.classList.contains('track-cell-dec')).toBe(true);
       expect(tracked.classList.contains('table-cell-insertion')).toBe(true);
-      // Row precedence on the shared single-value datasets.
       expect(tracked.dataset.trackChangeId).toBe('row-tc-ins');
       expect(tracked.dataset.trackChangeStructural).toBe('row cell');
       expect(tracked.dataset.trackChangeAuthorColor).toBe('#fedcba');
-      // Row keeps ownership of the color variable family (cell does not clobber it).
       expect(tracked.style.getPropertyValue('--sd-tracked-changes-insert-border')).toBe('#fedcba');
-      // Cell-level semantic datasets are still stamped (namespaced, no collision).
       expect(tracked.dataset.trackChangeSemanticColorKey).toBe('table-cell-insertion');
       expect(tracked.dataset.trackChangeSemanticColor).toBe('#1f6feb');
     });
@@ -1477,11 +1407,9 @@ describe('renderTableRow', () => {
       expect(tracked.classList.contains('track-insert-dec')).toBe(true);
       expect(tracked.classList.contains('track-format-dec')).toBe(true);
       expect(tracked.classList.contains('cell-merge')).toBe(true);
-      // Row keeps ownership of shared row datasets and the insert variable family.
       expect(tracked.dataset.trackChangeId).toBe('row-tc-ins');
       expect(tracked.dataset.trackChangeAuthorColor).toBe('#fedcba');
       expect(tracked.style.getPropertyValue('--sd-tracked-changes-insert-border')).toBe('#fedcba');
-      // Different cell kind gets its independent semantic variable family.
       expect(tracked.style.getPropertyValue('--sd-tracked-changes-format-border')).toBe('#d4a72c');
       expect(tracked.style.getPropertyValue('--sd-tracked-changes-format-background-focused')).toBe('#d4a72c44');
       expect(tracked.dataset.trackChangeSemanticColorKey).toBe('cell-merge');

@@ -80,9 +80,6 @@ type MarkerRunStyle = {
   color?: string | null;
   letterSpacing?: number | null;
   vanish?: boolean | null;
-  // SD-2656: caps marks from the level rPr. allCaps -> "FIRST" (uppercase);
-  // smallCaps -> small-caps. Without these the legal list markers render as
-  // plain "First" / "Second" / "Third" instead of Word's "FIRST" / "SECOND".
   allCaps?: boolean | null;
   smallCaps?: boolean | null;
 };
@@ -152,11 +149,7 @@ export const createListMarkerElement = (
       : undefined,
   );
   markerEl.style.pointerEvents = 'none';
-  // Compose the Word fallback stack first, then let the resolver swap only the primary family.
-  // This keeps Times New Roman -> Liberation Serif on a serif fallback instead of inventing sans-serif.
   const cssFontFamily = toCssFontFamily(run.fontFamily) ?? 'Arial, sans-serif';
-  // Resolve for the marker's ACTUAL face so a single-face substitute is not mis-mapped
-  // (e.g. a Bold marker on a Regular-only fallback) - matching how the marker text is measured.
   markerEl.style.fontFamily = resolvePhysical(cssFontFamily, {
     weight: run.bold ? '700' : '400',
     style: run.italic ? 'italic' : 'normal',
@@ -175,9 +168,6 @@ export const createListMarkerElement = (
   if (run.letterSpacing != null) {
     markerEl.style.letterSpacing = `${run.letterSpacing}px`;
   }
-  // SD-2656: caps marks on the level rPr — uppercase for w:caps,
-  // small-caps for w:smallCaps. Without these legal/contract markers
-  // ("FIRST:", "SECOND:") would render verbatim as "First", "Second".
   if (run.allCaps) {
     markerEl.style.textTransform = 'uppercase';
   } else if (run.smallCaps) {
@@ -188,8 +178,6 @@ export const createListMarkerElement = (
   if (sourceAnchor) {
     applySourceAnchorDataset(markerEl, sourceAnchor);
   }
-  // Plan 5: stamp marker review metadata + Word-like glyph styling when the
-  // marker is affected by a tracked change. Additive — no-op for normal markers.
   applyMarkerTrackedChange(markerEl, trackedChange, trackedChangesConfig);
   return markerContainer;
 };

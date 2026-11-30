@@ -1,14 +1,3 @@
-/**
- * Comprehensive tests for markerTextWidth feature in DomPainter
- *
- * Tests the behavior of markerTextWidth property including:
- * - Missing markerTextWidth prevents list marker rendering
- * - Tab width calculation using markerTextWidth
- * - Edge cases: zero, negative, Infinity, NaN values
- * - Left-justified markers do NOT have fixed width set
- * - Right/center justified markers use markerBoxWidth for visual alignment
- */
-
 import { describe, it, expect, beforeEach } from 'vite-plus/test';
 import { createTestPainter as createDomPainter } from './_test-utils.js';
 import type { FlowBlock, Measure, Layout, WordParagraphLayoutOutput } from '@superdoc/contracts';
@@ -21,9 +10,6 @@ describe('DomPainter markerTextWidth feature', () => {
     document.body.appendChild(container);
   });
 
-  /**
-   * Helper to create a list paragraph block with wordLayout
-   */
   function createListBlock(
     blockId: string,
     markerText: string,
@@ -53,15 +39,12 @@ describe('DomPainter markerTextWidth feature', () => {
       attrs: {
         wordLayout,
         indent: {
-          left: 48, // Standard indent
+          left: 48,
         },
       },
     };
   }
 
-  /**
-   * Helper to create measure for a list paragraph
-   */
   function createListMeasure(): Measure {
     return {
       kind: 'paragraph',
@@ -81,9 +64,6 @@ describe('DomPainter markerTextWidth feature', () => {
     };
   }
 
-  /**
-   * Helper to create layout for a list paragraph with marker
-   */
   function createListLayout(
     blockId: string,
     markerBoxWidth: number,
@@ -121,7 +101,6 @@ describe('DomPainter markerTextWidth feature', () => {
       const block = createListBlock(blockId, '1.', 'left');
       const measure = createListMeasure();
       const markerBoxWidth = 24;
-      // markerTextWidth is undefined
       const layout = createListLayout(blockId, markerBoxWidth, undefined);
 
       const painter = createDomPainter({
@@ -166,8 +145,8 @@ describe('DomPainter markerTextWidth feature', () => {
       const blockId = 'list-left-textwidth';
       const block = createListBlock(blockId, 'a)', 'left');
       const measure = createListMeasure();
-      const markerBoxWidth = 30; // Box width includes padding
-      const markerTextWidth = 18; // Actual text is narrower
+      const markerBoxWidth = 30;
+      const markerTextWidth = 18;
       const layout = createListLayout(blockId, markerBoxWidth, markerTextWidth);
 
       const painter = createDomPainter({
@@ -180,10 +159,6 @@ describe('DomPainter markerTextWidth feature', () => {
       const tabElement = container.querySelector('.superdoc-tab');
       expect(tabElement).toBeTruthy();
 
-      // Tab should be calculated from markerTextWidth, not markerBoxWidth
-      // With indent.left = 48, markerStartPos = 48, currentPos = 48 + 18 = 66
-      // implicitTabStop = 48, so we're past it
-      // Next default tab: 48 - (66 % 48) = 48 - 18 = 30
       const tabWidth = (tabElement as HTMLElement)?.style.width;
       expect(tabWidth).toBe('30px');
     });
@@ -193,7 +168,7 @@ describe('DomPainter markerTextWidth feature', () => {
       const block = createListBlock(blockId, 'i.', 'left');
       const measure = createListMeasure();
       const markerBoxWidth = 40;
-      const markerTextWidth = 15; // Significantly narrower than box
+      const markerTextWidth = 15;
       const layout = createListLayout(blockId, markerBoxWidth, markerTextWidth);
 
       const painter = createDomPainter({
@@ -206,10 +181,6 @@ describe('DomPainter markerTextWidth feature', () => {
       const tabElement = container.querySelector('.superdoc-tab');
       expect(tabElement).toBeTruthy();
 
-      // With markerTextWidth = 15:
-      // markerStartPos = 48, currentPos = 48 + 15 = 63
-      // implicitTabStop = 48, past it
-      // Next tab: 48 - (63 % 48) = 48 - 15 = 33
       const tabWidth = (tabElement as HTMLElement)?.style.width;
       expect(tabWidth).toBe('33px');
     });
@@ -230,7 +201,6 @@ describe('DomPainter markerTextWidth feature', () => {
 
       painter.paint(layout, container);
 
-      // For right-justified, tab uses gutter width, not calculated from text width
       const tabElement = container.querySelector('.superdoc-tab');
       expect(tabElement).toBeTruthy();
 
@@ -242,10 +212,10 @@ describe('DomPainter markerTextWidth feature', () => {
   describe('edge case: markerTextWidth is 0', () => {
     it('does not render list markers when markerTextWidth is 0 for left-justified markers', () => {
       const blockId = 'list-zero-textwidth-left';
-      const block = createListBlock(blockId, '', 'left'); // Empty marker
+      const block = createListBlock(blockId, '', 'left');
       const measure = createListMeasure();
       const markerBoxWidth = 20;
-      const markerTextWidth = 0; // Zero width text
+      const markerTextWidth = 0;
       const layout = createListLayout(blockId, markerBoxWidth, markerTextWidth);
 
       const painter = createDomPainter({
@@ -286,7 +256,7 @@ describe('DomPainter markerTextWidth feature', () => {
       const block = createListBlock(blockId, 'A.', 'left');
       const measure = createListMeasure();
       const markerBoxWidth = 25;
-      const markerTextWidth = -10; // Invalid negative value
+      const markerTextWidth = -10;
       const layout = createListLayout(blockId, markerBoxWidth, markerTextWidth);
 
       const painter = createDomPainter({
@@ -299,8 +269,6 @@ describe('DomPainter markerTextWidth feature', () => {
       const tabElement = container.querySelector('.superdoc-tab');
       expect(tabElement).toBeTruthy();
 
-      // currentPos = 48 + (-10) = 38
-      // next tab: 48 - (38 % 48) = 48 - 38 = 10
       const tabWidth = (tabElement as HTMLElement)?.style.width;
       expect(tabWidth).toBe('10px');
     });
@@ -312,7 +280,7 @@ describe('DomPainter markerTextWidth feature', () => {
       const block = createListBlock(blockId, 'I.', 'left');
       const measure = createListMeasure();
       const markerBoxWidth = 28;
-      const markerTextWidth = Infinity; // Invalid infinite value
+      const markerTextWidth = Infinity;
       const layout = createListLayout(blockId, markerBoxWidth, markerTextWidth);
 
       const painter = createDomPainter({
@@ -336,7 +304,7 @@ describe('DomPainter markerTextWidth feature', () => {
       const block = createListBlock(blockId, 'III.', 'left');
       const measure = createListMeasure();
       const markerBoxWidth = 32;
-      const markerTextWidth = NaN; // Invalid NaN value
+      const markerTextWidth = NaN;
       const layout = createListLayout(blockId, markerBoxWidth, markerTextWidth);
 
       const painter = createDomPainter({
@@ -370,7 +338,6 @@ describe('DomPainter markerTextWidth feature', () => {
       const markerEl = container.querySelector('.superdoc-paragraph-marker') as HTMLElement;
       expect(markerEl).toBeTruthy();
 
-      // Left-justified markers should NOT have a fixed width
       expect(markerEl.style.width).toBe('');
     });
 
@@ -392,7 +359,6 @@ describe('DomPainter markerTextWidth feature', () => {
       const markerEl = container.querySelector('.superdoc-paragraph-marker') as HTMLElement;
       expect(markerEl).toBeTruthy();
 
-      // Marker element does not apply width or alignment styles in the renderer.
       expect(markerEl.style.width).toBe('');
       expect(markerEl.style.textAlign).toBe('');
     });
@@ -415,7 +381,6 @@ describe('DomPainter markerTextWidth feature', () => {
       const markerEl = container.querySelector('.superdoc-paragraph-marker') as HTMLElement;
       expect(markerEl).toBeTruthy();
 
-      // Marker element does not apply width or alignment styles in the renderer.
       expect(markerEl.style.width).toBe('');
       expect(markerEl.style.textAlign).toBe('');
     });
@@ -426,8 +391,8 @@ describe('DomPainter markerTextWidth feature', () => {
       const blockId = 'list-long-marker';
       const block = createListBlock(blockId, 'XXIV.', 'left');
       const measure = createListMeasure();
-      const markerBoxWidth = 60; // Box is wide
-      const markerTextWidth = 45; // Text is narrower
+      const markerBoxWidth = 60;
+      const markerTextWidth = 45;
       const layout = createListLayout(blockId, markerBoxWidth, markerTextWidth);
 
       const painter = createDomPainter({
@@ -444,10 +409,6 @@ describe('DomPainter markerTextWidth feature', () => {
       const tabElement = container.querySelector('.superdoc-tab');
       expect(tabElement).toBeTruthy();
 
-      // Tab should be calculated using markerTextWidth = 45
-      // markerStartPos = 48, currentPos = 48 + 45 = 93
-      // implicitTabStop = 48, past it
-      // Next tab: 48 - (93 % 48) = 48 - 45 = 3
       const tabWidth = (tabElement as HTMLElement)?.style.width;
       expect(tabWidth).toBe('3px');
     });
@@ -457,7 +418,7 @@ describe('DomPainter markerTextWidth feature', () => {
       const block = createListBlock(blockId, '•', 'left');
       const measure = createListMeasure();
       const markerBoxWidth = 20;
-      const markerTextWidth = 8; // Bullet is very narrow
+      const markerTextWidth = 8;
       const layout = createListLayout(blockId, markerBoxWidth, markerTextWidth);
 
       const painter = createDomPainter({
@@ -470,10 +431,6 @@ describe('DomPainter markerTextWidth feature', () => {
       const tabElement = container.querySelector('.superdoc-tab');
       expect(tabElement).toBeTruthy();
 
-      // Tab calculation with markerTextWidth = 8
-      // markerStartPos = 48, currentPos = 48 + 8 = 56
-      // implicitTabStop = 48, past it
-      // Next tab: 48 - (56 % 48) = 48 - 8 = 40
       const tabWidth = (tabElement as HTMLElement)?.style.width;
       expect(tabWidth).toBe('40px');
     });
@@ -483,7 +440,7 @@ describe('DomPainter markerTextWidth feature', () => {
       const block = createListBlock(blockId, 'a)', 'left');
       const measure = createListMeasure();
       const markerBoxWidth = 22;
-      const markerTextWidth = 22; // Same as box width
+      const markerTextWidth = 22;
       const layout = createListLayout(blockId, markerBoxWidth, markerTextWidth);
 
       const painter = createDomPainter({
@@ -496,10 +453,6 @@ describe('DomPainter markerTextWidth feature', () => {
       const tabElement = container.querySelector('.superdoc-tab');
       expect(tabElement).toBeTruthy();
 
-      // Tab calculation with equal widths
-      // markerStartPos = 48, currentPos = 48 + 22 = 70
-      // implicitTabStop = 48, past it
-      // Next tab: 48 - (70 % 48) = 48 - 22 = 26
       const tabWidth = (tabElement as HTMLElement)?.style.width;
       expect(tabWidth).toBe('26px');
     });

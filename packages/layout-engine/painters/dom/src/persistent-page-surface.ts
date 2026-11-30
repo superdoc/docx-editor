@@ -1,42 +1,3 @@
-// Persistent paginated page surface (default persistent page geometry plan,
-// Unit 1 — plans/2026-07-28-v2-default-persistent-page-geometry-content-hydration.md).
-//
-// The ONE paginated reconcile contract: an immutable generation-scoped page
-// scaffold owns every `.superdoc-page` root for its whole layout generation,
-// and page CONTENT is the only virtualized state. The two planes are explicit
-// and separately keyed:
-//
-//   - the SHELL REGISTRY (generation-owned, keyed by page index): one
-//     canonical page root per exact page, created through the one
-//     `renderPageShell` factory. Shell roots are never added, removed, or
-//     repositioned by content work or camera movement — only a scaffold
-//     identity change (a new committed generation) reconciles them.
-//   - the CONTENT STATE (bounded, keyed by hydrated page index): fragments,
-//     decorations, and reuse stamps for the desired content window plus
-//     interaction pins. Content hydrates into existing roots and dehydrates
-//     out of them without touching root identity, order, geometry, or the
-//     scroll extent.
-//
-// The contract has no posture discriminator, viewport-owned page-root set,
-// or spacer node: the mount's flex column plus the
-// scaffold's uniform `gapPx` reproduce the exact prefix-sum page offsets, so
-// the scroll extent derives from the persistent shells alone and content
-// hydration cannot change it.
-//
-// Locality contract (plan Unit 1/3): a same-scaffold paint skips shell work
-// in O(1); a generation commit walks the scaffold bands (cheap numbers, lazy
-// arrays stay lazy) but performs shell DOM writes only on pages whose shell
-// key changed, entered, or left. Validated hydrated roots receive current
-// provenance during bounded content work; content work is O(desired window
-// + hydrated).
-// Resolved packets are consumed ONLY for desired content pages — a
-// generation commit never materializes the whole resolved layout.
-//
-// Orchestration lives HERE (not in the large renderer class) per the plan;
-// page-content rendering primitives stay in `page-content.ts`. The renderer
-// binds this module through a narrow context object and owns snapshot /
-// rollback integration.
-
 import type { DocumentBackground, ResolvedPage } from '@superdoc/contracts';
 import { validateDerivedRunTextPlane, type DerivedRunTextPlane } from './derived-run-text-plane.js';
 import { computeExpectedSdtLabelKeys } from './sdt/boundaries.js';
@@ -144,7 +105,6 @@ export type PersistentShellEntry = {
 
 type ShellRegistryNode = { left?: ShellRegistryNode; right?: ShellRegistryNode; value?: PersistentShellEntry };
 
-/** Fixed-depth sharing keeps both transaction snapshots and repeated batch lookups bounded. */
 class SharedShellRegistry implements ReadonlyMap<number, PersistentShellEntry> {
   readonly [Symbol.toStringTag] = 'Map';
   constructor(
@@ -260,19 +220,10 @@ export type PersistentPageWorkKind =
   | 'hydratedContentPageIndices'
   | 'dehydratedContentPageIndices';
 
-/**
- * Shell reuse key over the exact page box, page number, and shell style
- * inputs. Deliberately EXCLUDES the generation: a steady keystroke
- * generation whose page geometry did not change performs no shell refresh on
- * unchanged roots (plan Unit 3 locality). A shell-only root may retain the
- * generation that last touched it; validated hydrated roots are stamped by
- * the bounded content reconcile.
- */
 function persistentShellKey(page: DomPainterPersistentScaffoldPage, styleSignature: string): string {
   return `shell|w:${page.widthPx}|h:${page.heightPx}|n:${page.pageNumber ?? ''}|s:${styleSignature}`;
 }
 
-/** Sub-pixel-safe prefix-sum tolerance for scaffold validation. */
 const SCAFFOLD_EPSILON_PX = 0.01;
 
 /**
@@ -336,11 +287,6 @@ export function resolveDesiredContentPageIndices(input: DomPainterPersistentPage
   return [...desired].sort((left, right) => left - right);
 }
 
-/**
- * Fetch and fence one desired page's packet: it must exist, carry this
- * scaffold's generation (when stamped), and agree with the band's exact
- * geometry. Fails before any DOM mutation.
- */
 function requireDesiredPacket(input: DomPainterPersistentPageInput, pageIndex: number): ResolvedPage {
   const packet = input.packetsByPageIndex.get(pageIndex);
   if (packet == null) {
@@ -369,21 +315,10 @@ function requireDesiredPacket(input: DomPainterPersistentPageInput, pageIndex: n
   return packet;
 }
 
-/**
- * Posture provenance stamp. `shell` while a root has no content; `filled`
- * once content hydrates. The camera may legally reveal a `shell` page while
- * content catches up — it must never reveal missing geometry.
- */
 function stampContentPosture(element: HTMLElement, hydrated: boolean): void {
   element.dataset.v2PageContent = hydrated ? 'filled' : 'shell';
 }
 
-/**
- * Full shell stamp, applied when a root is created or its shell key changed.
- * Steady generations skip this entirely on unchanged roots. Shell-only roots
- * may retain the generation that last touched them; content reconciliation
- * gives every validated hydrated root current provenance.
- */
 function stampPersistentPageRoot(
   ctx: PersistentSurfaceRenderContext,
   element: HTMLElement,
@@ -442,14 +377,6 @@ export function disposePersistentPageSurfaceState(state: PersistentPageSurfaceSt
   state?.integrity.observer?.disconnect();
 }
 
-/**
- * Reconcile the shell registry for a new committed scaffold. Runs ONLY when
- * scaffold identity changes (or the surface is fresh/self-healing); a
- * same-generation content paint never enters here. Page roots are reused by
- * page index; additions/removals and geometry updates become visible
- * together in the caller's visible transaction, and unchanged shell-only
- * roots receive no attribute or child-list writes.
- */
 function reconcileScaffoldShells(
   ctx: PersistentSurfaceRenderContext,
   previous: PersistentPageSurfaceState | null,
@@ -601,8 +528,6 @@ function reconcileScaffoldShells(
       desiredChildren.push(shells.get(band.index)!.element);
     }
 
-    // Shells leaving the document (page-count shrink or a replaced root) are
-    // removed in this same commit; their content state dies with them.
     for (const [pageIndex, entry] of previousShells) {
       if (shells.get(pageIndex)?.element === entry.element) continue;
       entry.element.remove();
@@ -611,26 +536,15 @@ function reconcileScaffoldShells(
       ctx.recordPageWork('removedPersistentPageIndices', pageIndex);
     }
 
-    // The persistent surface owns the vertical rhythm through the container
-    // gap — no spacer nodes exist for the camera to depend on.
     if (mount.style.gap !== `${scaffold.gapPx}px`) {
       mount.style.gap = `${scaffold.gapPx}px`;
     }
 
-    // Remove foreign children before restoring order. In the common
-    // same-count corruption case this turns repair into exactly two root
-    // operations (remove the impostor, insert its canonical replacement)
-    // instead of moving every unaffected shell after the damaged index.
-    // The mutations still commit synchronously inside the host's visible
-    // transaction, so the browser cannot present the intermediate gap.
     const desiredChildSet = new Set(desiredChildren);
     for (const child of Array.from(mount.children)) {
       if (!desiredChildSet.has(child as HTMLElement)) child.remove();
     }
 
-    // Order-preserving reconcile. Untouched in-place roots are not
-    // re-inserted; genuine reorder corruption moves only the roots needed to
-    // recover the scaffold's canonical index order.
     desiredChildren.forEach((child, index) => {
       if (mount.children[index] !== child) {
         mount.insertBefore(child, mount.children[index] ?? null);
@@ -649,11 +563,6 @@ function reconcileScaffoldShells(
   }
 }
 
-/**
- * Reconcile the bounded content plane inside the persistent shells. Work is
- * O(desired window + currently hydrated), never O(document): pages outside
- * the union are untouched shells.
- */
 function reconcileContentWindow(
   ctx: PersistentSurfaceRenderContext,
   state: PersistentPageSurfaceState,
@@ -664,11 +573,6 @@ function reconcileContentWindow(
   const desiredSet = new Set(desired);
   const refreshDecorations = ctx.consumeDecorationsDirty();
 
-  // Keep the transition bounded to prior hydrated ∪ next desired. Validate
-  // every root and precompute final-window SDT ownership before mutating any
-  // descendants, then hydrate the next window before removing the old one.
-  // A failed entering page therefore cannot expose a blank viewport after the
-  // prior window has already been torn down.
   const touched = [...new Set([...desired, ...state.content.keys()])].sort((left, right) => left - right);
   for (const pageIndex of touched) {
     if (!state.shells.has(pageIndex)) {
@@ -744,8 +648,6 @@ function reconcileContentWindow(
         if (!decorationsRefreshed) input.onPageContentRetained?.(pageIndex);
         continue;
       }
-      // Fall through: stamps matched but the drift is not provably uniform —
-      // the fragment-keyed patch below is the sound reconcile.
       ctx.work.contentPmDemoted += 1;
       ctx.recordPageWork('pmDemotedContentPageIndices', pageIndex);
     }
@@ -782,8 +684,6 @@ function reconcileContentWindow(
     const shell = state.shells.get(pageIndex)!;
     const entry = state.content.get(pageIndex);
     if (!entry) continue;
-    // Dehydrate only after every entering page is filled. Root identity,
-    // attributes, order, geometry, and scroll extent remain untouched.
     input.beforePageContentChange?.(pageIndex);
     dehydratePageContent(shell.element, entry.state);
     state.content.delete(pageIndex);
@@ -804,9 +704,6 @@ export function reconcilePersistentPageSurface(
   input: DomPainterPersistentPageInput,
   mount: HTMLElement,
 ): PersistentPageSurfaceState {
-  // Fail closed BEFORE any DOM mutation — shell OR content: every desired
-  // page needs an exact, generation-matched, geometry-matched packet, or the
-  // whole reconcile refuses to start.
   validateDerivedRunTextPlane(input.derivedRunTextPlane, input.scaffold.generation);
   const desired = resolveDesiredContentPageIndices(input);
   const validatedPackets = new Map<number, ResolvedPage>();

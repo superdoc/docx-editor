@@ -1,8 +1,4 @@
 import { describe, it, expect } from 'vite-plus/test';
-// Fresh isolated documents from the happy-dom test environment (see
-// vitest.config.mjs) - the painter package deliberately has no jsdom
-// dependency, so a direct `import "jsdom"` fails vite's transform here
-// (persistent-page rendering preflight plan, workstream 8).
 const createTestDocument = (): Document => document.implementation.createHTMLDocument('painter-test');
 
 import { convertOmmlToMathml, MATHML_NS } from './omml-to-mathml.js';
@@ -38,7 +34,6 @@ describe('convertOmmlToMathml', () => {
     expect(result!.getAttribute('displaystyle')).toBeNull();
     expect(result!.getAttribute('display')).toBeNull();
 
-    // Should contain an <mi> for the identifier 'x'
     const mi = result!.querySelector('mi');
     expect(mi).not.toBeNull();
     expect(mi!.textContent).toBe('x');
@@ -103,8 +98,6 @@ describe('convertOmmlToMathml', () => {
     expect(result!.localName).toBe('math');
     expect(result!.getAttribute('displaystyle')).toBe('true');
     expect(result!.getAttribute('display')).toBe('block');
-    // The m:oMathParaPr should be skipped (it ends with 'Pr')
-    // The m:oMath child should produce content
     expect(result!.textContent).toBe('y');
   });
 
@@ -147,7 +140,6 @@ describe('convertOmmlToMathml', () => {
 
     const result = convertOmmlToMathml(omml, doc);
     expect(result).not.toBeNull();
-    // Should produce a <mfrac> with numerator and denominator
     const mfrac = result!.querySelector('mfrac');
     expect(mfrac).not.toBeNull();
     expect(mfrac!.children.length).toBe(2);
@@ -156,7 +148,6 @@ describe('convertOmmlToMathml', () => {
   });
 
   it('wraps multi-part fraction operands in <mrow> for valid arity', () => {
-    // (a+b)/(c+d) — both numerator and denominator have multiple runs
     const omml = {
       name: 'm:oMath',
       elements: [
@@ -187,7 +178,6 @@ describe('convertOmmlToMathml', () => {
     expect(result).not.toBeNull();
     const mfrac = result!.querySelector('mfrac');
     expect(mfrac).not.toBeNull();
-    // <mfrac> must have exactly 2 children (num + den), each wrapped in <mrow>
     expect(mfrac!.children.length).toBe(2);
     expect(mfrac!.children[0]!.textContent).toBe('a+b');
     expect(mfrac!.children[1]!.textContent).toBe('c+d');
@@ -212,10 +202,6 @@ describe('convertOmmlToMathml', () => {
     expect(mi).not.toBeNull();
     expect(mi!.getAttribute('mathvariant')).toBe('normal');
   });
-
-  // ── m:sty (ECMA-376 §22.1.2 math style) → mathvariant ────────────────────
-  // Word-native documents use m:sty, not m:nor, to signal upright function
-  // names like "lim" / "sin" / "max" — so these values must be honored.
 
   const runWithRPr = (text: string, rPrElements: Array<unknown>) => ({
     name: 'm:oMath',
@@ -250,8 +236,6 @@ describe('convertOmmlToMathml', () => {
     const result = convertOmmlToMathml(runWithRPr('x', [{ name: 'm:sty', attributes: { 'm:val': 'bi' } }]), doc);
     expect(result!.querySelector('mi')!.getAttribute('mathvariant')).toBe('bold-italic');
   });
-
-  // ── m:scr (ECMA-376 §22.1.2 math script) → mathvariant ───────────────────
 
   it('sets mathvariant=normal for m:scr val=roman', () => {
     const result = convertOmmlToMathml(runWithRPr('lim', [{ name: 'm:scr', attributes: { 'm:val': 'roman' } }]), doc);
@@ -289,11 +273,7 @@ describe('convertOmmlToMathml', () => {
     expect(result!.querySelector('mi')!.getAttribute('mathvariant')).toBe('monospace');
   });
 
-  // ── Precedence: m:sty wins over m:scr ────────────────────────────────────
-
   it('gives m:sty precedence over m:scr when both are present', () => {
-    // Spec doesn't explicitly rank them, but m:sty is the more specific
-    // rendering intent (upright/bold/italic) so we honor it first.
     const result = convertOmmlToMathml(
       runWithRPr('x', [
         { name: 'm:sty', attributes: { 'm:val': 'b' } },
@@ -323,10 +303,7 @@ describe('convertOmmlToMathml', () => {
       ],
     };
 
-    // Should not crash; may return empty math or null
     const result = convertOmmlToMathml(omml, doc);
-    // Result could be null (no content) or an empty <math>
-    // Either is acceptable
   });
 
   it('handles multiple runs producing different element types', () => {
@@ -344,15 +321,12 @@ describe('convertOmmlToMathml', () => {
     expect(result!.textContent).toBe('x+1');
 
     const children = Array.from(result!.children);
-    expect(children.some((c) => c.localName === 'mi')).toBe(true); // x
-    expect(children.some((c) => c.localName === 'mo')).toBe(true); // +
-    expect(children.some((c) => c.localName === 'mn')).toBe(true); // 1
+    expect(children.some((c) => c.localName === 'mi')).toBe(true);
+    expect(children.some((c) => c.localName === 'mo')).toBe(true);
+    expect(children.some((c) => c.localName === 'mn')).toBe(true);
   });
 
-  // ─── tokenizeMathText direct coverage (SD-2632) ────────────────────────────
-
   it('tokenizes leading-decimal content with . as an operator followed by digits', () => {
-    // ".5" has no leading digit, so the "." is not part of a number.
     expect(tokenizeMathText('.5')).toEqual([
       { tag: 'mo', content: '.' },
       { tag: 'mn', content: '5' },
@@ -360,7 +334,6 @@ describe('convertOmmlToMathml', () => {
   });
 
   it('tokenizes a trailing decimal point as a separate operator', () => {
-    // "5." — the digit run ends at "5" because a lookahead digit is required.
     expect(tokenizeMathText('5.')).toEqual([
       { tag: 'mn', content: '5' },
       { tag: 'mo', content: '.' },
@@ -396,13 +369,10 @@ describe('convertOmmlToMathml', () => {
   });
 
   it('tokenizes standalone ∞ as identifier, not operator (SD-2632)', () => {
-    // U+221E was removed from OPERATOR_CHARS; Word classifies it as <mi>.
     expect(tokenizeMathText('\u221E')).toEqual([{ tag: 'mi', content: '\u221E' }]);
   });
 
   it('keeps astral-plane characters whole (does not split surrogate pairs)', () => {
-    // 𝑥 (U+1D465, mathematical italic small x) is a UTF-16 surrogate pair.
-    // Splitting by code unit would emit two bogus half-pair <mi>s.
     const text = '\u{1D465}+1';
     expect(tokenizeMathText(text)).toEqual([
       { tag: 'mi', content: '\u{1D465}' },
@@ -411,11 +381,7 @@ describe('convertOmmlToMathml', () => {
     ]);
   });
 
-  // ─── SD-2632: per-character split of multi-char m:r text ──────────────────
-
   it('splits a single m:r containing operator + identifier into <mo> + <mi> (SD-2632)', () => {
-    // Fixture case 1 of math-limit-tests.docx has m:r "→∞" as one run inside
-    // m:limLow's m:lim. Word's OMML2MML.XSL splits it to <mo>→</mo><mi>∞</mi>.
     const omml = {
       name: 'm:oMath',
       elements: [{ name: 'm:r', elements: [{ name: 'm:t', elements: [{ type: 'text', text: '\u2192\u221E' }] }] }],
@@ -446,8 +412,6 @@ describe('convertOmmlToMathml', () => {
   });
 
   it('splits m:r content inside m:sub of an m:sSub (SD-2632 F3)', () => {
-    // Word's built-up "b_(n+1)" has "n+1" as a single m:r inside m:sub.
-    // The subscript should contain separate <mi>n</mi><mo>+</mo><mn>1</mn>.
     const omml = {
       name: 'm:oMath',
       elements: [
@@ -474,8 +438,6 @@ describe('convertOmmlToMathml', () => {
   });
 
   it('preserves m:rPr mathvariant across every atom of a split run (SD-2632)', () => {
-    // When m:sty="b" (bold) applies to the whole run, every atom emitted
-    // from the split inherits it.
     const omml = {
       name: 'm:oMath',
       elements: [
@@ -494,8 +456,6 @@ describe('convertOmmlToMathml', () => {
   });
 
   it('keeps "log" whole but splits operators and digits for m:fName with mixed content (SD-2632)', () => {
-    // Word's OMML2MML.XSL for <m:fName><m:r>log_2</m:r></m:fName>: letters group
-    // into one <mi>, operators and digits still split.
     const omml = {
       name: 'm:oMath',
       elements: [
@@ -521,9 +481,6 @@ describe('convertOmmlToMathml', () => {
   });
 
   it('collapses a multi-char base inside nested m:sSub wrapped by m:fName (SD-2632)', () => {
-    // Ensures the msub/msup entries of BASE_BEARING_ELEMENTS are actually pinned.
-    // <m:fName><m:sSub><m:e>f</m:e><m:sub>i</m:sub></m:sSub></m:fName> should
-    // keep "f" as a single <mi> inside the subscript wrapper's base slot.
     const omml = {
       name: 'm:oMath',
       elements: [
@@ -626,9 +583,6 @@ describe('convertOmmlToMathml', () => {
   });
 
   it('keeps multi-letter function names whole inside m:func > m:fName (SD-2632 exception)', () => {
-    // Word's OMML2MML.XSL keeps "sin" as one <mi> when nested in m:fName,
-    // even though it would otherwise per-char split a bare m:r. Exception is
-    // applied by convertFunction.
     const omml = {
       name: 'm:oMath',
       elements: [
@@ -1172,10 +1126,6 @@ describe('m:func converter', () => {
   });
 
   it('preserves explicit m:sty=i on function-name runs', () => {
-    // SD-2538 preserve branch: forceNormalMathVariant must NOT overwrite
-    // an existing mathvariant. When Word marks a function-name run with
-    // m:sty="i", convertMathRun already set mathvariant="italic" — the
-    // function-apply pass must leave it alone.
     const omml = {
       name: 'm:oMath',
       elements: [
@@ -1401,10 +1351,6 @@ describe('m:rad converter', () => {
     expect(result!.querySelector('mroot')).toBeNull();
   });
 
-  // Word's round-trip canonical form for "no explicit degree": Word adds an empty
-  // <m:deg/> on save even when there is no <m:degHide>. Without the empty-deg
-  // check this falls into the <mroot> branch and produces an invalid
-  // <mroot><mrow>x</mrow><mrow></mrow></mroot> with an empty index.
   it('produces <msqrt> when m:deg is present but empty and no m:degHide', () => {
     const omml = {
       name: 'm:oMath',
@@ -1430,9 +1376,6 @@ describe('m:rad converter', () => {
     expect(result!.querySelector('mroot')).toBeNull();
   });
 
-  // ST_OnOff (ECMA-376 §22.9.2.7) accepts "1"/"true"/"on" as true and
-  // "0"/"false"/"off" as false. Word normalizes "on"/"off" away on save but
-  // other DOCX producers (Google Docs, LibreOffice, Pages) may emit them.
   it('treats m:degHide m:val="on" as hidden (ST_OnOff true alias)', () => {
     const omml = {
       name: 'm:oMath',
@@ -1556,7 +1499,6 @@ describe('m:sSub converter', () => {
   });
 
   it('wraps multi-part base and subscript in <mrow> for valid arity', () => {
-    // x_{n+1} — subscript has 3 runs that must be grouped
     const omml = {
       name: 'm:oMath',
       elements: [
@@ -1583,7 +1525,6 @@ describe('m:sSub converter', () => {
     expect(result).not.toBeNull();
     const msub = result!.querySelector('msub');
     expect(msub).not.toBeNull();
-    // <msub> must have exactly 2 children (base + subscript), each wrapped in <mrow>
     expect(msub!.children.length).toBe(2);
     expect(msub!.children[0]!.textContent).toBe('x');
     expect(msub!.children[1]!.textContent).toBe('n+1');
@@ -1671,7 +1612,6 @@ describe('m:sSup converter', () => {
   });
 
   it('wraps multi-part base and superscript in <mrow> for valid arity', () => {
-    // (x+1)^2 — base has 3 runs that must be grouped
     const omml = {
       name: 'm:oMath',
       elements: [
@@ -1698,7 +1638,6 @@ describe('m:sSup converter', () => {
     expect(result).not.toBeNull();
     const msup = result!.querySelector('msup');
     expect(msup).not.toBeNull();
-    // <msup> must have exactly 2 children (base + superscript), each wrapped in <mrow>
     expect(msup!.children.length).toBe(2);
     expect(msup!.children[0]!.textContent).toBe('x+1');
     expect(msup!.children[1]!.textContent).toBe('2');
@@ -1796,7 +1735,6 @@ describe('m:sSubSup converter', () => {
   });
 
   it('wraps multi-part operands in <mrow> for valid arity', () => {
-    // x_{n+1}^{k-1} — both sub and sup have multiple runs
     const omml = {
       name: 'm:oMath',
       elements: [
@@ -1861,8 +1799,6 @@ describe('m:sSubSup converter', () => {
 });
 
 describe('m:sPre converter', () => {
-  // Per ECMA-376 §22.1.2.99, m:sPre children appear in the order
-  // (m:sPrePr?, m:sub, m:sup, m:e) — base is last, not first.
   it('converts pre-sub-superscript to <mmultiscripts> with <mprescripts/>', () => {
     const omml = {
       name: 'm:oMath',
@@ -1890,7 +1826,6 @@ describe('m:sPre converter', () => {
     expect(result).not.toBeNull();
     const mmulti = result!.querySelector('mmultiscripts');
     expect(mmulti).not.toBeNull();
-    // mmultiscripts children order: base, <mprescripts/>, sub, sup
     expect(mmulti!.children.length).toBe(4);
     expect(mmulti!.children[0]!.textContent).toBe('X');
     expect(mmulti!.children[1]!.localName).toBe('mprescripts');
@@ -1934,7 +1869,6 @@ describe('m:sPre converter', () => {
   });
 
   it('wraps multi-run sub and sup in <mrow> for valid arity', () => {
-    // {}_{n+1}^{k-1}X — both pre-scripts have multiple runs
     const omml = {
       name: 'm:oMath',
       elements: [
@@ -1969,7 +1903,6 @@ describe('m:sPre converter', () => {
     expect(result).not.toBeNull();
     const mmulti = result!.querySelector('mmultiscripts');
     expect(mmulti).not.toBeNull();
-    // <mmultiscripts> must keep exactly 4 children — the mrow wrapping preserves arity
     expect(mmulti!.children.length).toBe(4);
     expect(mmulti!.children[0]!.textContent).toBe('X');
     expect(mmulti!.children[1]!.localName).toBe('mprescripts');
@@ -1995,7 +1928,6 @@ describe('m:sPre converter', () => {
     const result = convertOmmlToMathml(omml, doc);
     const mmulti = result!.querySelector('mmultiscripts');
     expect(mmulti).not.toBeNull();
-    // Empty sub/sup mrows preserved to keep valid <mmultiscripts> arity of 4.
     expect(mmulti!.children.length).toBe(4);
     expect(mmulti!.children[0]!.textContent).toBe('Y');
     expect(mmulti!.children[1]!.localName).toBe('mprescripts');
@@ -2148,7 +2080,6 @@ describe('m:func converter', () => {
     expect(result).not.toBeNull();
     expect(result!.textContent).toBe('x');
 
-    // No apply operator when function name is missing
     const mo = result!.querySelector('mo');
     expect(mo).toBeNull();
   });
@@ -2173,11 +2104,9 @@ describe('m:func converter', () => {
     expect(result).not.toBeNull();
     expect(result!.textContent).toBe('sin');
 
-    // No apply operator when argument is missing
     const mo = result!.querySelector('mo');
     expect(mo).toBeNull();
 
-    // Function name should still be upright
     const mi = result!.querySelector('mi');
     expect(mi!.getAttribute('mathvariant')).toBe('normal');
   });
@@ -2237,7 +2166,6 @@ describe('m:func converter', () => {
     expect(result).not.toBeNull();
     expect(result!.textContent).toBe(`sin${'\u2061'}cos${'\u2061'}x`);
 
-    // Both function names should be upright
     const mis = result!.querySelectorAll('mi[mathvariant="normal"]');
     expect(mis.length).toBe(2);
     expect(mis[0]!.textContent).toBe('sin');
@@ -2246,7 +2174,6 @@ describe('m:func converter', () => {
 });
 
 describe('m:acc converter', () => {
-  // Helper: build an m:acc node with an optional accPr and a base string.
   const buildAcc = (accPrElements: unknown[] | null, baseText: string | null, extraBaseRuns: string[] = []) => {
     const elements: unknown[] = [];
     if (accPrElements !== null) {
@@ -2269,8 +2196,6 @@ describe('m:acc converter', () => {
     expect(mover).not.toBeNull();
     expect(mover!.getAttribute('accent')).toBe('true');
     expect(mover!.children[0]!.textContent).toBe('x');
-    // Combining tilde (U+0303) is mapped to ASCII tilde (U+007E, "~") which
-    // MathML Core's operator dictionary marks as a stretchy accent.
     const mo = mover!.querySelector('mo');
     expect(mo!.textContent).toBe('\u007E');
   });
@@ -2280,7 +2205,6 @@ describe('m:acc converter', () => {
     const mover = result!.querySelector('mover');
     expect(mover).not.toBeNull();
     expect(mover!.getAttribute('accent')).toBe('true');
-    // Combining circumflex (U+0302) maps to ASCII circumflex (U+005E, "^").
     expect(mover!.querySelector('mo')!.textContent).toBe('\u005E');
   });
 
@@ -2296,7 +2220,6 @@ describe('m:acc converter', () => {
     const result = convertOmmlToMathml(buildAcc([{ name: 'm:chr', attributes: { 'm:val': '\u0307' } }], 'y'), doc);
     const mover = result!.querySelector('mover');
     expect(mover!.getAttribute('accent')).toBe('true');
-    // U+0307 → U+02D9 (spacing dot above) — no ASCII-range equivalent.
     expect(mover!.querySelector('mo')!.textContent).toBe('\u02D9');
   });
 
@@ -2306,17 +2229,13 @@ describe('m:acc converter', () => {
   });
 
   it('passes unmapped accent characters through unchanged', () => {
-    // A character outside the combining→spacing table should pass through as-is.
     const result = convertOmmlToMathml(buildAcc([{ name: 'm:chr', attributes: { 'm:val': '*' } }], 'x'), doc);
     expect(result!.querySelector('mover mo')!.textContent).toBe('*');
   });
 
-  // ── Spec §22.1.2.20: m:chr present with missing/empty m:val means the
-  //    character is absent (not "use the default"). Render the base alone.
   it('renders the base alone when m:chr is present with no m:val attribute', () => {
     const result = convertOmmlToMathml(buildAcc([{ name: 'm:chr' }], 'x'), doc);
     expect(result).not.toBeNull();
-    // No <mover> wrapper — just the base inside an <mrow>.
     expect(result!.querySelector('mover')).toBeNull();
     expect(result!.textContent).toBe('x');
   });
@@ -2363,15 +2282,12 @@ describe('m:acc converter', () => {
       ],
     };
     const result = convertOmmlToMathml(omml, doc);
-    // The outer <math> is produced only if it has children. With m:acc dropped,
-    // there are no math children, so convertOmmlToMathml returns null.
     expect(result).toBeNull();
   });
 });
 
 describe('m:limLow converter', () => {
   it('converts m:limLow to <munder> with base and lower limit', () => {
-    // lim_{n→∞}
     const omml = {
       name: 'm:oMath',
       elements: [
@@ -2435,7 +2351,6 @@ describe('m:limLow converter', () => {
   });
 
   it('wraps multi-part base and limit in <mrow> for valid arity', () => {
-    // lim_{n→∞} — limit has 3 runs that must be grouped
     const omml = {
       name: 'm:oMath',
       elements: [
@@ -2462,7 +2377,6 @@ describe('m:limLow converter', () => {
     expect(result).not.toBeNull();
     const munder = result!.querySelector('munder');
     expect(munder).not.toBeNull();
-    // <munder> must have exactly 2 children (base + limit), each wrapped in <mrow>
     expect(munder!.children.length).toBe(2);
     expect(munder!.children[0]!.textContent).toBe('lim');
     expect(munder!.children[1]!.textContent).toBe('n\u2192\u221E');
@@ -2488,7 +2402,6 @@ describe('m:limLow converter', () => {
     expect(result).not.toBeNull();
     const munder = result!.querySelector('munder');
     expect(munder).not.toBeNull();
-    // <munder> is arity-2: preserve an empty <mrow> on the missing side.
     expect(munder!.children.length).toBe(2);
     expect(munder!.children[0]!.textContent).toBe('lim');
     expect(munder!.children[1]!.textContent).toBe('');
@@ -2520,7 +2433,6 @@ describe('m:limLow converter', () => {
   });
 
   it('wraps multi-run base (m:e) in <mrow>', () => {
-    // lim inf with a two-run base: exercises the base-wrapping code path.
     const omml = {
       name: 'm:oMath',
       elements: [
@@ -2552,7 +2464,6 @@ describe('m:limLow converter', () => {
   });
 
   it('preserves nested math object inside m:lim (fraction)', () => {
-    // lim_(x/y → 0) — limit expression contains a fraction.
     const omml = {
       name: 'm:oMath',
       elements: [
@@ -2589,7 +2500,6 @@ describe('m:limLow converter', () => {
     expect(result).not.toBeNull();
     const munder = result!.querySelector('munder');
     expect(munder).not.toBeNull();
-    // The limit side must contain the recursively converted <mfrac>.
     const mfrac = munder!.querySelector('mfrac');
     expect(mfrac).not.toBeNull();
     expect(mfrac!.children.length).toBe(2);
@@ -2598,8 +2508,6 @@ describe('m:limLow converter', () => {
   });
 
   it('converts m:limLow nested inside m:func > m:fName (real Word output)', () => {
-    // Word wraps "lim_(n→∞)" as m:func > m:fName > m:limLow when the
-    // equation is recognized as a function operator.
     const omml = {
       name: 'm:oMath',
       elements: [
@@ -2643,14 +2551,10 @@ describe('m:limLow converter', () => {
     expect(munder).not.toBeNull();
     expect(munder!.children.length).toBe(2);
 
-    // Base: "lim" — upright via m:sty=p on the run.
     const limMi = munder!.children[0]!.querySelector('mi');
     expect(limMi!.textContent).toBe('lim');
     expect(limMi!.getAttribute('mathvariant')).toBe('normal');
 
-    // Limit expression: "n" — must stay italic (no mathvariant attribute set).
-    // SD-2538 regression: convertFunction used to recurse into the <munder>
-    // and force mathvariant="normal" on every <mi>, including this one.
     const nMi = munder!.children[1]!.querySelector('mi');
     expect(nMi!.textContent).toBe('n');
     expect(nMi!.getAttribute('mathvariant')).toBeNull();
@@ -2718,7 +2622,6 @@ describe('m:limUpp converter', () => {
   });
 
   it('wraps multi-part base and limit in <mrow> for valid arity', () => {
-    // A^{i+1} — limit has 3 runs that must be grouped
     const omml = {
       name: 'm:oMath',
       elements: [
@@ -2745,7 +2648,6 @@ describe('m:limUpp converter', () => {
     expect(result).not.toBeNull();
     const mover = result!.querySelector('mover');
     expect(mover).not.toBeNull();
-    // <mover> must have exactly 2 children (base + limit), each wrapped in <mrow>
     expect(mover!.children.length).toBe(2);
     expect(mover!.children[0]!.textContent).toBe('A');
     expect(mover!.children[1]!.textContent).toBe('i+1');
@@ -2771,7 +2673,6 @@ describe('m:limUpp converter', () => {
     expect(result).not.toBeNull();
     const mover = result!.querySelector('mover');
     expect(mover).not.toBeNull();
-    // <mover> is arity-2: preserve an empty <mrow> on the missing side.
     expect(mover!.children.length).toBe(2);
     expect(mover!.children[0]!.textContent).toBe('sup');
     expect(mover!.children[1]!.textContent).toBe('');
@@ -2878,7 +2779,6 @@ describe('m:limUpp converter', () => {
   });
 
   it('converts m:limUpp nested inside m:func > m:fName (real Word output)', () => {
-    // Word emits this shape when typing "lim┴x".
     const omml = {
       name: 'm:oMath',
       elements: [
@@ -2922,9 +2822,6 @@ describe('m:limUpp converter', () => {
     expect(mover).not.toBeNull();
     expect(mover!.children.length).toBe(2);
 
-    // Base: "lim" — upright via m:sty=p. Limit variable "x" — italic default.
-    // Symmetric to the m:limLow-in-m:func case; pins the 'mover' entry of
-    // MATH_VARIANT_BOUNDARY_ELEMENTS.
     const limMi = mover!.children[0]!.querySelector('mi');
     expect(limMi!.textContent).toBe('lim');
     expect(limMi!.getAttribute('mathvariant')).toBe('normal');
@@ -2984,9 +2881,6 @@ describe('m:eqArr converter', () => {
   });
 
   it('strips & alignment markers from row content', () => {
-    // ECMA-376 §22.1.2.34: `&` inside m:t is an alignment marker, not literal text.
-    // The converter doesn't yet map these to MathML alignment elements, so they
-    // should be stripped rather than rendered.
     const omml = {
       name: 'm:oMath',
       elements: [
@@ -3212,8 +3106,6 @@ describe('m:nary converter', () => {
   });
 
   it('subHide with non-empty m:sub promotes sub content into the sup slot (matches Word)', () => {
-    // Word's observed behavior: when subHide is ON but m:sub has content, the
-    // content is prepended to the sup slot so nothing is silently dropped.
     const omml = {
       name: 'm:oMath',
       elements: [
@@ -3245,7 +3137,6 @@ describe('m:nary converter', () => {
     expect(result!.querySelector('msubsup')).toBeNull();
     const msup = result!.querySelector('msup');
     expect(msup).not.toBeNull();
-    // Sup slot contains sub content ("0") followed by sup content ("n")
     expect(msup!.children[1]!.textContent).toBe('0n');
   });
 
@@ -3284,13 +3175,10 @@ describe('m:nary converter', () => {
     expect(result!.querySelector('msubsup')).toBeNull();
     const msub = result!.querySelector('msub');
     expect(msub).not.toBeNull();
-    // Sub slot contains sub content ("a") followed by promoted sup content ("b")
     expect(msub!.children[1]!.textContent).toBe('ab');
   });
 
   it('subHide hides empty m:sub (suppresses placeholder) → <msup>', () => {
-    // Empty m:sub + subHide=ON → no sub slot (spec-correct usage of the hide flag).
-    // This mirrors how Word emits indefinite integrals: empty m:sub/m:sup with hide flags.
     const omml = {
       name: 'm:oMath',
       elements: [
@@ -3323,7 +3211,6 @@ describe('m:nary converter', () => {
   });
 
   it('treats m:subHide m:val="true" as ON for empty-limit suppression (§22.9.2.7)', () => {
-    // Empty m:sub + subHide m:val="true" → hidden (regression anchor for commit 2bd58d3).
     const omml = {
       name: 'm:oMath',
       elements: [
@@ -3354,7 +3241,6 @@ describe('m:nary converter', () => {
   });
 
   it('treats bare <m:subHide/> as ON for empty-limit suppression (§22.9.2.7)', () => {
-    // Empty m:sub + bare <m:subHide/> (no attrs) → hidden.
     const omml = {
       name: 'm:oMath',
       elements: [
@@ -3385,7 +3271,6 @@ describe('m:nary converter', () => {
   });
 
   it('ignores m:ctrlPr when checking for meaningful sub/sup content (Word emits empty-with-ctrlPr)', () => {
-    // Word emits <m:sub><m:ctrlPr>...</m:ctrlPr></m:sub> for empty limits — treat as empty.
     const omml = {
       name: 'm:oMath',
       elements: [
@@ -3414,12 +3299,10 @@ describe('m:nary converter', () => {
     expect(result!.querySelector('msubsup')).toBeNull();
     expect(result!.querySelector('msup')).toBeNull();
     expect(result!.querySelector('msub')).toBeNull();
-    // Bare <mo> only
     expect(result!.querySelector('mo')!.textContent).toBe('\u222B');
   });
 
   it('indefinite integral (no m:sub/m:sup, no hide flags) → bare <mo>', () => {
-    // §22.1.2.70: m:sub/m:sup are optional. When absent, no subscript/superscript should be rendered.
     const omml = {
       name: 'm:oMath',
       elements: [
@@ -3516,7 +3399,6 @@ describe('m:nary converter', () => {
   });
 
   it('integral without m:limLoc keeps subSup (operator heuristic)', () => {
-    // Integrals default to side-limits; only non-integrals default to under/over when limLoc is absent.
     const omml = {
       name: 'm:oMath',
       elements: [
@@ -3618,7 +3500,6 @@ describe('m:nary converter', () => {
     expect(result).not.toBeNull();
     const mo = result!.querySelector('mo');
     expect(mo).not.toBeNull();
-    // No explicit largeop/stretchy — rely on operator dictionary defaults
     expect(mo!.hasAttribute('largeop')).toBe(false);
     expect(mo!.hasAttribute('stretchy')).toBe(false);
   });
@@ -4111,7 +3992,6 @@ describe('m:m converter', () => {
     const result = convertOmmlToMathml(omml, doc);
     const mtd = result!.querySelector('mtd');
     expect(mtd).not.toBeNull();
-    // Cell content sits under an <mrow>, not as direct <mtd> siblings.
     expect(mtd!.children.length).toBe(1);
     expect(mtd!.firstElementChild!.localName).toBe('mrow');
     expect(mtd!.textContent).toBe('x+y');
@@ -4326,9 +4206,6 @@ describe('m:box converter', () => {
   });
 
   it('drops m:boxPr children (opEmu / noBreak / aln / diff are not yet mapped)', () => {
-    // Pins current scope: we render <mrow> and silently ignore boxPr semantics.
-    // When opEmu or noBreak grow real MathML mappings, this test should fail
-    // and be updated — that failure is the point.
     const omml = {
       name: 'm:oMath',
       elements: [
@@ -4409,7 +4286,6 @@ describe('m:borderBox converter', () => {
     const result = convertOmmlToMathml(omml, doc);
     const menclose = result!.querySelector('menclose');
     expect(menclose).not.toBeNull();
-    // Exact string — production order is top/bottom/left/right, so a side-swap regression fails here.
     expect(menclose!.getAttribute('notation')).toBe('left right');
   });
 
@@ -4474,10 +4350,6 @@ describe('m:borderBox converter', () => {
     expect(result!.textContent).toBe('q');
   });
 
-  // ── ST_OnOff variants (ECMA-376 §22.9.2.7) ────────────────────────────────
-  // isOn accepts "1", "true", "on", and bare tags; rejects "0" / "false" / "off".
-  // Annex L.6.1.3 itself uses m:val="on" even though the normative enum is {0,1,true,false}.
-
   const makeBorderBox = (hideTopFlag: Record<string, unknown>) => ({
     name: 'm:oMath',
     elements: [
@@ -4518,11 +4390,6 @@ describe('m:borderBox converter', () => {
     const result = convertOmmlToMathml(makeBorderBox({ attributes: { 'm:val': 'false' } }), doc);
     expect(result!.querySelector('menclose')!.getAttribute('notation')).toBe('box');
   });
-
-  // ── Strike directions ─────────────────────────────────────────────────────
-  // BLTR (bottom-left → top-right = "/") maps to updiagonalstrike.
-  // TLBR (top-left → bottom-right = "\") maps to downdiagonalstrike.
-  // The directional naming is counter-intuitive — these tests pin it.
 
   const makeStrike = (strikeName: string) => ({
     name: 'm:oMath',
@@ -4631,7 +4498,6 @@ describe('m:borderBox converter', () => {
       ],
     };
     const result = convertOmmlToMathml(omml, doc);
-    // oMath still renders but has no children because borderBox dropped itself.
     expect(result).toBeNull();
   });
 });

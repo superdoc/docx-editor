@@ -4,11 +4,8 @@ import type { TrackedChangeSemanticColorKey } from './semantic-colors.js';
 import type { AnchorAlignH, AnchorAlignV, AnchorHRelative, AnchorVRelative } from './graphic-placement.js';
 export { computeTabStops, layoutWithTabs, calculateTabWidth } from './engines/tabs.js';
 
-// Re-export TabStop for external consumers
 export type { TabStop };
 
-// Direction context types (orthogonal axes for RTL/BIDI).
-// See `direction-context.ts` for the spec rationale and axis semantics.
 export type {
   BaseDirection,
   WritingMode,
@@ -28,7 +25,6 @@ import type {
   TableDirectionContext,
 } from './direction-context.js';
 
-// Export table contracts
 export {
   OOXML_PCT_DIVISOR,
   resolveTableWidthAttr,
@@ -53,13 +49,10 @@ export {
   type HeaderFooterEffectiveRefResult,
 } from './header-footer-resolution.js';
 
-// Table column rescaling (moved from layout-engine for cross-stage use)
 export { rescaleColumnWidths } from './table-column-rescale.js';
 
-// Cell spacing resolution (moved from measuring-dom for cross-stage use)
 export { getCellSpacingPx } from './cell-spacing.js';
 
-// OOXML z-index normalization (moved from pm-adapter for cross-stage use)
 export {
   normalizeZIndex,
   coerceRelativeHeight,
@@ -69,7 +62,6 @@ export {
   getFragmentZIndex,
 } from './ooxml-z-index.js';
 
-// Export justify utilities
 export {
   shouldApplyJustify,
   calculateJustifySpacing,
@@ -125,9 +117,6 @@ export {
   type AnchorAlignV,
 } from './graphic-placement.js';
 
-// Editor-neutral layout identity primitives (prep-001).
-// Additive only — `pmStart`/`pmEnd` and PM-shaped fields remain available
-// alongside these on every fragment/run.
 export {
   LAYOUT_BOUNDARY_SCHEMA,
   bodyStoryLocator,
@@ -146,10 +135,6 @@ export type {
 } from './layout-identity.js';
 import type { LayoutSourceIdentity } from './layout-identity.js';
 
-// Editor-neutral measured segment-geometry substrate (Phase 1 / 001).
-// Additive only — promotes per-line / per-segment geometry the measure/layout
-// pipeline already computes to a first-class neutral output. See
-// `segment-geometry.ts`.
 export { LAYOUT_SEGMENT_GEOMETRY_SCHEMA } from './segment-geometry.js';
 export type {
   NeutralTextDirection,
@@ -884,18 +869,15 @@ export type ImageRun = {
    */
   dataAttrs?: Record<string, string>;
 
-  // Image transformations from OOXML a:xfrm (applies to inline images)
-  rotation?: number; // Rotation angle in degrees
-  flipH?: boolean; // Horizontal flip
-  flipV?: boolean; // Vertical flip
+  rotation?: number;
+  flipH?: boolean;
+  flipV?: boolean;
 
-  // VML image adjustments for watermark effects
-  gain?: string | number; // Brightness/washout (VML hex string or number)
-  blacklevel?: string | number; // Contrast adjustment (VML hex string or number)
-  // OOXML image effects
-  grayscale?: boolean; // Apply grayscale filter to image
-  lum?: ImageLuminanceAdjustment; // DrawingML luminance adjustment from a:lum
-  alphaModFix?: ImageAlphaModFix; // DrawingML fixed alpha adjustment from a:alphaModFix
+  gain?: string | number;
+  blacklevel?: string | number;
+  grayscale?: boolean;
+  lum?: ImageLuminanceAdjustment;
+  alphaModFix?: ImageAlphaModFix;
   /** Image hyperlink from OOXML a:hlinkClick. When set, clicking the image opens the URL. */
   hyperlink?: ImageHyperlink;
 };
@@ -958,7 +940,6 @@ export type FieldAnnotationRun = {
   /** CSS visibility value. */
   visibility?: 'visible' | 'hidden';
 
-  // Type-specific content
   /** Image source URL for image/signature variants. */
   imageSrc?: string | null;
   /** Link URL for link variant. */
@@ -966,14 +947,12 @@ export type FieldAnnotationRun = {
   /** Raw HTML content for html variant. */
   rawHtml?: string | null;
 
-  // Sizing
   /** Explicit size for the annotation (used for images). */
   size?: {
     width?: number;
     height?: number;
   } | null;
 
-  // Typography (applied to the displayLabel text)
   /** Font family for the label text. */
   fontFamily?: string | null;
   /** Font size in points or pixels (e.g., "12pt", 14). */
@@ -1168,9 +1147,7 @@ export const isExplicitNoneBorder = (border?: unknown): boolean => {
 };
 
 const tableBorderWeight = (border: BorderSpec): number => {
-  // dashSmallGap looks dashed, but Word gives it its own border number (22).
   if (border.style === 'dotted' || border.style === 'dashed') return 1;
-  // OOXML w:sz is in eighth-points; normalized cell widths are in CSS pixels.
   const widthInEighthPoints = Math.round((border.width ?? 1) * 6);
   return widthInEighthPoints * (TABLE_BORDER_STYLE_NUMBER[border.style as BorderStyle] ?? 1);
 };
@@ -1429,17 +1406,14 @@ export type ImageBlock = {
   /** All tracked-change layers on this block image, preserving overlap order. */
   trackedChanges?: TrackedChangeMeta[];
   attrs?: ImageBlockAttrs;
-  // VML image adjustments for watermark effects
-  gain?: string | number; // Brightness/washout (VML hex string or number)
-  blacklevel?: string | number; // Contrast adjustment (VML hex string or number)
-  // OOXML image effects
-  grayscale?: boolean; // Apply grayscale filter to image
-  lum?: ImageLuminanceAdjustment; // DrawingML luminance adjustment from a:lum
-  alphaModFix?: ImageAlphaModFix; // DrawingML fixed alpha adjustment from a:alphaModFix
-  // Image transformations from OOXML a:xfrm (applies to both inline and anchored images)
-  rotation?: number; // Rotation angle in degrees
-  flipH?: boolean; // Horizontal flip
-  flipV?: boolean; // Vertical flip
+  gain?: string | number;
+  blacklevel?: string | number;
+  grayscale?: boolean;
+  lum?: ImageLuminanceAdjustment;
+  alphaModFix?: ImageAlphaModFix;
+  rotation?: number;
+  flipH?: boolean;
+  flipV?: boolean;
   /** Image hyperlink from OOXML a:hlinkClick. When set, clicking the image opens the URL. */
   hyperlink?: ImageHyperlink;
   sourceAnchor?: SourceAnchor;
@@ -1699,14 +1673,6 @@ export const SHAPE_TEXT_WARP_PRESETS = [
 
 export type ShapeTextWarpPreset = (typeof SHAPE_TEXT_WARP_PRESETS)[number];
 
-/**
- * Presets represented by one path in the normative DrawingML preset geometry.
- *
- * These presets bend a single laid-out text baseline. Every other non-flat
- * preset defines two or more boundaries and therefore warps a glyph envelope.
- * Keeping the distinction in contracts lets measurement and paint apply the
- * same composition model without depending on one another's implementation.
- */
 const SHAPE_TEXT_BASELINE_WARP_PRESETS: ReadonlySet<ShapeTextWarpPreset> = new Set([
   'textArchDown',
   'textArchUp',
@@ -1717,12 +1683,6 @@ export function isShapeTextBaselineWarp(warp: ShapeTextWarp | undefined): boolea
   return warp != null && SHAPE_TEXT_BASELINE_WARP_PRESETS.has(warp.preset);
 }
 
-/**
- * Envelope presets whose normative geometry contains one complete top/bottom
- * path pair. Word auto-fits these to the text's natural width before applying
- * the envelope, while still allowing the text to wrap once it reaches the
- * available layout boundary.
- */
 const SHAPE_TEXT_SINGLE_BAND_ENVELOPE_WARP_PRESETS: ReadonlySet<ShapeTextWarpPreset> = new Set(['textButton']);
 
 export function isShapeTextSingleBandEnvelopeWarp(warp: ShapeTextWarp | undefined): boolean {
@@ -1746,12 +1706,6 @@ export function resolveShapeTextContentMeasureWidth(
   layout: ShapeTextLayout | undefined,
   autoFitBoundaryWidth?: number,
 ): number {
-  // `wrap="none"` ordinarily means only explicit paragraph/line breaks may
-  // split text. `a:spAutoFit` is different: the shape grows to contain text,
-  // but a word processor still has to cap that growth at the available layout
-  // boundary. Passing that boundary lets measurement wrap only after the
-  // auto-grown shape reaches its container; omitting it preserves true
-  // horizontal overflow for non-autofit shapes.
   if (layout?.wrap === 'none') {
     return autoFitBoundaryWidth == null
       ? Number.POSITIVE_INFINITY
@@ -2025,10 +1979,6 @@ export type ImageDrawing = DrawingBlockBase &
   Omit<ImageBlock, 'kind' | 'id' | 'margin' | 'padding' | 'anchor' | 'wrap'> & {
     drawingKind: 'image';
   };
-
-// ============================================================================
-// Chart Drawing Types
-// ============================================================================
 
 /** A single data series in a chart (e.g., one set of bars in a bar chart). */
 export type ChartSeriesData = {
@@ -2996,7 +2946,6 @@ export function createParagraphLayoutSkipFacts(blocks: FlowBlock[]): ParagraphLa
   return { anchoredParagraphIds, anchoredSourceRoots, explicitAnchorOwnersEligible };
 }
 
-/** An invisible continuous carrier must not spill before its closing boundary. */
 const isInvisibleUnequalColumnClosingCarrier = (
   blocks: FlowBlock[],
   index: number,
@@ -3051,8 +3000,6 @@ const isInvisibleUnequalColumnClosingCarrier = (
     );
   }
 
-  // Anchor resolvers consult this predicate before building their maps. Prove
-  // explicit owners stay eligible without recursively resolving fallback paths.
   const owners = new Map<string, { block: FlowBlock; index: number }>();
   blocks.forEach((candidate, ordinal) => owners.set(candidate.id, { block: candidate, index: ordinal }));
   const markerRoot = sourceParagraphRootKey(block);
@@ -3089,13 +3036,6 @@ export const shouldSkipParagraphDuringLayout = (
     return true;
   }
   if (block.attrs?.sectPrMarker === true && next?.kind === 'sectionBreak') {
-    // A paragraph-level sectPr is carried by the paragraph mark. Word folds
-    // that empty carrier into forcing boundaries, the authored empty line
-    // immediately before it, and explicit unequal-width continuous-column
-    // compositions. Other continuous carriers retain their line; mutation
-    // probes show that collapsing every sectPr marker over-compacts ordinary
-    // long documents. Reviewable section marks are excluded above so tracked
-    // insertion/deletion geometry remains addressable.
     if (sectionBreakForcesPage(next)) return true;
     if (next.attrs?.source === 'sectPr' && hasUnequalExplicitColumnWidths(next)) return true;
     if (isInvisibleUnequalColumnClosingCarrier(blocks, index, facts)) return true;
@@ -3704,11 +3644,11 @@ export type ImageFragmentMetadata = {
 export { PARTIAL_ROW_RENDERS_TO_CELL_END } from './partial-row.js';
 
 export type PartialRowInfo = {
-  rowIndex: number; // Which row is partially split
-  fromLineByCell: number[]; // Per-cell line start (inclusive) - 0 for first part
-  toLineByCell: number[]; // Per-cell line cutoff (exclusive) - -1 means render to end
-  isFirstPart: boolean; // True if this is the first part of a split row
-  isLastPart: boolean; // True if this is the last part of a split row
+  rowIndex: number;
+  fromLineByCell: number[];
+  toLineByCell: number[];
+  isFirstPart: boolean;
+  isLastPart: boolean;
   /** Height of this partial row portion in pixels */
   partialHeight: number;
 };
@@ -3954,7 +3894,6 @@ export const extractHeaderFooterSpace = (
   };
 };
 
-// Resolved layout types for the next-generation paint pipeline
 export type {
   ResolvedLayout,
   ResolvedPage,
@@ -3973,8 +3912,6 @@ export type {
 } from './resolved-layout.js';
 export { isResolvedTableItem, isResolvedImageItem, isResolvedDrawingItem } from './resolved-layout.js';
 
-// Pure transformations on inline-run shapes (used by pm-adapter, layout-bridge,
-// and painter-dom). Located in contracts to avoid reverse stage dependencies.
 export {
   PAGE_BREAK_DELETION_ANCHOR_ATTR,
   DELETED_PAGE_BREAK_LABEL,

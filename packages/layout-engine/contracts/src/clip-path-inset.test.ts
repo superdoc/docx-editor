@@ -5,9 +5,6 @@ describe('parseInsetClipPathForScale', () => {
   it('returns scale and translate for valid inset(top right bottom left)', () => {
     const result = parseInsetClipPathForScale('inset(10% 20% 30% 40%)');
     expect(result).not.toBeNull();
-    // visibleW = 100 - 40 - 20 = 40, visibleH = 100 - 10 - 30 = 60
-    // scaleX = 100/40 = 2.5, scaleY = 100/60 = 5/3
-    // translateX = -40*2.5 = -100, translateY = -10*(5/3) = -50/3
     expect(result!.scaleX).toBeCloseTo(2.5);
     expect(result!.scaleY).toBeCloseTo(100 / 60);
     expect(result!.translateX).toBeCloseTo(-100);
@@ -37,16 +34,14 @@ describe('parseInsetClipPathForScale', () => {
   });
 
   it('returns null for malformed inset', () => {
-    expect(parseInsetClipPathForScale('inset(10 20 30 40)')).toBeNull(); // no %
-    expect(parseInsetClipPathForScale('inset(10% 20% 30%)')).toBeNull(); // only 3 values
+    expect(parseInsetClipPathForScale('inset(10 20 30 40)')).toBeNull();
+    expect(parseInsetClipPathForScale('inset(10% 20% 30%)')).toBeNull();
     expect(parseInsetClipPathForScale('inset()')).toBeNull();
-    expect(parseInsetClipPathForScale('inset(1..2% 0% 0% 0%)')).toBeNull(); // malformed number token
+    expect(parseInsetClipPathForScale('inset(1..2% 0% 0% 0%)')).toBeNull();
   });
 
   it('returns null when visible area has zero or negative size', () => {
-    // left + right >= 100 => visibleW <= 0
     expect(parseInsetClipPathForScale('inset(0% 50% 0% 50%)')).toBeNull();
-    // top + bottom >= 100 => visibleH <= 0
     expect(parseInsetClipPathForScale('inset(50% 0% 50% 0%)')).toBeNull();
   });
 

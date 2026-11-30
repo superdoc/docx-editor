@@ -1,12 +1,3 @@
-// Painter plan P7: the mode-ownership boundary battery.
-//
-// After P7 there is exactly one paint entry per mode and no other paginated
-// arrangement: the persistent reconcile owns paginated flow, `paint()` owns semantic
-// flow, horizontal/book layout modes and the legacy virtualization machinery
-// are DELETED. These tests pin the guards (cross-mode use fails loud, BEFORE
-// any painter state mutates), fresh-state persistent oracle use, and the
-// absence of deleted public entry points and options.
-
 import { describe, expect, it, expectTypeOf } from 'vite-plus/test';
 import type { ResolvedLayout, ResolvedPage } from '@superdoc/contracts';
 import * as painterDom from './index.js';
@@ -68,7 +59,6 @@ describe('mode ownership (painter plan P7)', () => {
     const painter = createDomPainter({ layoutMode: 'vertical', paintWorkAttribution: true });
     const mount = document.createElement('div');
     expect(() => painter.paint({ resolvedLayout: resolved(2) }, mount)).toThrow();
-    // The guard fired at the handle boundary: no pages, no spacers, no state.
     expect(mount.children).toHaveLength(0);
     painter.paintPersistentPages(persistentInput(resolved(2).pages as ResolvedPage[]), mount);
     const work = painter.consumePaintWorkSummary();
@@ -103,7 +93,6 @@ describe('mode ownership (painter plan P7)', () => {
       painter.paintPersistentPages(persistentInput(resolved(1).pages as ResolvedPage[]), mount),
     ).toThrowError(/rejects semantic flow/);
     expect(mount.children).toHaveLength(0);
-    // The same painter still dense-paints semantic content afterwards.
     expect(() => painter.paint({ resolvedLayout: resolved(1, 'semantic') }, mount)).not.toThrow();
     painter.dispose();
   });

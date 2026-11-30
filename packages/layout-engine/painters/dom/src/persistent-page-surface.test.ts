@@ -1,12 +1,3 @@
-// Persistent paginated page surface — Unit 1 gates (default persistent page
-// geometry plan). One generation-scoped scaffold owns every page root; only
-// content descendants are virtualized. These tests pin the plan's required
-// painter contract: exact atomic shell publication, in-place hydration and
-// dehydration that never touch root identity/order/geometry, delta-bounded
-// content-window shifts, fail-before-mutation on missing packets and torn
-// generations, rollback fidelity, and zero shell-root DOM operations on
-// steady same-generation paints.
-
 import { describe, expect, it, vi } from 'vite-plus/test';
 import type {
   FlowBlock,
@@ -90,11 +81,6 @@ function persistentInput(
     ...extra,
   };
 }
-
-// ---------------------------------------------------------------------------
-// Real-content fixtures resolved through the actual resolve stage so
-// hydration renders genuine stamped items (same idiom as persistent-page-reuse).
-// ---------------------------------------------------------------------------
 
 const REAL_PAGE = { w: 400, h: 500 } as const;
 
@@ -504,7 +490,6 @@ describe('persistent page scaffold publication', () => {
       expect(shell.dataset.layoutEpoch).toBe('1');
       expect(shell.children).toHaveLength(0);
     }
-    // No spacer nodes exist: the container gap owns the vertical rhythm.
     expect(mount.querySelector('[data-v2-persistent-page-spacer]')).toBeNull();
     expect(mount.style.gap).toBe(`${GAP_PX}px`);
     expect(painter.getPersistentPageIndices()).toEqual(Array.from({ length: 1003 }, (_, index) => index));
@@ -575,7 +560,6 @@ describe('persistent page scaffold publication', () => {
     painter.consumePaintWorkSummary();
     const before = shellsOf(mount);
 
-    // Generation 2: three pages, same geometry, restamped packets.
     const pagesG2 = Array.from({ length: 3 }, (_, index) => syntheticPage(index));
     painter.paintPersistentPages(persistentInput(uniformScaffold(3, 2), packetsFor(pagesG2), []), mount);
     const work = painter.consumePaintWorkSummary();
@@ -586,9 +570,6 @@ describe('persistent page scaffold publication', () => {
     expect(after).toHaveLength(3);
     for (const [slot, shell] of after.entries()) {
       expect(shell).toBe(before[slot]);
-      // Locality contract: an unchanged root receives ZERO attribute writes
-      // on a generation commit — its epoch stamp names the generation that
-      // last touched it. Content operations keep hydrated pages current.
       expect(shell.dataset.layoutEpoch).toBe('1');
     }
     expect(before[3]!.parentElement).toBeNull();
@@ -755,7 +736,6 @@ describe('persistent content hydration and dehydration', () => {
     expect(after[1]!.style.width).toBe(`${REAL_PAGE.w}px`);
     expect(after[1]!.style.height).toBe(`${REAL_PAGE.h}px`);
     expect(painter.getHydratedContentPageIndices()).toEqual([0]);
-    // Page 0 stays hydrated and untouched.
     expect(after[0]!.dataset.v2PageContent).toBe('filled');
     expect(after[0]!.textContent).toContain('Body text for page 1');
   });
@@ -878,8 +858,6 @@ describe('persistent content hydration and dehydration', () => {
     painter.paintPersistentPages(persistentInput(scaffold, packetsFor(pages), [0]), mount);
     const htmlBefore = mount.innerHTML;
 
-    // A generation-8 scaffold arriving with generation-7 packets is torn the
-    // moment a desired page consumes one.
     const staleInput = persistentInput(uniformScaffold(2, 8), packetsFor(pages), [0]);
     expect(() => painter.paintPersistentPages(staleInput, mount)).toThrow(/torn generation/);
     expect(mount.innerHTML).toBe(htmlBefore);
@@ -1360,8 +1338,6 @@ describe('persistent surface stability and rollback', () => {
     painter.paintPersistentPages(persistentInput(scaffold, packets, [0, 1]), mount);
     painter.consumePaintWorkSummary();
 
-    // Observe the mount's own child list only: content shifts must mutate
-    // page descendants, never the page-root list.
     const observer = new MutationObserver(() => {});
     observer.observe(mount, { childList: true });
 
@@ -1448,7 +1424,6 @@ describe('persistent surface stability and rollback', () => {
       }
       expect(handle.getHydratedContentPageIndices()).toEqual([]);
 
-      // The surviving retained state still serves the next paint normally.
       handle.paintPersistentPages(persistentInput(scaffold, packets, [0, 1]), mount);
       expect(handle.getHydratedContentPageIndices()).toEqual([0, 1]);
       expect(shellsOf(mount)[0]).toBe(shellsBefore[0]);

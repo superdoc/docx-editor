@@ -21,7 +21,6 @@
  * Downstream consumers (DomPainter, layout-bridge, hit testing) read the
  * resolved fields and never re-derive direction from raw attributes.
  */
-
 /**
  * Inline base direction of text within a container.
  * Maps to OOXML w:bidi (paragraph) and w:rtl (run).

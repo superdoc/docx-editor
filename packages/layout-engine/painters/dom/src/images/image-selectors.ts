@@ -6,5 +6,4 @@
  * to work without import changes. New code should import from
  * `@superdoc/dom-contract` directly.
  */
-
 export { buildImagePmSelector, buildInlineImagePmSelector } from '@superdoc/dom-contract';

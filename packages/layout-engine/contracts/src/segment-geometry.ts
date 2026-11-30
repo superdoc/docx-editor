@@ -1,34 +1,3 @@
-/**
- * Editor-neutral measured segment-geometry substrate (Phase 1 / 001).
- *
- * Promotes the per-line and per-segment geometry that the measure/layout
- * pipeline already computes to a first-class, editor-neutral output. The point
- * of this contract is that a host can answer:
- *
- *   - point -> inline offset (which segment, which run-relative char)
- *   - inline offset -> caret rect (x / baseline / height)
- *   - line-relative selection rect materialization
- *
- * without re-deriving geometry from the painted DOM and without block-level
- * ratio math.
- *
- * Hard rules (mirrors `neutral-hit` / `layout-identity`):
- *
- *  - Geometry is sourced from the measure/layout pipeline, never from
- *    paint-time DOM measurement.
- *  - The surface is editor-neutral and story-aware. `pmStart`/`pmEnd` may
- *    remain as legacy/diagnostic data on the producer types, but nothing here
- *    requires them.
- *  - The contract is explicit about cases it cannot represent yet: a fragment
- *    or line that the substrate cannot resolve fails closed with a stable
- *    {@link NeutralGeometryDiagnostic}, it does not silently emit a wrong
- *    caret/rect.
- *
- * Versioned via {@link LAYOUT_SEGMENT_GEOMETRY_SCHEMA} so DOM datasets,
- * snapshots, and host adapters can negotiate a single shape over time. This is
- * a sibling of `LAYOUT_BOUNDARY_SCHEMA` (identity), kept separate so geometry
- * can evolve without reopening identity.
- */
 import type { SourceAnchor } from './index.js';
 import type { LayoutBlockRef, LayoutFragmentId, LayoutSourceIdentity, LayoutStoryLocator } from './layout-identity.js';
 

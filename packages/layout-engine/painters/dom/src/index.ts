@@ -19,25 +19,14 @@ export type {
   WebFlowStableDomKey,
 } from './web-flow/index.js';
 
-// Re-export constants
 export { DOM_CLASS_NAMES } from './constants.js';
 export type { DomClassName } from './constants.js';
 
-// Re-export the document-surface CSS injector so hosts can
-// pre-stamp the page color/foreground isolation reset at mount time, before
-// the first paint runs. The painter still calls this on every paint, but
-// pre-injection guarantees the reset is present even if a host renders a
-// custom shell before the first paint completes.
 export { ensureDocumentSurfaceStyles } from './styles.js';
 
-// The document-scoped style preflight contract shared by BOTH paint entries
-// (persistent-page rendering preflight plan). Exported so parity oracles —
-// painter unit tests and the performance pipeline's head-preflight check —
-// assert against the ONE manifest instead of hand-copied marker lists.
 export { SURFACE_STYLE_PREFLIGHT, ensureSurfaceStylePreflight } from './styles.js';
 export type { SurfaceStylePreflightEntry } from './styles.js';
 
-// Re-export ruler utilities
 export {
   generateRulerDefinition,
   generateRulerDefinitionFromPx,
@@ -63,8 +52,6 @@ export type {
   PaintSnapshotEntities,
 } from './renderer.js';
 export type { DomPainterInput, PositionMapping } from './renderer.js';
-// The persistent paginated reconcile contract (default persistent page
-// geometry plan, Unit 1): generation-scoped scaffold + bounded content window.
 export type {
   DomPainterPersistentPacketSource,
   DomPainterPersistentPageInput,
@@ -72,12 +59,10 @@ export type {
   DomPainterPersistentScaffoldPage,
 } from './persistent-page-surface.js';
 export type { DerivedRunTextPlane } from './derived-run-text-plane.js';
-// Painter plan §4.6: dark observability for the persistent-page paint path.
 export type { PaintWorkSummary } from './page-content.js';
 export type { TableCellSourceIdentity, TableFragmentPatchResult } from './table/renderTableFragment.js';
 export type { RenderedLineInfo } from './runs/index.js';
 
-// Re-export utility functions for testing
 export { sanitizeUrl, linkMetrics, applyRunDataAttributes } from './runs/index.js';
 
 export { applySquareWrapExclusionsToLines } from './utils/anchor-helpers';
@@ -85,7 +70,6 @@ export { buildImagePmSelector, buildInlineImagePmSelector } from './images/image
 export { buildImageGeometryTransform } from './images/image-fragment.js';
 export { buildImageFilters, resolveImageOpacity } from './runs/image-run.js';
 
-// Story-aware, content-free position-coverage validation (painter-scoped).
 export { createPositionValidationCollector, PositionValidationCollector } from './pm-position-validation.js';
 export type {
   PaintCoordinateModel,
@@ -201,8 +185,6 @@ export type DomPainterHandle = {
   dispose(): void;
 };
 
-// Private integration seam for the v2 routed host. Deliberately not exported:
-// DomPainterHandle's public typed/runtime-enumerable contract stays unchanged.
 const PERSISTENT_PAGE_PAINTER_TRANSACTION = Symbol.for('superdoc.painter-dom.persistent-page-transaction.v1');
 
 /**
@@ -229,21 +211,11 @@ export const createDomPainter = (options: DomPainterOptions): DomPainterHandle =
   return buildDomPainterHandle(new DomPainter(withPaintKindDefault(options, paintKind)));
 };
 
-/**
- * Default the validation `paintKind` per factory (only when validation is
- * enabled) so the live persistent surface and fresh-state oracle land in
- * separately labelled collectors. A caller-supplied `paintKind` still wins. No
- * effect when `positionValidation` is absent.
- */
 const withPaintKindDefault = (options: DomPainterOptions, paintKind: PaintKind): DomPainterOptions =>
   options.positionValidation
     ? { ...options, positionValidation: { paintKind, ...options.positionValidation } }
     : options;
 
-/**
- * The only handle body. Flow rejection is owned by `DomPainter`, so callers
- * cannot bypass it through another factory or wrapper.
- */
 function buildDomPainterHandle(painter: DomPainter): DomPainterHandle {
   const handle: DomPainterHandle = {
     paint(input: DomPainterInput, mount: HTMLElement, mapping?: PositionMapping) {
@@ -295,7 +267,6 @@ function buildDomPainterHandle(painter: DomPainter): DomPainterHandle {
   return handle;
 }
 
-// Pure paint decisions: safe to consume in an OffscreenCanvas/document worker.
 export { resolveRunTypographyStyles, resolveRunDecorationStyles } from './runs/text-style-facts.js';
 export {
   resolveTrackedChangeDecorationFacts,

@@ -1,8 +1,4 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vite-plus/test';
-// Fresh isolated documents from the happy-dom test environment (see
-// vitest.config.mjs) - the painter package deliberately has no jsdom
-// dependency, so a direct `import "jsdom"` fails vite's transform here
-// (persistent-page rendering preflight plan, workstream 8).
 const createTestDocument = (): Document => document.implementation.createHTMLDocument('painter-test');
 
 import { ensureRulerStyles, _resetRulerStylesInjection } from './ruler-styles.js';
@@ -11,15 +7,12 @@ describe('ensureRulerStyles', () => {
   let doc: Document;
 
   beforeEach(() => {
-    // Reset the injection state before each test
     _resetRulerStylesInjection();
 
-    // Create a fresh DOM for each test
     doc = createTestDocument();
   });
 
   afterEach(() => {
-    // Clean up: reset injection state
     _resetRulerStylesInjection();
   });
 
@@ -66,26 +59,21 @@ describe('ensureRulerStyles', () => {
   });
 
   it('does nothing when document is null', () => {
-    // Should not throw
     expect(() => {
       ensureRulerStyles(null);
     }).not.toThrow();
   });
 
   it('does nothing when document is undefined', () => {
-    // Should not throw
     expect(() => {
       ensureRulerStyles(undefined);
     }).not.toThrow();
   });
 
   it('handles document without head gracefully', () => {
-    // Create a document without a head element
     const minimalDoc = createTestDocument();
-    // ACTUALLY headless: the old jsdom HTML parser auto-inserted <head> here.
     minimalDoc.head.remove();
 
-    // Should not throw even if head is missing
     expect(() => {
       ensureRulerStyles(minimalDoc);
     }).not.toThrow();
@@ -99,15 +87,11 @@ describe('ensureRulerStyles', () => {
 
       ensureRulerStyles(doc1);
 
-      // After injecting into doc1, doc2 should still be empty
       const styleInDoc2Before = doc2.querySelector('style[data-superdoc-ruler-styles]');
       expect(styleInDoc2Before).toBeNull();
 
-      // Note: The current implementation uses a global flag, so this will not inject again
-      // This test documents the current behavior
       ensureRulerStyles(doc2);
 
-      // Due to global flag, it won't inject into doc2
       const styleInDoc2After = doc2.querySelector('style[data-superdoc-ruler-styles]');
       expect(styleInDoc2After).toBeNull();
     });

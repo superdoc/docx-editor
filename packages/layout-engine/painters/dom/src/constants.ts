@@ -6,6 +6,5 @@
  * to work without import changes. New code should import from
  * `@superdoc/dom-contract` directly.
  */
-
 export { DOM_CLASS_NAMES } from '@superdoc/dom-contract';
 export type { DomClassName } from '@superdoc/dom-contract';

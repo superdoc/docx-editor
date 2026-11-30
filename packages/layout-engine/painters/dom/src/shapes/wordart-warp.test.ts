@@ -16,8 +16,6 @@ describe('resolveWordArtWarpPath', () => {
       { x: 10, y: 90 },
     ];
 
-    // Half of the 100px travelled distance is 40px into the long segment.
-    // Equal sample-index interpolation would incorrectly return (10, 0).
     expect(pointAtWarpParameter(path, 0.5)).toEqual({ x: 10, y: 40 });
   });
 

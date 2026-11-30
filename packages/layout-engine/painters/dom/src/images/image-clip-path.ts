@@ -11,24 +11,12 @@ export const readImageClipPathValue = (value: unknown): string => {
   return normalized;
 };
 
-/**
- * Resolves a clip-path value to a trimmed non-empty string, or undefined if invalid.
- */
 export function resolveClipPath(value: unknown): string | undefined {
   if (typeof value !== 'string') return undefined;
   const trimmed = value.trim();
   return trimmed.length > 0 ? trimmed : undefined;
 }
 
-/**
- * Applies clip-path and optional scale/translate (for inset() srcRect) to an element.
- * When the clipPath is inset(top% right% bottom% left%), also sets transform so the
- * visible portion fills the element and is aligned to top-left.
- *
- * When `options.clipContainer` is provided, `overflow: hidden` is set on it so the
- * scaled image doesn't paint outside its layout box.  This pairs the two operations
- * that are always needed together for cropped images.
- */
 export function applyImageClipPath(
   el: HTMLElement,
   clipPath: unknown,

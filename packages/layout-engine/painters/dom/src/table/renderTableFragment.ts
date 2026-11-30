@@ -212,11 +212,9 @@ export function* renderTableFragmentWork(deps: TableRenderDependencies): RenderW
     resolvePhysical,
   } = deps;
 
-  // Check document first before using it in error handlers
   if (!doc) {
     console.error('DomPainter: document is not available');
 
-    // Use global document as fallback for error placeholder when available
     if (typeof document !== 'undefined') {
       const placeholder = document.createElement('div');
       placeholder.classList.add(CLASS_NAMES.fragment, 'superdoc-error-placeholder');
@@ -232,12 +230,7 @@ export function* renderTableFragmentWork(deps: TableRenderDependencies): RenderW
   const tableIndentValue = (block.attrs?.tableIndent as { width?: unknown } | null | undefined)?.width;
   const tableIndent = typeof tableIndentValue === 'number' && Number.isFinite(tableIndentValue) ? tableIndentValue : 0;
 
-  // RTL table: w:bidiVisual (ECMA-376 §17.4.1) — cells displayed right-to-left,
-  // table-level properties (borders, margins, indent) are mirrored.
   const isRtl = getTableVisualDirection(block.attrs) === 'rtl';
-  // Note: We don't use createTableBorderOverlay because we implement single-owner
-  // border model where cells handle all borders (including outer table borders)
-  // to prevent double borders when rendering with absolutely-positioned divs.
 
   const container = doc.createElement('div');
   container.classList.add(CLASS_NAMES.fragment);
@@ -256,7 +249,6 @@ export function* renderTableFragmentWork(deps: TableRenderDependencies): RenderW
   applySdtDataset(container, block.attrs?.sdt);
   applyContainerSdtDataset?.(container, block.attrs?.containerSdt);
 
-  // Outer table border widths: reserve space so border is inside fragment size; content is offset
   const tableBorderWidths = measure.tableBorderWidths;
   if (tableBorderWidths) {
     container.style.boxSizing = 'border-box';
@@ -264,7 +256,6 @@ export function* renderTableFragmentWork(deps: TableRenderDependencies): RenderW
   const contentLeft = tableBorderWidths?.left ?? 0;
   const contentTop = tableBorderWidths?.top ?? 0;
 
-  // Apply SDT container styling (document sections, structured content blocks)
   const groups: TablePaintCellGroup[] = [];
   let ghostCells = 0;
   let sdtChrome = false;
@@ -303,10 +294,7 @@ export function* renderTableFragmentWork(deps: TableRenderDependencies): RenderW
   const nextAncestorContainerKey = nextAncestorContainerKeys[nextAncestorContainerKeys.length - 1] ?? null;
   const nextAncestorContainerSdt = nextAncestorContainerSdts[nextAncestorContainerSdts.length - 1] ?? null;
 
-  // Add table-specific class for resize overlay targeting and click mapping
   container.classList.add(DOM_CLASS_NAMES.TABLE_FRAGMENT);
-
-  // Cell spacing pre-computed by the resolver; no cross-stage import needed.
 
   applyTableBoundariesMetadata(container, {
     fragment,
@@ -318,7 +306,6 @@ export function* renderTableFragmentWork(deps: TableRenderDependencies): RenderW
     contentTop,
   });
 
-  // Add block ID for PM transaction targeting
   if (block.id) {
     container.setAttribute('data-sd-block-id', block.id);
   }
@@ -342,26 +329,13 @@ export function* renderTableFragmentWork(deps: TableRenderDependencies): RenderW
     if (overlay) container.appendChild(overlay);
   }
 
-  // Pre-calculate all row heights for rowspan calculations
-  // IMPORTANT: If this fragment has a partial row, we need to use the partial height
-  // for that row, not the full measured height. This ensures rowspan cells that
-  // extend into the partial row are sized correctly for this fragment.
   const allRowHeights: number[] = measure.rows.map((r, idx: number) => {
     if (fragment.partialRow && fragment.partialRow.rowIndex === idx) {
-      // Use partial height for the split row
       return fragment.partialRow.partialHeight;
     }
     return fragment.rowHeightOverrides?.[idx] ?? r?.height ?? 0;
   });
 
-  // Per-row rightmost occupied grid column (exclusive), INCLUDING cells that span into a row
-  // via w:vMerge (rowspan) from an earlier row. A single row's measure only lists the cells
-  // that START in that row, so on a rowspan-continuation row the columns held by a spanning
-  // cell look empty. The single-owner edge helpers (rowRightEdgeCol / nextRowMaxCol) would
-  // then undercount and treat a leftmost cell as the rightmost column (drawing an interior
-  // right border) or treat a covered column as a gridAfter gap (drawing an interior bottom),
-  // doubling the shared edge. Counting rowspan occupancy keeps those edges single-owned.
-  // (SD-1797)
   const rowOccupiedRightCols: number[] = new Array(measure.rows.length).fill(0);
   measure.rows.forEach((rowM, r) => {
     for (const c of rowM?.cells ?? []) {
@@ -373,12 +347,8 @@ export function* renderTableFragmentWork(deps: TableRenderDependencies): RenderW
     }
   });
 
-  // First row starts after space before table content (space between table border and first row)
   let y = cellSpacingPx;
 
-  // If this is a continuation fragment with repeated headers, render headers first.
-  // NOTE: This header-then-body iteration must stay in sync with the metadata
-  // segment builder above (~line 199) which uses the same order.
   if (fragment.repeatHeaderCount && fragment.repeatHeaderCount > 0) {
     for (let r = 0; r < fragment.repeatHeaderCount; r += 1) {
       const rowMeasure = measure.rows[r];
@@ -414,7 +384,6 @@ export function* renderTableFragmentWork(deps: TableRenderDependencies): RenderW
         ancestorContainerSdts: nextAncestorContainerSdts,
         onSdtContainerChrome: noteSdtContainerChrome,
         chrome,
-        // Headers are always rendered as-is (no border suppression)
         continuesFromPrev: false,
         continuesOnNext: false,
         cellSpacingPx,
@@ -422,15 +391,10 @@ export function* renderTableFragmentWork(deps: TableRenderDependencies): RenderW
         onCellRendered: (cellIndex, elements) =>
           groups.push({ rowIndex: r, cellIndex, role: 'repeat-header', elements }),
       });
-      // Add row height + spacing after every row (including last) for outer spacing after last row
       y += rowMeasure.height + cellSpacingPx;
     }
   }
 
-  // Render rowspan continuation cells ("ghost cells")
-  // When a table continues from a previous fragment, some grid columns in the
-  // first body rows may be occupied by rowspan cells that started on a previous page.
-  // Create empty cells to maintain table structure and borders (matching Word behavior).
   if (fragment.continuesFromPrev && fragment.fromRow > 0) {
     const repeatCount = fragment.repeatHeaderCount ?? 0;
 
@@ -446,30 +410,24 @@ export function* renderTableFragmentWork(deps: TableRenderDependencies): RenderW
         const spanEndRow = r + rowSpan;
         if (spanEndRow <= fragment.fromRow) continue;
 
-        // This cell's rowspan extends into this fragment's body rows
         const gridCol = srcCellMeasure.gridColumnStart ?? 0;
         const colSpan = srcCellMeasure.colSpan ?? 1;
 
-        // Calculate x position (sum of columns before gridCol)
         let ghostX = 0;
         for (let i = 0; i < gridCol && i < effectiveColumnWidths.length; i++) {
           ghostX += effectiveColumnWidths[i];
         }
 
-        // Calculate width (sum of spanned columns)
         let ghostWidth = 0;
         for (let i = gridCol; i < gridCol + colSpan && i < effectiveColumnWidths.length; i++) {
           ghostWidth += effectiveColumnWidths[i];
         }
 
-        // RTL: mirror ghost cell x position.
-        // ghostX must include spacing to match the totalWidth formula.
         if (isRtl && ghostWidth > 0) {
           let totalWidth = cellSpacingPx;
           for (let i = 0; i < effectiveColumnWidths.length; i++) {
             totalWidth += effectiveColumnWidths[i] + cellSpacingPx;
           }
-          // Recompute ghostX with spacing (matching calculateXPosition in renderTableRow)
           let ghostXWithSpacing = cellSpacingPx;
           for (let i = 0; i < gridCol && i < effectiveColumnWidths.length; i++) {
             ghostXWithSpacing += effectiveColumnWidths[i] + cellSpacingPx;
@@ -477,7 +435,6 @@ export function* renderTableFragmentWork(deps: TableRenderDependencies): RenderW
           ghostX = totalWidth - ghostXWithSpacing - ghostWidth;
         }
 
-        // Calculate height: from fromRow to min(spanEndRow, toRow)
         const effectiveEnd = Math.min(spanEndRow, fragment.toRow);
         let ghostHeight = 0;
         for (let ri = fragment.fromRow; ri < effectiveEnd; ri++) {
@@ -525,7 +482,6 @@ export function* renderTableFragmentWork(deps: TableRenderDependencies): RenderW
         ghostDiv.style.boxSizing = 'border-box';
         ghostDiv.style.overflow = 'hidden';
 
-        // Resolve borders for the ghost cell
         const cellBordersAttr = srcCell?.attrs?.borders;
         const explicit = hasExplicitCellBorders(cellBordersAttr);
         const cellBounds = getTableCellGridBounds({
@@ -537,13 +493,11 @@ export function* renderTableFragmentWork(deps: TableRenderDependencies): RenderW
           totalCols: effectiveColumnWidths.length,
         });
         const cellEndsWithinFragment = effectiveEnd <= fragment.toRow && spanEndRow <= fragment.toRow;
-        // A page break is an outer edge even when the logical merge continues.
         const touchesFragmentBottom =
           cellSpacingPx === 0 && spanEndRow >= fragment.toRow && fragment.continuesOnNext === true;
 
         let ghostBorderOverlay: SVGSVGElement | null = null;
         if (tableBorders) {
-          // Resolve borders using logical positions
           const topB = (explicit ? cellBordersAttr.top : undefined) ?? borderValueToSpec(tableBorders.top);
           let leftB =
             (explicit ? cellBordersAttr.left : undefined) ??
@@ -559,7 +513,6 @@ export function* renderTableFragmentWork(deps: TableRenderDependencies): RenderW
                 ))
               : undefined;
 
-          // RTL: swap resolved left↔right so CSS matches visual edges
           if (isRtl) {
             const tmp = leftB;
             leftB = rightB;
@@ -574,7 +527,6 @@ export function* renderTableFragmentWork(deps: TableRenderDependencies): RenderW
           );
         }
 
-        // Apply cell background if present
         if (srcCell?.attrs?.background) {
           ghostDiv.style.backgroundColor = srcCell.attrs.background;
         }
@@ -587,7 +539,6 @@ export function* renderTableFragmentWork(deps: TableRenderDependencies): RenderW
     }
   }
 
-  // Render body rows (fromRow to toRow)
   for (let r = fragment.fromRow; r < fragment.toRow; r += 1) {
     yield;
     const rowMeasure = measure.rows[r];
@@ -596,7 +547,6 @@ export function* renderTableFragmentWork(deps: TableRenderDependencies): RenderW
     const isFirstRenderedBodyRow = r === fragment.fromRow;
     const isLastRenderedBodyRow = r === fragment.toRow - 1;
 
-    // Check if this row has partial row data (mid-row split)
     const isPartialRow = fragment.partialRow && fragment.partialRow.rowIndex === r;
     const partialRowData = isPartialRow ? fragment.partialRow : undefined;
     const actualRowHeight = partialRowData ? partialRowData.partialHeight : allRowHeights[r];
@@ -635,17 +585,13 @@ export function* renderTableFragmentWork(deps: TableRenderDependencies): RenderW
       ancestorContainerSdts: nextAncestorContainerSdts,
       onSdtContainerChrome: noteSdtContainerChrome,
       chrome,
-      // Draw top border if table continues from previous fragment (MS Word behavior)
       continuesFromPrev: isFirstRenderedBodyRow && fragment.continuesFromPrev === true,
-      // Draw bottom border if table continues on next fragment (MS Word behavior)
       continuesOnNext: isLastRenderedBodyRow && fragment.continuesOnNext === true,
-      // Pass partial row data for mid-row splits
       partialRow: partialRowData,
       cellSpacingPx,
       resolvePhysical,
       onCellRendered: (cellIndex, elements) => groups.push({ rowIndex: r, cellIndex, role: 'body', elements }),
     });
-    // Add row height + spacing after every row (including last) for outer spacing after last row
     y += actualRowHeight + cellSpacingPx;
   }
 
@@ -677,29 +623,18 @@ type TableBoundariesMetadataInput = {
   contentTop: number;
 };
 
-/** Column/row resize metadata for the rows this fragment actually paints. */
 function applyTableBoundariesMetadata(container: HTMLElement, input: TableBoundariesMetadataInput): void {
   const { fragment, measure, effectiveColumnWidths, cellSpacingPx, isRtl, contentLeft, contentTop } = input;
   if (!fragment.metadata?.columnBoundaries) return;
-  // Build row-aware boundary segments scoped to THIS fragment's rows.
-  // When a table splits across pages, each fragment only renders a subset of rows
-  // (repeated headers + body rows from fromRow to toRow). Segments must match
-  // exactly the rendered rows so resize handles don't overflow the fragment.
   const columnCount = effectiveColumnWidths.length;
 
-  // boundarySegments[colIndex] = array of {fromRow, toRow, y, height} segments where this boundary exists
   const boundarySegments: Array<Array<{ fromRow: number; toRow: number; y: number; height: number }>> = [];
   for (let i = 0; i < columnCount; i++) {
     boundarySegments.push([]);
   }
 
-  // Build the list of rows actually rendered in this fragment, matching the
-  // rendering order: repeated headers first, then body rows.
-  // NOTE: This header-then-body iteration must stay in sync with the rendering
-  // loop below (~line 315) which uses the same order to render row elements.
   const renderedRows: Array<{ rowIndex: number; height: number }> = [];
 
-  // Repeated header rows (only on continuation fragments)
   if (fragment.repeatHeaderCount && fragment.repeatHeaderCount > 0) {
     for (let r = 0; r < fragment.repeatHeaderCount; r++) {
       const rowMeasure = measure.rows[r];
@@ -708,7 +643,6 @@ function applyTableBoundariesMetadata(container: HTMLElement, input: TableBounda
     }
   }
 
-  // Body rows (fromRow to toRow), with partial row height for mid-row splits
   for (let r = fragment.fromRow; r < fragment.toRow; r++) {
     const rowMeasure = measure.rows[r];
     if (!rowMeasure) break;
@@ -719,30 +653,20 @@ function applyTableBoundariesMetadata(container: HTMLElement, input: TableBounda
     renderedRows.push({ rowIndex: r, height: actualHeight });
   }
 
-  // For each rendered row, determine which grid columns have cell boundaries
-  // A boundary exists at column X if there's a cell that ENDS at column X (gridColumnStart + colSpan = X)
-  // rowY includes outer spacing (before first row, between rows, after last) so segment positions match rendered cells
   let rowY = cellSpacingPx;
   for (let i = 0; i < renderedRows.length; i++) {
     const { rowIndex, height } = renderedRows[i];
     const rowMeasure = measure.rows[rowIndex];
     if (!rowMeasure) continue;
 
-    // Track which column boundaries exist in this row
     const boundariesInRow = new Set<number>();
 
-    // Columns occupied by a cell in this row. Used to detect a trailing
-    // w:gridAfter spacer column this row leaves empty.
     const occupiedCols = new Set<number>();
     for (const cellMeasure of rowMeasure.cells) {
       const s = cellMeasure.gridColumnStart ?? 0;
       const sp = cellMeasure.colSpan ?? 1;
       for (let c = s; c < s + sp; c++) occupiedCols.add(c);
     }
-    // A degenerate trailing gridAfter spacer (last column, unoccupied this row,
-    // narrower than its own min width) sits a few px from the table edge. Emitting
-    // a resize boundary at its left edge crowds the table-edge handle and reads as a
-    // doubled border on hover, so skip that boundary for this row (SD-3345).
     const lastColIndex = columnCount - 1;
     const lastColMeta = fragment.metadata.columnBoundaries[lastColIndex];
     const skipTrailingSpacerBoundary =
@@ -758,30 +682,22 @@ function applyTableBoundariesMetadata(container: HTMLElement, input: TableBounda
       const colSpan = cellMeasure.colSpan ?? 1;
       const endCol = startCol + colSpan;
 
-      // A cell creates boundaries at its start and end columns
-      // Start boundary (left edge of cell)
       if (startCol > 0) {
         boundariesInRow.add(startCol);
       }
-      // End boundary (right edge of cell), unless it lands on a degenerate
-      // trailing gridAfter spacer (its left edge is the table edge for practical
-      // purposes, handled by the table-edge handle).
       if (endCol < columnCount && !(skipTrailingSpacerBoundary && endCol === lastColIndex)) {
         boundariesInRow.add(endCol);
       }
     }
 
-    // For each boundary that exists in this row, extend or create a segment
     for (const boundaryCol of boundariesInRow) {
       const segments = boundarySegments[boundaryCol];
       const lastSegment = segments[segments.length - 1];
 
-      // If the last segment ends at the previous rendered row, extend it
       if (lastSegment && i > 0 && lastSegment.toRow === i) {
         lastSegment.toRow = i + 1;
         lastSegment.height += height;
       } else {
-        // Start a new segment
         segments.push({
           fromRow: i,
           toRow: i + 1,
@@ -803,18 +719,15 @@ function applyTableBoundariesMetadata(container: HTMLElement, input: TableBounda
       r: boundary.resizable ? 1 : 0,
     })),
     rtl: isRtl,
-    // Add segments for each column boundary (segments where resize handle should appear)
     segments: boundarySegments.map((segs, colIndex) =>
       segs.map((seg) => ({
-        c: colIndex, // column index
-        y: seg.y + contentTop, // y position (relative to table container)
-        h: seg.height, // height of segment
+        c: colIndex,
+        y: seg.y + contentTop,
+        h: seg.height,
       })),
     ),
   };
 
-  // Add row boundary metadata for interactive row resizing
-  // Where: i=index, y=position, h=height, min=minHeight, r=resizable(0/1)
   if (fragment.metadata.rowBoundaries && fragment.metadata.rowBoundaries.length > 0) {
     metadata.rows = fragment.metadata.rowBoundaries.map((rb) => ({
       i: rb.index,
@@ -827,15 +740,6 @@ function applyTableBoundariesMetadata(container: HTMLElement, input: TableBounda
 
   container.setAttribute('data-table-boundaries', JSON.stringify(metadata));
 }
-
-// ---------------------------------------------------------------------------
-// In-place table fragment patching
-//
-// A table fragment is one DOM subtree whose children are the painted cells in
-// row-major order (plus border overlays that follow their cell). Rebuilding
-// that subtree for a one-cell text edit recreates every cell. The ledger below
-// retains what a render painted so a later paint can prove, cell by cell,
-// which inputs are unchanged and leave that DOM untouched.
 
 /** One painted cell: the cell element plus any border overlays appended after it. */
 export type TablePaintCellGroup = {
@@ -907,7 +811,6 @@ function sameNumbers(left: readonly number[] | undefined, right: readonly number
   return true;
 }
 
-/** Scalar render context equal, object-valued inputs identical. */
 function sameRenderContext(previous: FragmentRenderContext, next: FragmentRenderContext): boolean {
   const keys = new Set([...Object.keys(previous), ...Object.keys(next)]);
   for (const key of keys) {
@@ -964,10 +867,6 @@ function collectPmValues(block: FlowBlockLike, out: number[]): boolean {
 
 type FlowBlockLike = NonNullable<TableBlock['rows'][number]['cells'][number]['blocks']>[number];
 
-/**
- * The uniform pm shift between two paintings of one unchanged cell, or null
- * when the shift is not provably uniform (then the cell is repainted).
- */
 function uniformCellPmDelta(
   previous: TableBlock['rows'][number]['cells'][number],
   next: typeof previous,
@@ -1116,14 +1015,11 @@ export function planTableFragmentPatch(input: TableFragmentPatchInput): TableFra
         reused.push({ group, pmDelta });
         continue;
       }
-      // Border resolution reads neighbor cell attrs, so a repainted cell must
-      // keep the attrs its neighbors were painted against.
       if (!sameJson(cell.attrs, previousCell.attrs)) return null;
       changed.add(cellIndex);
       cellsChanged += 1;
     }
     rows.push({ rowIndex, role, y, changed });
-    // Mirrors the render loop: body rows honor sparse height overrides, header copies do not.
     y +=
       (role === 'body' ? (fragment.rowHeightOverrides?.[rowIndex] ?? rowMeasure.height) : rowMeasure.height) +
       cellSpacingPx;

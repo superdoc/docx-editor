@@ -57,19 +57,6 @@ function toOrdinal(value: number): string {
   }
 }
 
-// Word's Hebrew numerals cover 1-392 and stop there. A list marker wraps back
-// to א past that bound, but a PAGE field does not: Word replaces the number
-// with an error string localized to the Word UI language. Measured on a
-// document whose sectPr carries <w:pgNumType w:fmt="hebrew1"/> (and hebrew2 in
-// a second section), page 392 is the last one numbered and 393 onward read
-// "שגיאה! אין אפשרות לייצג את המספר בתבנית שצוינה." on a Hebrew-UI Word 16.
-// There is no locale-independent string to reproduce, so fall back to decimal
-// and keep the page readable. In range, the output is byte-identical to Word.
-//
-// hebrew1 is gematria, with 15 and 16 spelled טו and טז at every hundreds level
-// so they do not spell the divine names יה and יו. hebrew2 counts the 22-letter
-// alphabet, adding a ת prefix per completed pass, and carries a leading U+200F
-// that hebrew1 does not.
 const HEBREW_PAGE_NUMBER_MAX = 392;
 const HEBREW_HUNDREDS = ['', 'ק', 'ר', 'ש'];
 const HEBREW_TENS = ['', 'י', 'כ', 'ל', 'מ', 'נ', 'ס', 'ע', 'פ', 'צ'];

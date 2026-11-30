@@ -1,11 +1,3 @@
-/**
- * Tests for vector shape rendering with effect extents
- *
- * Specifically tests the fix for horizontal rules where fragment.geometry
- * differs from block.geometry. The getEffectExtentMetrics function must use
- * the passed geometry parameter, not always block.geometry.
- */
-
 import { describe, it, expect, beforeEach, afterEach } from 'vite-plus/test';
 import { createTestPainter as createDomPainter } from './_test-utils.js';
 import type { FlowBlock, Measure, Layout, DrawingGeometry } from '@superdoc/contracts';
@@ -24,7 +16,6 @@ describe('DomPainter vector shape geometry', () => {
 
   describe('effect extent metrics with different geometries', () => {
     it('should use fragment geometry instead of block geometry for effect extent calculations', () => {
-      // Block has one geometry (e.g., the original shape dimensions)
       const blockGeometry: DrawingGeometry = {
         width: 200,
         height: 100,
@@ -33,7 +24,6 @@ describe('DomPainter vector shape geometry', () => {
         flipV: false,
       };
 
-      // Fragment has different geometry (e.g., after layout scaling for horizontal rules)
       const fragmentGeometry: DrawingGeometry = {
         width: 400,
         height: 50,
@@ -42,7 +32,6 @@ describe('DomPainter vector shape geometry', () => {
         flipV: false,
       };
 
-      // Effect extent that will be subtracted from the geometry
       const effectExtent = { left: 10, top: 5, right: 10, bottom: 5 };
 
       const drawingBlock: FlowBlock = {
@@ -80,7 +69,7 @@ describe('DomPainter vector shape geometry', () => {
                 y: 100,
                 width: fragmentGeometry.width,
                 height: fragmentGeometry.height,
-                geometry: fragmentGeometry, // This differs from block.geometry
+                geometry: fragmentGeometry,
                 scale: 1,
                 isAnchored: false,
               },
@@ -96,22 +85,15 @@ describe('DomPainter vector shape geometry', () => {
 
       painter.paint(layout, mount);
 
-      // Find the vector shape container
       const vectorShape = mount.querySelector('.superdoc-vector-shape') as HTMLElement;
       expect(vectorShape).toBeTruthy();
 
-      // Find the content container (first child div with absolute positioning)
       const contentContainer = vectorShape.querySelector('div[style*="position: absolute"]') as HTMLElement;
       expect(contentContainer).toBeTruthy();
 
-      // The content container dimensions should be based on fragment.geometry (400x50),
-      // NOT block.geometry (200x100)
-      // innerWidth = fragmentGeometry.width - left - right = 400 - 10 - 10 = 380
-      // innerHeight = fragmentGeometry.height - top - bottom = 50 - 5 - 5 = 40
       expect(contentContainer.style.width).toBe('380px');
       expect(contentContainer.style.height).toBe('40px');
 
-      // Verify offset positions from effect extent
       expect(contentContainer.style.left).toBe('10px');
       expect(contentContainer.style.top).toBe('5px');
     });
@@ -162,7 +144,7 @@ describe('DomPainter vector shape geometry', () => {
                 y: 100,
                 width: blockGeometry.width,
                 height: blockGeometry.height,
-                geometry: blockGeometry, // Same as block.geometry
+                geometry: blockGeometry,
                 scale: 1,
                 isAnchored: false,
               },
@@ -184,8 +166,6 @@ describe('DomPainter vector shape geometry', () => {
       const contentContainer = vectorShape.querySelector('div[style*="position: absolute"]') as HTMLElement;
       expect(contentContainer).toBeTruthy();
 
-      // innerWidth = 200 - 5 - 5 = 190
-      // innerHeight = 100 - 5 - 5 = 90
       expect(contentContainer.style.width).toBe('190px');
       expect(contentContainer.style.height).toBe('90px');
     });
@@ -206,7 +186,6 @@ describe('DomPainter vector shape geometry', () => {
         geometry,
         shapeKind: 'rect',
         fillColor: '#0000FF',
-        // No effectExtent
       };
 
       const drawingMeasure: Measure = {
@@ -256,7 +235,6 @@ describe('DomPainter vector shape geometry', () => {
       const contentContainer = vectorShape.querySelector('div[style*="position: absolute"]') as HTMLElement;
       expect(contentContainer).toBeTruthy();
 
-      // Without effect extent, dimensions should equal geometry dimensions
       expect(contentContainer.style.width).toBe('150px');
       expect(contentContainer.style.height).toBe('75px');
       expect(contentContainer.style.left).toBe('0px');

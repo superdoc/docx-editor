@@ -27,12 +27,6 @@ import type {
 const emptyResolved: ResolvedLayout = { version: 1, flowMode: 'paginated', pageGap: 0, pages: [] };
 const RECORDINGS = './__snapshots__/index';
 
-/**
- * Test-only bridge: accepts old-style `{ blocks, measures, ...options }` and
- * returns a painter whose `paint()` automatically builds a `DomPainterInput`.
- * This lets existing tests exercise the new DomPainter code path without
- * rewriting every call site.
- */
 function createTestPainter(opts: { blocks?: FlowBlock[]; measures?: Measure[] } & DomPainterOptions) {
   const { blocks: initBlocks, measures: initMeasures, headerProvider, footerProvider, ...painterOpts } = opts;
   let lastPaintSnapshot: PaintSnapshot | null = null;
@@ -46,12 +40,6 @@ function createTestPainter(opts: { blocks?: FlowBlock[]; measures?: Measure[] } 
   let footerMeasures: Measure[] | undefined;
   let resolvedLayoutOverridden = false;
 
-  /**
-   * Resolve decoration items from the currently-registered decoration blocks/measures
-   * (plus body blocks, which historically also carry decoration block ids in tests).
-   * This lets tests keep using providers that return `{ fragments, height }` without items:
-   * the wrapper synthesizes `items` by running the fragments through `resolveLayout`.
-   */
   const resolveDecorationItems = (
     fragments: readonly import('@superdoc/contracts').Fragment[],
     kind: 'header' | 'footer',
@@ -649,9 +637,7 @@ describe('DomPainter', () => {
 
     const lines = Array.from(mount.querySelectorAll('.superdoc-line')) as HTMLElement[];
     expect(lines).toHaveLength(2);
-    // First line should be justified via word-spacing (non-last line)
     expect(lines[0].style.wordSpacing).toBe('40px');
-    // Last line should NOT be justified (Word behavior: last line of paragraph is left-aligned)
     expect(lines[1].style.wordSpacing).toBe('');
   });
 
@@ -793,11 +779,6 @@ describe('DomPainter', () => {
   });
 
   it('keeps native underlines (no overlay) on RTL tab lines', () => {
-    // PR #3627 review: RTL paragraphs skip segment positioning (shouldUseSegmentPositioning returns
-    // false for RTL) and fall to inline flow so the browser's bidi algorithm places the tabs. The
-    // overlay builds LTR left-offsets from the line start, so it must NOT own the underline there -
-    // otherwise it suppresses the natively-correct underlines and paints on the wrong side. RTL must
-    // keep native text-decoration + tab borders.
     const block: FlowBlock = {
       kind: 'paragraph',
       id: 'rtl-underlined-tabs',
@@ -822,8 +803,6 @@ describe('DomPainter', () => {
           ascent: 14.640625,
           descent: 3.5390625,
           lineHeight: 21.313333333333333,
-          // Segments are present (as for any tab line); the RTL guard - not absent segments - is
-          // what must keep the overlay off.
           segments: [{ runIndex: 0, fromChar: 0, toChar: 4, width: 44 }],
           spaceCount: 0,
         },
@@ -849,17 +828,12 @@ describe('DomPainter', () => {
     const textRun = lineEl.querySelector('span:not(.superdoc-tab):not(.superdoc-underline-overlay)') as HTMLElement;
     const tabRuns = Array.from(lineEl.querySelectorAll('.superdoc-tab')) as HTMLElement[];
 
-    // No overlay on RTL lines - the LTR overlay offsets would land on the wrong side.
     expect(overlay).toBeNull();
-    // Native underlines are preserved (not suppressed): text keeps its decoration, tabs keep borders.
     expect(textRun.style.textDecorationLine).not.toBe('none');
     expect(tabRuns).toHaveLength(2);
     tabRuns.forEach((tab) => expect(tab.style.borderBottom).toContain('solid'));
   });
 
-  // SD-3330 review: the inline overlay builds left-origin offsets, so it must stay off (native
-  // underlines preserved) whenever the content is horizontally shifted in a way it can't see, or
-  // when the line carries an atomic run the overlay can't measure.
   const expectNoOverlayNativesKept = (blockAttrs: Record<string, unknown>, extraRuns: unknown[] = []) => {
     const block = {
       kind: 'paragraph',
@@ -925,9 +899,6 @@ describe('DomPainter', () => {
   });
 
   it('keeps native underlines (no overlay) when an underlined field annotation shares the line', () => {
-    // FieldAnnotationRun.underline is a boolean the overlay would treat as eligible and suppress, but
-    // it cannot measure the field's width (run.size, not run.width). An atomic run on the line keeps
-    // the overlay off so the field's underline is not silently dropped.
     expectNoOverlayNativesKept({}, [
       {
         kind: 'fieldAnnotation',
@@ -942,19 +913,12 @@ describe('DomPainter', () => {
       },
     ]);
 
-    // Sharper than just "no overlay": the field's own underline must not be suppressed. The overlay's
-    // suppression path forces textDecorationLine to 'none' on the run's element; with the overlay off
-    // it keeps its native value.
     const fieldEl = mount.querySelector('[aria-label="Field annotation"]') as HTMLElement;
     expect(fieldEl).toBeTruthy();
     expect(fieldEl.style.textDecorationLine).not.toBe('none');
   });
 
   it('paints one measured overlay for underlined text + tabs on the segment-positioned path', async () => {
-    // Regression for SD-3330: a line with an explicit segment x (e.g. text after a tab stop)
-    // takes the segment-positioned branch. The line-level underline overlay must own the mark
-    // there too, so text + preserved spaces + tabs share one y instead of text-decoration and
-    // tab-border landing on different rows.
     const block: FlowBlock = {
       kind: 'paragraph',
       id: 'underlined-positioned-tabs',
@@ -979,7 +943,6 @@ describe('DomPainter', () => {
           ascent: 14.640625,
           descent: 3.5390625,
           lineHeight: 21.313333333333333,
-          // The explicit x on the trailing "Value" segment forces the segment-positioned path.
           segments: [
             { runIndex: 0, fromChar: 0, toChar: 6, width: 50 },
             { runIndex: 3, fromChar: 0, toChar: 5, width: 40, x: 192 },
@@ -1321,15 +1284,13 @@ describe('DomPainter', () => {
   });
 
   it('justifies last visible line when paragraph ends with lineBreak', () => {
-    // When a paragraph ends with <w:br/> (lineBreak), the visible text before the break
-    // should still be justified because the "last line" is the empty line after the break.
     const justifyWithBreakBlock: FlowBlock = {
       kind: 'paragraph',
       id: 'justify-break-block',
       runs: [
         { text: 'a b', fontFamily: 'Arial', fontSize: 16 },
         { text: 'c d', fontFamily: 'Arial', fontSize: 16 },
-        { kind: 'lineBreak' }, // Trailing lineBreak means last visible line should be justified
+        { kind: 'lineBreak' },
       ],
       attrs: { alignment: 'justify' },
     };
@@ -1388,14 +1349,11 @@ describe('DomPainter', () => {
 
     const lines = Array.from(mount.querySelectorAll('.superdoc-line')) as HTMLElement[];
     expect(lines).toHaveLength(2);
-    // Both lines should be justified because paragraph ends with lineBreak
     expect(lines[0].style.wordSpacing).toBe('40px');
     expect(lines[1].style.wordSpacing).toBe('50px');
   });
 
   it('does not justify single-line paragraph (features_lists case)', () => {
-    // A single-line paragraph like "A list of list features:" should NOT be justified
-    // because that single line is also the last line.
     const singleLineBlock: FlowBlock = {
       kind: 'paragraph',
       id: 'single-line-block',
@@ -1446,13 +1404,10 @@ describe('DomPainter', () => {
 
     const lines = Array.from(mount.querySelectorAll('.superdoc-line')) as HTMLElement[];
     expect(lines).toHaveLength(1);
-    // Single line = last line, should NOT be justified
     expect(lines[0].style.wordSpacing).toBe('');
   });
 
   it('justifies single-line paragraph when it ends with lineBreak', () => {
-    // A single-line paragraph that ends with <w:br/> SHOULD be justified
-    // because the empty line after the break is the "true" last line.
     const singleLineWithBreakBlock: FlowBlock = {
       kind: 'paragraph',
       id: 'single-line-break-block',
@@ -1503,14 +1458,10 @@ describe('DomPainter', () => {
 
     const lines = Array.from(mount.querySelectorAll('.superdoc-line')) as HTMLElement[];
     expect(lines).toHaveLength(1);
-    // Ends with lineBreak, so this visible line SHOULD be justified
     expect(lines[0].style.wordSpacing).not.toBe('');
   });
 
   it('justifies last line of fragment when paragraph continues to next fragment', () => {
-    // When a paragraph spans multiple fragments (pages), the last line of an
-    // intermediate fragment should still be justified because it's not the
-    // true last line of the paragraph.
     const multiFragmentBlock: FlowBlock = {
       kind: 'paragraph',
       id: 'multi-fragment-block',
@@ -1564,7 +1515,7 @@ describe('DomPainter', () => {
               x: 0,
               y: 0,
               width: 200,
-              continuesOnNext: true, // Paragraph continues to next page
+              continuesOnNext: true,
             },
           ],
         },
@@ -1580,7 +1531,6 @@ describe('DomPainter', () => {
               y: 0,
               width: 200,
               continuesFromPrev: true,
-              // No continuesOnNext = this is the final fragment
             },
           ],
         },
@@ -1592,15 +1542,11 @@ describe('DomPainter', () => {
 
     const lines = Array.from(mount.querySelectorAll('.superdoc-line')) as HTMLElement[];
     expect(lines).toHaveLength(2);
-    // First fragment's last line SHOULD be justified (continuesOnNext=true)
     expect(lines[0].style.wordSpacing).toBe('50px');
-    // Second fragment's last line should NOT be justified (true last line of paragraph)
     expect(lines[1].style.wordSpacing).toBe('');
   });
 
   it('preserves right/center alignment for single-line paragraphs', () => {
-    // Right/center aligned paragraphs should maintain their alignment
-    // even when it's a single line (the skipJustify logic should not affect them).
     const rightAlignBlock: FlowBlock = {
       kind: 'paragraph',
       id: 'right-align-block',
@@ -1672,13 +1618,11 @@ describe('DomPainter', () => {
       ],
     };
 
-    // Test right alignment
     const rightPainter = createTestPainter({ blocks: [rightAlignBlock], measures: [singleLineMeasure] });
     rightPainter.paint(rightAlignLayout, mount);
     let line = mount.querySelector('.superdoc-line') as HTMLElement;
     expect(line.style.textAlign).toBe('right');
 
-    // Clear and test center alignment
     mount.innerHTML = '';
     const centerPainter = createTestPainter({ blocks: [centerAlignBlock], measures: [singleLineMeasure] });
     centerPainter.paint(centerAlignLayout, mount);
@@ -1687,8 +1631,6 @@ describe('DomPainter', () => {
   });
 
   it('justifies multi-line list paragraphs (except last line)', () => {
-    // List paragraphs with alignment='justify' should be justified just like normal paragraphs.
-    // Multi-line list items have their non-final lines justified, and the last line is not justified.
     const listParaBlock: FlowBlock = {
       kind: 'paragraph',
       id: 'list-para-block',
@@ -1772,9 +1714,7 @@ describe('DomPainter', () => {
 
     const lines = Array.from(mount.querySelectorAll('.superdoc-line')) as HTMLElement[];
     expect(lines).toHaveLength(2);
-    // First line SHOULD be justified (not the last line)
     expect(lines[0].style.wordSpacing).toBe('44px');
-    // Second line should NOT be justified (last line of paragraph)
     expect(lines[1].style.wordSpacing).toBe('');
   });
 
@@ -1868,10 +1808,6 @@ describe('DomPainter', () => {
     painter.paint(listParaLayout, mount);
 
     const firstLine = mount.querySelector('.superdoc-line') as HTMLElement;
-    // Inline list first lines without explicit segment positioning keep the measured width contract.
-    // The painter caps line.maxWidth by fragment width minus positive paragraph indents.
-    // availableWidth = 400 - leftIndent(48) = 352
-    // slack = 352 - 180 = 172, wordSpacing = 172 / 5 = 34.4px
     expect(firstLine.style.wordSpacing).toBe('34.4px');
 
     const suffix = firstLine.querySelector('.superdoc-marker-suffix-space') as HTMLElement;
@@ -1881,8 +1817,6 @@ describe('DomPainter', () => {
   });
 
   it('does not justify single-line list paragraphs (last line rule)', () => {
-    // Single-line list paragraphs with alignment='justify' should NOT be justified
-    // because that single line is also the last line, which should not be justified per Word spec.
     const singleLineListBlock: FlowBlock = {
       kind: 'paragraph',
       id: 'single-list-block',
@@ -1952,13 +1886,10 @@ describe('DomPainter', () => {
 
     const lines = Array.from(mount.querySelectorAll('.superdoc-line')) as HTMLElement[];
     expect(lines).toHaveLength(1);
-    // Single line = last line, should NOT be justified
     expect(lines[0].style.wordSpacing).toBe('');
   });
 
   it('does not justify last line in table cell (same as regular paragraph)', () => {
-    // Word justifies text inside table cells, but skips the last line (like regular paragraphs).
-    // Single-line cells are their own "last line", so they should not be justified.
     const tableBlock: TableBlock = {
       kind: 'table',
       id: 'table-block',
@@ -2043,16 +1974,12 @@ describe('DomPainter', () => {
     const painter = createTestPainter({ blocks: [tableBlock], measures: [tableMeasure] });
     painter.paint(tableLayout, mount);
 
-    // Find the line inside the table cell
     const line = mount.querySelector('.superdoc-line') as HTMLElement;
     expect(line).toBeTruthy();
-    // Single-line cell = last line, so should NOT be justified
     expect(line.style.wordSpacing).toBe('');
   });
 
   it('justifies non-last lines in multi-line table cell', () => {
-    // Word justifies text inside table cells, justifying all lines except the last.
-    // This test verifies that the first line of a multi-line cell IS justified.
     const tableBlock: TableBlock = {
       kind: 'table',
       id: 'table-block',
@@ -2154,21 +2081,15 @@ describe('DomPainter', () => {
     const painter = createTestPainter({ blocks: [tableBlock], measures: [tableMeasure] });
     painter.paint(tableLayout, mount);
 
-    // Find both lines inside the table cell
     const lines = mount.querySelectorAll('.superdoc-line') as NodeListOf<HTMLElement>;
     expect(lines.length).toBe(2);
 
-    // First line should be justified (non-last line)
     expect(lines[0].style.wordSpacing).not.toBe('');
 
-    // Last line should NOT be justified
     expect(lines[1].style.wordSpacing).toBe('');
   });
 
   it('surfaces a missing-block error from resolveLayout when a table fragment references an unknown block', () => {
-    // Previous behavior: painter rendered a placeholder for missing lookup entries.
-    // New behavior: resolveLayout validates block/measure integrity upstream and throws
-    // before the painter runs. Missing-block bugs are now caught at the resolved stage.
     const missingTableLayout: Layout = {
       pageSize: { w: 300, h: 300 },
       pages: [
@@ -2406,8 +2327,6 @@ describe('DomPainter', () => {
   });
 
   it('applies negative word-spacing for compressed justify lines', () => {
-    // When the measurer allows small overflow for justified text, the painter applies
-    // negative word-spacing so the line still fits the available width.
     const compressBlock: ParagraphBlock = {
       kind: 'paragraph',
       id: 'compress-test',
@@ -2415,7 +2334,6 @@ describe('DomPainter', () => {
       attrs: { alignment: 'justify' },
     };
 
-    // Simulate a line where natural width > maxWidth (measurer allowed overflow via compression)
     const compressMeasure: ParagraphMeasure = {
       kind: 'paragraph',
       lines: [
@@ -2423,9 +2341,9 @@ describe('DomPainter', () => {
           fromRun: 0,
           fromChar: 0,
           toRun: 0,
-          toChar: 14, // "Word one two t" - not last line
-          width: 200, // Compressed to maxWidth
-          naturalWidth: 210, // Original width before compression
+          toChar: 14,
+          width: 200,
+          naturalWidth: 210,
           maxWidth: 200,
           ascent: 12,
           descent: 4,
@@ -2435,7 +2353,7 @@ describe('DomPainter', () => {
           fromRun: 0,
           fromChar: 14,
           toRun: 0,
-          toChar: 24, // rest of text - last line
+          toChar: 24,
           width: 80,
           maxWidth: 200,
           ascent: 12,
@@ -2472,17 +2390,12 @@ describe('DomPainter', () => {
     const lines = mount.querySelectorAll('.superdoc-line') as NodeListOf<HTMLElement>;
     expect(lines.length).toBe(2);
 
-    // First line should have negative word-spacing applied
     expect(Number.parseFloat(lines[0].style.wordSpacing)).toBeCloseTo(-3.3333333333333335, 5);
 
-    // Last line should NOT be justified
     expect(lines[1].style.wordSpacing).toBe('');
   });
 
   it('handles negative indents correctly with justify alignment', () => {
-    // Regression test: When a paragraph has negative indents, the layout engine expands
-    // fragment.width to include the negative indent area. The painter should NOT subtract
-    // negative indents again (which would cause text overflow).
     const negativeIndentBlock: FlowBlock = {
       kind: 'paragraph',
       id: 'negative-indent-test',
@@ -2490,7 +2403,7 @@ describe('DomPainter', () => {
       attrs: {
         alignment: 'justify',
         indent: {
-          left: -18, // Negative indent extends 18px into left margin
+          left: -18,
           right: 0,
           firstLine: 0,
           hanging: 0,
@@ -2498,8 +2411,6 @@ describe('DomPainter', () => {
       },
     };
 
-    // Fragment width (594px) already includes the negative indent expansion.
-    // The painter should justify to 594px, NOT 594 - (-18) = 612px.
     const negativeIndentMeasure: ParagraphMeasure = {
       kind: 'paragraph',
       lines: [
@@ -2507,10 +2418,10 @@ describe('DomPainter', () => {
           fromRun: 0,
           fromChar: 0,
           toRun: 0,
-          toChar: 30, // "This text has negative left i" - not last line
+          toChar: 30,
           width: 594,
           maxWidth: 594,
-          naturalWidth: 580, // Natural width < maxWidth, will expand
+          naturalWidth: 580,
           ascent: 12,
           descent: 4,
           lineHeight: 20,
@@ -2519,7 +2430,7 @@ describe('DomPainter', () => {
           fromRun: 0,
           fromChar: 30,
           toRun: 0,
-          toChar: 58, // rest of text - last line
+          toChar: 58,
           width: 350,
           maxWidth: 594,
           ascent: 12,
@@ -2539,9 +2450,9 @@ describe('DomPainter', () => {
             {
               kind: 'para',
               blockId: 'negative-indent-test',
-              x: 54, // Page left margin is 72px, negative indent of -18px puts fragment at 72-18=54px
+              x: 54,
               y: 0,
-              width: 594, // Fragment width includes the negative indent expansion
+              width: 594,
               fromLine: 0,
               toLine: 2,
             },
@@ -2556,16 +2467,12 @@ describe('DomPainter', () => {
     const lines = mount.querySelectorAll('.superdoc-line') as NodeListOf<HTMLElement>;
     expect(lines.length).toBe(2);
 
-    // First line should be justified with positive word-spacing (expanding from 580 to 594)
     const firstLineWordSpacing = parseFloat(lines[0].style.wordSpacing);
     expect(firstLineWordSpacing).toBeGreaterThan(0);
-    // Word spacing should be reasonable - expanding 14px across ~6 spaces = ~2.33px per space
     expect(firstLineWordSpacing).toBeLessThan(5);
 
-    // Last line should NOT be justified
     expect(lines[1].style.wordSpacing).toBe('');
 
-    // Verify the fragment has the correct width (should be 594px, not expanded to 612px)
     const fragment = mount.querySelector('.superdoc-fragment') as HTMLElement;
     expect(fragment.style.width).toBe('594px');
   });
@@ -2588,7 +2495,6 @@ describe('DomPainter', () => {
   });
 
   it('throws if blocks and measures length mismatch', () => {
-    // Block/measure integrity is now validated at the resolve-layout stage.
     const painter = createTestPainter({ blocks: [block], measures: [] });
     expect(() => painter.paint(layout, mount)).toThrow();
   });
@@ -2755,8 +2661,6 @@ describe('DomPainter', () => {
     painter.paint(testLayout, mount);
 
     const annotation = mount.querySelector('.annotation') as HTMLElement | null;
-    // Must always set fontSize so it doesn't inherit fontSize:0 from the line.
-    // Falls back to 16px (browser default) when run has no explicit fontSize.
     expect(annotation?.style.fontSize).toBe('16px');
   });
 
@@ -2798,7 +2702,6 @@ describe('DomPainter', () => {
     painter.paint(testLayout, mount);
 
     const annotation = mount.querySelector('.annotation') as HTMLElement | null;
-    // Numeric fontSize is converted to pt units.
     expect(annotation?.style.fontSize).toBe('14pt');
   });
 
@@ -2879,9 +2782,6 @@ describe('DomPainter', () => {
     painter.paint(testLayout, mount);
 
     const mathWrapper = mount.querySelector('.sd-math') as HTMLElement | null;
-    // Must set fontSize so fallback text doesn't inherit fontSize:0 from the line.
-    // Uses browser default (16px) rather than run.height, which would render tall
-    // expressions at 80–100px for the plain-text fallback path.
     expect(mathWrapper?.style.fontSize).toBe('16px');
   });
 
@@ -3118,8 +3018,6 @@ describe('DomPainter', () => {
   });
 
   it('annotates fragments with both primary SDT and container SDT metadata', () => {
-    // Test case: TOC paragraph inside a documentSection
-    // Should have docPart metadata as primary (data-sdt-*) and section as container (data-sdt-container-*)
     const tocBlock: FlowBlock = {
       kind: 'paragraph',
       id: 'toc-in-section',
@@ -3189,13 +3087,11 @@ describe('DomPainter', () => {
 
     const fragment = mount.querySelector('.superdoc-fragment') as HTMLElement;
 
-    // Primary SDT metadata (docPart)
     expect(fragment.dataset.sdtType).toBe('docPartObject');
     expect(fragment.dataset.sdtDocpartGallery).toBe('Table of Contents');
     expect(fragment.dataset.sdtDocpartId).toBe('toc-1');
     expect(fragment.dataset.sdtDocpartInstruction).toBe('TOC \\o "1-3"');
 
-    // Container SDT metadata (documentSection)
     expect(fragment.dataset.sdtContainerType).toBe('documentSection');
     expect(fragment.dataset.sdtContainerId).toBe('locked-section');
     expect(fragment.dataset.sdtContainerSectionTitle).toBe('Locked TOC Section');
@@ -3204,7 +3100,6 @@ describe('DomPainter', () => {
   });
 
   it('wraps inline structuredContent runs in container element and groups adjacent runs with same SDT id', () => {
-    // Test case: Multiple runs with the same inline SDT id should be grouped into ONE wrapper
     const inlineScBlock: FlowBlock = {
       kind: 'paragraph',
       id: 'inline-sc-para',
@@ -3299,7 +3194,6 @@ describe('DomPainter', () => {
     const painter = createTestPainter({ blocks: [inlineScBlock], measures: [inlineScMeasure] });
     painter.paint(inlineScLayout, mount);
 
-    // Should have exactly ONE wrapper for the grouped runs
     const wrappers = mount.querySelectorAll('.superdoc-structured-content-inline');
     expect(wrappers.length).toBe(1);
 
@@ -3311,19 +3205,15 @@ describe('DomPainter', () => {
     expect(wrapper.dataset.sdtTag).toBe('dropdown');
     expect(wrapper.dataset.containsInlineImage).toBeUndefined();
 
-    // The wrapper should span all contained runs (pmStart=7 to pmEnd=22)
     expect(wrapper.dataset.pmStart).toBe('7');
     expect(wrapper.dataset.pmEnd).toBe('22');
 
-    // The wrapper should contain all three inner text spans plus the label span
     const innerSpans = wrapper.querySelectorAll('span');
-    expect(innerSpans.length).toBe(4); // 3 text spans + 1 label span
+    expect(innerSpans.length).toBe(4);
 
-    // Verify the label span exists
     const labelSpan = wrapper.querySelector('.superdoc-structured-content-inline__label');
     expect(labelSpan).toBeTruthy();
 
-    // Verify text content (label text + run text)
     expect(wrapper.textContent).toContain('controlled text');
   });
 
@@ -3558,10 +3448,6 @@ describe('DomPainter', () => {
   });
 
   it('omits chrome and alias label when inline SDT appearance is hidden (SD-3110)', () => {
-    // ECMA-376 `<w15:appearance w15:val="hidden"/>` should render the
-    // SDT transparently: no padding/border/label, and the alias text
-    // MUST NOT appear in DOM textContent (copy-paste / screen reader
-    // leak otherwise).
     const block: FlowBlock = {
       kind: 'paragraph',
       id: 'inline-sc-hidden',
@@ -3624,14 +3510,10 @@ describe('DomPainter', () => {
     expect(wrapper).toBeTruthy();
     if (!wrapper) return;
 
-    // data-appearance="hidden" is the hook CSS uses to drop chrome.
     expect(wrapper.dataset.appearance).toBe('hidden');
 
-    // No alias label child. It must not be in the DOM at all.
     expect(wrapper.querySelector('.superdoc-structured-content-inline__label')).toBeNull();
 
-    // textContent of the wrapper must equal exactly the wrapped phrase,
-    // with no alias text leaked in.
     expect(wrapper.textContent).toBe('Alpha Corp v. SEC');
     expect(wrapper.textContent).not.toContain('Citation label');
   });
@@ -3775,10 +3657,6 @@ describe('DomPainter', () => {
     expect(placeholder?.dataset.placeholderText).toBe('Click or tap here to enter text');
     expect(placeholder?.dataset.pmStart).toBe('4');
     expect(placeholder?.dataset.pmEnd).toBe('4');
-    // Painted with the resolved PHYSICAL family (Arial -> Liberation Sans), like all
-    // painted text - the placeholder chrome goes through the same paint path. The logical
-    // family is preserved for export, not in painted DOM. Quoted because the serialized
-    // CSS value wraps a multi-word family name.
     expect(placeholder?.style.fontFamily).toBe('"Liberation Sans"');
     expect(placeholder?.style.fontSize).toBe('16px');
     expect(fragment?.style.getPropertyValue('--sd-sdt-chrome-left')).toBe('0px');
@@ -4200,7 +4078,6 @@ describe('DomPainter', () => {
 
     const markerContainer = markerEl.parentElement as HTMLElement;
     expect(markerContainer).toBeTruthy();
-    // Left-justified markers stay inline (no absolute positioning)
     expect(markerContainer.style.position === '' || markerContainer.style.position === 'relative').toBe(true);
 
     expect(markerEl.style.fontSize).toBe('18px');
@@ -4372,11 +4249,6 @@ describe('DomPainter', () => {
     const tabEl = fragment.querySelector('.superdoc-tab') as HTMLElement;
     expect(tabEl).toBeTruthy();
 
-    // Tab should reach implicit tab stop at indentLeft (48px)
-    // markerStartPos = paraIndentLeft - hanging = 48 - 24 = 24
-    // currentPos = markerStartPos + markerTextWidth = 24 + 10 = 34
-    // implicitTabStop = paraIndentLeft = 48
-    // tabWidth = 48 - 34 = 14
     const expectedTabWidth = 14;
     expect(tabEl.style.width).toBe(`${expectedTabWidth}px`);
   });
@@ -4461,12 +4333,6 @@ describe('DomPainter', () => {
     const tabEl = fragment.querySelector('.superdoc-tab') as HTMLElement;
     expect(tabEl).toBeTruthy();
 
-    // Marker extends past implicit tab stop, so advance to next default tab interval
-    // markerStartPos = paraIndentLeft - hanging = 24 - 12 = 12
-    // currentPos = markerStartPos + markerTextWidth = 12 + 40 = 52
-    // implicitTabStop = paraIndentLeft = 24
-    // tabWidth would be negative (24 - 57 = -33), so use default tab interval
-    // tabWidth = 48 - (52 % 48) = 48 - 4 = 44
     const expectedTabWidth = 44;
     expect(tabEl.style.width).toBe(`${expectedTabWidth}px`);
   });
@@ -4554,7 +4420,6 @@ describe('DomPainter', () => {
     const tabEl = fragment.querySelector('.superdoc-tab') as HTMLElement;
     expect(tabEl).toBeTruthy();
 
-    // For right-justified markers without firstLine, tab width uses hanging indent
     const expectedTabWidth = 24;
     expect(tabEl.style.width).toBe(`${expectedTabWidth}px`);
   });
@@ -5386,9 +5251,6 @@ describe('DomPainter', () => {
   });
 
   it('renders behindDoc header images directly on page, not in header container', () => {
-    // Per OOXML spec, behindDoc images should render behind body content.
-    // This requires placing them directly on the page element (not in header container)
-    // because the header container has z-index: 1 which creates a stacking context.
     const behindDocImageBlock: FlowBlock = {
       kind: 'image',
       id: 'behind-doc-img',
@@ -5416,7 +5278,6 @@ describe('DomPainter', () => {
       height: 30,
     };
 
-    // behindDoc routing should use explicit fragment metadata, not zIndex proxy.
     const behindDocFragment = {
       kind: 'image' as const,
       blockId: 'behind-doc-img',
@@ -5425,11 +5286,10 @@ describe('DomPainter', () => {
       width: 200,
       height: 100,
       behindDoc: true,
-      zIndex: 5, // deliberately non-zero to prove routing is metadata-driven
+      zIndex: 5,
       isAnchored: true,
     };
 
-    // Normal fragment in header
     const normalFragment = {
       kind: 'image' as const,
       blockId: 'normal-img',
@@ -5454,20 +5314,14 @@ describe('DomPainter', () => {
     const headerEl = mount.querySelector('.superdoc-page-header');
     expect(headerEl).toBeTruthy();
 
-    // Normal image should be inside header container
     const normalInHeader = headerEl?.querySelectorAll('.superdoc-fragment');
 
-    // The header should contain only the normal fragment, not the behindDoc one
-    // behindDoc fragment is rendered directly on the page element
     expect(normalInHeader?.length).toBe(1);
 
-    // behindDoc image should be rendered directly on page with z-index: 0
     const pageEl = mount.querySelector('.superdoc-page');
     const allImagesOnPage = pageEl?.querySelectorAll(':scope > .superdoc-fragment img');
-    // One of these should be the behindDoc image rendered directly on the page
     expect(allImagesOnPage?.length).toBeGreaterThanOrEqual(1);
 
-    // Find the behindDoc fragment on the page (direct child with z-index: 0 and data attribute)
     const directFragments = pageEl?.querySelectorAll(':scope > .superdoc-fragment');
     let foundBehindDoc = false;
     directFragments?.forEach((frag) => {
@@ -5980,9 +5834,6 @@ describe('DomPainter', () => {
   });
 
   it('cleans up behindDoc fragments on re-render (no accumulation)', () => {
-    // This test verifies that behindDoc fragments don't accumulate across re-renders.
-    // Since they're inserted directly on the page (not in header container), they must
-    // be explicitly removed before re-rendering.
     const behindDocImageBlock: FlowBlock = {
       kind: 'image',
       id: 'behind-doc-img',
@@ -6020,16 +5871,12 @@ describe('DomPainter', () => {
 
     const testLayout = { ...layout, pages: [{ ...layout.pages[0], number: 1 }] };
 
-    // First render
     painter.paint(testLayout, mount);
 
-    // Second render (simulates incremental update)
     painter.paint(testLayout, mount);
 
-    // Third render
     painter.paint(testLayout, mount);
 
-    // Should only have ONE behindDoc fragment, not three
     const pageEl = mount.querySelector('.superdoc-page');
     const behindDocElements = pageEl?.querySelectorAll('[data-behind-doc-section="header"]');
     expect(behindDocElements?.length).toBe(1);
@@ -6280,7 +6127,6 @@ describe('DomPainter', () => {
     painter.paint(paragraphLayout, mount);
 
     const span = mount.querySelector('.superdoc-line span') as HTMLElement;
-    // Visual variables use the semantic color, including derived backgrounds.
     expect(span.style.getPropertyValue('--sd-tracked-changes-insert-border')).toBe('#1f6feb');
     expect(span.style.getPropertyValue('--sd-tracked-changes-insert-background')).toBe('#1f6feb22');
     expect(span.style.getPropertyValue('--sd-tracked-changes-insert-background-focused')).toBe('#1f6feb44');
@@ -6288,7 +6134,6 @@ describe('DomPainter', () => {
     expect(span.style.getPropertyValue('--sd-tracked-changes-semantic-color')).toBe('#1f6feb');
     expect(span.style.getPropertyValue('--sd-tracked-changes-semantic-background')).toBe('#1f6feb22');
     expect(span.style.getPropertyValue('--sd-tracked-changes-semantic-background-focused')).toBe('#1f6feb44');
-    // Author color metadata is preserved (not repurposed by the semantic color).
     expect(span.dataset.trackChangeAuthorColor).toBe('#8250df');
     expect(span.dataset.trackChangeSemanticColor).toBe('#1f6feb');
     expect(span.dataset.trackChangeSemanticColorKey).toBe('move-to');
@@ -6440,7 +6285,6 @@ describe('DomPainter', () => {
       expect(span.dataset.trackChangeSubtype).toBe('move-from');
       expect(span.dataset.trackChangeTargetKind).toBe('text');
       expect(span.dataset.trackChangeSemanticAnchorScope).toBe('direct');
-      // Delete uses the visual color for border + text.
       expect(span.style.getPropertyValue('--sd-tracked-changes-delete-border')).toBe('#00853d');
       expect(span.style.getPropertyValue('--sd-tracked-changes-delete-text')).toBe('#00853d');
       expect(span.dataset.trackChangeAuthorColor).toBe('#8250df');
@@ -6629,7 +6473,6 @@ describe('DomPainter', () => {
     const span = mount.querySelector('.superdoc-comment-highlight') as HTMLElement;
     expect(span).toBeTruthy();
     expect(span.dataset.commentIds).toBe('comment-1');
-    // Highlight styles are applied post-paint by CommentHighlightDecorator, not the painter
   });
 
   it('stamps comment metadata alongside Word highlight formatting (SD-2188)', () => {
@@ -6658,7 +6501,6 @@ describe('DomPainter', () => {
     const span = mount.querySelector('.superdoc-comment-highlight') as HTMLElement;
     expect(span).toBeTruthy();
     expect(span.dataset.commentIds).toBe('comment-hl');
-    // Painter stamps metadata; CommentHighlightDecorator applies highlight colors post-paint
   });
 
   it('stamps comment metadata for non-tracked-change comments', () => {
@@ -7594,8 +7436,6 @@ describe('DomPainter', () => {
         width: 20,
         height: 20,
       };
-      // fragment.y = 25 represents a footer-band-local coordinate
-      // (produced by normalizeFragmentsForRegion in the layout engine)
       const footerFragment: Fragment = {
         kind: 'image',
         blockId: 'footer-page-relative-img',
@@ -7639,11 +7479,7 @@ describe('DomPainter', () => {
       const footerFragmentEl = footerEl.querySelector('[data-block-id="footer-page-relative-img"]') as HTMLElement;
 
       expect(footerFragmentEl).toBeTruthy();
-      // Footer container is at effectiveOffset (400px)
       expect(footerEl.style.top).toBe(`${footerOffset}px`);
-      // Fragment uses band-local Y + container offset from band origin.
-      // With footer distance provided, anchors convert back to absolute page-space
-      // using the physical footer reference point (pageHeight - footerDistance).
       const renderedPageTop = parseFloat(footerEl.style.top || '0') + parseFloat(footerFragmentEl.style.top || '0');
       expect(renderedPageTop).toBe((layout.pageSize?.h ?? 0) - 20 + footerFragment.y);
     });
@@ -7872,7 +7708,6 @@ describe('DomPainter', () => {
       expect(headerEl).toBeTruthy();
       expect(headerEl?.textContent).toBe('Page 5');
 
-      // Verify bold styling is applied (browser normalizes to 'bold' in style.fontWeight)
       const boldSpan = headerEl?.querySelector('span:nth-child(2)') as HTMLElement;
       expect(boldSpan?.style.fontWeight).toBe('bold');
       expect(boldSpan?.textContent).toBe('5');
@@ -8037,12 +7872,10 @@ describe('DomPainter', () => {
         headerProvider: () => ({ fragments: [headerFragment], height: 16 }),
       });
 
-      // Single page layout - totalPageCount resolves to 1 from layout.pages.length
       painter.paint({ ...layout, pages: [{ number: 1, fragments: [] }] }, mount);
 
       const headerEl = mount.querySelector('.superdoc-page-header');
       expect(headerEl).toBeTruthy();
-      // totalPageCount is resolved from layout.pages.length = 1
       expect(headerEl?.textContent).toBe('Count: 1');
     });
   });
@@ -8265,8 +8098,6 @@ describe('DomPainter', () => {
     painter.paint(bodyLayout, mount);
     expectBackgroundFirst();
 
-    // The persistent-page patch path must preserve the same paint order when
-    // geometry changes and the source-order state is reconciled in place.
     const shiftedLayout: Layout = {
       ...bodyLayout,
       pages: [
@@ -10119,7 +9950,6 @@ describe('DomPainter', () => {
 
       const dropCapEl = mount.querySelector('.superdoc-drop-cap') as HTMLElement;
       expect(dropCapEl.textContent).toBe('H');
-      // Drop caps paint the physical render family: Georgia's bundled substitute is Gelasio.
       expect(dropCapEl.style.fontFamily).toBe('Gelasio');
       expect(dropCapEl.style.fontSize).toBe('72px');
       expect(dropCapEl.style.fontWeight).toBe('bold');
@@ -10195,7 +10025,6 @@ describe('DomPainter', () => {
 
     const fragment = mount.querySelector('.superdoc-fragment') as HTMLElement;
     expect(fragment.style.textAlign).toBe('center');
-    // Indent is now applied at line-level, not fragment-level
     const lineEl = fragment.querySelector('.superdoc-line') as HTMLElement;
     expect(lineEl.style.paddingLeft).toBe('10px');
     expect(lineEl.style.textIndent).toBe('20px');
@@ -10268,7 +10097,6 @@ describe('DomPainter', () => {
     expect(anchor.getAttribute('href')).toBe('https://example.com/docs#section-1');
     expect(anchor.getAttribute('target')).toBe('_self');
     expect(anchor.getAttribute('rel')).toBe('nofollow');
-    // REGRESSION FIX: Should use raw text, not HTML-encoded entities
     expect(anchor.getAttribute('title')).toBe('"Documentation"');
     expect(anchor.dataset.linkRid).toBe('rId42');
     expect(anchor.dataset.linkDocLocation).toBe('section-1');
@@ -10394,7 +10222,6 @@ describe('DomPainter', () => {
     const painter = createTestPainter({ blocks: [block], measures: [measure] });
     painter.paint(longUrlLayout, mount);
 
-    // Should render as blocked span, not anchor
     const span = mount.querySelector('span[data-link-blocked="true"]');
     expect(span).toBeTruthy();
     expect(mount.querySelector('a')).toBeNull();
@@ -10687,7 +10514,6 @@ describe('DomPainter', () => {
 
       const lines = mount.querySelectorAll('.superdoc-line') as NodeListOf<HTMLElement>;
       expect(lines).toHaveLength(2);
-      // Both lines should have left/right padding
       expect(lines[0].style.paddingLeft).toBe('24px');
       expect(lines[0].style.paddingRight).toBe('12px');
       expect(lines[1].style.paddingLeft).toBe('24px');
@@ -10756,9 +10582,7 @@ describe('DomPainter', () => {
 
       const lines = mount.querySelectorAll('.superdoc-line') as NodeListOf<HTMLElement>;
       expect(lines).toHaveLength(2);
-      // First line gets textIndent of firstLine value
       expect(lines[0].style.textIndent).toBe('36px');
-      // Second line should have textIndent reset to 0
       expect(lines[1].style.textIndent).toBe('0px');
     });
 
@@ -10824,9 +10648,7 @@ describe('DomPainter', () => {
 
       const lines = mount.querySelectorAll('.superdoc-line') as NodeListOf<HTMLElement>;
       expect(lines).toHaveLength(2);
-      // First line gets textIndent = firstLine(0) - hanging(24) = -24
       expect(lines[0].style.textIndent).toBe('-24px');
-      // Second line should have textIndent reset to 0
       expect(lines[1].style.textIndent).toBe('0px');
     });
 
@@ -10906,11 +10728,9 @@ describe('DomPainter', () => {
       painter.paint(continuedLayout, mount);
 
       const pages = mount.querySelectorAll('.superdoc-page');
-      // First page, first line should have firstLine indent
       const page1Line = pages[0].querySelector('.superdoc-line') as HTMLElement;
       expect(page1Line.style.textIndent).toBe('48px');
 
-      // Second page (continues from prev) - line should NOT have firstLine indent
       const page2Line = pages[1].querySelector('.superdoc-line') as HTMLElement;
       expect(page2Line.style.textIndent).toBe('0px');
     });
@@ -10965,12 +10785,10 @@ describe('DomPainter', () => {
       painter.paint(doubleIndentLayout, mount);
 
       const fragment = mount.querySelector('.superdoc-fragment') as HTMLElement;
-      // Fragment-level indent should be removed
       expect(fragment.style.paddingLeft).toBe('');
       expect(fragment.style.paddingRight).toBe('');
       expect(fragment.style.textIndent).toBe('');
 
-      // Line-level indent should be applied
       const lineEl = fragment.querySelector('.superdoc-line') as HTMLElement;
       expect(lineEl.style.paddingLeft).toBe('30px');
       expect(lineEl.style.paddingRight).toBe('15px');
@@ -11194,8 +11012,6 @@ describe('DomPainter', () => {
       expect(textSpans[1]?.style.top).toBe('-5.28px');
     });
 
-    // Flexible variant that lets a test supply measured line overrides
-    // (inlineImageAlignments, segments, ascent...) for the single rendered line.
     const renderInlineImageTextLineWithLine = (
       runs: Extract<FlowBlock, { kind: 'paragraph' }>['runs'],
       lineOverrides: Partial<import('@superdoc/contracts').Line>,
@@ -11246,7 +11062,6 @@ describe('DomPainter', () => {
 
       const textSpans = Array.from(mount.querySelectorAll('.superdoc-line > span')) as HTMLElement[];
       expect(textSpans.map((span) => span.textContent)).toEqual(['1.', ' Title']);
-      // Glyph image must NOT trigger the line-expanding text-bottom workaround.
       textSpans.forEach((span) => {
         expect(span.style.verticalAlign).not.toBe('bottom');
         expect(span.style.lineHeight).not.toBe('normal');
@@ -11286,7 +11101,6 @@ describe('DomPainter', () => {
       const img = mount.querySelector('img') as HTMLImageElement | null;
       expect(img?.style.verticalAlign).toBe('baseline');
       const textSpan = mount.querySelector('.superdoc-line > span') as HTMLElement | null;
-      // baselineShift text keeps its own shift and is not force-bottomed.
       expect(textSpan?.style.verticalAlign).not.toBe('bottom');
     });
 
@@ -11334,7 +11148,6 @@ describe('DomPainter', () => {
           descent: 4,
           lineHeight: 24,
           inlineImageAlignments: [{ runIndex: 0, verticalAlign: 'baseline' }],
-          // Explicit segment x positions force the segment-positioned branch.
           segments: [
             { runIndex: 0, fromChar: 0, toChar: 1, width: 11, x: 0 },
             { runIndex: 1, fromChar: 0, toChar: 5, width: 40, x: 11 },
@@ -11344,7 +11157,6 @@ describe('DomPainter', () => {
 
       const img = mount.querySelector('img') as HTMLImageElement | null;
       expect(img?.style.position).toBe('absolute');
-      // baseline top = halfLeading + ascent - height = 4 + 12 - 10 = 6px.
       expect(img?.style.top).toBe('6px');
     });
 
@@ -11811,7 +11623,6 @@ describe('DomPainter', () => {
         height: 90,
       });
 
-      // Not a blob: URL and blocked by sanitizeUrl — no <img> is rendered.
       expect(mount.querySelector('img')).toBeNull();
     });
 
@@ -12081,7 +11892,6 @@ describe('DomPainter', () => {
     });
 
     it('returns null for data URLs exceeding MAX_DATA_URL_LENGTH (10MB)', () => {
-      // Create a data URL that exceeds 10MB
       const largeBase64 = 'A'.repeat(10 * 1024 * 1024 + 1);
       const imageBlock: FlowBlock = {
         kind: 'paragraph',
@@ -12562,11 +12372,11 @@ describe('DomPainter', () => {
         const metadata = JSON.parse(metadataAttr!);
         expect(metadata.originalWidth).toBe(100);
         expect(metadata.originalHeight).toBe(50);
-        expect(metadata.aspectRatio).toBe(2); // 100 / 50 = 2
+        expect(metadata.aspectRatio).toBe(2);
         expect(metadata.minWidth).toBe(20);
         expect(metadata.minHeight).toBe(20);
-        expect(metadata.maxWidth).toBe(1000); // Math.max(100 * 3, 1000) = 1000
-        expect(metadata.maxHeight).toBe(1000); // Math.max(50 * 3, 1000) = 1000
+        expect(metadata.maxWidth).toBe(1000);
+        expect(metadata.maxHeight).toBe(1000);
       });
 
       it('produces NO metadata attribute when width is zero', () => {
@@ -12755,7 +12565,6 @@ describe('DomPainter', () => {
         expect(metadata.originalWidth).toBe(800);
         expect(metadata.originalHeight).toBe(600);
         expect(metadata.aspectRatio).toBeCloseTo(800 / 600, 5);
-        // For large images, 3x multiplier is used (800 * 3 = 2400 > 1000)
         expect(metadata.maxWidth).toBe(2400);
         expect(metadata.maxHeight).toBe(1800);
         expect(metadata.minWidth).toBe(20);
@@ -12927,7 +12736,6 @@ describe('ImageFragment (block-level images)', () => {
       const imageEl = mount.querySelector('.superdoc-image-fragment');
       expect(imageEl).toBeTruthy();
 
-      // Watermarks should NOT have data-image-metadata (makes them non-interactive)
       const metadataAttr = imageEl?.getAttribute('data-image-metadata');
       expect(metadataAttr).toBeNull();
     });
@@ -12984,7 +12792,6 @@ describe('ImageFragment (block-level images)', () => {
       const imageEl = mount.querySelector('.superdoc-image-fragment');
       expect(imageEl).toBeTruthy();
 
-      // Regular images SHOULD have data-image-metadata (makes them interactive/resizable)
       const metadataAttr = imageEl?.getAttribute('data-image-metadata');
       expect(metadataAttr).toBeTruthy();
 
@@ -12994,7 +12801,6 @@ describe('ImageFragment (block-level images)', () => {
     });
 
     it('DOES add data-image-metadata for images with vmlWatermark: false explicitly set', () => {
-      // This test ensures that only vmlWatermark: true skips metadata, not false
       const regularBlock: FlowBlock = {
         kind: 'image',
         id: 'regular-img-explicit',
@@ -13047,7 +12853,6 @@ describe('ImageFragment (block-level images)', () => {
       const imageEl = mount.querySelector('.superdoc-image-fragment');
       expect(imageEl).toBeTruthy();
 
-      // vmlWatermark: false should still have metadata (interactive)
       const metadataAttr = imageEl?.getAttribute('data-image-metadata');
       expect(metadataAttr).toBeTruthy();
     });
@@ -13142,7 +12947,6 @@ describe('ImageFragment (block-level images)', () => {
       const anchor = mount.querySelector('a.superdoc-link');
       expect(anchor).toBeNull();
 
-      // Image element should still be present
       const img = mount.querySelector('.superdoc-image-fragment img');
       expect(img).toBeTruthy();
     });
@@ -13298,7 +13102,6 @@ describe('normalizeAnchor XSS protection', () => {
     painter = createTestPainter({ blocks: [block], measures: [measure] });
     painter.paint(layout, mount);
 
-    // Should render as blocked span, not anchor
     const span = mount.querySelector('span[data-link-blocked="true"]');
     expect(span).toBeTruthy();
     expect(mount.querySelector('a')).toBeNull();
@@ -13515,8 +13318,6 @@ describe('appendDocLocation XSS protection', () => {
     painter = createTestPainter({ blocks: [block], measures: [measure] });
     painter.paint(layout, mount);
 
-    // CRITICAL FIX: Should preserve the sanitized href and URL-encode the unsafe fragment
-    // Previously this would destroy the entire link by returning null
     const anchor = mount.querySelector('a');
     expect(anchor).toBeTruthy();
     const href = anchor?.getAttribute('href');
@@ -13538,7 +13339,6 @@ describe('appendDocLocation XSS protection', () => {
     painter = createTestPainter({ blocks: [block], measures: [measure] });
     painter.paint(layout, mount);
 
-    // CRITICAL FIX: Should preserve the sanitized href and URL-encode the unsafe fragment
     const anchor = mount.querySelector('a');
     expect(anchor).toBeTruthy();
     const href = anchor?.getAttribute('href');
@@ -13560,7 +13360,6 @@ describe('appendDocLocation XSS protection', () => {
     painter = createTestPainter({ blocks: [block], measures: [measure] });
     painter.paint(layout, mount);
 
-    // CRITICAL FIX: Should preserve the sanitized href and URL-encode the unsafe fragment
     const anchor = mount.querySelector('a');
     expect(anchor).toBeTruthy();
     const href = anchor?.getAttribute('href');
@@ -13701,7 +13500,6 @@ describe('appendDocLocation edge cases', () => {
   });
 
   it('should handle very long fragments (>1000 chars) by URL-encoding', () => {
-    // Test that extremely long fragments are URL-encoded rather than rejected
     const longFragment = 'a'.repeat(1500);
     const link = {
       version: 2,
@@ -13719,14 +13517,11 @@ describe('appendDocLocation edge cases', () => {
     const anchor = mount.querySelector('a');
     expect(anchor).toBeTruthy();
     const href = anchor?.getAttribute('href');
-    // Fragment should be the base URL + # + the long fragment (all a's are safe chars, no encoding needed)
     expect(href).toBe(`https://example.com#${longFragment}`);
-    // Link should not be blocked
     expect(mount.querySelector('span[data-link-blocked="true"]')).toBeNull();
   });
 
   it('should handle empty string fragment by preserving href', () => {
-    // Empty docLocation should not modify the href
     const link = {
       version: 2,
       href: 'https://example.com',
@@ -13746,7 +13541,6 @@ describe('appendDocLocation edge cases', () => {
   });
 
   it('should handle whitespace-only fragment by preserving href', () => {
-    // Whitespace-only docLocation should not modify the href
     const link = {
       version: 2,
       href: 'https://example.com',
@@ -13766,8 +13560,6 @@ describe('appendDocLocation edge cases', () => {
   });
 
   it('should preserve href when encoding fails gracefully', () => {
-    // Test that if fragment encoding somehow fails, the base href is preserved
-    // Using a docLocation that contains only special characters that need encoding
     const link = {
       version: 2,
       href: 'https://example.com',
@@ -13784,14 +13576,11 @@ describe('appendDocLocation edge cases', () => {
     const anchor = mount.querySelector('a');
     expect(anchor).toBeTruthy();
     const href = anchor?.getAttribute('href');
-    // Special characters should be URL-encoded
     expect(href).toBe('https://example.com#!%40%23%24%25%5E%26*()');
-    // Link should not be blocked
     expect(mount.querySelector('span[data-link-blocked="true"]')).toBeNull();
   });
 
   it('should handle fragment with only special characters', () => {
-    // Test fragments containing only special characters that require encoding
     const link = {
       version: 2,
       href: 'https://example.com',
@@ -13808,15 +13597,12 @@ describe('appendDocLocation edge cases', () => {
     const anchor = mount.querySelector('a');
     expect(anchor).toBeTruthy();
     const href = anchor?.getAttribute('href');
-    // All special characters should be properly URL-encoded
     expect(href).toContain('https://example.com#');
-    expect(href?.includes('%')).toBe(true); // Should contain encoded characters
-    // Link should render as an anchor, not blocked
+    expect(href?.includes('%')).toBe(true);
     expect(mount.querySelector('span[data-link-blocked="true"]')).toBeNull();
   });
 
   it('should handle docLocation with null href by creating anchor-only link', () => {
-    // When href is null/undefined but docLocation exists, should create internal anchor
     const link = {
       version: 2,
       href: null,
@@ -13836,7 +13622,6 @@ describe('appendDocLocation edge cases', () => {
   });
 
   it('should preserve base href when docLocation contains unicode characters', () => {
-    // Test that unicode characters in fragments are properly handled
     const link = {
       version: 2,
       href: 'https://example.com',
@@ -13853,10 +13638,8 @@ describe('appendDocLocation edge cases', () => {
     const anchor = mount.querySelector('a');
     expect(anchor).toBeTruthy();
     const href = anchor?.getAttribute('href');
-    // Unicode characters should be URL-encoded
     expect(href).toContain('https://example.com#');
     expect(href?.includes('%')).toBe(true);
-    // Link should not be blocked
     expect(mount.querySelector('span[data-link-blocked="true"]')).toBeNull();
   });
 });
@@ -13960,7 +13743,6 @@ describe('Tooltip truncation signaling', () => {
   });
 
   it('REGRESSION FIX: should not double-encode tooltip special characters', () => {
-    // This tests the critical fix: tooltips should show readable text, not HTML entities
     const link: FlowRunLink = {
       version: 2,
       href: 'https://example.com',
@@ -13975,8 +13757,6 @@ describe('Tooltip truncation signaling', () => {
     painter.paint(layout, mount);
 
     const anchor = mount.querySelector('a');
-    // Browser automatically escapes when setting title attribute
-    // We should pass raw text, NOT pre-encoded HTML entities like &quot;
     expect(anchor?.getAttribute('title')).toBe('"Click here" to view <details> & more');
     expect(anchor?.getAttribute('title')).not.toContain('&quot;');
     expect(anchor?.getAttribute('title')).not.toContain('&lt;');
@@ -14051,7 +13831,6 @@ describe('Link accessibility - Focus styles', () => {
     const painter = createTestPainter({ blocks: [block], measures: [measure] });
     painter.paint(testLayout, mount);
 
-    // Check that style tag exists
     const styleTag = document.querySelector('[data-superdoc-link-styles]');
     expect(styleTag).toBeTruthy();
     expect(styleTag?.textContent).toContain(':focus-visible');
@@ -14251,7 +14030,7 @@ describe('Link accessibility - ARIA labels', () => {
     const link: FlowRunLink = {
       version: 2,
       href: 'https://example.com',
-      target: '_self', // Explicitly set to _self to avoid default _blank behavior
+      target: '_self',
     };
 
     const run = {
@@ -14269,7 +14048,6 @@ describe('Link accessibility - ARIA labels', () => {
     painter.paint(testLayout, mount);
 
     const anchor = mount.querySelector('a');
-    // Should not have aria-label for non-ambiguous, non-external text
     expect(anchor?.getAttribute('aria-label')).toBeFalsy();
   });
 
@@ -14467,7 +14245,6 @@ describe('Link accessibility - Tooltip aria-describedby', () => {
     const describedBy = anchor?.getAttribute('aria-describedby');
     expect(describedBy).toBeTruthy();
 
-    // Look for the description element in the mount, not document
     const descElem = mount.querySelector(`#${describedBy}`);
     expect(descElem?.textContent).toBe('Visit our homepage for more information');
     expect(descElem?.className).toContain('superdoc-sr-only');
@@ -14602,7 +14379,6 @@ describe('Link accessibility - Tooltip aria-describedby', () => {
     expect(id2).toBeTruthy();
     expect(id1).not.toBe(id2);
 
-    // Look for description elements in the mount, not document
     const desc1 = mount.querySelector(`#${id1}`);
     const desc2 = mount.querySelector(`#${id2}`);
 
@@ -14706,7 +14482,6 @@ describe('Link rendering metrics', () => {
   });
 
   it('should track multiple metrics across multiple links', () => {
-    // Create blocks with different IDs for proper multi-block rendering
     const validBlock1: FlowBlock = {
       kind: 'paragraph',
       id: 'valid-block-1',
@@ -14801,7 +14576,6 @@ describe('Link rendering metrics', () => {
       ],
     };
 
-    // Create single painter with all blocks
     painter = createTestPainter({
       blocks: [validBlock1, blockedBlock, validBlock2],
       measures: [measure, measure, measure],
@@ -14865,14 +14639,12 @@ describe('applyRunDataAttributes', () => {
     it('handles undefined dataAttrs gracefully', () => {
       applyRunDataAttributes(element, undefined);
 
-      // Should not have any data attributes
       expect(element.attributes.length).toBe(0);
     });
 
     it('handles empty object', () => {
       applyRunDataAttributes(element, {});
 
-      // Should not have any data attributes
       expect(element.attributes.length).toBe(0);
     });
 
@@ -14886,7 +14658,6 @@ describe('applyRunDataAttributes', () => {
 
       applyRunDataAttributes(element, dataAttrs);
 
-      // Only data-* attributes should be set
       expect(element.getAttribute('data-id')).toBe('123');
       expect(element.getAttribute('data-valid')).toBe('test');
       expect(element.getAttribute('id')).toBeNull();
@@ -14902,7 +14673,6 @@ describe('applyRunDataAttributes', () => {
 
       applyRunDataAttributes(element, dataAttrs);
 
-      // Only string values should be set
       expect(element.getAttribute('data-id')).toBe('123');
       expect(element.getAttribute('data-invalid')).toBeNull();
       expect(element.getAttribute('data-also-invalid')).toBeNull();
@@ -14997,10 +14767,8 @@ describe('applyRunDataAttributes', () => {
 
       applyRunDataAttributes(element, dataAttrs);
 
-      // Attributes should be set as plain text, not executed
       expect(element.getAttribute('data-script')).toBe('javascript:alert(1)');
       expect(element.getAttribute('data-onclick')).toBe('alert(1)');
-      // Element should not have onclick handler
       expect(element.onclick).toBeNull();
     });
 
@@ -15012,7 +14780,6 @@ describe('applyRunDataAttributes', () => {
 
       applyRunDataAttributes(element, dataAttrs);
 
-      // Should store as plain text
       expect(element.getAttribute('data-html')).toBe('<script>alert(1)</script>');
       expect(element.getAttribute('data-entities')).toBe('&lt;div&gt;');
     });
@@ -15052,7 +14819,6 @@ describe('applyRunDataAttributes', () => {
     });
 
     it('should accept header and footer blocks in setData', () => {
-      // Main document block
       const mainBlock: FlowBlock = {
         kind: 'paragraph',
         id: 'main-block-1',
@@ -15076,7 +14842,6 @@ describe('applyRunDataAttributes', () => {
         totalHeight: 20,
       };
 
-      // Header block with prefixed ID (matching HeaderFooterLayoutAdapter pattern)
       const headerBlock: FlowBlock = {
         kind: 'paragraph',
         id: 'hf-header-rId6-0-paragraph',
@@ -15100,7 +14865,6 @@ describe('applyRunDataAttributes', () => {
         totalHeight: 16,
       };
 
-      // Footer block with prefixed ID
       const footerBlock: FlowBlock = {
         kind: 'paragraph',
         id: 'hf-footer-rId7-0-paragraph',
@@ -15129,7 +14893,6 @@ describe('applyRunDataAttributes', () => {
         measures: [mainMeasure],
       });
 
-      // Call setData with header and footer blocks
       expect(() => {
         painter.setData([mainBlock], [mainMeasure], [headerBlock], [headerMeasure], [footerBlock], [footerMeasure]);
       }).not.toThrow();
@@ -15222,15 +14985,12 @@ describe('applyRunDataAttributes', () => {
         headerProvider: () => ({ fragments: [headerFragment], height: 16 }),
       });
 
-      // Set data with header blocks
       painter.setData([mainBlock], [mainMeasure], [headerBlock], [headerMeasure]);
 
-      // Paint should not throw errors about missing blocks
       expect(() => {
         painter.paint(layoutWithHeader, mount);
       }).not.toThrow();
 
-      // Verify header was rendered
       const headerEl = mount.querySelector('.superdoc-page-header');
       expect(headerEl).toBeTruthy();
       expect(headerEl?.textContent).toContain('Header');
@@ -15311,7 +15071,6 @@ describe('applyRunDataAttributes', () => {
         measures: [mainMeasure],
       });
 
-      // Should handle multiple header and footer blocks without errors
       expect(() => {
         painter.setData([mainBlock], [mainMeasure], headerBlocks, headerMeasures, footerBlocks, footerMeasures);
       }).not.toThrow();
@@ -15346,7 +15105,6 @@ describe('applyRunDataAttributes', () => {
         measures: [mainMeasure],
       });
 
-      // Should handle empty arrays gracefully
       expect(() => {
         painter.setData([mainBlock], [mainMeasure], [], [], [], []);
       }).not.toThrow();
@@ -15381,7 +15139,6 @@ describe('applyRunDataAttributes', () => {
         measures: [mainMeasure],
       });
 
-      // Should handle undefined parameters (backward compatibility)
       expect(() => {
         painter.setData([mainBlock], [mainMeasure], undefined, undefined, undefined, undefined);
       }).not.toThrow();
@@ -15416,7 +15173,6 @@ describe('applyRunDataAttributes', () => {
         measures: [mainMeasure],
       });
 
-      // Should work with just blocks and measures (original signature)
       expect(() => {
         painter.setData([mainBlock], [mainMeasure]);
       }).not.toThrow();
@@ -15540,12 +15296,10 @@ describe('applyRunDataAttributes', () => {
 
       painter.setData([mainBlock], [mainMeasure], [headerBlock], [headerMeasure], [footerBlock], [footerMeasure]);
 
-      // Paint should successfully render all blocks without errors
       expect(() => {
         painter.paint(layoutData, mount);
       }).not.toThrow();
 
-      // Verify all content is rendered
       const content = mount.textContent;
       expect(content).toContain('Main');
       expect(content).toContain('Header');
@@ -15652,7 +15406,7 @@ describe('applyRunDataAttributes', () => {
         footerProvider: () => ({
           fragments: [footerFragment],
           height: 50,
-          contentHeight: 16, // Explicit content height smaller than allocated height
+          contentHeight: 16,
         }),
       });
 
@@ -15662,11 +15416,8 @@ describe('applyRunDataAttributes', () => {
       const footerEl = mount.querySelector('.superdoc-page-footer');
       expect(footerEl).toBeTruthy();
 
-      // Footer content should be pushed to bottom
-      // With height=50 and contentHeight=16, offset should be 34px
       const paraEl = footerEl?.querySelector('[data-block-id="footer-1"]') as HTMLElement;
       expect(paraEl).toBeTruthy();
-      // The fragment's y position should be offset by (50 - 16) = 34
       expect(paraEl.style.top).toBe('34px');
     });
 
@@ -15727,7 +15478,6 @@ describe('applyRunDataAttributes', () => {
         totalHeight: 20,
       };
 
-      // Table fragment with explicit height
       const footerFragment: Fragment = {
         kind: 'table',
         blockId: 'footer-table',
@@ -15767,7 +15517,6 @@ describe('applyRunDataAttributes', () => {
         footerProvider: () => ({
           fragments: [footerFragment],
           height: 60,
-          // No contentHeight provided - should calculate from fragments
         }),
       });
 
@@ -15777,11 +15526,9 @@ describe('applyRunDataAttributes', () => {
       const footerEl = mount.querySelector('.superdoc-page-footer');
       expect(footerEl).toBeTruthy();
 
-      // Fragment at y=5 with height=20, so max y+height = 25
-      // With allocated height=60, offset should be 60-25=35
       const tableEl = footerEl?.querySelector('[data-block-id="footer-table"]') as HTMLElement;
       expect(tableEl).toBeTruthy();
-      expect(tableEl.style.top).toBe('40px'); // 5 (original y) + 35 (offset)
+      expect(tableEl.style.top).toBe('40px');
     });
 
     it('should not apply offset when footer content is taller than allocated height', () => {
@@ -15871,7 +15618,7 @@ describe('applyRunDataAttributes', () => {
         footerProvider: () => ({
           fragments: [footerFragment],
           height: 30,
-          contentHeight: 50, // Content height exceeds allocated height
+          contentHeight: 50,
         }),
       });
 
@@ -15881,7 +15628,6 @@ describe('applyRunDataAttributes', () => {
       const footerEl = mount.querySelector('.superdoc-page-footer');
       expect(footerEl).toBeTruthy();
 
-      // No offset should be applied (Math.max(0, 30-50) = 0)
       const paraEl = footerEl?.querySelector('[data-block-id="footer-1"]') as HTMLElement;
       expect(paraEl).toBeTruthy();
       expect(paraEl.style.top).toBe('0px');
@@ -15937,7 +15683,7 @@ describe('applyRunDataAttributes', () => {
         blocks: [mainBlock],
         measures: [mainMeasure],
         footerProvider: () => ({
-          fragments: [], // Empty footer
+          fragments: [],
           height: 40,
         }),
       });
@@ -15948,7 +15694,6 @@ describe('applyRunDataAttributes', () => {
       }).not.toThrow();
 
       const footerEl = mount.querySelector('.superdoc-page-footer');
-      // Footer container should NOT exist when there are no fragments (correct behavior)
       expect(footerEl).toBeNull();
     });
 
@@ -16034,7 +15779,6 @@ describe('applyRunDataAttributes', () => {
         },
       ];
 
-      // Multiple fragments with different types and heights
       const footerFragments: Fragment[] = [
         {
           kind: 'para',
@@ -16053,7 +15797,7 @@ describe('applyRunDataAttributes', () => {
           fromRow: 0,
           toRow: 1,
           x: 0,
-          y: 20, // Positioned below first fragment
+          y: 20,
           width: 100,
           height: 15,
         },
@@ -16087,9 +15831,6 @@ describe('applyRunDataAttributes', () => {
         footerProvider: () => ({
           fragments: footerFragments,
           height: 70,
-          // No contentHeight - should calculate max from fragments
-          // Para fragment: y=0, no explicit height (uses measure)
-          // Table fragment: y=20, height=15, so max is y+height=35
         }),
       });
 
@@ -16099,15 +15840,13 @@ describe('applyRunDataAttributes', () => {
       const footerEl = mount.querySelector('.superdoc-page-footer');
       expect(footerEl).toBeTruthy();
 
-      // Max content height should be calculated as 20 + 15 = 35
-      // Offset should be 70 - 35 = 35
       const tableEl = footerEl?.querySelector('[data-block-id="footer-table"]') as HTMLElement;
       expect(tableEl).toBeTruthy();
-      expect(tableEl.style.top).toBe('55px'); // 20 (original y) + 35 (offset)
+      expect(tableEl.style.top).toBe('55px');
 
       const paraEl = footerEl?.querySelector('[data-block-id="footer-1"]') as HTMLElement;
       expect(paraEl).toBeTruthy();
-      expect(paraEl.style.top).toBe('35px'); // 0 (original y) + 35 (offset)
+      expect(paraEl.style.top).toBe('35px');
     });
 
     it('should apply offset correctly when footer has only para fragments without explicit height', () => {
@@ -16157,7 +15896,6 @@ describe('applyRunDataAttributes', () => {
         totalHeight: 16,
       };
 
-      // Para fragment without explicit height property
       const footerFragment: Fragment = {
         kind: 'para',
         blockId: 'footer-1',
@@ -16198,8 +15936,6 @@ describe('applyRunDataAttributes', () => {
         footerProvider: () => ({
           fragments: [footerFragment],
           height: 50,
-          // No contentHeight, para fragment has no height property
-          // Should fall back to calculating from y position (y=2, height=0, so max=2)
         }),
       });
 
@@ -16209,11 +15945,9 @@ describe('applyRunDataAttributes', () => {
       const footerEl = mount.querySelector('.superdoc-page-footer');
       expect(footerEl).toBeTruthy();
 
-      // Para fragments don't have explicit height, so we fall back to the measure's totalHeight (16)
-      // Calculated content height = y (2) + 16 = 18, offset = 50 - 18 = 32
       const paraEl = footerEl?.querySelector('[data-block-id="footer-1"]') as HTMLElement;
       expect(paraEl).toBeTruthy();
-      expect(paraEl.style.top).toBe('34px'); // 2 (original y) + 32 (offset)
+      expect(paraEl.style.top).toBe('34px');
     });
   });
 
@@ -16288,7 +16022,6 @@ describe('applyRunDataAttributes', () => {
         measures: [lineBreakMeasure],
       });
 
-      // Should not throw TypeError when accessing run.text on lineBreak
       expect(() => {
         painter.paint(lineBreakLayout, mount);
       }).not.toThrow();
@@ -16362,7 +16095,6 @@ describe('applyRunDataAttributes', () => {
         measures: [lineBreakMeasure],
       });
 
-      // Should handle lineBreak in line boundary without accessing .text property
       expect(() => {
         painter.paint(lineBreakLayout, mount);
       }).not.toThrow();
@@ -16375,7 +16107,6 @@ describe('applyRunDataAttributes', () => {
         runs: [{ text: 'first\nsecond\nthird', fontFamily: 'Arial', fontSize: 16, pmStart: 0, pmEnd: 18 }],
       };
 
-      // Measurer expands inline '\n' into: text, break, text, break, text.
       const inlineNewlineMeasure: ParagraphMeasure = {
         kind: 'paragraph',
         lines: [
@@ -16735,7 +16466,6 @@ describe('applyRunDataAttributes', () => {
         measures: [lineBreakWithAttrsMeasure],
       });
 
-      // Should handle lineBreak with attrs without error
       expect(() => {
         painter.paint(lineBreakWithAttrsLayout, mount);
       }).not.toThrow();
@@ -16750,7 +16480,6 @@ describe('applyRunDataAttributes', () => {
     });
 
     it('rebuilds fragment DOM when list marker text changes via setData (indent change)', () => {
-      // Initial block at indent level 0 with marker "1."
       const listBlock: FlowBlock = {
         kind: 'paragraph',
         id: 'list-block-1',
@@ -16817,7 +16546,6 @@ describe('applyRunDataAttributes', () => {
       const markerBefore = mount.querySelector('.superdoc-paragraph-marker') as HTMLElement;
       expect(markerBefore?.textContent).toBe('1.');
 
-      // Updated block at indent level 1 with marker "a." (same text content, different marker)
       const updatedListBlock: FlowBlock = {
         kind: 'paragraph',
         id: 'list-block-1',
@@ -16841,13 +16569,11 @@ describe('applyRunDataAttributes', () => {
       const fragmentAfter = mount.querySelector('.superdoc-fragment') as HTMLElement;
       const markerAfter = mount.querySelector('.superdoc-paragraph-marker') as HTMLElement;
 
-      // Fragment should be rebuilt because marker changed
       expect(fragmentAfter).not.toBe(fragmentBefore);
       expect(markerAfter?.textContent).toBe('a.');
     });
 
     it('rebuilds fragment DOM when ilvl changes even if markerText is the same', () => {
-      // Edge case: marker text might be same at different levels (e.g., both "1." at level 0 and level 2)
       const listBlock: FlowBlock = {
         kind: 'paragraph',
         id: 'list-block-2',
@@ -16912,16 +16638,15 @@ describe('applyRunDataAttributes', () => {
 
       const fragmentBefore = mount.querySelector('.superdoc-fragment') as HTMLElement;
 
-      // Update only ilvl, keep markerText the same
       const updatedListBlock: FlowBlock = {
         kind: 'paragraph',
         id: 'list-block-2',
         runs: [{ text: 'Item', fontFamily: 'Arial', fontSize: 16, pmStart: 0, pmEnd: 4 }],
         attrs: {
-          numberingProperties: { numId: 2, ilvl: 2 }, // Changed from 0 to 2
+          numberingProperties: { numId: 2, ilvl: 2 },
           wordLayout: {
             marker: {
-              markerText: '1.', // Same marker text
+              markerText: '1.',
               justification: 'left',
               suffix: 'tab',
               run: { fontFamily: 'Arial', fontSize: 16 },
@@ -16935,7 +16660,6 @@ describe('applyRunDataAttributes', () => {
 
       const fragmentAfter = mount.querySelector('.superdoc-fragment') as HTMLElement;
 
-      // Fragment should be rebuilt because ilvl changed (even if markerText is same)
       expect(fragmentAfter).not.toBe(fragmentBefore);
     });
 
@@ -17004,18 +16728,15 @@ describe('applyRunDataAttributes', () => {
 
       const fragmentBefore = mount.querySelector('.superdoc-fragment') as HTMLElement;
 
-      // Set identical data
       painter.setData([listBlock], [listMeasure]);
       painter.paint(listLayout, mount);
 
       const fragmentAfter = mount.querySelector('.superdoc-fragment') as HTMLElement;
 
-      // Fragment should be reused (same reference) since nothing changed
       expect(fragmentAfter).toBe(fragmentBefore);
     });
 
     it('rebuilds fragment DOM when numId changes even if ilvl and markerText are the same', () => {
-      // Edge case: Different list styles (numId) may have same marker text at same level
       const listBlock: FlowBlock = {
         kind: 'paragraph',
         id: 'list-block-4',
@@ -17080,16 +16801,15 @@ describe('applyRunDataAttributes', () => {
 
       const fragmentBefore = mount.querySelector('.superdoc-fragment') as HTMLElement;
 
-      // Update numId only, keep ilvl and markerText the same
       const updatedListBlock: FlowBlock = {
         kind: 'paragraph',
         id: 'list-block-4',
         runs: [{ text: 'Item', fontFamily: 'Arial', fontSize: 16, pmStart: 0, pmEnd: 4 }],
         attrs: {
-          numberingProperties: { numId: 2, ilvl: 0 }, // Changed from 1 to 2
+          numberingProperties: { numId: 2, ilvl: 0 },
           wordLayout: {
             marker: {
-              markerText: '1.', // Same marker text
+              markerText: '1.',
               justification: 'left',
               suffix: 'tab',
               run: { fontFamily: 'Arial', fontSize: 16 },
@@ -17103,7 +16823,6 @@ describe('applyRunDataAttributes', () => {
 
       const fragmentAfter = mount.querySelector('.superdoc-fragment') as HTMLElement;
 
-      // Fragment should be rebuilt because numId changed (different list style)
       expect(fragmentAfter).not.toBe(fragmentBefore);
     });
 
@@ -17168,22 +16887,18 @@ describe('applyRunDataAttributes', () => {
 
         const fragment = mount.querySelector('.superdoc-fragment') as HTMLElement;
 
-        // Should have the block SDT class
         expect(fragment.classList.contains('superdoc-structured-content-block')).toBe(true);
 
-        // Should have SDT metadata
         expect(fragment.dataset.sdtType).toBe('structuredContent');
         expect(fragment.dataset.sdtScope).toBe('block');
         expect(fragment.dataset.sdtId).toBe('scb-block-1');
         expect(fragment.dataset.sdtTag).toBe('{"fieldType":"signer"}');
 
-        // Should have the label element
         const label = fragment.querySelector('.superdoc-structured-content__label') as HTMLElement;
         expect(label).toBeTruthy();
         expect(label.classList.contains('superdoc-structured-content-block__label')).toBe(true);
         expect(label.textContent).toBe('Block Content Control');
 
-        // Should have container boundary markers
         expect(fragment.dataset.sdtContainerStart).toBe('true');
         expect(fragment.dataset.sdtContainerEnd).toBe('true');
       });
@@ -18203,14 +17918,11 @@ describe('applyRunDataAttributes', () => {
 
         const fragment = mount.querySelector('.superdoc-fragment') as HTMLElement;
 
-        // Should NOT have the block SDT class (only inline scope)
         expect(fragment.classList.contains('superdoc-structured-content-block')).toBe(false);
 
-        // Should still have the inline SDT metadata
         expect(fragment.dataset.sdtType).toBe('structuredContent');
         expect(fragment.dataset.sdtScope).toBe('inline');
 
-        // Should NOT have the label element
         const label = fragment.querySelector('.superdoc-structured-content__label');
         expect(label).toBeFalsy();
       });

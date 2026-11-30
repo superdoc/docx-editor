@@ -9,7 +9,6 @@ import {
 } from './paragraph/borders/index.js';
 import { hashParagraphBorders } from './paragraph-hash-utils.js';
 
-/** Helper to create BetweenBorderInfo for tests that previously passed a boolean. */
 const betweenOn: BetweenBorderInfo = {
   showBetweenBorder: true,
   suppressTopBorder: false,
@@ -37,10 +36,6 @@ import type {
   ResolvedFragmentItem,
 } from '@superdoc/contracts';
 
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
 const makeParagraphBlock = (id: string, borders?: ParagraphBorders): ParagraphBlock => ({
   kind: 'paragraph',
   id,
@@ -48,20 +43,11 @@ const makeParagraphBlock = (id: string, borders?: ParagraphBorders): ParagraphBl
   attrs: borders ? { borders } : undefined,
 });
 
-/**
- * Test surrogate for the old BlockLookup — a list of blocks keyed by id that
- * `buildResolvedItems` consumes to synthesize per-fragment ResolvedPaintItems.
- */
 type TestBlockList = ReadonlyArray<ParagraphBlock>;
 
 const buildLookup = (entries: { block: ParagraphBlock; measure?: unknown }[]): TestBlockList =>
   entries.map((e) => e.block);
 
-/**
- * Build resolved items aligned 1:1 with the given fragments.
- * Looks up each fragment's block to extract paragraph borders, then produces a
- * ResolvedFragmentItem carrying the borders and a border hash.
- */
 const buildResolvedItems = (fragments: readonly Fragment[], blocks: TestBlockList): ResolvedPaintItem[] => {
   const byId = new Map(blocks.map((b) => [b.id, b]));
   return fragments.map((fragment, index): ResolvedPaintItem => {
@@ -91,7 +77,6 @@ const buildResolvedItems = (fragments: readonly Fragment[], blocks: TestBlockLis
   });
 };
 
-/** Test helper: run computeBetweenBorderFlags given fragments and the underlying blocks. */
 const runFlags = (fragments: readonly Fragment[], blocks: TestBlockList) =>
   computeBetweenBorderFlags(buildResolvedItems(fragments, blocks));
 
@@ -121,14 +106,9 @@ const MATCHING_BORDERS: ParagraphBorders = {
   between: { style: 'solid', width: 1, color: '#000' },
 };
 
-// ---------------------------------------------------------------------------
-// applyParagraphBorderStyles
-// ---------------------------------------------------------------------------
-
 describe('applyParagraphBorderStyles — between borders', () => {
   const el = () => document.createElement('div');
 
-  // --- basic activation ---
   it('does not apply between border when showBetweenBorder is false', () => {
     const e = el();
     const borders: ParagraphBorders = {
@@ -154,7 +134,6 @@ describe('applyParagraphBorderStyles — between borders', () => {
     expect(e.style.getPropertyValue('border-bottom-color')).toBe('#0F0');
   });
 
-  // --- overwrite semantics ---
   it('overwrites normal bottom border when between is active', () => {
     const e = el();
     applyParagraphBorderStyles(
@@ -196,7 +175,6 @@ describe('applyParagraphBorderStyles — between borders', () => {
     expect(e.style.getPropertyValue('border-bottom-width')).toBe('2px');
   });
 
-  // --- partial / degenerate border specs ---
   it('handles between border with none style', () => {
     const e = el();
     applyParagraphBorderStyles(e, { between: { style: 'none', width: 0, color: '#000' } }, betweenOn);
@@ -245,7 +223,6 @@ describe('applyParagraphBorderStyles — between borders', () => {
   it('no-ops when showBetweenBorder=true but borders.between is undefined', () => {
     const e = el();
     applyParagraphBorderStyles(e, { top: { style: 'solid', width: 1 } }, betweenOn);
-    // Should not crash, and no bottom border should appear
     expect(e.style.getPropertyValue('border-bottom-style')).toBe('');
   });
 
@@ -255,7 +232,6 @@ describe('applyParagraphBorderStyles — between borders', () => {
     expect(e.style.getPropertyValue('border-bottom-style')).toBe('');
   });
 
-  // --- suppressTopBorder ---
   it('skips top border when suppressTopBorder is true', () => {
     const e = el();
     const borders: ParagraphBorders = {
@@ -285,7 +261,6 @@ describe('applyParagraphBorderStyles — between borders', () => {
     expect(e.style.getPropertyValue('border-top-width')).toBe('3px');
   });
 
-  // --- suppressBottomBorder (nil/none between groups) ---
   it('skips bottom border when suppressBottomBorder is true', () => {
     const e = el();
     const borders: ParagraphBorders = {
@@ -328,10 +303,6 @@ describe('applyParagraphBorderStyles — between borders', () => {
     expect(e.style.getPropertyValue('border-right-style')).toBe('solid');
   });
 });
-
-// ---------------------------------------------------------------------------
-// createParagraphDecorationLayers — gap extension
-// ---------------------------------------------------------------------------
 
 describe('createParagraphDecorationLayers — gap extension', () => {
   it('sets bottom to negative gapBelow when showBetweenBorder is true', () => {
@@ -392,12 +363,7 @@ describe('createParagraphDecorationLayers — gap extension', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// computeBetweenBorderFlags
-// ---------------------------------------------------------------------------
-
 describe('computeBetweenBorderFlags', () => {
-  // --- basic matching ---
   it('flags index when two adjacent paragraphs have matching between borders', () => {
     const b1 = makeParagraphBlock('b1', MATCHING_BORDERS);
     const b2 = makeParagraphBlock('b2', MATCHING_BORDERS);
@@ -407,15 +373,12 @@ describe('computeBetweenBorderFlags', () => {
     const flags = runFlags(fragments, lookup);
     expect(flags.has(0)).toBe(true);
     expect(flags.get(0)?.showBetweenBorder).toBe(true);
-    // Fragment 1 also gets an entry (suppressTopBorder)
     expect(flags.has(1)).toBe(true);
     expect(flags.get(1)?.suppressTopBorder).toBe(true);
     expect(flags.size).toBe(2);
   });
 
   it('groups identical borders even when between border is not defined', () => {
-    // ECMA-376 §17.3.1.5: grouping occurs when all border properties are identical.
-    // When no between border is defined, the group renders as a single box (no separator).
     const noBetween: ParagraphBorders = { top: { style: 'solid', width: 1 } };
     const b1 = makeParagraphBlock('b1', noBetween);
     const b2 = makeParagraphBlock('b2', noBetween);
@@ -424,10 +387,8 @@ describe('computeBetweenBorderFlags', () => {
 
     const flags = runFlags(fragments, lookup);
     expect(flags.size).toBe(2);
-    // First fragment: bottom border suppressed (no between separator, single box)
     expect(flags.get(0)?.suppressBottomBorder).toBe(true);
     expect(flags.get(0)?.showBetweenBorder).toBe(false);
-    // Second fragment: top border suppressed
     expect(flags.get(1)?.suppressTopBorder).toBe(true);
   });
 
@@ -448,7 +409,6 @@ describe('computeBetweenBorderFlags', () => {
     expect(runFlags(fragments, lookup).size).toBe(0);
   });
 
-  // --- page-split handling ---
   it('does not flag when fragment continuesOnNext (page split)', () => {
     const b1 = makeParagraphBlock('b1', MATCHING_BORDERS);
     const b2 = makeParagraphBlock('b2', MATCHING_BORDERS);
@@ -467,7 +427,6 @@ describe('computeBetweenBorderFlags', () => {
     expect(runFlags(fragments, lookup).size).toBe(0);
   });
 
-  // --- same-block deduplication ---
   it('does not flag same blockId para fragments (same paragraph split across lines)', () => {
     const b1 = makeParagraphBlock('b1', MATCHING_BORDERS);
     const lookup = buildLookup([{ block: b1 }]);
@@ -479,7 +438,6 @@ describe('computeBetweenBorderFlags', () => {
     expect(runFlags(fragments, lookup).size).toBe(0);
   });
 
-  // --- non-paragraph fragments ---
   it('skips image fragments', () => {
     const b1 = makeParagraphBlock('b1', MATCHING_BORDERS);
     const b2 = makeParagraphBlock('b2', MATCHING_BORDERS);
@@ -487,14 +445,11 @@ describe('computeBetweenBorderFlags', () => {
     const lookup = buildLookup([{ block: b1 }, { block: imgBlock }, { block: b2 }]);
     const fragments: Fragment[] = [paraFragment('b1'), imageFragment('img1'), paraFragment('b2')];
 
-    // Index 0 can't pair with index 1 (image), index 1 is image (skip)
     const flags = runFlags(fragments, lookup);
     expect(flags.has(0)).toBe(false);
-    // Index 1 is image, skipped — but index 1→2 is image→para, image is skipped
     expect(flags.size).toBe(0);
   });
 
-  // --- multiple consecutive ---
   it('flags all boundaries in a chain of three matching paragraphs', () => {
     const b1 = makeParagraphBlock('b1', MATCHING_BORDERS);
     const b2 = makeParagraphBlock('b2', MATCHING_BORDERS);
@@ -529,7 +484,6 @@ describe('computeBetweenBorderFlags', () => {
     expect(flags.size).toBe(0);
   });
 
-  // --- asymmetric between definition ---
   it('does not flag when only first fragment has between border', () => {
     const b1 = makeParagraphBlock('b1', MATCHING_BORDERS);
     const noB: ParagraphBorders = { top: { style: 'solid', width: 1, color: '#000' } };
@@ -550,7 +504,6 @@ describe('computeBetweenBorderFlags', () => {
     expect(runFlags(fragments, lookup).size).toBe(0);
   });
 
-  // --- edge: empty / single fragment ---
   it('returns empty set for empty fragment list', () => {
     const lookup = buildLookup([]);
     expect(runFlags([], lookup).size).toBe(0);
@@ -562,17 +515,14 @@ describe('computeBetweenBorderFlags', () => {
     expect(runFlags([paraFragment('b1')], lookup).size).toBe(0);
   });
 
-  // --- edge: missing block in lookup ---
   it('handles missing blockId in lookup gracefully', () => {
     const b2 = makeParagraphBlock('b2', MATCHING_BORDERS);
     const lookup = buildLookup([{ block: b2 }]);
-    // b1 is not in lookup
     const fragments: Fragment[] = [paraFragment('b1'), paraFragment('b2')];
 
     expect(runFlags(fragments, lookup).size).toBe(0);
   });
 
-  // --- edge: between borders match but other sides differ ---
   it('does not flag when between borders match but other sides differ (different group)', () => {
     const borders1: ParagraphBorders = {
       top: { style: 'solid', width: 1, color: '#000' },
@@ -587,11 +537,9 @@ describe('computeBetweenBorderFlags', () => {
     const lookup = buildLookup([{ block: b1 }, { block: b2 }]);
     const fragments: Fragment[] = [paraFragment('b1'), paraFragment('b2')];
 
-    // Full border hash differs (top is different), so not same border group
     expect(runFlags(fragments, lookup).size).toBe(0);
   });
 
-  // --- edge: last fragment on page ---
   it('last fragment on page is never flagged (no next to pair with)', () => {
     const b1 = makeParagraphBlock('b1', MATCHING_BORDERS);
     const lookup = buildLookup([{ block: b1 }]);
@@ -629,7 +577,6 @@ describe('computeBetweenBorderFlags', () => {
     expect(flags.size).toBe(2);
   });
 
-  // --- nil/none between grouping (continuous box without separator) ---
   it('groups paragraphs with between: {style: "none"} (nil/none between)', () => {
     const borders: ParagraphBorders = {
       top: { style: 'solid', width: 1, color: '#000' },
@@ -645,10 +592,8 @@ describe('computeBetweenBorderFlags', () => {
 
     const flags = runFlags(fragments, lookup);
     expect(flags.size).toBe(2);
-    // First fragment: suppressBottomBorder (not showBetweenBorder)
     expect(flags.get(0)?.showBetweenBorder).toBe(false);
     expect(flags.get(0)?.suppressBottomBorder).toBe(true);
-    // Second fragment: suppressTopBorder
     expect(flags.get(1)?.suppressTopBorder).toBe(true);
     expect(flags.get(1)?.suppressBottomBorder).toBe(false);
   });
@@ -673,13 +618,10 @@ describe('computeBetweenBorderFlags', () => {
 
     const flags = runFlags(fragments, lookup);
     expect(flags.size).toBe(3);
-    // First: suppress bottom, keep top
     expect(flags.get(0)?.suppressBottomBorder).toBe(true);
     expect(flags.get(0)?.suppressTopBorder).toBe(false);
-    // Middle: suppress both top and bottom
     expect(flags.get(1)?.suppressTopBorder).toBe(true);
     expect(flags.get(1)?.suppressBottomBorder).toBe(true);
-    // Last: suppress top, keep bottom
     expect(flags.get(2)?.suppressTopBorder).toBe(true);
     expect(flags.get(2)?.suppressBottomBorder).toBe(false);
   });
@@ -701,10 +643,6 @@ describe('computeBetweenBorderFlags', () => {
     expect(runFlags(fragments, lookup).size).toBe(0);
   });
 });
-
-// ---------------------------------------------------------------------------
-// getParagraphBorderBox — indent-aware sizing
-// ---------------------------------------------------------------------------
 
 describe('getParagraphBorderBox', () => {
   const W = 600;
@@ -738,28 +676,24 @@ describe('getParagraphBorderBox', () => {
   });
 
   it('uses smaller of left and left+firstLine for leftInset', () => {
-    // firstLine=20 → leftInset = min(50, 50+20) = 50, width uses leftInset=50
     const box = getParagraphBorderBox(W, { left: 50, firstLine: 20 });
     expect(box.leftInset).toBe(50);
     expect(box.width).toBe(W - 50);
   });
 
   it('reduces leftInset when hanging exceeds left indent', () => {
-    // hanging=60 → firstLineOffset = 0 - 60 = -60 → minLeft = min(50, 50-60) = -10 → clamped to 0
     const box = getParagraphBorderBox(W, { left: 50, hanging: 60 });
     expect(box.leftInset).toBe(0);
     expect(box.width).toBe(W);
   });
 
   it('handles hanging smaller than left indent', () => {
-    // hanging=20 → firstLineOffset = 0 - 20 = -20 → minLeft = min(50, 50-20) = 30
     const box = getParagraphBorderBox(W, { left: 50, hanging: 20 });
     expect(box.leftInset).toBe(30);
     expect(box.width).toBe(W - 30);
   });
 
   it('clamps negative leftInset to 0', () => {
-    // left=0, hanging=30 → firstLineOffset = -30 → minLeft = min(0, -30) = -30 → clamped to 0
     const box = getParagraphBorderBox(W, { hanging: 30 });
     expect(box.leftInset).toBe(0);
     expect(box.width).toBe(W);
@@ -777,8 +711,6 @@ describe('getParagraphBorderBox', () => {
   });
 
   it('handles all indent properties together', () => {
-    // left=40, right=30, firstLine=10, hanging=0
-    // firstLineOffset = 10 - 0 = 10, minLeft = min(40, 50) = 40
     const box = getParagraphBorderBox(W, { left: 40, right: 30, firstLine: 10, hanging: 0 });
     expect(box.leftInset).toBe(40);
     expect(box.width).toBe(W - 40 - 30);
@@ -794,10 +726,6 @@ describe('getParagraphBorderBox', () => {
     expect(box).toEqual({ leftInset: 0, width: W });
   });
 });
-
-// ---------------------------------------------------------------------------
-// computeBorderSpaceExpansion — border space (padding between border and text)
-// ---------------------------------------------------------------------------
 
 describe('computeBorderSpaceExpansion', () => {
   const PX_PER_PT = 96 / 72;
@@ -875,10 +803,6 @@ describe('computeBorderSpaceExpansion', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// createParagraphDecorationLayers — border layer positioning
-// ---------------------------------------------------------------------------
-
 describe('createParagraphDecorationLayers — border layer positioning', () => {
   const PX_PER_PT = 96 / 72;
 
@@ -893,13 +817,9 @@ describe('createParagraphDecorationLayers — border layer positioning', () => {
     };
     const { borderLayer } = createParagraphDecorationLayers(document, 260, attrs);
 
-    // top: -(space*PX_PER_PT + width)
     expect(parseFloat(borderLayer!.style.top)).toBeCloseTo(-(5 * PX_PER_PT + 2));
-    // bottom: -(space*PX_PER_PT + width)
     expect(parseFloat(borderLayer!.style.bottom)).toBeCloseTo(-(10 * PX_PER_PT + 3));
-    // left: -(space*PX_PER_PT + width) (no indent)
     expect(parseFloat(borderLayer!.style.left)).toBeCloseTo(-(4 * PX_PER_PT + 1));
-    // width: fragmentWidth + left expansion + right expansion
     const leftExpansion = 4 * PX_PER_PT + 1;
     const rightExpansion = 6 * PX_PER_PT + 2;
     expect(parseFloat(borderLayer!.style.width)).toBeCloseTo(260 + leftExpansion + rightExpansion);
@@ -914,7 +834,6 @@ describe('createParagraphDecorationLayers — border layer positioning', () => {
     };
     const { borderLayer } = createParagraphDecorationLayers(document, 260, attrs);
 
-    // width defaults to 0 when not specified
     expect(parseFloat(borderLayer!.style.top)).toBeCloseTo(-(3 * PX_PER_PT));
     expect(parseFloat(borderLayer!.style.bottom)).toBeCloseTo(-(6 * PX_PER_PT));
   });
@@ -930,17 +849,12 @@ describe('createParagraphDecorationLayers — border layer positioning', () => {
     };
     const { borderLayer } = createParagraphDecorationLayers(document, 260, attrs);
 
-    // space=0, so offset is just the border width
     expect(parseFloat(borderLayer!.style.top)).toBeCloseTo(-2);
     expect(parseFloat(borderLayer!.style.bottom)).toBeCloseTo(-2);
     expect(parseFloat(borderLayer!.style.left)).toBeCloseTo(-2);
     expect(parseFloat(borderLayer!.style.width)).toBeCloseTo(260 + 2 + 2);
   });
 });
-
-// ---------------------------------------------------------------------------
-// Incremental update — between-border cache invalidation
-// ---------------------------------------------------------------------------
 
 describe('DomPainter between-border incremental update', () => {
   let mount: HTMLElement;
@@ -985,7 +899,6 @@ describe('DomPainter between-border incremental update', () => {
   };
 
   it('rebuilds fragment when between-border flag switches on via setData', () => {
-    // Initial: no between borders
     const b1: FlowBlock = { kind: 'paragraph', id: 'b1', runs: [] };
     const b2: FlowBlock = { kind: 'paragraph', id: 'b2', runs: [] };
 
@@ -997,7 +910,6 @@ describe('DomPainter between-border incremental update', () => {
     const frag1Before = fragsBefore[0] as HTMLElement;
     expect(frag1Before.dataset.betweenBorder).toBeUndefined();
 
-    // Update: add matching between borders to both blocks
     const b1Updated: FlowBlock = {
       kind: 'paragraph',
       id: 'b1',
@@ -1016,14 +928,11 @@ describe('DomPainter between-border incremental update', () => {
 
     const fragsAfter = page.querySelectorAll('[data-block-id]');
     const frag1After = fragsAfter[0] as HTMLElement;
-    // Fragment was rebuilt (different DOM node)
     expect(frag1After).not.toBe(frag1Before);
-    // Between border is now active
     expect(frag1After.dataset.betweenBorder).toBe('true');
   });
 
   it('rebuilds fragment when between-border flag switches off via setData', () => {
-    // Initial: with matching between borders
     const b1: FlowBlock = {
       kind: 'paragraph',
       id: 'b1',
@@ -1045,7 +954,6 @@ describe('DomPainter between-border incremental update', () => {
     const frag1Before = fragsBefore[0] as HTMLElement;
     expect(frag1Before.dataset.betweenBorder).toBe('true');
 
-    // Update: remove borders from both blocks
     const b1Updated: FlowBlock = { kind: 'paragraph', id: 'b1', runs: [] };
     const b2Updated: FlowBlock = { kind: 'paragraph', id: 'b2', runs: [] };
 
@@ -1054,9 +962,7 @@ describe('DomPainter between-border incremental update', () => {
 
     const fragsAfter = page.querySelectorAll('[data-block-id]');
     const frag1After = fragsAfter[0] as HTMLElement;
-    // Fragment was rebuilt (different DOM node)
     expect(frag1After).not.toBe(frag1Before);
-    // Between border is no longer active
     expect(frag1After.dataset.betweenBorder).toBeUndefined();
   });
 });

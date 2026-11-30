@@ -1,12 +1,3 @@
-/**
- * Test-only helpers.
- *
- * These mirror the legacy {@link createDomPainter} surface (blocks/measures
- * options, `paint(layout)`, `setData`, `setResolvedLayout`) so existing tests
- * can keep their shape while the production API stays strict
- * (resolved-layout-only). Production code MUST NOT import from this file —
- * the architecture-boundary tests enforce that.
- */
 import { createDomPainter } from './index.js';
 import type { DomPainterHandle, DomPainterOptions, PaintSnapshot } from './index.js';
 import type { PageDecorationProvider } from './renderer.js';
@@ -52,10 +43,6 @@ export function paintResolvedLayoutPersistent(
   );
 }
 
-/**
- * Test-only bridge: accepts old-style `{ blocks, measures, ...options }` and
- * returns a painter whose `paint()` automatically builds a `DomPainterInput`.
- */
 export function createTestPainter(opts: { blocks?: FlowBlock[]; measures?: Measure[] } & DomPainterOptions) {
   const { blocks: initBlocks, measures: initMeasures, headerProvider, footerProvider, ...painterOpts } = opts;
   let lastPaintSnapshot: PaintSnapshot | null = null;
@@ -121,10 +108,6 @@ export function createTestPainter(opts: { blocks?: FlowBlock[]; measures?: Measu
 
   return {
     paint(layout: Layout, mount: HTMLElement, mapping?: unknown) {
-      // Auto-synthesize minimal blocks/measures for any layout fragment whose
-      // blockId isn't covered by currentBlocks. Tests that only care about
-      // wrapper-level rendering (column separators, page chrome) can skip the
-      // boilerplate of building matching blocks for every fragment they place.
       const knownIds = new Set(currentBlocks.map((b) => b.id));
       const syntheticBlocks: FlowBlock[] = [];
       const syntheticMeasures: Measure[] = [];

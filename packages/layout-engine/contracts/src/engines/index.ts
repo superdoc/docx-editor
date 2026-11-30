@@ -10,7 +10,6 @@
  * - Deterministic (same input → same output)
  * - Triple-tested (unit, PM-vs-layout parity, Word golden corpus)
  */
-
 export * from './paragraph.js';
 export * from './tabs.js';
 export * from './lists.js';

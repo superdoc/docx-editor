@@ -1,25 +1,3 @@
-/**
- * Semantic tracked-change color resolution (SD-3481 / SD-3479).
- *
- * This is the second tracked-change color axis. Where `author-colors.ts`
- * resolves one color per author *identity*, this module resolves a paint color
- * per tracked-change *visual role*: inserted text, deleted text, moved-from/-to
- * text, table/row/cell insertion/deletion, cell merge, and cell/table split. The same
- * author can therefore receive different colors for different review roles,
- * which the author-identity path cannot express.
- *
- * Hosts configure these through `trackChanges.semanticColors`.
- * SuperDoc composes those knobs into a single resolver and threads it into the
- * data-preparation pass so every tracked-change layer carries a paint-ready
- * `semanticColor`; DomPainter then only reads paint-ready metadata. Like the
- * author path, this lives in
- * `@superdoc/contracts` so adapters and the superdoc package can share the
- * resolver/types without leaking a private workspace specifier.
- *
- * This module is intentionally additive: it never reads or writes the existing
- * per-author `color` field. `color` remains the paint-ready per-author color.
- */
-
 import { authorFromTrackedChangeMeta } from './author-colors.js';
 import type { FlowBlock, Run, TrackChangeAuthor, TrackedChangeMeta } from './index.js';
 
@@ -367,9 +345,7 @@ export const composeSemanticColorResolver = (
       try {
         const resolved = resolve(input);
         if (isNonEmptyString(resolved)) return resolved;
-      } catch {
-        // A throwing host resolver must not break rendering; fall through.
-      }
+      } catch {}
     }
     return defaultSemanticColor(key);
   };
@@ -380,8 +356,6 @@ const applySemanticColorToLayer = (
   resolve: TrackChangeSemanticColorResolver | undefined,
 ): void => {
   const key = meta.semanticColorKey;
-  // CSS-only categories (table structure) never carry a JS-resolved color:
-  // DomPainter styles them from the `--sd-tracked-changes-table-*` variables.
   const color =
     isConfigurableSemanticColorKey(key) && resolve
       ? resolve({
@@ -397,7 +371,6 @@ const applySemanticColorToLayer = (
     meta.semanticColor = color;
     return;
   }
-  // Clear stale semantic color without touching the author `color` field.
   delete meta.semanticColor;
 };
 
@@ -432,12 +405,10 @@ const stampBlockSemanticColors = (
     }
     case 'table': {
       for (const row of block.rows) {
-        // Row-level structural tracked change (e.g. inserted/deleted row).
         if (row.attrs?.trackedChange) {
           applySemanticColorToLayer(row.attrs.trackedChange, resolve);
         }
         for (const cell of row.cells) {
-          // Cell-level structural tracked change carrier (SD-3481).
           if (cell.attrs?.trackedChange) {
             applySemanticColorToLayer(cell.attrs.trackedChange, resolve);
           }

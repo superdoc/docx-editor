@@ -15,7 +15,6 @@ describe('applyMarkerTrackedChange story-key stamping', () => {
     const el = markerEl();
     applyMarkerTrackedChange(el, { id: 'tc-m2', kind: 'delete' });
     expect(el.dataset.trackChangeId).toBe('tc-m2');
-    // Fail closed: an unknown owning story must not masquerade as 'body'.
     expect(el.dataset.storyKey).toBeUndefined();
   });
 });

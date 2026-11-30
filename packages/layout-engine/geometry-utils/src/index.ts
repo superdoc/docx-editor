@@ -6,14 +6,7 @@ export const PX_PER_EMU = PX_PER_INCH / EMUS_PER_INCH;
 export const EMUS_PER_PX = EMUS_PER_INCH / PX_PER_INCH;
 
 export type UnitConversionOptions = {
-  /**
-   * Number of decimal places to round to.
-   */
   precision?: number;
-  /**
-   * Value returned when the input is null/undefined/NaN.
-   * Defaults to 0.
-   */
   fallback?: number;
 };
 
@@ -50,10 +43,6 @@ export type RotatedBounds = {
   height: number;
 };
 
-/**
- * Computes the axis-aligned bounding box for a rectangle after applying rotation/flips.
- * Rotation is assumed to happen around the rectangle's center.
- */
 export function calculateRotatedBounds(input: RotatedBoundsInput): RotatedBounds {
   const width = Math.max(0, input.width);
   const height = Math.max(0, input.height);
@@ -87,10 +76,6 @@ export type Point = { x: number; y: number };
 
 export const identityMatrix = (): Matrix2D => [1, 0, 0, 1, 0, 0];
 
-/**
- * Converts a lightweight transform descriptor into an affine matrix.
- * Rotation uses degrees and defaults to 0. Flips are translated into scale -1.
- */
 export function toMatrix(transform: Transform2D): Matrix2D {
   const rotation = normalizeRotation(transform.rotation ?? 0);
   const theta = degToRad(rotation);
@@ -106,9 +91,6 @@ export function toMatrix(transform: Transform2D): Matrix2D {
   return [cos * scaleX, sin * scaleX, -sin * scaleY, cos * scaleY, translateX, translateY];
 }
 
-/**
- * Multiplies two affine matrices (a ∘ b). The result applies `b` first, then `a`.
- */
 export function multiplyMatrices(a: Matrix2D, b: Matrix2D): Matrix2D {
   return [
     a[0] * b[0] + a[2] * b[1],
@@ -120,10 +102,6 @@ export function multiplyMatrices(a: Matrix2D, b: Matrix2D): Matrix2D {
   ];
 }
 
-/**
- * Composes multiple transforms so they can be applied to points later on.
- * Transforms are applied in input order (first entry applied first).
- */
 export function composeTransforms(transforms: Transform2D[]): Matrix2D {
   return transforms.reduce<Matrix2D>((matrix, transform) => {
     const next = toMatrix(transform);

@@ -1,17 +1,6 @@
-/**
- * Fragment dispatch coverage tests.
- *
- * Paints one fragment of each kind and checks the painted root and content
- * that kind's renderer produces.
- */
-
 import { describe, it, expect, beforeEach } from 'vite-plus/test';
 import { createTestPainter as createDomPainter } from './_test-utils.js';
 import type { FlowBlock, Measure, Layout } from '@superdoc/contracts';
-
-// ---------------------------------------------------------------------------
-// Minimal fixtures per fragment kind
-// ---------------------------------------------------------------------------
 
 function paragraphFixtures() {
   const block: FlowBlock = {
@@ -251,10 +240,6 @@ function tableFixtures() {
   };
   return { blocks: [block], measures: [measure], layout };
 }
-
-// ---------------------------------------------------------------------------
-// Tests
-// ---------------------------------------------------------------------------
 
 describe('renderFragment dispatch', () => {
   let container: HTMLDivElement;

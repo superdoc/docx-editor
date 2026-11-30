@@ -20,7 +20,6 @@ const ROW_HEIGHT = 20;
 
 type Grid = { table: TableBlock; measure: TableMeasure; source?: TableBlock };
 
-/** Host resolver: a painted (pm-rebased) table reads cell identity from its source table. */
 function sourceIdentity(...grids: Grid[]) {
   const sources = new WeakMap<TableBlock, TableBlock>(
     grids.map((candidate) => [candidate.table, candidate.source ?? candidate.table]),
@@ -43,7 +42,6 @@ function cellText(row: number, column: number): string {
   return `r${row}c${column}`;
 }
 
-/** Row-major pm layout: each cell's text occupies its own span, one gap between cells. */
 function pmStartFor(row: number, column: number, texts: (r: number, c: number) => string): number {
   let position = 0;
   for (let r = 0; r < ROWS; r += 1) {
@@ -113,11 +111,6 @@ function grid(texts: (r: number, c: number) => string = cellText): Grid {
   return { table, measure };
 }
 
-/**
- * The same grid after one cell edit, the way the host paints it: the painted
- * table carries fresh pm on every cell after the edit (clones), while its
- * source table keeps the previous cell objects for every unchanged cell.
- */
 function editedGrid(previous: Grid, row: number, column: number, text: string): Grid {
   const texts = (r: number, c: number) => (r === row && c === column ? text : cellText(r, c));
   const fresh = grid(texts);
@@ -139,7 +132,6 @@ function editedGrid(previous: Grid, row: number, column: number, text: string): 
       cells: Object.freeze(
         freshRow.cells.map((freshCell, c) => {
           if (r === row && c === column) return freshCell;
-          // Cells before the edit keep their painted objects; later cells are pm-rebased clones.
           return pmStartFor(r, c, texts) === pmStartFor(r, c, cellText) ? previous.table.rows[r]!.cells[c]! : freshCell;
         }),
       ),
@@ -249,7 +241,6 @@ describe('in-place table fragment patching', () => {
     expect(plan).not.toBeNull();
     expect(plan!.cellsChanged).toBe(1);
     expect(plan!.reused).toHaveLength(ROWS * COLUMNS - 1);
-    // Cells before the edit are untouched; cells after it move by the edit delta.
     const delta = 'edited text'.length - cellText(1, 0).length;
     expect(plan!.reused.map((entry) => entry.pmDelta)).toEqual([0, 0, delta, delta, delta]);
 
@@ -270,7 +261,6 @@ describe('in-place table fragment patching', () => {
     const previous = grid();
     const container = renderTableFragment(deps(doc, previous));
     const next = editedGrid(previous, 2, 1, 'z');
-    // Every painted cell is a fresh clone; only the resolver knows which source cell it came from.
     const clone = (source: Grid): Grid => ({
       ...source,
       table: {
@@ -413,7 +403,6 @@ describe('in-place table fragment patching', () => {
     const container = renderTableFragment(deps(doc, previous));
     const next = editedGrid(previous, 1, 0, 'edited text');
     const plan = planTableFragmentPatch(patchInput(doc, container, next));
-    // The edited cell plus every later clone repaint; earlier cells keep identity.
     expect(plan!.cellsChanged).toBe(4);
     expect(plan!.reused).toHaveLength(2);
     completeRenderWork(applyTableFragmentPatchWork(plan!));

@@ -1,24 +1,3 @@
-/**
- * Editor-neutral paragraph-attribute normalization.
- *
- * Maps the typed style-engine `ParagraphProperties` into the visual subset
- * of `@superdoc/contracts` `ParagraphAttrs` that the v2 review adapter is
- * allowed to emit from resolved properties alone.
- *
- * Out of scope by design:
- *  - list-marker / wordLayout layout (owned by the numbering-marker resolver)
- *  - drop-cap PM-node traversal (out of scope here, lives in pm-adapter)
- *
- * The mapping is intentionally narrow: features the resolver cannot
- * faithfully emit without extra context (numbering markers, drop caps,
- * cell direction context) are NOT inferred here — they remain pm-adapter
- * or downstream concerns.
- *
- * Paragraph indent is the main exception: the shared layout contract is still
- * V1-shaped for RTL paragraphs, so we emit the legacy visual carrier here
- * instead of leaving a logical `w:ind` shape for the painter.
- */
-
 import type {
   BorderProperties,
   ParagraphBorders,
@@ -167,9 +146,6 @@ function mapIndent(props: ParagraphProperties): ParagraphIndent | undefined {
   if (!indent) return undefined;
   const isRightToLeft = props.rightToLeft === true;
   const out: ParagraphIndent = {};
-  // For RTL paragraphs the layout contract still expects the legacy
-  // V1-compatible visual carriers: leading indent on the right, trailing on
-  // the left, and first-line / hanging offsets negated into the visual flow.
   if (indent.left != null) {
     const value = twipsToPx(indent.left);
     if (isRightToLeft) out.right = value;
@@ -216,7 +192,7 @@ function mapParagraphBorder(border: BorderProperties | undefined): ParagraphBord
   const out: ParagraphBorder = {};
   if (style) out.style = style;
   if (border.size != null) {
-    const widthPx = (border.size / 8) * (96 / 72); // eighth-points -> px
+    const widthPx = (border.size / 8) * (96 / 72);
     if (widthPx > 0) out.width = Math.max(0.5, Math.min(100, widthPx));
   }
   const color = normalizeHexColor(border.color);

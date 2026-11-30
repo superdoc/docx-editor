@@ -37,10 +37,6 @@ import { getFontConfigVersion } from '@superdoc/font-system';
 import { hashParagraphBorders } from './paragraphBorderHash.js';
 import { hashCellBorders, hashTableBorders } from './hashUtils.js';
 
-// ---------------------------------------------------------------------------
-// SDT metadata helpers
-// ---------------------------------------------------------------------------
-
 const getSdtMetadataVersion = (metadata: SdtMetadata | null | undefined): string => {
   if (!metadata) return '';
   if (metadata.type === 'structuredContent') {
@@ -133,10 +129,6 @@ const textRunLinkVersion = (link: FlowRunLink | undefined): string => {
     typeof link.history === 'boolean' ? link.history : '',
   ]);
 };
-
-// ---------------------------------------------------------------------------
-// Clip path helpers
-// ---------------------------------------------------------------------------
 
 const CLIP_PATH_PREFIXES = ['inset(', 'polygon(', 'circle(', 'ellipse(', 'path(', 'rect('];
 
@@ -242,10 +234,6 @@ const renderedInlineImageRunVersion = (image: ImageRun): string =>
     trackedChangeLayersSignature(getTrackedChangeLayers(image)),
   ].join('|');
 
-// ---------------------------------------------------------------------------
-// List marker validation
-// ---------------------------------------------------------------------------
-
 const hasListMarkerProperties = (
   attrs: unknown,
 ): attrs is {
@@ -285,10 +273,6 @@ const hasListMarkerProperties = (
   return true;
 };
 
-// ---------------------------------------------------------------------------
-// FNV-1a hash helpers (for table block hashing)
-// ---------------------------------------------------------------------------
-
 const hashString = (seed: number, value: string): number => {
   let hash = seed >>> 0;
   for (let i = 0; i < value.length; i++) {
@@ -305,10 +289,6 @@ const hashNumber = (seed: number, value: number | undefined | null): number => {
   hash ^= hash >>> 13;
   return hash >>> 0;
 };
-
-// ---------------------------------------------------------------------------
-// sourceAnchorSignature
-// ---------------------------------------------------------------------------
 
 type StableSerializationProof = { immutable: boolean };
 
@@ -357,47 +337,17 @@ const stableSerializeEvidenceValue = (value: unknown, proof?: StableSerializatio
   return JSON.stringify(String(value));
 };
 
-/**
- * Stable source/evidence metadata signature for paint cache invalidation.
- *
- * Source anchors are not visual geometry. Keep them out of deriveBlockVersion()
- * and fragmentSignature(), but include this fingerprint in DomPainter's paint
- * reuse signature so metadata-only updates refresh data-source-* attributes and
- * paint snapshot anchors.
- */
 export const sourceAnchorSignature = (sourceAnchor: SourceAnchor | undefined): string =>
   sourceAnchor ? stableSerializeEvidenceValue(sourceAnchor) : '';
 
-/**
- * Resolve the editor-neutral identity for a fragment (prep-001).
- *
- * Prefers `fragment.layoutSourceIdentity` when present; otherwise constructs
- * one from the producer's existing fields (`blockId`, `kind`, fragment-local
- * line/row indices, optional `sourceAnchor`). Pure helper — does not mutate
- * the fragment, and remains safe to call for v1 layouts that never populate
- * `layoutSourceIdentity` upstream.
- */
 export const resolveFragmentLayoutIdentity = (fragment: Fragment, story?: LayoutStoryLocator): LayoutSourceIdentity => {
   return buildLayoutSourceIdentityForFragment(fragment, story);
 };
-
-// ---------------------------------------------------------------------------
-// deriveBlockVersion
-// ---------------------------------------------------------------------------
 
 const markerRunVisualVersion = (
   run: (WordLayoutMarker['run'] & { allCaps?: boolean; smallCaps?: boolean }) | undefined,
 ): string => JSON.stringify([markerRunSignature(run), run?.allCaps === true, run?.smallCaps === true]);
 
-/**
- * Derives a version string for a flow block based on its content and styling properties.
- *
- * This version string is used for cache invalidation. When any visual property of the block
- * changes, the version string changes, triggering a DOM rebuild instead of reusing cached elements.
- *
- * Kept in layout-resolved so the resolved layout stage can pre-compute block
- * versions without depending on painter-dom.
- */
 export const deriveBlockVersion = (block: FlowBlock, fontConfigVersion?: number): string => {
   if (block.kind === 'paragraph') {
     const markerTrackedChangeVersion = block.attrs?.wordLayout?.marker?.trackedChange
@@ -435,18 +385,6 @@ export const deriveBlockVersion = (block: FlowBlock, fontConfigVersion?: number)
         }
 
         if (run.kind === 'tab') {
-          // Include every input the painter's tab underline depends on so the paint cache is
-          // not reused after a relevant change (SD-3330): underline style/color choose the
-          // mark; fontSize sets its thickness; fontFamily/color feed measured line metrics and
-          // the resolved underline color. The font epoch matters too: a tab's underline offset
-          // is derived from measured line metrics, so when a font loads/changes (resolved family
-          // unchanged, only availability) a tab-only underlined line must repaint - a mixed
-          // text+tab line is already busted by its text run, but a tab-only line has none.
-          // bold/italic matter for the same reason: a tab-only line's metrics now come from the
-          // tab's font via getFontInfoFromRun, which feeds bold/italic into the measured ascent/
-          // descent (buildFontString), so the underline offset and line height depend on them.
-          // Without these a font/style/availability change can leave a stale tab underline until an
-          // unrelated edit forces a rebuild.
           return [
             run.text ?? '',
             'tab',
@@ -496,8 +434,6 @@ export const deriveBlockVersion = (block: FlowBlock, fontConfigVersion?: number)
         return [
           textRun.text ?? '',
           textRun.fontFamily,
-          // Font epoch: busts paint reuse when a font loads/changes (the resolved physical
-          // family is the same, only its availability changed - logical family alone can't see it).
           fontConfigVersion ?? getFontConfigVersion(),
           textRun.fontSize,
           textRun.bold ? 1 : 0,
@@ -529,7 +465,6 @@ export const deriveBlockVersion = (block: FlowBlock, fontConfigVersion?: number)
               ].join(':'),
             )
             .join('|') ?? '',
-          // DomPainter reads run.bidi to apply direction attributes; signature must include it.
           textRun.bidi ? JSON.stringify(textRun.bidi) : '',
         ].join(',');
       })
@@ -685,10 +620,6 @@ export const deriveBlockVersion = (block: FlowBlock, fontConfigVersion?: number)
         for (const cellBlock of cellBlocks) {
           hash = hashString(hash, cellBlock?.kind ?? 'unknown');
           if (cellBlock?.kind === 'paragraph') {
-            // Use the same paragraph signature at every nesting depth. The
-            // previous table-only copy omitted list-marker text and paragraph
-            // property tracked-change metadata, leaving stale TC decoration
-            // inside cells after list mutations.
             hash = hashString(hash, deriveBlockVersion(cellBlock as ParagraphBlock, fontConfigVersion));
           } else if (cellBlock?.kind) {
             hash = hashString(hash, deriveBlockVersion(cellBlock as FlowBlock, fontConfigVersion));
@@ -735,8 +666,6 @@ const hashStableValue = (seed: number, value: unknown): number => {
   if (cached?.seed === seed) return cached.hash;
   const proof: StableSerializationProof = { immutable: true };
   const hash = hashString(seed, stableSerializeEvidenceValue(value, proof));
-  // One scalar transition per immutable owner preserves the exact FNV stream
-  // without retaining serialized strings or an accumulating history of seeds.
   if (proof.immutable) stableValueHashes.set(value, { seed, hash });
   return hash;
 };
@@ -805,7 +734,6 @@ const deriveTableMeasureStructureVersion = (measure: TableMeasure, rowIndices?: 
 
 const tableRowSpanAdmissionCache = new WeakMap<TableBlock, WeakMap<TableMeasure, boolean>>();
 
-/** Spanning cells read heights and occupancy outside the painted row window. */
 const hasOnlyIndependentTableRows = (block: TableBlock, measure: TableMeasure): boolean => {
   let byMeasure = tableRowSpanAdmissionCache.get(block);
   const cached = byMeasure?.get(measure);
@@ -822,7 +750,6 @@ const hasOnlyIndependentTableRows = (block: TableBlock, measure: TableMeasure): 
   return independent;
 };
 
-/** Borders read adjacent rows even when their content belongs to another page. */
 const tableBorderDependencyRows = (painted: readonly number[], rowCount: number): number[] => {
   const dependencies = new Set(painted);
   for (const row of painted) {
@@ -912,10 +839,6 @@ export const deriveTableFragmentPaintVersion = (
   return fragmentSignature(fragment, localBlockVersion);
 };
 
-// ---------------------------------------------------------------------------
-// pmInteriorVersion (painter plan P5)
-// ---------------------------------------------------------------------------
-
 const collectRunPmPositions = (runs: readonly unknown[] | undefined, positions: number[]): void => {
   for (const run of runs ?? []) {
     const pmStart = (run as { pmStart?: unknown }).pmStart;
@@ -954,33 +877,8 @@ const collectBlockPmPositions = (block: FlowBlock, positions: number[]): void =>
     }
     return;
   }
-  // image and remaining kinds: no interior run pm — painted leaf positions
-  // derive from the fragment/block-level span, which the remap tier compares
-  // directly.
 };
 
-/**
- * Interior-pm signature (painter plan P5): every run pm position the block
- * carries, hashed RELATIVE to the block's first pm position. Paint stamps are
- * deliberately pm-free (positions are coordinates, not content), so a uniform
- * document shift keeps both this key AND the stamps equal — which is exactly
- * the proof the painter's window remap tier needs before shifting reused DOM
- * in place by the fragment-level delta. Any INTERIOR redistribution (a PM
- * node inserted/moved/removed inside the block without changing a single run
- * — bookmarks and comment range markers emit no runs) changes the relative
- * offsets and therefore this key, demoting the fragment to a real rebuild.
- *
- * Must cover every source of painted leaf `data-pm-*` under a fragment:
- * paragraph runs, list item runs, table cell blocks (recursive), and textbox
- * drawing contentBlocks. Kinds with no interior run pm return 'pm:none'.
- *
- * Shape: `pm:<count>:<relativeOffsetsHash>@<absoluteBase>`. The RELATIVE part
- * is drift-insensitive (a uniform shift keeps it equal — the remap proof);
- * the absolute base lets the painter verify the interior moved by EXACTLY
- * the fragment's delta, and gives pm-less fragments (no fragment-level
- * anchor) an absolute identity so unchanged content stays reusable while any
- * drift rebuilds.
- */
 export const derivePmInteriorVersion = (block: FlowBlock): string => {
   const positions: number[] = [];
   collectBlockPmPositions(block, positions);
@@ -1037,21 +935,6 @@ export const deriveTableFragmentPmInteriorVersion = (block: TableBlock, fragment
   return `table-pm:${repeatHeaderCount}:${collectRows(headerRowIndices)}|${bodyVersion}`;
 };
 
-// ---------------------------------------------------------------------------
-// fragmentSignature
-// ---------------------------------------------------------------------------
-
-/**
- * Computes a change-detection signature for a layout fragment.
- *
- * Combines the block-level version with fragment-specific data (line range,
- * continuation flags, marker width, drawing geometry, table row range, etc.)
- * so that each fragment has a unique identity for incremental re-rendering.
- *
- * Adapted from painters/dom/src/renderer.ts fragmentSignature(). The painter
- * version accepts a BlockLookup map; this version takes a pre-computed
- * blockVersion string directly.
- */
 export const fragmentSignature = (fragment: Fragment, blockVersion: string): string => {
   if (fragment.kind === 'para') {
     return [

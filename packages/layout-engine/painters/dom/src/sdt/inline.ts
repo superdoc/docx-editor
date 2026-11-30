@@ -25,8 +25,6 @@ export const createInlineSdtWrapper = (sdt: SdtMetadata, context: RunRenderConte
   const structuredContent = sdt.type === 'structuredContent' ? sdt : undefined;
   const checkbox = structuredContent?.checkbox;
   if (checkbox) {
-    // Checkbox content controls own their visible glyph. Do not paint the
-    // generic SDT border label around them: Word presents these as controls.
     wrapper.dataset.wordCheckbox = 'true';
     wrapper.setAttribute('role', 'checkbox');
     wrapper.setAttribute('aria-checked', String(checkbox.checked));
@@ -48,16 +46,11 @@ export const createInlineSdtWrapper = (sdt: SdtMetadata, context: RunRenderConte
 };
 
 export const syncInlineSdtWrapperTypography = (wrapper: HTMLElement, runForSizing?: Run): void => {
-  // The line container sets fontSize:0; keep wrapper chrome aligned with the run text size.
   const runFontSize =
     runForSizing && 'fontSize' in runForSizing && typeof runForSizing.fontSize === 'number'
       ? `${runForSizing.fontSize}px`
       : BROWSER_DEFAULT_FONT_SIZE;
   wrapper.style.fontSize = runFontSize;
-  // A checkbox's symbol can come from a font whose `normal` line-height is
-  // taller than its measured Word line. Keep the control's hit/selection box
-  // on the authored em square so it cannot grow on the first interaction and
-  // then shrink after the next paint.
   if (wrapper.dataset.wordCheckbox === 'true') {
     wrapper.style.lineHeight = '1';
     wrapper.style.verticalAlign = 'baseline';

@@ -271,10 +271,6 @@ export type ResolvedDropCapItem = {
   height?: number;
 };
 
-// ============================================================================
-// Kind-specific resolved items (PR7: table, image, drawing)
-// ============================================================================
-
 /**
  * A resolved table fragment with pre-extracted block/measure data.
  * Replaces blockLookup.get() in the table render path.

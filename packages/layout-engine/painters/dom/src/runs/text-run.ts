@@ -49,8 +49,6 @@ export const checkboxGlyphs = (run: TextRun): CheckboxGlyphs | null => {
 export const applyCheckboxGlyphMetadata = (element: HTMLElement, run: TextRun): CheckboxGlyphs | null => {
   const glyphs = checkboxGlyphs(run);
   if (!glyphs) return null;
-  // A checkbox SDT can contain more than its state symbol. Only the run that
-  // paints that authored symbol may be updated optimistically after a toggle.
   if (run.text && run.text !== glyphs.current) return null;
   element.dataset.wordCheckboxGlyph = 'true';
   element.dataset.checkboxCheckedGlyph = glyphs.checked;
@@ -92,13 +90,11 @@ export const applyRunStyles = (
     run.kind === 'fieldAnnotation' ||
     run.kind === 'math'
   ) {
-    // Non-text visual runs don't have text styling properties.
     return;
   }
 
   applyRunTypographyStyles(element, run, resolvePhysical);
 
-  // Apply inline color even for links so OOXML hyperlink styles appear when CSS is absent
   if (run.color) element.style.color = run.color;
   if (run.highlight) {
     element.style.backgroundColor = run.highlight;
@@ -161,19 +157,15 @@ export const resolveRunText = (run: Run, context: FragmentRenderContext): string
     return run.text;
   }
   if (run.kind === 'image') {
-    // Image runs don't have text content
     return '';
   }
   if (run.kind === 'lineBreak') {
-    // Line break runs don't render text - the measurer creates new lines for them
     return '';
   }
   if (run.kind === 'break') {
-    // Break runs don't render text - the measurer creates new lines for them
     return '';
   }
   if (!('text' in run)) {
-    // Safety check - if run doesn't have text property, return empty string
     return '';
   }
   if (!runToken) {
@@ -202,9 +194,6 @@ export const resolveRunText = (run: Run, context: FragmentRenderContext): string
     return context.pageNumberText ?? String(context.pageNumber);
   }
   if (runToken === 'totalPageCount') {
-    // Provisional pagination: the document total is not authoritative yet.
-    // Render the pre-resolved provisional text (source-cached DOCX result,
-    // em dash when absent) rather than the partial page count.
     if (context.pageCountFieldsExact === false) {
       return provisionalPageCountText(run.text);
     }
@@ -229,10 +218,6 @@ export const resolveRunText = (run: Run, context: FragmentRenderContext): string
   return run.text ?? '';
 };
 
-/**
- * Placeholder for a total-page-count field with no source-cached result while
- * pagination is provisional (matches the layout-bridge resolver policy).
- */
 const PROVISIONAL_PAGE_COUNT_PLACEHOLDER = '—';
 
 const provisionalPageCountText = (cachedText: string | undefined): string =>
@@ -357,24 +342,18 @@ export const renderTextRun = (
   }
   if (linkData?.blocked) {
     elem.dataset.linkBlocked = 'true';
-    // For blocked links rendered as spans, set appropriate role
     elem.setAttribute('role', 'text');
     elem.setAttribute('aria-label', 'Invalid link - not clickable');
   }
   if (isActiveLink && linkData) {
     applyLinkAttributes(elem as HTMLAnchorElement, linkData);
-    // Enhance accessibility with ARIA labels for ambiguous text
     enhanceAccessibility(elem as HTMLAnchorElement, linkData, text);
 
-    // Note: Tooltip accessibility (aria-describedby) will be applied after
-    // the element is added to the DOM in renderLine, since it creates a sibling element
-    // Store tooltip for later processing
     if (linkData.tooltip) {
       renderContext.pendingTooltips.set(elem, linkData.tooltip);
     }
   }
 
-  // Pass isLink flag to skip applying inline color/decoration styles for links
   applyRunStyles(elem as HTMLElement, run, isActiveLink, renderContext.resolvePhysical);
   applyCheckboxGlyphMetadata(elem as HTMLElement, run);
   const dirAttr = resolveRunDirectionAttribute({
@@ -388,20 +367,15 @@ export const renderTextRun = (
   }
   const commentAnnotations = run.comments;
   const hasAnyComment = !!commentAnnotations?.length;
-  // Comment highlight styles are applied post-paint by CommentHighlightDecorator.
-  // The painter only stamps metadata attributes below.
-  // We still need to preserve the comment ids
   if (hasAnyComment) {
     elem.dataset.commentIds = commentAnnotations.map((c) => c.commentId).join(',');
     if (commentAnnotations.some((c) => c.internal)) {
       elem.dataset.commentInternal = 'true';
     }
-    // Per-comment internal flag so the editor-side decorator can pick the right color
     const internalIds = commentAnnotations.filter((c) => c.internal).map((c) => c.commentId);
     if (internalIds.length > 0) {
       elem.dataset.commentInternalIds = internalIds.join(',');
     }
-    // importedId aliases so the decorator can match by either ID
     const importedEntries = commentAnnotations
       .filter((c) => c.importedId && c.importedId !== c.commentId)
       .map((c) => `${c.importedId}=${c.commentId}`);
@@ -414,13 +388,9 @@ export const renderTextRun = (
     }
     elem.classList.add('superdoc-comment-highlight');
   }
-  // Ensure text renders above tab leaders (leaders are z-index: 0)
   elem.style.zIndex = '1';
   applyRunDataAttributes(elem as HTMLElement, run.dataAttrs);
 
-  // SD-2454: bookmark marker runs carry a data-bookmark-name attribute.
-  // Surface the bookmark name as a native `title` tooltip so hovering the
-  // opening bracket identifies which bookmark is being marked.
   const bookmarkName = run.dataAttrs?.['data-bookmark-name'];
   if (bookmarkName) {
     (elem as HTMLElement).title = bookmarkName;

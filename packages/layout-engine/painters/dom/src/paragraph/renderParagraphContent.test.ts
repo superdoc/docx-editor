@@ -532,9 +532,6 @@ describe('renderParagraphContent', () => {
     });
 
     expect(frameEl.dataset.trackChangeId).toBe('tc-8');
-    // Fail closed: an unknown owning story must not masquerade as 'body', or a
-    // header/footer carrier with missing story metadata could win body-scoped
-    // carrier searches.
     expect(frameEl.dataset.storyKey).toBeUndefined();
   });
 

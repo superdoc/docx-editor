@@ -44,9 +44,6 @@ export function widthsEqual(a?: number[], b?: number[]): boolean {
   return true;
 }
 
-/**
- * Usable explicit widths: finite and > 0. Empty unless explicit mode applies. (SD-2629)
- */
 function usableExplicitWidths(input: ColumnLayout | undefined): number[] {
   if (!input || input.equalWidth !== false || !Array.isArray(input.widths)) return [];
   return input.widths.filter((width) => typeof width === 'number' && Number.isFinite(width) && width > 0);
@@ -105,11 +102,6 @@ export function resolveColumnLayout(input: ColumnLayout): ColumnLayout {
   const resolved = cloneColumnLayout(input);
   resolved.count = count;
   if (resolveColumnMode(input) === 'explicit') {
-    // Select widths the SAME way resolveColumnCount counts them: pair each width with the gap that
-    // follows it, keep only usable-width records (finite, > 0), then slice to the resolved count.
-    // A positional `widths.slice(0, count)` would keep an unusable leading entry and drop a usable
-    // later one (e.g. [0,192,384] -> count 2 -> [0,192]), producing metadata whose own usable-width
-    // count re-resolves smaller than the fill used (non-idempotent; fill and paint disagree).
     if (Array.isArray(resolved.widths)) {
       const rawGaps = Array.isArray(resolved.gaps) ? resolved.gaps : [];
       const usable = resolved.widths
@@ -117,7 +109,6 @@ export function resolveColumnLayout(input: ColumnLayout): ColumnLayout {
         .filter((record) => typeof record.width === 'number' && Number.isFinite(record.width) && record.width > 0)
         .slice(0, count);
       resolved.widths = usable.map((record) => record.width);
-      // gaps[i] is the gap AFTER column i; the last surviving column has none, so keep count-1.
       if (Array.isArray(resolved.gaps)) {
         resolved.gaps = usable.slice(0, Math.max(0, count - 1)).map((record) => record.gapAfter ?? 0);
       }
@@ -129,11 +120,6 @@ export function resolveColumnLayout(input: ColumnLayout): ColumnLayout {
   return resolved;
 }
 
-/**
- * Build resolved per-column geometry from already-resolved widths. The gap after each column is its
- * own `gaps[i]` when provided (SD-2629 step 4), falling back to the uniform scalar gap; the last
- * column has no following gap. The separator sits at the midpoint of that column's own gap.
- */
 function buildColumnGeometry(
   widths: number[],
   gap: number,
@@ -155,21 +141,6 @@ function buildColumnGeometry(
   }
   if (direction !== 'rtl') return geometry;
 
-  // RTL: the FIRST column belongs on the right (ECMA-376 §17.6.1). A single column is mirrored too:
-  // it is a no-op when the column fills the content area, but an explicit column that underfills it
-  // still belongs against the RIGHT margin, by the same axis rule as a multi-column strip.
-  //
-  // Mirror rather than reverse the array: `index` stays the FILL order, so every consumer that
-  // walks columns 0..n-1 keeps filling in document order and only the painted x changes. `x` stays
-  // the LEFT edge of the column, which is what the whole geometry API and its callers mean by `x`.
-  // `gapAfter` is likewise untouched — it is the gap after this column in fill order, and in RTL
-  // that gap lies to its left, exactly where the mirrored x places it.
-  //
-  // The mirror axis is the CONTENT AREA, not the strip: explicit widths are not scaled to fill it
-  // (see normalizeColumnLayout), so a strip that underfills must end up against the RIGHT margin
-  // with the slack on the left — mirroring about the strip's own span would leave it pinned left
-  // and merely swap the columns inside it. Falls back to the span when the area is unknown, which
-  // is exact whenever the columns fill it (always so in equal mode).
   const span = contentWidth ?? x;
   return geometry.map((col) => ({
     ...col,
@@ -185,9 +156,6 @@ export function normalizeColumnLayout(
 ): NormalizedColumnLayout {
   const count = resolveColumnCount(input);
   const gap = Math.max(0, input?.gap ?? 0);
-  // Honor per-column widths ONLY in explicit mode (`equalWidth === false` with usable widths).
-  // In equal mode (true or omitted) Word ignores child widths and divides the content area evenly,
-  // so any widths that reach here are not authoritative and must not drive geometry. (SD-2324)
   const explicitWidths = usableExplicitWidths(input);
   const totalGap = gap * (count - 1);
   const availableWidth = contentWidth - totalGap;
@@ -203,22 +171,11 @@ export function normalizeColumnLayout(
     widths.push(...Array.from({ length: count - widths.length }, () => fallbackWidth));
   }
 
-  // Floor each column to >= 1px. Explicit widths are NOT scaled to fill the content area: Word
-  // renders authored widths as-is (a 2880tw column stays 2880tw, leaving trailing space when the
-  // columns underfill), so scaling them up would distort the document. Equal-mode widths already
-  // divide availableWidth evenly. (SD-2629 step 4)
+  // SD-2629: Word renders explicit column widths as authored, even when they underfill the page.
   if (availableWidth > 0) {
     widths = widths.map((value) => Math.max(1, value));
   }
 
-  // Per-column gaps drive geometry in explicit mode (step 4); equal mode uses the uniform gap.
-  //
-  // Clamped to >= 0 like the scalar `gap` above. OOXML cannot express a negative gutter — `w:space`
-  // is ST_TwipsMeasure, unsigned — and letting one through breaks the invariant the geometry API
-  // relies on: that in an LTR layout `x` rises with the column index. Direction-aware consumers read
-  // that monotonicity to tell a mirrored strip from an upright one, so a negative gap wide enough to
-  // pull a column back behind its predecessor would make an LTR layout answer hit tests as if it
-  // were RTL.
   const gaps =
     explicitWidths.length > 0 && Array.isArray(input?.gaps)
       ? input.gaps.slice(0, Math.max(0, count - 1)).map((value) => Math.max(0, value))
@@ -257,11 +214,6 @@ export function normalizeColumnLayout(
  * widths and per-column `gaps`, falling back to the uniform gap when no per-column gaps exist.
  */
 export function getColumnGeometry(normalized: NormalizedColumnLayout): ColumnGeometry[] {
-  // A geometry must have exactly `count` columns. normalizeColumnLayout always emits one width per
-  // column, but a hand-built equal-mode layout may carry only the scalar `width` with no widths array
-  // (e.g. column-balancing constructs its input directly). Expand that to `count` equal columns
-  // instead of collapsing to a single [width] column, which would map every column index past 0 onto
-  // column 0's x and stack later columns on the left margin. (SD-2629)
   const count = Number.isFinite(normalized.count) ? Math.max(1, Math.floor(normalized.count)) : 1;
   const widths =
     Array.isArray(normalized.widths) && normalized.widths.length > 0
@@ -276,11 +228,6 @@ export function getColumnGeometry(normalized: NormalizedColumnLayout): ColumnGeo
     normalized.contentWidth,
   );
 }
-
-// ---------------------------------------------------------------------------
-// Resolved-geometry consumer API (SD-2629). All x values are CONTENT-RELATIVE;
-// callers pass the content-left / left margin as `originX` to get an absolute page x.
-// ---------------------------------------------------------------------------
 
 function clampColumnIndex(geometry: ColumnGeometry[], index: number): number {
   if (geometry.length === 0) return 0;
@@ -405,8 +352,6 @@ export function columnRenderLayoutsEqual(a?: ColumnLayout, b?: ColumnLayout): bo
   if (resolveColumnCount(a) !== resolveColumnCount(b)) return false;
   if ((a.gap ?? 0) !== (b.gap ?? 0)) return false;
   if (Boolean(a.withSeparator) !== Boolean(b.withSeparator)) return false;
-  // Direction IS paint-significant: it decides which side column 0 lands on, so two layouts that
-  // differ only here must split regions and invalidate the normalized-columns cache.
   if ((a.direction ?? 'ltr') !== (b.direction ?? 'ltr')) return false;
   if (mode === 'explicit') {
     const ra = resolveColumnLayout(a);

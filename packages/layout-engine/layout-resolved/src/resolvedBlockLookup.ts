@@ -17,13 +17,6 @@ function buildWrongKindMessage(
   return `[layout-resolved] Expected ${fragmentKind} fragment "${blockId}" to resolve to ${expectedBlockKind}/${expectedMeasureKind}, got ${actualBlockKind}/${actualMeasureKind}.`;
 }
 
-/**
- * Reads a block-map entry and verifies that both the block and measure kinds
- * match what the resolved paint item expects.
- *
- * We validate here instead of silently fabricating fallback data so failures
- * remain visible and diagnosable during the migration to resolved paint items.
- */
 export function requireResolvedBlockAndMeasure<
   TBlockKind extends FlowBlock['kind'],
   TMeasureKind extends Measure['kind'],

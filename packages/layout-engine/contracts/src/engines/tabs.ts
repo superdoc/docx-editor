@@ -1,16 +1,3 @@
-/**
- * @superdoc/engines-tabs contract
- *
- * Computes tab stops and run positions for tab-aware line breaking.
- * Extracted from PM tab plugin to ensure PM and layout measurer use identical logic.
- *
- * OOXML Alignment Strategy:
- * - Tab positions stored in **twips** (OOXML native unit: 1/1440 inch)
- * - Alignment uses **'start'/'end'** (OOXML native, handles RTL properly)
- * - Leader types match full OOXML set (including 'heavy')
- * - Unit conversion happens once at measurement boundary (twips → px for CSS/DOM)
- */
-
 import type { ParagraphIndent } from './paragraph.js';
 
 const TAB_POSITION_TOLERANCE_TWIPS = 20;
@@ -23,7 +10,7 @@ const DEFAULT_TAB_INTERVAL_TWIPS = 720;
  */
 export interface TabStop {
   val: 'start' | 'end' | 'center' | 'decimal' | 'bar' | 'clear';
-  pos: number; // Twips from paragraph start (after left indent)
+  pos: number;
   leader?: 'none' | 'dot' | 'hyphen' | 'heavy' | 'underscore' | 'middleDot';
   source?: 'explicit' | 'default';
   implicitIndent?: true;
@@ -35,10 +22,10 @@ export interface TabStop {
  * All measurements in twips to match OOXML precision.
  */
 export interface TabContext {
-  explicitStops: TabStop[]; // Stops defined in paragraph style (OOXML format)
-  defaultTabInterval: number; // Twips (invalid values fall back to 720 = 0.5 inch)
-  paragraphIndent: ParagraphIndent; // Left/right/hanging indents (in twips)
-  rawParagraphIndent?: ParagraphIndent; // Unclamped indents, used for Word implicit tab-stop rules
+  explicitStops: TabStop[];
+  defaultTabInterval: number;
+  paragraphIndent: ParagraphIndent;
+  rawParagraphIndent?: ParagraphIndent;
 }
 
 /**
@@ -47,9 +34,9 @@ export interface TabContext {
  */
 export interface RunPosition<T = unknown> {
   run: T;
-  x: number; // pt from line start
-  width: number; // pt
-  tabStop?: TabStop; // If this run follows a tab character
+  x: number;
+  width: number;
+  tabStop?: TabStop;
 }
 
 export interface TabbedRun<T = unknown> {
@@ -124,24 +111,16 @@ export function computeTabStops(context: TabContext): TabStop[] {
   const rawLeftIndent = rawParagraphIndent?.left ?? leftIndent;
   const rawHanging = rawParagraphIndent?.hanging ?? hanging;
 
-  // With a hanging indent, the first line starts at (leftIndent - hanging).
-  // EXPLICIT tab stops between this effective position and leftIndent are valid for the first line
-  // (the document author deliberately placed them there for hanging indent scenarios).
-  // DEFAULT tab stops should still respect leftIndent (they're for regular body text alignment).
   const effectiveMinIndent = Math.max(0, leftIndent - hanging);
 
-  // Extract cleared positions before filtering (OOXML: clear tabs suppress default stops)
   const clearPositions = explicitStops.filter((stop) => stop.val === 'clear').map((stop) => stop.pos);
 
-  // Filter explicit stops: keep those >= effectiveMinIndent (supports hanging indent first lines)
   const filteredExplicitStops = explicitStops
     .filter((stop) => stop.val !== 'clear')
     .filter((stop) => stop.pos >= effectiveMinIndent)
     .map((stop) => ({ ...stop, source: 'explicit' as const }));
 
-  // Find the rightmost explicit stop (use original stops for this calculation)
   const maxExplicit = filteredExplicitStops.reduce((max, stop) => Math.max(max, stop.pos), 0);
-  // Collect all stops: start with filtered explicit stops
   const stops: TabStop[] = [...filteredExplicitStops];
   const hasStartAlignedExplicit = filteredExplicitStops.some((stop) => stop.val === 'start');
   const hasExplicitStops = filteredExplicitStops.length > 0;
@@ -151,10 +130,6 @@ export function computeTabStops(context: TabContext): TabStop[] {
     (clearPos) => Math.abs(clearPos - leftIndent) < TAB_POSITION_TOLERANCE_TWIPS,
   );
 
-  // Word treats the body text start of a hanging-indent paragraph as an implicit
-  // tab target. This is what lets manual numbering like "1.\tText" align the
-  // first-line text with wrapped body lines even when the left indent is not on
-  // the document's default tab grid.
   if (!hasExplicitStops && !hasClearAtLeftIndent && hanging > 0 && leftIndent > effectiveMinIndent) {
     stops.push({
       val: 'start',
@@ -165,10 +140,6 @@ export function computeTabStops(context: TabContext): TabStop[] {
     });
   }
 
-  // Word places an implicit tab stop at the left margin. This matters when a
-  // hanging indent pulls the first-line origin before the content left edge:
-  // a leading tab should advance back to the left margin instead of jumping to
-  // the first default tab interval.
   const firstLineOrigin = rawLeftIndent - rawHanging;
   if (
     firstLineOrigin < 0 &&
@@ -188,23 +159,17 @@ export function computeTabStops(context: TabContext): TabStop[] {
     stops.push({ val: 'start', pos: leftIndentStop, leader: 'none', source: 'default', implicitIndent: true });
   }
 
-  // Generate default stops at regular intervals.
-  // - When no explicit start tabs exist (e.g., TOC paragraphs with only right-aligned tabs),
-  //   seed defaults from the origin so numbering/content still lands on the default grid.
-  // - Otherwise, preserve legacy behavior: defaults start after the rightmost explicit or left indent.
   const seedDefaultsFromZero = !hasStartAlignedExplicit;
   const defaultStart = seedDefaultsFromZero ? 0 : Math.max(maxExplicit, leftIndent);
   let pos = defaultStart;
-  const targetLimit = Math.max(defaultStart, leftIndent, maxExplicit) + 14400; // 14400 twips = 10 inches
+  const targetLimit = Math.max(defaultStart, leftIndent, maxExplicit) + 14400;
 
   while (pos < targetLimit) {
     pos += resolvedDefaultTabInterval;
 
-    // Don't add if there's already a stop OR a cleared position at this position
     const hasExistingStop = stops.some((s) => Math.abs(s.pos - pos) < TAB_POSITION_TOLERANCE_TWIPS);
     const hasClearStop = clearPositions.some((clearPos) => Math.abs(clearPos - pos) < TAB_POSITION_TOLERANCE_TWIPS);
 
-    // Default stops must be >= leftIndent (for body text alignment)
     const isValidDefault = pos >= leftIndent;
 
     if (!hasExistingStop && !hasClearStop && isValidDefault) {
@@ -217,7 +182,6 @@ export function computeTabStops(context: TabContext): TabStop[] {
     }
   }
 
-  // Sort by position
   return stops.sort((a, b) => a.pos - b.pos);
 }
 
@@ -257,7 +221,6 @@ export function layoutWithTabs<T>(
   for (const entry of runs) {
     const { run, width, isTab } = entry;
     if (isTab) {
-      // Find next tab stop
       while (currentStopIndex < stops.length && stops[currentStopIndex].pos <= currentX) {
         currentStopIndex++;
       }
@@ -265,7 +228,6 @@ export function layoutWithTabs<T>(
       if (currentStopIndex < stops.length) {
         const stop = stops[currentStopIndex];
 
-        // Tab character itself doesn't render, but we record the stop
         result.push({
           run,
           x: currentX,
@@ -273,14 +235,12 @@ export function layoutWithTabs<T>(
           tabStop: stop,
         });
 
-        // Advance to the tab stop position
         currentX = stop.pos;
         pendingDecimalStop = stop.val === 'decimal' ? stop : undefined;
         pendingCenterStop = stop.val === 'center' ? stop : undefined;
         pendingEndStop = stop.val === 'end' ? stop : undefined;
         currentStopIndex++;
       } else {
-        // No more tab stops, treat as space
         result.push({
           run,
           x: currentX,
@@ -302,7 +262,6 @@ export function layoutWithTabs<T>(
         currentX = computeEndAlignedX(entry, pendingEndStop);
         pendingEndStop = undefined;
       }
-      // Regular run
       result.push({
         run,
         x: currentX,

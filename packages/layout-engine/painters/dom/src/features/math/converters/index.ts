@@ -1,11 +1,3 @@
-/**
- * Math Object Converters
- *
- * Each converter transforms one OMML math object type into MathML DOM elements.
- * To add support for a new math object, create a converter file and register it here.
- *
- * See types.ts for the MathObjectConverter interface.
- */
 export { convertMathRun } from './math-run.js';
 export { convertFraction } from './fraction.js';
 export { convertBar } from './bar.js';

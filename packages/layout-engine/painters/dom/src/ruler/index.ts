@@ -36,8 +36,6 @@
  * pageElement.insertBefore(ruler, pageElement.firstChild);
  * ```
  */
-
-// Core logic
 export {
   generateRulerDefinition,
   generateRulerDefinitionFromPx,
@@ -55,7 +53,6 @@ export {
   type RulerHandleState,
 } from './ruler-core.js';
 
-// DOM renderer
 export {
   createRulerElement,
   updateHandlePosition,
@@ -65,5 +62,4 @@ export {
   type CreateRulerElementOptions,
 } from './ruler-renderer.js';
 
-// Styles
 export { ensureRulerStyles, _resetRulerStylesInjection } from './ruler-styles.js';

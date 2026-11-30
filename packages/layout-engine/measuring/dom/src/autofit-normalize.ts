@@ -7,158 +7,55 @@ import type {
   AutoFitSkippedColumnInput,
 } from './autofit-columns.js';
 
-/** Number of OOXML twips per rendered CSS pixel at 96 DPI. */
 const TWIPS_PER_PX = 15;
-/** Authored/skipped grid columns at or below this width are treated as import placeholders. */
 const PLACEHOLDER_COLUMN_MAX_WIDTH = 1;
 const PLACEHOLDER_REPAIR_TOLERANCE = 0.5;
 
-/**
- * Narrow OOXML measurement shape used by normalization.
- *
- * This module intentionally avoids importing `style-engine` types so it can stay
- * within the existing `@superdoc/measuring-dom` package dependency graph.
- */
 type OoxmlMeasurement = {
-  /** Raw measurement value, usually twips or OOXML pct units. */
   value?: number;
-  /** Raw OOXML measurement type such as `dxa`, `pct`, or `auto`. */
   type?: string;
 };
 
-/**
- * Narrow table-cell property shape used by normalization.
- *
- * Only `cellWidth` matters here; the full OOXML cell property surface remains on
- * the runtime block attrs for later stages that need it.
- */
 type NormalizationTableCellProperties = {
-  /** Preferred cell width metadata from `w:tcW`. */
   cellWidth?: OoxmlMeasurement;
 };
 
-/**
- * Constraints required to normalize a runtime table into AutoFit working-grid input.
- */
 export type AutoFitNormalizationConstraints = {
-  /** Maximum runtime width available to the table, in pixels. */
   maxWidth: number;
 };
 
 export type AutoFitTableWidthSemantics = 'omitted' | 'explicit-auto' | 'explicit-width';
 
-/**
- * Stable normalization boundary between runtime `TableBlock` data and the pure
- * AutoFit algorithm input model.
- *
- * The returned object is intentionally free of PM/import quirks:
- * - logical row skips are explicit skipped columns
- * - preferred/authored grid widths are already extracted
- * - preferred table width is resolved to pixels when possible
- * - layout mode is normalized to `fixed` or `autofit`
- */
 export type WorkingTableGridInput = {
-  /** Normalized runtime layout mode. Omitted `tblLayout` becomes `autofit`. */
   layoutMode: AutoFitLayoutMode;
-  /**
-   * Normalized source-width form. Pure solver callers may omit this provenance,
-   * which uses the constrained AutoFit policy.
-   */
   tableWidthSemantics?: AutoFitTableWidthSemantics;
-  /** Maximum runtime width available to the table, in pixels. */
   maxTableWidth: number;
-  /**
-   * Fixed-layout tables with a complete authored grid whose total already
-   * matches tblW should keep that grid as the visual column geometry.
-   */
   preserveAuthoredGrid?: boolean;
-  /**
-   * AutoFit tables keep a complete non-uniform authored grid as preferred
-   * geometry when it fits the available width, or when omitted tblW semantics
-   * retain an intentionally overwide grid.
-   */
   preserveAutoGrid?: boolean;
-  /**
-   * Imported AutoFit tables with an explicit auto width and a complete uniform
-   * authored grid use content-independent authored widths as stable geometry.
-   * Cell `tcW` values may shape columns, but live text content must not.
-   */
   stableAutoGrid?: boolean;
-  /**
-   * AutoFit tables with explicit tblW and a complete authored grid that matches
-   * tblW should keep that grid as preferred geometry unless content minimums
-   * force growth.
-   */
   preserveExplicitAutoGrid?: boolean;
-  /**
-   * AutoFit width budget derived from a complete authored grid. Explicit
-   * tblW=auto grids are bounded to the available width; omitted-width overwide
-   * grids retain their authored outer width.
-   */
   autoGridWidthBudget?: number;
-  /** Preferred table width target, in pixels, if resolvable. */
   preferredTableWidth?: number;
-  /** Preferred/authored grid widths, in pixels, in logical-column order. */
   preferredColumnWidths: number[];
-  /** Logical grid column count after accounting for row skips and spans. */
   gridColumnCount: number;
-  /** Logical row placements for downstream fixed and AutoFit solvers. */
   rows: WorkingTableRowInput[];
 };
 
-/**
- * Explicit skipped-column placement inside a logical row.
- *
- * This extends the old skipped-column input with a concrete logical grid
- * column index so downstream solvers no longer need to reconstruct placement.
- */
 export type WorkingTableSkippedColumnInput = AutoFitSkippedColumnInput & {
-  /** Absolute logical grid column index for this skipped column. */
   columnIndex: number;
 };
 
-/**
- * Explicit logical cell placement within a row.
- *
- * The existing AutoFit cell width hints remain intact, but placement is made
- * explicit so fixed and AutoFit solvers can share one row model.
- */
 export type WorkingTableCellInput = AutoFitCellInput & {
-  /** Source runtime cell id when available, useful for debugging and testing. */
   cellId?: string;
-  /** Absolute logical grid column where the cell starts. */
   startColumn: number;
 };
 
-/**
- * One normalized logical row in the shared working-grid model.
- *
- * This preserves the old `skippedBefore` / `cells` / `skippedAfter` shape for
- * compatibility with the current AutoFit runtime path while also exposing the
- * fully placed logical row needed by the rework.
- */
 export type WorkingTableRowInput = Omit<AutoFitRowInput, 'cells'> & {
-  /** All skipped columns in this row with explicit logical positions. */
   skippedColumns: WorkingTableSkippedColumnInput[];
-  /** All concrete cells with explicit logical start columns. */
   cells: WorkingTableCellInput[];
-  /** Logical column count occupied by this row after skips and spans. */
   logicalColumnCount: number;
 };
 
-/**
- * Convert a runtime `TableBlock` into the explicit working-grid input consumed by
- * the pure AutoFit solver.
- *
- * This function performs only structural normalization:
- * - it does not measure content
- * - it does not compute final widths
- * - it does not mutate the source block
- *
- * @param block - Runtime table block from `layout-adapter`.
- * @param constraints - Width constraints for percentage resolution.
- * @returns Pure working-grid input for AutoFit width resolution.
- */
 export function buildAutoFitWorkingGridInput(
   block: TableBlock,
   constraints: AutoFitNormalizationConstraints,
@@ -252,7 +149,6 @@ export function buildAutoFitWorkingGridInput(
   };
 }
 
-/** Reconcile a complete, tiny AutoFit grid with consistent dxa cell widths. */
 function derivePlaceholderGridCellWidths(args: {
   block: TableBlock;
   rows: WorkingTableRowInput[];
@@ -338,9 +234,6 @@ function derivePlaceholderGridCellWidths(args: {
   return cellWidths;
 }
 
-/**
- * Resolve the runtime layout mode from the effective table attrs.
- */
 function resolveLayoutMode(tableLayout: unknown): AutoFitLayoutMode {
   return tableLayout === 'fixed' ? 'fixed' : 'autofit';
 }
@@ -432,7 +325,6 @@ function rowsMatchAuthoredGrid(
   return rows.every((row) => rowMatchesAuthoredGrid(row, gridColumnCount, gridOffsets));
 }
 
-/** Prefix sums keep span-width validation linear in grid columns plus cells. */
 function buildWidthOffsets(widths: number[]): number[] {
   const offsets = new Array<number>(widths.length + 1);
   offsets[0] = 0;
@@ -609,9 +501,6 @@ function resolveTrailingPlaceholderColumnLimit(widths: number[]): number | undef
   return widths.length - trailingPlaceholderCount;
 }
 
-/**
- * Normalize preferred/authored grid widths into a finite pixel vector.
- */
 function normalizePreferredColumnWidths(columnWidths: number[] | undefined): number[] {
   if (!Array.isArray(columnWidths)) return [];
   return columnWidths
@@ -620,9 +509,6 @@ function normalizePreferredColumnWidths(columnWidths: number[] | undefined): num
     .map((width) => width as number);
 }
 
-/**
- * Normalize one runtime row into explicit skipped columns plus span-aware cells.
- */
 function normalizeRow(
   row: TableBlock['rows'][number],
   percentageBasis: number,
@@ -685,13 +571,6 @@ function normalizeRow(
   };
 }
 
-/**
- * Materialize row-level skipped logical columns.
- *
- * Each skipped column has no content contribution. When a single `wBefore`/`wAfter`
- * preferred width applies to multiple skipped columns, the preferred width is
- * distributed evenly across that logical range.
- */
 function buildSkippedColumns(
   count: number,
   preferredWidthMeasurement: OoxmlMeasurement | undefined,
@@ -739,9 +618,6 @@ function normalizeSkippedAfterCount(
   return count;
 }
 
-/**
- * Normalize one runtime cell into span and preferred-width metadata.
- */
 function normalizeCell(
   cell: TableBlock['rows'][number]['cells'][number],
   percentageBasis: number,
@@ -797,9 +673,6 @@ function markRowSpanOccupancy(
   }
 }
 
-/**
- * Determine the logical grid width required by the normalized row data.
- */
 function determineGridColumnCount(preferredColumnCount: number, rows: AutoFitRowInput[]): number {
   return Math.max(
     preferredColumnCount,
@@ -816,12 +689,7 @@ function determineGridColumnCount(preferredColumnCount: number, rows: AutoFitRow
   );
 }
 
-/**
- * Resolve a preferred table width into pixels when possible.
- */
 function resolvePreferredTableWidth(tableWidth: TableWidthAttr | undefined, maxWidth: number): number | undefined {
-  // OOXML `tblW type="auto"` ignores its numeric `w` payload,
-  // which exporters may retain as a positive placeholder. Fixed tables use tblGrid instead.
   if (hasAutoTableWidthSemantics(tableWidth)) return undefined;
   const resolvedWidth = resolveTableWidthAttr(tableWidth);
   if (!resolvedWidth) return undefined;
@@ -831,14 +699,6 @@ function resolvePreferredTableWidth(tableWidth: TableWidthAttr | undefined, maxW
   return resolvedWidth.width;
 }
 
-/**
- * Resolve an OOXML measurement object into pixels when possible.
- *
- * Percentage widths are resolved against the table's preferred width when one
- * exists, otherwise against the current max available width. This is a v1
- * approximation for `tcW type="pct"` because the final AutoFit table width is
- * not known until after the solver runs.
- */
 function resolveMeasurementToPx(
   measurement: OoxmlMeasurement | undefined,
   percentageBasis: number,
@@ -864,25 +724,16 @@ function resolveMeasurementToPx(
   }
 }
 
-/**
- * Normalize a count-like input into a non-negative integer.
- */
 function sanitizeCount(value: unknown): number {
   if (typeof value !== 'number' || !Number.isFinite(value)) return 0;
   return Math.max(0, Math.floor(value));
 }
 
-/**
- * Normalize a required positive numeric input.
- */
 function sanitizePositiveNumber(value: unknown): number {
   if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) return 1;
   return value;
 }
 
-/**
- * Normalize a finite numeric input while allowing zero.
- */
 function sanitizeNonNegativeNumber(value: unknown): number | undefined {
   if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) return undefined;
   return value;

@@ -32,6 +32,8 @@ export type TrackedChangeSemanticColorKey =
   | 'table-deletion'
   | 'table-row-insertion'
   | 'table-row-deletion'
+  | 'table-column-insertion'
+  | 'table-column-deletion'
   | 'table-cell-insertion'
   | 'table-cell-deletion'
   | 'table-split'
@@ -71,6 +73,8 @@ export const TRACKED_CHANGE_SEMANTIC_COLOR_KEYS: readonly TrackedChangeSemanticC
   'table-deletion',
   'table-row-insertion',
   'table-row-deletion',
+  'table-column-insertion',
+  'table-column-deletion',
   'table-cell-insertion',
   'table-cell-deletion',
   'table-split',
@@ -238,7 +242,7 @@ export const defaultSemanticColor = (key: TrackedChangeSemanticColorKey): string
   isConfigurableSemanticColorKey(key) ? DEFAULT_TRACKED_CHANGE_SEMANTIC_COLORS[key] : undefined;
 
 /** Structural target kind painted by a semantic color key. */
-export type TrackedChangeSemanticTargetKind = 'text' | 'table' | 'row' | 'cell' | 'image';
+export type TrackedChangeSemanticTargetKind = 'text' | 'table' | 'row' | 'column' | 'cell' | 'image';
 
 /**
  * Target kind painted by each semantic color key. Single source of truth for
@@ -257,6 +261,8 @@ export const TRACKED_CHANGE_SEMANTIC_TARGET_KINDS: Readonly<
   'table-deletion': 'table',
   'table-row-insertion': 'row',
   'table-row-deletion': 'row',
+  'table-column-insertion': 'column',
+  'table-column-deletion': 'column',
   'table-cell-insertion': 'cell',
   'table-cell-deletion': 'cell',
   'table-split': 'table',

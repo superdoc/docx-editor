@@ -150,7 +150,7 @@ export const TRACK_CHANGE_MODIFIER_CLASS: Record<TrackedChangeKind, Record<Track
   },
 };
 
-const TRACK_CHANGE_SEMANTIC_CLASS: Record<TrackedChangeSemanticColorKey, string> = {
+const TRACK_CHANGE_SEMANTIC_CLASS: Partial<Record<TrackedChangeSemanticColorKey, string>> = {
   insertion: 'insertion',
   deletion: 'deletion',
   move: 'move',

@@ -52,6 +52,8 @@ describe('semantic color defaults', () => {
       }
     }
     expect(TRACKED_CHANGE_SEMANTIC_COLOR_KEYS.filter((key) => !isConfigurableSemanticColorKey(key)).sort()).toEqual([
+      'table-column-deletion',
+      'table-column-insertion',
       'table-deletion',
       'table-insertion',
       'table-row-deletion',
@@ -70,6 +72,7 @@ describe('semantic taxonomy', () => {
     );
     expect(semanticColorTargetKind('table-insertion')).toBe('table');
     expect(semanticColorTargetKind('table-row-deletion')).toBe('row');
+    expect(semanticColorTargetKind('table-column-insertion')).toBe('column');
     expect(semanticColorTargetKind('table-cell-insertion')).toBe('cell');
     expect(semanticColorTargetKind('table-split')).toBe('table');
     expect(semanticColorTargetKind('insertion')).toBe('text');

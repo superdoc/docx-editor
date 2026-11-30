@@ -12,8 +12,6 @@ import SuperDoc from '../SuperDoc.vue';
 import { fixedCommentsLayout } from '../test-support/comments-layout.js';
 import { makeV2CommentsAdapter } from '../test-support/v2-review-adapters.js';
 
-// The shell fixture replaces the editor; keep the real integration and bridge
-// without evaluating the unused source editor runtime during engine loading.
 vi.mock('@superdoc/v2-browser-shell/vue', () => ({
   V2SuperEditor: defineComponent({ setup: () => () => h('div') }),
   V2Ruler: defineComponent({ setup: () => () => h('div') }),

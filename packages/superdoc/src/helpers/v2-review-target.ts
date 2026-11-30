@@ -7,12 +7,6 @@ type V2ReviewTargetComment = {
   trackedChangeCanonicalId?: unknown;
 };
 
-/**
- * Resolve the comments-store identity for a document-origin v2 review target.
- * Painted review carriers can become interactive before the asynchronous row
- * hydration finishes. In that window the host's canonical entity id remains
- * the correct pending active identity; once hydrated, the row aliases win.
- */
 export function resolveV2ReviewTargetCommentId(
   target: V2ReviewTargetInput | null | undefined,
   getComment: ((id: string) => V2ReviewTargetComment | null | undefined) | null | undefined,

@@ -1,15 +1,4 @@
 #!/usr/bin/env node
-// build-public-superdoc.mjs - the explicit public SuperDoc producer.
-//
-// Builds the public npm and/or CDN surfaces against a VERIFIED engine input.
-// This command never builds private V2 source: in an Orbit checkout it
-// requires a sealed prepared engine (producer receipt + exact-tree match); in
-// a public checkout it requires the exact installed engine package. When the
-// input is missing or stale it fails closed and names the one canonical
-// preparation command instead of building implicitly.
-//
-// Emits a superdoc-build-timing.v1 payload (target: public) on success and
-// failure so the public boundary is measurable without ad hoc stopwatching.
 
 import { spawn } from 'node:child_process';
 import path from 'node:path';
@@ -78,11 +67,6 @@ async function settleSurfaceBuilds(tasks) {
   if (failures.length > 1) throw new AggregateError(failures, 'Multiple public surface builds failed');
 }
 
-/**
- * Verify the engine input for this build. Source mode is an explicit Orbit
- * dev surface and does not consume a packaged engine, so it skips input
- * verification here (the resolver still enforces source-mode rules).
- */
 function verifyEngineInput(env) {
   if (env.SUPERDOC_V2_RUNTIME_MODE === 'source') {
     return { contract: 'source', detail: 'explicit source mode (Orbit dev surface)' };
@@ -261,7 +245,6 @@ async function main() {
     try {
       timing.write(timingFile, { status: 'failed' });
     } catch {
-      // timing evidence is best-effort on failure; the build error dominates
     }
     console.error(error instanceof Error ? (error.stack ?? error.message) : String(error));
     process.exitCode = 1;

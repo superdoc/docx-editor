@@ -16,9 +16,6 @@ globalThis.global = globalThis.global || __global_polyfill;
 globalThis.process = globalThis.process || __process_polyfill;
 `;
 
-// rolldown-vite warns on the deprecated `esbuild.banner` field, but the upstream
-// node polyfills plugin still uses it for dev globals. Strip only that field;
-// the transform hook below provides the same runtime setup without the warning.
 const stripEsbuildBanner = (config) => {
   if (!config || typeof config !== 'object' || !config.esbuild || typeof config.esbuild !== 'object') {
     return config;

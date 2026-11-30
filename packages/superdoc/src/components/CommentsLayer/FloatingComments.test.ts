@@ -670,9 +670,6 @@ describe('FloatingComments sidebar continuity', () => {
     commentsStore.commentsList = Array.from({ length: rowCount }, (_, index) =>
       makeTrackedChange(`sd3852-tc-${index}`),
     );
-    // Page-window rendering only exposes geometry for mounted pages. The
-    // logical review rows remain complete, so almost every row is temporarily
-    // geometry-free in the real failure.
     commentsStore.editorCommentPositions = {};
     const wrapper = mount(FloatingComments, {
       attachTo: document.body,
@@ -967,9 +964,6 @@ describe('FloatingComments sidebar continuity', () => {
     }));
     const firstVisibleRow = { id: 'first-visible-row', top: viewportTop };
 
-    // Reproduce the real windowed-scroll shape: the 600px overscan retains a
-    // dense set of fully offscreen review anchors immediately before the first
-    // viewport anchor.
     outerScrollTop = viewportTop;
     const baselineWrapper = await mountSidebar([firstVisibleRow]);
     let baselineTop;
@@ -987,14 +981,9 @@ describe('FloatingComments sidebar continuity', () => {
     try {
       expect(wrapper.findAll('.comment-placeholder')).toHaveLength(offscreenPredecessors.length + 1);
 
-      // The existing offscreen-coupling requirement remains intact: the last
-      // predecessor is restored above the viewport after collision layout.
       const lastOffscreenCard = wrapper.get(`[data-comment-id="${offscreenPredecessors.at(-1).id}"]`).element;
       expect(lastOffscreenCard.getBoundingClientRect().bottom).toBeLessThan(0);
 
-      // Fully offscreen rows must not leave collision pressure behind after
-      // they are restored. With no visible predecessor, this row owns its
-      // canonical anchor at the top of the viewport.
       const firstVisibleCard = wrapper.get(`[data-comment-id="${firstVisibleRow.id}"]`).element;
       expect(Number.parseFloat(firstVisibleCard.style.top)).toBe(baselineTop);
       expect(firstVisibleCard.getBoundingClientRect().top).toBe(0);
@@ -1017,8 +1006,6 @@ describe('FloatingComments sidebar continuity', () => {
       parent.dispatchEvent(new Event('scroll'));
       await settleLayout();
 
-      // Collision-floor normalization must not clamp the active review card
-      // into view after the canonical document anchor has left the viewport.
       expect(card().getBoundingClientRect().bottom).toBeLessThan(0);
 
       commentsStore.editorCommentPositions = {

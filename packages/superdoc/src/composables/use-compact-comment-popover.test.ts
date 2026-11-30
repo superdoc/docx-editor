@@ -174,7 +174,6 @@ describe('useCompactCommentPopover', () => {
     } = document.createElement('span');
     brokenHighlight.className = 'superdoc-comment-highlight';
     brokenHighlight.setAttribute('data-comment-ids', 'thread-2');
-    // Simulate a malformed node branch: no callable rect API.
     brokenHighlight.getBoundingClientRect = undefined;
     root.appendChild(brokenHighlight);
 

@@ -1,10 +1,3 @@
-// Public runtime conformance tests.
-//
-// Proves the fake v2 runtime satisfies the contract and that the load-bearing
-// discipline holds: async mutation results, synchronous read snapshots, named
-// rejection codes, opaque-token round-trip, staleness, and wrong-runtime
-// rejection.
-
 import { describe, expect, it } from 'vite-plus/test';
 import type { EditorRuntimeCommand, EditorRuntimeCommandKind, EditorRuntimeEvent } from '../index.js';
 import { createFakeV2Runtime } from './fake-v2-runtime.js';
@@ -59,7 +52,6 @@ describe('editor-runtime conformance  -  v2', () => {
   it('reads selected text + selection snapshot synchronously', () => {
     const rt = createFakeV2Runtime();
     expect(typeof rt.getSelectedText()).toBe('string');
-    // Not a thenable  -  synchronous read.
     const snap = rt.getSelectionSnapshot();
     expect(snap === null || typeof snap.isRange === 'boolean').toBe(true);
   });
@@ -115,7 +107,6 @@ describe('editor-runtime conformance  -  v2', () => {
     const snap = rt.getSelectionSnapshot();
     expect(snap?.anchor).toBeDefined();
     const token = snap!.anchor!;
-    // Advance the document so the token's revision no longer matches.
     await rt.dispatch({ kind: 'text.insert', text: 'mutate' });
     const result = await rt.dispatch({ kind: 'text.replace', text: 'y', range: token });
     expect(result.status).toBe('rejected');

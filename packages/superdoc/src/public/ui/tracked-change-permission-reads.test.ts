@@ -130,8 +130,6 @@ describe('tracked-change permission reads (SD-5019)', () => {
     const read = pending();
     const h = mount(() => read.promise, ['tc-1', 'tc-2', 'tc-3']);
     for (let i = 0; i < 20; i++) h.refresh();
-    // Current/all-story consumers may each request a catalog; permission
-    // checks must not multiply those requests on the worker queue.
     expect(h.list.mock.calls.length).toBeGreaterThan(0);
     expect(h.list.mock.calls.length).toBeLessThanOrEqual(2);
     expect(h.decide).not.toHaveBeenCalled();

@@ -1,10 +1,3 @@
-/**
- * The truth table for built-in UI configuration.
- *
- * The migration's whole risk is that "omitted `ui`" stops meaning what it
- * means today. These cases pin the current profile, including the parts that
- * are not symmetrical, so a later refactor cannot quietly normalize them away.
- */
 import { describe, expect, it } from 'vite-plus/test';
 import { BUILT_IN_SURFACES, normalizeUiConfig } from './normalize-ui-config.js';
 
@@ -100,9 +93,6 @@ describe('normalizeUiConfig', () => {
     });
 
     it('keeps the toolbar mountable but without a target', () => {
-      // The asymmetry worth stating outright: the toolbar is "enabled" yet
-      // renders nothing, because rendering needs a container. Callers must
-      // check both, exactly as the current runtime does.
       const ui = normalizeUiConfig({});
 
       expect(ui.toolbar.enabled).toBe(true);
@@ -121,18 +111,13 @@ describe('normalizeUiConfig', () => {
     });
 
     it('turns the loading overlay off through either spelling', () => {
-      // The surface has no legacy field, so these two inputs are the whole
-      // truth table for disabling it.
       expect(normalizeUiConfig({ ui: false }).loading.enabled).toBe(false);
       expect(normalizeUiConfig({ ui: { loading: false } }).loading.enabled).toBe(false);
-      // An unrelated surface opting out must not take the loader with it.
       expect(normalizeUiConfig({ ui: { comments: false } }).loading.enabled).toBe(true);
       expect(normalizeUiConfig({ ui: { loading: true } }).loading.enabled).toBe(true);
     });
 
     it('reports no toolbar container or options', () => {
-      // `enabled` already gates every caller, but handing back a live mount
-      // target for a surface that cannot render invites acting on it.
       const ui = normalizeUiConfig({ ui: false, toolbar: '#bar', toolbarIcons: { bold: 'B' } });
 
       expect(ui.toolbar.container).toBeNull();
@@ -145,8 +130,6 @@ describe('normalizeUiConfig', () => {
     });
 
     it('wins over legacy fields that would otherwise enable a surface', () => {
-      // Someone flipping `ui: false` on an existing config must not keep
-      // chrome alive through config they forgot to delete.
       const ui = normalizeUiConfig({
         ui: false,
         toolbar: '#toolbar',
@@ -546,12 +529,6 @@ describe('normalizeUiConfig', () => {
     });
 
     it('keeps ordering out of the composition slot', () => {
-      // The regression this guards: `toolbarGroups` defaults to
-      // `['left','center','right']`, and routing it into `groups` handed the
-      // toolbar a composition map whose "item names" were group names. Nothing
-      // matched, every item filtered away, and the default toolbar rendered
-      // with no buttons at all — the CDN and behavior suites saw a toolbar
-      // element with no `btn-bold` inside it.
       const ui = normalizeUiConfig({ toolbar: '#toolbar', toolbarGroups: ['left', 'center', 'right'] });
 
       expect(ui.toolbar.options.groups).toBeUndefined();
@@ -559,8 +536,6 @@ describe('normalizeUiConfig', () => {
     });
 
     it('routes an array passed to ui.toolbar.groups to ordering', () => {
-      // `ui.toolbar.groups` accepts either shape, so the shape decides which
-      // setting it means rather than the key it arrived under.
       const ui = normalizeUiConfig({ ui: { toolbar: { groups: ['left', 'right'] } } });
 
       expect(ui.toolbar.options.groups).toBeUndefined();
@@ -568,10 +543,6 @@ describe('normalizeUiConfig', () => {
     });
 
     it('keeps a legacy composition map when ui.toolbar.groups carries ordering', () => {
-      // The mid-migration shape: ordering moved to the new spelling while the
-      // composition map is still in the legacy block. Resolving both meanings
-      // from whichever `groups` value came first dropped the one that lost, so
-      // the configured right-hand buttons silently became the defaults.
       const ui = normalizeUiConfig({
         ui: { toolbar: { groups: ['right'] } },
         modules: { toolbar: { groups: { right: ['bold'] } } },
@@ -582,11 +553,6 @@ describe('normalizeUiConfig', () => {
     });
 
     it('applies an explicit ordering as a filter over the composition map', () => {
-      // `BuiltInToolbar.#initToolbarGroups()` rebuilds the group order from
-      // `Object.keys(groups)` whenever a composition map is present. Passing
-      // the ordering alongside an unfiltered map let that rebuild put the
-      // filtered-out groups back, so `left` rendered despite the consumer
-      // asking for `right` alone. The map itself has to carry the order.
       const ui = normalizeUiConfig({
         ui: { toolbar: { groups: ['right'] } },
         modules: { toolbar: { groups: { left: ['italic'], right: ['bold'] } } },
@@ -598,10 +564,6 @@ describe('normalizeUiConfig', () => {
     });
 
     it('applies a top-level selection to the composition map too', () => {
-      // `Config.toolbarGroups` is the third spelling of the same selection, so
-      // it has to filter the map like the other two. Forwarding it without
-      // projecting left every composition key in place, and the toolbar's
-      // rebuild put the filtered-out group back.
       const ui = normalizeUiConfig({
         toolbarGroups: ['right'],
         modules: { toolbar: { groups: { left: ['italic'], right: ['bold'] } } },
@@ -611,9 +573,6 @@ describe('normalizeUiConfig', () => {
     });
 
     it('ignores inherited names in the selection', () => {
-      // `in` walks the prototype chain, so `['constructor', 'right']` used to
-      // project `Object.prototype.constructor` in as a group. The toolbar then
-      // treats that function as a list of item names and throws while building.
       const ui = normalizeUiConfig({
         ui: { toolbar: { groups: ['constructor', 'right'] } },
         modules: { toolbar: { groups: { right: ['bold'] } } },
@@ -624,10 +583,6 @@ describe('normalizeUiConfig', () => {
     });
 
     it('keeps custom groups that no selection could have named', () => {
-      // Once defaults are merged the selection always holds the three built-in
-      // ids, and an explicit `['left','center','right']` cannot be told apart
-      // from that default. Filtering custom names on it would delete groups
-      // nobody asked to remove, so only built-in names are ever dropped.
       const defaulted = normalizeUiConfig({
         modules: { toolbar: { groups: { custom: ['bold'] } } },
         toolbarGroups: ['left', 'center', 'right'],
@@ -731,9 +686,6 @@ describe('normalizeUiConfig', () => {
 
   describe('precedence between ui and legacy input', () => {
     it('lets an explicit ui.search: false beat a leftover legacy field', () => {
-      // The migration hazard: an application adds `ui.search: false` but has
-      // not yet deleted `modules.surfaces.findReplace`. Reading the legacy
-      // field as an opt-in would silently ignore what they just asked for.
       const ui = normalizeUiConfig({ ui: { search: false }, modules: { surfaces: { findReplace: true } } });
 
       expect(ui.search.enabled).toBe(false);
@@ -750,9 +702,6 @@ describe('normalizeUiConfig', () => {
     });
 
     it('treats an undefined nested option as unset rather than an override', () => {
-      // Configs assembled from optional properties carry `undefined` values
-      // the consumer meant nothing by. A plain spread would read them as
-      // deliberate overrides and erase the legacy setting underneath.
       const undefinedOption = undefined;
       const options = normalizeUiConfig({
         ui: { toolbar: { excludeItems: undefinedOption, container: '#t' } },
@@ -763,10 +712,6 @@ describe('normalizeUiConfig', () => {
     });
 
     it('keeps canonical excludeItems and legacy toolbarButtonsExclude distinct (SD-5050)', () => {
-      // `excludeItems` (from `ui.toolbar`) and `toolbarButtonsExclude` (from
-      // legacy `modules.toolbar`) are two different keys for the same intent.
-      // The normalizer must not merge or let one clobber the other -- the
-      // toolbar model (`BuiltInToolbar`) is what unions them.
       const options = normalizeUiConfig({
         ui: { toolbar: { excludeItems: ['zoom'] } },
         modules: { toolbar: { toolbarButtonsExclude: ['undo'] } },
@@ -786,9 +731,6 @@ describe('normalizeUiConfig', () => {
     });
 
     it('separates a suppressed context menu from a legacy disable', () => {
-      // `setDisableContextMenu()` toggles this surface at runtime, and the
-      // legacy flag was only a starting value it could flip back. Only an
-      // explicit `ui` decision forbids the surface.
       expect(normalizeUiConfig({}).contextMenu.suppressed).toBe(false);
       expect(normalizeUiConfig({ disableContextMenu: true }).contextMenu.suppressed).toBe(false);
       expect(normalizeUiConfig({ ui: { contextMenu: false } }).contextMenu.suppressed).toBe(true);
@@ -796,18 +738,12 @@ describe('normalizeUiConfig', () => {
     });
 
     it('separates a suppressed link popover from one with no custom resolver', () => {
-      // The default config has no resolver, so `enabled` is false while the
-      // built-in link editor still opens. Only `suppressed` means "forbidden".
       expect(normalizeUiConfig({}).linkPopover.suppressed).toBe(false);
       expect(normalizeUiConfig({ ui: { linkPopover: false } }).linkPopover.suppressed).toBe(true);
       expect(normalizeUiConfig({ ui: false }).linkPopover.suppressed).toBe(true);
     });
 
     it('separates a suppressed ruler from one that is merely off', () => {
-      // `enabled` is the ruler's starting visibility, which `toggleRuler()`
-      // flips at runtime. `suppressed` is the consumer forbidding the surface
-      // outright. Collapsing the two would make the historical default
-      // (`rulers` unset, toolbar button turns it on) unreachable.
       expect(normalizeUiConfig({}).ruler.suppressed).toBe(false);
       expect(normalizeUiConfig({ rulers: false }).ruler.suppressed).toBe(false);
       expect(normalizeUiConfig({ ui: { ruler: false } }).ruler.suppressed).toBe(true);
@@ -866,9 +802,6 @@ describe('normalizeUiConfig', () => {
     });
 
     it('keeps a legacy toolbar composition map when ui says nothing', () => {
-      // `modules.toolbar.groups` was a group-to-item map, distinct from the
-      // `toolbarGroups` ordering array. Reading only the ordering alias
-      // dropped the composition entirely.
       const ui = normalizeUiConfig({ modules: { toolbar: { groups: { center: ['bold'] } } } });
 
       expect(ui.toolbar.options.groups).toEqual({ center: ['bold'] });
@@ -899,8 +832,6 @@ describe('normalizeUiConfig', () => {
     });
 
     it('ignores a non-object ui value rather than throwing', () => {
-      // `ui: true` is not part of the contract; it must not read as "enable
-      // everything", which would turn on surfaces that default to off.
       const ui = normalizeUiConfig({ ui: true });
 
       expect(ui.enabled).toBe(true);

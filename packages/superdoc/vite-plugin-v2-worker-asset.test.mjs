@@ -1,9 +1,3 @@
-// Unit 4 (worker collaboration): the package ships TWO module-worker assets —
-// the default kernel worker and the collaboration worker. This suite proves
-// the preserve plugin re-extracts BOTH from inlined data URLs (naming each by
-// its kind marker) and rewrites absolute static worker URLs to
-// package-relative specifiers, so a fresh installed consumer resolves them
-// from dist/assets instead of a project-root /assets.
 import { describe, expect, it } from 'vite-plus/test';
 import { runInNewContext } from 'node:vm';
 import { preserveV2WorkerAssetPlugin } from './vite-plugin-v2-worker-asset.mjs';
@@ -52,7 +46,6 @@ describe('preserveV2WorkerAssetPlugin — isolated worker assets', () => {
     expect(fileNames[0]).toMatch(/^assets\/browser-worker-entry-[a-f0-9]{8}\.js$/);
     expect(fileNames[1]).toMatch(/^assets\/collaboration-worker-entry-[a-f0-9]{8}\.js$/);
     expect(fileNames[2]).toMatch(/^assets\/review-index-worker-entry-[a-f0-9]{8}\.js$/);
-    // The chunk now references both extracted assets package-relatively.
     expect(chunk.code).toContain('./assets/browser-worker-entry-');
     expect(chunk.code).toContain('./assets/collaboration-worker-entry-');
     expect(chunk.code).toContain('./assets/review-index-worker-entry-');

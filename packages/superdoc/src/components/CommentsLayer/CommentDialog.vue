@@ -22,7 +22,6 @@ type CommentReplySession = {
   publish: (session: CommentReplySession, submissionOnly?: boolean) => void;
 };
 
-// The shared composer can move between dialog instances while a mutation settles.
 const commentEditSessions = new WeakMap<object, CommentEditSession>();
 const commentReplySessions = new WeakMap<object, CommentReplySession>();
 </script>
@@ -270,7 +269,6 @@ const retireOwnReplySession = () => {
   }
 };
 
-/* Comments store refs */
 const {
   addComment,
   cancelComment,
@@ -301,10 +299,6 @@ const {
 const isInternal = ref(true);
 const commentInput = ref<FocusableInput | null>(null);
 const editCommentInputs = ref(new Map<string, FocusableInput>());
-// SD-3772 §6: a rejected tracked-change decision must be visible. The row is
-// retained and focus stays where it is, so the card owns a `[role="alert"]`
-// with a retry affordance instead of silently swallowing the failure.
-// Shape: { decision: 'accept' | 'reject', reason: string | null } or null.
 const trackedChangeDecisionFailure = ref<TrackedChangeDecisionFailure | null>(null);
 const CLICK_OUTSIDE_HIT_TOLERANCE_PX = 3;
 const CLICK_OUTSIDE_HIT_SAMPLE_OFFSETS = [
@@ -500,9 +494,6 @@ const shouldIncludeThreadAlias = (
   );
 };
 
-// One logical thread can surface under multiple position keys when tracked-change
-// anchors are split across imported ids and canonical ids. Collect every matching
-// key so the visible highlight lookup stays aligned with the actual rendered text.
 const getThreadHighlightLookupIds = (commentOrId: CommentModel) => {
   const lookupIds = new Set(getCommentAliasIds(commentOrId));
   const { key, entry } = resolveCommentPositionEntry(commentOrId);
@@ -557,7 +548,6 @@ const isDialogActive = computed(() => {
   return activeFloatingCommentInstanceId.value === props.floatingInstanceId;
 });
 
-/* ── Step 1: Resolved badge ── */
 const resolvedBadgeLabel = computed(() => {
   if (!isCommentResolved(props.comment)) return null;
   if (!props.comment.trackedChange) return t('comments.resolved');
@@ -582,7 +572,6 @@ const resolutionTime = computed(() => {
   return { text: formatCommentDate(value), datetime: date.toISOString() };
 });
 
-/* ── Pending new comment (brand-new, not a reply) ── */
 const isPendingNewComment = computed(() => {
   return pendingComment.value && pendingComment.value.commentId === props.comment.commentId;
 });
@@ -618,7 +607,6 @@ const trackedChangeDecisionDisabledOutcome = () => ({
   reason: commentsAreReadOnly() ? 'read-only-document' : 'tracked-change-decisions-disabled',
 });
 
-// Reply pill → expanded editor toggle
 const isReplying = ref(false);
 watch(
   isReplying,
@@ -749,10 +737,8 @@ const comments = computed(() => {
   });
 
   return threadComments.sort((a, b) => {
-    // Parent comment (the one passed as prop) should always be first
     if (a.commentId === parentComment.commentId) return -1;
     if (b.commentId === parentComment.commentId) return 1;
-    // Sort remaining comments (children) by creation time
     return a.createdTime - b.createdTime;
   });
 });
@@ -781,7 +767,6 @@ const dialogAccessibleLabel = computed(() => {
     : t('comments.commentThread');
 });
 
-/* ── Step 2: Text truncation ── */
 const textExpanded = ref(false);
 const parentBodyRef = ref<HTMLElement | null>(null);
 const isTextOverflowing = ref(false);
@@ -798,7 +783,6 @@ const setParentBodyRef = (el: Element | ComponentPublicInstance | null) => {
   parentBodyRef.value = el as HTMLElement | null;
 };
 const checkOverflow = () => {
-  // Only measure when the clamp is active (initial state)
   if (textExpanded.value) return;
   const el = parentBodyRef.value;
   if (!el) {
@@ -807,7 +791,6 @@ const checkOverflow = () => {
   }
   isTextOverflowing.value = el.scrollHeight > el.clientHeight + 1;
 };
-// Check overflow when the element first renders
 watch(parentBodyRef, () => {
   nextTick(checkOverflow);
 });
@@ -817,7 +800,6 @@ const isEditingCommentInThisThread = () => {
   return comments.value.some((comment) => comment.commentId === editingCommentId.value);
 };
 
-// Reset truncation, thread collapse, and reply state when card becomes inactive
 watch(isDialogActive, (active) => {
   if (!active) {
     if (isReplying.value || isEditingCommentInThisThread()) {
@@ -833,12 +815,6 @@ watch(isDialogActive, (active) => {
   }
 });
 
-/* ── Step 3: Thread collapse ──
- * >=2 replies → collapse: parent + "N more replies" + last reply
- * <2 replies  → show all
- * Clicking "N more replies" or the card → expand all + activate
- * Deactivating → re-collapse
- */
 const threadExpanded = ref(false);
 const childComments = computed(() => comments.value.slice(1));
 
@@ -849,7 +825,6 @@ const shouldCollapseThread = computed(() => {
 
 const visibleComments = computed(() => {
   if (!shouldCollapseThread.value) return comments.value;
-  // Collapsed: parent + last reply
   const parent = comments.value[0];
   const last = childComments.value[childComments.value.length - 1];
   return [parent, last].filter(Boolean);
@@ -876,12 +851,11 @@ watch(overflowMeasurementKey, () => {
 
 const collapsedReplyCount = computed(() => {
   if (!shouldCollapseThread.value) return 0;
-  return childComments.value.length - 1; // only last is shown
+  return childComments.value.length - 1;
 });
 
 const collapsedReplyAuthors = computed(() => {
   if (!shouldCollapseThread.value) return [];
-  // Hidden = all replies except last
   const hidden = childComments.value.slice(0, -1);
   const seen = new Set<string | null | undefined>();
   return hidden
@@ -923,9 +897,6 @@ const isEditingAnyComment = computed(() => {
 const shouldShowInternalExternal = computed(() => {
   if (commentsAreReadOnly()) return false;
   if (!proxy.$superdoc.config.isInternal) return false;
-  // ui-phase3-002: the v2 host does not model `isInternal` today, so the
-  // dropdown would only mutate Vue state without surviving save/reopen.
-  // Hide it in v2 mode until a v2 internal/external surface ships.
   if (isV2Mode.value) return false;
   return !suppressInternalExternal.value && !props.comment.trackedChange;
 });
@@ -948,12 +919,7 @@ const setFocus = async () => {
       (isInstanceScopedDialog && currentFloatingInstanceId.value !== activeFloatingCommentInstanceId.value));
   let instantAlignmentTargetY = targetClientY;
 
-  // In v2 mode, all setFocus work routes through the v2 comments adapter.
-  // Legacy DocumentRendererRuntime cursor APIs are not part of superdoc@2.
   if (v2Adapter) {
-    // Tracked-change rows and ordinary comments spatially linked to a tracked
-    // change focus the painted [data-track-change-id] carrier. The ordinary
-    // comment remains the active sidebar card below.
     const linkedTrackedChangeId =
       !isTrackedChange && !isCommentResolved(props.comment) && String(props.comment?.trackedChangeParentId ?? '').trim()
         ? props.comment.trackedChangeParentId
@@ -1035,10 +1001,6 @@ const setFocus = async () => {
     }
   }
 
-  // Keep the floating sidebar aligned with the anchor position the document can
-  // actually reach. Near scroll boundaries the preferred focus Y may be impossible
-  // to achieve, and using that impossible target would visibly separate the bubble
-  // from its highlight.
   if (willChangeActiveDialog && !isInstanceScopedDialog) {
     if (props.floatingInstanceId) {
       requestInstantSidebarAlignment(instantAlignmentTargetY, props.comment.commentId, props.floatingInstanceId);
@@ -1049,8 +1011,6 @@ const setFocus = async () => {
     clearInstantSidebarAlignment();
   }
 
-  // Update Vue store after queuing any one-shot alignment target so the
-  // floating sidebar can react to both state changes in the same flush.
   if (!isCommentResolved(props.comment)) {
     activeComment.value = props.comment.commentId;
     if (props.floatingInstanceId) {
@@ -1061,9 +1021,6 @@ const setFocus = async () => {
 
 const handleClickOutside = (e: ClickOutsideEvent) => {
   const targetElement = e.target instanceof Element ? e.target : e.target?.parentElement;
-  // Also check what's under the actual click coordinates. Pointer capture
-  // (used by the presentation editor) can redirect e.target away from the
-  // originally clicked element, causing the selector check to miss it.
   const elementAtPoint = document.elementFromPoint(e.clientX, e.clientY);
   const isOwnLayoutControl = (element: Element | null | undefined) => {
     const control = element?.closest(
@@ -1085,11 +1042,8 @@ const handleClickOutside = (e: ClickOutsideEvent) => {
   )
     return;
 
-  // If clicked on another comment dialog, let that dialog's setFocus handle activation.
-  // Without this, the outgoing dialog clears activeComment before the new dialog can set it.
   if (e.target.closest?.('.comments-dialog') && !commentDialogElement.value?.contains(e.target)) return;
 
-  // Cancel the pending new comment on click-outside
   if (isPendingNewComment.value) {
     cancelComment(proxy.$superdoc);
     return;
@@ -1203,9 +1157,6 @@ const handleAddComment = async () => {
     }
   }
 
-  // Scoped to isPendingNewComment: this fallthrough is also reached by the
-  // legacy (non-v2) reply-to-existing-thread path, which has its own
-  // disabled-state handling and must not be silently no-op'd by this flag.
   if (isPendingNewComment.value) {
     if (isSubmittingNewComment.value) {
       return { ok: false, reason: 'comment-submit-in-flight' };
@@ -1226,15 +1177,9 @@ const handleAddComment = async () => {
   }
 
   const comment = commentsStore.getPendingComment(options);
-  // ui-phase3-002: pre-populate the new comment's text from the current
-  // input so the v2 path can read the value off the comment model itself
-  // (the v2 dispatch happens before Vue state mutation, so the store cannot
-  // rely on commentText being attached later).
   if (!pendingComment.value && currentCommentText.value) {
     comment.setText({ text: currentCommentText.value, suppressUpdate: true });
   }
-  // Deferred into .then() so a synchronous throw from addComment (e.g. the
-  // legacy/v1 branch) rejects instead of escaping before the flag resets.
   Promise.resolve()
     .then(() => addComment({ superdoc: proxy.$superdoc, comment, builtInAction: true }))
     .then((outcome) => {
@@ -1268,9 +1213,6 @@ const v2CommentsAdapter = computed(() => {
     ? ((proxy.$superdoc?.activeEditor?.v2Comments as V2CommentsAdapter | null | undefined) ?? null)
     : null;
 });
-// ui-phase3-003: v2 tracked-change adapter accessor. Mutation-plane
-// consolidation: accept/reject route through the adapter's compatibility
-// wrappers, which delegate to `activeEditor.doc.trackChanges.decide(...)`.
 const v2TrackedChangesAdapter = computed(() => {
   void activeEditorRevision.value;
   return isV2Mode.value
@@ -1321,8 +1263,6 @@ const v2TrackedChangeCapability = computed(() => {
 
 const getResolveDisabledReason = (comment: CommentModel) => {
   if (isV2Mode.value && comment?.trackedChange) {
-    // Tracked-change accept (resolve) routes through the v2 adapter. Disable
-    // the control only when the v2 host reports a real precondition.
     if (!v2TrackedChangesAdapter.value) return 'v2-tracked-change-adapter-missing';
     const cap = v2TrackedChangeCapability.value;
     if (cap && cap.canDecide === false) return cap.reason ?? 'v2-tracked-change-unavailable';
@@ -1346,9 +1286,6 @@ const getRejectDisabledReason = (comment: CommentModel) => {
   return null;
 };
 
-// Row 864 reopen: reopen is v2-only (no v1 reopen path). It is disabled when
-// the comments module is read-only or when the v2 host reports writes are
-// unavailable, surfacing the same stable reason used for resolve/edit/delete.
 const getReopenDisabledReason = () => {
   if (!isV2Mode.value) return null;
   if (!v2CommentsAdapter.value) return 'v2-comments-adapter-missing';
@@ -1359,11 +1296,6 @@ const getReopenDisabledReason = () => {
   return null;
 };
 
-// TCS Phase 0 / 004 §5: when v2 reports canWrite === false (e.g.
-// `author-required`, host not ready), overflow-menu Edit / Delete must hide
-// or disable. We surface a stable reason through CommentHeader so the menu
-// can filter both options consistently with the visible resolve/reject
-// disabled treatment.
 const v2OverflowWriteDisabledReason = computed(() => {
   if (isSubmittingApplicationAction.value) return 'comment-action-pending';
   if (!isV2Mode.value) return null;
@@ -1432,11 +1364,6 @@ const handleReject = async () => {
     if (isV2Mode.value) {
       const superdoc = proxy.$superdoc;
       const editor = superdoc.activeEditor;
-      // ui-phase3-003: route tracked-change reject through the store-owned
-      // v2 adapter path. Vue state and customer callbacks run only after the
-      // v2 receipt commits and the store reconciles from trackChanges.list().
-      // Vue state is NOT mutated until the dispatch commits and the store
-      // bubble handlers receive the v2 facade explicitly after success.
       const outcome = await commentsStore.decideTrackedChangeFromSidebar({
         superdoc,
         comment: props.comment,
@@ -1444,8 +1371,6 @@ const handleReject = async () => {
       });
       if (!ownsTrackedChangeDecision(superdoc, editor)) return;
       if (!outcome?.ok || outcome.success === false) {
-        // SD-3772 §6: surface the failure (e.g. `stale-catalog`) instead of
-        // silently swallowing it. The row stays; focus is not restored.
         reportTrackedChangeDecisionFailure('reject', outcome);
         return;
       }
@@ -1457,10 +1382,6 @@ const handleReject = async () => {
       return;
     }
 
-    // Custom handlers always resolve so the bubble disappears from
-    // getFloatingComments (SD-2049). The internal decision path only resolves
-    // when the decision actually applied; otherwise the tracked marks are
-    // still in the document and the thread must stay open (SD-3386).
     let decisionApplied = true;
     if (typeof customHandler === 'function') {
       customHandler(props.comment, proxy.$superdoc.activeEditor);
@@ -1484,8 +1405,6 @@ const handleReject = async () => {
       });
     }
   } else if (isV2Mode.value && v2CommentsAdapter.value) {
-    // ui-phase3-002: route delete through the v2 host. Vue state mutates
-    // only after the receipt commits and we refresh from the v2 list.
     const outcome = await commentsStore.deleteComment({
       superdoc: proxy.$superdoc,
       commentId: props.comment.commentId,
@@ -1496,7 +1415,6 @@ const handleReject = async () => {
     commentsStore.deleteComment({ superdoc: proxy.$superdoc, commentId: props.comment.commentId });
   }
 
-  // Always cleanup the dialog state
   nextTick(() => {
     commentsStore.lastUpdate = new Date();
     activeComment.value = null;
@@ -1515,9 +1433,6 @@ const handleResolve = async () => {
 
   const customHandler = proxy.$superdoc.config.onTrackedChangeBubbleAccept;
 
-  // ui-phase3-003: route tracked-change accept through the v2 adapter when
-  // v2 mode is active. Vue state mutates only after the dispatch commits and
-  // the store reconciles from `host.getHandles().trackChanges.list()`.
   if (props.comment.trackedChange && isV2Mode.value) {
     const superdoc = proxy.$superdoc;
     const editor = superdoc.activeEditor;
@@ -1528,8 +1443,6 @@ const handleResolve = async () => {
     });
     if (!ownsTrackedChangeDecision(superdoc, editor)) return;
     if (!outcome?.ok || outcome.success === false) {
-      // SD-3772 §6: surface the failure (e.g. `stale-catalog`) instead of
-      // silently swallowing it. The row stays; focus is not restored.
       reportTrackedChangeDecisionFailure('accept', outcome);
       return;
     }
@@ -1543,8 +1456,6 @@ const handleResolve = async () => {
 
   let v1TrackedChangeDecisionApplied = true;
   if (props.comment.trackedChange && typeof customHandler === 'function') {
-    // Custom handlers always resolve so the bubble disappears from
-    // getFloatingComments (SD-2049).
     customHandler(props.comment, proxy.$superdoc.activeEditor);
   } else if (props.comment.trackedChange) {
     const outcome = await commentsStore.decideTrackedChangeFromSidebar({
@@ -1554,11 +1465,6 @@ const handleResolve = async () => {
     });
     v1TrackedChangeDecisionApplied = Boolean(outcome?.ok) && outcome.success !== false;
   } else if (isV2Mode.value && v2CommentsAdapter.value) {
-    // TCS Phase 0 / 004 §4.3: route resolve through the store-owned
-    // `resolveCommentV2` helper. The store owns capability gating, adapter
-    // identity stamping, reconciliation, the active-row clearing decision,
-    // and the rejected `comments-update` event. Plan §4.3: leave the row
-    // active on rejection so the user can retry.
     const outcome = await commentsStore.resolveCommentV2({
       superdoc: proxy.$superdoc,
       commentId: props.comment.commentId,
@@ -1577,8 +1483,6 @@ const handleResolve = async () => {
     });
   }
 
-  // For v1 tracked changes we still need to resolve the local Vue model so the
-  // bubble disappears from getFloatingComments after the document decision works.
   if (props.comment.trackedChange && !isV2Mode.value && v1TrackedChangeDecisionApplied) {
     props.comment.resolveComment({
       id: superdocStore.user.id,
@@ -1590,7 +1494,6 @@ const handleResolve = async () => {
     });
   }
 
-  // Always cleanup the dialog state
   nextTick(() => {
     commentsStore.lastUpdate = new Date();
     activeComment.value = null;
@@ -1599,11 +1502,6 @@ const handleResolve = async () => {
   });
 };
 
-// Row 864 reopen: reopen a resolved root comment through the store-owned
-// `reopenCommentV2` helper. The store owns capability gating, adapter identity
-// stamping, refresh reconciliation, and the open-state event. Vue state is not
-// mutated locally before the receipt/refresh confirms the thread is open. On
-// rejection the row stays resolved so the user can retry.
 const handleReopen = async () => {
   if (commentsAreReadOnly()) return readOnlyMutationOutcome();
   if (resolveIsDisabled()) return resolveDisabledOutcome();
@@ -1693,11 +1591,6 @@ const handleOverflowSelect = async (value: string, comment: CommentModel) => {
 const handleCommentUpdate = async (comment: CommentModel) => {
   if (commentsAreReadOnly()) return readOnlyMutationOutcome();
 
-  // TCS Phase 0 / 004 §4.2: in v2 mode route edit through the store-owned
-  // `editCommentV2` helper. The store owns capability gating, adapter
-  // identity stamping, reconciliation, and emits the rejected event when the
-  // dispatch / refresh fails. The dialog only owns `editingCommentId` and
-  // text input; we keep both intact on rejection so the user can retry.
   if (isV2Mode.value && v2CommentsAdapter.value) {
     const session = commentEditSessions.get(commentsStore);
     if (isSubmittingApplicationAction.value || session?.applicationPending.value) {
@@ -1839,7 +1732,6 @@ onMounted(() => {
     nextTick(() => setFocus());
   }
 
-  // Auto-focus the input for pending new comments
   if (isPendingNewComment.value) {
     nextTick(() => {
       commentInput.value?.focus?.({ preventScroll: true });
@@ -1903,10 +1795,6 @@ watch(editingCommentId, (commentId) => {
   });
 });
 
-// Config can change while a dropdown, reply composer, edit input, or pending
-// comment is open. Close those transient mutation surfaces immediately; the
-// store guards below the component remain the final defense against stale
-// events that were already queued before this watcher ran.
 watch(
   commentsAreReadOnly,
   (readOnly) => {
@@ -1952,7 +1840,6 @@ watch(isV2WriteDisabled, (isDisabled) => {
     :data-comment-position-key="props.comment.trackedChangeAnchorKey ?? ''"
     :data-comment-page-index="Number.isFinite(props.floatingPageIndex) ? props.floatingPageIndex : ''"
   >
-    <!-- ── New comment card (pending) ── -->
     <template v-if="isPendingNewComment">
       <div v-if="shouldShowInternalExternal" class="existing-internal-input">
         <InternalDropdown
@@ -1993,9 +1880,7 @@ watch(isV2WriteDisabled, (isDisabled) => {
       </div>
     </template>
 
-    <!-- ── Existing comment card ── -->
     <template v-else>
-      <!-- Resolved badge -->
       <div v-if="resolvedBadgeLabel" class="resolved-badge">
         <span class="resolved-badge__icon" v-html="superdocIcons.markDone"></span>
         {{ resolvedBadgeLabel }}
@@ -2022,7 +1907,6 @@ watch(isV2WriteDisabled, (isDisabled) => {
         {{ commentSaveFailure }}
       </p>
 
-      <!-- Comments and their threaded (sub) comments are rendered here -->
       <div v-for="(comment, index) in visibleComments" :key="comment.commentId" class="conversation-item">
         <CommentHeader
           :config="getConfig"
@@ -2047,10 +1931,6 @@ watch(isV2WriteDisabled, (isDisabled) => {
             :data-track-change-semantic-color-key="comment.semanticColorKey ?? undefined"
             :ref="index === 0 ? setParentBodyRef : undefined"
           >
-            <!-- Signed semantic label (TCS-LIST-005): when present it replaces
-                 every hardcoded variant copy below (no `Format: ` prefix, no
-                 `Added new line`, no deletion phrasing). Optional per-member
-                 detail lines render under the summary. -->
             <div v-if="comment.trackedChangeLabel">
               <span
                 class="change-type tracked-change-label"
@@ -2118,7 +1998,6 @@ watch(isV2WriteDisabled, (isDisabled) => {
           </div>
         </div>
 
-        <!-- Show the comment text, unless we enter edit mode, then show an input and update buttons -->
         <div class="card-section comment-body" v-if="!comment.trackedChange">
           <div
             v-if="!isEditingThisComment(comment)"
@@ -2169,7 +2048,6 @@ watch(isV2WriteDisabled, (isDisabled) => {
           </div>
         </div>
 
-        <!-- Thread collapse: after parent (index 0), show "N more replies" -->
         <template v-if="shouldCollapseThread && index === 0">
           <div class="comment-separator"></div>
           <div class="collapsed-replies" @click.stop.prevent="expandThread">
@@ -2188,7 +2066,6 @@ watch(isV2WriteDisabled, (isDisabled) => {
         <div class="comment-separator" v-if="showSeparator(index)"></div>
       </div>
 
-      <!-- Visible failure state for a rejected tracked-change decision (SD-3772 §6) -->
       <div v-if="trackedChangeDecisionFailure" class="tracked-change-decision-alert" role="alert">
         <span class="tracked-change-decision-alert__message">{{ trackedChangeDecisionFailureMessage }}</span>
         <button
@@ -2200,7 +2077,6 @@ watch(isV2WriteDisabled, (isDisabled) => {
         </button>
       </div>
 
-      <!-- Reply area: pill that expands in-place with action buttons -->
       <template v-if="showInputSection">
         <button
           v-if="!isReplying"

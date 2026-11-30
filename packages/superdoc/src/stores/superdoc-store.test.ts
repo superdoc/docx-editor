@@ -278,7 +278,7 @@ describe('SuperDoc Store - Blob Support', () => {
 
     it('should handle invalid document configuration gracefully', async () => {
       // @ts-expect-error a document with no data or url is rejected at document-init
-      const config = createTestConfig([{/* no data, url, or other valid config */}]);
+      const config = createTestConfig([{}]);
 
       await store.init(config);
 
@@ -290,7 +290,7 @@ describe('SuperDoc Store - Blob Support', () => {
       store.setExceptionHandler(handler);
 
       // @ts-expect-error a document with no data or url is reported to the exception handler
-      const config = createTestConfig([{/* invalid entry */}]);
+      const config = createTestConfig([{}]);
 
       await store.init(config);
 

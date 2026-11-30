@@ -7,7 +7,6 @@ import { SurfaceManager, type ActiveSurface } from '../../core/surface-manager.j
 import type { SurfaceHandle } from '../../core/types/index.js';
 import { domRect } from '../../test-support/dom-rect.js';
 
-/** Minimal SurfaceManager stub that exposes the same reactive refs */
 function createManagerStub() {
   const activeDialog = shallowRef<SurfaceFixture | null>(null);
   const activeFloating = shallowRef<SurfaceFixture | null>(null);
@@ -457,8 +456,6 @@ describe('SurfaceHost', () => {
   });
 
   describe('viewport-aware geometry', () => {
-    // Create a .superdoc > .superdoc__layers structure and pass the layers
-    // element as the geometryTarget prop (mirrors what SuperDoc.vue does).
     function mountHostInSuperdoc(managerStub: ManagerStub) {
       const superdocRoot = document.createElement('div');
       superdocRoot.className = 'superdoc';
@@ -494,7 +491,6 @@ describe('SurfaceHost', () => {
 
       const host = wrapper.find<HTMLElement>('.sd-surface-host');
       expect(host.exists()).toBe(true);
-      // happy-dom returns zero rects, so style has position:fixed with 0px values
       expect(host.element.style.position).toBe('fixed');
       wrapper.unmount();
     });
@@ -601,7 +597,6 @@ describe('SurfaceHost', () => {
     });
 
     it('clips to a scrollable overflow ancestor, not just the browser viewport', async () => {
-      // Build: scrollableWrapper(overflow:auto, 300px tall) > .superdoc > .superdoc__layers
       const scrollWrapper = document.createElement('div');
       scrollWrapper.style.overflow = 'auto';
       document.body.appendChild(scrollWrapper);
@@ -614,7 +609,6 @@ describe('SurfaceHost', () => {
       layers.className = 'superdoc__layers';
       superdocRoot.appendChild(layers);
 
-      // happy-dom's getComputedStyle doesn't resolve inline styles to overflowX/overflowY.
       const origGetComputedStyle = window.getComputedStyle;
       vi.spyOn(window, 'getComputedStyle').mockImplementation((el) => {
         const real = origGetComputedStyle(el);
@@ -624,9 +618,6 @@ describe('SurfaceHost', () => {
         return real;
       });
 
-      // Mock getBoundingClientRect:
-      // - scrollWrapper clips to 0..300 vertically, 0..800 horizontally
-      // - layers extends from -100..600 (partially scrolled above wrapper)
       vi.spyOn(scrollWrapper, 'getBoundingClientRect').mockReturnValue(
         domRect({
           top: 0,
@@ -661,10 +652,6 @@ describe('SurfaceHost', () => {
 
       const host = wrapper.find<HTMLElement>('.sd-surface-host');
       expect(host.element.style.position).toBe('fixed');
-      // The host should be clipped by the scroll wrapper:
-      // top = max(layers.top=-100, wrapper.top=0, viewport=0) = 0
-      // bottom = min(layers.bottom=600, wrapper.bottom=300, viewport=768) = 300
-      // So height = 300, not 600 or 700
       expect(host.element.style.top).toBe('0px');
       expect(host.element.style.height).toBe('300px');
       expect(host.element.style.width).toBe('800px');

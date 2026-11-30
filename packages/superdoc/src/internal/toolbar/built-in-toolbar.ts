@@ -1,27 +1,3 @@
-/**
- * Internal rendered built-in toolbar shell (V2 toolbar parity, phase 3).
- *
- * This is the real `superdoc.toolbar` handle for `new SuperDoc({ toolbar })`. It
- * renders the legacy built-in toolbar DOM (preserving item names and
- * `data-item="btn-*"` selectors) and exposes the documented handle surface
- * (`getToolbarItemByName`, `getToolbarItemByGroup`, `updateToolbarState`,
- * `destroy`, and `on`/`off` for the exception channel).
- *
- * It does NOT own command truth, and it does not own the controller either.
- * Like the v1 toolbar (which consumed a headless controller), this shell
- * subscribes to the SuperDoc-owned controller (`superdoc.ui`) for every
- * command's enable/active/value state and routes every execution through
- * `ui.commands.executeAsync(...)`. SuperDoc creates and destroys that
- * controller, so a toolbar remount never tears down state the link popover,
- * keyboard routing, or application code is still observing. Legacy built-in item names
- * map onto canonical V2 command ids through the one compatibility catalog
- * (`./compatibility-catalog.js`); the shell never re-implements selection,
- * enablement, or command routing, and never reaches into private v1/v2 editor
- * internals (`activeEditor.commands` is `null` on V2).
- *
- * Internal only: nothing here is a public package export and no
- * `headless-toolbar*` subpath is reintroduced.
- */
 import { EventEmitter } from 'eventemitter3';
 import { executeFirstPartyCommandAsync } from '../../public/ui/create-super-doc-ui.js';
 import { STYLE_CATALOG_READ_FAILED } from '../../public/ui/styles-handle.js';
@@ -293,11 +269,6 @@ const RESERVED_TOOLBAR_ITEM_NAMES = new Set([
   'tableOfContents',
 ]);
 
-/**
- * The rendered built-in toolbar. Shape-compatible with the historical
- * `superdoc.toolbar` (`SuperToolbar`) surface so existing docs, examples, the
- * proof lane, and behavior tests resolve against a real object.
- */
 export class BuiltInToolbar extends EventEmitter {
   config: BuiltInToolbarConfig = {
     selector: null,
@@ -370,36 +341,18 @@ export class BuiltInToolbar extends EventEmitter {
     this.config.hideButtons = config.hideButtons ?? true;
     this.config.responsiveToContainer = config.responsiveToContainer ?? false;
 
-    /** Active editor compatibility reference (set by `SuperDoc.setActiveEditor`). */
     this.activeEditor = config.editor ?? this.superdoc?.activeEditor ?? null;
 
-    /** SuperDoc-owned command controller (single command-state truth). */
     this.ui = null;
-    /** Latest controller toolbar snapshot. */
     this.snapshot = null;
-    /** Controller subscription unsubscribe handle. */
     this._unsubscribeController = null;
     this._unsubscribeStyles = null;
-    /** Format-painter mode subscription unsubscribe handle. */
     this._detachFormatPainterModeChange = null;
     this._detachCommentsLayout = null;
-    /** Registered custom-button command unregister handles. */
     this._customCommandRegs = new Map();
-    /**
-     * Custom entries already reported as unbuildable.
-     *
-     * `#makeToolbarItems` runs on every throttled resize and on font or
-     * active-editor changes, not only at construction, so a single static
-     * configuration error would otherwise fire `exception` once per rebuild --
-     * unbounded, into consumer telemetry, for a mistake that cannot change
-     * without a reconfigure. Keyed by name plus message so a different fault
-     * on the same entry still reports once.
-     */
     this._reportedInvalidCustomItems = new Set();
-    /** Signature of the last-built font options, to skip redundant rebuilds. */
     this._lastFontOptionsSignature = '';
 
-    // Move legacy `element` to `selector`.
     if (!this.config.selector && this.config.element) {
       this.config.selector = this.config.element;
     }
@@ -411,16 +364,6 @@ export class BuiltInToolbar extends EventEmitter {
       this.toolbarContainer.style.setProperty('--sd-ui-font-family', uiFontFamily);
     }
 
-    // Everything from here binds to `superdoc.ui`, which the instance owns and
-    // other consumers share. `SuperDoc.#addToolbar` treats a toolbar failure as
-    // non-fatal and drops the handle, so a throw part-way through would leave
-    // this object's subscription and its custom-command registrations attached
-    // to the canonical controller with nothing able to reach them: later
-    // recomputes would drive an abandoned toolbar and its buttons would linger
-    // as commands nobody can invoke. Unwind before rethrowing.
-    //
-    // Before this branch the toolbar owned its controller, so an abandoned one
-    // was merely garbage; sharing is what makes the cleanup necessary.
     try {
       this.#initController();
       this.#initToolbarGroups();
@@ -429,8 +372,6 @@ export class BuiltInToolbar extends EventEmitter {
 
       this._lastFontOptionsSignature = this.#fontOptionsSignature();
 
-      // No resolved container means this is a handle-only toolbar. Keep item
-      // lookup/command routing usable, but do not allocate or unmount a Vue app.
       if (!this.toolbarContainer) {
         this.updateToolbarState();
         return;
@@ -445,27 +386,14 @@ export class BuiltInToolbar extends EventEmitter {
 
       this.updateToolbarState();
     } catch (error) {
-      // `destroy()` is the same unwind a caller would run, and every step of it
-      // is already null-safe, so a partially built toolbar is fine to pass
-      // through it. A failure in cleanup must not mask the original error.
       try {
         this.destroy();
-      } catch {
-        /* ignore */
-      }
+      } catch {}
       throw error;
     }
   }
 
-  // ---------------------------------------------------------------------------
-  // Shared controller wiring
-  // ---------------------------------------------------------------------------
-
   #initController() {
-    // Consume, never construct: `superdoc.ui` is the one controller for the
-    // instance. A host that does not expose one leaves the toolbar in its
-    // handle-only state (item lookup works, command state stays inert)
-    // instead of quietly spawning a second source of command truth.
     const ui = this.superdoc?.ui ?? null;
     this.ui = ui;
     if (!ui) return;
@@ -502,14 +430,9 @@ export class BuiltInToolbar extends EventEmitter {
     for (const reg of this._customCommandRegs.values()) {
       try {
         reg.unregister?.();
-      } catch {
-        /* ignore */
-      }
+      } catch {}
     }
     this._customCommandRegs.clear();
-    // The controller itself is SuperDoc's to destroy. Dropping the reference
-    // is all the toolbar may do; destroying it here would break every other
-    // consumer bound to the same instance.
     this.ui = null;
     this.snapshot = null;
   }
@@ -535,16 +458,7 @@ export class BuiltInToolbar extends EventEmitter {
     this._detachFontsChanged = null;
   }
 
-  // ---------------------------------------------------------------------------
-  // Item construction / layout
-  // ---------------------------------------------------------------------------
-
   #initToolbarGroups() {
-    // `ui.toolbar.groups` accepts both the historical ordering array and the
-    // composition map. The array controls which layout groups render; it is
-    // not a list of toolbar item names. Leaving it in `config.groups` makes
-    // `#makeToolbarItems` treat "left", "center", and "right" as item names
-    // and filter every real button out of the toolbar.
     if (Array.isArray(this.config.groups)) {
       this.config.toolbarGroups = this.config.groups;
       this.config.groups = null;
@@ -562,10 +476,7 @@ export class BuiltInToolbar extends EventEmitter {
   }
 
   #resolveToolbarFonts(configFonts: readonly ToolbarFontOption[] | null) {
-    // A consumer-provided `modules.toolbar.fonts` list owns the dropdown verbatim.
     if (configFonts) return configFonts;
-    // Otherwise use the host's activation-aware family list (baseline vs rich pack, curation, and
-    // document fonts already merged). Empty => undefined so default-items keeps its TOOLBAR_FONTS fallback.
     const options = this.superdoc?.fonts?.getFontFamilyOptions?.() ?? [];
     return mapFontFamilyOptionsToToolbar(options);
   }
@@ -588,19 +499,6 @@ export class BuiltInToolbar extends EventEmitter {
     ]);
 
     const customItems = this.config.customButtons || [];
-    // `useToolbarItem` throws on a missing name, an unknown type, and a button
-    // with no icon and no `defaultLabel`. Nothing caught those, so a single
-    // malformed custom entry took the whole toolbar down with it: the throw
-    // escaped `#makeToolbarItems`, the toolbar never finished building, and the
-    // consumer lost all of the built-in items over one of their own buttons.
-    // Skipping just the bad entry keeps that blast radius to the entry itself.
-    // A name that repeats, or that matches a built-in item, renders a second
-    // control under the same `data-item` and neither one responds -- the
-    // toolbar looks configured and is not. The type cannot express uniqueness,
-    // so it is checked here alongside the shapes `useToolbarItem` rejects.
-    // Built-in names stay reserved even when a focused composition omits them.
-    // Reusing one can enter the built-in's name-based command path instead of
-    // the custom callback.
     const takenNames = new Set(RESERVED_TOOLBAR_ITEM_NAMES);
     const customToolbarItems = customItems
       .map((item, index) => {
@@ -617,12 +515,6 @@ export class BuiltInToolbar extends EventEmitter {
           takenNames.add(prepared.name?.value);
           return prepared;
         } catch (error) {
-          // Position, not just name, for an entry that has none: two distinct
-          // nameless entries failing the same way are two separate mistakes,
-          // and keying only on `<unnamed>` reported one and hid the rest, so a
-          // consumer could not tell how many of their entries were broken.
-          // Named entries key on the name so their diagnostic survives a
-          // reorder.
           const identity = item?.name ?? `<unnamed@${index}>`;
           const signature = `${identity}::${describeError(error)}`;
           if (!this._reportedInvalidCustomItems.has(signature)) {
@@ -659,14 +551,6 @@ export class BuiltInToolbar extends EventEmitter {
       role: this.role,
       isDev: this.isDev,
       configuredItemNames,
-      // A composition map is a consumer-authored priority order, not just an
-      // allowlist: when width forces a choice, whichever controls the
-      // consumer listed first should be the ones that stay visible, not
-      // whichever happens to come first in the built-in registry. Without
-      // this, `makeDefaultItems` decides visibility/overflow by walking its
-      // fixed internal order, so a width that only fits one of three
-      // configured controls could keep the "wrong" one visible relative to
-      // what the consumer asked for.
       configuredItemOrder: allConfigItems,
       excludedItemNames,
       additionalItems: layoutCustomItems as never[],
@@ -689,24 +573,10 @@ export class BuiltInToolbar extends EventEmitter {
       .filter((item) => visibleItemNames.includes(item.name.value))
       .filter((item) => !excludedItemNames.has(item.name.value));
 
-    // An explicit composition map is a consumer-authored sequence, not just
-    // an allowlist: `allConfigItems` already walks the map's arrays in the
-    // order the consumer wrote them, so reuse that order here instead of the
-    // fixed registry order `filteredItems`/`configuredOverflowItems` came in
-    // as. The array-of-group-names selection shape never sets
-    // `hasExplicitGroupComposition`, so it keeps the registry order it has
-    // always had.
     if (groupComposition) {
       const orderIndex = new Map(allConfigItems.map((name, index) => [name, index]));
       const rank = (item: ToolbarItem) => orderIndex.get(item.name.value) ?? Number.MAX_SAFE_INTEGER;
 
-      // The overflow trigger is never part of `allConfigItems` (consumers
-      // must not name it), and `default-items.js` deliberately does not put
-      // it last -- it reinserts it next to whatever followed it in the
-      // built-in layout. Ranking it last here would relocate it every time a
-      // composition-map toolbar overflows, so it is pulled out, the rest are
-      // sorted by consumer order, and it is reinserted using the same
-      // relative-position rule `default-items.js` uses.
       const overflowTrigger = filteredItems.find((item) => item.name.value === 'overflow');
       const originalIndex = new Map(filteredItems.map((item, index) => [item, index]));
       const reordered = filteredItems.filter((item) => item !== overflowTrigger);
@@ -722,7 +592,6 @@ export class BuiltInToolbar extends EventEmitter {
       configuredOverflowItems.sort((a, b) => rank(a) - rank(b));
     }
 
-    // Apply explicit per-group placement only for the composition-map shape.
     if (groupComposition) {
       for (const [group, names] of Object.entries(groupComposition)) {
         for (const item of filteredItems) {
@@ -735,13 +604,6 @@ export class BuiltInToolbar extends EventEmitter {
     this.overflowItems = configuredOverflowItems;
   }
 
-  /**
-   * Wrap a consumer custom-button config into a reactive toolbar item and, when
-   * it carries a `command` callback, register that callback as a custom command
-   * on the shared controller so it receives the V2-truthful shared context
-   * (`insertText`, `execute`, `doc`, `ui`, ...). The toolbar-specific `option`
-   * and `argument` are threaded through the command payload.
-   */
   #prepareCustomButton(config: ToolbarCustomButton): ToolbarItem {
     const item: ToolbarItem = useToolbarItem({ ...config });
     item.isCustomToolbarItem = true;
@@ -790,16 +652,9 @@ export class BuiltInToolbar extends EventEmitter {
 
   #fontOptionsSignature() {
     if (this.config.fonts) return 'custom-fonts';
-    // Hash the SAME source the dropdown renders (getFontFamilyOptions), not the document-only
-    // options: activation toggles (baseline vs rich pack) and curation change the family list
-    // without changing document fonts, and those must still trigger a rebuild.
     const options = this.superdoc?.fonts?.getFontFamilyOptions?.() ?? [];
     return JSON.stringify(options.map((option) => [option.label, option.value, option.previewFamily]));
   }
-
-  // ---------------------------------------------------------------------------
-  // Public handle API
-  // ---------------------------------------------------------------------------
 
   getToolbarItemByGroup(groupName: string): ToolbarItem[] {
     const items = this.toolbarItems.filter((item) => (item.group?.value || 'center') === groupName);
@@ -818,17 +673,6 @@ export class BuiltInToolbar extends EventEmitter {
     return [...this.toolbarItems, ...this.overflowItems];
   }
 
-  /**
-   * The available linked-style options for the linked-styles dropdown. Projected
-   * from the shared controller's public `superdoc/ui` style catalogue
-   * (`ui.styles.getQuickGallery()`), which reads the Document API style catalogue
-   * (`styles.getCatalog`) and honors `w:qFormat` with a v1-style alphabetical
-   * fallback. Returns normalized `StyleCatalogItem`s (`id`, `name`, optional
-   * `preview.css`, visibility), never raw style-model shapes. Empty when the
-   * styles surface is unreachable (viewing mode, worker-backed editor, pre-ready
-   * editor). Applying a style still routes through the shared `linked-style`
-   * command, which targets `styles.paragraph.setStyle`.
-   */
   getLinkedStyleOptions(): readonly StyleCatalogItem[] {
     this.#refreshLinkedStyleOptions();
     return this._linkedStyleOptions.value;
@@ -870,11 +714,6 @@ export class BuiltInToolbar extends EventEmitter {
     }
   }
 
-  /**
-   * The stable style id active across the current selection's paragraph(s), or
-   * `null` for a mixed selection / when the styles surface is unreachable. Used
-   * to mark the active option in the linked-styles dropdown.
-   */
   getActiveLinkedStyleId(): string | null {
     return this.ui?.styles?.getActiveParagraphStyle?.()?.styleId ?? null;
   }
@@ -891,12 +730,6 @@ export class BuiltInToolbar extends EventEmitter {
     }
   }
 
-  /**
-   * Compatibility hook: `SuperDoc` calls this when the active editor changes.
-   * The shared controller already tracks selection/transaction state, so this
-   * just refreshes font options (the new document may carry different fonts) and
-   * re-projects item state.
-   */
   setActiveEditor(editor: Editor | null) {
     this.activeEditor = editor;
     const signature = this.#fontOptionsSignature();
@@ -912,10 +745,6 @@ export class BuiltInToolbar extends EventEmitter {
     this.#makeToolbarItems();
     this.updateToolbarState();
   };
-
-  // ---------------------------------------------------------------------------
-  // State projection (consumes the shared controller snapshot)
-  // ---------------------------------------------------------------------------
 
   #hostRoutedActive(name: string): boolean {
     if (name === 'ruler') return Boolean(this.superdoc?.config?.rulers);
@@ -971,9 +800,6 @@ export class BuiltInToolbar extends EventEmitter {
   }
 
   #updateHighlightColors() {
-    // V2 has no converter-backed document highlight palette surface; the shared
-    // default swatches are used. Document-specific highlight history can be
-    // wired through a public surface in a later phase.
     const highlightItem = this.toolbarItems.find((item) => item.name.value === 'highlight');
     if (!highlightItem) return;
     let options = this.#highlightOptions.get(highlightItem);
@@ -986,9 +812,6 @@ export class BuiltInToolbar extends EventEmitter {
     highlightItem.nestedOptions.value = options;
   }
 
-  // Inline font-family marks never report `active` (the descriptor has no
-  // `activeMark`), so a selection spanning multiple families surfaces as an
-  // enabled command with no resolved value. Treat that as the mixed state.
   #isFontPickerMixedState(commandState: CommandState | undefined): boolean {
     return Boolean(commandState) && commandState?.disabled === false && commandState?.value == null;
   }
@@ -1049,9 +872,6 @@ export class BuiltInToolbar extends EventEmitter {
     }
 
     if (name === 'pageNumber') {
-      // The popover numbers the caret's section or inserts at a header/footer
-      // cursor. It opens whenever either action can run, and while suggesting
-      // so it can explain that numbering needs Editing.
       const pageNumberStates = PAGE_NUMBER_COMMAND_IDS.map((commandId) => this.snapshot?.commands?.[commandId]);
       const suggesting = this.ui?.document?.getSnapshot?.()?.mode === 'suggesting';
       item.setDisabled(!suggesting && !pageNumberStates.some((state) => state && !state.disabled));
@@ -1059,7 +879,6 @@ export class BuiltInToolbar extends EventEmitter {
     }
 
     const entry = getBuiltInToolbarItem(name);
-    // Host-routed chrome toggles (ruler, formatting marks).
     if (entry?.disposition === 'host-routed') {
       item.setDisabled(!this.#canRunHostAction(name));
       if (this.#hostRoutedActive(name)) item.activate();
@@ -1111,8 +930,6 @@ export class BuiltInToolbar extends EventEmitter {
       },
       link: () => {
         item.active.value = Boolean(commandState?.active);
-        // Write only the href: `attributes` also carries the item's static
-        // configuration, `ariaLabel` among it, and this runs on every sync.
         const href = commandState?.value ?? null;
         if (
           href
@@ -1216,10 +1033,6 @@ export class BuiltInToolbar extends EventEmitter {
     });
   }
 
-  // ---------------------------------------------------------------------------
-  // Command execution (routes through the shared controller)
-  // ---------------------------------------------------------------------------
-
   #runHostAction(name: string, argument: unknown): boolean {
     const superdoc = this.superdoc;
     if (name === 'watermark') {
@@ -1248,10 +1061,6 @@ export class BuiltInToolbar extends EventEmitter {
     return false;
   }
 
-  /**
-   * Execute the controller-backed command for an item through the shared
-   * controller. Returns true when handled.
-   */
   #executeControllerCommand(item: ToolbarCommandItem, argument: unknown): boolean {
     const name = item?.name?.value;
     if (!name) return false;
@@ -1261,8 +1070,6 @@ export class BuiltInToolbar extends EventEmitter {
       onError: (error) => this.#emitCommandException(error, name),
     };
 
-    // The plain image button carries no payload; acquire one interactively.
-    // A caller-supplied argument (e.g. `{ src }`) keeps the direct route.
     if (name === 'image' && argument == null) {
       return this.#startImagePick();
     }
@@ -1277,7 +1084,6 @@ export class BuiltInToolbar extends EventEmitter {
 
     const entry = getBuiltInToolbarItem(name);
     if (entry?.disposition === 'unsupported') {
-      // Fail closed for signed-out controls (e.g. copyFormat).
       return true;
     }
 
@@ -1286,15 +1092,7 @@ export class BuiltInToolbar extends EventEmitter {
     return executeCommand(this.ui, commandId, argument, callbacks);
   }
 
-  /**
-   * Open the image file picker and dispatch the picked file through the
-   * controller `image` command (`create.image`) as a base64 data-URI payload.
-   * Returns true — the picker flow owns the command from here (a cancelled
-   * native dialog is a plain no-op).
-   */
   #startImagePick(): boolean {
-    // Fail closed when the controller reports the command unavailable
-    // (viewing mode / no editor); the button is disabled in that state.
     const commandState = this.snapshot?.commands?.['image'];
     if (commandState?.disabled) return true;
     if (!this.#imagePicker) {
@@ -1374,29 +1172,11 @@ export class BuiltInToolbar extends EventEmitter {
       itemName: name ?? null,
       editor: this.superdoc?.activeEditor ?? this.activeEditor ?? null,
     };
-    // Snapshotted before the toolbar emit, not at the host emit below. A
-    // toolbar listener runs synchronously inside `this.emit`, so a copy taken
-    // afterwards would already carry whatever that listener changed -- the
-    // isolation this copy exists for has to be established first.
     const hostPayload = { ...payload };
     this.emit('exception', payload);
-    // Also forwarded to the host, because item construction happens inside the
-    // toolbar constructor: `SuperDoc.#addToolbar` cannot assign the handle
-    // until that returns, so nothing can have subscribed to the toolbar yet
-    // and a skipped entry would vanish with no way to diagnose it. The host
-    // exists before the toolbar is built, so a consumer's `onException` sees
-    // this one. Toolbar listeners still get the later, post-construction ones.
-    //
-    // The host gets its own object: the two channels have different
-    // audiences, and a toolbar listener must not change what the host sees.
-    // `itemName` is the discriminator the public union documents for this
-    // variant.
     this.superdoc?.emit?.('exception', hostPayload);
   }
 
-  /**
-   * Main toolbar command entry point used by the rendered components.
-   */
   emitCommand({ item, argument, option }: { item: ToolbarCommandItem; argument?: unknown; option?: unknown }) {
     const name = item?.name?.value;
     const { command } = item;
@@ -1405,13 +1185,9 @@ export class BuiltInToolbar extends EventEmitter {
     const isDropdownOpen = item?.type === 'dropdown' && !hasArgument;
     const isFontCommand = command === 'setFontFamily' || command === 'setFontSize';
     if (isDropdownOpen && isFontCommand) {
-      // Opening/closing a font dropdown is not a command.
       return;
     }
 
-    // Shell-owned search: the toolbar button opens the shared find/replace
-    // surface (same one as Cmd/Ctrl+F) via the SuperDoc instance, instead of a
-    // bespoke toolbar popover.
     if (name === 'search') {
       this.superdoc?.emit?.('search:open');
       return;
@@ -1420,21 +1196,17 @@ export class BuiltInToolbar extends EventEmitter {
     try {
       const entry = getBuiltInToolbarItem(name);
 
-      // Host-routed chrome toggles (ruler, formatting marks).
       if (entry?.disposition === 'host-routed') {
         this.#runHostAction(name, argument);
         this.updateToolbarState();
         return;
       }
 
-      // Custom buttons carry a function command; route through their registered
-      // shared-context command so they get `insertText` / `execute` / `doc`.
       if (isToolbarCommandCallback(command)) {
         const id = `__builtin_toolbar__${name}`;
         if (this._customCommandRegs.has(id) && this.ui?.commands?.execute) {
           this.ui.commands.execute(id, { argument, option });
         } else {
-          // Fallback for a command function that was never registered.
           const result = command({ item, argument, option, ui: this.ui, superdoc: this.superdoc });
           if (isThenable(result)) {
             void Promise.resolve(result).catch((error) => this.#emitCommandException(error, name));
@@ -1444,7 +1216,6 @@ export class BuiltInToolbar extends EventEmitter {
         return;
       }
 
-      // Custom buttons may point directly at a canonical V2 command id.
       if (item?.isCustomToolbarItem && typeof command === 'string') {
         const handled = executeCommand(this.ui, command, argument, {
           onSettled: () => this.updateToolbarState(),
@@ -1456,7 +1227,6 @@ export class BuiltInToolbar extends EventEmitter {
         return;
       }
 
-      // Controller-routed built-in commands (the common path).
       const handled = this.#executeControllerCommand(item, argument);
       if (!handled && command) {
         throw new Error(`[superdoc toolbar] Command not handled: ${String(command)}`);
@@ -1479,9 +1249,6 @@ export class BuiltInToolbar extends EventEmitter {
   }
 }
 
-/**
- * Create the rendered built-in toolbar for a `SuperDoc` instance.
- */
 export function createBuiltInToolbar(config: BuiltInToolbarOptions): BuiltInToolbar {
   return new BuiltInToolbar(config);
 }

@@ -161,7 +161,6 @@ describe('resolveV2CollaborationTarget', () => {
     if (!result.ok) {
       expect(result.reason).toBe('unsupported-provider-family');
       expect(result.message).toContain('hocuspocus');
-      // The token in the legacy url must never appear in the diagnostic.
       expect(result.message).not.toContain('secret');
       expect(result.message).toContain('<redacted>');
     }
@@ -207,8 +206,6 @@ describe('resolveV2CollaborationTarget', () => {
   });
 
   it('never echoes a token query param from a valid websocket params bag in diagnostics', () => {
-    // A valid target must still succeed; the redaction guarantees apply to the
-    // failure diagnostics, which is what the secret-redaction cases above prove.
     const result = resolveV2CollaborationTarget({
       v2Collaboration: { documentId: 'room-1', serverUrl: 'wss://x', params: { token: 'abc' } },
     });

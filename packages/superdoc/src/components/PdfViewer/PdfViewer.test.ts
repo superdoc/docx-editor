@@ -138,7 +138,6 @@ describe('PdfViewer.vue', () => {
   it('uses fileId when provided', async () => {
     const wrapper = mountViewer({ fileId: 'custom-id' });
     await flushPromises();
-    // documentId is internal, but we can confirm through pages-loaded payload
     const pagesLoaded = wrapper.emitted('pages-loaded')[0][0];
     expect(pagesLoaded[0].documentId).toBe('custom-id');
   });

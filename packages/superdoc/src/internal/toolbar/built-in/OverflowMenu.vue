@@ -50,7 +50,6 @@ const setOverflowMenuOpen = (open: boolean) => {
 
 const handleCommand = ({ item, argument, option }: ToolbarGroupCommand) => {
   if (item.name.value === 'watermark') {
-    // The dialog must restore a mounted trigger after the overflow item disappears.
     emit('close');
     dropdown.value?.focusTrigger();
   }

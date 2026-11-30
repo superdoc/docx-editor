@@ -22,9 +22,6 @@ import { createHighContrastMode } from '../composables/use-high-contrast-mode.js
 import { bulletStyleButtons, numberedStyleButtons } from '../internal/toolbar/built-in/list-style-buttons.js';
 import { ENGLISH_I18N } from '../core/i18n/create-i18n.js';
 
-// Shared non-empty selection used by inline-format command tests. The public
-// Document API requires an explicit selection target, so the controller routes
-// `format.*` with `{ target: SELECTION_TARGET, value }`.
 const SELECTION_TARGET = {
   kind: 'selection',
   start: { kind: 'text', blockId: 'P1', offset: 0 },
@@ -58,13 +55,6 @@ async function afterNextFramePublish(): Promise<void> {
   for (let index = 0; index < 4; index += 1) await Promise.resolve();
 }
 
-/**
- * Smoke test for the public facade ui entry (SD-3183).
- * Three runtime re-exports cover the entry. Declaration-side validation
- * (70-symbol set, leak grep) lives in
- * `packages/superdoc/scripts/verify-public-facade-emit.cjs`. Bundle-shape
- * validation lives in `packages/superdoc/scripts/audit-npm-bundle.cjs`.
- */
 describe('public facade (ui)', () => {
   it('re-exports createSuperDocUI as a function', async () => {
     expect(typeof createSuperDocUI).toBe('function');
@@ -131,8 +121,6 @@ describe('public facade (ui)', () => {
           selection: { current: () => null },
           trackChanges: {
             list: () => ({ items: [{ id: 'tc-fn', type: 'insert' }] }),
-            // Legacy per-id methods are present but cannot carry a story, so a
-            // `{ id, story }` decision must skip them and route through `decide`.
             accept,
             reject,
             decide,
@@ -182,8 +170,6 @@ describe('public facade (ui)', () => {
     };
     const ui = createSuperDocUI({ superdoc });
 
-    // A bare id is the body / simple case: it still prefers the legacy per-id
-    // method (called with the bare id) exactly as before, never `decide`.
     expect(ui.trackChanges.accept('tc-1')).toEqual({ success: true });
     expect(accept).toHaveBeenCalledWith('tc-1');
     expect(ui.trackChanges.reject('tc-1')).toEqual({ success: true });
@@ -211,17 +197,11 @@ describe('public facade (ui)', () => {
 
     expect(ui.commands.has('font-family')).toBe(true);
     expect(ui.commands.get('font-family').getState()).toMatchObject({ enabled: true, supported: true });
-    // The public Document API requires an explicit target; the controller passes
-    // the resolved selection target rather than a bare value.
     expect(await ui.toolbar.execute('font-family', 'Arial')).toEqual({ success: true });
     expect(fontFamily).toHaveBeenCalledWith({ target: SELECTION_TARGET, value: 'Arial' }, { offsetSpace: 'kernel' });
   });
 
   it('routes a multi-paragraph inline format as ONE format.* call with the host\u2019s original selectionTarget (SD-3706)', async () => {
-    // Cross-block selections are resolved centrally by the v2 adapter: the
-    // controller passes the host's own selectionTarget through, once, with the
-    // private editable-offsets option. No mutations.apply plan and no
-    // per-paragraph fan-out exist.
     const CROSS_TARGET = {
       kind: 'selection',
       start: { kind: 'text', blockId: 'P1', offset: 2 },
@@ -268,9 +248,6 @@ describe('public facade (ui)', () => {
   });
 
   it('fails closed when a host supplies no selectionTarget for a multi-block range selection (SD-3706)', async () => {
-    // Deriving a cross-block target from per-block segments would guess at
-    // offsets the host never published - the command reports selection-required
-    // instead of mutating a guessed range.
     const crossSelectionWithoutTarget = {
       empty: false,
       target: {
@@ -360,11 +337,9 @@ describe('public facade (ui)', () => {
 
     const ui = createSuperDocUI({ superdoc });
 
-    // Mixed selection (bold not active everywhere) -> toggle ON across the range.
     expect(await ui.toolbar.execute('bold')).toEqual({ success: true });
     expect(bold).toHaveBeenLastCalledWith({ target: CROSS_TARGET, value: true }, { offsetSpace: 'kernel' });
 
-    // Once the whole selection is bold, the next toggle removes it.
     activeMarks = ['bold'];
     notifySelection();
     expect(await ui.toolbar.execute('bold')).toEqual({ success: true });
@@ -486,7 +461,6 @@ describe('public facade (ui)', () => {
 
     const ui = createSuperDocUI({ superdoc });
 
-    // Document fonts lead; the existing runtime picker list backfills.
     const initial = ui.fonts.getFamilyOptions().map((o) => o.value);
     expect(initial[0]).toBe('Cambria');
     expect(initial).toContain('Acme, Inc Sans');
@@ -524,7 +498,6 @@ describe('public facade (ui)', () => {
         },
       },
       fonts: {
-        // Intentionally the document-only shape (logicalFamily), not FontFamilyOption.value.
         getDocumentFontOptions: () => [
           { logicalFamily: 'Cambria', previewFamily: 'Caladea' },
           { logicalFamily: 'Calibri', previewFamily: 'Carlito' },
@@ -571,7 +544,6 @@ describe('public facade (ui)', () => {
       supported: true,
       reason: SUPERDOC_UI_REASONS.rangeSelectionRequired,
     });
-    // Fail closed: no selection target means the operation is never invoked.
     expect(await ui.toolbar.execute('font-family', 'Arial')).toBe(false);
     expect(fontFamily).not.toHaveBeenCalled();
   });
@@ -635,18 +607,12 @@ describe('public facade (ui)', () => {
     expect(await ui.toolbar.execute(BUILT_IN_COMMAND_IDS.bold)).toBe(false);
     expect(bold).not.toHaveBeenCalled();
 
-    // Alignment (paragraph-level) is never gated by content-control lock.
     expect(ui.commands.get('text-align').getState()).not.toMatchObject({
       reason: SUPERDOC_UI_REASONS.contentControlLocked,
     });
   });
 
   it('disables styling commands for a COLLAPSED caret inside a contentLocked content control (SD-3274)', async () => {
-    // A collapsed caret never resolves an inline selection target
-    // (`resolveInlineSelectionTarget` returns null whenever `empty` is true),
-    // so this exercises the earlier "no resolved target" branch in
-    // `computeCommandState`, distinct from the range-selection case covered
-    // by the test above.
     const bold = vi.fn(() => ({ success: true }));
     const listInRange = vi.fn(() => ({
       items: [{ id: 'cc-1', lockMode: 'contentLocked', target: { kind: 'inline', nodeType: 'sdt', nodeId: 'cc-1' } }],
@@ -686,16 +652,6 @@ describe('public facade (ui)', () => {
   });
 
   it('does NOT fail closed on a mutating inline command while the content-control lock read is still pending (regression guard)', async () => {
-    // `listInRange` never resolving simulates the real async-worker window
-    // right after a selection change, before the lock-mode read for THIS
-    // selection has settled — `readAsync`'s cold-read path deliberately
-    // defers issuing that read at all for `COLD_ASYNC_READ_START_DELAY_MS`
-    // (180ms), so this is the GUARANTEED status on every fresh selection, not
-    // a rare race. A prior fix failed closed here reasoning it was an unknown
-    // lock state, but that silently blocked ordinary bold/font/format-painter
-    // commands on plain documents with no content controls at all (caught by
-    // `format-painter.spec.ts` CI failures). The command must proceed while
-    // pending; only a confirmed lock (a settled, non-empty lock mode) blocks it.
     const bold = vi.fn(() => ({ success: true }));
     const listInRange = vi.fn(() => new Promise(() => {}));
     const superdoc = {
@@ -796,9 +752,6 @@ describe('public facade (ui)', () => {
           selection: {
             current: () => ({
               empty: false,
-              // Deleted text is zero-width in the visible target. The explicit
-              // selection target retains the tracked-coordinate range and must
-              // therefore be the source of truth for partial decisions.
               target: {
                 kind: 'text',
                 story,
@@ -1502,7 +1455,6 @@ describe('public facade (ui)', () => {
           items: [{ id: 'tc-footnote', type: 'insertion', grouping: 'standalone', storyLocator: story }],
         });
       }
-      // Body-only inventory omits the footnote change.
       return { items: [] };
     });
     const superdoc = {
@@ -1534,17 +1486,11 @@ describe('public facade (ui)', () => {
     };
 
     const ui = createSuperDocUI({ superdoc });
-    // Unsettled all-story: do not publish a non-body id before the catalog can
-    // prove whether it is canonical or a painted alias.
     expect(ui.trackChanges.getSnapshot().activeId).toBeNull();
     await vi.waitFor(() => {
       expect(list).toHaveBeenCalledWith({ in: 'all' });
       expect(ui.trackChanges.getSnapshot().activeId).toBe('tc-footnote');
     });
-    // The public slice now carries non-body rows too (#939 made them visible to
-    // custom UIs), so the point of this test is narrower than when it was written:
-    // activeId resolves the non-body selection through the all-story catalog
-    // rather than publishing a raw alias.
     expect(ui.trackChanges.getSnapshot().items.map((item) => (item as { id: string }).id)).toEqual(['tc-footnote']);
   });
 
@@ -1563,7 +1509,6 @@ describe('public facade (ui)', () => {
               selectionTarget: SELECTION_TARGET,
               activeMarks: [],
               activeCommentIds: [],
-              // Ghost painted alias first; real public id second.
               activeChangeIds: ['ghost-alias', 'tc-1'],
               text: 'x',
             }),
@@ -1583,8 +1528,6 @@ describe('public facade (ui)', () => {
   it('does not map a footnote selection alias onto a body change that reuses the same Word revision id', async () => {
     const footnoteStory = { kind: 'story', storyType: 'footnote', noteId: '7' } as const;
     const bodyStory = { kind: 'story', storyType: 'body' } as const;
-    // Same raw Word w:id on body + footnote — unscoped / body-first mapping would
-    // resolve the footnote caret to the body public id.
     const sharedWordId = '42';
     const bodyRow = {
       id: 'tc-body',
@@ -1816,9 +1759,6 @@ describe('public facade (ui)', () => {
   });
 
   it('keeps the first active id when a textbox selection spans independent changes', async () => {
-    // Several changes in one textbox is ordinary, not ambiguous: the ids describe
-    // different revisions. Clearing activeId here would drop the highlight for a
-    // perfectly resolvable selection.
     const textboxStory = { kind: 'story', storyType: 'textbox', textboxId: 'tx-1' } as const;
     const first = {
       id: 'tc-a',
@@ -1872,10 +1812,6 @@ describe('public facade (ui)', () => {
   });
 
   it('does not resolve a textbox selection to a body row that also omits its story', async () => {
-    // Body rows omit their locator too (body is the documented default), so a
-    // missing story is not proof of textbox ownership. With one Word revision id
-    // shared between a textbox and a body change, live selection can supply both
-    // canonical ids and the catalog order would otherwise decide the winner.
     const textboxStory = { kind: 'story', storyType: 'textbox', textboxId: 'tx-1' } as const;
     const wordId = '42';
     const bodyRow = {
@@ -1891,7 +1827,6 @@ describe('public facade (ui)', () => {
       sourceIds: { wordIdInsert: wordId },
     };
     const list = vi.fn((input?: { in?: 'all' }) =>
-      // Body listed first, which is the ordering that used to win.
       input?.in === 'all' ? { items: [bodyRow, textboxRow] } : { items: [bodyRow] },
     );
     const superdoc = {
@@ -1930,15 +1865,11 @@ describe('public facade (ui)', () => {
     await vi.waitFor(() => {
       expect(list).toHaveBeenCalledWith({ in: 'all' });
     });
-    // Ambiguous, so fail closed rather than activate the body change.
     expect(ui.trackChanges.getSnapshot().activeId).not.toBe('tc-body');
     expect(ui.trackChanges.getSnapshot().activeId).toBeNull();
   });
 
   it('does not map a body selection alias onto a story-less row sharing its revision id', async () => {
-    // A row with no story locator shares the body story signature, so an
-    // unfiltered body lookup can alias a body selection onto a textbox change
-    // that reuses the same Word revision id.
     const bodyStory = { kind: 'story', storyType: 'body' } as const;
     const sharedWordId = '42';
     const storylessRow = {
@@ -1955,7 +1886,6 @@ describe('public facade (ui)', () => {
       sourceIds: { wordIdInsert: sharedWordId },
     };
     const list = vi.fn((input?: { in?: 'all' }) =>
-      // The story-less row is first, so a first-wins alias map would pick it.
       input?.in === 'all' ? { items: [storylessRow, bodyRow] } : { items: [bodyRow] },
     );
     const superdoc = {
@@ -2380,8 +2310,6 @@ describe('public facade (ui)', () => {
     },
   );
 
-  // cui-selection-040: the selection slice + geometry read truthfully from the
-  // v2 live-selection source.
   const TARGET = { kind: 'text', segments: [{ blockId: 'P1', range: { start: 6, end: 11 } }] } as const;
 
   function makeSelectionSuperdoc(
@@ -2783,7 +2711,6 @@ describe('public facade (ui)', () => {
         getHostSelection: () => hostSelection,
       });
       const ui = createSuperDocUI({ superdoc });
-      // The cached UI selection keeps reporting the read range; only the host moves.
       const moveHost = () => {
         hostSelection = { ...hostSelection, focus: { blockId: 'P2', blockOffset: 3 } };
       };
@@ -3269,9 +3196,6 @@ describe('public facade (ui)', () => {
   it('restore fails closed for a capture whose segment array has a sparse endpoint hole', async () => {
     const { superdoc, apply } = makeSelectionSuperdoc();
     const ui = createSuperDocUI({ superdoc });
-    // Build a genuine sparse array (hole at index 0) rather than a literal, so
-    // the regression is exercised: `Array.prototype.every` skips holes, which
-    // once let a hole reach `segments[0].blockId` and throw.
     const sparseSegments: unknown[] = [];
     sparseSegments[1] = { blockId: 'P2', range: { start: 0, end: 3 } };
     const capture = {
@@ -3422,11 +3346,6 @@ describe('public ui — context menu runtime control', () => {
     expect(() => ui.contextMenu.close()).not.toThrow();
   });
 });
-
-// ---------------------------------------------------------------------------
-// Viewport + metadata geometry: routes through the v2 host target-geometry
-// surface, resolves metadata through the Document API, and fails closed.
-// ---------------------------------------------------------------------------
 
 describe('public ui — viewport + metadata geometry', () => {
   const RECT = { pageIndex: 0, left: 10, right: 50, top: 20, bottom: 40, width: 40, height: 20 };
@@ -3890,13 +3809,6 @@ describe('public ui — viewport + metadata geometry', () => {
     expect(scrollTargetIntoView).not.toHaveBeenCalled();
   });
 
-  // A multi-paragraph metadata anchor resolves to a `TextTarget` (one segment
-  // per paragraph) rather than the single-range `SelectionTarget` above.
-  // `metadata.getRect`/`scrollIntoView` never branch on the resolved target's
-  // shape — they forward whatever `doc.metadata.resolve` returns straight to
-  // the host geometry surface — so this proves that pass-through actually
-  // carries a multi-segment target through unmodified, not just a
-  // single-range one.
   const MULTI_SEGMENT_META_TARGET = {
     kind: 'text',
     segments: [
@@ -3938,15 +3850,11 @@ describe('public ui — viewport + metadata geometry', () => {
     const unsubscribe = ui.viewport.observe(listener);
     expect(observeGeometry).toHaveBeenCalledTimes(1);
     fireGeometry();
-    // Coalesced via requestAnimationFrame — flush one frame.
     await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
     expect(listener).toHaveBeenCalled();
     unsubscribe();
   });
 
-  // row-862: bullet-list / numbered-list toolbar ids route through the v2 edit
-  // command path (`activeEditor.editCommands.lists.apply`), report supported
-  // state, and surface per-alias active state from the edit-command snapshot.
   function makeListSuperdoc(
     options: {
       apply?: ReturnType<typeof vi.fn>;
@@ -4052,11 +3960,6 @@ describe('public ui — viewport + metadata geometry', () => {
     expect(apply).toHaveBeenCalledWith({ kind: 'bullet', behavior: 'toggle', preset: 'square' });
   });
 
-  // SD-3571: the built-in toolbar style dropdowns emit a bare style-key string
-  // as the command argument. It must be mapped to the matching ListPresetId, not
-  // dropped (which silently applied a default decimal/disc list). Because it is a
-  // style pick (not the main kind-toggle button), it routes the variant-aware
-  // 'toggleStyle' behavior so it switches an existing list instead of removing it.
   it('routes a numbered style-key string to the matching preset (variant-aware)', async () => {
     const { superdoc, apply } = makeListSuperdoc();
     const ui = createSuperDocUI({ superdoc });
@@ -4082,9 +3985,6 @@ describe('public ui — viewport + metadata geometry', () => {
     expect(apply).toHaveBeenCalledWith({ kind: 'bullet', behavior: 'toggleStyle', preset: 'square' });
   });
 
-  // Drift guard: every toolbar style-key must forward a valid ListPresetId. A new
-  // button with no mapping (or a renamed preset) fails here instead of silently
-  // reverting to the default list style.
   it.each(numberedStyleButtons.map((button) => [button.key]))(
     'forwards numbered style-key "%s" as a valid preset',
     async (styleKey) => {
@@ -4159,11 +4059,6 @@ describe('public ui — viewport + metadata geometry', () => {
               'history.redo': {
                 shippedStatus: 'supported',
                 enabled: options.redoEnabled ?? false,
-                // The real host reports an empty history stack as `reason: null`
-                // (`withHistoryEnabledState`), never a ready-made string. This
-                // fixture used to inject `'history-empty'` directly, which meant
-                // the assertions below passed against a value production could
-                // not emit. Default to the host's actual contract.
                 reason: options.redoReason ?? null,
               },
             },
@@ -4193,11 +4088,6 @@ describe('public ui — viewport + metadata geometry', () => {
     });
   });
 
-  // An empty history stack is a temporary state, not a missing capability. The
-  // host signals it with `reason: null`; if that fell through to the generic
-  // `command-unsupported` fallback it would be indistinguishable from a
-  // permanently unavailable command (`table-fix`), and a consumer branching on
-  // the documented reason taxonomy would hide undo/redo for the whole session.
   it('distinguishes an empty history stack from a genuinely unsupported command', async () => {
     const { superdoc } = makeHistorySuperdoc({ undoEnabled: false, redoEnabled: false });
     const ui = createSuperDocUI({ superdoc });
@@ -4208,16 +4098,11 @@ describe('public ui — viewport + metadata geometry', () => {
         SUPERDOC_UI_REASONS.historyEmpty,
       );
       expect(state.reason).not.toBe(SUPERDOC_UI_REASONS.commandUnsupported);
-      // `supported` stays true: the command exists, it just has nothing to undo.
       expect(state.supported, `${id} must remain a supported command`).toBe(true);
       expect(state.enabled).toBe(false);
     }
   });
 
-  // `history-empty` is claimed only for the full empty-stack shape. A history
-  // command the host reports as unsupported has a null reason too, and must not
-  // borrow the empty-stack explanation on that basis — an application would then
-  // wait for a stack that is never coming.
   it('does not claim history-empty for an unsupported history command', async () => {
     const superdoc = {
       activeEditor: {
@@ -4230,7 +4115,6 @@ describe('public ui — viewport + metadata geometry', () => {
         editCommands: {
           getSnapshot: vi.fn(() => ({
             commands: {
-              // Not shipped on this host, and no named reason.
               'history.undo': { shippedStatus: 'not-shipped', enabled: false, reason: null },
               'history.redo': { shippedStatus: 'supported', enabled: false, reason: null },
             },
@@ -4248,16 +4132,9 @@ describe('public ui — viewport + metadata geometry', () => {
     expect(undo.reason).not.toBe(SUPERDOC_UI_REASONS.historyEmpty);
     expect(undo.reason).toBe(SUPERDOC_UI_REASONS.commandUnsupported);
 
-    // The supported sibling on the same snapshot still reports the empty stack,
-    // so this is the shippedStatus doing the work, not a blanket change.
     expect(ui.commands.get('redo').getState().reason).toBe(SUPERDOC_UI_REASONS.historyEmpty);
   });
 
-  // A pending, unavailable, or failed history read reaches the controller as the
-  // same `{ enabled: false, reason: null }` shape as a confirmed empty stack.
-  // Calling that "empty" would tell the application the stack is exhausted when
-  // it was never read — and after a failed read the adapter caches that null, so
-  // the wrong answer would persist. `historyResolved: false` separates them.
   it('reports an unresolved history read as not-ready rather than empty', async () => {
     const superdoc = {
       activeEditor: {
@@ -4287,14 +4164,9 @@ describe('public ui — viewport + metadata geometry', () => {
     expect(undo.reason).not.toBe(SUPERDOC_UI_REASONS.historyEmpty);
     expect(undo.supported).toBe(true);
 
-    // The resolved sibling on the same snapshot still reports the empty stack.
     expect(ui.commands.get('redo').getState().reason).toBe(SUPERDOC_UI_REASONS.historyEmpty);
   });
 
-  // The history read settles on its own schedule and emits no SuperDoc lifecycle
-  // event. Without a subscription to the edit-command snapshot, a freshly opened
-  // document would hold the pre-read `not-ready` until something unrelated forced
-  // a recompute — trading a wrong-but-temporary answer for a stuck one.
   it('recomputes when the edit-command snapshot settles the history read', async () => {
     let resolvedRead = false;
     let notify: (() => void) | null = null;
@@ -4340,7 +4212,6 @@ describe('public ui — viewport + metadata geometry', () => {
     expect(ui.commands.get('undo').getState().reason).toBe(SUPERDOC_UI_REASONS.notReady);
     expect(notify, 'the controller must subscribe to the edit-command snapshot').toBeTypeOf('function');
 
-    // The read lands and the adapter republishes; no lifecycle event fires.
     resolvedRead = true;
     notify!();
     await afterNextFramePublish();
@@ -4349,13 +4220,6 @@ describe('public ui — viewport + metadata geometry', () => {
     ui.destroy();
   });
 
-  // Coalescing must not become dropping: many emissions in one tick collapse to
-  // a single recompute, but that recompute has to happen.
-  // A caret move drives BOTH paths: the adapter republishes from its own
-  // selection subscription, and the controller's host-selection subscription
-  // recomputes synchronously. Coalescing adapter emissions against each other is
-  // not enough — the queued microtask must also notice that a recompute already
-  // ran for the same gesture, or typing pays for two full state computations.
   it('does not recompute twice when a caret move drives both paths', async () => {
     let notifyEdit: (() => void) | null = null;
     let notifySelection: ((snapshot: unknown) => void) | null = null;
@@ -4416,8 +4280,6 @@ describe('public ui — viewport + metadata geometry', () => {
     recomputes = 0;
     toolbarEmissions = 0;
 
-    // The adapter subscribes to selection during host mount, before the
-    // controller does, so its republish lands first for a given gesture.
     notifyEdit!();
     notifySelection!(null);
     await Promise.resolve();
@@ -4555,8 +4417,6 @@ describe('public ui — viewport + metadata geometry', () => {
     const stopToolbar = ui.toolbar.subscribe(() => {
       toolbarEmissions += 1;
     });
-    // Ignore whatever the subscription itself emits on attach; only the
-    // adapter-driven recomputes below are being counted.
     await Promise.resolve();
     recomputes = 0;
     toolbarEmissions = 0;
@@ -4564,8 +4424,6 @@ describe('public ui — viewport + metadata geometry', () => {
     for (let i = 0; i < 5; i += 1) notify!();
     await afterNextFramePublish();
 
-    // Exactly one: `<= 1` would also pass if the recompute were dropped
-    // entirely, which is the other half of what coalescing must not do.
     expect(recomputes, 'five emissions in one tick must drive exactly one recompute').toBe(1);
     expect(toolbarEmissions, 'unchanged toolbar facts must not emit').toBe(0);
 
@@ -4583,10 +4441,6 @@ describe('public ui — viewport + metadata geometry', () => {
     ui.destroy();
   });
 
-  // Empty → available → empty. The reason must clear when the command becomes
-  // enabled and come back as `history-empty`, never degrading to a different
-  // reason on the return trip. Recompute is driven the way the real host drives
-  // it — a lifecycle event — not by mutating cached state behind the controller.
   it('clears and restores the history-empty reason as the stack fills and drains', async () => {
     let undoEnabled = false;
     const handlers = new Map<string, () => void>();
@@ -4623,7 +4477,6 @@ describe('public ui — viewport + metadata geometry', () => {
     refresh();
     const available = ui.commands.get('undo').getState();
     expect(available.enabled).toBe(true);
-    // An enabled command never carries a reason.
     expect(available.reason).toBeUndefined();
 
     undoEnabled = false;
@@ -4652,12 +4505,6 @@ describe('public ui — viewport + metadata geometry', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Reason taxonomy: built-in command states carry stable public reasons when
-// disabled/unsupported and fail closed without mutating the document
-// (Workstream 2, SuperDocUIReason).
-// ---------------------------------------------------------------------------
-
 describe('public ui — command reason taxonomy', () => {
   const noopEvents = () => ({ on: vi.fn(), off: vi.fn() });
 
@@ -4677,8 +4524,6 @@ describe('public ui — command reason taxonomy', () => {
     ...extra,
   });
 
-  // baseDoc variant with a live range selection, so inline-format commands are
-  // enabled (they require a resolvable selection target).
   const baseDocSelected = (extra: Record<string, unknown> = {}) => ({
     comments: { list: () => ({ items: [] }) },
     trackChanges: { list: () => ({ items: [] }) },
@@ -4767,8 +4612,6 @@ describe('public ui — command reason taxonomy', () => {
       text: targetEmpty ? '' : targetText.slice(targetRange.start, targetRange.end),
     };
 
-    // A paragraph mark is the boundary ending at the next paragraph's start,
-    // not the final visible character of the current paragraph.
     if (
       opts.sourceParagraphMark ??
       (opts.sourceParagraphProps && !sourceEmpty && sourceRange.end >= sourceText.length)
@@ -4914,12 +4757,11 @@ describe('public ui — command reason taxonomy', () => {
     const state = ui.commands.get('totally-made-up').getState();
     expect(state).toMatchObject({ enabled: false, supported: false, source: 'unsupported' });
     expect(state.reason).toBe(SUPERDOC_UI_REASONS.commandUnsupported);
-    // Fail closed: execute returns false and routes nothing.
     expect(await ui.commands.execute('totally-made-up')).toBe(false);
   });
 
   it('reports not-ready when no active editor is mounted', async () => {
-    const superdoc = makeDocSuperdoc({}); // no activeEditor
+    const superdoc = makeDocSuperdoc({});
     const ui = createSuperDocUI({ superdoc });
     const state = ui.commands.get(BUILT_IN_COMMAND_IDS.bold).getState();
     expect(state.enabled).toBe(false);
@@ -4927,7 +4769,7 @@ describe('public ui — command reason taxonomy', () => {
   });
 
   it('reports document-api-unavailable when the editor is mounted but has no doc facade', async () => {
-    const superdoc = makeDocSuperdoc({ doc: null }); // editor present, no doc
+    const superdoc = makeDocSuperdoc({ doc: null });
     const ui = createSuperDocUI({ superdoc });
     const state = ui.commands.get(BUILT_IN_COMMAND_IDS.bold).getState();
     expect(state.enabled).toBe(false);
@@ -4935,7 +4777,7 @@ describe('public ui — command reason taxonomy', () => {
   });
 
   it('reports operation-unavailable when the doc facade lacks the backing operation', async () => {
-    const superdoc = makeDocSuperdoc({ doc: baseDoc() }); // no format namespace
+    const superdoc = makeDocSuperdoc({ doc: baseDoc() });
     const ui = createSuperDocUI({ superdoc });
     const state = ui.commands.get(BUILT_IN_COMMAND_IDS.bold).getState();
     expect(state.enabled).toBe(false);
@@ -4948,7 +4790,6 @@ describe('public ui — command reason taxonomy', () => {
     const ui = createSuperDocUI({ superdoc });
     const state = ui.commands.get(BUILT_IN_COMMAND_IDS.bold).getState();
     expect(state.enabled).toBe(false);
-    // Still supported by v2 — just blocked by read-only state.
     expect(state.supported).toBe(true);
     expect(state.reason).toBe(SUPERDOC_UI_REASONS.documentReadonly);
   });
@@ -5258,16 +5099,11 @@ describe('public ui — command reason taxonomy', () => {
   it('reports table cell-context commands as a named context-facade gap when no table context resolves', async () => {
     const superdoc = makeDocSuperdoc({ doc: baseDoc() });
     const ui = createSuperDocUI({ superdoc });
-    // The table cell-context family is a real v2 operation routed through the
-    // shared table-context facade. With no host table-context surface the
-    // command is supported-but-disabled, failing closed with the precise, named
-    // `table-context-unavailable` reason — NOT the generic `command-deferred`.
     const state = ui.commands.get('table-delete-row').getState();
     expect(state).toMatchObject({ enabled: false, supported: true, source: 'builtin' });
     expect(state.reason).toBe(SUPERDOC_UI_REASONS.tableContextUnavailable);
     expect(ui.commands.has('table-delete-row')).toBe(true);
     expect(await ui.commands.execute('table-delete-row')).toBe(false);
-    // The catalog no longer produces the generic command-deferred reason for any id.
     for (const id of ALL_BUILT_IN_COMMAND_IDS) {
       expect(ui.commands.get(id).getState().reason).not.toBe(SUPERDOC_UI_REASONS.commandDeferred);
     }
@@ -5278,7 +5114,6 @@ describe('public ui — command reason taxonomy', () => {
     const ui = createSuperDocUI({ superdoc });
     const state = ui.commands.get('copy-format').getState();
     expect(state).toMatchObject({ enabled: true, supported: true, active: false, source: 'builtin' });
-    // Executing arms the painter — the command settles as true.
     expect(await ui.commands.executeAsync('copy-format')).toBe(true);
     expect(ui.commands.get('copy-format').getState().active).toBe(true);
   });
@@ -7301,12 +7136,10 @@ describe('public ui — command reason taxonomy', () => {
     setSelection(targetSelection);
     expect(await ui.formatPainter.notifyPointerUp()).toBe(true);
 
-    // Inline props from the run at caret offset are applied to the text target
     await vi.waitFor(() => expect(apply).toHaveBeenCalledTimes(1));
     expect(apply).toHaveBeenCalledWith(expect.objectContaining({ inline: expect.objectContaining({ bold: true }) }), {
       offsetSpace: 'kernel',
     });
-    // Paragraph formatting is also captured and applied
     await vi.waitFor(() => {
       expect(setAlignment).toHaveBeenCalledWith({
         target: { kind: 'block', nodeType: 'paragraph', nodeId: 'P2' },
@@ -7327,14 +7160,11 @@ describe('public ui — command reason taxonomy', () => {
     expect(await ui.commands.executeAsync('copy-format')).toBe(true);
     setSelection(targetSelection);
     const painted = ui.formatPainter.notifyPointerUp();
-    // Advance past all 8 polling attempts (each waits 16ms after attempt 0)
     await vi.runAllTimersAsync();
     vi.useRealTimers();
     expect(await painted).toBe(true);
 
-    // Inline NOT applied — caret target has empty === true
     expect(apply).not.toHaveBeenCalled();
-    // Paragraph IS applied via the caret fallback path
     await vi.waitFor(() => {
       expect(setAlignment).toHaveBeenCalledWith({
         target: { kind: 'block', nodeType: 'paragraph', nodeId: 'P2' },
@@ -7907,13 +7737,12 @@ describe('public ui — command reason taxonomy', () => {
   });
 
   it('reports bulk-decisions-disabled when the host does not expose bulk decisions', async () => {
-    const superdoc = makeDocSuperdoc({ doc: baseDoc() }); // trackChanges has only list()
+    const superdoc = makeDocSuperdoc({ doc: baseDoc() });
     const ui = createSuperDocUI({ superdoc });
     const bulk = ui.commands.get(BUILT_IN_COMMAND_IDS.acceptAllChanges).getState();
     expect(bulk.enabled).toBe(false);
     expect(bulk.supported).toBe(false);
     expect(bulk.reason).toBe(SUPERDOC_UI_REASONS.bulkDecisionsDisabled);
-    // A single decision without a route reports operation-unavailable, not bulk.
     const single = ui.commands.get(BUILT_IN_COMMAND_IDS.acceptChange).getState();
     expect(single.reason).toBe(SUPERDOC_UI_REASONS.operationUnavailable);
   });
@@ -7928,13 +7757,6 @@ describe('public ui — command reason taxonomy', () => {
     expect(typeof bold.reason).toBe('string');
   });
 });
-
-// ---------------------------------------------------------------------------
-// Plan A controller workflow parity (Workstreams 3-8): comments, content
-// controls, selection/viewport/navigation, custom commands, document control,
-// and track changes have real public-surface behavior or explicit reasoned
-// fail-closed behavior — no silent no-ops.
-// ---------------------------------------------------------------------------
 
 const WF_TARGET = { kind: 'text', segments: [{ blockId: 'P1', range: { start: 0, end: 5 } }] } as const;
 const WF_SELECTION_TARGET = {
@@ -8027,21 +7849,18 @@ describe('public ui — comments workflow parity (row 737)', () => {
     });
     const ui = createSuperDocUI({ superdoc });
 
-    // observe(): value-direct, fires immediately with the current snapshot.
     const observed: unknown[] = [];
     const offObserve = ui.comments.observe((snapshot) => observed.push(snapshot));
     expect(observed).toHaveLength(1);
     expect(observed[0]).toEqual(ui.comments.getSnapshot());
     offObserve();
 
-    // subscribe(): { snapshot }-shaped (main contract), also fires immediately.
     const subscribed: Array<{ snapshot: unknown }> = [];
     const offSubscribe = ui.comments.subscribe((event) => subscribed.push(event));
     expect(subscribed).toHaveLength(1);
     expect(subscribed[0]).toEqual({ snapshot: ui.comments.getSnapshot() });
     offSubscribe();
 
-    // Same first-emit shape on another domain handle (consistency across elements).
     const tcObserved: unknown[] = [];
     ui.trackChanges.observe((snapshot) => tcObserved.push(snapshot));
     expect(tcObserved).toHaveLength(1);
@@ -8061,9 +7880,6 @@ describe('public ui — comments workflow parity (row 737)', () => {
     });
     const ui = createSuperDocUI({ superdoc });
 
-    // Attach the throwing observer first: it runs before the good observer in
-    // the raw substrate notify loop, so without per-listener isolation on the
-    // change path its throw would stop the sibling from being notified.
     const offThrowing = ui.comments.observe(() => {
       throw new Error('observer boom');
     });
@@ -8071,7 +7887,6 @@ describe('public ui — comments workflow parity (row 737)', () => {
     const offGood = ui.comments.observe((snapshot) => good.push(snapshot));
     const beforeChange = good.length;
 
-    // Drive a document mutation → recompute → CHANGE emit on the comments slice.
     expect(ui.comments.createFromSelection({ text: 'Check this' })).toMatchObject({ success: true });
 
     expect(good.length).toBeGreaterThan(beforeChange);
@@ -8083,9 +7898,6 @@ describe('public ui — comments workflow parity (row 737)', () => {
   });
 
   it('does not miss a synchronous recompute triggered by the first observe() listener', () => {
-    // observe() subscribes BEFORE its immediate emit, so an observer whose
-    // first callback synchronously triggers a recompute (here via setActive)
-    // is already registered when that change emit fires and does not miss it.
     const { superdoc } = makeWorkflowSuperdoc({
       comments: { list: () => ({ items: [{ commentId: 'c-1' }, { commentId: 'c-2' }] }) },
     });
@@ -8101,9 +7913,6 @@ describe('public ui — comments workflow parity (row 737)', () => {
       }
     });
 
-    // Immediate emit (activeId null) + the change emit from the synchronous
-    // setActive recompute (activeId 'c-2'). An emit-first ordering would lose
-    // the second emit because the observer would not yet be subscribed.
     expect(activeIds).toEqual([null, 'c-2']);
     expect(ui.comments.getSnapshot().activeId).toBe('c-2');
 
@@ -8148,11 +7957,6 @@ describe('public ui — comments workflow parity (row 737)', () => {
   });
 
   it('createFromCapture fails closed with NO_SELECTION when the capture carries no target', async () => {
-    // The same mistake as an empty selection — the composer submitted with
-    // nothing captured — has to read the same way to the consumer. Before this
-    // guard the null target reached `comments.create` and came back as the
-    // Document API's INVALID_TARGET, so the two creation paths disagreed about
-    // a single user error.
     const create = vi.fn();
     const { superdoc } = makeWorkflowSuperdoc({ comments: { list: () => ({ items: [] }), create } });
     const ui = createSuperDocUI({ superdoc });
@@ -8169,10 +7973,6 @@ describe('public ui — comments workflow parity (row 737)', () => {
   });
 
   it('createFromCapture still reaches the Document API when the capture has a target', async () => {
-    // The guard above must reject only the empty capture. A present target —
-    // including one carried on `selectionTarget` rather than `target` — keeps
-    // going, and a target that no longer resolves stays the Document API's
-    // failure to name rather than being relabelled NO_SELECTION here.
     const create = vi.fn(() => ({ success: true, id: 'c-1' }));
     const { superdoc } = makeWorkflowSuperdoc({ comments: { list: () => ({ items: [] }), create } });
     const ui = createSuperDocUI({ superdoc });
@@ -8189,10 +7989,6 @@ describe('public ui — comments workflow parity (row 737)', () => {
   });
 
   it('createFromCapture returns a receipt rather than throwing on a hostile capture', async () => {
-    // Every method on this handle is documented as failing closed, so a capture
-    // whose property access throws — a revoked Proxy, a getter that raises —
-    // has to come back as a receipt. Reading the target outside `safeCall` let
-    // that exception escape into consumer code.
     const create = vi.fn();
     const { superdoc } = makeWorkflowSuperdoc({ comments: { list: () => ({ items: [] }), create } });
     const ui = createSuperDocUI({ superdoc });
@@ -8239,7 +8035,6 @@ describe('public ui — comments workflow parity (row 737)', () => {
 
     expect(ui.comments.edit('c-1', { text: 'Corrected wording.' })).toMatchObject({ success: true });
     expect(patch).toHaveBeenCalledWith({ commentId: 'c-1', text: 'Corrected wording.' });
-    // An edit is a body change, never a new comment.
     expect(create).not.toHaveBeenCalled();
   });
 
@@ -8265,14 +8060,9 @@ describe('public ui — comments workflow parity (row 737)', () => {
     expect(ui.comments.getSnapshot().activeId).toBeNull();
     expect(ui.comments.setActive('c-2')).toBe(true);
     expect(ui.comments.getSnapshot().activeId).toBe('c-2');
-    // Idempotent re-activation of the already-active id is accepted.
     expect(ui.comments.setActive('c-2')).toBe(true);
-    // A request that resolves to no current comment fails closed without
-    // touching the existing focus, matching main: resolution runs before
-    // any state changes, so a bad id can't clobber a valid prior activation.
     expect(ui.comments.setActive('does-not-exist')).toBe(false);
     expect(ui.comments.getSnapshot().activeId).toBe('c-2');
-    // Clearing is always accepted.
     expect(ui.comments.setActive(null)).toBe(true);
     expect(ui.comments.getSnapshot().activeId).toBeNull();
   });
@@ -8315,10 +8105,8 @@ describe('public ui — comments workflow parity (row 737)', () => {
       },
     });
     const ui = createSuperDocUI({ superdoc });
-    // The importedId alias resolves to the comment's own id.
     expect(ui.comments.setActive('0')).toBe(true);
     expect(ui.comments.getSnapshot().activeId).toBe('c-1');
-    // A reply's id resolves to its thread root, not the reply itself.
     expect(ui.comments.setActive('c-1-reply')).toBe(true);
     expect(ui.comments.getSnapshot().activeId).toBe('c-1');
   });
@@ -8327,11 +8115,7 @@ describe('public ui — comments workflow parity (row 737)', () => {
     const { superdoc } = makeWorkflowSuperdoc({
       comments: {
         list: () => ({
-          items: [
-            { commentId: 'c-1' },
-            // Reply row with only parentCommentId populated (no rootCommentId).
-            { commentId: 'c-1-reply', parentCommentId: 'c-1' },
-          ],
+          items: [{ commentId: 'c-1' }, { commentId: 'c-1-reply', parentCommentId: 'c-1' }],
         }),
       },
     });
@@ -8405,10 +8189,6 @@ describe('public ui — comments workflow parity (row 737)', () => {
 });
 
 describe('public ui — viewport.scrollIntoView parity', () => {
-  // One test per supported target kind. Each asserts the method resolves the
-  // target to the segment-shaped form the host scroll surface consumes, forwards
-  // block/behavior, and maps the host result to `{ success }`.
-
   it('scrolls a single-block text range (TextAddress) into view', async () => {
     const scrollTargetIntoView = vi.fn(async () => ({ success: true }));
     const { superdoc } = makeWorkflowSuperdoc({ host: { scrollTargetIntoView } });
@@ -8421,7 +8201,6 @@ describe('public ui — viewport.scrollIntoView parity', () => {
     });
 
     expect(result).toEqual({ success: true });
-    // A TextAddress is normalized to a single-segment text target.
     expect(scrollTargetIntoView).toHaveBeenCalledWith({
       target: {
         kind: 'text',
@@ -8547,7 +8326,6 @@ describe('public ui — viewport.scrollIntoView parity', () => {
     });
 
     expect(result).toEqual({ success: true });
-    // The comment id resolves to its stored target (same path as comments.scrollTo).
     expect(scrollTargetIntoView).toHaveBeenCalledWith({ target: WF_TARGET, block: 'center', behavior: 'smooth' });
   });
 
@@ -8588,7 +8366,6 @@ describe('public ui — viewport.scrollIntoView parity', () => {
     });
 
     expect(result).toEqual({ success: true });
-    // The tracked-change id resolves to its stored target (same path as trackChanges.scrollTo).
     expect(scrollTargetIntoView).toHaveBeenCalledWith({ target: WF_TARGET, block: 'center', behavior: 'smooth' });
   });
 
@@ -8764,8 +8541,6 @@ describe('public ui — track changes workflow parity (row 748)', () => {
     const ui = createSuperDocUI({ superdoc });
     expect(ui.state.selection.status).not.toBe('ready');
 
-    // The panel supplies the id, so the decision must settle even though the
-    // selection read never does.
     const timeout = new Promise((resolve) => setTimeout(() => resolve('timed out'), 50));
     await expect(Promise.race([ui.trackChanges.acceptAsync('tc-1'), timeout])).resolves.toMatchObject({
       success: true,
@@ -8813,7 +8588,6 @@ describe('public ui — track changes workflow parity (row 748)', () => {
     await ui.trackChanges.acceptAllAsync();
     expect(override).not.toHaveBeenCalled();
 
-    // The command registry still honours the override.
     await ui.commands.executeAsync(BUILT_IN_COMMAND_IDS.acceptChange, 'tc-1');
     expect(override).toHaveBeenCalledTimes(1);
   });
@@ -8874,7 +8648,6 @@ describe('public ui — track changes workflow parity (row 748)', () => {
     expect(ui.trackChanges.getSnapshot().activeId).toBe('tc-1');
     expect(ui.trackChanges.next()).toBe('tc-2');
     expect(ui.trackChanges.previous()).toBe('tc-1');
-    // wraps around
     expect(ui.trackChanges.previous()).toBe('tc-3');
   });
 
@@ -8944,8 +8717,6 @@ describe('public ui — track changes workflow parity (row 748)', () => {
       selectionTarget: WF_SELECTION_TARGET,
       activeMarks: [],
       activeCommentIds: [],
-      // Deleted replacement text is not live editable content, so the caret
-      // resolves to this adjacent insertion after the document click.
       activeChangeIds: [adjacentInsertion.id],
       text: '',
     };
@@ -9102,8 +8873,6 @@ describe('public ui — track changes workflow parity (row 748)', () => {
       },
     };
     const { superdoc } = makeWorkflowSuperdoc({
-      // Mirror the browser path: the V2 feed is ready while the Document API's
-      // independent all-story validation read is still pending.
       trackChanges: { list: () => new Promise(() => {}) },
       v2TrackedChanges: { listTrackedChanges: () => ({ items: [canonicalChange] }) },
       host: { getHandles: () => ({ review }) },
@@ -9460,8 +9229,6 @@ describe('public ui — track changes workflow parity (row 748)', () => {
       target: { kind: 'text', segments: [{ blockId: `P${index + 1}`, range: { start: 0, end: 3 } }] },
     }));
     const scrollTargetIntoView = vi.fn(async () => {
-      // Host wrappers can copy a snapshot while retaining the same logical
-      // panel target until this asynchronous navigation mirrors its new one.
       publishReviewSnapshot?.({ activeReviewTarget: activeReviewTarget && { ...activeReviewTarget } });
       return { success: true };
     });
@@ -9564,8 +9331,6 @@ describe('public ui — track changes workflow parity (row 748)', () => {
 
     expect(await ui.trackChanges.navigateNext()).toEqual({ success: true });
     expect(ui.trackChanges.getSnapshot().activeId).toBe('tc-fn');
-    // The row's story is stamped onto the story-less stored target so the host
-    // resolves carriers within the footnote story, not the body default.
     expect(scrollTargetIntoView).toHaveBeenCalledWith(
       {
         target: { ...footnoteTarget, story: footnoteStory },
@@ -9616,8 +9381,6 @@ describe('public ui — track changes workflow parity (row 748)', () => {
     const ui = createSuperDocUI({ superdoc });
 
     expect(await ui.trackChanges.navigateNext()).toEqual({ success: true });
-    // The stored body target is passed through unchanged (same reference), with
-    // no story stamped onto it and no story-scoped fallback read.
     expect(scrollTargetIntoView).toHaveBeenCalledWith(
       { target: items[0].target, block: 'center', behavior: 'auto' },
       expect.any(Function),
@@ -9647,18 +9410,12 @@ describe('public ui — track changes workflow parity (row 748)', () => {
     });
     const ui = createSuperDocUI({ superdoc });
 
-    // First hop lands on the body occurrence, story-less.
     expect(await ui.trackChanges.navigateNext()).toEqual({ success: true });
     expect(scrollTargetIntoView).toHaveBeenLastCalledWith(
       { target: bodyTarget, block: 'center', behavior: 'auto' },
       expect.any(Function),
     );
-    // Explicitly focus the header occurrence, as an inline click or review-card
-    // activation would. Default navigation remains body-scoped when body rows
-    // exist, but once a non-body occurrence is active the complete feed is used.
     expect(ui.trackChanges.setActive({ id: 'tc-dup', story: headerStory })).toBe(true);
-    // The next hop must step forward from the header occurrence, not loop back
-    // to the body row that shares the raw id.
     expect(await ui.trackChanges.navigateNext()).toEqual({ success: true });
     expect(ui.trackChanges.getSnapshot().activeId).toBe('tc-tail');
     expect(scrollTargetIntoView).toHaveBeenLastCalledWith(
@@ -9692,14 +9449,12 @@ describe('public ui — track changes workflow parity (row 748)', () => {
     });
     const ui = createSuperDocUI({ superdoc });
 
-    // A bare id resolves the first occurrence, the body row.
     expect(await ui.trackChanges.scrollTo('tc-dup')).toMatchObject({ ok: true });
     expect(scrollTargetIntoView).toHaveBeenLastCalledWith(
       expect.objectContaining({ target: bodyTarget }),
       expect.any(Function),
     );
 
-    // The row's story pins the footnote occurrence.
     expect(await ui.trackChanges.scrollTo({ id: 'tc-dup', story: footnoteStory })).toMatchObject({ ok: true });
     expect(scrollTargetIntoView).toHaveBeenLastCalledWith(
       expect.objectContaining({ target: { ...footnoteTarget, story: footnoteStory } }),
@@ -9735,9 +9490,6 @@ describe('public ui — track changes workflow parity (row 748)', () => {
     });
     const ui = createSuperDocUI({ superdoc });
 
-    // The footnote row is first, so a bare id would reveal it. An explicit
-    // body story must still reveal the body occurrence, with no story threaded
-    // into the host call (body is the host default).
     expect(await ui.trackChanges.scrollTo({ id: 'tc-dup2', story: bodyStory })).toMatchObject({ ok: true });
     expect(scrollTargetIntoView).toHaveBeenLastCalledWith(
       expect.objectContaining({ target: bodyTarget }),
@@ -9942,8 +9694,6 @@ describe('public ui — track changes workflow parity (row 748)', () => {
     for (let index = 0; index < 6 && get.mock.calls.length === 0; index += 1) await Promise.resolve();
     expect(get).toHaveBeenCalledWith({ id: 'tc-2' });
 
-    // The old reveal temporarily unmounts its carrier while the newer click is
-    // still awaiting the Document API target lookup.
     activeReviewTarget = null;
     publishReviewSnapshot?.({ activeReviewTarget });
     resolveSecondTarget?.({ id: 'tc-2', target: items[1].target });
@@ -10006,9 +9756,6 @@ describe('public ui — track changes workflow parity (row 748)', () => {
   });
 
   it('scrollTo falls back to focusTrackedChange when the host geometry path cannot resolve a structural target', async () => {
-    // `normalizeGeometryTarget` (v2-host) has no branch for `kind: 'structural'`
-    // and always fails closed with `invalid-target` — the exact gap this
-    // fallback exists to cover.
     const structuralTarget = {
       kind: 'structural',
       address: { kind: 'entity', entityType: 'trackedChange', entityId: 'tc-struct' },
@@ -10028,17 +9775,10 @@ describe('public ui — track changes workflow parity (row 748)', () => {
       { target: structuralTarget, block: 'center', behavior: 'auto' },
       expect.any(Function),
     );
-    // Body-scoped: no story known, so the fallback receives the bare id.
     expect(focusTrackedChange).toHaveBeenCalledWith('tc-struct');
   });
 
   it('scrollTo threads a legacy-imported Word revision id into the focusTrackedChange fallback', async () => {
-    // The canonical public id alone does not always match the painted carrier:
-    // a row imported from a legacy Word revision can be painted with the raw
-    // `w:id`, not the canonical id (`create-v2-tracked-changes-adapter.test.js`
-    // pins this alias path as necessary for such rows). The fallback must
-    // thread the row's provenance through as `importedId` so the carrier
-    // lookup can try both.
     const structuralTarget = {
       kind: 'structural',
       address: { kind: 'entity', entityType: 'trackedChange', entityId: 'tc-struct-imported' },
@@ -10124,10 +9864,6 @@ describe('public ui — track changes workflow parity (row 748)', () => {
   });
 
   it('scrollTo threads story into the focusTrackedChange fallback so a non-body occurrence is not collapsed to body', async () => {
-    // A bare id always resolves to BODY_STORY in `resolveTrackedChangeTarget`
-    // (browser-shell adapter) — passing one here for a footnote/header row
-    // would silently scroll to a different (body) occurrence sharing the
-    // same raw id.
     const footnoteStory = { kind: 'story', storyType: 'footnote', noteId: '3' } as const;
     const structuralTarget = {
       kind: 'structural',
@@ -10164,7 +9900,6 @@ describe('public ui — track changes workflow parity (row 748)', () => {
     const { superdoc } = makeWorkflowSuperdoc({
       trackChanges: { list: () => ({ items: rows }) },
       host: { scrollTargetIntoView },
-      // no v2TrackedChanges facade exposed
     });
     const ui = createSuperDocUI({ superdoc });
 
@@ -10246,8 +9981,6 @@ describe('public ui — track changes workflow parity (row 748)', () => {
     const { superdoc } = makeWorkflowSuperdoc({ trackChanges: { list: () => ({ items }) } });
     const ui = createSuperDocUI({ superdoc });
     const initialActiveId = ui.trackChanges.getSnapshot().activeId;
-    // The scroll fails closed (no host capability); the optimistic activeId
-    // move rolls back atomically, matching main's rollback-on-failure contract.
     expect(await ui.trackChanges.navigateNext()).toEqual({ success: false });
     expect(ui.trackChanges.getSnapshot().activeId).toBe(initialActiveId);
   });
@@ -10348,11 +10081,8 @@ describe('public ui — track changes workflow parity (row 748)', () => {
     const ui = createSuperDocUI({ superdoc });
     expect(ui.trackChanges.setActive('tc-2')).toBe(true);
     expect(ui.trackChanges.getSnapshot().activeId).toBe('tc-2');
-    // Idempotent re-activation of the already-active id is accepted.
     expect(ui.trackChanges.setActive('tc-2')).toBe(true);
-    // A non-null id that matches no current item fails closed.
     expect(ui.trackChanges.setActive('tc-missing')).toBe(false);
-    // Clearing is always accepted.
     expect(ui.trackChanges.setActive(null)).toBe(true);
     expect(ui.trackChanges.getSnapshot().activeId).toBeNull();
   });
@@ -10365,13 +10095,7 @@ describe('public ui — track changes workflow parity (row 748)', () => {
 
   it('setActive({ id, story }) fails closed until all-story tracked changes are ready', async () => {
     const footnoteStory = { kind: 'story', storyType: 'footnote', id: '1' };
-    const list = vi.fn((input?: { in?: unknown }) =>
-      input?.in === 'all'
-        ? new Promise(() => {
-            // Keep the all-story read pending.
-          })
-        : { items: [] },
-    );
+    const list = vi.fn((input?: { in?: unknown }) => (input?.in === 'all' ? new Promise(() => {}) : { items: [] }));
     const { superdoc } = makeWorkflowSuperdoc({ trackChanges: { list } });
     const ui = createSuperDocUI({ superdoc });
 
@@ -10705,9 +10429,6 @@ describe('public ui — track changes workflow parity (row 748)', () => {
       },
     };
     const scrollTargetIntoView = vi.fn(async () => {
-      // A deep virtualized paint releases an existing carrier. If scrollTo
-      // leaves the matching host focus installed, this null notification
-      // supersedes its optimistic revision despite the successful landing.
       review.clearActiveReviewTarget();
       return { success: true };
     });
@@ -11280,9 +11001,6 @@ describe('public ui — content controls workflow parity (row 738)', () => {
       host: { scrollTargetIntoView },
     });
     const ui = createSuperDocUI({ superdoc });
-    // No selectionTargets.apply host capability is wired in this mock, so the
-    // caret-placement step is a no-op; focus still succeeds via the scroll -
-    // matching main's "lock/viewing mode never make it fail" semantics.
     expect(await ui.contentControls.focus({ id: 'cc-2' })).toEqual({ success: true });
     expect(scrollTargetIntoView).toHaveBeenCalledWith({
       target: ccItems[1].selectionTarget,
@@ -11377,8 +11095,6 @@ describe('public ui — content controls workflow parity (row 738)', () => {
       contentControls: { list: () => ({ items: [{ ...ccItems[0], selectionTarget: null }] }) },
     });
     const ui = createSuperDocUI({ superdoc });
-    // The control IS found - it just has no resolvable anchor, the same
-    // failure family as a routable scroll that fails, not "no such control".
     expect(await ui.contentControls.focus({ id: 'cc-1' })).toEqual({ success: false, reason: 'not-reachable' });
   });
 });
@@ -12070,7 +11786,6 @@ describe('public ui — document control parity (row 742)', () => {
     instanceEventListeners.get('active-editor-change')?.();
     expect(ui.document.getSnapshot().dirty).toBe(true);
 
-    // Exporting bytes is not persistence: the host's save event leaves A dirty.
     listenersByHost.get(hostA)?.({ type: 'save:completed', saveId: 's1', byteLength: 10 });
     expect(ui.document.getSnapshot().dirty).toBe(true);
   });
@@ -12146,7 +11861,6 @@ describe('public ui — document control parity (row 742)', () => {
     hostEventListeners.at(-1)?.({ type: 'document:mutated', source: 'input', revision });
     expect(ui.document.getSnapshot().dirty).toBe(true);
 
-    // The host reopened the remote document and reset its revision.
     revision = 0;
     hostEventListeners.at(-1)?.({
       type: 'collaboration:document-replaced',
@@ -12224,13 +11938,10 @@ describe('public ui — document control parity (row 742)', () => {
       return { ui, emit: (event: Record<string, unknown>) => hostEventListeners.at(-1)?.(event) };
     };
 
-    // A dry-run preview emits `mutation:committed` with `dryRun: true`.
     const preview = mountUi();
     preview.emit({ type: 'mutation:committed', origin: 'command', dryRun: true, receipt: { success: true } });
     expect(preview.ui.document.getSnapshot().dirty).toBe(false);
 
-    // Applying a list a range already has commits a synthetic `changed: false`
-    // receipt: the toolbar sees success, but no document bytes changed.
     const noop = mountUi();
     noop.emit({ type: 'mutation:committed', origin: 'command', receipt: { success: true, changed: false } });
     expect(noop.ui.document.getSnapshot().dirty).toBe(false);
@@ -12243,7 +11954,6 @@ describe('public ui — document control parity (row 742)', () => {
     typedNoop.emit({ type: 'mutation:committed', origin: 'command', receipt: { success: true, noop: true } });
     expect(typedNoop.ui.document.getSnapshot().dirty).toBe(false);
 
-    // A real committed mutation still marks the document dirty.
     const edit = mountUi();
     edit.emit({ type: 'mutation:committed', origin: 'command', receipt: { success: true } });
     expect(edit.ui.document.getSnapshot().dirty).toBe(true);
@@ -12301,15 +12011,7 @@ describe('public ui — document control parity (row 742)', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Plan B command catalog (Workstream 9, row 747): the descriptor catalog is the
-// single source of truth for built-in command ids, aliases, routes, mutation
-// policy, payload normalization, and deferred/unsupported reasons. Every v1
-// headless-toolbar id has an explicit, fail-closed state.
-// ---------------------------------------------------------------------------
-
 describe('public ui — Plan B command catalog (row 747)', () => {
-  // The 43 v1 headless-toolbar built-in command ids.
   const V1_HEADLESS_TOOLBAR_IDS = [
     'bold',
     'italic',
@@ -12398,11 +12100,9 @@ describe('public ui — Plan B command catalog (row 747)', () => {
     for (const id of V1_HEADLESS_TOOLBAR_IDS) {
       const state = ui.commands.get(id).getState();
       expect(ui.commands.has(id)).toBe(true);
-      // Either routed-and-enabled, or disabled with a stable reason — never opaque.
       const ok = state.enabled === true || typeof state.reason === 'string';
       expect(ok, `command ${id} must be routed or carry a reason`).toBe(true);
       if (!state.enabled) {
-        // A disabled command never mutates.
         expect(await ui.commands.execute(id)).toBe(false);
       }
     }
@@ -12414,8 +12114,6 @@ describe('public ui — Plan B command catalog (row 747)', () => {
     expect(ui.commands.ids).toContain('text-align');
     expect(ui.commands.ids).toContain('table-insert');
     const snapshot = ui.toolbar.getSnapshot();
-    // Table cell-context commands surface visibly with the precise context-facade
-    // gap reason (the catalog produces no generic command-deferred reason).
     expect(snapshot.commands['table-delete-row']).toMatchObject({
       disabled: true,
       reason: SUPERDOC_UI_REASONS.tableContextUnavailable,
@@ -12426,7 +12124,6 @@ describe('public ui — Plan B command catalog (row 747)', () => {
     const decide = vi.fn(() => ({ success: true }));
     const superdoc = makeDocSuperdocForCatalog(decide);
     const ui = createSuperDocUI({ superdoc });
-    // Alias enabled exactly like acceptChange (an active change is selected).
     expect(ui.commands.get('track-changes-accept-selection').getState()).toMatchObject({
       enabled: true,
       supported: true,
@@ -12472,7 +12169,6 @@ describe('public ui — Plan B command catalog (row 747)', () => {
       },
     });
     const ui = createSuperDocUI({ superdoc });
-    // "12pt" → numeric 12, passed with the resolved selection target.
     await ui.toolbar.execute('font-size', '12pt');
     expect(fontSize).toHaveBeenCalledWith({ target: SELECTION_TARGET, value: 12 }, { offsetSpace: 'kernel' });
     fontSize.mockClear();
@@ -12496,7 +12192,6 @@ describe('public ui — Plan B command catalog (row 747)', () => {
     });
     const ui = createSuperDocUI({ superdoc });
     expect(ui.commands.get('text-color').getState()).toMatchObject({ enabled: true, supported: true });
-    // Bare 6-hex normalizes to #RRGGBB.
     expect(await ui.toolbar.execute('text-color', 'ff0000')).toEqual({ success: true });
     expect(color).toHaveBeenCalledWith({ target: SELECTION_TARGET, value: '#ff0000' }, { offsetSpace: 'kernel' });
     expect(await ui.toolbar.execute('highlight-color', '#00FF00')).toEqual({ success: true });
@@ -12504,9 +12199,6 @@ describe('public ui — Plan B command catalog (row 747)', () => {
   });
 
   it('publishes an optimistic inline value only after an async mutation settles successfully', async () => {
-    // The synchronous-capture branch is gone (SD-3706 §5): a sync result relies
-    // on the authoritative post-settlement re-read, and promise-backed results
-    // publish the optimistic value only when the receipt resolves successfully.
     let selectionInfo: unknown = SELECTION_INFO;
     let notifySelection = () => {};
     const highlight = vi.fn(() => Promise.resolve({ success: true }));
@@ -12696,9 +12388,7 @@ describe('public ui — Plan B command catalog (row 747)', () => {
     const ui = createSuperDocUI({ superdoc });
     expect(ui.commands.get('clear-formatting').getState()).toMatchObject({ enabled: true, supported: true });
     await ui.toolbar.execute('clear-formatting');
-    // Inline patch is skipped at caret — adjacent run props are untouched.
     expect(formatApply).not.toHaveBeenCalled();
-    // setStyleRef is called at caret — it changes only pStyle without clearing runs.
     expect(setStyleRef).toHaveBeenCalledWith(
       expect.objectContaining({ target: expect.objectContaining({ nodeId: 'P1' }), styleId: 'Normal' }),
     );
@@ -12854,7 +12544,6 @@ describe('public ui — Plan B command catalog (row 747)', () => {
   });
 
   it('resolves as success when lists.remove rejects on a non-list paragraph (sync)', async () => {
-    // The v2 kernel rejects listRemove with 'list-not-a-list-item' for ordinary paragraphs.
     const listsRemove = vi.fn(() => ({ success: false, code: 'list-not-a-list-item' }));
     const superdoc = makeCatalogSuperdoc({
       doc: {
@@ -12875,8 +12564,6 @@ describe('public ui — Plan B command catalog (row 747)', () => {
   });
 
   it('resolves as success when lists.remove rejects on a non-list paragraph (async/worker-backed)', async () => {
-    // Promise-backed implementations set r.immediate = true regardless of outcome, so the
-    // filter must happen at the settled level, not the immediate level.
     const listsRemove = vi.fn(() => Promise.resolve({ success: false, code: 'list-not-a-list-item' }));
     const superdoc = makeCatalogSuperdoc({
       doc: {
@@ -12907,7 +12594,6 @@ describe('public ui — Plan B command catalog (row 747)', () => {
       },
     });
     const ui = createSuperDocUI({ superdoc });
-    // Bold already active at the selection → toggling sends value: false.
     expect(ui.commands.get('bold').getState()).toMatchObject({ enabled: true, active: true });
     await ui.toolbar.execute('bold');
     expect(bold).toHaveBeenCalledWith({ target: SELECTION_TARGET, value: false }, { offsetSpace: 'kernel' });
@@ -12996,8 +12682,6 @@ describe('public ui — Plan B command catalog (row 747)', () => {
       const current = vi.fn(() => {
         if (!active) return caret;
         return Promise.resolve().then(() => {
-          // Native input ACK and its applied frame can advance the epoch while
-          // the ordered worker read already describes the same final range.
           if (++commandReads <= 2) {
             hostSnapshot = {
               anchor: { blockId: 'P1', blockOffset: identity === 'different-offsets' ? 1 : 0 },
@@ -13116,12 +12800,7 @@ describe('public ui — Plan B command catalog (row 747)', () => {
     ui.destroy();
   });
 
-  // --- Style-cascade-aware toggle-mark active state (SD-3860) --------------
-
   it('shows the bold button active for style-inherited bold with no direct rPr (SD-3860)', async () => {
-    // No `activeMarks` on the raw selection (no direct <w:b/>), but the
-    // mounted projection's run.bold is the cascade-resolved effective value
-    // (e.g. inherited from a Heading style) - the button must still light up.
     const host = {
       readMountedProjectionBlocks: () => [
         {
@@ -13145,11 +12824,6 @@ describe('public ui — Plan B command catalog (row 747)', () => {
   });
 
   it('a single click removes style-inherited bold instead of writing a redundant direct override (SD-3860)', async () => {
-    // Reproduces the double-click bug: without cascade awareness, the first
-    // click would see active=false (no direct mark) and send value: true (a
-    // visual no-op, since the style already made it bold) - only a SECOND
-    // click would actually turn it off. The fix must send value: false on the
-    // very first click.
     const bold = vi.fn(() => ({ success: true }));
     const host = {
       readMountedProjectionBlocks: () => [
@@ -13229,8 +12903,6 @@ describe('public ui — Plan B command catalog (row 747)', () => {
         selection: { current: () => SELECTION_INFO },
         format: { bold: vi.fn(), readEffectiveInlineUniformity },
       },
-      // No host at all: the mounted-projection read has no source to consult
-      // and must fall through to the worker uniformity read.
     });
     const ui = createSuperDocUI({ superdoc });
     ui.commands.get('bold').getState();
@@ -13342,8 +13014,6 @@ describe('public ui — Plan B command catalog (row 747)', () => {
       }));
       const { superdoc, selection, rawTarget, setCellIntent } =
         makeCellUniformitySuperdoc(readEffectiveInlineUniformity);
-      // Keep identical character endpoints to prove that the private cell recipe
-      // cannot reuse an ordinary character uniformity cache entry.
       selection.selectionTarget = rawTarget;
       const ui = createSuperDocUI({ superdoc });
       await Promise.resolve();
@@ -13390,9 +13060,6 @@ describe('public ui — Plan B command catalog (row 747)', () => {
   });
 
   it('a just-typed pending-mark toggle still wins over the effective (cascade-resolved) mark check (SD-3654 regression)', async () => {
-    // The pending store is only ever set for a genuine collapsed-caret toggle
-    // and must stay authoritative regardless of what the mounted projection's
-    // effectively-resolved bold says (here: effectively bold from the style).
     const caretPoint = { kind: 'text', blockId: 'P1', offset: 1 };
     const caretTarget = { kind: 'selection', start: caretPoint, end: caretPoint };
     const caretSelection = {
@@ -13626,8 +13293,6 @@ describe('public ui — Plan B command catalog (row 747)', () => {
         ui.commands.execute('bold');
         expect(bold).toHaveBeenCalledTimes(1);
 
-        // Change the live host and UI selection while the second toggle waits
-        // for paint. The old command must keep its own cell or character scope.
         cells = !queuedCellSelection;
         if (queuedCellSelection) {
           liveTarget = {
@@ -14035,7 +13700,6 @@ describe('public ui — Plan B command catalog (row 747)', () => {
     await ui.toolbar.execute('zoom', 200);
     expect(setZoom).toHaveBeenCalledWith(200);
     setZoom.mockClear();
-    // Legacy fraction-style values are converted to percentages.
     await ui.toolbar.execute('zoom', 1.25);
     expect(setZoom).toHaveBeenCalledWith(125);
   });
@@ -14061,7 +13725,6 @@ describe('public ui — Plan B command catalog (row 747)', () => {
     const setDocumentMode = vi.fn();
     const superdoc = makeCatalogSuperdoc({ mode: 'viewing', instance: { setDocumentMode } });
     const ui = createSuperDocUI({ superdoc });
-    // document-mode is a control, not a mutation — enabled even in viewing mode.
     expect(ui.commands.get('document-mode').getState()).toMatchObject({
       enabled: true,
       supported: true,
@@ -14080,7 +13743,6 @@ describe('public ui — Plan B command catalog (row 747)', () => {
       instance: { setMeasurementUnit, getMeasurementUnit: () => 'cm' },
     });
     const ui = createSuperDocUI({ superdoc });
-    // A view control (not a mutation) — enabled even in viewing mode, value read live.
     expect(ui.commands.get('measurement-unit').getState()).toMatchObject({
       enabled: true,
       supported: true,
@@ -14101,9 +13763,6 @@ describe('public ui — Plan B command catalog (row 747)', () => {
   });
 
   it('recomputes the measurement-unit command value on a measurement-unit-change event', async () => {
-    // A programmatic setMeasurementUnit writes the store then emits
-    // 'measurement-unit-change'. The controller must recompute so the command
-    // value reflects the live unit immediately, without an unrelated event.
     const handlers = new Map<string, Array<(...args: unknown[]) => void>>();
     let currentUnit: 'in' | 'cm' = 'in';
     const setMeasurementUnit = vi.fn((unit: 'in' | 'cm') => {
@@ -14130,7 +13789,6 @@ describe('public ui — Plan B command catalog (row 747)', () => {
     };
     const ui = createSuperDocUI({ superdoc });
 
-    // The controller subscribes to the measurement-unit-change lifecycle event.
     expect(handlers.has('measurement-unit-change')).toBe(true);
     expect(ui.commands.get('measurement-unit').getState().value).toBe('in');
 
@@ -14141,7 +13799,6 @@ describe('public ui — Plan B command catalog (row 747)', () => {
 
     await ui.toolbar.execute('measurement-unit', 'cm');
     expect(setMeasurementUnit).toHaveBeenCalledWith('cm');
-    // Command value tracks the live unit after the emitted recompute.
     expect(ui.commands.get('measurement-unit').getState().value).toBe('cm');
     expect(latestValue).toBe('cm');
   });
@@ -14192,7 +13849,7 @@ describe('public ui — Plan B command catalog (row 747)', () => {
   });
 
   it('reports operation-unavailable for instance-routed commands when the host lacks the method', async () => {
-    const superdoc = makeCatalogSuperdoc(); // no setZoom/setDocumentMode on the instance
+    const superdoc = makeCatalogSuperdoc();
     const ui = createSuperDocUI({ superdoc });
     const zoom = ui.commands.get('zoom').getState();
     expect(zoom.enabled).toBe(false);
@@ -14201,15 +13858,7 @@ describe('public ui — Plan B command catalog (row 747)', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Block / paragraph / list / link / create command routing (Workstreams 3-4,
-// row 747): the families that were previously command-deferred now route
-// through public v2 surfaces, resolving target/context from the live selection
-// (blockId === public block nodeId === paraId in the v2 adapter).
-// ---------------------------------------------------------------------------
-
 describe('public ui — block / paragraph / list / link / create routing (row 747)', () => {
-  // Two-block selection so per-block application is observable.
   const MULTI_TARGET = {
     kind: 'text',
     segments: [
@@ -14251,9 +13900,7 @@ describe('public ui — block / paragraph / list / link / create routing (row 74
       selectionInfo?: unknown;
       mode?: string;
       editorExtra?: Record<string, unknown>;
-      /** SD-4816: skip auto-mirroring `docExtra.hyperlinks` onto `host.getHandles().editing.hyperlinks`. */
       noHyperlinkHostMirror?: boolean;
-      /** SD-4816: skip auto-mirroring `docExtra.create.image` onto `host.getHandles().editing.images`. */
       noImageHostMirror?: boolean;
     } = {},
   ) {
@@ -14269,13 +13916,6 @@ describe('public ui — block / paragraph / list / link / create routing (row 74
             activeChangeIds: [] as string[],
             text: 'hello',
           };
-    // SD-4816 §5: `link`'s wrap/insert/patch and `image`'s create now route
-    // through the trusted `host.getHandles().editing.hyperlinks`/`.images`
-    // surfaces, not the raw `doc.hyperlinks`/`doc.create.image` facade —
-    // mirror whatever `docExtra.hyperlinks`/`docExtra.create.image` a test
-    // provides onto those host surfaces too, so existing link/image tests
-    // (which only set up the facade-shaped `docExtra`) keep working against
-    // the new call sites.
     const existingHost = (opts.editorExtra as { host?: Record<string, unknown> } | undefined)?.host;
     const createExtra = docExtra.create as { image?: unknown } | undefined;
     const mirrorHyperlinks = Boolean(docExtra.hyperlinks) && !opts.noHyperlinkHostMirror;
@@ -14969,9 +14609,6 @@ describe('public ui — block / paragraph / list / link / create routing (row 74
     notifyHostEvent({ type: 'mutation:committed', receipt });
     expect(ui.commands.get('text-align').getState().value).toBe('center');
 
-    // Clicking the toolbar can briefly make the worker selection unreadable.
-    // That transient selection-required snapshot must not reset the icon while
-    // the successful paragraph mutation is waiting for its painted projection.
     selectionInfo.target = null;
     selectionInfo.selectionTarget = null;
     notifySelection();
@@ -15036,8 +14673,6 @@ describe('public ui — block / paragraph / list / link / create routing (row 74
     expect(ui.commands.get('text-align').getState().value).toBeUndefined();
     const settlement = ui.toolbar.executeAsync('text-align', 'center');
 
-    // Large selections cannot be authoritatively probed, but they still expose
-    // the successful pick while its paint is pending.
     expect(ui.commands.get('text-align').getState().value).toBe('center');
 
     resolvePaint();
@@ -15561,9 +15196,6 @@ describe('public ui — block / paragraph / list / link / create routing (row 74
   });
 
   it('reflects the effective (inherited) font/size from the layout when a run has no direct override (SD-3652)', async () => {
-    // Runs whose font comes from the style/docDefaults/theme have no direct rFonts,
-    // so the Document API query projects nothing. Fall back to the resolved value
-    // the layout already computed (matched to the selection by source node id).
     const projectionBlocks = [
       {
         kind: 'paragraph',
@@ -15588,7 +15220,6 @@ describe('public ui — block / paragraph / list / link / create routing (row 74
       { editorExtra: { host } },
     );
     const ui = createSuperDocUI({ superdoc });
-    // CSS stack normalized to the named family; px normalized to points.
     expect(ui.commands.get('font-family').getState().value).toBe('Cambria');
     expect(ui.commands.get('font-size').getState().value).toBe('14');
     expect(readMountedProjectionBlocksByIds).toHaveBeenCalledWith(['P1', 'P2']);
@@ -15596,11 +15227,6 @@ describe('public ui — block / paragraph / list / link / create routing (row 74
   });
 
   it('resolves a uniform font for a selection including an unmounted block via the effective-inline read (SD-3706)', async () => {
-    // Select-all on a large document never mounts the tail, so the layout
-    // projection cannot prove uniformity - the producer consults the internal
-    // worker-side `format.readEffectiveInlineUniformity` read instead. A
-    // uniform verdict shows the concrete font; the mounted subset is never
-    // reported as representative on its own.
     const readEffectiveInlineUniformity = vi.fn(() => ({
       success: true,
       values: {
@@ -15609,8 +15235,6 @@ describe('public ui — block / paragraph / list / link / create routing (row 74
       },
     }));
     const host = {
-      // P2 intentionally absent from the mounted projection: the layout read
-      // fails closed and the uniformity read is the authority.
       readMountedProjectionBlocks: () => [
         {
           kind: 'paragraph',
@@ -15647,7 +15271,6 @@ describe('public ui — block / paragraph / list / link / create routing (row 74
     );
     const ui = createSuperDocUI({ superdoc });
     ui.commands.get('font-family').getState();
-    // The async read settles through the shared read cache.
     await Promise.resolve();
     await Promise.resolve();
     expect(ui.commands.get('font-family').getState().value).toBe('Cambria');
@@ -15700,17 +15323,10 @@ describe('public ui — block / paragraph / list / link / create routing (row 74
     ui.commands.get('font-family').getState();
     await Promise.resolve();
     await Promise.resolve();
-    // Settled mixed selection never adopts the mounted subset's font.
     expect(ui.commands.get('font-family').getState().value).toBeUndefined();
   });
 
   it('resolves the caret font with half-open run intervals at all three tab-boundary positions (SD-3706)', () => {
-    // Hanging-indent list items carry a tab run alongside text runs. The caret
-    // rule is half-open [start, end) for all but the final run: at the
-    // boundary AFTER the leading tab the caret reports the FOLLOWING text run
-    // (deliberate divergence from Word's preceding-character rule - the tab is
-    // list-marker chrome); at paragraph end, the final text-bearing run.
-    // Visible offsets: tab[0,1) "AAAA"[1,5) "BBBB"[5,9).
     const host = {
       readMountedProjectionBlocks: () => [
         {
@@ -15747,18 +15363,13 @@ describe('public ui — block / paragraph / list / link / create routing (row 74
       );
       return createSuperDocUI({ superdoc }).commands.get('font-family').getState().value;
     };
-    // Before the tab: the tab run's own font.
     expect(fontAtCaret(0)).toBe('Courier New');
-    // After the tab: the FOLLOWING text run, not the tab.
     expect(fontAtCaret(1)).toBe('Times New Roman');
-    // Paragraph end: the final text-bearing run.
     expect(fontAtCaret(9)).toBe('Courier New');
-    // Interior boundary between two text runs: the following run (half-open).
     expect(fontAtCaret(5)).toBe('Courier New');
   });
 
   it('does not override a direct font with the resolved layout value (SD-3652)', async () => {
-    // A run with a direct font wins; the layout fallback only fills inherited fonts.
     const host = {
       readMountedProjectionBlocks: () => [
         {
@@ -15792,8 +15403,6 @@ describe('public ui — block / paragraph / list / link / create routing (row 74
   });
 
   it('resolves the effective font for a caret inside a nested table cell (SD-3652)', () => {
-    // Table-cell paragraphs are nested under table.rows[].cells[].blocks[], not
-    // top-level; the traversal must descend to match the cell's source node id.
     const host = {
       readMountedProjectionBlocks: () => [
         {
@@ -15829,8 +15438,6 @@ describe('public ui — block / paragraph / list / link / create routing (row 74
   });
 
   it('matches a projection block by block.id when it has no sourceNodeId (SD-3652)', () => {
-    // Some projected blocks are identifiable by block.id rather than a source
-    // anchor; the lookup must fall back to block.id.
     const host = {
       readMountedProjectionBlocks: () => [
         { kind: 'paragraph', id: 'P1', runs: [{ kind: 'text', text: 'x', fontFamily: 'Tahoma, sans-serif' }] },
@@ -15848,9 +15455,6 @@ describe('public ui — block / paragraph / list / link / create routing (row 74
   });
 
   it('resolves color and highlight effective-at-caret from the run, like font/size (SD-3654)', () => {
-    // After a stored color/highlight mark is consumed by the first insert, the
-    // caret has no direct projection - the swatch must still reflect the run's
-    // color/highlight (resolved from the layout) instead of resetting.
     const host = {
       readMountedProjectionBlocks: () => [
         { kind: 'paragraph', id: 'P1', runs: [{ kind: 'text', text: 'x', color: '#ff0000', highlight: '#ffff00' }] },
@@ -15868,7 +15472,6 @@ describe('public ui — block / paragraph / list / link / create routing (row 74
     expect(ui.commands.get('highlight-color').getState().value).toBe('#FFFF00');
   });
 
-  // --- Font/size stored marks at a collapsed caret (SD-3652) ----------------
   const caretSelectionInfo = (blockId: string, offset: number) => {
     const point = { kind: 'text', blockId, offset };
     const target = { kind: 'selection', start: point, end: point };
@@ -16837,16 +16440,12 @@ describe('public ui — block / paragraph / list / link / create routing (row 74
     expect(ui.commands.get('font-family').getState().value).toBe('Arial');
     expect(ui.commands.get('font-size').getState().value).toBe('11');
 
-    // The receipt has settled, but the next native input has no current paint.
-    // The host correctly refuses its strict applied-presentation read.
     foreground = { active: 0, pending: 1 };
     applied = null;
     publishSelection?.();
     expect.soft(ui.commands.get('font-family').getState().value).toBe('Arial');
     expect.soft(ui.commands.get('font-size').getState().value).toBe('11');
 
-    // The applied scene can advance before the UI's selection subscription.
-    // A passive recompute must not combine that new paint with the old caret.
     foreground = { active: 0, pending: 0 };
     selection = caretSelectionInfo('P2', 0);
     applied = { selection, inlineStyle: { fontFamily: 'Cambria', fontSize: '15' } };
@@ -16858,7 +16457,6 @@ describe('public ui — block / paragraph / list / link / create routing (row 74
     expect(ui.commands.get('font-family').getState().value).toBe('Cambria');
     expect(ui.commands.get('font-size').getState().value).toBe('15');
 
-    // A settled unavailable font is truthful, and overwrites the hold.
     applied = { selection, inlineStyle: {} };
     publishSelection?.();
     expect(ui.commands.get('font-family').getState().value).toBeUndefined();
@@ -16866,8 +16464,6 @@ describe('public ui — block / paragraph / list / link / create routing (row 74
     applied = { selection, inlineStyle: { fontFamily: 'Cambria', fontSize: '15' } };
     publishSelection?.();
 
-    // Leaving a caret retires its hold, even if that caret is revisited before
-    // another source presentation settles.
     applied = null;
     foreground = { active: 0, pending: 1 };
     selection = caretSelectionInfo('P3', 0);
@@ -17325,12 +16921,10 @@ describe('public ui — block / paragraph / list / link / create routing (row 74
       { selectionInfo: caretSelectionInfo('P1', 1), editorExtra: { host } },
     );
     const ui = createSuperDocUI({ superdoc });
-    // "Set the font, then type" flow: the pick must register at a caret.
     expect(ui.commands.get('font-family').getState()).toMatchObject({ enabled: true, supported: true });
   });
 
   it('keeps font-family disabled at a caret when the host cannot store pending marks (SD-3652)', () => {
-    // No setPendingInlineFormat -> no place to hold the pick, so fail closed.
     const host = { getHandles: () => ({ editing: { selection: { subscribe: () => () => {} } } }) };
     const superdoc = makeBlockSuperdoc(
       { format: { fontFamily: vi.fn() } },
@@ -17358,8 +16952,6 @@ describe('public ui — block / paragraph / list / link / create routing (row 74
   });
 
   it('executeAsync reflects a pending-store success at a caret, not false (SD-3652)', async () => {
-    // The built-in toolbar uses executeAsync; the caret pending-store path must
-    // settle as a success so the pick is not reported as a failed command.
     const setPendingInlineFormat = vi.fn();
     const host = storeCapableHost({ setPendingInlineFormat });
     const superdoc = makeBlockSuperdoc(
@@ -17384,8 +16976,6 @@ describe('public ui — block / paragraph / list / link / create routing (row 74
   });
 
   it('reflects the caret run font in a mixed-font paragraph instead of blanking (SD-3652)', () => {
-    // Caret at offset 5 sits inside 'def' (chars [3,6)); the combobox must show
-    // that run's font, not blank (as whole-block uniformity would give).
     const host = storeCapableHost({
       readMountedProjectionBlocks: () => [
         {
@@ -17407,8 +16997,6 @@ describe('public ui — block / paragraph / list / link / create routing (row 74
   });
 
   it('reports the selected range font in a mixed-font paragraph, not the whole block (SD-3652)', () => {
-    // Selecting the uniform 'def' (Courier) inside a paragraph that also holds
-    // 'abc' (Arial) must show Courier - not blank, as whole-block uniformity gave.
     const host = storeCapableHost({
       readMountedProjectionBlocks: () => [
         {
@@ -17421,7 +17009,6 @@ describe('public ui — block / paragraph / list / link / create routing (row 74
         },
       ],
     });
-    // Range selection over offsets [3,6) = 'def'.
     const segTarget = { kind: 'text', segments: [{ blockId: 'P1', range: { start: 3, end: 6 } }] };
     const selectionInfo = {
       empty: false,
@@ -17442,8 +17029,6 @@ describe('public ui — block / paragraph / list / link / create routing (row 74
   });
 
   it('blanks the font for a selection spanning two fonts (SD-3652)', () => {
-    // Selecting across BOTH 'abc' (Arial) and 'def' (Courier) is genuinely mixed
-    // -> blank, matching Word.
     const host = storeCapableHost({
       readMountedProjectionBlocks: () => [
         {
@@ -17663,8 +17248,6 @@ describe('public ui — block / paragraph / list / link / create routing (row 74
     });
   });
 
-  // --- Stored inline marks on a collapsed caret (SD-3654) -------------------
-  // A collapsed caret carries `empty: true` but still sits in a block.
   const COLLAPSED_CARET_INFO = {
     empty: true,
     target: { kind: 'text', segments: [{ blockId: 'P1', range: { start: 0, end: 0 } }] },
@@ -18258,12 +17841,10 @@ describe('public ui — block / paragraph / list / link / create routing (row 74
     const { superdoc, host } = makeCaretSuperdocWithPendingHost({ format: { bold: vi.fn() } });
     const ui = createSuperDocUI({ superdoc });
 
-    // Enabled (not range-selection-required) because the caret can store a mark.
     expect(ui.commands.get('bold').getState()).toMatchObject({ enabled: true, supported: true, active: false });
 
     await ui.toolbar.execute('bold');
     expect(host.setPendingInlineFormat).toHaveBeenCalledWith('bold', true);
-    // Now the button reflects the stored mark as active.
     expect(ui.commands.get('bold').getState().active).toBe(true);
   });
 
@@ -18289,8 +17870,6 @@ describe('public ui — block / paragraph / list / link / create routing (row 74
     const ui = createSuperDocUI({ superdoc });
     await ui.toolbar.execute('text-color', '#FF0000');
     expect(host.setPendingInlineFormat).toHaveBeenCalledWith('color', '#FF0000');
-    // A "None"/cleared value at a caret stores a pending null so the next typed
-    // text is explicitly cleared, rather than inheriting the neighbour's color.
     await ui.toolbar.execute('text-color', null);
     expect(host.setPendingInlineFormat).toHaveBeenLastCalledWith('color', null);
   });
@@ -18314,16 +17893,12 @@ describe('public ui — block / paragraph / list / link / create routing (row 74
   }
 
   it('retires a stored mark once the selection reflects it (SD-3654 reconcile)', async () => {
-    // Selection already reports bold → the armed mark is redundant and is cleared,
-    // handing the button off to the real marks with no gap.
     const { superdoc, clearPendingInlineFormat } = makePreArmedCaretSuperdoc(['bold']);
     createSuperDocUI({ superdoc });
     expect(clearPendingInlineFormat).toHaveBeenCalledWith('bold');
   });
 
   it('keeps a stored mark active while the selection has not caught up (SD-3654 reconcile)', async () => {
-    // Selection does not yet report bold (the async format has not landed) → keep
-    // the mark armed so the toolbar button stays active instead of blinking off.
     const { superdoc, clearPendingInlineFormat } = makePreArmedCaretSuperdoc([]);
     const ui = createSuperDocUI({ superdoc });
     expect(clearPendingInlineFormat).not.toHaveBeenCalled();
@@ -18353,9 +17928,6 @@ describe('public ui — block / paragraph / list / link / create routing (row 74
   });
 
   it('does not retire a pending null ("None") value on reconcile (SD-3654)', async () => {
-    // A pending null is an explicit clear-on-next-insert. A collapsed caret
-    // projects no color, so `current == null` would spuriously match and retire
-    // it before the insert applies it - reconcile must skip it.
     const store = new Map<string, boolean | string | number | null>([['color', null]]);
     const clearPendingInlineFormat = vi.fn((method?: string) =>
       method === undefined ? store.clear() : store.delete(method),
@@ -18375,7 +17947,6 @@ describe('public ui — block / paragraph / list / link / create routing (row 74
   });
 
   it('inline commands still fail closed on a collapsed caret when the host cannot store marks (SD-3654)', async () => {
-    // No host pending API → the classic range-selection-required posture holds.
     const superdoc = makeBlockSuperdoc({ format: { bold: vi.fn() } }, { selectionInfo: COLLAPSED_CARET_INFO });
     const ui = createSuperDocUI({ superdoc });
     expect(ui.commands.get('bold').getState()).toMatchObject({
@@ -19790,8 +19361,6 @@ describe('public ui — block / paragraph / list / link / create routing (row 74
     const getNodeById = vi.fn(() => ({
       node: { kind: 'paragraph', paragraph: { props: { indent: { left: 36 } } } },
     }));
-    // `seed: null` is valid for list definitions imported through Word style
-    // links. Membership is the `isListItem` flag, not the optional seed.
     const getState = vi.fn(() => ({ success: true, isListItem: true, seed: null }));
     const superdoc = makeBlockSuperdoc(
       {
@@ -20180,8 +19749,6 @@ describe('public ui — block / paragraph / list / link / create routing (row 74
     const indent = vi.fn(() => ({ success: true }));
     const setIndentation = vi.fn(() => ({ success: true }));
     const getState = vi.fn(async () => ({ success: true, isListItem: false, seed: null }));
-    // Each block has a different existing left indent; the awaited node read must
-    // be consulted per block so the +720twip step builds on the block's own value.
     const getNodeById = vi.fn(async ({ nodeId, story }: { nodeId: string; story?: { storyType: string } }) => {
       if (!story) throw Object.assign(new Error('Duplicate body/header ID'), { code: 'AMBIGUOUS_TARGET' });
       const left = story.storyType === 'body' ? (nodeId === 'P1' ? 36 : 72) : 108;
@@ -21713,8 +21280,6 @@ describe('public ui — block / paragraph / list / link / create routing (row 74
   it('table cell-context commands fail closed with table-context-unavailable when no host context resolves', async () => {
     const superdoc = makeBlockSuperdoc({ tables: { insertRow: vi.fn(), deleteRow: vi.fn(), mergeCells: vi.fn() } });
     const ui = createSuperDocUI({ superdoc });
-    // No host table-context facade → the routed table family is supported but
-    // fails closed with the precise, named context reason and never mutates.
     for (const id of ['table-add-row-after', 'table-delete-row', 'table-merge-cells', 'table-remove-borders']) {
       const state = ui.commands.get(id).getState();
       expect(state, id).toMatchObject({ enabled: false, supported: true, source: 'builtin' });
@@ -21754,7 +21319,6 @@ describe('public ui — block / paragraph / list / link / create routing (row 74
           setBorders,
         },
       },
-      // The shared table-context facade reads `activeEditor.host.getTableContext()`.
       {
         editorExtra: {
           host: {
@@ -21769,7 +21333,6 @@ describe('public ui — block / paragraph / list / link / create routing (row 74
     );
     const ui = createSuperDocUI({ superdoc });
 
-    // Read surface: the resolved table context is exposed to custom UIs.
     expect(ui.tables.isInTable()).toBe(true);
     expect(ui.tables.getContext()).toMatchObject({
       inTable: true,
@@ -21781,7 +21344,6 @@ describe('public ui — block / paragraph / list / link / create routing (row 74
       columns: 2,
     });
 
-    // Commands enable and route through the matching tables.* operation.
     expect(ui.commands.get('table-delete-row').getState()).toMatchObject({ enabled: true, supported: true });
     expect(await ui.toolbar.execute('table-add-row-after')).toMatchObject({ success: true });
     expect(insertRowCommand).toHaveBeenCalledWith({ nodeId: 'TBL1', rowIndex: 1, position: 'below' });
@@ -21994,11 +21556,6 @@ describe('public ui — block / paragraph / list / link / create routing (row 74
   });
 });
 
-// ---------------------------------------------------------------------------
-// Shared search surface. Find, navigation, and replacement use one host-owned
-// session and fail closed when the active host cannot provide the operation.
-// ---------------------------------------------------------------------------
-
 describe('public ui — shared search surface (row 747 / search ownership)', () => {
   function makeSearchSuperdoc(opts: { editCommands?: Record<string, unknown> } = {}) {
     return {
@@ -22028,7 +21585,6 @@ describe('public ui — shared search surface (row 747 / search ownership)', () 
       reason: SUPERDOC_UI_REASONS.searchUnavailable,
     });
     expect(ui.search.next()).toEqual({ ok: false, reason: SUPERDOC_UI_REASONS.searchUnavailable });
-    // Replace also fails closed when there is no host search facade at all.
     expect(ui.search.replace('x')).toEqual({ ok: false, reason: SUPERDOC_UI_REASONS.searchUnavailable });
     expect(ui.search.replaceAll('x')).toEqual({ ok: false, reason: SUPERDOC_UI_REASONS.searchUnavailable });
   });
@@ -22082,7 +21638,6 @@ describe('public ui — shared search surface (row 747 / search ownership)', () 
       includeDeletedText: false,
       regex: false,
     });
-    // A worker-backed query publishes no matches until its own result settles.
     expect(slice).toMatchObject({ available: true, query: 'hello', total: 0, canReplace: false });
     await Promise.resolve();
     await Promise.resolve();
@@ -22093,7 +21648,6 @@ describe('public ui — shared search surface (row 747 / search ownership)', () 
     expect(ui.search.previous()).toEqual({ ok: true });
     expect(ui.search.getSnapshot().activeIndex).toBe(0);
 
-    // Async fallback replace resolves with the settled outcome.
     await expect(Promise.resolve(ui.search.replace('x'))).resolves.toEqual({ ok: true });
     expect(editSearch.replace).toHaveBeenCalledWith({ replacement: 'x' });
     await expect(Promise.resolve(ui.search.replaceAll('y'))).resolves.toEqual({ ok: true });
@@ -22101,8 +21655,6 @@ describe('public ui — shared search surface (row 747 / search ownership)', () 
   });
 
   it('ignores a stale fallback query result that resolves after a newer query', async () => {
-    // Worker-backed queries can resolve out of order; a slow stale result must
-    // not overwrite the state of the newer query the user is looking at.
     const state = { query: '', total: 0, activeIndex: -1 };
     let resolveStale: (value: unknown) => void = () => {};
     const editSearch = {
@@ -22127,9 +21679,6 @@ describe('public ui — shared search surface (row 747 / search ownership)', () 
       getSnapshot: vi.fn(() => ({ commands: {} })),
     };
     const ui = createSuperDocUI({ superdoc: makeSearchSuperdoc({ editCommands }) });
-    // `getSnapshot()` re-syncs from the source of truth, so the stale write is
-    // only observable through emissions: subscribers must never see the stale
-    // "ab" totals flash over the newer "abc" session.
     const emitted: Array<{ query?: string; total?: number }> = [];
     ui.search.subscribe(({ snapshot }) => emitted.push({ query: snapshot.query, total: snapshot.total }));
 
@@ -22147,9 +21696,6 @@ describe('public ui — shared search surface (row 747 / search ownership)', () 
   });
 
   it('does not carry the previous query matches into a new worker-backed query', async () => {
-    // With the worker fallback, `find()` returns before the query settles.
-    // The interim snapshot must not keep the old session's total/canReplace,
-    // or a panel could navigate or replace the old query's matches.
     let resolveSecond: (value: unknown) => void = () => {};
     const state = { query: '', total: 0, activeIndex: -1 };
     const editSearch = {
@@ -22183,8 +21729,6 @@ describe('public ui — shared search surface (row 747 / search ownership)', () 
     const interim = ui.search.find('B');
     expect(interim).toMatchObject({ query: 'B', total: 0, activeIndex: -1, canReplace: false });
     expect(ui.search.next()).toEqual({ ok: false, reason: SUPERDOC_UI_REASONS.operationUnavailable });
-    // Snapshot reads and fresh observers re-sync from the shell; they must not
-    // resurface A's session while B is still settling.
     expect(ui.search.getSnapshot()).toMatchObject({ query: 'B', total: 0, canReplace: false });
     const observed: Array<{ query: string; total: number }> = [];
     const stop = ui.search.observe((snapshot) => observed.push({ query: snapshot.query, total: snapshot.total }));
@@ -22201,14 +21745,7 @@ describe('public ui — shared search surface (row 747 / search ownership)', () 
   });
 
   it('does not carry the previous options into a same-query worker-backed search', async () => {
-    // Toggling Match case or Include pending deletions re-runs `find()` with
-    // the same query. The shell's state then shares the query but describes
-    // the old option set, so query equality is not proof it belongs to this
-    // call; the interim snapshot must still report no matches.
     let resolveSecond: (value: unknown) => void = () => {};
-    // The production shell's getState() exposes only query, total,
-    // activeIndex, and canReplace, and does not change until the worker
-    // answers, so a same-query request looks identical to the old session.
     const state = { query: 'Client', total: 8, activeIndex: 0 };
     let calls = 0;
     const editSearch = {
@@ -22248,17 +21785,12 @@ describe('public ui — shared search surface (row 747 / search ownership)', () 
   });
 
   it('keeps a repeated query pending until its own worker result settles (A -> B -> A)', async () => {
-    // The shell still reports A's settled session while B and then A again are
-    // in flight. Remembering only the previous request would let the stale A
-    // snapshot pass as current; every promise-backed request must wait for
-    // its own result.
     const pending: Array<(value: unknown) => void> = [];
     const state = { query: '', total: 0, activeIndex: -1 };
     let calls = 0;
     const editSearch = {
       query: vi.fn((input: { query: string }) => {
         if (input.query === '') {
-          // Cancellation of an outstanding fallback; settles immediately.
           return Promise.resolve({ status: 'ok', query: '', total: 0, activeIndex: -1 });
         }
         calls += 1;
@@ -22295,7 +21827,6 @@ describe('public ui — shared search surface (row 747 / search ownership)', () 
     expect(ui.search.getSnapshot()).toMatchObject({ query: 'A', total: 0, canReplace: false });
     expect(ui.search.next()).toEqual({ ok: false, reason: SUPERDOC_UI_REASONS.operationUnavailable });
 
-    // B's late answer is stale and ignored; A's own answer lands.
     pending[0]?.({ status: 'ok', query: 'B', total: 9, activeIndex: 0 });
     await Promise.resolve();
     await Promise.resolve();
@@ -22308,8 +21839,6 @@ describe('public ui — shared search surface (row 747 / search ownership)', () 
   });
 
   it('keeps a rejected worker-backed query authoritative over the shell session it did not replace', async () => {
-    // The shell rethrows on failure without replacing its stored session, so
-    // getState() still describes A. B's failed snapshot must win anyway.
     const state = { query: '', total: 0, activeIndex: -1, canReplace: true };
     const pending: Array<{ resolve: (value: unknown) => void; reject: (error: unknown) => void }> = [];
     const editSearch = {
@@ -22343,8 +21872,6 @@ describe('public ui — shared search surface (row 747 / search ownership)', () 
     ui.search.observe(observed);
     expect(observed).toHaveBeenCalledTimes(1);
     expect(observed.mock.calls[0]?.[0]).toMatchObject(failed);
-    // Navigation fails closed on the published no-match snapshot and never
-    // reaches the shell's stale A session.
     expect(ui.search.next()).toEqual({ ok: false, reason: SUPERDOC_UI_REASONS.operationUnavailable });
     expect(editSearch.next).not.toHaveBeenCalled();
   });
@@ -22381,8 +21908,6 @@ describe('public ui — shared search surface (row 747 / search ownership)', () 
   });
 
   it('publishes a new worker-backed query without the previous session matches', async () => {
-    // Observers run inline. The first emit for B must not carry A's totals or
-    // replace capabilities, or a re-entrant observer could act on A's session.
     const state = { query: '', total: 0, activeIndex: -1, canReplace: true };
     const pending: Array<(value: unknown) => void> = [];
     const editSearch = {
@@ -22428,9 +21953,6 @@ describe('public ui — shared search surface (row 747 / search ownership)', () 
   });
 
   it('republishes replace capabilities to search subscribers on document-mode-change', () => {
-    // The shell derives `canReplace` from the live document mode. Search has its
-    // own listener set, so a mode flip must republish it explicitly or React /
-    // Vue consumers keep offering Replace in viewing mode.
     let mode: 'editing' | 'viewing' = 'editing';
     const shellState = () => ({ query: 'hello', total: 2, activeIndex: 0, canReplace: mode === 'editing' });
     const handlers = new Map<string, () => void>();
@@ -22453,7 +21975,6 @@ describe('public ui — shared search surface (row 747 / search ownership)', () 
     });
     expect(ui.search.getSnapshot()).toMatchObject({ total: 2, canReplace: false, canReplaceAll: false });
 
-    // An unrelated mode event with no capability change stays quiet.
     handlers.get('document-mode-change')?.();
     expect(listener).toHaveBeenCalledTimes(1);
 
@@ -22465,10 +21986,6 @@ describe('public ui — shared search surface (row 747 / search ownership)', () 
   });
 
   it('reports canReplaceAll false and refuses replaceAll when the shell truncates the match set', async () => {
-    // The browser shell enumerates at most 1,000 matches. Beyond that it keeps
-    // `find.replace` enabled and disables `find.replaceAll` with
-    // `search-truncated`. Both must reach the snapshot separately, or a panel
-    // enables Replace all for an action that deterministically fails.
     const state = { query: 'the', total: 1200, activeIndex: 0 };
     const editSearch = {
       query: vi.fn(async () => ({ status: 'ok', ...state })),
@@ -22498,10 +22015,6 @@ describe('public ui — shared search surface (row 747 / search ownership)', () 
   });
 
   it('resolves an async fallback replace with the settled outcome, not an immediate ok', async () => {
-    // Worker-backed replace mutations settle asynchronously. The handle must
-    // resolve with the real mapped outcome so callers can hold their pending
-    // state until the mutation lands (a fire-and-forget `{ ok: true }` made
-    // double-click double-replace possible).
     let resolveReplace: (value: unknown) => void = () => {};
     const state = { query: 'hello', total: 1, activeIndex: 0 };
     const editSearch = {
@@ -22612,20 +22125,12 @@ describe('public ui — shared search surface (row 747 / search ownership)', () 
   });
 });
 
-// ---------------------------------------------------------------------------
-// Shared custom-button callback context (phase 2, WS2). The callback no longer
-// depends on `superdoc.activeEditor.commands`; it routes through the shared
-// controller (`execute`/`ui`), the Document API facade (`doc`/`insertText`),
-// and read-only selection/mode context.
-// ---------------------------------------------------------------------------
-
 describe('public ui — shared custom-button callback context (row 747 / customButtons)', () => {
   it('hands a V2-truthful context with execute / ui / doc / insertText and no editor.commands dependency', async () => {
     const bold = vi.fn(() => ({ success: true }));
     const insert = vi.fn(() => ({ success: true }));
     const superdoc = {
       activeEditor: {
-        // `commands` is null on v2 — the callback must never reach for it.
         commands: null,
         doc: {
           comments: { list: () => ({ items: [] }) },
@@ -22647,10 +22152,7 @@ describe('public ui — shared custom-button callback context (row 747 / customB
       id: 'proof-button',
       execute: (ctx) => {
         captured = ctx as unknown as Record<string, unknown>;
-        // Route a real command through the shared controller (not editor.commands).
-        // `execute` is the single canonical async path; fire-and-forget here.
         void ctx.execute('bold', true);
-        // Insert text through the Document API helper (not editor.commands.insertContent).
         inserted = ctx.insertText(' token');
         return true;
       },
@@ -22780,11 +22282,6 @@ describe('public ui — shared custom-button callback context (row 747 / customB
   });
 });
 
-// ---------------------------------------------------------------------------
-// WS4: ui.styles — read-only style catalogue + active paragraph style.
-// The slice routes ONLY through the public Document API (`doc.styles.getCatalog`
-// and `doc.getNodeById`); no toolbar wiring is exercised here (that is WS5).
-// ---------------------------------------------------------------------------
 describe('public ui — styles slice (WS4)', () => {
   const item = (over: Record<string, unknown>) => ({
     id: 'Normal',
@@ -22928,12 +22425,9 @@ describe('public ui — styles slice (WS4)', () => {
       code: 'default-floor-applied',
       message: 'Default floor applied.',
     });
-    // The quick gallery is the authoritative `quickGallery` view ordering.
     expect(snap.quickGallery.map((s) => s.id)).toEqual(['Title', 'Heading1', 'Normal']);
     expect(snap.quickGallery[1].preview?.css).toMatchObject({ fontSize: '16pt', fontWeight: 'bold' });
     expect(ui.styles.getQuickGallery().map((s) => s.id)).toEqual(['Title', 'Heading1', 'Normal']);
-    // The snapshot reads all + quickGallery views, and both reads request
-    // preview tokens for Word-like style-menu rendering.
     expect(getCatalog).toHaveBeenCalledWith({ includePreview: true });
     expect(getCatalog).toHaveBeenCalledWith({ view: 'quickGallery', includePreview: true });
   });
@@ -23139,7 +22633,6 @@ describe('public ui — styles slice (WS4)', () => {
     expect(snap.sourceStatus).toBeNull();
     expect(snap.quickGallery).toEqual([]);
     expect(snap.diagnostics.some((d) => d.code === 'catalog-unavailable')).toBe(true);
-    // Active style still resolves from block reads even without the catalogue.
     expect(snap.activeParagraphStyleId).toBe('Heading1');
     expect(snap.activeParagraphStyleName).toBeNull();
   });
@@ -23472,17 +22965,8 @@ describe('public ui — styles slice (WS4)', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Async browser reads: the controller is a sync reactive store over an async
-// Document API facade (`forceAsync`). Promise-returning reads must settle into
-// the slices via the internal read coordinator instead of collapsing to
-// empty/null, with explicit pending/ready/stale readiness and stale-result
-// guards.
-// ---------------------------------------------------------------------------
 describe('public ui — async browser reads (read coordinator)', () => {
   const flush = async () => {
-    // Drain the microtask chain (read settle → coalesced recompute → dependent
-    // read settle → recompute) plus the queueMicrotask refresh.
     await new Promise<void>((resolve) => setTimeout(resolve, 0));
     await new Promise<void>((resolve) => setTimeout(resolve, 0));
   };
@@ -23573,7 +23057,6 @@ describe('public ui — async browser reads (read coordinator)', () => {
     if (over.styles) doc.styles = { getCatalog: over.styles.getCatalog };
     if (over.getNodeById) doc.getNodeById = over.getNodeById;
     if (over.hyperlinks) {
-      // Route ops must exist for the command to reach active/value computation.
       doc.hyperlinks = {
         list: over.hyperlinks,
         wrap: () => Promise.resolve({ success: true }),
@@ -23727,7 +23210,6 @@ describe('public ui — async browser reads (read coordinator)', () => {
     const { superdoc } = makeAsyncSuperdoc();
     const ui = createSuperDocUI({ superdoc });
 
-    // Before settle: pending, never collapsed to a fabricated value.
     expect(ui.selection.getSnapshot().status).toBe('pending');
     expect(ui.selection.getSnapshot().empty).toBe(true);
     expect(ui.comments.getSnapshot().status).toBe('pending');
@@ -24126,17 +23608,12 @@ describe('public ui — async browser reads (read coordinator)', () => {
     const ui = createSuperDocUI({ superdoc });
     const independentUi = createSuperDocUI({ superdoc });
 
-    // The body slice, passive all-story lookup, and an independent controller
-    // over the same host share one bridge transport; none launches the raw,
-    // unpaged Document API fallback.
     await flush();
     expect(listTrackedChanges).toHaveBeenCalledTimes(1);
     expect(rawTrackChangesList).not.toHaveBeenCalled();
     expect(capturedSignal).not.toBeNull();
     expect(capturedSignal!.aborted).toBe(false);
 
-    // One controller does not own the shared request and cannot abort it while
-    // another controller over the same host is still alive.
     independentUi.destroy();
     expect(capturedSignal!.aborted).toBe(false);
 
@@ -24835,7 +24312,6 @@ describe('public ui — async browser reads (read coordinator)', () => {
     const { superdoc } = makeAsyncSuperdoc({ format: { bold } });
     const ui = createSuperDocUI({ superdoc });
 
-    // Pending selection → inline-format command fails closed (no range yet).
     expect(ui.commands.get('bold').getState()).toMatchObject({
       enabled: false,
       reason: SUPERDOC_UI_REASONS.rangeSelectionRequired,
@@ -24843,7 +24319,6 @@ describe('public ui — async browser reads (read coordinator)', () => {
 
     await flush();
 
-    // Settled range selection → command is enabled against the live target.
     expect(ui.commands.get('bold').getState()).toMatchObject({ enabled: true, supported: true });
   });
 
@@ -24934,10 +24409,6 @@ describe('public ui — async browser reads (read coordinator)', () => {
   });
 
   it('holds the last settled inline value while a refresh of the SAME selection is pending, then adopts the settled result (SD-3706)', async () => {
-    // First read settles uniform Courier New. A mutation invalidates the query
-    // read; while the refresh of the same selection is in flight the producer
-    // serves the held settled value (no blank flicker mid-edit). The refresh
-    // then settles MIXED - the hold never masks a settled mixed state.
     const hostEvents: Array<(event: Record<string, unknown>) => void> = [];
     let resolveSecond: ((value: unknown) => void) | null = null;
     let call = 0;
@@ -24973,11 +24444,9 @@ describe('public ui — async browser reads (read coordinator)', () => {
     await flush();
     expect(ui.commands.get('font-family').getState().value).toBe('Courier New');
 
-    // A mutation invalidates the read; the SAME selection's refresh is pending.
     hostEvents[0]?.({ type: 'mutation:committed' });
     expect(ui.commands.get('font-family').getState().value).toBe('Courier New');
 
-    // The refresh settles mixed: blank immediately, never the held value.
     resolveSecond?.({
       items: [
         {
@@ -25066,18 +24535,14 @@ describe('public ui — async browser reads (read coordinator)', () => {
     const { superdoc, notifySelection } = makeAsyncSuperdoc({ selection: current });
     const ui = createSuperDocUI({ superdoc });
 
-    // First read is in flight (token s0). A selection event supersedes it (s1),
-    // issuing a second read.
     notifySelection();
     await Promise.resolve();
     expect(current.mock.calls.length).toBeGreaterThanOrEqual(2);
 
-    // Resolve the SECOND (current) read first, then the stale FIRST read.
     resolvers[1]?.({ ...RANGE_SELECTION, text: 'NEW' });
     resolvers[0]?.({ ...RANGE_SELECTION, text: 'OLD' });
     await flush();
 
-    // The stale resolution must not overwrite the newer one.
     expect(ui.selection.getSnapshot().quotedText).toBe('NEW');
   });
 
@@ -25106,8 +24571,6 @@ describe('public ui — async browser reads (read coordinator)', () => {
     expect(ui.comments.setActive('c-1')).toBe(true);
     expect(ui.comments.getSnapshot().activeId).toBe('c-1');
 
-    // A mutation invalidates the read; the slice synchronously shows
-    // stale-but-best-known data (still 1 item) while the refresh is in flight.
     revision = 2;
     hostEvents[0]?.({ type: 'mutation:committed' });
     expect(ui.comments.getSnapshot().status).toBe('stale');
@@ -25177,15 +24640,11 @@ describe('public ui — async browser reads (read coordinator)', () => {
     await flush();
     expect(ui.comments.getSnapshot()).toMatchObject({ status: 'ready', listStatus: 'ready' });
 
-    // A selection re-read (unrelated to the comment list) holds the combined
-    // `status` at `stale`, but the comment list itself never re-fetched.
     notifySelection();
     await Promise.resolve();
     expect(ui.comments.getSnapshot().status).toBe('stale');
     expect(ui.comments.getSnapshot().listStatus).toBe('ready');
 
-    // setActive must gate on listStatus, not the selection-combined status,
-    // so an already-loaded comment can still be activated here.
     expect(ui.comments.setActive('c-1')).toBe(true);
     expect(ui.comments.getSnapshot().activeId).toBe('c-1');
   });

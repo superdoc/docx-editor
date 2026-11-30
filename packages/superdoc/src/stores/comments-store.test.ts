@@ -775,9 +775,6 @@ describe('comments-store allowResolve policy', () => {
   });
 
   it('refuses resolve and reopen before reaching the adapter', async () => {
-    // The built-in dialog and header already hide the affordance, but a custom
-    // comment UI drives these mutations directly. Enforcing the policy only in
-    // the components would let it through.
     const resolved = await store.resolveCommentV2({ superdoc, commentId: 'c1' });
     const reopened = await store.reopenCommentV2({ superdoc, commentId: 'c1' });
 
@@ -2284,8 +2281,6 @@ describe('comments-store v2 tracked-change hydration', () => {
     });
     expect(store.editorCommentPositions['tc-1']?.bounds).toEqual(bounds);
 
-    // Structural remount publish with no carriers yet — bubble must stay put
-    // only when the publisher marks this as a transient annotation restamp.
     store.handleEditorLocationsUpdate({}, { retainMissingTrackedChangeGeometry: true });
     expect(store.editorCommentPositions['tc-1']?.bounds).toEqual(bounds);
     expect(store.editorCommentPositions['tc::body::tc-1']?.bounds).toEqual(bounds);
@@ -2516,8 +2511,6 @@ describe('comments-store v2 tracked-change hydration', () => {
     store.activeComment = firstGroupId;
     store.activeFloatingCommentInstanceId = firstGroupId;
 
-    // The next receipt still originates from sourceId even though the live row
-    // already carries firstGroupId.
     store.remapTrackedChangeIdentities([{ from: sourceId, to: secondGroupId }], { documentId: 'doc-1' });
 
     const remapped = store.commentsList.find((comment) => comment.trackedChange);
@@ -2867,9 +2860,6 @@ describe('comments-store v2 tracked-change hydration', () => {
     ]);
   });
 
-  // TCS-LIST-005: the signed list vocabulary fields survive from adapter
-  // params through the comment model to the serialized payload, and re-adds
-  // with identical detail lines do not mark the row changed.
   it('preserves trackedChangeLabel, detail lines, image previews, and custom attributes on hydrated rows', async () => {
     const detailLines = [
       { excerpt: 'Second existing item', label: 'Changed list style' },
@@ -2945,8 +2935,6 @@ describe('comments-store v2 tracked-change hydration', () => {
       customAttributes,
     });
 
-    // Re-hydrating the same row with freshly built (but equal) detail-line
-    // arrays must not rebroadcast an update.
     superdoc.emit.mockClear();
     store.reconcileTrackedChangesFromV2({
       superdoc,
@@ -3398,12 +3386,6 @@ describe('comments-store getComment id resolution', () => {
     store = useCommentsStore();
   });
 
-  // Real Word comment ids and tracked-change rows' raw OOXML `w:id` (exposed
-  // as `importedId`) are independent numbering sequences that can collide on
-  // the same small integer (e.g. comment "2" and a tracked-change insert with
-  // w:id="2" elsewhere in the same document). `getComment` must resolve the
-  // real comment, never the unrelated tracked-change row, regardless of which
-  // one happens to appear first in `commentsList`.
   it('resolves a real comment over a colliding tracked-change importedId, even when the tracked-change row sorts first', () => {
     const trackedChangeRow = makeTrackedChangeRow({
       commentId: 'tc|main:document.xml|ins|wId:2',
@@ -3411,10 +3393,6 @@ describe('comments-store getComment id resolution', () => {
       trackedChangeText: '8 months',
     });
     const realComment = useComment(makeOpenRow({ commentId: '2', commentText: 'We should have a 1 month cushion...' }));
-    // Tracked-change row intentionally placed BEFORE the real comment: this
-    // is the exact array order that reproduced the misattribution bug (the
-    // old `.find()` matched importedId=='2' on the tracked-change row before
-    // ever reaching the real comment's commentId=='2').
     store.commentsList = [trackedChangeRow, realComment];
 
     const resolved = store.getComment('2');
@@ -3999,8 +3977,6 @@ describe('comments-store committed review-window apply', () => {
       groupOrder: { open: [source], resolved: [] },
       updateContext: vi.fn(),
     };
-    // These source-prepared identities reproduce the worker's initial insertion
-    // and the same retained row after Enter extends its canonical review group.
     const publish = (canonicalId) =>
       apply({
         commentItems: [],

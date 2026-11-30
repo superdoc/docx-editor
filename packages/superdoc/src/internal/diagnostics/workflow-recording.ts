@@ -1,14 +1,10 @@
 export interface WorkflowRecordingOptions {
-  /** Opt in to literal keys and input text. Defaults to false. */
   captureContent?: boolean;
-  /** Defaults to 20,000; accepted range 1–100,000. */
   maxEvents?: number;
-  /** Serialized UTF-16 budget. Defaults to 8 MiB; maximum 64 MiB. */
   maxBytes?: number;
 }
 export interface WorkflowRecordingEvent {
   sequence: number;
-  /** Milliseconds since recording started, on the browser's monotonic clock. */
   atMs: number;
   type: string;
   data: Record<string, unknown>;
@@ -26,21 +22,16 @@ export interface WorkflowRecordingSnapshot {
   viewport: { width: number; height: number; devicePixelRatio: number };
   events: WorkflowRecordingEvent[];
   retainedBytes: number;
-  /** Known unsupported inputs. An empty list does not guarantee replay in a different environment. */
   replayUnsupportedReasons: string[];
-  /** Engine work still queued or executing at the end of capture; inputs remain independently recorded. */
   pendingIntentIds: string[];
 }
 export interface WorkflowRecording {
   readonly active: boolean;
-  /** Starts a new session. Throws if a session is active or the instance is destroyed. */
   start(options?: WorkflowRecordingOptions): WorkflowRecordingSnapshot;
   stop(): WorkflowRecordingSnapshot | null;
-  /** Detached data; no editor or worker queries. */
   getSnapshot(): WorkflowRecordingSnapshot | null;
 }
 
-// This list bounds both capture work and the data crossing the public boundary.
 const fields = new Set([
   'documentId',
   'actionId',
@@ -261,7 +252,6 @@ export class WorkflowRecorder {
   private attachInputs(): void {
     const view = this.root.ownerDocument.defaultView;
     if (!view) throw new Error('Workflow recording requires a browser window.');
-    // Register before editor handlers that can stop propagation at the mount.
     try {
       for (const type of inputTypes) {
         const listener = (event: Event) => {
@@ -296,9 +286,7 @@ export class WorkflowRecorder {
     for (const cleanup of cleanups) {
       try {
         cleanup();
-      } catch {
-        /* Continue cleanup without interrupting the editor. */
-      }
+      } catch {}
     }
   }
 
@@ -400,9 +388,7 @@ export class WorkflowRecorder {
     this.unsupported(reason);
     try {
       this.session.durationMs = this.root.ownerDocument.defaultView!.performance.now() - this.startMs;
-    } catch {
-      /* Preserve captured events. */
-    }
+    } catch {}
     this.session.status = 'incomplete';
     this.clearHeldInput();
     this.detachInputs();
@@ -416,7 +402,6 @@ export class WorkflowRecorder {
       if (event.type === 'pointermove' && pointer.buttons === 0) return;
       let element: Element | null = target;
       let selector: string | null = null;
-      // Prefer stable document identity; no document text or whole-tree scans.
       while (element && element !== this.root) {
         for (const attribute of [
           'data-layout-fragment-id',
@@ -487,7 +472,6 @@ export class WorkflowRecorder {
         if (paintedTarget.fragmentId && paintedTarget.pageIndex != null) {
           paintedTarget.selector = `[data-page-index="${paintedTarget.pageIndex}"] ${selector}`;
         }
-        // Scroll events may arrive after the pointer that caused them. Capture its precondition now.
         const scrollAncestors: Array<{ selector: string | null; scrollLeft: number; scrollTop: number }> = [];
         for (let ancestor: Element | null = target; ancestor; ancestor = ancestor.parentElement) {
           const style = this.root.ownerDocument.defaultView!.getComputedStyle(ancestor);

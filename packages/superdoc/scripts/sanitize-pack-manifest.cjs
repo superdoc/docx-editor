@@ -53,11 +53,6 @@ function resolvePublishDependencyProtocols(manifest, catalog) {
   }
 }
 
-/**
- * Build the publish manifest without changing the source manifest on disk or
- * mutating the caller's object. Packing writes this value only into an
- * ephemeral, allowlisted package root.
- */
 function buildSanitizedPackManifest(sourceManifest, { hasInternalWorkspace, files, catalog } = {}) {
   if (!sourceManifest || typeof sourceManifest !== 'object' || Array.isArray(sourceManifest)) {
     throw new Error('source package manifest must be an object');

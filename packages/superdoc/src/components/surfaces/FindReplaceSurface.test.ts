@@ -32,12 +32,6 @@ const DEFAULT_TEXTS: ResolvedFindReplaceTexts = {
   invalidPatternLabel: 'Invalid pattern',
 };
 
-/**
- * Build a ref-shaped findReplace handle that mirrors what useFindReplace provides.
- * goNext / goPrev simulate the real Search extension behaviour of focusing the
- * editor view (which is what causes SD-3045 in production) by moving focus to a
- * detached element supplied via `stealFocusInto`.
- */
 function createHandle(overrides: { stealFocusInto?: HTMLElement; handle?: Partial<FindReplaceHandle> } = {}) {
   const findQuery = ref('Lorem');
   const replaceText = ref('');
@@ -126,9 +120,6 @@ describe('FindReplaceSurface — typing', () => {
 
 describe('FindReplaceSurface — keyboard focus (SD-3045)', () => {
   it('keeps focus on the find input after pressing Enter, even when goNext steals focus to another element', async () => {
-    // The editor view focus steal is the real-world cause of SD-3045 — simulate it
-    // with a detached div that goNext focuses synchronously, matching the Search
-    // extension's editor.view.focus() side effect.
     const stealTarget = document.createElement('div');
     stealTarget.tabIndex = -1;
     document.body.appendChild(stealTarget);
@@ -187,14 +178,6 @@ describe('FindReplaceSurface — keyboard focus (SD-3045)', () => {
     wrapper.unmount();
   });
 
-  // SD-3045 follow-up (Luccas's PR review comment on #3240): pressing Enter
-  // when the next match is on a different page must not undo the
-  // document renderer scroll that goNext just performed. The
-  // surface is rendered in the normal document flow, so the browser's
-  // default "scroll input into view" behaviour on .focus() snaps the
-  // document back to wherever the find input is, hiding the new match. The
-  // fix is to restore focus with { preventScroll: true } so the document
-  // scroll stays where goNext placed it.
   it('restores focus without scrolling the document back to the find input', async () => {
     const stealTarget = document.createElement('div');
     stealTarget.tabIndex = -1;
@@ -211,10 +194,6 @@ describe('FindReplaceSurface — keyboard focus (SD-3045)', () => {
       await wrapper.find('.sd-find-replace__input').trigger('keydown', { key: 'Enter' });
       await nextTick();
 
-      // After Enter, the surface restores focus to the input. That focus call
-      // must pass preventScroll so the browser does not scroll the document
-      // back to the input — otherwise the goNext scroll is undone for any
-      // match on a different page.
       const calls = focusSpy.mock.calls;
       expect(calls.length).toBeGreaterThan(0);
       const restoreCall = calls[calls.length - 1];
@@ -254,10 +233,6 @@ describe('FindReplaceSurface — keyboard focus (SD-3045)', () => {
     }
   });
 
-  // SD-3045 holistic: clicking the next/prev buttons must also restore focus to
-  // the input — otherwise the button receives focus and the browser scrolls
-  // the document back to the (off-screen) find bar, undoing the goNext scroll
-  // exactly the same way pressing Enter without focus restore did.
   it('restores focus to the find input after clicking the next-match button', async () => {
     const stealTarget = document.createElement('div');
     stealTarget.tabIndex = -1;
@@ -270,7 +245,6 @@ describe('FindReplaceSurface — keyboard focus (SD-3045)', () => {
       const focusSpy = vi.spyOn(input, 'focus');
 
       const buttons = wrapper.findAll('.sd-find-replace__btn--icon');
-      // First two icon buttons are prev (▲) and next (▼); third is close.
       const nextBtn = buttons[1];
       expect(nextBtn.exists()).toBe(true);
 
@@ -304,7 +278,6 @@ describe('FindReplaceSurface — keyboard focus (SD-3045)', () => {
     for (const btn of actionButtons) {
       expect(btn.attributes('disabled')).toBeDefined();
     }
-    // The ignore-diacritics toggle button is hidden for the V2 driver.
     const toggleButtons = wrapper.findAll('.sd-find-replace__btn--toggle');
     const labels = toggleButtons.map((b) => b.text());
     expect(labels).not.toContain('ä≡a');

@@ -17,11 +17,6 @@ function readExactEngineVersion() {
   const engineSpec = manifest.dependencies?.[ENGINE_PACKAGE_NAME];
   return resolveExactEngineVersion(engineSpec, engineSpec?.startsWith('workspace:') === true);
 }
-// CDN-only alias: this IIFE build inlines superdoc's own modules, and cdn-entry.ts
-// imports the font-asset base setter from @superdoc/font-system (superdoc only depends on
-// it transitively). Kept OUT of the shared getAliases so the dts build's resolver is
-// unaffected (an alias there would make vite-plugin-dts emit unresolvable source paths).
-// The /bundled subpath alias precedes the bare one (longest-prefix wins).
 const fontSystemAliases = [
   {
     find: /^@superdoc\/font-system\/bundled$/,
@@ -30,10 +25,6 @@ const fontSystemAliases = [
   { find: /^@superdoc\/font-system$/, replacement: path.resolve(here, '../../shared/font-system/src/index.ts') },
 ];
 
-// Standalone browser bundle for CDN / <script> tag consumption.
-// Exposes `window.SuperDoc`. Inlines runtime deps in the IIFE and emits the
-// v2 browser worker as a sibling dist asset. Only pdfjs-dist stays external
-// because of its size; PDF viewing requires the ESM + import-map path.
 export default defineConfig(({ command }) => {
   const v2Resolution = getV2Resolution(command);
   const plugins = [headlessImportGuardPlugin(v2Resolution.mode), vue(), layeredCssPlugin()].filter(Boolean);
@@ -80,9 +71,6 @@ export default defineConfig(({ command }) => {
       minify: process.env.SUPERDOC_EVAL_FAST_BUILD === '1' ? false : 'esbuild',
       cssMinify: process.env.SUPERDOC_EVAL_FAST_BUILD !== '1',
       reportCompressedSize: process.env.SUPERDOC_EVAL_FAST_BUILD !== '1',
-      // Published CDN artifact must never carry a source map (it would expose
-      // the bundled private v2 runtime source). The publish-artifact auditor is
-      // the enforcing backstop.
       sourcemap: false,
       rollupOptions: {
         external: [

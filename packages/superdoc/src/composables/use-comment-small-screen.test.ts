@@ -134,7 +134,6 @@ describe('useCommentSmallScreen', () => {
 
     const { api: state, wrapper } = mountComposable();
 
-    // required = docWidth + sidebar + gutter
     const required = 840 + DEFAULT_COMMENTS_SIDEBAR_LANE_PX + DEFAULT_COMMENTS_MIN_GUTTER_PX;
     setClientWidth(parent, required - 1);
     state.recalculateCompactCommentsMode();
@@ -315,30 +314,22 @@ describe('useCommentSmallScreen', () => {
     window.ResizeObserver = originalResizeObserver;
   });
 
-  // Regression coverage: while the v2 loading overlay is present, `.superdoc__layers`
-  // (and `.superdoc__document`, being 100% of it) is forced to fill the container.
-  // Once the overlay unmounts, that width settles to the real page size — a resize
-  // of a descendant the container's own ResizeObserver never sees. These tests
-  // assert recalculation follows that settling directly, without the container ever
-  // resizing.
   it('re-evaluates when the layers element resizes on its own, with the container untouched', () => {
     commentsModuleConfig.value = { layout: 'auto' };
     setClientWidth(parent, 1890);
-    setClientWidth(layers, 1890); // forced full-width, as while the loading overlay is present
+    setClientWidth(layers, 1890);
 
     const ro = createMockResizeObserver();
     const { api: state, wrapper } = mountComposable();
 
     state.recalculateCompactCommentsMode();
-    expect(state.isCompactCommentsMode.value).toBe(true); // required width (1890+320+24) > 1890
+    expect(state.isCompactCommentsMode.value).toBe(true);
 
     const documentWidthObserver = ro.instances.find((instance) =>
       instance.observe.mock.calls.some(([el]) => el === layers),
     );
     expect(documentWidthObserver).toBeTruthy();
 
-    // Container is untouched — only `layers` settles to its real (narrower) width,
-    // as it does once the loading overlay unmounts.
     setClientWidth(layers, 816);
     documentWidthObserver!._cb();
 

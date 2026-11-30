@@ -12,7 +12,6 @@ describe('find-shortcut-owner', () => {
   const instanceB = { name: 'b' };
 
   beforeEach(() => {
-    // Reset the module-level owner between tests.
     claimFindShortcut(instanceA);
     releaseFindShortcut(instanceA);
   });
@@ -44,11 +43,6 @@ describe('find-shortcut-owner', () => {
   });
 
   it('two-instance ambient Cmd+F: only the owning instance handles, and defaultPrevented suppresses the sibling capture listener', () => {
-    // Two mounted SuperDoc instances each register a document-level capture
-    // keydown listener. stopPropagation() cannot suppress a sibling listener
-    // on the same node, so the decision function must: (a) gate the ambient
-    // (body-focus) case on ownership, and (b) skip events another instance
-    // already handled (defaultPrevented).
     claimFindShortcut(instanceB);
     const opened: string[] = [];
     const listenerFor = (owner: object, name: string) => (event: KeyboardEvent) => {
@@ -61,7 +55,6 @@ describe('find-shortcut-owner', () => {
     document.addEventListener('keydown', listenerA, true);
     document.addEventListener('keydown', listenerB, true);
     try {
-      // Focus is on <body> (nothing focused) — the ambient case.
       const event = new KeyboardEvent('keydown', { key: 'f', metaKey: true, cancelable: true, bubbles: true });
       document.dispatchEvent(event);
     } finally {

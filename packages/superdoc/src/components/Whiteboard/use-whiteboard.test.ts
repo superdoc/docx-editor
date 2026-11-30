@@ -28,7 +28,6 @@ const makeWhiteboardStub = () => {
     setPageSize: vi.fn(),
     getPage: vi.fn((i: number) => pageInstances.find((p) => p.pageIndex === i)),
     getPages: vi.fn(() => pageInstances),
-    // test helpers
     __emit(event: string, payload: unknown) {
       handlers.get(event)?.(payload);
     },
@@ -57,7 +56,6 @@ const mountWithComposable = (inputs: ComposableInputs) => {
     },
   });
   const proxy = inputs.proxy;
-  // Wire proxy.$superdoc to the computed $superdoc emitter
   const wrapper = mount(TestComp);
   return { wrapper, exposed: () => exposed!, proxy };
 };

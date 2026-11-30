@@ -25,22 +25,6 @@ interface LinkCommandPayload {
   text?: string;
 }
 
-/**
- * Built-in link editing popover.
- *
- * V2-truthful rewrite of the v1 link popover: instead of reaching into the v1
- * editor (`editor.state`, `editor.view`, `editor.commands.toggleLink`), it reads
- * and drives the shared command controller (`ui`):
- *
- *   - current selected text  → `ui.selection.getSnapshot().quotedText`
- *   - current link href       → `ui.toolbar` snapshot `commands.link.value`
- *   - apply / edit            → `ui.commands.execute('link', { href, text })`
- *   - remove                  → `ui.commands.execute('link', { href: null })`
- *
- * The DOM contract (`.link-input-ctn`, `.link-title`, `btn-link-apply`,
- * `btn-link-remove`, `btn-link-open`, `input[name="link"]`) is preserved so the
- * proof lane and behavior tests keep working.
- */
 const props = defineProps({
   showInput: {
     type: Boolean,
@@ -54,12 +38,10 @@ const props = defineProps({
     type: Function as PropType<(anchorUrl: string) => unknown>,
     default: () => {},
   },
-  /** The shared UI controller (single command-state truth). */
   ui: {
     type: Object as PropType<LinkInputUI | null>,
     default: null,
   },
-  /** The built-in `link` toolbar item, for current-href fallback. */
   linkItem: {
     type: Object as PropType<LinkItem | null>,
     default: null,
@@ -104,13 +86,6 @@ const props = defineProps({
     type: String as PropType<string | null>,
     default: null,
   },
-  /**
-   * Re-applies the toolbar's pre-interaction selection capture before the link
-   * command runs. LinkInput executes the command directly (bypassing Toolbar.vue's
-   * handleCommand → restoreSelection), so without this the command would wrap
-   * whatever selection remains after the dropdown interaction instead of the text
-   * the user highlighted. Supplied by renderLinkDropdown.
-   */
   restoreSelection: {
     type: Function as PropType<() => void>,
     default: () => {},
@@ -153,10 +128,6 @@ const isAnchor = ref(false);
 
 const HAS_PROTOCOL = /^[a-z][a-z0-9+.-]*:/i;
 
-// Default to https:// when no scheme is specified. Validation stays centralized in sanitizeHref.
-// Trim first: a pasted URL with surrounding whitespace (e.g. " https://superdoc.dev")
-// would otherwise defeat the scheme check and get "https://" prepended onto a value
-// that already has a scheme, producing "https:// https://..." (rendered as "%20https").
 const url = computed(() => {
   const raw = rawUrl.value.trim();
   if (!raw) return '';
@@ -199,10 +170,6 @@ onMounted(() => {
 const runLinkCommand = async (payload: LinkCommandPayload): Promise<LinkCommandResult> => {
   const ui = props.ui;
   if (!ui?.commands?.executeAsync) return false;
-  // Restore the pre-interaction selection so the command targets the highlighted
-  // text. The explicit `textTarget` payload pins the range too, but restoring keeps
-  // the document selection consistent for follow-up commands and existing-link
-  // routing inside executeLinkCommand.
   props.restoreSelection?.();
   return executeFirstPartyCommandAsync(ui, 'link', payload);
 };
@@ -228,7 +195,6 @@ const applyLinkCommand = async (payload: LinkCommandPayload) => {
 const handleSubmit = async () => {
   if (isViewingMode.value || isSubmitting.value) return;
 
-  // If the URL is cleared, simply remove the link.
   if (!rawUrl.value) {
     await applyLinkCommand({ href: null, hyperlinkTarget: props.hyperlinkTarget });
     return;
@@ -251,7 +217,6 @@ const handleSubmit = async () => {
     hyperlinkTarget: props.hyperlinkTarget,
     textTarget: props.textTarget,
   };
-  // Blank edit text must omit `text`; otherwise the link command would replace the existing label with the URL.
   if (text.value) {
     payload.text = text.value;
   } else if (!isEditing.value && !props.textTarget) {
@@ -284,7 +249,6 @@ const navigateToAnchor = async (anchorUrl: string) => {
     <div class="link-title" v-else>{{ t('linkInput.addLinkTitle') }}</div>
 
     <div v-if="showInput && !isAnchor" class="link-input-wrapper">
-      <!-- Text input -->
       <div class="input-row text-input-row">
         <div class="input-icon text-input-icon">T</div>
         <input
@@ -297,7 +261,6 @@ const navigateToAnchor = async (anchorUrl: string) => {
         />
       </div>
 
-      <!-- URL input -->
       <div class="input-row url-input-row">
         <div class="input-icon" v-html="toolbarIcons.linkInput"></div>
         <input

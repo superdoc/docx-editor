@@ -34,8 +34,6 @@ const props = defineProps({
 
 const attrs = useAttrs();
 
-// Word-style auto-dismiss: a shown tooltip hides itself after this delay even
-// while the pointer stays over the trigger or content.
 const AUTO_HIDE_DELAY = 2500;
 
 const isOpen = ref(false);
@@ -233,7 +231,6 @@ onBeforeUnmount(() => {
   </span>
 
   <Teleport to="body">
-    <!-- Remove closed tooltips immediately so they cannot cover or intercept dropdown options. -->
     <Transition name="fade-in-scale-up-transition" :css="isOpen">
       <div
         v-if="isOpen && !disabled"

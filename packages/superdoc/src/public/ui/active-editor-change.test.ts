@@ -1,25 +1,7 @@
-/**
- * What the controller must release when the active editor is replaced.
- *
- * Recomputing aggregate state is not sufficient for anything bound to one
- * specific editor. Two subscriptions are per-editor and both fail quietly:
- *
- *  - A `viewport.observe()` geometry binding points at the old DOM host. Its
- *    state half (ready / selection / zoom) keeps firing, so overlays still move
- *    on selection changes and the breakage only shows as scroll and repaint no
- *    longer tracking. That is why this needs a test rather than being noticed.
- *  - An in-flight async search still holds a generation the controller
- *    considers current, so it resolves and publishes the previous document's
- *    matches into the replacement document's slice.
- *
- * These mount a duck-typed host so the swap can be driven directly, which is
- * the same permissiveness `SuperDocEditorLike` exists to allow.
- */
 import { describe, expect, it, vi } from 'vite-plus/test';
 
 import { createSuperDocUI } from './create-super-doc-ui.js';
 
-/** Minimal host event emitter matching what the controller subscribes to. */
 function createHostEmitter() {
   const handlers = new Map<string, Set<(...args: unknown[]) => void>>();
   return {
@@ -36,7 +18,6 @@ function createHostEmitter() {
   };
 }
 
-/** A geometry-capable v2 host stub that records attach and detach calls. */
 function createGeometryHost() {
   const detach = vi.fn();
   const observeGeometry = vi.fn((cb: () => void) => {
@@ -67,7 +48,6 @@ describe('active-editor-change releases per-editor viewport bindings', () => {
     superdoc.activeEditor = { editorVersion: 2, host: second };
     emitter.emit('active-editor-change');
 
-    // The old binding is released and the observer follows the live editor.
     expect(first.detach).toHaveBeenCalledTimes(1);
     expect(second.observeGeometry).toHaveBeenCalledTimes(1);
 
@@ -118,7 +98,6 @@ describe('active-editor-change releases per-editor viewport bindings', () => {
 });
 
 describe('active-editor-change invalidates the search session', () => {
-  /** A host whose async query resolution the test controls. */
   function createSearchHost() {
     let settle: ((value: unknown) => void) | null = null;
     const editCommands = {
@@ -147,7 +126,6 @@ describe('active-editor-change invalidates the search session', () => {
     superdoc.activeEditor = { editorVersion: 2, editCommands: second.editCommands };
     emitter.emit('active-editor-change');
 
-    // The previous editor's query now resolves with its own matches.
     first.resolveQuery({ total: 7, activeMatchIndex: 0, matches: [{}, {}, {}, {}, {}, {}, {}] });
     await Promise.resolve();
     await Promise.resolve();
@@ -157,10 +135,6 @@ describe('active-editor-change invalidates the search session', () => {
   });
 
   it('releases a worker-backed fallback session too, not just a host one', () => {
-    // A worker-backed editor has no `host.search`, so searches run through
-    // `editCommands.search.query`, which paints as well and is released by
-    // querying the empty string rather than by `clear()`. Tracking only the host
-    // facade left this path's session alive on the previous document.
     const emitter = createHostEmitter();
     const first = createSearchHost();
     const superdoc = { ...emitter, activeEditor: { editorVersion: 2, editCommands: first.editCommands } };
@@ -172,8 +146,6 @@ describe('active-editor-change invalidates the search session', () => {
     superdoc.activeEditor = { editorVersion: 2, editCommands: createSearchHost().editCommands };
     emitter.emit('active-editor-change');
 
-    // The previous editor is told to drop its session, addressed by the facade
-    // captured when the search opened rather than by whatever is current now.
     expect(first.editCommands.search.query).toHaveBeenCalledTimes(2);
     expect(first.editCommands.search.query).toHaveBeenLastCalledWith({ query: '' });
   });
@@ -194,7 +166,6 @@ describe('active-editor-change invalidates the search session', () => {
     superdoc.activeEditor = { editorVersion: 2, editCommands: createSearchHost().editCommands };
     emitter.emit('active-editor-change');
 
-    // Observers are told, rather than left holding the old document's session.
     expect(seen).toContain('');
     expect(ui.search.getSnapshot().open).toBe(false);
   });

@@ -31,7 +31,6 @@ describe('useSelection', () => {
     it('returns offset of origin when container is not found in DOM', () => {
       const s = useSelection({ documentId: 'missing-doc', page: 1 });
       const parent = { getBoundingClientRect: () => domRect({ top: 50, left: 25 }) };
-      // container not in DOM → uses { top: 0, left: 0 } baseline
       const result = s.getContainerLocation(parent);
       expect(result).toEqual({ top: -50, left: -25 });
     });

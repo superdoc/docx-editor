@@ -1,17 +1,3 @@
-/**
- * Ownership contract for the `superdoc/ui/react` provider.
- *
- * The provider binds to the controller the SuperDoc instance already owns
- * (`superdoc.ui`). It must not create one — two controllers would give React
- * a divergent copy of command state — and it must not destroy one, because
- * unmounting a provider would otherwise freeze the built-in toolbar and every
- * other consumer of the same instance.
- *
- * `react-dom` is deliberately not a dependency of this package (see
- * `react-shim.d.ts`), so the provider is driven through a minimal hook
- * dispatcher. That is enough to observe what it publishes on the context and
- * when.
- */
 import { ENGLISH_I18N } from '../../core/i18n/create-i18n.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 
@@ -19,7 +5,6 @@ import { createSuperDocUI } from './create-super-doc-ui.js';
 import type { CommandState, SuperDocLike, SuperDocUI } from './types.js';
 import { createHighContrastMode } from '../../composables/use-high-contrast-mode.js';
 
-/** Hook state for the single component instance under test. */
 const dispatcher = vi.hoisted(() => ({ slots: [] as unknown[], cursor: 0, contextValue: null as unknown }));
 
 vi.mock('react', () => {
@@ -34,9 +19,6 @@ vi.mock('react', () => {
     };
     return [dispatcher.slots[index] as T, set];
   }
-  // Refs live in the same slot array as state, so a ref survives re-renders
-  // the way React's does. That identity is the point: the provider uses one
-  // to remember a controller it built itself.
   function useRef<T>(initial: T): { current: T } {
     const index = dispatcher.cursor++;
     if (index >= dispatcher.slots.length) dispatcher.slots[index] = { current: initial };
@@ -58,7 +40,6 @@ vi.mock('react', () => {
   };
 });
 
-/** Effects registered during a render, so a teardown pass can be forced. */
 const effects: Array<() => void | (() => void)> = [];
 
 const { SuperDocUIProvider, useSuperDocCommand } = await import('./react.js');
@@ -71,7 +52,6 @@ interface ContextValue {
   setSuperDoc: (superdoc: SuperDocLike) => void;
 }
 
-/** Render the provider once and read what it publishes on the context. */
 function render(): ContextValue {
   dispatcher.cursor = 0;
   effects.length = 0;
@@ -79,7 +59,6 @@ function render(): ContextValue {
   return element.props.value;
 }
 
-/** Run every effect registered by the last render, then its cleanup. */
 function runEffectsAndUnmount(): void {
   for (const effect of effects) {
     const cleanup = effect();
@@ -87,7 +66,6 @@ function runEffectsAndUnmount(): void {
   }
 }
 
-/** A structural host that owns one controller, the way `SuperDoc` does. */
 function makeHost(): { host: SuperDocLike; controller: SuperDocUI } {
   const host: Record<string, unknown> = {
     activeEditor: null,
@@ -108,11 +86,6 @@ function host(): SuperDocLike {
   return made.host;
 }
 
-/**
- * A structural host with no `ui`. `SuperDocHost` aliases `SuperDocLike`, whose
- * `ui` is optional, so custom adapters and test hosts can legitimately look
- * like this. A real `SuperDoc` never does.
- */
 function hostWithoutUi(): SuperDocLike {
   return { activeEditor: null, config: {}, on: () => {}, off: () => {} } as unknown as SuperDocLike;
 }
@@ -124,20 +97,8 @@ beforeEach(() => {
   effects.length = 0;
 });
 
-/** Real `SuperDoc` instances created by a test, torn down together. */
 const instances: Array<{ destroy: () => void }> = [];
 
-/**
- * A real `SuperDoc`, not a structural stand-in. The ownership tests below use
- * stubs on purpose, to isolate what the provider does. This one exists because
- * a stub cannot show that the provider and the built-in toolbar end up on the
- * same live controller, which is the thing an application actually depends on.
- *
- * The SuperDoc is real; React is not. This file mocks `react` (see the header),
- * so the provider function is invoked directly rather than mounted, and no
- * document is loaded. It proves which controller the provider publishes, not
- * that a mounted React tree re-renders from it.
- */
 function realSuperDoc() {
   const selector = document.createElement('div');
   document.body.append(selector);
@@ -190,7 +151,6 @@ describe('SuperDocUIProvider — ownership', () => {
   });
 
   it('builds a controller for a structural host that carries none', () => {
-    // Regression: binding such a host must not leave every hook unbound.
     render().setSuperDoc(hostWithoutUi());
 
     expect(render().ui).not.toBeNull();
@@ -322,8 +282,6 @@ describe('useSuperDocCommand — id switch', () => {
     effects[0]?.();
     expect(command.active).toBe(true);
 
-    // The committed render before the passive effect re-subscribes must not
-    // pair bold's state with italic's execute callbacks.
     dispatcher.cursor = 0;
     effects.length = 0;
     command = useSuperDocCommand('italic');
@@ -345,8 +303,6 @@ describe('SuperDocUIProvider — against a real SuperDoc', () => {
     context.setSuperDoc(superdoc as unknown as SuperDocLike);
     const published = render().ui;
 
-    // One controller, two consumers. A stub host cannot demonstrate this
-    // because it has no toolbar to disagree with.
     expect(published).toBe(superdoc.ui);
     expect((toolbar as unknown as { ui: unknown }).ui).toBe(superdoc.ui);
 
@@ -388,8 +344,6 @@ describe('SuperDocUIProvider — against a real SuperDoc', () => {
 
     superdoc.destroy();
 
-    // The hooks keep their reference; it has to answer rather than throw, and
-    // report the document as gone rather than the last one it saw.
     expect(published.document.getSnapshot().ready).toBe(false);
     expect(published.commands.get('bold').getState().enabled).toBe(false);
   });

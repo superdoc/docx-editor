@@ -150,7 +150,6 @@ export function renderCommentHtml(value: unknown): string {
   for (const link of Array.from(template.content.querySelectorAll('a'))) {
     const rawHref = link.getAttribute('href');
     const safe = rawHref === null ? null : sanitizeHref(rawHref);
-    // Preserve existing mail/tel links; only absolute web URLs are auto-detected.
     if (safe && (isAbsoluteWebUrl(safe.href) || /^(mailto|tel):\S+$/i.test(safe.href))) {
       configureLink(link, safe.href);
     } else {

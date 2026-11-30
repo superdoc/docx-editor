@@ -49,7 +49,6 @@ describe('built-in toolbar separator normalization', () => {
       t: ENGLISH_I18N.t,
       formatNumber: ENGLISH_I18N.formatNumber,
       hideButtons: false,
-      // `color` is the color button's item name -- its local variable is `colorButton`.
       excludedItemNames: new Set(['bold', 'italic', 'underline', 'strikethrough', 'color', 'highlight']),
     });
 
@@ -59,12 +58,6 @@ describe('built-in toolbar separator normalization', () => {
   });
 
   it('drops a leading separator that only looked flanked because a different-group neighbor sat next to it in the raw sequence', () => {
-    // `zoom` and `fontFamily` are both `center`; the item right before them in
-    // the raw array, `search`, is `right`. A flat (group-unaware) adjacency
-    // check would see `search` as a valid neighbor for the separator that
-    // used to sit after `fontFamily`, and wrongly keep it -- even though,
-    // once `center` is rendered on its own, that separator is the very first
-    // item in the group.
     const { defaultItems } = makeDefaultItems({
       superToolbar,
       toolbarIcons,

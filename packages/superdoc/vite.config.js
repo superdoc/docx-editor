@@ -23,9 +23,6 @@ import {
   resolveSuperDocV2RuntimeMode,
 } from './vite.v2-runtime-mode.mjs';
 
-// SD-2864: derive the dts include list from the canonical type-surface
-// config so vite, ensure-types, audit, and the tsconfig parity check
-// share one source of truth for relocations.
 const cjsRequire = createRequire(import.meta.url);
 const typeSurface = cjsRequire('./scripts/type-surface.config.cjs');
 
@@ -59,25 +56,8 @@ function resolveV2DistRelativeImportsPlugin(v2DistRoot) {
   };
 }
 
-// Internal @superdoc/ paths that map to ./src/ (not workspace packages).
-// Rolldown doesn't support regex capture groups ($1) in alias replacements,
-// so we list these explicitly instead of using /^@superdoc\/(.*)$/.
-// Update this list when adding new src/ subdirectories imported via @superdoc/.
 const superdocSrcAliases = ['components', 'composables', 'core', 'helpers', 'stores', 'public'];
 
-// V2 branch: the customer `superdoc` package consumes the internal v2 runtime
-// through the stable `@superdoc/docx-engine` contract. `superdoc/v2` is a SEPARATE pnpm
-// workspace, so its private implementation packages cannot be node-resolved
-// here in source mode. The dual-mode resolver decides how `@superdoc/docx-engine*`
-// resolves:
-//   - package mode (default for build/pack/release/public clone): node
-//     resolution of the installed dist-only `@superdoc/docx-engine`, or a built
-//     `superdoc/v2/dist` local substitute. NEVER aliases into v2 source.
-//   - source mode (Orbit dev only, opt-in): aliases into `superdoc/v2/**/src`
-//     for full v2 + public HMR.
-// The engine is the supported runtime dependency. Its implementation packages
-// never survive as public dependencies, exports, or unresolved imports.
-//
 const V2_ROOT = resolveEnginePackageRoot(import.meta.url);
 const LAYOUT_ENGINE_ROOT = path.resolve(__dirname, '../layout-engine');
 
@@ -91,7 +71,6 @@ export const getV2Resolution = (command) => {
     layoutEngineRoot: LAYOUT_ENGINE_ROOT,
   });
   if (!loggedV2Mode) {
-    // One concise line so build logs record the selected mode and why.
     console.log(`[superdoc] v2 runtime mode: ${resolution.mode} - ${resolution.reason}`);
     loggedV2Mode = true;
   }
@@ -103,10 +82,8 @@ export const getAliases = (command, v2Resolution = getV2Resolution(command)) => 
     ...v2Resolution.aliases,
     ...nodePolyfillShimAliases,
 
-    // Workspace packages (source paths for dev)
     { find: '@stores', replacement: fileURLToPath(new URL('./src/stores', import.meta.url)) },
 
-    // Map @superdoc/<name> to ./src/<name> for internal paths
     ...superdocSrcAliases.map(name => ({
       find: `@superdoc/${name}`,
       replacement: path.resolve(__dirname, `./src/${name}`),
@@ -117,7 +94,6 @@ export const getAliases = (command, v2Resolution = getV2Resolution(command)) => 
   return aliases;
 };
 
-// https://vitejs.dev/config/
 export default defineConfig(({ mode, command }) => {
   const v2Resolution = getV2Resolution(command);
   const internalEsOnly = process.env.SUPERDOC_INTERNAL_ES_ONLY === '1';
@@ -147,14 +123,10 @@ export default defineConfig(({ mode, command }) => {
         return { code: '//# allFunctionsCalledOnLoad\n' + code, map: null };
       },
     },
-    // Vite can recover package provenance for optimized entries, but not shared
-    // chunks. Keep external Vue in the bootstrap and opt-in host adapter only.
     {
       name: 'superdoc-vue-entry-bindings',
       enforce: 'pre',
       resolveId(source) {
-        // Keep the runtime redirect out of resolve.alias: declaration generation
-        // must continue resolving Vue's original public types.
         if (command === 'build' && v2Resolution.mode === 'package' && source === 'vue') {
           return path.resolve(__dirname, 'src/core/v2-integration/internal-vue-runtime.ts');
         }
@@ -179,11 +151,6 @@ export default defineConfig(({ mode, command }) => {
     preserveV2WorkerAssetPlugin(),
     englishCatalogPlugin(uiStrings),
     !skipDts && dts({
-      // Foundational sources (superdoc, document-api) are
-      // always included; relocation patterns come from the canonical
-      // type-surface config (SD-2864). Each `relocations` entry pairs the
-      // ensure-types rewriter rule with the vite include patterns so the
-      // two cannot drift.
       include: [
         'src/**/*',
         '../document-api/src/**/*',
@@ -195,14 +162,9 @@ export default defineConfig(({ mode, command }) => {
         'src/components/SuperToolbar/**',
       ],
       outDir: npmOutDir,
-      // vite-plugin-dts still gathers diagnostics for this mixed JS/Vue source
-      // tree, but we do not use this build as the authoritative type-check gate.
-      // Keep declaration generation enabled and silence the plugin's diagnostic
-      // logger so build:es stays clean while postbuild validates emitted entries.
       logLevel: 'silent',
     }),
     {
-      // Serve dist/ as static files so the docs dev server can load the local UMD build - Development only.
       name: 'serve-dist-for-docs',
       configureServer(server) {
         server.middlewares.use(
@@ -219,15 +181,10 @@ export default defineConfig(({ mode, command }) => {
   ].filter(Boolean);
   if (mode !== 'test') plugins.push(nodePolyfills());
   const isDev = command === 'serve';
-  // Package mode may read only the verified prepared engine dist. The private
-  // headless dist is intentionally NOT allowed: production public source is
-  // forbidden from importing it and the published engine has no headless
-  // surface (see headlessImportGuardPlugin).
   const v2FsAllow = v2Resolution.mode === 'source'
     ? [V2_ROOT, path.resolve(V2_ROOT, '../tests/public-shell')]
     : [engineDistRoot];
 
-  // Use emoji marker instead of ANSI colors to avoid reporter layout issues
   const projectLabel = '🦋 @superdoc';
 
   return {
@@ -236,26 +193,17 @@ export default defineConfig(({ mode, command }) => {
       __IS_DEBUG__: true,
     },
     plugins,
-    // Source-mode worker builds are separate Vite builds and do not inherit
-    // the main bundle's browser globals. The DOM worker now reaches the same
-    // browser-compatible dependencies as the main render pipeline.
     worker: {
       plugins: () => v2Resolution.mode === 'source' ? [devNodeGlobalsPlugin({ apply: 'build' })] : [],
     },
     test: {
       name: projectLabel,
       globals: true,
-      // Use happy-dom for faster tests (set VITEST_DOM=jsdom to use jsdom)
       environment: process.env.VITEST_DOM || 'happy-dom',
-      // Vitest 4 keeps spy call history across tests, so a `vi.spyOn` in a
-      // `beforeEach` accumulates over the whole file. Restore per test to keep
-      // the isolation these suites were written against.
       restoreMocks: true,
       retry: 2,
       testTimeout: 20000,
       hookTimeout: 10000,
-      // Orbit-only shell tests exercise private engine source. Keep them out
-      // of the exported public tree while retaining source-mode CI discovery.
       include: [
         ...configDefaults.include,
         ...(v2Resolution.mode === 'source'
@@ -274,7 +222,6 @@ export default defineConfig(({ mode, command }) => {
         exclude: [
           'src/dev/**',
           'src/main.ts',
-          // Pure JSDoc typedef files (body is `export {}`, no runtime code)
           'src/core/types/**',
           '**/types.js',
         ],
@@ -297,10 +244,6 @@ export default defineConfig(({ mode, command }) => {
       rollupOptions: {
         input: internalEsOnly ? { 'superdoc': 'src/public/index.ts' } : {
           'superdoc': 'src/public/index.ts',
-          // v2-native public UI controller + framework bindings. Emitted as
-          // their own bundles so `superdoc/ui`, `superdoc/ui/react`, and
-          // `superdoc/ui/vue` resolve without dragging in the app-shell/main
-          // bundle. Host framework imports remain external in their entries.
           'public/ui': 'src/public/ui.ts',
           'public/ui-react': 'src/public/ui-react.ts',
           'public/ui-vue': 'src/public/ui-vue.ts',
@@ -322,8 +265,6 @@ export default defineConfig(({ mode, command }) => {
           'react',
           'react/jsx-runtime',
           'use-sync-external-store/shim',
-          // V2 collaboration/runtime peers the host app provides (kept as one
-          // shared copy across the page, matching the v2 external-peer policy).
           'y-protocols',
           'y-protocols/awareness',
           'y-protocols/awareness.js',
@@ -355,13 +296,6 @@ export default defineConfig(({ mode, command }) => {
       },
     },
     resolve: {
-      // Under Vitest and the dev server (command 'serve'), alias @superdoc/font-system to its
-      // source: cdn-entry.test.ts needs it for the import cdn-entry.ts makes, and the dev
-      // playground imports it transitively through layout rendering. font-system
-      // lives under shared/, so it is NOT covered by vite.sourceResolve's packages/** aliases.
-      // The production CDN build aliases it in vite.config.cdn.js; the ES build never imports
-      // cdn-entry. Kept OUT of getAliases so the vite-plugin-dts build (command 'build') is
-      // unaffected - an alias there makes it emit unresolvable source paths. /bundled precedes the bare one.
       alias: [
         ...(process.env.VITEST || isDev
           ? [
@@ -373,7 +307,6 @@ export default defineConfig(({ mode, command }) => {
       ],
       dedupe: [
         'yjs',
-        // Private shell fixtures share this package's test dependencies.
         ...(mode === 'test' && v2Resolution.mode === 'source'
           ? ['@vue/test-utils', 'pinia', 'vue', 'eventemitter3']
           : []),

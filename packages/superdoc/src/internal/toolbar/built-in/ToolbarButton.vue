@@ -67,14 +67,6 @@ const props = defineProps({
     type: Boolean,
     default: false,
   },
-  // When true, Enter does not stopPropagation at this button - the event
-  // bubbles up to whatever parent listens for keyboard activation (e.g.
-  // ButtonGroup's roving-tabindex handler when this button is the visual
-  // trigger inside a ToolbarDropdown). Plain-button uses keep the default
-  // (false) so the parent does not double-fire the command emission.
-  // Note: split buttons stop propagation internally inside
-  // handleSplitMainClick, so this prop has no effect for them - Enter still
-  // runs the main command on a split button regardless.
   allowEnterPropagation: {
     type: Boolean,
     default: false,
@@ -145,7 +137,6 @@ const handleOuterEnter = (event: KeyboardEvent) => {
 };
 
 const onEnterKeydown = (event: KeyboardEvent) => {
-  // Opening a dialog can focus a native button before Enter's default action runs.
   event.preventDefault();
   if (!props.allowEnterPropagation) event.stopPropagation();
   handleOuterEnter(event);
@@ -230,8 +221,6 @@ const handleInlineInputTab = (event: KeyboardEvent) => {
   handleInputSubmit();
 
   if (event.shiftKey) {
-    // Word-style reverse chain: Shift+Tab from the font-size field returns to the
-    // font-family control. Other inline inputs keep the browser default.
     if (itemName.value === 'fontSize') {
       event.preventDefault();
       nextTick(() => focusInlineInput('fontFamily'));

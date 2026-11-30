@@ -71,15 +71,10 @@ describe('built-in toolbar — link accessible name', () => {
     link.activate({ href: 'https://example.com' });
     link.deactivate();
     expect(link.attributes.value.ariaLabel).toBe('Link dropdown');
-    // The href must still clear; preserving the label must not pin a stale link.
     expect(link.attributes.value.href).toBeUndefined();
     expect(await announced()).toEqual({ name: 'Link dropdown', pressed: undefined });
   });
 
-  // The handlers must carry the whole attributes object forward, not re-list the
-  // keys they know about. A sentinel stands in for any attribute added later:
-  // if the handlers ever go back to rebuilding the object, this fails while the
-  // `ariaLabel` assertions above would still pass.
   it('preserves attributes it was never told about', () => {
     const link = findLink();
     link.attributes.value = { ...link.attributes.value, dataTestSentinel: 'keep-me' };

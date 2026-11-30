@@ -2,30 +2,8 @@ import { DOCX } from '@superdoc/common';
 import type { DocumentCollaborationConfig, HocuspocusRetryOptions } from '../types/index.js';
 import { isFiniteNumber } from '../../helpers/is-finite-number.js';
 
-/**
- * Centralized v2 collaboration target resolver.
- *
- * This is the single authority that decides whether a constructor-time
- * collaboration config or a late `upgradeToCollaboration(...)` call resolves to
- * a **supported** SuperDoc v2 collaboration room. SuperDoc v2 ships three
- * first-class single-doc provider families — y-websocket, Hocuspocus, and
- * Liveblocks — each bound to one `Y.Doc`, one provider session, and one
- * awareness channel (implemented inside the bundled v2 runtime) and surfaced
- * publicly through {@link DocumentCollaborationConfig} (`Document.collaboration`).
- *
- * The resolver never returns a "maybe collaborative" result: it either returns
- * a normalized, supported target or a stable, redacted diagnostic. Tokens, auth
- * keys, auth endpoints, and query strings are never echoed back in diagnostics.
- */
-
-/** Provider families the shipped v2 single-doc runtime can drive. */
 export type SupportedV2ProviderFamily = 'y-websocket' | 'hocuspocus' | 'liveblocks' | 'extension';
 
-/**
- * Stable, machine-readable reasons a target cannot be treated as a supported v2
- * collaboration room. These strings are part of the diagnostic contract and are
- * safe to assert against in tests; they never carry caller-provided values.
- */
 type V2CollaborationUnsupportedReason =
   | 'missing-target'
   | 'invalid-document-id'
@@ -44,37 +22,19 @@ type V2CollaborationUnsupportedReason =
   | 'unsupported-legacy-provider'
   | 'unsupported-provider-family';
 
-/**
- * Normalized, supported v2 collaboration room target.
- *
- * The shape is flat with provider-specific optional fields. y-websocket and
- * Hocuspocus carry `serverUrl` (and Hocuspocus optionally `token`); Liveblocks
- * carries exactly one of `publicApiKey` or `authEndpoint`. Only the fields that
- * apply to the resolved family are present.
- */
 export interface NormalizedV2CollaborationTarget {
   providerFamily: SupportedV2ProviderFamily;
-  /** Stable shared document/room identity. */
   documentId: string;
-  /** WebSocket server URL (y-websocket / Hocuspocus single-doc providers). */
   serverUrl?: string;
-  /** Optional connection query params (e.g. auth token) forwarded verbatim. */
   params?: Record<string, string>;
-  /** Hocuspocus auth-message token. */
   token?: string | (() => string | Promise<string>);
   retry?: HocuspocusRetryOptions;
-  /** Liveblocks anonymous public key auth mode. */
   publicApiKey?: string;
-  /** Liveblocks server-side auth endpoint mode. */
   authEndpoint?: string;
   baseUrl?: string;
-  /** Adapter registration key for a customer collaboration Worker. */
   adapterId?: string;
-  /** Structured-clone-safe options interpreted by the registered adapter. */
   providerOptions?: unknown;
-  /** Maximum initial synchronization wait in milliseconds. */
   syncTimeoutMs?: number;
-  /** Explicit room operation; join is the default at the untrusted input boundary. */
   roomMode: 'join' | 'create' | 'create-or-join';
   expectedRevisionScope?: 'session' | 'room';
 }
@@ -84,15 +44,9 @@ type V2CollaborationTargetResolution =
   | {
       ok: false;
       reason: V2CollaborationUnsupportedReason;
-      /** Human-readable, fully redacted diagnostic message. */
       message: string;
     };
 
-/**
- * Loose input shape for a legacy `modules.collaboration` / upgrade option block.
- * Typed permissively because the resolver inspects arbitrary consumer input and
- * must classify it without trusting its shape.
- */
 export interface LegacyCollaborationLike {
   ydoc?: unknown;
   provider?: unknown;
@@ -102,37 +56,18 @@ export interface LegacyCollaborationLike {
 }
 
 interface ResolveV2CollaborationTargetInput {
-  /** Preferred connection settings. Explicit null or invalid input never falls back to the alias. */
   collaboration?: unknown;
-  /** Compatibility spelling for document-level connection settings. */
   v2Collaboration?: unknown;
-  /** Legacy provider-agnostic collaboration block (`modules.collaboration` / upgrade opts). */
   legacyCollaboration?: LegacyCollaborationLike | null;
-  /** The single document's type. v2 collaboration supports DOCX only. */
   documentType?: string | null;
-  /** Total number of mounted documents. v2 single-doc rooms support exactly one. */
   documentCount?: number;
-  /**
-   * Browser URL used only to resolve a relative Liveblocks auth endpoint.
-   * Non-browser callers omit this so relative endpoints continue to fail
-   * closed when there is no origin against which to resolve them.
-   */
   authEndpointBaseUrl?: string;
 }
 
-/** Select the public spelling before validation; do not merge settings from different rooms. */
 export function readCollaborationConfig(input: { collaboration?: unknown; v2Collaboration?: unknown }): unknown {
   return input.collaboration !== undefined ? input.collaboration : input.v2Collaboration;
 }
 
-/**
- * Redact a connection URL for safe inclusion in diagnostics and artifacts.
- *
- * Strips the query string, fragment, and any embedded credentials (userinfo)
- * because those commonly carry auth tokens. Falls back to a coarse string scrub
- * when the value is not a parseable absolute URL so a malformed value with an
- * inline `?token=...` still cannot leak.
- */
 export function redactCollaborationUrl(url: unknown): string {
   if (typeof url !== 'string' || url.length === 0) return '<none>';
   try {
@@ -144,8 +79,6 @@ export function redactCollaborationUrl(url: unknown): string {
     const redactedQuery = url.includes('?') ? '?<redacted>' : '';
     return `${parsed.toString().replace(/\?$/, '')}${redactedQuery}`;
   } catch {
-    // Not an absolute URL — scrub everything from the first `?` or `#` onward
-    // and drop any `user:pass@` segment so partial values can't leak secrets.
     const withoutCredentials = url.replace(/\/\/[^/@]+@/, '//');
     const cut = withoutCredentials.search(/[?#]/);
     if (cut === -1) return withoutCredentials;
@@ -220,30 +153,21 @@ function invalidRoomMode(): V2CollaborationTargetResolution {
   };
 }
 
-/** Provider-family token recognized on a v2Collaboration config object. */
 function readProviderType(candidate: Record<string, unknown>): string | null {
   const raw = candidate.providerType;
   return typeof raw === 'string' && raw.length > 0 ? raw.toLowerCase() : null;
 }
 
-/**
- * Detect whether a legacy collaboration block names a provider family that the
- * shipped single-doc v2 runtime cannot drive. Returns the offending family name
- * (for diagnostics) or `null` when the block carries no recognizable family.
- */
 function detectUnsupportedLegacyFamily(legacy: LegacyCollaborationLike | null | undefined): string | null {
   if (!legacy || typeof legacy !== 'object') return null;
   const providerType = typeof legacy.providerType === 'string' ? legacy.providerType.toLowerCase() : '';
   if (providerType === 'hocuspocus') return 'hocuspocus';
   if (providerType === 'liveblocks') return 'liveblocks';
   if (providerType === 'superdoc') return 'superdoc';
-  // An arbitrary external `{ ydoc, provider }` pair is not a supported v2
-  // single-doc adapter target; it must be classified explicitly, never coerced.
   if (legacy.ydoc != null || legacy.provider != null) return 'external-ydoc-provider';
   return null;
 }
 
-/** Resolve a websocket-backed family (y-websocket / Hocuspocus). */
 function resolveWebsocketFamily(
   family: 'y-websocket' | 'hocuspocus',
   candidate: Record<string, unknown>,
@@ -256,7 +180,6 @@ function resolveWebsocketFamily(
       message: `SuperDoc v2 collaboration requires a non-empty collaboration.documentId for the "${family}" provider.`,
     };
   }
-  // Accept either `url` or `serverUrl`; `url` wins when both are present.
   const rawUrl = candidate.url ?? candidate.serverUrl;
   const serverUrl = normalizeWebsocketUrl(rawUrl);
   if (!serverUrl) {
@@ -352,12 +275,10 @@ function resolveProviderExtension(candidate: Record<string, unknown>): V2Collabo
   };
 }
 
-/** Resolve the Liveblocks family (exactly one of publicApiKey / authEndpoint). */
 function resolveLiveblocksFamily(
   candidate: Record<string, unknown>,
   authEndpointBaseUrl?: string,
 ): V2CollaborationTargetResolution {
-  // Liveblocks consumers may pass `roomId`; treat it as the room identity.
   const documentId = normalizeNonEmptyString(candidate.documentId ?? candidate.roomId);
   if (!documentId) {
     return {
@@ -430,17 +351,12 @@ function resolveLiveblocksFamily(
   };
 }
 
-/**
- * Resolve a constructor-time or upgrade-time collaboration request into a
- * supported v2 room target, or a stable redacted diagnostic.
- */
 export function resolveV2CollaborationTarget(
   input: ResolveV2CollaborationTargetInput,
 ): V2CollaborationTargetResolution {
   const { legacyCollaboration, documentType, documentCount, authEndpointBaseUrl } = input;
   const v2Collaboration = readCollaborationConfig(input);
 
-  // Document-shape gates first: a supported v2 room is exactly one DOCX.
   if (typeof documentCount === 'number' && documentCount > 1) {
     return {
       ok: false,
@@ -459,9 +375,6 @@ export function resolveV2CollaborationTarget(
   const hasV2Target = v2Collaboration != null && typeof v2Collaboration === 'object';
 
   if (!hasV2Target) {
-    // No canonical v2 target. If a legacy provider-agnostic block was supplied,
-    // fail closed with a named provider-family diagnostic so callers know the
-    // legacy shape is not silently treated as v2-supported.
     const family = detectUnsupportedLegacyFamily(legacyCollaboration);
     if (family) {
       const reason: V2CollaborationUnsupportedReason =
@@ -498,8 +411,6 @@ export function resolveV2CollaborationTarget(
     };
   }
 
-  // An external Yjs `{ ydoc, provider }` pair is never a supported v2 content
-  // driver, even when nested on the v2Collaboration field. v2 owns its provider.
   if (candidate.ydoc != null || candidate.provider != null) {
     return {
       ok: false,
@@ -522,7 +433,6 @@ export function resolveV2CollaborationTarget(
 
   const providerType = readProviderType(candidate);
 
-  // No providerType → backward-compatible implicit y-websocket target.
   if (providerType === null || providerType === 'y-websocket') {
     return withSyncTimeout(resolveWebsocketFamily('y-websocket', candidate), syncTimeoutMs);
   }
@@ -536,8 +446,6 @@ export function resolveV2CollaborationTarget(
     return withSyncTimeout(resolveProviderExtension(candidate), syncTimeoutMs);
   }
 
-  // Any other providerType (e.g. "memory", "superdoc", or an unknown family) is
-  // not a shipped v2 single-doc provider.
   return {
     ok: false,
     reason: 'unsupported-provider-family',

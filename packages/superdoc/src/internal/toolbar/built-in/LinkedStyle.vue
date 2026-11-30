@@ -11,20 +11,6 @@ type LinkedStyleOption = Partial<Pick<StyleCatalogItem, 'id' | 'name' | 'preview
 
 const { t } = useSuperDocI18n();
 
-/**
- * Built-in linked-styles (quick format) dropdown list.
- *
- * Consumes the v2 `superdoc/ui` style catalogue quick-gallery items
- * (`StyleCatalogItem`: `id`, `name`, optional `preview.css`, visibility), passed
- * in via the `styles` array. Selecting a style emits the catalogue item; the
- * toolbar controller normalizes it to a style id and routes the apply through
- * the shared `linked-style` command (`styles.paragraph.setStyle`). Each row also
- * carries an "Update to match selection" action that emits `update` with the
- * item; the toolbar routes it through `ui.styles.updateToMatchSelection`. The rendered
- * control stays faithful to the legacy DOM contract
- * (`data-item="btn-linkedStyles-option"`, keyboard navigation) and makes no
- * v1-only shape assumptions.
- */
 const emit = defineEmits<{
   select: [style: LinkedStyleOption];
   update: [style: LinkedStyleOption];
@@ -100,9 +86,6 @@ const handleKeyDown = (event: KeyboardEvent, index: number, style: LinkedStyleOp
 
 const styleLabel = (style: LinkedStyleOption) => styleDisplayName(style, t);
 
-// Optional resolved preview tokens from the v2 catalogue item
-// (`StyleCatalogItem.preview.css`). Absent on documents/passes without preview
-// resolution, in which case the option renders with default styling.
 const previewStyle = (style: LinkedStyleOption) => {
   const css = style?.preview?.css;
   return css && typeof css === 'object' ? css : undefined;

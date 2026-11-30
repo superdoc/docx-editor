@@ -1,17 +1,3 @@
-// Generates src/asset-urls.ts: one static `new URL('../assets/<file>', import.meta.url)`
-// per bundled .woff2. The URLs MUST be static literals (not a `new URL(`../assets/${x}`)`
-// template) so every bundler (Vite / Webpack 5 / Next / Nuxt / esbuild / Parcel) can
-// statically detect, emit, and rewrite each asset.
-//
-// The FILE LIST comes from the canonical source (shared/font-system/assets) so the committed
-// asset-urls.ts is correct regardless of whether the local assets/ has been synced yet. The
-// emitted PATH is always `../assets/<file>` (this package's own assets dir, where
-// sync-assets.mjs places the files). Re-run via `pnpm generate` whenever faces change.
-//
-// Inside the monorepo the canonical directory must resolve: falling back to the local `assets/`
-// there would generate the list from whatever a previous sync left behind, which is how a stale
-// face list survives a rename. Outside it, the local directory is the only source. See
-// `font-system-source.mjs`.
 import { existsSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -57,17 +43,11 @@ ${entries}
 });
 `;
 
-// Format with the repo's formatter so the committed file is Oxfmt-stable: re-running the
-// generator produces byte-identical output and the format hook never rewrites it. See
-// scripts/lib/format-generated.mjs for why a missing formatter is tolerated.
 writeFileSync(outFile, formatGenerated(content, outFile));
 console.log(
   `[@superdoc/fonts] wrote ${files.length} asset URLs -> src/asset-urls.ts (source: ${sourceDir.includes('shared') ? 'canonical' : 'local'})`,
 );
 
-// Also emit the flat filename list WITHOUT import.meta.url. The browser/IIFE entry (cdn-entry.ts)
-// resolves faces relative to its own <script> and cannot import the import.meta.url map above
-// (import.meta.url is invalid in an IIFE bundle), so it validates files against this plain list.
 const filesOutFile = resolve(here, '../src/bundled-files.ts');
 const fileEntries = files.map((f) => `  '${f}',`).join('\n');
 const filesContent = `/**
@@ -83,7 +63,3 @@ ${fileEntries}
 `;
 writeFileSync(filesOutFile, formatGenerated(filesContent, filesOutFile));
 console.log(`[@superdoc/fonts] wrote ${files.length} filenames -> src/bundled-files.ts`);
-
-// The curatable family-name list (src/bundled-families.ts) is generated SEPARATELY by
-// scripts/generate-bundled-families.ts: it must mirror the runtime resolver/offerings curation set
-// (which includes category fallbacks like Verdana), not the asset manifest's metric-clone `replaces`.

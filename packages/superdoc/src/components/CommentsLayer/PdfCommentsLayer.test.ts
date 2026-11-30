@@ -129,7 +129,6 @@ describe('PdfCommentsLayer', () => {
     superdocStore.activeZoom = 200;
     const wrapper = mountLayer();
     const style = wrapper.find('.sd-comment-anchor').attributes('style');
-    // top 100 * 2, left 50 * 2, width (150-50) * 2, height (130-100) * 2
     expect(style).toContain('top: 200px');
     expect(style).toContain('left: 100px');
     expect(style).toContain('width: 200px');

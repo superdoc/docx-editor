@@ -5,20 +5,11 @@ const os = require('node:os');
 const path = require('node:path');
 const { formatTypeScriptLaunchError, runTypeScript } = require('./typescript-runner.cjs');
 
-// SD-2864: canonical taxonomy for the published type surface. Mirrors
-// vite.config.js, tsconfig.json, and audit-declarations.cjs from a single
-// data file so contributors only edit one place to add a new relocation.
 const typeSurface = require('./type-surface.config.cjs');
 
-// Verify that vite-plugin-dts generated the expected type entry points.
-// Path aliases are resolved by vite-plugin-dts via tsconfig.json paths.
 const { npmDistRoot: distRoot, isRelocatedSharedCommonSpecifier, sharedCommonDistRoot } = require('./build-output-paths.cjs');
 const repoRoot = path.resolve(__dirname, '..', '..', '..');
 
-// SD-2893: adding shared/ to vite-plugin-dts's `include` would shift the
-// common-ancestor of all source files to the repo root and reorganise the
-// entire dist tree, so we run tsc directly for the shared/common modules the
-// emitted declarations name.
 const sharedCommonSourceRoot = path.join(repoRoot, 'shared/common');
 const declarationSourceMirrorRoot = path.resolve(__dirname, '..', '..');
 
@@ -26,7 +17,6 @@ function emitSharedCommonDeclarations(sources) {
   fs.mkdirSync(sharedCommonDistRoot, { recursive: true });
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'superdoc-ensure-types-'));
   const tempTsconfig = path.join(tempDir, 'tsconfig.shared-common.json');
-  // Keep this packaging-only emit independent of whichever @types packages pnpm hoists.
   fs.writeFileSync(
     tempTsconfig,
     `${JSON.stringify(
@@ -66,11 +56,6 @@ function emitSharedCommonDeclarations(sources) {
   console.log(`[ensure-types] ✓ Emitted ${sources.length} shared/common declarations`);
 }
 
-// Emit @superdoc/font-system public declarations into the published dist tree. Its font
-// report types surface on `superdoc.fonts` / `fonts-changed`. Like shared/common, adding
-// it to vite-plugin-dts would shift the common-ancestor, so emit it standalone from the
-// package's `index.ts` (which has no asset imports). The relocation rule rewrites bare
-// `@superdoc/font-system` specifiers in other dist files to `shared/font-system/src/index.d.ts`.
 {
   const fontSystemSrc = path.join(repoRoot, 'shared/font-system/src');
   const fontSystemDistDir = path.join(distRoot, 'shared/font-system/src');
@@ -117,23 +102,12 @@ function emitSharedCommonDeclarations(sources) {
   console.log('[ensure-types] ✓ Emitted @superdoc/font-system declarations');
 }
 
-// The package advertises CJS runtime entry points for `.`. Node16/NodeNext
-// TypeScript consumers resolving those entries through `require` need CJS
-// declaration entry points (`.d.cts`) so the type graph is honest about the
-// runtime module kind. Generate named CJS declaration shims from the ESM entry
-// declarations. A plain
-// `export * from './entry.js'` is not valid here: TypeScript still treats that
-// as a CJS declaration importing an ESM declaration and raises TS1479.
 const cjsDeclarationShims = [
   {
     file: path.join(distRoot, 'superdoc/src/public/index.d.cts'),
     source: path.join(distRoot, 'superdoc/src/public/index.d.ts'),
     target: './index.js',
   },
-  // v2-native public UI facade entries. The `./ui` and `./ui/react` exports
-  // advertise CJS `require` conditions, so emit named CJS declaration shims
-  // alongside the ESM `.d.ts` so a `require('superdoc/ui')` consumer resolves
-  // the same named exports.
   {
     file: path.join(distRoot, 'superdoc/src/public/ui.d.cts'),
     source: path.join(distRoot, 'superdoc/src/public/ui.d.ts'),
@@ -202,10 +176,6 @@ function emitCjsDeclarationShim({ file, source, target, typeOnly = false }) {
     const hasValue = Boolean(resolved.flags & ts.SymbolFlags.Value);
     const hasType = Boolean(resolved.flags & ts.SymbolFlags.Type);
 
-    // typeOnly: re-export every name as a type, regardless of upstream
-    // origin. Some generated type-only shims need value-origin names to stay
-    // type-only; otherwise they would advertise runtime values that the
-    // corresponding runtime bundle does not provide.
     if (typeOnly) {
       const typeAlias = `__Cjs_${name}`;
       importLines.push(`import type { ${name} as ${typeAlias} } from '${target}' with { "resolution-mode": "import" };`);
@@ -241,12 +211,6 @@ if (!hasSuperDocExport) {
   process.exit(1);
 }
 
-// @superdoc/common is a private workspace package, so consumers can't resolve
-// bare or deep `@superdoc/common` imports from emitted declarations. The root
-// entry exposes a small set of runtime values from common (DOCX/PDF/HTML
-// constants, getFileObject, compareVersions, BlankDOCX). Strip those imports
-// and inline declarations for the exported names. Every other declaration
-// that names common is rewritten per symbol by relocateSharedCommonImports.
 const INLINED_COMMON_RUNTIME_NAMES = new Set(['DOCX', 'PDF', 'HTML', 'getFileObject', 'compareVersions', 'BlankDOCX']);
 
 function inlineCommonRuntimeDeclarations(filePath) {
@@ -474,17 +438,6 @@ function relocateSharedCommonImports(dtsFiles) {
 const relocatedSharedCommonFiles = relocateSharedCommonImports(findDtsFiles(distRoot));
 console.log(`[ensure-types] ✓ Relocated shared/common imports per symbol in ${relocatedSharedCommonFiles} .d.ts files`);
 
-// ---------------------------------------------------------------------------
-// Fix pnpm node_modules paths in ALL .d.ts files (SD-2227)
-//
-// vite-plugin-dts resolves bare specifiers like 'some-package' to physical
-// pnpm paths like '../../node_modules/.pnpm/some-package@1.2.3/node_modules/some-package/dist/index.js'.
-// Consumers don't have these paths — rewrite them back to bare specifiers.
-// ---------------------------------------------------------------------------
-
-/**
- * Recursively find all .d.ts files under a directory.
- */
 function findDtsFiles(dir) {
   const results = [];
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -498,19 +451,10 @@ function findDtsFiles(dir) {
   return results;
 }
 
-// Match pnpm node_modules paths in both `from '...'` and `import('...')` contexts.
-// Captures the bare package name from the pnpm structure:
-//   .../node_modules/.pnpm/<pkg>@<ver>/node_modules/<pkg>/dist/index.js
-//                                                    ^^^^^ capture this
 const PNPM_PATH_RE = /(['"])([^'"]*\/node_modules\/\.pnpm\/[^/]+\/node_modules\/(@[^/]+\/[^/]+|[^/]+)\/dist\/index\.js)\1/g;
 
-// Match broken absolute-looking paths like 'packages/superdoc/src/types.js'
-// that vite-plugin-dts sometimes emits from path alias resolution.
 const BAD_ABSOLUTE_PATH_RE = /(['"])packages\/superdoc\/src\/([^'"]+)\1/g;
 
-// vite-plugin-dts can incorrectly resolve subpath exports by appending the
-// subpath to the main entry, e.g. '../../entry/index.js/types'.
-// Fix: rewrite index.(js|ts)/<subpath> → <subpath>.js
 const BAD_SUBPATH_RE = /(['"])([^'"]*\/index\.(?:js|ts))(\/[^'"]+)\1/g;
 
 let fixedFiles = 0;
@@ -525,8 +469,6 @@ function appendJsExtensionToRelativeSpecifier(specifier, filePath) {
   if (specifier.includes('?') || specifier.includes('#')) return specifier;
   const targetBase = path.resolve(path.dirname(filePath), specifier);
   if (path.posix.extname(specifier) === '.vue') {
-    // `./Foo.vue.js` is the Node16/NodeNext-friendly declaration specifier:
-    // TypeScript strips the trailing `.js` and resolves it to `Foo.vue.d.ts`.
     return fs.existsSync(`${targetBase}.d.ts`) ? `${specifier}.js` : specifier;
   }
   if (path.posix.extname(specifier)) return specifier;
@@ -535,32 +477,18 @@ function appendJsExtensionToRelativeSpecifier(specifier, filePath) {
   return specifier;
 }
 
-// SD-2815: rewrite `@superdoc/document-api` bare specifiers to point
-// at the document-api dist that vite-plugin-dts now emits at
-// `dist/document-api/`. Without this, packed consumers see the bare
-// specifier in the .d.ts files, fail to resolve it, and fall through
-// to the `_internal-shims.d.ts` `any` shim that is generated below.
-// Without this, the doc-api types reached from public SuperDoc declarations
-// would fall through to an `any` shim and lose checking.
 const DOC_API_PATH_RE = /(['"])@superdoc\/document-api(\/[^'"]+)?\1/g;
 function rewriteDocApiPaths(fileContent, filePath) {
   return fileContent.replace(DOC_API_PATH_RE, (_match, quote, subpath = '') => {
     const target = path.join(distRoot, 'document-api/src/index.d.ts');
     let rel = path.relative(path.dirname(filePath), target).split(path.sep).join('/');
     if (!rel.startsWith('.')) rel = './' + rel;
-    // Drop the trailing `.d.ts` so the import path follows the
-    // module-resolution convention used everywhere else in the dist
-    // (`...index.js` form, which TS resolves to `index.d.ts`).
     rel = rel.replace(/\.d\.ts$/, '.js');
     if (subpath) rel = rel.replace(/\/index\.js$/, subpath);
     return `${quote}${rel}${quote}`;
   });
 }
 
-// SD-2842 / SD-2864: relocate workspace packages whose types appear on the
-// public surface. Each rule redirects bare/subpath specifiers in emitted
-// .d.ts files to a relative path inside dist. The canonical list lives in
-// type-surface.config.cjs; this script picks the fields it needs.
 const RELOCATION_RULES = typeSurface.relocations.map(({ pkg, distEntry, matchSubpaths }) => ({
   pkg,
   distEntry,
@@ -568,9 +496,6 @@ const RELOCATION_RULES = typeSurface.relocations.map(({ pkg, distEntry, matchSub
 }));
 
 function makeRelocationRewriter({ pkg, distEntry, matchSubpaths }) {
-  // Match the package name with optional subpath, e.g. `@superdoc/contracts` or
-  // `@superdoc/contracts/engines/tabs.js`. Anchored to either side of the
-  // package segment so `@superdoc/contracts-something` is not matched.
   const escaped = escapeRegExp(pkg);
   const subpathPattern = matchSubpaths ? `(\\/[^'"]+)?` : '';
   const re = new RegExp(`(['"])${escaped}${subpathPattern}\\1`, 'g');
@@ -596,9 +521,6 @@ for (const filePath of dtsFiles) {
   let fileContent = fs.readFileSync(filePath, 'utf8');
   let changed = false;
 
-  // Rewrite @superdoc/document-api → relative path to dist/document-api.
-  // Run BEFORE the pnpm path rewrite so imports surface as bare paths
-  // pointing at the dist tree, not at node_modules.
   const beforeDocApi = fileContent;
   fileContent = rewriteDocApiPaths(fileContent, filePath);
   if (fileContent !== beforeDocApi) {
@@ -606,8 +528,6 @@ for (const filePath of dtsFiles) {
     totalReplacements++;
   }
 
-  // SD-2842: apply each relocation rewriter in turn. Each one redirects
-  // its own private-package specifier to a relative path in the local dist.
   for (const { rewrite } of RELOCATION_REWRITERS) {
     const before = fileContent;
     fileContent = rewrite(fileContent, filePath);
@@ -617,14 +537,12 @@ for (const filePath of dtsFiles) {
     }
   }
 
-  // Fix pnpm node_modules paths → bare specifiers
   fileContent = fileContent.replace(PNPM_PATH_RE, (match, quote, _fullPath, packageName) => {
     changed = true;
     totalReplacements++;
     return `${quote}${packageName}${quote}`;
   });
 
-  // Fix broken absolute-looking paths → relative paths
   const relDir = path.relative(path.dirname(filePath), path.join(distRoot, 'superdoc/src'));
   fileContent = fileContent.replace(BAD_ABSOLUTE_PATH_RE, (match, quote, rest) => {
     changed = true;
@@ -633,25 +551,19 @@ for (const filePath of dtsFiles) {
       relDir.split(path.sep).join('/'),
       rest,
     );
-    // Ensure relative paths start with ./ (bare names are treated as package specifiers)
     if (!relativePath.startsWith('.') && !relativePath.startsWith('/')) {
       relativePath = './' + relativePath;
     }
     return `${quote}${relativePath}${quote}`;
   });
 
-  // Fix broken subpath exports (index.js/types → types.js)
   fileContent = fileContent.replace(BAD_SUBPATH_RE, (match, quote, basePath, subpath) => {
     changed = true;
     totalReplacements++;
-    // Replace 'foo/index.js/types' or 'foo/index.ts/types' with 'foo/types.js'
     const dir = basePath.replace(/\/index\.(?:js|ts)$/, '');
     return `${quote}${dir}${subpath}.js${quote}`;
   });
 
-  // Fix .ts extensions in import specifiers → .js
-  // vite-plugin-dts preserves .ts extensions from the source when the entry
-  // point is a .ts file. TypeScript expects .js extensions in .d.ts files.
   fileContent = fileContent.replace(
     /(?<=from\s+['"]|import\(['"])([^'"]+)\.ts(?=['"])/g,
     (match, pathWithoutExt) => {
@@ -661,10 +573,6 @@ for (const filePath of dtsFiles) {
     },
   );
 
-  // Node16/NodeNext consumers run stricter ESM declaration resolution than
-  // bundler consumers. vite-plugin-dts and tsup can emit relative imports like
-  // `export * from './foo'` and Vue SFC imports like `./Foo.vue`; rewrite those
-  // to `.js` specifiers that TypeScript maps back to the sibling `.d.ts` file.
   fileContent = fileContent.replace(
     /(?<=from\s+['"]|import\(['"])(\.{1,2}\/[^'"]+)(?=['"])/g,
     (specifier) => {
@@ -702,25 +610,6 @@ for (const entry of requiredEntryPoints) {
 }
 console.log('[ensure-types] ✓ Verified type entry points');
 
-// ---------------------------------------------------------------------------
-// SD-2942: the auto-generated `_internal-shims.d.ts` mechanism was removed
-// after SD-2893 drained every shim entry to zero. Previously this script
-// scanned dist d.ts files for `from '@superdoc/...'` patterns and wrote a
-// `declare module 'X' { export type Y = any; }` block for each unrelocated
-// specifier — the "soft landing" path that quietly collapsed new private
-// types to `any`. With SD-2893 complete, every reachable workspace type
-// resolves through `RELOCATION_RULES` or stays bare for audit Rule 1 to
-// reject. A future PR that introduces a new private `@superdoc/*` import
-// is expected to fail the build at `audit-declarations.cjs` rather than
-// ride through silently as `any`. The triple-slash reference directive
-// previously injected into entry-point d.ts is also dropped; vite-plugin-dts
-// emits clean entries and the next build overwrites any stale references.
-// ---------------------------------------------------------------------------
-
-// Clean up artifacts from the old shim mechanism. vite-plugin-dts overwrites
-// entry-point d.ts on each build, so the triple-slash references injected by
-// the old code are wiped automatically; only the shim file itself persists
-// across builds and needs an explicit unlink.
 const legacyShimPath = path.join(distRoot, '_internal-shims.d.ts');
 if (fs.existsSync(legacyShimPath)) {
   fs.unlinkSync(legacyShimPath);

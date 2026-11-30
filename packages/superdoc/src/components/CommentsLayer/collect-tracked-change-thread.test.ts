@@ -1,9 +1,6 @@
 import { describe, it, expect } from 'vite-plus/test';
 import { collectTrackedChangeThread } from './collect-tracked-change-thread.js';
 
-// Spatial tracked-change linkage and explicit conversation membership are
-// independent. Only the latter may seed a tracked-change dialog.
-
 const tc = { commentId: 'tc-1', trackedChange: true };
 
 describe('collectTrackedChangeThread', () => {
@@ -70,11 +67,7 @@ describe('collectTrackedChangeThread', () => {
     });
 
     it('excludes a reply whose parentCommentId points to a comment that is NOT TC-anchored on this TC', () => {
-      // Real-world shape from documentCommentsImporter.js:199 — `rangeParent`
-      // can resolve to a comment whose range lives OUTSIDE the TC. The reply
-      // gets `parentCommentId = <non-TC parent>` AND `trackedChangeParentId = <TC>`.
-      // It belongs in the non-TC parent's thread, NOT here.
-      const realParent = { commentId: 'real-parent' /* not TC-anchored */ };
+      const realParent = { commentId: 'real-parent' };
       const biParented = {
         commentId: 'c-bi-parented',
         parentCommentId: 'real-parent',

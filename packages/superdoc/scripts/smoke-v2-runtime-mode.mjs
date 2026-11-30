@@ -1,21 +1,4 @@
 #!/usr/bin/env node
-//
-// smoke-v2-runtime-mode.mjs - dual-mode v2 resolver smoke.
-//
-// Proves the publishing-boundary invariants of the v2 runtime resolver without
-// running a full build:
-//
-//   - Orbit source mode aliases the private v2 contract into `superdoc/v2/**/src`
-//     and enables the `source` export condition (fast HMR).
-//   - Package mode never aliases into `superdoc/v2/**/src` (release safety).
-//   - Package mode requires a VERIFIED engine input: a sealed prepared engine
-//     (producer receipt + exact-tree match + exact version) or the exact
-//     installed package. Bare file existence is never accepted.
-//   - A stale, mutated, unsealed, or version-mismatched prepared engine fails
-//     closed and names the canonical preparation command.
-//   - Package mode never resolves `@superdoc/headless/*`.
-//   - Source mode fails clearly when private v2 source is absent.
-//   - Plain dev/build/pack/release never auto-select source mode.
 
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -81,12 +64,6 @@ function sha256(value) {
   return createHash('sha256').update(value).digest('hex');
 }
 
-/**
- * Build a properly SEALED prepared-engine fixture: dist files, an engine dist
- * manifest with per-file hashes and protection metadata, and a producer
- * receipt sealing the exact tree. This is the same contract a real
- * `build:engine` run produces.
- */
 function sealFixture(tmpV2, { version = DECLARED_ENGINE_VERSION } = {}) {
   mkdirSync(tmpV2, { recursive: true });
   writeFileSync(

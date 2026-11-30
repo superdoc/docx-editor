@@ -4,10 +4,6 @@ const {
   createReleaseNotesGenerator,
 } = require('../../scripts/semantic-release/strict-breaking-parser.cjs');
 
-/*
- * Commit filter: superdoc bundles multiple sub-packages, so git log must
- * include commits touching any of them.
- */
 const SUPERDOC_PACKAGES = [
   'packages/superdoc',
   'packages/layout-engine',
@@ -24,8 +20,6 @@ Object.keys(require.cache)
     require.cache[moduleName].exports.parse = (config, options) => {
       const repoRoot = path.resolve(options.cwd, '..', '..');
 
-      // `--` keeps git from resolving these as revisions; a path that no longer
-      // exists otherwise aborts the whole log and reads as zero commits.
       const packagePaths = ['--', ...SUPERDOC_PACKAGES.map((p) => path.join(repoRoot, p))];
 
       if (Array.isArray(config._)) {
@@ -46,31 +40,23 @@ const isLocalPreview = process.env.SUPERDOC_RELEASE_PREVIEW === '1';
 const branches = [
   {
     name: 'stable',
-    channel: 'latest', // Only stable gets @latest
+    channel: 'latest',
   },
   {
     name: 'main',
     channel: 'next',
     prerelease: 'next',
   },
-  // Maintenance branches - channel defaults to branch name
   {
     name: '+([0-9])?(.{+([0-9]),x}).x',
-    // No channel specified - defaults to branch name (0.8.x, 1.2.x, etc)
   },
 ];
 
 const isPrerelease = branches.some((b) => typeof b === 'object' && b.name === branch && b.prerelease);
 
-// stable -> main syncs (real merges) re-attribute prereleases to PRs already shipped on @latest.
-// Gate per-PR/issue success comments off on prereleases to avoid duplicate "shipped" comments.
 const shouldCommentOnRelease = !isPrerelease;
-// Linear release comments are the shipped-version breadcrumb inside Linear
-// itself, so keep them on for prereleases even while GitHub PR comments stay
-// gated separately.
 const shouldCommentOnLinearRelease = true;
 
-// Use AI-powered notes for stable releases, conventional generator for prereleases
 const notesPlugin =
   isLocalPreview || isPrerelease ? createReleaseNotesGenerator() : ['semantic-release-ai-notes', { style: 'concise' }];
 
@@ -82,7 +68,6 @@ const config = {
 
 if (!isLocalPreview) {
   config.plugins.push(
-    // NPM plugin MUST come before git plugin
     [
       'semantic-release-pnpm',
       {
@@ -93,11 +78,7 @@ if (!isLocalPreview) {
   );
 }
 
-// Only add changelog and git plugins for non-prerelease, non-preview branches
-
 if (!isLocalPreview && !isPrerelease) {
-  // Git plugin commits the version bump back to the branch.
-  // No changelog — release notes live on the GitHub release only.
   config.plugins.push([
     '@semantic-release/git',
     {
@@ -107,7 +88,6 @@ if (!isLocalPreview && !isPrerelease) {
   ]);
 }
 
-// Linear integration - labels issues with version on release
 if (!isLocalPreview) {
   config.plugins.push([
     '../../scripts/semantic-release/linear-commit-sync.cjs',
@@ -120,7 +100,6 @@ if (!isLocalPreview) {
   ]);
 }
 
-// GitHub plugin comes last
 if (!isLocalPreview) {
   config.plugins.push([
     '@semantic-release/github',

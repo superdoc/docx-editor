@@ -116,8 +116,6 @@ describe('SuperDoc.export', { timeout: 60_000 }, () => {
 
     await expect(instance.export({ triggerDownload: false })).rejects.toBe(error);
 
-    // Bridged errors must not also emit the translated diagnostic payload --
-    // the editor's own internal emission already covers this incident.
     expect(onException).toHaveBeenCalledExactlyOnceWith({ error, editor });
   });
 

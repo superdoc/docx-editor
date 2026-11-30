@@ -18,8 +18,6 @@ function stripComments(source: string): string {
 
 describe('dev UI XSS sink guard', () => {
   test.each(devFiles)('%s has no active HTML parsing sink', (relativePath) => {
-    // SuperdocDev.vue was reviewed for issue #2: HTML upload/import flows through
-    // the editor import sanitizer rather than a dev-shell DOM HTML sink.
     const source = stripComments(readFileSync(resolve(packageRoot, relativePath), 'utf8'));
 
     expect(source).not.toMatch(/\bv-html\b/);

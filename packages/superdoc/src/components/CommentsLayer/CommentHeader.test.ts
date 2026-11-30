@@ -448,7 +448,6 @@ describe('CommentHeader.vue', () => {
 
   describe('reopen affordance (row 864)', () => {
     beforeEach(() => {
-      // Reopen reuses the resolve permission; allow it for these cases.
       allowedPermissions = [PERMISSIONS.RESOLVE_OWN, PERMISSIONS.RESOLVE_OTHER];
     });
 
@@ -480,7 +479,6 @@ describe('CommentHeader.vue', () => {
         extraProps: { reopenSupported: true },
       });
       expect(wrapper.find('[data-comment-reopen]').exists()).toBe(false);
-      // Unresolved root comment still offers resolve.
       expect(wrapper.html()).toContain('overflow-menu');
     });
 

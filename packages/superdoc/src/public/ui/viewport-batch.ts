@@ -1,6 +1,5 @@
 import type { ViewportGetRectsInput, ViewportGetRectsResult, ViewportRectResult } from './types.js';
 
-/** No rendering or scrolling: read only geometry already acknowledged by the host. */
 export async function readViewportBatch(
   input: ViewportGetRectsInput,
   read: (target: ViewportGetRectsInput['targets'][number]) => ViewportRectResult,
@@ -37,7 +36,6 @@ export async function readViewportBatch(
         : targets.map(() => ({ found: false, success: false, rects: [], reason: status })),
   });
   for (let offset = 0; offset < targets.length; offset += 32) {
-    // Yield to input, painting and cancellation between bounded chunks.
     await new Promise<void>((resolve) => setTimeout(resolve, 0));
     const status = state();
     if (status !== 'complete') return finish(status);

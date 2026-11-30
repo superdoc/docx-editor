@@ -1,29 +1,3 @@
-/**
- * v2-native Vue bindings for the `superdoc/ui` controller.
- *
- * Provider composable + slice composables over the SuperDoc-owned controller
- * (`superdoc.ui`). For a real `SuperDoc` this layer never creates or destroys
- * a controller; it binds to the one the instance already owns. It falls back
- * to building (and then owning) one only for a structural host that carries no
- * `ui`, since `SuperDocHost` leaves that property optional. Plain `.ts`, no
- * SFC compiler involved; `vue` is already a dependency of this package and an
- * external of its build. No v1 editor or private v2 runtime imports.
- *
- * Ownership and subscription semantics intentionally match `./react.ts`; the
- * ownership contract is pinned by `vue-provider-ownership.test.ts` the same
- * way `react-provider-ownership.test.ts` pins the React side.
- *
- * Requires one Vue instance shared with the host application. `vue` is external
- * to this package's build, so these composables call `provide`/`inject` from
- * whichever `vue` the consumer's resolution hands them. An application on a Vue
- * outside this package's dependency range can be given a second, nested copy,
- * and because Vue's composition context is per module instance the provider
- * then publishes into a context the consumer never reads. Nothing throws at
- * import time; the first composable call reports it as a missing provider.
- * Deduplicate Vue (a resolution/alias override, or a Vue matching the declared
- * range) if that error appears with a provider plainly in the tree.
- */
-
 import { computed, inject, onScopeDispose, provide, shallowRef, toRaw, toValue, watch } from 'vue';
 import type { ComputedRef, InjectionKey, MaybeRefOrGetter, ShallowRef } from 'vue';
 
@@ -100,20 +74,10 @@ const SUPERDOC_UI_KEY: InjectionKey<SuperDocUIBinding> = Symbol('superdoc/ui/vue
 export function provideSuperDocUI(): SuperDocUIBinding {
   const ui = shallowRef<BorrowedSuperDocUI | null>(null);
   const host = shallowRef<SuperDocHost | null>(null);
-  /** Only ever holds a controller this provider created for a host lacking one. */
   let ownedUi: SuperDocUI | null = null;
-  /** Set once the scope is gone, after which no cleanup remains to run. */
   let disposed = false;
-  /**
-   * Hosts already handed to `clearSuperDoc`. `clearSuperDoc` means "this
-   * instance is being torn down", so a setter call that arrives afterwards is
-   * a late ready callback from a dead editor, not a rebind. Held weakly: the
-   * entry disappears with the instance.
-   */
   const retiredHosts = new WeakSet<SuperDocHost>();
 
-  // Destroy a controller this provider built itself. Controllers read off
-  // `superdoc.ui` are never passed here: the instance owns those.
   const disposeOwnedUi = (): void => {
     if (!ownedUi) return;
     ownedUi.destroy();
@@ -121,36 +85,12 @@ export function provideSuperDocUI(): SuperDocUIBinding {
   };
 
   const setSuperDoc = (superdoc: SuperDocHost): void => {
-    // The setter outlives the scope by design: consumers capture it in
-    // `setup()` and call it from the editor's ready callback, so an unmount
-    // during a slow document load lands here after `onScopeDispose` has
-    // already run. Binding now would publish into refs nothing observes, and
-    // for a host without `ui` it would build a fallback controller that no
-    // remaining cleanup can destroy, leaking its subscriptions.
     if (disposed) return;
 
-    // Vue proxies values stored in ordinary refs. SuperDoc's `ui` getter uses
-    // a private field, which cannot be read with a Proxy as its receiver.
     const rawSuperDoc = toRaw(superdoc);
 
-    // The provider outliving its editors is the supported shape, so `disposed`
-    // alone does not cover a torn-down child: a replaced editor whose ready
-    // callback lands after its own teardown would bind a dead host over the
-    // replacement's live binding, and every composable would then observe the
-    // destroyed instance until something rebinds. Teardown already announced
-    // this host through `clearSuperDoc`; honour that instead.
     if (retiredHosts.has(rawSuperDoc)) return;
 
-    // `SuperDocHost` is structural and its `ui` is optional, so a custom
-    // adapter or test host can satisfy the type without carrying a
-    // controller. A real `SuperDoc` always does. Falling back to the factory
-    // for the rest keeps those hosts working instead of silently binding
-    // nothing; the fallback is owned here, so it is the one controller this
-    // provider is allowed to destroy.
-    //
-    // Read the accessor exactly once: `SuperDoc` caches its getter, but a
-    // structural host's need not, and a second read could hand back a
-    // different controller than the one we published.
     const hostUi = rawSuperDoc.ui;
 
     disposeOwnedUi();
@@ -167,16 +107,9 @@ export function provideSuperDocUI(): SuperDocUIBinding {
   const clearSuperDoc = (expectedHost: SuperDocHost): boolean => {
     if (disposed) return false;
     const rawExpected = toRaw(expectedHost);
-    // Retire before the early returns. An editor torn down before it ever
-    // bound clears nothing and returns `false`, and that is exactly the case
-    // whose late ready callback must not bind afterwards.
     retiredHosts.add(rawExpected);
     const currentHost = host.value;
     if (!currentHost) return false;
-    // The host is required, not optional, so an unbind can never mean "clear
-    // whatever is bound now". Teardown races with rebinding: a component that
-    // is being removed reports a stale instance while a replacement may have
-    // already bound, and an unconditional clear would unbind the live editor.
     if (currentHost !== rawExpected) return false;
 
     disposeOwnedUi();
@@ -198,12 +131,6 @@ export function provideSuperDocUI(): SuperDocUIBinding {
 function useBinding(): SuperDocUIBinding {
   const binding = inject(SUPERDOC_UI_KEY, null);
   if (!binding) {
-    // Three different mistakes land here, and the third is invisible from the
-    // stack trace, so name it: Vue's provide/inject context lives on the module
-    // instance, and `superdoc` imports `vue` as an external. An application
-    // whose own Vue does not satisfy this package's range can end up resolving
-    // a second copy, and then `provide` and `inject` are talking to different
-    // Vues while every line of consumer code looks correct.
     throw new Error(
       '[superdoc/ui/vue] composables must be used under a component that called provideSuperDocUI(). ' +
         'Check that an ancestor calls provideSuperDocUI(), that this runs during setup() rather than ' +
@@ -278,9 +205,6 @@ export function useSuperDocSlice<T>(
         return;
       }
       const source = toSliceSource(pick(current));
-      // Seed from the snapshot before subscribing: domain handles' `observe`
-      // emits immediately, but command/font-shaped sources notify on change
-      // only, and the ref must not sit on `initial` until the first change.
       value.value = source.getSnapshot();
       onCleanup(
         source.observe((next) => {
@@ -342,9 +266,6 @@ export function useSuperDocComments(): Readonly<ShallowRef<CommentsSlice>> {
 
 /** Subscribe to the content-controls slice. */
 export function useSuperDocContentControls(): Readonly<ShallowRef<ContentControlsSlice>> {
-  // Explicit type argument: `ContentControlsHandle.get` is overloaded (slice
-  // read + by-id lookup), so inferring the slice type from the handle would
-  // pick up the by-id overload's `ContentControlInfo | null` as well.
   return useSuperDocSlice<ContentControlsSlice>((ui) => ui.contentControls, {
     status: 'pending',
     items: [],
@@ -405,8 +326,6 @@ export function useSuperDocCommand(id: MaybeRefOrGetter<CommandId>): UseSuperDoc
         return;
       }
       const command = currentUi.commands.get(currentId);
-      // `CommandHandle.observe` notifies on change only; read the current
-      // state first so an already-enabled command renders enabled on mount.
       state.value = command.getState();
       onCleanup(
         command.observe((next) => {

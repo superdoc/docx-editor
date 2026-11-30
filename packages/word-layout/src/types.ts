@@ -1,7 +1,3 @@
-/**
- * Shared type definitions for Word paragraph + list layout contracts.
- */
-
 export type WordListSuffix = 'tab' | 'space' | 'nothing' | undefined;
 
 export type WordListJustification = 'left' | 'center' | 'right';
@@ -29,7 +25,7 @@ export type ResolvedTabStop = {
 
 type TabStop = {
   val: 'start' | 'end' | 'center' | 'decimal' | 'bar' | 'clear';
-  pos: number; // Twips from paragraph start (after left indent)
+  pos: number;
   numbering?: true;
   leader?: 'none' | 'dot' | 'hyphen' | 'heavy' | 'underscore' | 'middleDot';
 };
@@ -112,9 +108,5 @@ export type WordParagraphLayoutOutput = {
   textStartPx: number;
   marker?: WordListMarkerLayout;
   defaultTabIntervalPx?: number;
-  /**
-   * True when list uses firstLine indent pattern (marker at left+firstLine)
-   * instead of standard hanging pattern (marker at left-hanging).
-   */
   firstLineIndentMode?: boolean;
 };

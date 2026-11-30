@@ -57,10 +57,6 @@ describe('createSuperdocVueApp', () => {
     expect(result.commentsStore).toBeDefined();
   });
 
-  // Outcome-focused: when suppressed, the Pinia devtools plugin for this app
-  // is never surfaced via the hook or queue. The test does not pin the
-  // specific suppression mechanism (hook-emit patch vs. queue-push patch),
-  // so it survives refactors of the strategy.
   it('keeps the Pinia devtools plugin hidden from consumers when suppressed', async () => {
     const emitSpy = vi.fn(() => 'emitted');
     globalThis.__VUE_DEVTOOLS_GLOBAL_HOOK__ = { emit: emitSpy };
@@ -69,22 +65,18 @@ describe('createSuperdocVueApp', () => {
     createSuperdocVueApp({ disablePiniaDevtools: true, highContrastMode, i18n: ENGLISH_I18N });
 
     const hook = globalThis.__VUE_DEVTOOLS_GLOBAL_HOOK__;
-    // Hook emit for this app is swallowed
     expect(hook.emit('devtools-plugin:setup', { id: 'dev.esm.pinia', app }, vi.fn())).toBeUndefined();
     expect(emitSpy).not.toHaveBeenCalled();
 
-    // Queue pushes for this app are dropped
     const queue = globalThis.__VUE_DEVTOOLS_PLUGINS__;
     queue.push([{ id: 'dev.esm.pinia', app }, vi.fn()]);
     expect(queue).toHaveLength(0);
 
-    // Unrelated apps are not suppressed
     const otherApp = {};
     expect(hook.emit('devtools-plugin:setup', { id: 'dev.esm.pinia', app: otherApp }, vi.fn())).toBe('emitted');
     queue.push([{ id: 'dev.esm.pinia', app: otherApp }, vi.fn()]);
     expect(queue).toHaveLength(1);
 
-    // Suppression lifts after unmount
     app.unmount();
     expect(hook.emit('devtools-plugin:setup', { id: 'dev.esm.pinia', app }, vi.fn())).toBe('emitted');
   });

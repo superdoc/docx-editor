@@ -4,7 +4,6 @@ import { describe, expect, it } from 'vite-plus/test';
 
 const INDEX_PATH = join(__dirname, 'index.ts');
 
-/** Extract the identifiers inside the `export type {... } from './types.js'` block. */
 function parseExportedTypeNames(indexSource: string): string[] {
   const match = indexSource.match(/export\s+type\s*\{([\s\S]*?)\}\s*from/);
   if (!match) throw new Error('could not find `export type {... } from` block in index.ts');

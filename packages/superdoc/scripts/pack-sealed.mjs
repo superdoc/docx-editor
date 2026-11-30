@@ -184,7 +184,6 @@ function createPackStage({ packageRoot, stageRoot, publicReceipt, surfaceRoots, 
   return packedManifest;
 }
 
-/** Run the package manager with lifecycle scripts disabled. */
 export function runPnpmPack({ stageRoot, packDestination, spawn = spawnSync }) {
   mkdirSync(packDestination, { recursive: true });
   const result = spawn('pnpm', ['pack', '--config.ignore-scripts=true', '--pack-destination', packDestination], {
@@ -315,8 +314,6 @@ function promotePackPair({
       checkpoint('after-pack-receipt-promote', failAt);
       checkpoint('after-metadata-promote', failAt);
       checkpoint('before-tar-promote', failAt);
-      // This is deliberately the final operation. Until this atomic rename,
-      // the previous canonical tarball remains untouched and usable.
       renameSync(localTarballCandidate, outputPath);
     } catch (error) {
       for (const promotion of [...preparedMetadata].reverse()) {

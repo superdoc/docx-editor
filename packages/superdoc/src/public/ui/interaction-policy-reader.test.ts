@@ -1,18 +1,7 @@
-/**
- * Tracked-change decisions have their own resolved interaction policy.
- *
- * Comment capability must not accidentally control accept/reject. Older hosts
- * exposed only `comments.readOnly`, so that field remains the fallback when
- * the dedicated tracked-change answer is absent.
- */
 import { describe, expect, it, vi } from 'vite-plus/test';
 
 import { createSuperDocUI } from './create-super-doc-ui.js';
 
-/**
- * Drive the guard through a route that consults it, and report whether the
- * underlying document operation was reached.
- */
 function attemptTrackedChangeDecision(superdoc: unknown): boolean {
   const acceptTrackedChange = vi.fn(() => true);
   const host = superdoc as Record<string, Record<string, unknown>>;
@@ -39,8 +28,6 @@ const hostWithPolicy = (readOnly: boolean, allowDecisions?: boolean, documentMod
     comments: { readOnly, allowResolve: true },
     ...(allowDecisions === undefined ? {} : { trackedChanges: { allowDecisions } }),
   },
-  // `ui: false` leaves `modules.comments === false`, so the legacy block
-  // carries no policy at all.
   config: { documentMode, modules: { comments: false } },
   activeEditor: { editorVersion: 2, doc: {} },
 });

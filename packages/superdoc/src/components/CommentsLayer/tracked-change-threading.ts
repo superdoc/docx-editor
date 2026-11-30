@@ -9,11 +9,6 @@ export type TrackedChangeThreadSource<Id> = {
   trackedChange?: unknown;
 };
 
-/**
- * Legacy comment payloads predate explicit tracked-change thread provenance.
- * These fields distinguish a true legacy review child from a v2 comment whose
- * anchor merely overlaps tracked content.
- */
 const hasLegacyTrackedChangeThreadSignal = <Id>(comment: TrackedChangeThreadSource<Id> | null | undefined): boolean =>
   Boolean(comment?.trackedChangeLink) ||
   Boolean(comment?.trackedChangeType) ||
@@ -22,11 +17,6 @@ const hasLegacyTrackedChangeThreadSignal = <Id>(comment: TrackedChangeThreadSour
   Boolean(comment?.deletedText) ||
   comment?.trackedChange === true;
 
-/**
- * Resolve explicit thread provenance first, then the guarded legacy fallback.
- * Spatial-only v2 comments carry neither the explicit field nor a legacy
- * review signal and therefore remain standalone.
- */
 export const trackedChangeThreadParentIdForComment = <Id>(
   comment: TrackedChangeThreadSource<Id> | null | undefined,
 ): Id | null => {

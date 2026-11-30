@@ -1,15 +1,6 @@
 /**
  * @vitest-environment jsdom
  */
-/**
- * v2-keyboard-005 — Durable session/reference shortcut route tests.
- *
- * Proves the public-layer routes are wired honestly: toolbar focus reaches the
- * shell chrome, reference workflows route through the public Document API facade
- * when the capability is present, and every route fails closed with a named
- * reason when the seam is absent. (Field durability through export/reopen is
- * proven separately by the Labs reference-workflow rows, not here.)
- */
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import { createV2SessionShortcutRoutes } from './v2-session-shortcut-routes.js';
 
@@ -71,12 +62,10 @@ describe('createV2SessionShortcutRoutes — field update (F9)', () => {
     expect(toc.list).toHaveBeenCalled();
     expect(toc.update).toHaveBeenCalledWith({ target: 'toc:1' });
     expect(fields.rebuild).toHaveBeenCalledWith({ target: 'field:1' });
-    expect(index.rebuild).not.toHaveBeenCalled(); // empty list
+    expect(index.rebuild).not.toHaveBeenCalled();
   });
 
   it('updates via the durable address, not the ephemeral handle (SD-3735 F9)', async () => {
-    // `toc.list().items` carry both an ephemeral `handle` and a durable
-    // `address`; only the address resolves in `toc.update`, so F9 must target it.
     const address = { kind: 'block', nodeType: 'tableOfContents', nodeId: '1EF55A5A' };
     const toc = {
       list: vi.fn(() => ({ items: [{ id: '1EF55A5A', handle: { ref: 'toc:1EF55A5A' }, address }] })),
@@ -168,7 +157,6 @@ describe('createV2SessionShortcutRoutes — page-field insert', () => {
 
 describe('createV2SessionShortcutRoutes — PAGE through the built-in page-number command', () => {
   function asyncSelectionDoc(insert: (input: unknown) => unknown) {
-    // The worker-backed facade answers selection reads asynchronously.
     const footerTarget = {
       kind: 'text',
       story: { kind: 'story', storyType: 'headerFooterPart', refId: 'rId7' },

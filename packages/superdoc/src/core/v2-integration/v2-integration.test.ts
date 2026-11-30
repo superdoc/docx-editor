@@ -8,8 +8,6 @@ import {
   isV2SyntheticTrackedChangeRow,
 } from './v2-integration.js';
 
-// V2 branch: the integration is the single DOCX Engine runtime. There is no
-// customer-provided integration and no v1 fallback selection.
 describe('createDefaultV2Integration', () => {
   it('returns the v2 integration after the async engine gate resolves', async () => {
     await loadDefaultV2Integration();

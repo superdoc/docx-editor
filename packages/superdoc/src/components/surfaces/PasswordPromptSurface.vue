@@ -10,13 +10,11 @@ import type {
 import { useUiLang } from '../../composables/use-ui-lang.js';
 
 const props = defineProps({
-  // Reserved surface props (injected by SurfaceDialog)
   surfaceId: { type: String, default: '' },
   mode: { type: String as PropType<SurfaceMode>, default: 'dialog' },
   request: { type: Object as PropType<SurfaceRequest>, default: () => ({}) },
   resolve: { type: Function as PropType<SurfaceComponentProps['resolve']>, default: () => {} },
   close: { type: Function as PropType<SurfaceComponentProps['close']>, default: () => {} },
-  // Feature-specific: the password prompt handle
   passwordPrompt: { type: Object as PropType<PasswordPromptHandle>, required: true },
 });
 
@@ -45,7 +43,6 @@ async function handleSubmit() {
     return;
   }
 
-  // Stay open — show error, let user retry
   isBusy.value = false;
   password.value = '';
 

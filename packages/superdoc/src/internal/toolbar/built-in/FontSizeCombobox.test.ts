@@ -79,8 +79,6 @@ describe('FontSizeCombobox', () => {
     await input.trigger('mousedown');
     await nextTick();
 
-    // Clicking anywhere in the field opens the dropdown (parity with v1 SD-3453),
-    // not only the chevron, while still focusing the field for typeahead.
     expect(document.body.querySelector('[role="listbox"]')).not.toBeNull();
     expect(input.attributes('aria-expanded')).toBe('true');
     expect(focusSpy).toHaveBeenCalledWith({ preventScroll: true });

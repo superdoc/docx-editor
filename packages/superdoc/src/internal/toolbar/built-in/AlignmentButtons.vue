@@ -70,7 +70,6 @@ const handleKeyDown = (e: KeyboardEvent, index: number) => {
   }
 };
 onMounted(() => {
-  // Focus on the first button
   const firstButton = alignmentButtonsRefs.value[0];
   if (firstButton) {
     firstButton.setAttribute('tabindex', '0');

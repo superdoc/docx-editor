@@ -20,11 +20,6 @@ describe('createV2DiagnosticDedupe', () => {
   });
 
   it('suppresses a repeated emission with the same internalCode, even if the message/reason text differs', () => {
-    // This is the fix for the dedupe fragility finding: real producers embed
-    // dynamic detail (lease generation, page indices, underlying error
-    // message) in the diagnostic's reason/message text, so dedupe must key
-    // on internalCode alone -- not on that text -- or a recurring root cause
-    // re-fires onException every time the embedded detail changes.
     const dedupe = createV2DiagnosticDedupe();
     expect(dedupe.shouldEmit('doc-1', 1, 'render.provider-error')).toBe(true);
     expect(dedupe.shouldEmit('doc-1', 1, 'render.provider-error')).toBe(false);
@@ -43,12 +38,6 @@ describe('createV2DiagnosticDedupe', () => {
   });
 
   it('resets a scope entirely on generation advance instead of accumulating every generation forever', () => {
-    // Memory-bound fix: dedupe only ever looks up the CURRENT generation, so
-    // a prior generation's entries can never be matched again once the
-    // generation has moved on. Verify this via observable behavior: two
-    // distinct codes seen in generation 1 must both be re-emittable once
-    // generation 2 starts, proving generation 1's entries were dropped
-    // rather than retained alongside generation 2's.
     const dedupe = createV2DiagnosticDedupe();
     expect(dedupe.shouldEmit('doc-1', 1, 'render.provider-error')).toBe(true);
     expect(dedupe.shouldEmit('doc-1', 1, 'render.page-geometry.failed')).toBe(true);
@@ -82,9 +71,6 @@ describe('isBootDiagnosticRedundant', () => {
   });
 
   it('is not redundant when the diagnostic came from bootErrorName classification', () => {
-    // internalCode is the bootErrorName class name here, not the reason
-    // string, so it never matches `reason` -- a render-pipeline signal is
-    // never redundant with package diagnostics.
     const bootDiagnostic = { internalCode: 'OpenRenderNoProgressError' };
     expect(isBootDiagnosticRedundant(bootDiagnostic, 'open-failed', [{}])).toBe(false);
   });

@@ -1,34 +1,3 @@
-/**
- * Built-in command catalog for the v2-native UI controller.
- *
- * This module is the SINGLE SOURCE OF TRUTH for the controller's built-in
- * command ids, their aliases, how each one routes (public Document API
- * operation, public SuperDoc-instance method, tracked-change decision, or no
- * supported route yet), whether it mutates the document, how v1-style payloads
- * are normalized, and the stable fail-closed reason a recognized-but-unrouted
- * command reports. `create-super-doc-ui.ts` reads these descriptors; it no
- * longer carries an ad hoc route map.
- *
- * Posture (migration-only): every v1 headless-toolbar command id is present
- * here with an explicit disposition —
- *
- *   - `routed`      → backed by a public surface today (Document API operation,
- *                     SuperDoc-instance method, or tracked-change decision) and
- *                     browser-proven through `ui.commands.execute`;
- *   - `context-gap` → a real v2 operation whose required document context (the
- *                     current table / row / column / cell) cannot be resolved
- *                     from public custom-UI state; reports the precise, named
- *                     `table-context-unavailable` reason and fails closed;
- *   - `unsupported` → no clear public v2 equivalent (product decision) or an
- *                     unknown id; reports `command-unsupported` and fails closed.
- *
- * No routeable v1 toolbar command remains `command-deferred` (that disposition
- * stays in the type for migration scaffolding but is unused by the catalog).
- *
- * No descriptor imports a v1 editor internal or a private v2 runtime package,
- * and no routed command mutates while the document is read-only / viewing.
- *
- */
 import type { OperationId } from '@superdoc/document-api';
 import { SUPERDOC_UI_REASONS, type SuperDocUIReason } from './reasons.js';
 import { isFiniteNumber } from '../../helpers/is-finite-number.js';
@@ -68,8 +37,6 @@ export const BUILT_IN_COMMAND_IDS = {
   rejectChange: 'rejectChange',
   acceptAllChanges: 'acceptAllChanges',
   rejectAllChanges: 'rejectAllChanges',
-  // row-862 — list apply/toggle. These keep the familiar v1 toolbar ids while
-  // routing through the v2 editor host edit-command path (`editCommands.lists.apply`).
   bulletList: 'bullet-list',
   numberedList: 'numbered-list',
 } as const;
@@ -313,10 +280,6 @@ export interface CommandDescriptor {
   reason?: SuperDocUIReason;
 }
 
-// ---------------------------------------------------------------------------
-// Payload normalizers (pure)
-// ---------------------------------------------------------------------------
-
 /** Strip a trailing `pt` unit from v1-style font sizes (`"12pt"` → `"12"`). */
 function normalizeFontSizePayload(payload: unknown): unknown {
   const strip = (value: unknown): unknown => (typeof value === 'string' ? value.replace(/\s*pt$/i, '').trim() : value);
@@ -402,7 +365,6 @@ function normalizeColorPayload(payload: unknown): unknown {
   return coerce(payload);
 }
 
-/** Unwrap a `{ value }` / `{ alignment } ` / `{ styleId }` wrapper to its scalar. */
 function unwrapScalar(payload: unknown, keys: readonly string[]): unknown {
   if (payload && typeof payload === 'object') {
     const record = payload as Record<string, unknown>;
@@ -422,11 +384,6 @@ function normalizeAlignmentPayload(payload: unknown): unknown {
   return v;
 }
 
-/**
- * Normalize a v1 line-height payload to OOXML auto line spacing (240ths of a
- * line: 240 = single, 360 = 1.5×, 480 = double). A multiplier in the `0..10`
- * range is converted (`1.5` → `360`); a larger raw value passes through.
- */
 const PAGE_NUMBER_ALIGNMENTS = new Set(['left', 'center', 'right']);
 const PAGE_NUMBER_FORMATS = new Set<string>([
   'decimal',
@@ -519,10 +476,6 @@ function normalizeDocumentModePayload(payload: unknown): unknown {
   return payload;
 }
 
-// ---------------------------------------------------------------------------
-// Catalog
-// ---------------------------------------------------------------------------
-
 const UNSUPPORTED = SUPERDOC_UI_REASONS.commandUnsupported;
 function tableCommand<const Id extends string>(
   id: Id,
@@ -547,7 +500,6 @@ function tableCommand<const Id extends string>(
  * workflows are deferred or marked product-unsupported with a stable reason.
  */
 export const COMMAND_CATALOG = [
-  // --- inline marks (routed; selection-target) -----------------------------
   {
     id: 'bold',
     family: 'inline marks',
@@ -585,7 +537,6 @@ export const COMMAND_CATALOG = [
     inline: { key: 'strike', kind: 'toggle' },
   },
 
-  // --- fonts (routed; selection-target) ------------------------------------
   {
     id: 'font-family',
     family: 'fonts',
@@ -643,11 +594,9 @@ export const COMMAND_CATALOG = [
     inline: { key: 'fontSize', kind: 'value-number' },
   },
 
-  // --- history (routed) ----------------------------------------------------
   { id: 'undo', family: 'history', disposition: 'routed', mutates: true, docRoute: 'history.undo' },
   { id: 'redo', family: 'history', disposition: 'routed', mutates: true, docRoute: 'history.redo' },
 
-  // --- tracked changes (routed) -------------------------------------------
   {
     id: 'acceptChange',
     family: 'tracked changes',
@@ -679,7 +628,6 @@ export const COMMAND_CATALOG = [
     trackDecision: { kind: 'reject', scope: 'all' },
   },
 
-  // --- tracked-change selection aliases (v1 kebab ids, newly routed) -------
   {
     id: 'track-changes-accept-selection',
     family: 'tracked changes',
@@ -697,7 +645,6 @@ export const COMMAND_CATALOG = [
     aliasOf: 'rejectChange',
   },
 
-  // --- zoom + document mode (routed via public SuperDoc-instance methods) --
   {
     id: 'zoom',
     family: 'zoom',
@@ -735,7 +682,6 @@ export const COMMAND_CATALOG = [
     normalizePayload: normalizeMeasurementUnitPayload,
   },
 
-  // --- color (routed; selection-target) -----------------------------------
   {
     id: 'text-color',
     family: 'color',
@@ -755,8 +701,6 @@ export const COMMAND_CATALOG = [
     normalizePayload: normalizeColorPayload,
   },
 
-  // --- links (routed: hyperlinks.wrap/insert/patch/remove against the selection
-  //     text-target + current-link state) ------------------------------------
   {
     id: 'link',
     family: 'links',
@@ -767,8 +711,6 @@ export const COMMAND_CATALOG = [
     link: { kind: 'link' },
   },
 
-  // --- paragraph (routed: format.paragraph.* / styles.paragraph.* against the
-  //     current paragraph block(s), resolved from the selection block id) -----
   {
     id: 'text-align',
     family: 'paragraph',
@@ -797,9 +739,6 @@ export const COMMAND_CATALOG = [
     normalizePayload: normalizeStyleIdPayload,
   },
 
-  // --- lists + indent (lists apply/remove stay list-only; indent/outdent are
-  //     hybrid and switch between list-level and paragraph-level indentation
-  //     based on the current block context) ----------------------------------
   {
     id: 'bullet-list',
     family: 'lists',
@@ -833,7 +772,6 @@ export const COMMAND_CATALOG = [
     list: { mode: 'outdent' },
   },
 
-  // --- direction (routed: format.paragraph.setDirection on the current block) -
   {
     id: 'direction-ltr',
     family: 'direction',
@@ -851,7 +789,6 @@ export const COMMAND_CATALOG = [
     blockParagraph: { kind: 'direction', fixedValue: 'rtl' },
   },
 
-  // --- formatting (routed; selection-target inline clear) ------------------
   {
     id: 'clear-formatting',
     family: 'formatting',
@@ -861,7 +798,6 @@ export const COMMAND_CATALOG = [
     inline: { key: '*', kind: 'clear' },
   },
 
-  // --- media / structure (routed: create.* at the current block / doc end) -
   {
     id: 'image',
     family: 'media',
@@ -887,7 +823,6 @@ export const COMMAND_CATALOG = [
     create: { kind: 'table' },
   },
 
-  // --- header/footer fields (routed: fields.insert at the active caret) ----
   {
     id: 'page-number-insert',
     family: 'fields',
@@ -896,7 +831,6 @@ export const COMMAND_CATALOG = [
     docRoute: 'fields.insert',
     field: { instruction: 'PAGE' },
   },
-  // --- page numbering (routed: headerFooters.pageNumbers.* for the caret's section)
   {
     id: 'page-numbers-apply',
     family: 'fields',
@@ -916,15 +850,6 @@ export const COMMAND_CATALOG = [
     normalizePayload: normalizePageNumbersRemovePayload,
   },
 
-  // --- table cell-context operations: routed via the shared table-context
-  //     facade (phase 2). Each is a real v2 `tables.*` operation that needs a
-  //     `TableLocator` (the current table / row / column / cell). The current
-  //     table context is now resolved from the shared V2 table-context surface
-  //     (`host.getTableContext()`, exposed as `ui.tables.getContext()`) instead
-  //     of being a permanent context gap. The controller derives the locator
-  //     inputs from that snapshot and routes the operation. With no resolvable
-  //     table context they still fail closed with the precise, named
-  //     `table-context-unavailable` reason (unit + browser coverage).
   tableCommand('table-add-row-before', 'tables.insertRow', 'insert-row-before'),
   tableCommand('table-add-row-after', 'tables.insertRow', 'insert-row-after'),
   tableCommand('table-delete-row', 'tables.deleteRow', 'delete-row'),
@@ -936,13 +861,6 @@ export const COMMAND_CATALOG = [
   tableCommand('table-split-cell', 'tables.splitCell', 'split-cell'),
   tableCommand('table-remove-borders', 'tables.setBorders', 'remove-borders'),
 
-  // --- host-owned UI chrome (phase 2 ownership decision) -------------------
-  // `ruler` and `formatting-marks` are built-in / host-owned chrome backed by
-  // stable public `SuperDoc`-instance methods (`toggleRuler`,
-  // `toggleFormattingMarks` / `setShowFormattingMarks`). They are routed
-  // through those methods so a custom UI drives the same chrome the built-in
-  // toolbar does. They are non-mutating controls (enabled in viewing mode) and
-  // expose live active state from the SuperDoc config.
   {
     id: 'ruler',
     family: 'UI chrome',
@@ -960,11 +878,6 @@ export const COMMAND_CATALOG = [
     valueFrom: 'formattingMarks',
   },
 
-  // `copy-format` is a controller-backed format-painter interaction: it is a
-  // routed custom-UI command, but not a single public Document API verb.
-  // `table-fix` remains the signed v2 product exception with no public
-  // functional-parity surface and therefore fails closed with the stable
-  // `command-unsupported` reason.
   { id: 'copy-format', family: 'formatting', disposition: 'routed', mutates: false },
   { id: 'apply-format', family: 'formatting', disposition: 'routed', mutates: true },
   { id: 'table-fix', family: 'tables', disposition: 'unsupported', mutates: true, reason: UNSUPPORTED },

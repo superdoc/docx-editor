@@ -17,10 +17,6 @@ const titleId = computed(() => (props.surface.request.title ? `sd-surface-title-
 const labelledBy = computed(() => titleId.value ?? props.surface.request.ariaLabelledBy ?? undefined);
 const ariaLabel = computed(() => (labelledBy.value ? undefined : props.surface.request.ariaLabel));
 
-// ---------------------------------------------------------------------------
-// Positioning — explicit insets beat placement presets
-// ---------------------------------------------------------------------------
-
 const floatingOpts = computed(() => props.surface.request.floating ?? {});
 
 const hasExplicitInsets = computed(() => {
@@ -37,7 +33,6 @@ const floatingClasses = computed(() => {
   return classes;
 });
 
-/** Normalize a dimension value: numbers become pixel strings. */
 function toPx(value: string | number | undefined) {
   if (value == null) return undefined;
   return typeof value === 'number' ? `${value}px` : value;
@@ -47,13 +42,11 @@ const floatingStyle = computed(() => {
   const o = floatingOpts.value;
   const style: Record<string, string | undefined> = {};
 
-  // Explicit insets override placement classes
   if (o.top != null) style.top = toPx(o.top);
   if (o.right != null) style.right = toPx(o.right);
   if (o.bottom != null) style.bottom = toPx(o.bottom);
   if (o.left != null) style.left = toPx(o.left);
 
-  // Dimensions
   if (o.width != null) style.width = toPx(o.width);
   if (o.maxWidth != null) style['max-width'] = toPx(o.maxWidth);
   if (o.maxHeight != null) style['max-height'] = toPx(o.maxHeight);
@@ -97,10 +90,6 @@ async function clampToHostBounds() {
 
 watch(floatingOpts, clampToHostBounds, { deep: true });
 
-// ---------------------------------------------------------------------------
-// Component props assembly
-// ---------------------------------------------------------------------------
-
 const shellProps = computed(() => ({
   surfaceId: props.surface.id,
   mode: 'floating',
@@ -113,10 +102,6 @@ const mergedComponentProps = computed(() => {
   const extra = props.surface.props ?? {};
   return { ...extra, ...shellProps.value };
 });
-
-// ---------------------------------------------------------------------------
-// Focus management — capture, move, and restore
-// ---------------------------------------------------------------------------
 
 let previouslyFocusedElement: (Element & Partial<Pick<HTMLElement, 'focus'>>) | null = null;
 let didTakeFocus = false;
@@ -133,8 +118,6 @@ onMounted(async () => {
   if (floatingOpts.value.autoFocus === false) return;
   await nextTick();
   if (!floatingRef.value) return;
-  // A surface can mark its preferred initial-focus element (e.g. the find
-  // input) with `data-sd-autofocus`; otherwise the first focusable wins.
   const firstFocusable =
     floatingRef.value.querySelector<HTMLElement>('[data-sd-autofocus]') ??
     floatingRef.value.querySelector<HTMLElement>(FOCUSABLE_SELECTOR);
@@ -172,7 +155,6 @@ onBeforeUnmount(() => {
     </div>
 
     <div class="sd-surface-floating__content">
-      <!-- External renderer -->
       <SurfaceExternalMount
         v-if="surface.render"
         :surface-id="surface.id"
@@ -183,7 +165,6 @@ onBeforeUnmount(() => {
         :close="surface.close"
       />
 
-      <!-- Vue component -->
       <component v-else-if="surface.component" :is="surface.component" v-bind="mergedComponentProps" />
     </div>
   </div>

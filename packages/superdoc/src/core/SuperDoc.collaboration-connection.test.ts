@@ -93,7 +93,6 @@ async function createInstance(onCollaborationConnectionChange = vi.fn(), onColla
     onCollaborationSessionChange,
   } as never);
   instances.push(instance);
-  // Listeners attach after async init; the bridge is registered in the same pass.
   await vi.waitFor(() => expect(instance.listenerCount('collaboration-connection-change')).toBe(1));
   return { instance, onCollaborationConnectionChange };
 }

@@ -5,13 +5,6 @@ import { dirname, join } from 'node:path';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
-// SD-3045 (cross-package CSS invariant). The DomPainter writes
-// `style.backgroundColor = run.highlight` inline on the same span the search
-// DecorationBridge tags with `.ProseMirror-search-match`. Without `!important`,
-// the inline style wins and the search highlight is invisible on every run
-// whose source rPr carries a highlight mark (e.g. `<w:highlight w:val="white"/>`).
-// These tests guard the two CSS sites that paint the transient search colour.
-
 const stylesRoot = join(__dirname, '..');
 
 const inlineImports = (path: string): string =>

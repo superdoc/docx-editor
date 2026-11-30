@@ -60,9 +60,6 @@ const commentsAreReadOnly = (superdoc: CommentsHost | undefined) =>
   superdoc?.commentsStore?.getConfig?.readOnly === true ||
   commentsModuleIsReadOnly(superdoc?.config?.modules?.comments);
 
-/**
- * Comment composable
- */
 export default function useComment(params: UseCommentParams) {
   const uid = ref(params.uid);
   let commentId: string | undefined = params.commentId || uuidv4();
@@ -109,7 +106,6 @@ export default function useComment(params: UseCommentParams) {
     ? { ...params.selection.selectionBounds }
     : { top: 0, left: 0, right: 0, bottom: 0 };
 
-  // Tracked changes aka suggestions
   const trackedChange = ref(params.trackedChange);
   const trackedChangeType = ref(params.trackedChangeType || null);
   const trackedChangeText = ref(params.trackedChangeText || null);
@@ -123,9 +119,6 @@ export default function useComment(params: UseCommentParams) {
   const trackedChangeCanonicalId = ref(params.trackedChangeCanonicalId || null);
   const trackedChangePositionAliases = ref(params.trackedChangePositionAliases || []);
   const deletedText = ref(params.deletedText || null);
-  // Signed semantic label + optional per-member detail lines
-  // (`[{ excerpt, label }]`) for list tracked changes (TCS-LIST-005). When
-  // absent the dialog keeps its legacy per-variant copy.
   const trackedChangeLabel = ref(params.trackedChangeLabel || null);
   const trackedChangeLabelMessage = ref(params.trackedChangeLabelMessage ?? null);
   const trackedChangeDetailLines = ref(params.trackedChangeDetailLines || null);
@@ -137,13 +130,8 @@ export default function useComment(params: UseCommentParams) {
   const resolvedById = ref<string | null>(params.resolvedById || null);
   const resolvedByEmail = ref<string | null | undefined>(params.resolvedByEmail || null);
   const resolvedByName = ref<string | null | undefined>(params.resolvedByName || null);
-  // For tracked-change threads: which decision resolved the thread
-  // ('accept' | 'reject'). Null for plain comments and legacy payloads.
   const trackedChangeDecision = ref(params.trackedChangeDecision || null);
 
-  /**
-   * Mark this conversation as resolved with UTC date
-   */
   const resolveComment = ({
     id,
     email,
@@ -168,9 +156,6 @@ export default function useComment(params: UseCommentParams) {
     propagateUpdate(superdoc, emitData);
   };
 
-  /**
-   * Update the isInternal value of this comment
-   */
   const setIsInternal = ({
     isInternal: newIsInternal,
     superdoc,
@@ -182,7 +167,6 @@ export default function useComment(params: UseCommentParams) {
     const previousValue = isInternal.value;
     if (previousValue === newIsInternal) return;
 
-    // Update the isInternal value
     isInternal.value = newIsInternal;
 
     const emitData = {
@@ -193,15 +177,11 @@ export default function useComment(params: UseCommentParams) {
     propagateUpdate(superdoc, emitData);
   };
 
-  /**
-   *  Update the text value of this comment
-   */
   const setText = ({ text, superdoc, suppressUpdate }: SetTextParams): ReadOnlyMutationOutcome | undefined => {
     if (!suppressUpdate && commentsAreReadOnly(superdoc)) return readOnlyMutationOutcome();
     commentText.value = text;
     commentFormat.value = 'html';
 
-    // Track mentions
     mentions.value = extractMentions(text);
 
     if (suppressUpdate) return;
@@ -214,9 +194,6 @@ export default function useComment(params: UseCommentParams) {
     propagateUpdate(superdoc, emitData);
   };
 
-  /**
-   * Extract mentions from comment contents
-   */
   const extractMentions = (htmlString: string) => {
     const parser = new DOMParser();
     const doc = parser.parseFromString(htmlString, 'text/html');
@@ -242,9 +219,6 @@ export default function useComment(params: UseCommentParams) {
     return uniqueMentions;
   };
 
-  /**
-   * Update the selection bounds of this comment
-   */
   const updatePosition = (coords: SelectionBounds, parentElement: Pick<Element, 'getBoundingClientRect'>) => {
     selection.source = DOCUMENT_EDITOR_SELECTION_SOURCE;
     const parentTop = parentElement?.getBoundingClientRect()?.top;
@@ -266,9 +240,6 @@ export default function useComment(params: UseCommentParams) {
     return user;
   };
 
-  /**
-   * Emit updates to the end client, and sync with collaboration if necessary
-   */
   const propagateUpdate = (superdoc: CommentsHost, event: CommentsUpdateEvent) => {
     superdoc.emit('comments-update', event);
     syncCommentsToClients(superdoc, event);
@@ -289,9 +260,6 @@ export default function useComment(params: UseCommentParams) {
     }
   };
 
-  /**
-   * Get the raw values of this comment
-   */
   const getValues = () => {
     return {
       uid: uid.value,
@@ -405,7 +373,6 @@ export default function useComment(params: UseCommentParams) {
     threadingParentCommentId,
     originalXmlStructure,
 
-    // Actions
     setText,
     getValues,
     resolveComment,

@@ -76,8 +76,6 @@ const CLASS_BY_TAG = {
   this: 'declaration-doc-type',
 };
 
-// ─── File discovery ───────────────────────────────────────────────────
-
 function listTsFiles(rootRel) {
   const out = [];
   const absRoot = path.join(repoRoot, rootRel);
@@ -103,24 +101,10 @@ function listTsFiles(rootRel) {
   return out;
 }
 
-// ─── AST walk ─────────────────────────────────────────────────────────
-
-/**
- * Render a member name from the AST node that carries it. Handles
- * `Identifier`, `PrivateIdentifier` (returns `#name` so private
- * methods don't collapse onto their enclosing class's key), and
- * string/numeric literal property names.
- *
- * Returns null when the name shape is not one we render — caller
- * falls through to the next ancestor.
- */
 function renderName(nameNode) {
   if (!nameNode) return null;
   if (ts.isIdentifier(nameNode)) return String(nameNode.escapedText);
   if (ts.isPrivateIdentifier(nameNode)) {
-    // `nameNode.text` is the original source ('#name'). escapedText
-    // may also include the leading '#' depending on TS version; using
-    // .text avoids depending on that detail.
     return nameNode.text;
   }
   if (ts.isStringLiteral(nameNode) || ts.isNumericLiteral(nameNode)) return String(nameNode.text);
@@ -139,17 +123,10 @@ function renderName(nameNode) {
 function enclosingSymbolName(node) {
   let n = node;
   while (n) {
-    // Direct .name on the node (FunctionDeclaration, MethodDeclaration,
-    // ClassDeclaration, InterfaceDeclaration, TypeAliasDeclaration,
-    // PropertyDeclaration / PropertySignature, GetAccessorDeclaration,
-    // EnumDeclaration, etc.). Includes PrivateIdentifier so `#method`
-    // doesn't collapse onto its enclosing class's key.
     if (n.name) {
       const rendered = renderName(n.name);
       if (rendered) return rendered;
     }
-    // VariableStatement -> VariableDeclarationList -> VariableDeclaration[].
-    // Use the first declared name as the anchor.
     if (ts.isVariableStatement(n) && n.declarationList && n.declarationList.declarations.length > 0) {
       const d = n.declarationList.declarations[0];
       const rendered = renderName(d.name);
@@ -164,13 +141,8 @@ function enclosingSymbolName(node) {
   return '<inline>';
 }
 
-/**
- * Walk a source file's AST and emit one violation per type-bearing
- * JSDoc tag. Returns findings with `{file, line, tag, class, symbol}`
- * for display in the failure message.
- */
 function findViolations(filePath, sourceText) {
-  const sf = ts.createSourceFile(filePath, sourceText, ts.ScriptTarget.Latest, /* setParentNodes */ true);
+  const sf = ts.createSourceFile(filePath, sourceText, ts.ScriptTarget.Latest, true);
   const findings = [];
   const seenPositions = new Set();
 
@@ -182,8 +154,6 @@ function findViolations(filePath, sourceText) {
         const name = tag.tagName && tag.tagName.escapedText ? String(tag.tagName.escapedText) : '';
         const violation = classifyTag(name, tag);
         if (!violation) continue;
-        // Position de-dupe so the same tag surfaced via multiple parent
-        // walks counts once.
         const positionKey = `${tag.pos}:${tag.end}:${name}`;
         if (seenPositions.has(positionKey)) continue;
         seenPositions.add(positionKey);
@@ -215,18 +185,12 @@ function classifyTag(name, tag) {
     return CLASS_BY_TAG[name];
   }
   if (FLAG_WHEN_TYPED_TAGS.has(name)) {
-    // tag.typeExpression is set when the tag carries a `{Type}` brace.
     if (tag.typeExpression) return CLASS_BY_TAG[name];
   }
   return null;
 }
 
-// ─── Main ─────────────────────────────────────────────────────────────
-
 function main() {
-  // --write was used during the ratchet phase to refresh the
-  // grandfathered baseline. Strict-zero mode rejects it loudly so
-  // contributors don't accidentally re-introduce grandfathering.
   if (process.argv.includes('--write')) {
     console.error(
       '[jsdoc-hygiene-ts] --write is no longer supported. The gate is\n' +
@@ -283,9 +247,6 @@ function main() {
   console.log(`OK    zero type-bearing JSDoc in .ts source.`);
 }
 
-// Export the AST + classification helpers so the test runner can
-// exercise them on in-memory fixtures without touching the file
-// system. Only invoke main() when executed directly as a CLI.
 module.exports = {
   findViolations,
   classifyTag,

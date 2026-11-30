@@ -101,7 +101,6 @@ function publicInputPaths(packageRoot, repoRoot) {
   return [...inputs].map((entry) => entry.split(path.sep).join('/'));
 }
 
-/** Bind output to HEAD plus every relevant tracked and untracked public change. */
 export function observePublicSourceIdentity({
   packageRoot,
   repoRoot = null,
@@ -205,7 +204,6 @@ function assertPlainFile(filePath, label) {
   }
 }
 
-/** Return a sorted, exact content identity for a directory tree. */
 export function hashPublicTree(root) {
   const rootStat = lstatSync(root, { throwIfNoEntry: false });
   if (!rootStat?.isDirectory() || rootStat.isSymbolicLink()) {
@@ -249,7 +247,6 @@ export function hashPublicTree(root) {
   };
 }
 
-/** Synchronous exact-tree seal compatible with the shared artifact store. */
 export function sealPublicArtifactObject(root) {
   const rootState = lstatSync(root, { throwIfNoEntry: false });
   if (!rootState?.isDirectory() || rootState.isSymbolicLink()) {
@@ -341,11 +338,6 @@ function assertPathWithin(root, candidate, label) {
   }
 }
 
-/**
- * Resolve the immutable public component selected by the promoted pointer.
- * Canonical dist paths are used only when no local store pointer exists, as
- * happens after a sealed candidate is restored onto another runner.
- */
 export function readPublicOutputSelection({ packageRoot }) {
   const storeRoot = publicArtifactStoreRoot(packageRoot);
   const pointerPath = path.join(storeRoot, 'pointers', 'current.json');
@@ -589,7 +581,6 @@ function normalizeEngineInput(value) {
   );
 }
 
-/** Observe the exact engine input that the public build is allowed to consume. */
 export function observePublicEngineInput({ packageRoot, v2Root, env = process.env, expectedIdentity = null }) {
   if (env.SUPERDOC_V2_RUNTIME_MODE === 'source') {
     throw new PublicOutputReceiptError(

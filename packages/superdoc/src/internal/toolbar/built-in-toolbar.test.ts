@@ -13,11 +13,6 @@ import type { ToolbarConfig } from '../../core/types/index.js';
 import { createHighContrastMode } from '../../composables/use-high-contrast-mode.js';
 import { ENGLISH_I18N } from '../../core/i18n/create-i18n.js';
 
-/**
- * Controllers created by `makeHost`. The toolbar is a pure consumer of
- * `superdoc.ui` — the host owns the controller, exactly as `SuperDoc` does in
- * production — so the suite, not `toolbar.destroy()`, tears them down.
- */
 const hostControllers: SuperDocUI[] = [];
 
 function makeHost(overrides: Record<string, unknown> = {}) {
@@ -62,8 +57,6 @@ function makeHost(overrides: Record<string, unknown> = {}) {
     },
   };
 
-  // Mirror `SuperDoc.ui`: one lazily created controller per host, with a
-  // stable identity, owned by the host rather than by its consumers.
   let ui: SuperDocUI | null = null;
   Object.defineProperty(host, 'ui', {
     get() {
@@ -122,7 +115,6 @@ afterEach(() => {
   document.body.innerHTML = '';
 });
 
-/** Wait for an element that an opened toolbar menu renders; menus mount asynchronously. */
 async function waitForElement<T extends Element>(
   find: () => T | null | undefined,
   describeMissing?: () => string,
@@ -1699,12 +1691,6 @@ describe('BuiltInToolbar', () => {
       i18n: ENGLISH_I18N,
       superdoc: makeHost(),
       selector: toolbarContainer,
-      // `measurementUnit` (52px) is declared far later than `bold`/`italic`
-      // (32px each, and declared first) in the built-in registry, so a
-      // registry-order partition keeps `bold`/`italic` visible and overflows
-      // `measurementUnit` regardless of this configured order. Listing
-      // `measurementUnit` first here means it should win the limited space
-      // instead.
       groups: { right: ['measurementUnit', 'bold', 'italic'] },
       responsiveToContainer: true,
     });
@@ -1809,13 +1795,6 @@ describe('BuiltInToolbar', () => {
       superdoc: makeHost(),
       selector: toolbarContainer,
       groups: {
-        // `fontFamily` is forced enabled regardless of command/selection
-        // state (`shouldKeepEnabledForV1ToolbarParity` in built-in-toolbar.js)
-        // and is not one of the sticky items that never overflow
-        // (`stickyItemNames` in default-items.js), unlike e.g. `redo`, whose
-        // default-disabled state (no real editor/undo-stack here) would
-        // disable the overflow trigger itself and no-op the click below. It's
-        // also the item the Linear report itself uses as its example.
         left: ['zoom', 'fontFamily'],
       },
       toolbarButtonsExclude: ['zoom'],
@@ -1823,19 +1802,11 @@ describe('BuiltInToolbar', () => {
     });
 
     try {
-      // Model-level: dynamic rebuild (the same path a real resize triggers)
-      // must not let the excluded item back into `overflowItems`.
       expect(toolbarContainer.querySelector('[data-item="btn-zoom"]')).toBeNull();
-      // Very narrow, matching the width the file's other overflow-menu-opening
-      // test uses, so every item -- not just the ones on a forced-hide list --
-      // reliably lands in the overflow menu regardless of exact width math.
       Object.defineProperty(toolbarContainer, 'offsetWidth', { configurable: true, value: 50 });
       toolbar.onToolbarResize();
       expect(toolbar.overflowItems.map((item) => item.name.value)).not.toContain('zoom');
 
-      // DOM-level: the rendered menu content is teleported to `document.body`
-      // (ToolbarDropdown.vue), not `toolbarContainer` -- assert against
-      // `document.body` so a wrong container scope can't produce a false pass.
       window.dispatchEvent(new Event('resize'));
       await vi.waitFor(() => {
         expect(document.body.querySelector('[aria-label="Overflow items"]')).not.toBeNull();
@@ -1844,19 +1815,11 @@ describe('BuiltInToolbar', () => {
       const overflowTrigger = document.body.querySelector('[aria-label="Overflow items"]') as HTMLElement;
       overflowTrigger.click();
 
-      // `.superdoc-toolbar-overflow` (OverflowMenu.vue) only wraps the
-      // teleported menu's own items, never the main bar. The open transition
-      // runs its own async watcher (ToolbarDropdown.vue), so poll for it
-      // instead of assuming a fixed number of microtask ticks -- a single
-      // `nextTick()` here is exactly what made this test flaky in a full
-      // suite run (SD-5050 review).
       await vi.waitFor(() => {
         expect(document.body.querySelector('.superdoc-toolbar-overflow')).not.toBeNull();
       });
 
       const openedMenu = document.body.querySelector('.superdoc-toolbar-overflow')!;
-      // Sanity: the menu actually opened and rendered an allowed item, so an
-      // absent excluded item below isn't just a wrong selector.
       expect(openedMenu.querySelector('[data-item="btn-fontFamily"]')).not.toBeNull();
       expect(openedMenu.querySelector('[data-item="btn-zoom"]')).toBeNull();
     } finally {
@@ -1943,11 +1906,6 @@ describe('BuiltInToolbar', () => {
     toolbar.destroy();
   });
 
-  // The Link control keeps its accessible name through the real toolbar sync,
-  // not just through `onActivate`/`onDeactivate`. `updateToolbarState()` has a
-  // dedicated `link` handler that writes `attributes` directly, so a fix applied
-  // only to the item's own handlers would still leave `ToolbarButton.vue`
-  // rendering "undefined …" into its live region on the first snapshot.
   it('keeps the link accessible name across updateToolbarState with and without an href', () => {
     const toolbar = new BuiltInToolbar({
       highContrastMode: createHighContrastMode(),
@@ -1958,13 +1916,11 @@ describe('BuiltInToolbar', () => {
     expect(link, 'expected a link item on the built-in toolbar').toBeTruthy();
     expect(link!.attributes.value.ariaLabel).toBe('Link dropdown');
 
-    // A snapshot carrying an href: the control is on a link.
     toolbar.snapshot = { commands: { link: { active: true, disabled: false, value: 'https://example.com' } } };
     toolbar.updateToolbarState();
     expect(link!.attributes.value.href).toBe('https://example.com');
     expect(link!.attributes.value.ariaLabel, 'href sync must not drop the label').toBe('Link dropdown');
 
-    // A snapshot with no href: the caret left the link.
     toolbar.snapshot = { commands: { link: { active: false, disabled: false, value: null } } };
     toolbar.updateToolbarState();
     expect(link!.attributes.value.href).toBeUndefined();
@@ -2439,11 +2395,9 @@ describe('BuiltInToolbar', () => {
       toolbar.updateToolbarState();
     };
 
-    // A single resolved family shows that family.
     applyFontState({ disabled: false, value: 'Times New Roman' });
     expect(toolbar.getToolbarItemByName('fontFamily')?.label.value).toBe('Times New Roman');
 
-    // A range selection that resolves to no single family blanks the field.
     applyFontState({ disabled: false, value: null });
     expect(toolbar.getToolbarItemByName('fontFamily')?.label.value).toBe('');
     expect(toolbar.getToolbarItemByName('fontFamily')?.selectedValue.value).toBe('');
@@ -2844,13 +2798,6 @@ describe('BuiltInToolbar', () => {
     expect(css).toContain('pointer-events: none');
   });
 
-  /**
-   * `useToolbarItem` throws on three shapes, and until #1098 nothing caught
-   * those throws. One malformed custom entry escaped `#makeToolbarItems` and
-   * the toolbar never finished building, so a consumer lost every built-in
-   * item over one of their own buttons. Observed in the browser too: all 39
-   * rendered items disappeared.
-   */
   describe('a malformed custom button does not take the toolbar with it', () => {
     const invalid = {
       noName: { type: 'button', label: 'Nameless', icon: '<i></i>', command: () => {} },
@@ -2870,19 +2817,14 @@ describe('BuiltInToolbar', () => {
           hideButtons: false,
         });
 
-        // The built-ins are all still there, which is the whole point.
         expect(toolbar.getToolbarItemByName('bold')).toBeTruthy();
         expect(toolbar.toolbarItems.length).toBeGreaterThan(10);
-        // And the entry that could not be built is simply absent.
         expect(toolbar.toolbarItems.some((i) => i.name?.value === (item as { name?: string }).name)).toBe(false);
         toolbar.destroy();
       });
     }
 
     it('reports the entry it skipped instead of failing silently', () => {
-      // Items are built during construction, so there is no instance to attach
-      // a listener to yet. Spying on the prototype is what lets the emit be
-      // observed at the only moment it happens.
       const emitted: Array<[string, { error: Error; itemName: string | null }]> = [];
       const spy = vi.spyOn(BuiltInToolbar.prototype, 'emit').mockImplementation(function (
         this: unknown,
@@ -2905,20 +2847,11 @@ describe('BuiltInToolbar', () => {
       expect(emitted).toHaveLength(1);
       const [, payload] = emitted[0];
       expect(payload.itemName).toBe('bare');
-      // Actionable: names the entry and the field that would fix it.
       expect(payload.error.message).toContain('bare');
       expect(payload.error.message).toContain('defaultLabel');
       toolbar.destroy();
     });
 
-    /**
-     * Its own case because it fails differently from the others. A `null` or a
-     * bare string in `options` is read unguarded while rendering
-     * (`option.key`, `option.label` in `ToolbarDropdown.vue`), so it threw
-     * inside Vue's render rather than at construction, which the surrounding
-     * catch cannot contain: the app tore down and the toolbar disappeared.
-     * Rejecting it at construction is what moves it into the recoverable path.
-     */
     it('rejects a dropdown whose rows are not all objects', () => {
       const emitted: Array<{ error: Error; itemName: string | null }> = [];
       const spy = vi.spyOn(BuiltInToolbar.prototype, 'emit').mockImplementation(function (
@@ -2948,11 +2881,9 @@ describe('BuiltInToolbar', () => {
       spy.mockRestore();
 
       expect(toolbar.getToolbarItemByName('badRows')).toBeFalsy();
-      // The built-ins and the valid sibling are untouched.
       expect(toolbar.getToolbarItemByName('bold')).toBeTruthy();
       expect(toolbar.getToolbarItemByName('survivor')).toBeTruthy();
 
-      // And it says which entry and how many rows, rather than failing mute.
       expect(emitted).toHaveLength(1);
       expect(emitted[0].itemName).toBe('badRows');
       expect(emitted[0].error.message).toContain('badRows');
@@ -2960,14 +2891,6 @@ describe('BuiltInToolbar', () => {
       toolbar.destroy();
     });
 
-    /**
-     * `#makeToolbarItems` runs on every throttled window resize and on font or
-     * active-editor changes, so reporting from inside it fired once per
-     * rebuild: a static configuration error became unbounded noise in consumer
-     * telemetry for a mistake that cannot change without a reconfigure.
-     * Measured before the fix as 1 exception at construction and 3 after two
-     * resizes.
-     */
     it('reports an unbuildable entry once, not once per rebuild', () => {
       const emitted: Array<{ itemName: string | null }> = [];
       const spy = vi.spyOn(BuiltInToolbar.prototype, 'emit').mockImplementation(function (
@@ -2988,24 +2911,18 @@ describe('BuiltInToolbar', () => {
       });
       expect(emitted).toHaveLength(1);
 
-      // Every rebuild path the toolbar exposes, none of which the consumer
-      // triggered and none of which changes the entry.
       toolbar.onToolbarResize();
       toolbar.onToolbarResize();
       toolbar.setActiveEditor({ id: 'editor-2' });
       spy.mockRestore();
 
       expect(emitted).toHaveLength(1);
-      // Still skipped on each of those rebuilds, which is the half that must
-      // not regress while the reporting is quietened.
       expect(toolbar.getToolbarItemByName('bare')).toBeFalsy();
       expect(toolbar.getToolbarItemByName('bold')).toBeTruthy();
       toolbar.destroy();
     });
 
     it('gives the host its own payload object, not the toolbar one', () => {
-      // Two channels, two audiences: a toolbar listener that mutates what it
-      // receives must not change what the host sees.
       const hostPayloads: Array<Record<string, unknown>> = [];
       const host = makeHost();
       (host as unknown as { emit: (e: string, p: unknown) => void }).emit = (event, p) => {
@@ -3021,19 +2938,10 @@ describe('BuiltInToolbar', () => {
       });
 
       expect(hostPayloads).toHaveLength(1);
-      // `itemName` is the discriminator the public union documents for this
-      // variant, so the host can route it without a cast.
       expect(hostPayloads[0].itemName).toBe('bare');
       toolbar.destroy();
     });
 
-    /**
-     * A sparse array is the case the first version of this check missed:
-     * `filter` skips holes, so `new Array(2)` with one row assigned reported
-     * zero unusable rows, and the spread then turned the hole into
-     * `undefined` -- the value `ToolbarDropdown` dereferences while rendering.
-     * Reachable from any JavaScript config that builds its rows by index.
-     */
     it('rejects a dropdown whose rows are a sparse array', () => {
       const sparseRows = new Array(2);
       sparseRows[0] = { label: 'Only', key: 'only' };
@@ -3056,9 +2964,6 @@ describe('BuiltInToolbar', () => {
     });
 
     it('reports each nameless entry, not just the first', () => {
-      // Two distinct entries failing the same way are two mistakes. Keying
-      // the report-once set on the name alone collapsed them into one, so a
-      // consumer could not tell how many of their entries were broken.
       const emitted: Array<{ itemName: string | null }> = [];
       const spy = vi.spyOn(BuiltInToolbar.prototype, 'emit').mockImplementation(function (
         this: unknown,
@@ -3073,14 +2978,11 @@ describe('BuiltInToolbar', () => {
         highContrastMode: createHighContrastMode(),
         i18n: ENGLISH_I18N,
         superdoc: makeHost(),
-        // Neither carries a name, and both fail the affordance check.
         customButtons: [{ type: 'button' }, { type: 'button' }],
         hideButtons: false,
       });
       expect(emitted).toHaveLength(2);
 
-      // Still deduplicated across rebuilds, which is the property that must
-      // survive making the key finer.
       toolbar.onToolbarResize();
       spy.mockRestore();
       expect(emitted).toHaveLength(2);
@@ -3088,10 +2990,6 @@ describe('BuiltInToolbar', () => {
     });
 
     it('shields the host payload from a toolbar listener that mutates it', () => {
-      // The copy has to be taken before the toolbar emit, not at the host
-      // emit: a toolbar listener runs synchronously inside `this.emit`, so a
-      // copy taken afterwards already carries its changes and the isolation
-      // is nominal only.
       const hostPayloads: Array<Record<string, unknown>> = [];
       const host = makeHost();
       (host as unknown as { emit: (e: string, p: unknown) => void }).emit = (event, p) => {
@@ -3109,9 +3007,6 @@ describe('BuiltInToolbar', () => {
         payload.itemName = 'mutated-by-listener';
       });
 
-      // A real post-construction failure: an unknown string command throws
-      // inside `emitCommand`, which catches and reports it -- the moment when
-      // toolbar listeners exist and the ordering matters.
       const item = toolbar.getToolbarItemByName('boom');
       expect(item).toBeTruthy();
       toolbar.emitCommand({ item, argument: undefined, option: undefined });
@@ -3137,17 +3032,9 @@ describe('BuiltInToolbar', () => {
   });
 
   it('names defaultLabel rather than label when a button has no affordance', () => {
-    // The check tests `defaultLabel`; the message used to say "label", so a
-    // consumer whose button already had `label: 'Save'` was told to add one.
     expect(() => useToolbarItem({ type: 'button', name: 'liveLabelOnly', label: 'Save' })).toThrow(/defaultLabel/);
   });
 
-  /**
-   * Names have to be unique because `data-item` is derived from them. The
-   * survey showed a duplicate and a built-in collision both rendering a second
-   * control under an existing id, with neither responding: a toolbar that
-   * looks configured and is not.
-   */
   describe('custom button names must be unique', () => {
     it('skips a second entry that reuses a custom name', () => {
       const toolbar = new BuiltInToolbar({
@@ -3176,7 +3063,6 @@ describe('BuiltInToolbar', () => {
 
       const bolds = toolbar.toolbarItems.filter((i) => i.name?.value === 'bold');
       expect(bolds).toHaveLength(1);
-      // The surviving one is the built-in, not the replacement.
       expect(bolds[0].isCustomToolbarItem).toBeFalsy();
       toolbar.destroy();
     });

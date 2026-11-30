@@ -1,24 +1,11 @@
-/**
- * SuperDoc public facade: root entry.
- *
- * The v2 branch exposes a single root package surface plus CSS assets. V1
- * editor, converter, zipper, toolbar, and UI compatibility subpaths are not
- * part of superdoc@2.
- */
-
 import '../core/v2-integration/browser-peer-runtime.js';
 
-// The common package is workspace-private. Source imports stay readable here;
-// ensure-types.cjs strips and inlines the emitted declarations so consumers
-// never resolve @superdoc/common from the packed package.
 import { DOCX, PDF, HTML, getFileObject, compareVersions } from '@superdoc/common';
 import BlankDOCXAsset from '@superdoc/common/data/blank.docx?url';
 /** URL to the blank DOCX template. */
 export const BlankDOCX: string = BlankDOCXAsset;
 export { DOCX, PDF, HTML, getFileObject, compareVersions };
 
-// Source: ./core/SuperDoc.ts. The `.js` import specifier is intentional
-// for ESM output and resolves to the .ts source during TypeScript builds.
 export { SuperDoc } from '../core/SuperDoc.js';
 export { getBuiltInKeyboardShortcuts } from '../core/config/keyboard-shortcuts.js';
 export type {
@@ -28,12 +15,10 @@ export type {
   KeyboardShortcutsConfig,
 } from '../core/config/keyboard-shortcuts.js';
 
-// Source: ./core/theme/create-theme.ts
 export { buildTheme } from '../core/theme/create-theme.js';
 export { createTheme } from '../core/theme/create-theme.js';
 export type { ThemeColors, ThemeConfig, ThemeResult, ThemeVariableOverrides } from '../core/theme/create-theme.js';
 
-// Type source: ./core/types/index.js
 export type { AwarenessState } from '../core/types/index.js';
 export type { AwarenessUser } from '../core/types/index.js';
 export type { BlockNavigationAddress } from '../core/types/index.js';
@@ -226,11 +211,6 @@ export type { SuperDocPaginationUpdatePayload } from '../core/types/index.js';
 export type { SuperDocReadyPayload } from '../core/types/index.js';
 export type { SuperDocState } from '../core/types/index.js';
 export type { SuperDocTelemetryConfig } from '../core/types/index.js';
-// `BorrowedSuperDocUI` is the type of `SuperDoc.ui`: the controller minus
-// `destroy()`, because the instance owns teardown. `SuperDocUI` is the owned
-// form returned by `createSuperDocUI()`. Both are exported here so the instance
-// property resolves from the root entry alone; `superdoc/ui` remains the home of
-// the controller factory and the rest of its type graph.
 export type { BorrowedSuperDocUI } from './ui/types.js';
 export type { SuperDocUI } from './ui/types.js';
 export type { BuiltInCommandId, ToolbarCommandId } from './ui/types.js';
@@ -288,7 +268,6 @@ export type { ViewingOptions } from '../core/types/index.js';
 export type { ViewingTrackedChangesMode } from '../core/types/index.js';
 export type { ViewingVisibilityConfig } from '../core/types/index.js';
 
-// Source: ./core/extensions — v2 SuperDoc extension authoring API.
 export { defineSuperDocExtension } from '../core/extensions/index.js';
 export type { SuperDocActiveEditorExtensions } from '../core/extensions/index.js';
 export type { SuperDocActiveEditorExtensionsCommands } from '../core/extensions/index.js';
@@ -349,11 +328,6 @@ export type { SuperDocVisualHandle } from '../core/extensions/index.js';
 export type { SuperDocVisualOptions } from '../core/extensions/index.js';
 export type { SuperDocVisualTarget } from '../core/extensions/index.js';
 
-// `compareVersions`, `DOCX`, `getFileObject`, `HTML`, `PDF` and `BlankDOCX`
-// from `@superdoc/common` are handled at the top of this file
-// (import-then-export pattern; see comment there for rationale).
-
-// Type source: ./core/types/index.js
 export type { ContextMenuConfig } from '../core/types/index.js';
 export type { ContextMenuContext } from '../core/types/index.js';
 export type { ContextMenuItem } from '../core/types/index.js';
@@ -365,8 +339,6 @@ export type { ContextMenuSelectContext } from '../core/types/index.js';
 export type { ContextMenuSelectPayload } from '../core/types/index.js';
 export type { ContextMenuSelectReadiness } from '../core/types/index.js';
 export type { FindReplaceConfig } from '../core/types/index.js';
-
-// BlankDOCX is handled via the import-then-export pattern at the top of this file.
 
 export type {
   DiagnosticsConfig,

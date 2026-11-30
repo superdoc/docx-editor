@@ -1,25 +1,7 @@
-/**
- * The built-in toolbar and `editor.ui` driving one real document together.
- *
- * This is the live counterpart to the unit-level parity model. Everything here
- * is real: the CDN bundle, a real DOCX, a mounted built-in toolbar rendering
- * actual DOM, real mouse and keyboard input, and assertions against rendered
- * classes rather than internal item state.
- *
- * It exists because the hybrid arrangement is what this branch changed. Before,
- * the toolbar built its own controller; now it borrows the instance's, so an
- * application panel and the toolbar read the same object. The unit tests prove
- * that graph is correct. Only a browser can show a user clicking the toolbar
- * and a custom panel seeing it, which is the claim that matters.
- *
- * The `sd-active` class on `[data-item="btn-bold"]` is the toolbar's rendered
- * state, from `ToolbarButton.vue`.
- */
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 
-// CJS under Playwright, so `__dirname` rather than `import.meta.url`.
 const SAMPLE = path.resolve(__dirname, 'fixtures/sample-review.docx');
 
 const PAGE = `<!DOCTYPE html><html><head>
@@ -78,20 +60,6 @@ async function open(page: Page): Promise<void> {
   expect(await page.evaluate(() => (window as never as { __exceptions: string[] }).__exceptions)).toEqual([]);
 }
 
-/**
- * Settle the editor first, THEN select.
- *
- * Selecting while the editor is still rendering does take effect, but a later
- * render collapses it, and bold correctly reports `range-selection-required`
- * for roughly 870ms before it re-establishes. Waiting that window out after the
- * fact is unreliable: the streak can complete inside a stable-looking gap and
- * the command that follows lands on a collapsed selection. Sampling showed the
- * opposite order has no collapse at all, so this waits for the document to be
- * ready and quiet before pressing anything.
- *
- * Found the hard way: the wait-it-out version passed when this file ran alone
- * and failed every time under the loaded parallel suite.
- */
 async function selectTextAndSettle(page: Page): Promise<void> {
   await page.waitForFunction(
     () =>
@@ -100,7 +68,6 @@ async function selectTextAndSettle(page: Page): Promise<void> {
       ).__editor.ui.document.getSnapshot().ready,
     { timeout: 60_000, polling: 100 },
   );
-  // Quiet period: the render that collapses an early selection happens in here.
   await page.waitForTimeout(2_000);
 
   await page.click('#editor');
@@ -118,7 +85,6 @@ async function selectTextAndSettle(page: Page): Promise<void> {
 
 const boldButton = '[data-item="btn-bold"]';
 
-/** Run bold through the instance's controller, the way a custom panel would. */
 async function execBoldThroughUi(page: Page): Promise<void> {
   const result = await page.evaluate(() =>
     (
@@ -136,25 +102,20 @@ test('the built-in toolbar and editor.ui drive one document together', async ({ 
   test.setTimeout(180_000);
   await open(page);
 
-  // The toolbar is really rendered, not merely constructed.
   await expect(page.locator('#toolbar .superdoc-toolbar')).toBeVisible();
   await expect(page.locator(boldButton)).toBeVisible();
 
   await selectTextAndSettle(page);
   await expect(page.locator(boldButton)).not.toHaveClass(/sd-active/);
 
-  // The custom panel drives; the rendered toolbar button has to follow.
   await execBoldThroughUi(page);
   await expect(page.locator(boldButton)).toHaveClass(/sd-active/, { timeout: 15_000 });
   expect(await boldActive(page)).toBe(true);
 
-  // And back off again, so the assertion is about tracking rather than about
-  // one state happening to be reached.
   await execBoldThroughUi(page);
   await expect(page.locator(boldButton)).not.toHaveClass(/sd-active/, { timeout: 15_000 });
   expect(await boldActive(page)).toBe(false);
 
-  // The panel observed the transitions rather than only reading on demand.
   const observed = (await page.evaluate(() => (window as never as { __panelBold: unknown[] }).__panelBold)) as Array<{
     active: boolean;
   }>;
@@ -168,11 +129,6 @@ test('a custom panel keeps working after the built-in toolbar is removed', async
   await expect(page.locator(boldButton)).toBeVisible();
   await selectTextAndSettle(page);
 
-  // Real teardown, not just DOM removal. `replaceChildren()` drops nodes while
-  // leaving the toolbar instance and its controller wiring alive, so it never
-  // reaches `#destroyController()` and would pass even if toolbar destruction
-  // tore down the shared controller. `superdoc.toolbar.destroy()` is the
-  // documented path and the one this branch changed.
   await page.evaluate(() =>
     (window as never as { __editor: { toolbar: { destroy(): void } } }).__editor.toolbar.destroy(),
   );

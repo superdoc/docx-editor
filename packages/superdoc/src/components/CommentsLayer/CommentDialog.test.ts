@@ -695,7 +695,6 @@ describe('CommentDialog', () => {
           'click',
           (event) => {
             defaultPreventedByDialog = event.defaultPrevented;
-            // Observe the component first, then keep the DOM test from navigating.
             event.preventDefault();
           },
           { once: true },
@@ -1433,9 +1432,6 @@ describe('CommentDialog', () => {
     }
   });
 
-  // TCS-LIST-005: a signed `trackedChangeLabel` replaces every hardcoded
-  // variant copy; optional detail lines render under the summary; label-less
-  // rows keep the legacy copy byte-identical.
   it('renders the signed trackedChangeLabel instead of the trackFormat "Format: " prefix', () => {
     const comment = useComment({
       commentId: 'tc-list-add',

@@ -49,31 +49,21 @@ interface PreparedCommit {
 }
 
 const props = defineProps({
-  /** Command state of `page-numbers-apply`, read when the popover opens. */
   pageNumbersState: { type: Object as PropType<PageNumberCommandState | null>, default: null },
-  /** Command state of `page-number-insert` (insert at the header/footer cursor). */
   atCursorState: { type: Object as PropType<PageNumberCommandState | null>, default: null },
-  /** Header/footer structure cannot be suggested, so numbering needs Editing. */
   suggesting: { type: Boolean, default: false },
-  /** The selection is in a header or footer, so a disabled cursor insert needs a collapsed caret. */
   inHeaderFooter: { type: Boolean, default: false },
-  /** Resolves the caret section's page numbers (`headerFooters.pageNumbers.get`), or null. */
   loadCurrent: {
     type: Function as PropType<() => Promise<HeaderFooterPageNumbersInfo | null>>,
     default: null,
   },
-  /** Runs `page-numbers-apply` with `{ position, alignment?, showOnFirstPage?, format?, start? }`. */
   applyPageNumbers: {
     type: Function as PropType<(choice: PageNumberChoice) => Promise<PageNumberCommandResult>>,
     required: true,
   },
-  /** Runs `page-numbers-remove`. */
   removePageNumbers: { type: Function as PropType<() => Promise<PageNumberCommandResult>>, required: true },
-  /** Runs `page-number-insert` at the header/footer cursor. */
   insertAtCursor: { type: Function as PropType<() => Promise<PageNumberCommandResult>>, required: true },
-  /** Closes the popover after a successful action. */
   close: { type: Function as PropType<(outcome: PageNumberMenuOutcome) => void>, required: true },
-  /** Last choice made in this session, used when the section has no numbers yet. */
   initialChoice: { type: Object as PropType<Partial<RememberedChoice> | null>, default: null },
 });
 
@@ -94,7 +84,6 @@ const TILES = POSITIONS.flatMap((position) =>
     label: t('pageNumber.tileLabel', { position: position.label, alignment: alignment.label }),
   })),
 );
-// Word's Format Page Numbers styles. Hebrew styles are listed only when a document uses them.
 const FORMATS: { value: SectionPageNumberingFormat; label: string }[] = [
   { value: 'decimal', label: '1, 2, 3' },
   { value: 'lowerLetter', label: 'a, b, c' },
@@ -107,7 +96,6 @@ const EXTRA_FORMATS: { value: SectionPageNumberingFormat; label: string }[] = [
   { value: 'hebrew1', label: 'א, ב, ג' },
   { value: 'hebrew2', label: t('pageNumber.formatHebrewAlphabet') },
 ];
-// Number chip placement inside the 36 x 46 page sketch.
 const CHIP_X: Record<HeaderFooterPageNumberAlignment, number> = { left: 6, center: 14, right: 22 };
 const CHIP_Y: Record<PagePosition, number> = { top: 4, bottom: 37 };
 
@@ -210,7 +198,6 @@ function onTileKeydown(event: KeyboardEvent) {
   }
 }
 
-/** Show the section's numbers, unless the user already started choosing. */
 function adoptCurrent(info: HeaderFooterPageNumbersInfo | null) {
   current.value = info && Array.isArray(info.placements) ? info : null;
   if (!current.value || touched.value) return;
@@ -229,7 +216,6 @@ function adoptCurrent(info: HeaderFooterPageNumbersInfo | null) {
   void nextTick(() => tileRefs.value[focusIndex.value]?.focus({ preventScroll: true }));
 }
 
-/** The apply payload: the position always, other options only when they change something. */
 function buildChoice() {
   const info = current.value;
   const kind = position.value === 'top' ? 'header' : 'footer';
@@ -265,10 +251,6 @@ function failureMessage(result: PageNumberCommandResult | null, action: PageNumb
   return hasNumbers.value ? t('pageNumber.changeFailed') : t('pageNumber.addFailed');
 }
 
-/**
- * Run an action once the section's numbers are known. A commit made while they
- * load waits for them, so it changes what the section actually has.
- */
 async function commit(action: PageNumberAction, prepare: () => PreparedCommit) {
   if (!canApply.value || busy.value) return;
   busy.value = true;
@@ -312,9 +294,6 @@ function removePageNumbers() {
 function insertAtCursor() {
   if (!canInsertAtCursor.value || busy.value) return;
   busy.value = true;
-  // Start the insert before focus returns to the editor. The field then enters
-  // the editor's command queue first, so keys typed right away land after it,
-  // as they do with the keyboard shortcut.
   let pending: Promise<PageNumberCommandResult> | undefined;
   try {
     pending = props.insertAtCursor();

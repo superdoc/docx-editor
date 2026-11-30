@@ -413,7 +413,6 @@ function createDialogWorkflow(
       options.announce?.(t('watermark.announceApplying'));
       try {
         const receipt = await editor.doc.watermarks.apply(input, { expectedRevision: revision });
-        // Closing a submitted operation cannot undo it. Settle its outcome on the original document.
         if (!current(token)) {
           options.announce?.(receipt.success ? t('watermark.announceUpdated') : t('watermark.updateFailed'));
           return;

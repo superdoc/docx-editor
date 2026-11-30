@@ -34,19 +34,6 @@ describe('mapFontFamilyOptionsToToolbar', () => {
 });
 
 describe('toolbar font row shape', () => {
-  // Both renderers obtain per-row DOM attributes and styling through
-  // `option.props` (`ToolbarComboBox.vue:559`, `ToolbarDropdown.vue:420`);
-  // neither reads a top-level `fontWeight`. They do read other top-level
-  // members — `label` is applied to the selection, `key` is the selection
-  // identity, and the dropdown also reads `type`, `icon`, `render`, and more —
-  // so this is not a claim about everything a renderer touches. It pins what
-  // these three producers emit, which is the canonical `ToolbarFontOption`
-  // shape: a style member outside `props` would be dead weight in the row and
-  // would contradict a public type that declares no such field.
-  //
-  // Asserted against all three rather than one: the whole-object `toEqual`
-  // above covers `mapFontFamilyOptionsToToolbar`, and before this nothing
-  // pinned what `TOOLBAR_FONTS` and `composeToolbarFontOptions` emit.
   const CANONICAL_ROW_KEYS = ['key', 'label', 'props'];
 
   const rowsFromCompose = composeToolbarFontOptions(

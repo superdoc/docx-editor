@@ -403,9 +403,7 @@ export function createV2EditorRuntimeAdapter(options: V2EditorRuntimeAdapterOpti
     for (const listener of Array.from(listeners)) {
       try {
         listener(event);
-      } catch {
-        /* listener errors must not break the runtime */
-      }
+      } catch {}
     }
   }
 

@@ -39,13 +39,8 @@ type ExternalFindReplaceContext = Omit<FindReplaceRenderContext, 'findReplace'> 
   findReplace: Partial<Record<keyof FindReplaceHandle, unknown>>;
 };
 
-/** Monotonically increasing surface IDs for multi-open tests. */
 let surfaceIdSeq = 0;
 
-/**
- * Mock a surface manager with controllable settle behavior.
- * Each call to open() creates a fresh handle with a unique id.
- */
 function createManagerStub() {
   const handles: ManagerStubHandle[] = [];
 
@@ -64,7 +59,6 @@ function createManagerStub() {
       handles.push(handle);
       return handle;
     }),
-    /** The most recently opened handle (convenience). */
     get lastHandle() {
       return handles[handles.length - 1] ?? null;
     },
@@ -73,12 +67,10 @@ function createManagerStub() {
   return stub;
 }
 
-/** An active editor facade — search runs through `ui.search`, not the editor. */
 function createEditorStub(): Editor {
   return { editorVersion: 2 };
 }
 
-/** Stateful `ui.search` stub mirroring the host search session contract. */
 function createSearchStub({
   canReplace = true,
   canReplaceAll = canReplace,
@@ -169,10 +161,6 @@ describe('useFindReplace', () => {
       const call = manager.open.mock.calls[0][0];
       expect(call.mode).toBe('floating');
       expect(call.floating!.placement).toBe('top-right');
-      // closeOnEscape lives at the request top level — surface-manager
-      // only reads `request.closeOnEscape`, not `request.floating.closeOnEscape`.
-      // Asserting the nested location (as this test did before SD-2870) was
-      // verifying the call shape but not the runtime effect.
       expect(call.closeOnEscape).toBe(true);
     });
 
@@ -202,7 +190,6 @@ describe('useFindReplace', () => {
       });
 
       await noManager.open();
-      // No error thrown
     });
 
     it('does nothing when no active editor', async () => {
@@ -276,7 +263,6 @@ describe('useFindReplace', () => {
 
       expect(manager.open).toHaveBeenCalledTimes(1);
       const call = manager.open.mock.calls[0][0];
-      // markRaw wraps the component, so check identity through the raw value
       expect(call.component).toBe(CustomComponent);
       expect(call.props!.findReplace).toBeDefined();
     });
@@ -304,7 +290,6 @@ describe('useFindReplace', () => {
 
       expect(manager.open).toHaveBeenCalledTimes(1);
       const call = manager.open.mock.calls[0][0];
-      // The resolver's component should win (it's raw-wrapped)
       expect(call.component).toBe(ResolverComponent);
     });
 
@@ -341,7 +326,6 @@ describe('useFindReplace', () => {
       configValue = { component: {}, render: () => {} };
       await findReplace.open().catch(() => {});
 
-      // After the error, a valid config should still be openable
       configValue = true;
       await findReplace.open();
       await vi.dynamicImportSettled();
@@ -399,10 +383,8 @@ describe('useFindReplace', () => {
       await vi.dynamicImportSettled();
       const handle = manager.open.mock.calls.at(-1)![0].props!.findReplace;
 
-      // A mutation outside the panel changes the host session.
       search.getSnapshot.mockReturnValue({ total: 2, activeIndex: 1, canReplace: true, available: true });
 
-      // Wait one polling tick (200 ms interval).
       await new Promise((resolve) => setTimeout(resolve, 250));
 
       expect(handle.matchCount.value).toBe(2);
@@ -459,7 +441,6 @@ describe('useFindReplace', () => {
       const newEditor = createEditorStub();
       activeEditorRef.value = newEditor;
 
-      // Vue watcher fires async
       await tick();
 
       expect(search.clear).toHaveBeenCalled();
@@ -477,7 +458,6 @@ describe('useFindReplace', () => {
 
       expect(handle.close).toHaveBeenCalled();
 
-      // Reset mock
       manager.open.mockClear();
 
       await findReplace.open();
@@ -559,7 +539,6 @@ describe('useFindReplace', () => {
       const handle = manager.open.mock.calls[0][0].props!.findReplace;
       expect(handle.texts.findPlaceholder).toBe('Search...');
       expect(handle.texts.noResultsLabel).toBe('Nothing found');
-      // Non-overridden fields get defaults
       expect(handle.texts.replaceLabel).toBe('Replace');
     });
 
@@ -592,7 +571,6 @@ describe('useFindReplace', () => {
     });
 
     it('replaceCurrent is a no-op when replaceEnabled is false', async () => {
-      // Close and reopen with replaceEnabled: false
       manager.lastHandle!._settle!({ status: 'closed' });
       await tick();
 
@@ -611,7 +589,6 @@ describe('useFindReplace', () => {
     });
 
     it('replaceAll is a no-op when replaceEnabled is false', async () => {
-      // Close and reopen with replaceEnabled: false
       manager.lastHandle!._settle!({ status: 'closed' });
       await tick();
 
@@ -633,8 +610,6 @@ describe('useFindReplace', () => {
       const focusFn = vi.fn();
       handle.registerFocusFn(focusFn);
 
-      // The composable should call this when open() is called while already open
-      // We can verify by opening again
       void findReplace.open();
       expect(focusFn).toHaveBeenCalled();
     });
@@ -655,7 +630,6 @@ describe('useFindReplace', () => {
 
     it('matchLabel shows "No results" when query has no matches', async () => {
       handle.findQuery.value = 'test';
-      // matchCount stays at 0
       await nextTick();
       expect(handle.matchLabel.value).toBe('No results');
     });
@@ -810,7 +784,6 @@ describe('useFindReplace', () => {
       await vi.dynamicImportSettled();
       const handle = manager.open.mock.calls.at(-1)![0].props!.findReplace;
 
-      // A host search session exposes the regex toggle.
       expect(handle.regexSupported.value).toBe(true);
 
       handle.regex.value = true;
@@ -823,13 +796,11 @@ describe('useFindReplace', () => {
       });
       expect(handle.searchError.value).toBe(null);
 
-      // Invalid pattern surfaces the inline error label without a crash.
       handle.findQuery.value = '(';
       await new Promise((resolve) => setTimeout(resolve, 180));
       expect(handle.searchError.value).toBe('Invalid pattern');
       expect(handle.matchCount.value).toBe(0);
 
-      // A valid query clears the error.
       handle.findQuery.value = 'needle';
       await new Promise((resolve) => setTimeout(resolve, 180));
       expect(handle.searchError.value).toBe(null);
@@ -902,9 +873,6 @@ describe('useFindReplace', () => {
 
       handle.replaceText.value = 'pin';
       handle.replaceCurrent();
-      // The worker mutation has not settled: pending must hold so the replace
-      // controls stay disabled and a second click cannot start a concurrent
-      // replace.
       expect(handle.replacePending.value).toBe(true);
       handle.replaceCurrent();
       expect(search.replace).toHaveBeenCalledTimes(1);
@@ -946,7 +914,6 @@ describe('useFindReplace', () => {
       await new Promise((resolve) => setTimeout(resolve, 180));
 
       expect(handle.canReplace.value).toBe(false);
-      // The host search session has no ignore-diacritics mode.
       expect(handle.ignoreDiacriticsSupported.value).toBe(false);
 
       handle.replaceText.value = 'pin';
@@ -982,7 +949,6 @@ describe('useFindReplace', () => {
       await findReplace.open();
       await vi.dynamicImportSettled();
 
-      // The surface manager receives a render function; invoke it
       const renderFn = manager.open.mock.calls[0][0].render;
       const mockSurfaceCtx: SurfaceRenderContext & { request: object } = {
         container: document.createElement('div'),
@@ -994,13 +960,11 @@ describe('useFindReplace', () => {
       };
       renderFn!(mockSurfaceCtx);
 
-      // The external context should have unwrapped getters
       expect(capturedCtx).toBeDefined();
       expect(capturedCtx!.findReplace).toBeDefined();
       expect(typeof capturedCtx!.findReplace.findQuery).toBe('string');
       expect(typeof capturedCtx!.findReplace.goNext).toBe('function');
 
-      // Setting via the wrapper should update the underlying ref
       capturedCtx!.findReplace.findQuery = 'hello';
       await new Promise((resolve) => setTimeout(resolve, 180));
       expect(search.find).toHaveBeenLastCalledWith('hello', {

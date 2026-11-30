@@ -156,7 +156,6 @@ describe('SuperComments', () => {
   it('open() re-creates the app after close', () => {
     const instance = new SuperComments({ element }, superdocStub);
     instance.close();
-    // Re-provide element and re-open
     instance.element = document.body.appendChild(document.createElement('div'));
     instance.open();
     expect(instance.app).not.toBeNull();

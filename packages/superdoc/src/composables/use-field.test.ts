@@ -54,7 +54,6 @@ describe('useField', () => {
     const f: Record<string, unknown> = useField(
       makeField({ itemtype: 'SELECT', itemoptions: [{ label: 'A', value: 'a' }] }),
     );
-    // refs auto-unwrap when assigned to a reactive container, so f.options is the array
     expect(f.options).toEqual([{ label: 'A', value: 'a' }]);
   });
 

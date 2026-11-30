@@ -72,14 +72,6 @@ try {
 }
 
 const FACADE_ENTRIES = [
-  // SD-3212: root facade re-curated from the classification artifact at
-  // tests/consumer-typecheck/snapshots/superdoc-root-classification.json.
-  // The root entry keeps supported public API, legacy public compatibility,
-  // and internal-candidate compat names typed until a major-version cleanup.
-  // The command-signature probe continues to run on this entry: it is a
-  // *legacy command-signature compatibility check* (catches SD-2965-style
-  // augmentation drops on the deprecated surface) rather than a guarantee
-  // about supported API.
   {
     name: 'root (./index)',
     esm: path.join(PUBLIC_DIST, 'index.d.ts'),
@@ -88,10 +80,6 @@ const FACADE_ENTRIES = [
     runsCommandSignatureProbe: false,
     ticket: 'SD-3212',
   },
-  // v2-native public UI facade entries. Self-contained: re-export the local
-  // `./ui/**` controller plus relocated public Document API shapes. No v1
-  // editor surface, no private v2 packages. The expected named export set is
-  // derived from the source `.ts` (no hand-maintained name list).
   {
     name: 'ui (./ui)',
     esm: path.join(PUBLIC_DIST, 'ui.d.ts'),
@@ -167,26 +155,6 @@ function formatDiagnostic(diagnostic) {
   return `${relative}:${line + 1}:${character + 1} ${message}`;
 }
 
-/**
- * Parse a facade source file (a `.ts` under `packages/superdoc/src/public/**`)
- * and return the sorted set of publicly exported names plus any rejected
- * constructs. The facade contract is *explicit named exports only*; this
- * function rejects `export *` / `export * as X` so the contract stays
- * reviewable as source diff.
- *
- * Supported export shapes:
- *   - `export { A, B } from '...'` / `export { A } from '...'`
- *   - `export type { A, B } from '...'`
- *   - `export { foo as bar }`             → publishes `bar`
- *   - `export { default } from '...'`     → publishes `default`
- *   - `export const X = ...`              → publishes `X`
- *   - `export function/class/interface/type/enum X`
- *   - `export default ...`                → publishes `default`
- *
- * Rejected:
- *   - `export *` (bare or `export * from '...'`)
- *   - `export * as Y from '...'`
- */
 function parseFacadeSourceExports(filePath) {
   const text = fs.readFileSync(filePath, 'utf8');
   const src = ts.createSourceFile(filePath, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
@@ -421,9 +389,6 @@ function checkTypeOnlyShape(entry) {
   if (!entry.typeOnly || !entry.cjs) return true;
   if (!fs.existsSync(entry.cjs)) return true;
   const content = fs.readFileSync(entry.cjs, 'utf8');
-  // `export declare const NAME` (or `let`/`var`) in a typeOnly entry's
-  // shim means the generator emitted a value declaration despite the
-  // type-only contract. The empty runtime bundle would not back it.
   const valueDecls = content.match(/^\s*export\s+declare\s+(?:const|let|var)\s+\w+/gm);
   if (!valueDecls || valueDecls.length === 0) return true;
   console.error(`[verify-public-facade-emit] ${entry.name}: typeOnly entry shim contains value declarations.`);
@@ -440,9 +405,6 @@ for (const entry of FACADE_ENTRIES) {
   const symbolResult = checkSymbolSet(entry);
   if (!symbolResult.ok) failed = true;
 
-  // Entries with `cjs: null` (e.g. SD-3180 legacy leaf entries that match
-  // the existing single-types pattern) skip the parity check until Phase 4
-  // decides whether to add proper CJS shims.
   if (entry.cjs && !checkEsmCjsParity(entry, symbolResult.actual)) failed = true;
 
   if (entry.runsCommandSignatureProbe && !checkCommandSignatureProbe(entry)) {

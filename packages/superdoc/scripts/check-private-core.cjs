@@ -1,22 +1,4 @@
 #!/usr/bin/env node
-/*
- * check-private-core.cjs — v2-branch privacy guard.
- *
- * superdoc@2 consumes the internal v2 runtime through the stable
- * `@superdoc/docx-engine` dependency. This guard ensures implementation
- * packages never become public SuperDoc surfaces.
- *
- *   - dependencies / peerDependencies / optionalDependencies, except the
- *     documented engine dependency
- *   - exports / typesVersions subpaths
- *   - names inside emitted .d.ts declarations
- *   - unresolved bare import specifiers in emitted JS
- *
- * It inspects the built `dist/` plus `package.json`. Run after `build`.
- *
- * The guard also enforces the v2 branch package shape: customer artifacts must
- * not expose the v1 editor package, v1 editor paths, or v1-named emitted files.
- */
 'use strict';
 
 const fs = require('node:fs');
@@ -31,9 +13,8 @@ const DOCX_ENGINE_PACKAGE = '@superdoc/docx-engine';
 const SOURCE_ENGINE_VERSION_RE = /^workspace:0\.\d+\.\d+(?:-next\.\d+)?$/;
 const PUBLISHED_ENGINE_VERSION_RE = /^0\.\d+\.\d+(?:-next\.\d+)?$/;
 
-// Internal implementation package names that must never become public surfaces.
 const PRIVATE_V2_PACKAGES = [
-  '@superdoc/v2', // legacy/retired root name retained for the privacy guard.
+  '@superdoc/v2',
   '@superdoc/v2-host',
   '@superdoc/v2-browser-shell',
   '@superdoc/editor-core',
@@ -60,13 +41,6 @@ const PRIVATE_V2_PACKAGE_MANIFESTS = [
 ];
 
 const V1_PACKAGE = '@superdoc/super-editor';
-// NOTE: `./ui`, `./ui/react`, and `./ui/vue` are intentionally NOT forbidden.
-// On v2 they are v2-native public exports (routing through
-// `src/public/ui.ts` / `src/public/ui-react.ts` / `src/public/ui-vue.ts`),
-// which import no v1 editor surface and no private v2 packages. The v1-artifact scan below still
-// guarantees the emitted `ui` bundles/declarations contain no
-// `@superdoc/super-editor` reference, so a regression to the v1 controller
-// would fail this guard.
 const V1_FORBIDDEN_SUBPATHS = [
   './super-editor',
   './types',
@@ -93,7 +67,6 @@ function stripComments(source) {
   return source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/[^\n]*/g, '$1');
 }
 
-// 1) package.json must not declare private v2 packages anywhere customers resolve.
 function checkManifest() {
   const pkg = JSON.parse(fs.readFileSync(path.join(PKG_DIR, 'package.json'), 'utf8'));
   const engineVersion = pkg.dependencies?.[DOCX_ENGINE_PACKAGE];
@@ -142,12 +115,6 @@ function checkManifest() {
 }
 
 function checkPrivateV2PackageManifests() {
-  // Package-mode builds (public clone, release) do not require the private
-  // `superdoc/v2` source tree as a sibling — the compiled v2 runtime is
-  // consumed through the installed/dist `@superdoc/docx-engine` contract. Only enforce
-  // the source-manifest privacy invariant when the v2 source tree is present
-  // (Orbit local dev). The published-artifact privacy guarantee is enforced by
-  // checkManifest()/checkDist() and the publish-artifact auditor regardless.
   if (!fs.existsSync(V2_ROOT)) {
     console.log(
       '[check-private-core] superdoc/v2 source absent (package mode) — skipping private-source manifest check',
@@ -167,7 +134,6 @@ function checkPrivateV2PackageManifests() {
   }
 }
 
-// 2) emitted files must not reference private v2 names (.d.ts) or import them (JS).
 function walkFiles(dir) {
   const out = [];
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {

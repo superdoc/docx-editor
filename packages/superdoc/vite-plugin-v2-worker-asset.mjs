@@ -2,27 +2,11 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 
 const WORKER_DATA_URL_RE = /(["'])data:text\/javascript(?:;charset=utf-8)?;base64,([A-Za-z0-9+/=]+)\1/g;
-// Keep every compiled worker role as a real package-relative asset when a
-// consumer re-bundles the engine, including its composed DOM renderer.
 const WORKER_ASSET_FILE_RE = /^assets\/(?:browser|collaboration|review-index|dom)-worker-entry-[A-Za-z0-9_-]+\.js$/;
 const WORKER_URL_GLOBAL = '__SUPERDOC_V2_BROWSER_WORKER_URL__';
 const WORKER_URL_PRELUDE_MARKER = '__SUPERDOC_V2_BROWSER_WORKER_URL_PRELUDE__';
-// The IIFE prelude configures the DEFAULT kernel worker URL global only; the
-// collaboration worker is constructed through its own static URL reference.
 const BROWSER_WORKER_ASSET_SPECIFIER_RE = /(["'])([^"']*browser-worker-entry-[A-Za-z0-9_-]+\.js)\1/g;
-// `import.meta.url` has no meaning in IIFE output: Rollup's IIFE code generator
-// substitutes it with a non-functional placeholder (observed as `{}.url`) rather
-// than leaving the literal text, because `import.meta` itself is rewritten to an
-// empty object for that format. That substitution happens as part of Rollup's own
-// chunk rendering, so by the time this plugin's generateBundle hook runs, the
-// `import.meta.url` occurrences inside the nested worker-URL wrapper may already be
-// gone. The two bases in the wrapper must therefore accept either the literal
-// source text or Rollup's substituted form; either is collapsed to `document.baseURI`,
-// which (unlike `import.meta.url`) resolves in every output format.
 const IMPORT_META_URL_OR_SUBSTITUTED_RE = /import\.meta\.url|\{\}\.url/;
-// esbuild/Rollup do not emit a consistent number of spaces around the `+` in the
-// `"" + <base>` string-coercion (compare the outer `""+new URL(...)` to the inner
-// `"" + import.meta.url`/`"" + {}.url` in real output); match either spacing.
 const OPTIONAL_STRING_COERCION = '(?:""\\s*\\+\\s*)?';
 const VITE_NESTED_WORKER_ASSET_RE = new RegExp(
   'new Worker\\(\\s*new URL\\(\\s*(?:\\/\\* @vite-ignore \\*\\/\\s*)?' +
@@ -43,8 +27,6 @@ const VITE_STATIC_WORKER_IMPORT_META_BASE_RE = new RegExp(
 );
 const V2_WORKER_REALM_MARKER = 'v2-worker-realm';
 const V2_WORKER_HELLO_MARKER = 'type:"hello"';
-// Survives minification (string literal in the one-shot registration error):
-// present only in the collaboration-capable worker entry.
 const V2_COLLABORATION_WORKER_MARKER = 'one-shot per worker realm';
 const DOM_WORKER_MARKER = 'Worker DOM is already mounted';
 const REVIEW_INDEX_WORKER_MARKER = 'superdoc-review-index-worker';
@@ -112,9 +94,6 @@ function normalizeWorkerAssetFileName(chunkFileName, assetSpecifier) {
 }
 
 function workerAssetUrlBase(format) {
-  // Worker construction is browser-only. `import.meta.url` is valid only in
-  // ESM; script and CommonJS outputs use the same browser-safe URL base as the
-  // CDN build so every emitted file remains parseable in its declared format.
   return format === 'es' ? 'import.meta.url' : format === 'iife' ? '__superdocV2AssetBase' : 'document.baseURI';
 }
 
@@ -138,15 +117,6 @@ function normalizeStaticWorkerAssetUrls(source, chunkFileName, format) {
   return normalizedSource.replace(VITE_STATIC_WORKER_IMPORT_META_BASE_RE, (_full, prefix) => `${prefix}${urlBase}`);
 }
 
-/**
- * Vite library builds inline all URL assets regardless of assetsInlineLimit.
- * That breaks the V2 browser worker because the compiled worker is ~2.2 MB,
- * which becomes a ~3 MB data URL that Chromium rejects as a module worker.
- *
- * The private @superdoc/docx-engine build already emits a real worker asset. This plugin
- * restores that invariant after the public superdoc library build re-bundles
- * the private runtime.
- */
 export function preserveV2WorkerAssetPlugin() {
   const emitted = new Map();
   let iife = false;
@@ -158,7 +128,6 @@ export function preserveV2WorkerAssetPlugin() {
       iife = options.format === 'iife';
     },
     intro() {
-      // Rollup places intro inside its IIFE wrapper, preserving the exported
       // global while retaining the executing script's base for delayed opens.
       return iife ? 'const __superdocV2AssetBase = document.currentScript?.src || document.baseURI;' : '';
     },
@@ -190,8 +159,6 @@ export function preserveV2WorkerAssetPlugin() {
           }
 
           changed = true;
-          // Only the default kernel worker feeds the IIFE URL-global prelude;
-          // collaboration/review workers resolve through their own static URLs.
           if (fileName.includes('/browser-worker-entry-')) {
             workerAssetForChunk = fileName;
           }

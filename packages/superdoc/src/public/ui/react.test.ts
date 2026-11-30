@@ -3,12 +3,6 @@ import { describe, it, expect, expectTypeOf } from 'vite-plus/test';
 import { toSliceSource, useSuperDocSlice } from './react.js';
 import type { BorrowedSuperDocUI, Subscribable } from './types.js';
 
-/**
- * A raw value substrate shaped like `ui.select(...)`: `get()` reads the current
- * value and `subscribe()` registers a change listener WITHOUT emitting on
- * attach (matching the controller's select() substrate). `set()` drives a
- * change so the adapter's change path can be exercised.
- */
 function makeRawSubscribable<T>(initial: T): Subscribable<T> & { set(next: T): void } {
   let value = initial;
   const listeners = new Set<(value: T) => void>();
@@ -42,7 +36,6 @@ describe('superdoc/ui/react — useSuperDocSlice source normalization', () => {
 
     const seen: string[] = [];
     const unsubscribe = adapted.observe((value) => seen.push(value));
-    // observe() emits the current value immediately, then on each change.
     expect(seen).toEqual(['a']);
 
     raw.set('b');
@@ -63,13 +56,10 @@ describe('superdoc/ui/react — useSuperDocSlice source normalization', () => {
       seen.push(value);
       if (!triggered) {
         triggered = true;
-        // A synchronous recompute fired from the first (immediate) callback.
         raw.set(1);
       }
     });
 
-    // The listener is already subscribed when raw.set(1) fires, so the change
-    // is caught. An emit-first ordering would lose it.
     expect(seen).toEqual([0, 1]);
   });
 

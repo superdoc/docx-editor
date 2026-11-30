@@ -46,10 +46,6 @@ const props = defineProps({
     type: Boolean,
     default: false,
   },
-  // ui-phase3-002: stable reason for disabling resolve / reject. When set,
-  // the buttons render in a disabled state and emit nothing. Used by v2 mode
-  // to keep tracked-change accept/reject controls visible-but-disabled until
-  // Phase 3 / 003 wires the tracked-change adapter.
   resolveDisabledReason: {
     type: String as PropType<string | null>,
     default: null,
@@ -58,24 +54,14 @@ const props = defineProps({
     type: String as PropType<string | null>,
     default: null,
   },
-  // Row 864 reopen: when set, the reopen affordance renders disabled (e.g.
-  // read-only document or the v2 host reports writes are unavailable) and
-  // emits nothing on click. When null, the affordance is interactive.
   reopenDisabledReason: {
     type: String as PropType<string | null>,
     default: null,
   },
-  // Row 864 reopen: gate the reopen affordance so it only renders where a
-  // working reopen path exists. The v2 sidebar sets this true; v1 leaves it
-  // false so its resolved-comment behavior is unchanged.
   reopenSupported: {
     type: Boolean,
     default: false,
   },
-  // TCS Phase 0 / 004 §5: stable reason for disabling overflow Edit / Delete
-  // when the v2 host reports `canWrite === false` (e.g. author-required,
-  // host not ready). Both options are filtered out of the overflow menu so
-  // the user cannot trigger a mutation that the host will reject.
   writeDisabledReason: {
     type: String as PropType<string | null>,
     default: null,
@@ -165,9 +151,6 @@ const allowResolve = computed(() => {
     return false;
   }
 
-  // Do not allow child comments to resolve. An explicit tracked-change
-  // conversation member has no native Word parentCommentId, but remains a
-  // child of the review row through its persisted thread provenance.
   if (props.comment.parentCommentId) return false;
   if (trackedChangeThreadParentId.value) return false;
 
@@ -200,11 +183,6 @@ const allowReject = computed(() => {
   return isAllowed(PERMISSIONS.REJECT_OTHER, role, isInternal, context);
 });
 
-// Row 864 reopen: a resolved root comment may be reopened (the inverse of
-// resolve). `generallyAllowed` is intentionally false for resolved comments,
-// so reopen has its own gate. Replies, tracked-change linkage, and pending
-// input never expose reopen. Reopen reuses the resolve permission because it
-// is the symmetric lifecycle inverse of resolve.
 const allowReopen = computed(() => {
   if (!commentMutationsVisible.value) return false;
   if (resolveIsDisabled()) return false;
@@ -242,15 +220,11 @@ const getOverflowOptions = computed(() => {
   if (!commentMutationsVisible.value) return [];
   if (!generallyAllowed.value) return [];
 
-  // TCS Phase 0 / 004 §5: when the v2 host blocks write (e.g. author-required,
-  // host not ready), hide overflow Edit and Delete so the user cannot trigger
-  // a mutation the host would immediately reject.
   if (props.writeDisabledReason) return [];
 
   const allowedOptions: OverflowOption[] = [];
   const options = new Set<keyof typeof OVERFLOW_OPTIONS>();
 
-  // Only the comment creator can edit.
   if (isCommentOwnedByCurrentUser(props.comment)) {
     options.add('edit');
   }
@@ -297,11 +271,6 @@ const handleSelect = (value: string) => {
   emit('overflow-select', value);
 };
 
-// Imported comments have `origin` set (e.g. 'word'); imported tracked changes
-// don't carry `origin` but do carry `importedAuthor` from the mark attributes.
-// SD-2528: suppress the IMPORTED tag when the current user is the author —
-// re-opening your own exported file shouldn't relabel your own comments as
-// "imported"; that visual churn is what made round-tripping look broken.
 const isImported = computed(() => {
   const hasImportOrigin = props.comment.origin != null || !!props.comment.importedAuthor?.name;
   if (!hasImportOrigin) return false;
@@ -312,7 +281,6 @@ const isImported = computed(() => {
 const getCurrentUser = computed(() => {
   if (props.isPendingInput) return proxy.$superdoc.config.user;
   const user = props.comment.getCommentUser();
-  // Strip "(imported)" qualifier from display name — the imported tag handles origin indication
   if (user?.name) {
     const cleaned = user.name.replace(/\s*\(imported\)\s*/gi, '').trim();
     if (cleaned) return { ...user, name: cleaned };

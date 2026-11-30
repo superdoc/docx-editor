@@ -63,7 +63,6 @@ const handleKeyDown = (e: KeyboardEvent, index: number) => {
 };
 
 onMounted(() => {
-  // Focus on the first option
   documentModeRefs.value[0].setAttribute('tabindex', '0');
   documentModeRefs.value[0].focus();
 });

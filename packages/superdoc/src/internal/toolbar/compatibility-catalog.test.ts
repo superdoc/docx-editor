@@ -24,8 +24,6 @@ describe('built-in toolbar compatibility catalog', () => {
   });
 
   it('represents every documented built-in toolbar item', () => {
-    // The "Available buttons" list documented in
-    // the built-in UI documentation, plus the customButtons concept.
     const documented = [
       'bold',
       'italic',
@@ -66,18 +64,6 @@ describe('built-in toolbar compatibility catalog', () => {
   });
 
   it('does not let toolbar docs advertise print/export as built-in item ids', () => {
-    // Anchored at this file rather than at `process.cwd()`. The cwd depends on
-    // whether vitest was launched from the repository root or from this package,
-    // so a cwd-relative path resolves differently per runner.
-    //
-    // `__dirname` rather than `import.meta.url`: vitest serves the module over
-    // http, so `fileURLToPath` on that URL throws ERR_INVALID_URL_SCHEME. Vite
-    // injects `__dirname` for this file regardless of how it is served.
-    //
-    // The toolbar surface is documented across the built-in UI section and its
-    // runnable example rather than a single page, so the guard reads all of it:
-    // an item list that moved between files would otherwise stop being checked
-    // without anything failing.
     const docsRoot = resolve(__dirname, '../../../../../apps/docs');
     const toolbarDocs = ['content/docs/editor/built-in-ui', 'examples/editor']
       .map((directory) => resolve(docsRoot, directory))
@@ -139,19 +125,14 @@ describe('built-in toolbar compatibility catalog', () => {
   });
 
   it('records the phase-2 chrome ownership dispositions (no over-claim)', () => {
-    // ruler is host-owned chrome with a public SuperDoc.toggleRuler() method.
     const ruler = getBuiltInToolbarItem('ruler');
     expect(ruler?.disposition).toBe('host-routed');
     expect(ruler?.instanceMethod).toBe('toggleRuler');
-    // formatting marks stay host-routed via their public instance method.
     const marks = getBuiltInToolbarItem('formattingMarks');
     expect(marks?.disposition).toBe('host-routed');
     expect(marks?.instanceMethod).toBe('toggleFormattingMarks');
     expect(marks?.commandId).toBeNull();
     expect(getBuiltInToolbarItem('copyFormat')?.disposition).toBe('controller-routed');
-    // The tableActions dropdown is shell chrome whose members route through the
-    // controller table-context facade; search is the shell popover backed by
-    // the shared ui.search surface.
     expect(getBuiltInToolbarItem('tableActions')?.disposition).toBe('shell-owned');
     expect(getBuiltInToolbarItem('search')?.disposition).toBe('shell-owned');
   });

@@ -40,7 +40,6 @@ describe('defineSuperDocExtension', () => {
     const ext = defineSuperDocExtension({
       id: 'acme.x',
       activate(ctx) {
-        // Surface coverage: the context exposes the documented capabilities.
         void ctx.anchors;
         void ctx.commands;
         void ctx.decorations;

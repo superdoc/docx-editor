@@ -49,8 +49,6 @@ function appendControl(
   options: { containerId?: string; containerOnly?: boolean } = {},
 ): HTMLElement {
   const element = document.createElement(control.kind === 'inline' ? 'span' : 'div');
-  // DomPainter stamps primary attrs.sdt as data-sdt-* and attrs.containerSdt as
-  // data-sdt-container-*. Container-only chrome omits the primary keys entirely.
   if (options.containerOnly) {
     element.dataset.sdtContainerType = 'structuredContent';
     element.dataset.sdtContainerId = options.containerId ?? control.id;
@@ -161,8 +159,6 @@ describe('content-control:click', () => {
       },
     ];
     const { selector, superdoc } = mountWithControls(() => controls);
-    // Nested block frames carry data-sdt-id for the nearest child and
-    // data-sdt-container-id for the outer control whose chrome is painted.
     const frame = appendControl(selector, controls[1], '', { containerId: 'outer-container' });
     const label = appendBlockLabel(frame, 'Outer');
     const labelText = document.createElement('span');
@@ -198,8 +194,6 @@ describe('content-control:click', () => {
       },
     ];
     const { selector, superdoc } = mountWithControls(() => controls);
-    // Mirror DomPainter: chrome from attrs.containerSdt alone stamps
-    // data-sdt-container-type/id and omits data-sdt-type/id entirely.
     const frame = appendControl(selector, controls[0], '', {
       containerId: 'container-only',
       containerOnly: true,
@@ -266,7 +260,6 @@ describe('content-control:click', () => {
     const payloads: Array<{ target: { id: string } }> = [];
     superdoc.on('content-control:click', (payload) => payloads.push(payload));
 
-    // Click the frame body (not the label): nearest-child id wins.
     body.dispatchEvent(new MouseEvent('click', { bubbles: true }));
 
     await vi.waitFor(() => {

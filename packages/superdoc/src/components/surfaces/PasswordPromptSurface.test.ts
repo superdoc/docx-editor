@@ -39,7 +39,6 @@ const mountPrompt = (overrides: PromptOverrides = {}) => {
     ...overrides.passwordPrompt,
   };
 
-  // Allow overriding individual texts without replacing the whole object
   if (overrides.texts) {
     passwordPrompt.texts = { ...DEFAULT_TEXTS, ...overrides.texts };
   }

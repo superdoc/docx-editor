@@ -152,7 +152,6 @@ const updateMenuPosition = () => {
     left = rect.right - menuWidth;
   }
 
-  // Prevent horizontal overflow outside viewport.
   const maxLeft = Math.max(gutter, viewportWidth - menuWidth - gutter);
   left = Math.min(Math.max(gutter, left), maxLeft);
 
@@ -313,9 +312,6 @@ const handlePointerDown = (event: PointerEvent) => {
   const insideMenu = menuRef.value?.contains(target);
   if (insideTrigger || insideMenu) return;
 
-  // A nested dropdown is teleported beside its parent menu rather than inside
-  // it. While a child is open, treat toolbar dropdown menus as one overlay tree
-  // so selecting a nested option does not close its parent first.
   if (props.hasOpenChild && target.closest('[data-sd-part="dropdown-menu"]')) return;
 
   close();
@@ -328,8 +324,6 @@ const rememberTriggerFocusTarget = () => {
   const trigger = triggerRef.value;
   const active = document.activeElement;
 
-  // Dropdown options are teleported to <body> and receive focus while open.
-  // Remember the opener before focus moves so Escape can restore it later.
   if (trigger && active instanceof HTMLElement && trigger.contains(active)) {
     triggerFocusTargetRef.value = active;
     return;
@@ -375,7 +369,6 @@ const handleKeyDown = (event: KeyboardEvent) => {
     event.preventDefault();
     close();
     nextTick(() => {
-      // Wait one frame so the focused teleported option is gone before restoring focus.
       requestAnimationFrame(focusTrigger);
     });
     return;

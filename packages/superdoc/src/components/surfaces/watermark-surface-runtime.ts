@@ -1,7 +1,6 @@
 import { nextTick } from 'vue';
 import WatermarkSurface from './WatermarkSurface.vue';
 
-/** Keeps Vue rendering and post-dismissal announcements outside the public type graph. */
 export function createWatermarkSurfaceRuntime(getContainer?: () => HTMLElement | null): {
   component: unknown;
   captureFocusReturn(): (isCurrent: () => boolean) => Promise<void>;
@@ -22,7 +21,6 @@ export function createWatermarkSurfaceRuntime(getContainer?: () => HTMLElement |
       const container = toolbar?.parentElement;
       const isWatermarkEntry = item?.querySelector('[data-item="btn-watermark"], [data-item="btn-overflow"]');
       return async (isCurrent: () => boolean) => {
-        // Let the dialog shell restore focus before recovering a detached toolbar opener.
         await nextTick();
         if (disposed || !isCurrent() || !isWatermarkEntry || opener?.isConnected || !container?.isConnected) return;
         if (document?.activeElement !== document?.body) return;

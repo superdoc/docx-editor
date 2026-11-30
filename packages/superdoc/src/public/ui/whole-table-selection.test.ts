@@ -506,7 +506,6 @@ describe('whole-table host selection subscription', () => {
     nodeId = null;
     listener!(null);
     expect(ui.selection.getSnapshot()).toMatchObject({ empty: true, selectionTarget: null });
-    // A delayed read for the old selection must not re-enable table formatting.
     selectedTableRead?.(table);
     await Promise.resolve();
     expect(ui.selection.getSnapshot()).toMatchObject({ empty: true, selectionTarget: null });

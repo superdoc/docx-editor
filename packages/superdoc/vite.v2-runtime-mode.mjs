@@ -1,30 +1,3 @@
-// vite.v2-runtime-mode.mjs - dual-mode v2 runtime resolver.
-//
-// The customer `superdoc` package consumes the internal v2 browser integration
-// through the stable `@superdoc/docx-engine` contract. Headless internals stay on the
-// private `@superdoc/headless` package; `@superdoc/docx-engine` must not expose
-// `./headless*` subpaths. There are exactly two resolution modes:
-//
-//   package (default for build / pack / release / public clone / CI)
-//     - `@superdoc/docx-engine*` resolves through normal node resolution to the
-//       installed dist-only package, OR (Orbit local substitute) to built
-//       dists under `superdoc/v2` when the package is not
-//       installed.
-//     - NEVER aliases into `superdoc/v2/**/src`.
-//     - No `source` export condition.
-//
-//   source (Orbit-only local dev/watch/test, must be opted into)
-//     - `@superdoc/docx-engine*` and the private implementation packages alias into
-//       `superdoc/v2/**/src` for full v2 + public HMR.
-//     - Requires `superdoc/v2` source to exist; fails clearly otherwise.
-//
-// Mode selection:
-//   - `SUPERDOC_V2_RUNTIME_MODE=package|source` is authoritative when set.
-//   - With no env: defaults to `package`, including the Vite dev server.
-//     Orbit HMR uses explicit `dev:orbit` / `watch:orbit` scripts that set
-//     `SUPERDOC_V2_RUNTIME_MODE=source`. Build/pack/release must never
-//     auto-select source.
-
 import { existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
@@ -96,15 +69,12 @@ export function buildSourceModeAliases({ v2Root, layoutEngineRoot }) {
       find: '@superdoc/docx-engine/collaboration-worker',
       replacement: path.resolve(v2Root, 'src/collaboration-worker.ts'),
     },
-    // Default-integration entry consumed by core/v2-integration.
     { find: '@superdoc/v2-browser-shell/superdoc', replacement: path.resolve(v2Root, 'v2-browser-shell/src/superdoc/index.ts') },
     { find: '@superdoc/v2-browser-shell/vue', replacement: path.resolve(v2Root, 'v2-browser-shell/src/vue/index.ts') },
     { find: '@superdoc/v2-browser-shell/superdoc-bridge', replacement: path.resolve(v2Root, 'v2-browser-shell/src/superdoc-bridge/index.ts') },
     { find: '@superdoc/v2-browser-shell/browser', replacement: path.resolve(v2Root, 'v2-browser-shell/src/browser.ts') },
     { find: /^@superdoc\/v2-browser-shell$/, replacement: path.resolve(v2Root, 'v2-browser-shell/src/index.ts') },
-    // `@superdoc/docx-engine` product entry specifiers.
     { find: /^@superdoc\/docx-engine$/, replacement: path.resolve(v2Root, 'src/superdoc/index.ts') },
-    // editor-core kernel
     { find: '@superdoc/editor-core/browser', replacement: path.resolve(v2Root, 'editor-core/src/browser.ts') },
     { find: /^@superdoc\/collaboration-v2\/leaf\/(.*)$/, replacement: path.resolve(v2Root, 'collaboration-v2/src/$1') },
     { find: /^@superdoc\/editor-core\/leaf\/(.*)$/, replacement: path.resolve(v2Root, 'editor-core/src/$1') },
@@ -114,23 +84,17 @@ export function buildSourceModeAliases({ v2Root, layoutEngineRoot }) {
     { find: /^@superdoc\/editor-core$/, replacement: path.resolve(v2Root, 'editor-core/src/browser.ts') },
     { find: /^@superdoc\/document-compare$/, replacement: path.resolve(v2Root, 'document-compare/src/index.ts') },
     { find: /^@superdoc\/document-compare\/xml-part-decoder$/, replacement: path.resolve(v2Root, 'document-compare/src/xml-part-decoder.ts') },
-    // collaboration-v2
     { find: '@superdoc/collaboration-v2/legacy', replacement: path.resolve(v2Root, 'collaboration-v2/src/legacy/index.ts') },
     { find: '@superdoc/collaboration-v2/projection/session-controller', replacement: path.resolve(v2Root, 'collaboration-v2/src/projection/session-controller.ts') },
     { find: '@superdoc/collaboration-v2/setup', replacement: path.resolve(v2Root, 'collaboration-v2/src/setup/index.ts') },
     { find: /^@superdoc\/collaboration-v2$/, replacement: path.resolve(v2Root, 'collaboration-v2/src/index.ts') },
-    // document-api-v2-adapter
     { find: '@superdoc/document-api-v2-adapter/browser', replacement: path.resolve(v2Root, 'document-api-v2-adapter/src/browser.ts') },
     { find: '@superdoc/document-api-v2-adapter/projection/source-provider', replacement: path.resolve(v2Root, 'document-api-v2-adapter/src/projection/source-provider.ts') },
     { find: /^@superdoc\/document-api-v2-adapter\/worker\/collaboration-sdk$/, replacement: path.resolve(v2Root, 'document-api-v2-adapter/src/worker/collaboration-sdk.ts') },
     { find: /^@superdoc\/document-api-v2-adapter\/worker\/node$/, replacement: path.resolve(v2Root, 'document-api-v2-adapter/src/worker/node-channel.ts') },
     { find: /^@superdoc\/document-api-v2-adapter\/worker$/, replacement: path.resolve(v2Root, 'document-api-v2-adapter/src/worker/index.ts') },
     { find: /^@superdoc\/document-api-v2-adapter$/, replacement: path.resolve(v2Root, 'document-api-v2-adapter/src/index.ts') },
-    // compare domain
     { find: /^@superdoc\/document-compare$/, replacement: path.resolve(v2Root, 'document-compare/src/index.ts') },
-    // Public layout packages consumed by private V2 source. Keep these on the
-    // live public source tree in Orbit source mode; pnpm file: snapshots under
-    // superdoc/v2/node_modules can lag behind the checkout and stale Vite deps.
     { find: /^@superdoc\/contracts$/, replacement: path.resolve(layoutEngineRoot, 'contracts/src/index.ts') },
     { find: /^@superdoc\/dom-contract$/, replacement: path.resolve(layoutEngineRoot, 'dom-contract/src/index.ts') },
     { find: /^@superdoc\/layout-engine\/internal-source-preparation$/, replacement: path.resolve(layoutEngineRoot, 'layout-engine/src/source-preparation.ts') },
@@ -157,13 +121,9 @@ export function buildSourceModeAliases({ v2Root, layoutEngineRoot }) {
     { find: /^@superdoc\/font-utils$/, replacement: path.resolve(layoutEngineRoot, '../../shared/font-utils/index.js') },
     { find: /^@superdoc\/font-system\/bundled$/, replacement: path.resolve(layoutEngineRoot, '../../shared/font-system/src/bundled.ts') },
     { find: /^@superdoc\/font-system$/, replacement: path.resolve(layoutEngineRoot, '../../shared/font-system/src/index.ts') },
-    // headless / host / layout adapter / style model
     { find: '@superdoc/headless/contracts', replacement: path.resolve(v2Root, 'headless/src/contracts/index.ts') },
     { find: '@superdoc/headless/browser', replacement: path.resolve(v2Root, 'headless/src/browser.ts') },
     { find: '@superdoc/headless/host', replacement: path.resolve(v2Root, 'headless/src/host.ts') },
-    // Unit 4 (worker collaboration): the shell's collaboration worker entry
-    // re-exports these subpaths; source mode must resolve them so Vite's
-    // static module-worker transform bundles the entry.
     { find: '@superdoc/headless/worker/collaboration-entry', replacement: path.resolve(v2Root, 'headless/src/worker/browser-collaboration-worker-entry.ts') },
     { find: '@superdoc/headless/worker/collaboration', replacement: path.resolve(v2Root, 'headless/src/worker/collaboration-worker-opener.ts') },
     { find: /^@superdoc\/headless\/extensions$/, replacement: path.resolve(v2Root, 'headless/src/extensions/index.ts') },
@@ -207,12 +167,6 @@ export function buildPackageModeDistAliases(v2Dist) {
   ];
 }
 
-/**
- * Package-mode gate: the private `@superdoc/headless` package must never
- * resolve in package mode. A future public import of it must fail here with a
- * clear boundary error instead of silently broadening the prepared engine
- * contract. Returns null in source mode (Orbit dev keeps its aliases).
- */
 export function headlessImportGuardPlugin(mode) {
   if (mode !== PACKAGE_MODE) return null;
   return {
@@ -273,9 +227,6 @@ export function resolveSuperDocV2RuntimeMode({ command, env = process.env, packa
     return { mode, reason, aliases, conditions: ['source'] };
   }
 
-  // package mode: explicit installed-versus-prepared input contracts. File
-  // existence is not a valid readiness state; both contracts verify identity
-  // and content before any alias is returned.
   const contract = resolveEngineInputContract({ env, v2Root });
   const expectedVersion = readDeclaredEngineVersion(packageRoot);
 
@@ -308,8 +259,6 @@ export function resolveSuperDocV2RuntimeMode({ command, env = process.env, packa
   }
 
   const verified = verifyInstalledEngine({ packageRoot, expectedVersion });
-  // Normal node resolution handles `@superdoc/docx-engine`; only the dom-contract alias
-  // for the public layout-engine remains (that is a public package).
   const aliases = [
     { find: /^@superdoc\/dom-contract$/, replacement: path.resolve(layoutEngineRoot, 'dom-contract/src/index.ts') },
   ];
@@ -322,9 +271,6 @@ export function resolveSuperDocV2RuntimeMode({ command, env = process.env, packa
   };
 }
 
-/**
- * Guard: package mode must never alias into the private v2 source tree.
- */
 export function assertNoSrcAliases(aliases, v2Root) {
   const srcRoot = path.join(v2Root, 'src');
   const offenders = [];

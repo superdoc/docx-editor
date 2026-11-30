@@ -1,12 +1,3 @@
-/**
- * Changing a comment's resolved state is governed by two separate policies.
- *
- * `interaction.comments.readOnly` forbids writing at all;
- * `interaction.comments.allowResolve` forbids only the resolve/reopen
- * transition while leaving ordinary replies alone. Both routes go through
- * `patchCommentStatus`, so guarding each caller individually is how one of
- * them gets missed.
- */
 import type { TextTarget } from '@superdoc/document-api';
 import { describe, expect, it, vi } from 'vite-plus/test';
 
@@ -20,14 +11,11 @@ const resolveDisabled = {
 };
 const target: TextTarget = { kind: 'text', segments: [{ blockId: 'p1', range: { start: 0, end: 4 } }] };
 
-/** A host whose `comments.patch` records whether the policy let it through. */
 function mountWithPolicy(readOnly: boolean, allowResolve: boolean) {
   const patch = vi.fn(async () => written);
   const ui = createSuperDocUI({
     superdoc: {
       interactionConfig: { comments: { readOnly, allowResolve } },
-      // `ui: false` leaves `modules.comments === false`, so the legacy block
-      // carries no policy — the resolved one has to be read instead.
       config: { modules: { comments: false } },
       activeEditor: { editorVersion: 2, doc: { comments: { patch } } },
     } as never,
@@ -65,7 +53,6 @@ describe('comment status changes honor the interaction policy', () => {
   });
 });
 
-/** Every write route on the comments controller, with the host ops recorded. */
 function mountWithWrites(readOnly: boolean) {
   const create = vi.fn(async () => written);
   const reply = vi.fn(async () => written);
@@ -81,14 +68,6 @@ function mountWithWrites(readOnly: boolean) {
   return { ui, create, reply, remove, patch };
 }
 
-/**
- * `readOnly` has to reach the create/reply/delete routes too.
- *
- * These are the routes a custom comment UI drives, and the Document API they
- * call has no policy of its own, so a missing guard here is a silent write on
- * a document the consumer marked read-only. Gating only the status helper left
- * exactly that hole.
- */
 describe('comment writes honor readOnly on every route', () => {
   it('refuses create, reply, edit, and delete under readOnly', async () => {
     const { ui, create, reply, remove, patch } = mountWithWrites(true);
@@ -105,8 +84,6 @@ describe('comment writes honor readOnly on every route', () => {
   });
 
   it('refuses createFromSelection before it asks for a selection', async () => {
-    // The refusal has to win over `NO_SELECTION`: the policy answer must not
-    // depend on whether something happens to be selected.
     const { ui, create } = mountWithWrites(true);
 
     expect(await ui.comments.createFromSelection({ text: 'x' })).toStrictEqual(readOnly);
@@ -128,11 +105,6 @@ describe('comment writes honor readOnly on every route', () => {
   });
 });
 
-/**
- * Viewing mode freezes the document body, not the comment permission policy.
- * When `interaction.comments.readOnly` is false, selection-backed create and
- * other comment writes remain available through the public controller (SD-4470).
- */
 describe('comment writes stay available in viewing mode when comments are writable', () => {
   function mountViewingWritable() {
     const create = vi.fn(async () => written);
@@ -156,7 +128,6 @@ describe('comment writes stay available in viewing mode when comments are writab
   it('does not refuse comment writes as DOCUMENT_READONLY merely because mode is viewing', async () => {
     const { ui, create, reply, remove, patch } = mountViewingWritable();
 
-    // Empty selection may still refuse with NO_SELECTION; viewing alone must not.
     expect(await ui.comments.createFromSelection({ text: 'viewing comment' })).toMatchObject({
       success: false,
       failure: { code: 'NO_SELECTION' },
@@ -178,16 +149,6 @@ describe('comment writes stay available in viewing mode when comments are writab
   });
 });
 
-/**
- * `edit` and `resolve` both reach `comments.patch`, which is exactly why they
- * must not share a policy gate.
- *
- * `allowResolve: false` is a statement about the resolve/reopen transition, not
- * about authorship. Routing `edit` through `patchCommentStatus`'s guard — the
- * obvious refactor, since both call the same Document API op — would silently
- * stop an author from fixing a typo on any document that merely locks its
- * resolve workflow.
- */
 describe('editing a comment body is independent of allowResolve', () => {
   function mountForEdit(allowResolve: boolean) {
     const patch = vi.fn(async (_input: unknown) => written);

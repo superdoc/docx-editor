@@ -44,11 +44,6 @@ type ToolbarProxy = ComponentPublicInstance & { $toolbar?: ToolbarHost };
 
 type ToolbarCommand = { item: ToolbarCommandItem; argument?: unknown; option?: unknown };
 
-/**
- * The default font-family to use for toolbar UI surfaces when no custom font is configured.
- * This constant ensures consistency across the toolbar application.
- * @constant {string}
- */
 const DEFAULT_UI_FONT_FAMILY = 'Arial, Helvetica, sans-serif';
 
 const proxy: ToolbarProxy | null | undefined = getCurrentInstance()?.proxy;
@@ -72,20 +67,13 @@ let containerResizeObserver: ResizeObserver | null = null;
 let pendingSelectionCapture: SelectionCapture | null = null;
 let renderedWidth = toolbar.getAvailableWidth();
 
-/**
- * Computed property that determines the font-family to use for toolbar UI surfaces.
- * Retrieves the configured font from the toolbar instance's config and validates it.
- * Falls back to the default if no valid font is configured.
- */
 const uiFontFamily = computed(() => {
   const configured = toolbar.config?.uiDisplayFallbackFont;
 
-  // Validate that the configured value is a non-empty string
   if (typeof configured === 'string' && configured.trim()) {
     return configured.trim();
   }
 
-  // Fall back to the default font family
   return DEFAULT_UI_FONT_FAMILY;
 });
 
@@ -99,9 +87,6 @@ const getFilteredItems = (position: string) => {
 const updateCompactSideGroups = () => {
   compactSideGroups.value = toolbar.getAvailableWidth() <= RESPONSIVE_BREAKPOINTS.lg;
 };
-// Cmd/Ctrl+F is owned by the shared find/replace surface (SuperDoc.vue
-// `handleFindShortcut`), so the toolbar no longer opens its legacy search
-// dropdown on that shortcut. The dropdown remains available via its button.
 
 const captureFocusedControl = () => {
   const root = toolbarRoot.value;
@@ -138,7 +123,6 @@ const renderToolbar = async (restoreFocus?: (() => void) | null) => {
 
 const onWindowResized = async () => {
   const width = toolbar.getAvailableWidth();
-  // Window and container notifications can describe the same layout. Remounting twice detaches dialog openers.
   if (width === renderedWidth) return;
   renderedWidth = width;
   const restoreFocus = captureFocusedControl();
@@ -148,12 +132,6 @@ const onWindowResized = async () => {
 };
 const onResizeThrottled = throttle(onWindowResized, 300);
 
-/**
- * Force a re-render when the toolbar's item arrays are rebuilt. `toolbarItems` / `overflowItems` are plain
- * fields on the SuperToolbar instance, not a reactive source this component tracks, so a rebuild (a new
- * active editor, or document fonts resolving via `fonts-changed`) is invisible until the render key changes.
- * SuperToolbar emits `toolbar-items-changed` on rebuild; bumping the key re-reads the new items into the DOM.
- */
 const onToolbarItemsChanged = () => {
   const restoreFocus = captureFocusedControl();
   renderedWidth = toolbar.getAvailableWidth();
@@ -201,7 +179,6 @@ const captureSelection = () => {
     toolbar.pendingSelectionCapture = null;
     return;
   }
-  // Capture regardless of isHeaderOrFooter — format painter must work in H/F stories.
   pendingSelectionCapture = toolbar.ui?.selection?.capture?.() ?? null;
   toolbar.pendingSelectionCapture = pendingSelectionCapture;
 };
@@ -221,7 +198,6 @@ const handleCommand = ({ item, argument, option }: ToolbarCommand) => {
 const restoreSelection = () => {
   const editor = toolbar.activeEditor;
   if (!editor) return;
-  // isHeaderOrFooter guard removed — ui.selection.restore() is story-aware on the controller side.
   const capture = toolbar.pendingSelectionCapture ?? pendingSelectionCapture;
   const ui = toolbar.ui;
   if (capture && typeof ui?.selection?.restore === 'function') {

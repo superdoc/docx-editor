@@ -29,11 +29,6 @@
 const { findViolations } = require('./check-jsdoc-hygiene-ts.cjs');
 
 const FIXTURES = [
-  // ─── Negative control ────────────────────────────────────────────
-  // Clean public method with TS-only types and prose-only JSDoc.
-  // Asserts the scanner returns ZERO hits — catches the "silent
-  // false-negative" failure mode where the scanner produces nothing
-  // and looks like it's working.
   {
     name: 'negative-control: prose-only JSDoc + TS types',
     src: `
@@ -49,11 +44,7 @@ export function doThing(name: string): boolean {
     expected: [],
   },
 
-  // ─── Mixed-tag block ─────────────────────────────────────────────
-  // A single JSDoc comment that mixes legitimate documentation tags
   // (@deprecated) with one type-bearing tag (@param {string}). Must
-  // report exactly one violation, not three, not zero. Catches the
-  // "detector iterates all tags and mis-keys" bug.
   {
     name: 'mixed-tag block: only the typed @param is flagged',
     src: `
@@ -70,7 +61,6 @@ export function mount(foo: string): string {
     expected: [{ tag: 'param', class: 'declaration-doc-type' }],
   },
 
-  // ─── @param with type braces ─────────────────────────────────────
   {
     name: 'typed @param flagged',
     src: `
@@ -80,7 +70,6 @@ export function render(el: HTMLElement): void {}
     expected: [{ tag: 'param', class: 'declaration-doc-type' }],
   },
 
-  // ─── @returns with type braces ───────────────────────────────────
   {
     name: 'typed @returns flagged',
     src: `
@@ -90,7 +79,6 @@ export function ready(): boolean { return true; }
     expected: [{ tag: 'returns', class: 'declaration-doc-type' }],
   },
 
-  // ─── @param prose-only ───────────────────────────────────────────
   {
     name: 'prose-only @param not flagged',
     src: `
@@ -100,7 +88,6 @@ export function render(el: HTMLElement): void {}
     expected: [],
   },
 
-  // ─── @type inline ────────────────────────────────────────────────
   {
     name: 'inline @type cast flagged',
     src: `
@@ -114,7 +101,6 @@ export function pick(): unknown {
     expected: [{ tag: 'type', class: 'inline-fake-cast' }],
   },
 
-  // ─── @typedef ────────────────────────────────────────────────────
   {
     name: '@typedef always flagged',
     src: `
@@ -124,16 +110,9 @@ export function pick(): unknown {
  */
 export const x = 1;
 `,
-    // Only @typedef fires; nested @property tags inside the typedef
-    // are not surfaced as top-level tags by ts.getJSDocTags. That's
-    // intentional for the detector — the parent @typedef IS the
-    // violation, and the cleanup fix (convert to native interface)
-    // takes the @property lines with it. Field-level reporting is
-    // reviewer ergonomics, not detector correctness.
     expected: [{ tag: 'typedef', class: 'typedef-style' }],
   },
 
-  // ─── @callback ───────────────────────────────────────────────────
   {
     name: '@callback always flagged',
     src: `
@@ -147,7 +126,6 @@ export const x = 1;
     expected: [{ tag: 'callback', class: 'typedef-style' }],
   },
 
-  // ─── @template ───────────────────────────────────────────────────
   {
     name: '@template always flagged in .ts',
     src: `
@@ -159,8 +137,6 @@ export function identity<T>(value: T): T { return value; }
     expected: [{ tag: 'template', class: 'declaration-doc-type' }],
   },
 
-  // ─── @typeParam not flagged ──────────────────────────────────────
-  // TSDoc-canonical alternative to @template; pure prose form.
   {
     name: '@typeParam not flagged (TSDoc-canonical)',
     src: `
@@ -182,7 +158,6 @@ export function oldThing(): void {}
     expected: [],
   },
 
-  // ─── @see / @example / @throws not flagged ──────────────────────
   {
     name: 'doc-only tags not flagged',
     src: `
@@ -199,11 +174,6 @@ export function doThing(): void {}
     expected: [],
   },
 
-  // ─── @this typed ────────────────────────────────────────────────
-  // `@this` canonically takes a type expression; the TS JSDoc parser
-  // treats `@this <word>` as a typed form, so practical usage is
-  // always flagged. In `.ts`, the right pattern is the parameter
-  // `this: Foo` in the function signature.
   {
     name: 'typed @this flagged',
     src: `

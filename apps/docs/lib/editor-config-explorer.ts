@@ -67,6 +67,7 @@ const fieldsByGroup = {
   integrations: [
     'modules',
     'permissionResolver',
+    'collaborationRecoveryKey',
     'editorExtensions',
     'extensions',
     'handleImageUpload',
@@ -217,6 +218,7 @@ const summaries = {
   telemetry: 'Configure telemetry sent when a DOCX becomes ready.',
   proofing: 'Configure spelling and grammar checks.',
   fonts: 'Configure document fonts and font asset loading.',
+  collaborationRecoveryKey: 'Enable browser recovery copies with an opaque key scoped to the current account and room.',
   workerUrls: 'Set the provider-extension collaboration worker URL.',
   workerStartupTimeoutMs: 'Set how long the provider-extension collaboration worker may take to start.',
   useLayoutEngine: 'Pass or omit layout engine options when a DOCX editor opens.',
@@ -295,6 +297,9 @@ const presentation = {
   },
   permissionResolver: {
     guide: { label: 'Interaction and permissions', href: '/editor/interaction-permissions' },
+  },
+  collaborationRecoveryKey: {
+    guide: { label: 'Run a collaboration server', href: '/editor/collaboration/run-a-server' },
   },
   surfaces: {
     example: { value: '{ dialog: … }', code: 'surfaces: { dialog: { closeOnEscape: true } }' },

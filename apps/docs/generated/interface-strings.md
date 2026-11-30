@@ -144,6 +144,12 @@
 | Key | English | Placeholders | Plural |
 | --- | --- | --- | --- |
 | `common.cancel` | Cancel |  |  |
+| `common.downloadRecovery` | Download recovery copy |  |  |
+| `common.recoveryDownloadBeforeReload` | The server rejected a large collaboration change. Download your recovery copy before reloading. |  |  |
+| `common.recoveryPreparing` | Preparing a recovery copy. Keep this tab open. |  |  |
+| `common.recoveryStored` | A recovery copy was saved in this browser. |  |  |
+| `common.recoveryStorageFailed` | The browser could not store the recovery copy. Download it before reloading. |  |  |
+| `common.recoveryDownloadFailed` | The recovery copy could not be downloaded. Try again before reloading. |  |  |
 
 ### Context menu
 

@@ -230,27 +230,19 @@ await document.presence.set({"clear": True})
 The cursor stays on that text while other people edit around it. Only body text can hold the cursor. When the
 session closes, the agent leaves the room.
 
-## Close a Liveblocks collaboration session
+## Close a collaboration session
 
-In a Liveblocks room, `close` waits until Liveblocks confirms it has every change from the session, then leaves
-the room. You can close right after your last edit; you don't need a delay or a poll of the room first.
+In a Hocuspocus or Liveblocks room, `close()` waits until the server confirms it has every change from the session,
+then leaves the room. You can close right after your last edit.
 
 The wait ends at the collaboration profile's `syncTimeoutMs` (30 seconds by default) or shortly before the close
-request's own timeout, whichever comes first. If Liveblocks has not confirmed by then, the session is still released
-and `close` raises `COLLABORATION_SYNC_TIMEOUT`. Treat that as
-"the room may be missing edits from this session":
+request's own timeout, whichever comes first. If confirmation times out before teardown, `close()` raises
+`COLLABORATION_SYNC_TIMEOUT` and keeps the document open. You can read your edits through the same handle and
+retry `close()` after the connection recovers. If the error includes `details["sessionReleased"]` set to `True`,
+teardown has already closed the handle. Check which edits reached the room before reapplying any of them.
 
-```python
-from superdoc import SuperDocError
-
-try:
-    document.close({"discard": True})
-except SuperDocError as error:
-    if error.code == "COLLABORATION_SYNC_TIMEOUT":
-        # Reopen the room with roomMode "join" and check or reapply the session's edits.
-        pass
-    raise
-```
+If `client.dispose()` raises `HOST_SHUTDOWN_FAILED`, check the working documents in the state directory named in
+`error.details["path"]` when available. Use those documents to inspect your local edits before reapplying them.
 
 ## Record who changed what
 

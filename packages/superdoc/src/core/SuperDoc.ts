@@ -28,6 +28,12 @@ import { bindSuperDocI18n } from './i18n/instance-i18n.js';
 import { createDownload, cleanName } from './helpers/export.js';
 import { createCollaborationException } from './collaboration/collaboration-exception.js';
 import {
+  deleteRecoveryDocx,
+  listRecoveryDocx,
+  storeRecoveryDocx,
+  type RecoveryScope,
+} from './collaboration/browser-recovery.js';
+import {
   resolveV2CollaborationTarget,
   type LegacyCollaborationLike,
   type NormalizedV2CollaborationTarget,
@@ -254,6 +260,7 @@ import type {
   SuperDocFontsApi,
   SuperDocFormattingMarksChangePayload,
   SuperDocLockedPayload,
+  SuperDocCollaborationRecovery,
   SuperDocCollaborationSessionState,
   SuperDocCollaborationSessionChangePayload,
   SuperDocCollaborationConnectionChangePayload,
@@ -742,6 +749,13 @@ export class SuperDoc extends EventEmitter<SuperDocEventMap> {
   /** Latest `collaboration-connection-change` payload, for late readers. */
   #v2ConnectionState: SuperDocCollaborationConnectionChangePayload | null = null;
   #v2ConnectionFailureReported = false;
+  #v2RecoveryNotice: HTMLElement | null = null;
+  #v2RecoverySnapshot: {
+    scope: RecoveryScope;
+    id: string;
+    copy: Promise<SuperDocCollaborationRecovery>;
+    stored: Promise<void>;
+  } | null = null;
 
   /** Whether the current collaboration room has completed a sync at least once. */
   #v2ConnectionHasSynced = false;
@@ -1944,6 +1958,9 @@ export class SuperDoc extends EventEmitter<SuperDocEventMap> {
   #stopV2CollaborationEventBridge() {
     this.#v2ConnectionGeneration++;
     this.#v2CollaborationBridge = null;
+    this.#v2RecoveryNotice?.remove();
+    this.#v2RecoveryNotice = null;
+    this.#v2RecoverySnapshot = null;
     const hadSession = this.#v2SessionState !== null;
     this.#v2SessionState = null;
     if (this.#v2AwarenessUnsub) {
@@ -2008,6 +2025,7 @@ export class SuperDoc extends EventEmitter<SuperDocEventMap> {
     if (!connection || typeof connection.subscribe !== 'function') return;
     const { documentId } = connection;
     const fallbackConnectionId = uuidv4();
+    let writableRecoveryKey: string | undefined;
     // A new room starts a fresh history; the same room keeps it across remounts
     // so a recovery after a document replace is still reported as `recovered`.
     if (this.#v2ConnectionState?.documentId !== documentId) {
@@ -2024,6 +2042,15 @@ export class SuperDoc extends EventEmitter<SuperDocEventMap> {
         scope: snapshot.state === 'failed' ? 'unknown' : (snapshot.scope ?? 'unknown'),
       };
       const previousSession = this.#v2SessionState;
+      if (snapshot.scope === 'readonly' || (snapshot.state === 'failed' && snapshot.detail !== 'payload-too-large')) {
+        writableRecoveryKey = undefined;
+      }
+      if (session.state === 'synced' && session.scope === 'read-write') {
+        writableRecoveryKey = this.config.collaborationRecoveryKey?.trim();
+      }
+      if (snapshot.state === 'failed' && snapshot.detail === 'payload-too-large' && !this.#v2RecoveryNotice) {
+        this.#showV2RecoveryNotice(editor, documentId, writableRecoveryKey);
+      }
       if (
         !previousSession ||
         previousSession.connectionId !== session.connectionId ||
@@ -2059,7 +2086,14 @@ export class SuperDoc extends EventEmitter<SuperDocEventMap> {
       } finally {
         if (reportFailure) {
           const exception = createCollaborationException('collaboration-connection-failed', documentId);
-          if (exception) this.emit('exception', exception);
+          if (exception) {
+            if (snapshot.detail === 'payload-too-large') {
+              exception.error = new Error(
+                'The collaboration server rejected a message as too large. Export the document to keep a local DOCX copy of your changes.',
+              );
+            }
+            this.emit('exception', exception);
+          }
         }
       }
     };
@@ -2080,6 +2114,102 @@ export class SuperDoc extends EventEmitter<SuperDocEventMap> {
     } catch (err) {
       if (generation === this.#v2ConnectionGeneration && !this.#v2ConnectionUnsub) this.#v2CollaborationBridge = null;
       console.warn('[SuperDoc] v2 connection bridge failed to subscribe', err);
+    }
+  }
+
+  #showV2RecoveryNotice(
+    editor: V2ActiveEditorFacade,
+    documentId: string,
+    writableRecoveryKey: string | undefined,
+  ): void {
+    const mount = this.#mountWrapper;
+    if (!mount || !editor.exportDocx) return;
+    const { t, lang } = this.#i18n;
+    const notice = mount.ownerDocument.createElement('aside');
+    notice.className = 'superdoc-collaboration-recovery';
+    if (lang) notice.lang = lang;
+    const status = mount.ownerDocument.createElement('p');
+    status.setAttribute('role', 'status');
+    status.textContent = t('common.recoveryDownloadBeforeReload');
+    const download = mount.ownerDocument.createElement('button');
+    download.type = 'button';
+    download.textContent = t('common.downloadRecovery');
+    notice.append(status, download);
+    mount.prepend(notice);
+    this.#v2RecoveryNotice = notice;
+
+    const exportDocx = async () => {
+      const blob = await editor.exportDocx?.();
+      if (!blob) throw new Error('The collaboration recovery export returned no DOCX.');
+      return blob;
+    };
+    const setStatus = (message: string) => {
+      if (this.#v2RecoveryNotice === notice) status.textContent = message;
+    };
+    const accountRoomKey = this.config.collaborationRecoveryKey?.trim();
+    if (accountRoomKey && accountRoomKey === writableRecoveryKey) {
+      setStatus(t('common.recoveryPreparing'));
+      const scope: RecoveryScope = [accountRoomKey, documentId];
+      const id = uuidv4();
+      const createdAt = Date.now();
+      const copy = exportDocx().then((file) => ({ id, createdAt, file }));
+      const stored = copy.then((docx) => storeRecoveryDocx(scope, docx));
+      this.#v2RecoverySnapshot = { scope, id, copy, stored };
+      void stored.then(
+        () => setStatus(t('common.recoveryStored')),
+        () => setStatus(t('common.recoveryStorageFailed')),
+      );
+    }
+
+    download.addEventListener('click', () => {
+      download.disabled = true;
+      const file = this.#v2RecoverySnapshot?.copy.then(({ file }) => file).catch(exportDocx) ?? exportDocx();
+      void file
+        .then((blob) => createDownload(blob, `${cleanName(this.config.title ?? 'document')}-recovery`, 'docx'))
+        .catch(() => setStatus(t('common.recoveryDownloadFailed')))
+        .finally(() => {
+          download.disabled = false;
+        });
+    });
+  }
+
+  async getCollaborationRecovery(): Promise<Blob | null> {
+    const copies = await this.listCollaborationRecoveries();
+    return copies[0]?.file ?? null;
+  }
+
+  async listCollaborationRecoveries(): Promise<SuperDocCollaborationRecovery[]> {
+    const accountRoomKey = this.config.collaborationRecoveryKey?.trim();
+    const session = this.#v2SessionState;
+    if (!accountRoomKey || !session) return [];
+    const snapshot = this.#v2RecoverySnapshot;
+    let copies: SuperDocCollaborationRecovery[] = [];
+    if (snapshot?.scope[0] === accountRoomKey && snapshot.scope[1] === session.documentId) {
+      copies = [await snapshot.copy];
+    } else if (session.state === 'synced' && session.scope === 'read-write') {
+      copies = await listRecoveryDocx([accountRoomKey, session.documentId]);
+    }
+    return this.#v2SessionState === session && this.config.collaborationRecoveryKey?.trim() === accountRoomKey
+      ? copies
+      : [];
+  }
+
+  async discardCollaborationRecovery(id: string): Promise<void> {
+    const accountRoomKey = this.config.collaborationRecoveryKey?.trim();
+    const session = this.#v2SessionState;
+    if (!accountRoomKey || !session) return;
+    const snapshot = this.#v2RecoverySnapshot;
+    if (snapshot?.id === id && snapshot.scope[0] === accountRoomKey && snapshot.scope[1] === session.documentId) {
+      if (
+        await snapshot.stored.then(
+          () => true,
+          () => false,
+        )
+      )
+        await deleteRecoveryDocx(snapshot.scope, id);
+      if (this.#v2RecoverySnapshot === snapshot) this.#v2RecoverySnapshot = null;
+    } else if (session.state === 'synced' && session.scope === 'read-write') {
+      await deleteRecoveryDocx([accountRoomKey, session.documentId], id);
     }
   }
 

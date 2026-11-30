@@ -336,6 +336,13 @@
       "group": "other"
     },
     {
+      "name": "collaborationRecoveryKey",
+      "type": "string",
+      "required": false,
+      "description": "Opt in to browser DOCX recovery after the collaboration server rejects an oversized change. Supply an opaque key specific to the current account and room. Use a different key when either changes.",
+      "group": "other"
+    },
+    {
       "name": "onCollaborationConnectionChange",
       "type": "(params: {\n  documentId: string;\n  state: \"connecting\" | \"degraded\" | \"failed\" | \"synced\";\n  previousState: null | \"connecting\" | \"degraded\" | \"failed\" | \"synced\";\n  kind: \"failed\" | \"initial\" | \"lost\" | \"reconnecting\" | \"recovered\";\n  detail: null | string;\n  superdoc: SuperDocClass;\n}) => void",
       "typeName": "(params: SuperDocCollaborationConnectionChangePayload) => void",

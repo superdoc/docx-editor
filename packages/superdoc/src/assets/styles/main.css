@@ -1,3 +1,16 @@
 @import './helpers/_all.css';
 @import './layout/_all.css';
 @import './elements/_all.css';
+
+.superdoc-collaboration-recovery {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  padding: 0.5rem 0.75rem;
+  border-block-end: 1px solid currentColor;
+}
+
+.superdoc-collaboration-recovery p {
+  margin: 0;
+}

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-26T17:31:07.642Z",
+  "generatedAt": "2026-11-27T07:11:50.778Z",
   "ticket": "SD-3212 PR A0",
   "package": "superdoc",
   "rootExport": {
@@ -195,6 +195,7 @@
         "SuperDocCollaborationConnectionChangePayload",
         "SuperDocCollaborationConnectionKind",
         "SuperDocCollaborationConnectionState",
+        "SuperDocCollaborationRecovery",
         "SuperDocCollaborationScope",
         "SuperDocCollaborationSessionChangePayload",
         "SuperDocCollaborationSessionState",
@@ -549,6 +550,7 @@
         "SuperDocCollaborationConnectionChangePayload",
         "SuperDocCollaborationConnectionKind",
         "SuperDocCollaborationConnectionState",
+        "SuperDocCollaborationRecovery",
         "SuperDocCollaborationScope",
         "SuperDocCollaborationSessionChangePayload",
         "SuperDocCollaborationSessionState",
@@ -761,11 +763,11 @@
     }
   },
   "counts": {
-    "types.import": 348,
-    "types.require": 348,
+    "types.import": 349,
+    "types.require": 349,
     "import": 14,
     "require": 14,
-    "union": 348
+    "union": 349
   },
   "divergences": {
     "typesImportVsRequire": {
@@ -953,6 +955,7 @@
         "SuperDocCollaborationConnectionChangePayload",
         "SuperDocCollaborationConnectionKind",
         "SuperDocCollaborationConnectionState",
+        "SuperDocCollaborationRecovery",
         "SuperDocCollaborationScope",
         "SuperDocCollaborationSessionChangePayload",
         "SuperDocCollaborationSessionState",

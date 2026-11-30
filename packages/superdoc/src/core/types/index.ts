@@ -3302,6 +3302,12 @@ export type SuperDocCollaborationConnectionKind = 'initial' | 'lost' | 'reconnec
 
 export type SuperDocCollaborationScope = 'unknown' | 'read-write' | 'readonly';
 
+export interface SuperDocCollaborationRecovery {
+  id: string;
+  createdAt: number;
+  file: Blob;
+}
+
 export interface SuperDocCollaborationSessionState {
   documentId: string;
   connectionId: string;
@@ -3325,7 +3331,7 @@ export interface SuperDocCollaborationConnectionChangePayload {
   state: SuperDocCollaborationConnectionState;
   previousState: SuperDocCollaborationConnectionState | null;
   kind: SuperDocCollaborationConnectionKind;
-  /** Extra transport detail, e.g. `reconnecting` or `transport-disconnected`. */
+  /** Extra transport detail, e.g. `reconnecting`, `transport-disconnected`, or `payload-too-large` when the server rejects an oversized message. */
   detail: string | null;
   superdoc: SuperDoc;
 }
@@ -4822,6 +4828,11 @@ export interface Config {
   /** Callback when collaboration is ready. Receives a wrapper carrying the editor. */
   onCollaborationReady?: (params: SuperDocEditorPayload) => void;
   onCollaborationSessionChange?: (params: SuperDocCollaborationSessionChangePayload) => void;
+  /**
+   * Opt in to browser DOCX recovery after the collaboration server rejects an oversized change.
+   * Supply an opaque key specific to the current account and room. Use a different key when either changes.
+   */
+  collaborationRecoveryKey?: string;
   /** Callback when the v2 collaboration connection is lost, retries, recovers, or fails. */
   onCollaborationConnectionChange?: (params: SuperDocCollaborationConnectionChangePayload) => void;
   /** Callback when document is updated. */

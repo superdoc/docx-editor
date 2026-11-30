@@ -12,6 +12,7 @@ import {
 // SD-4997: v2 collaboration transport loss and recovery are observable.
 const config = {
   selector: '#editor',
+  collaborationRecoveryKey: 'account-opaque-room-key',
   document: {
     url: '/agreement.docx',
     collaboration: { providerType: 'hocuspocus', documentId: 'agreement', serverUrl: 'wss://collab.example.com' },
@@ -67,3 +68,12 @@ superdoc.on('collaboration-session-change', ({ session, superdoc: owner }) => {
 const sessionState: ReturnType<SuperDoc['getCollaborationSessionState']> = superdoc.getCollaborationSessionState();
 const sessionExpected: SuperDocCollaborationSessionState | null = sessionState;
 void sessionExpected;
+
+const latestCopy: ReturnType<SuperDoc['getCollaborationRecovery']> = superdoc.getCollaborationRecovery();
+const recovery: Promise<Blob | null> = latestCopy;
+const listedCopies: ReturnType<SuperDoc['listCollaborationRecoveries']> = superdoc.listCollaborationRecoveries();
+const copies: Promise<Array<{ id: string; createdAt: number; file: Blob }>> = listedCopies;
+const discardArgs: Parameters<SuperDoc['discardCollaborationRecovery']> = ['copy-id'];
+const [copyId]: [string] = discardArgs;
+const removal: Promise<void> = superdoc.discardCollaborationRecovery(copyId);
+void [recovery, copies, removal];

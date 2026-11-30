@@ -210,6 +210,7 @@ export type { LinkPopoverResolution } from '../core/types/index.js';
 export type { LinkPopoverResolver } from '../core/types/index.js';
 export type { SuperDocLockedPayload } from '../core/types/index.js';
 export type {
+  SuperDocCollaborationRecovery,
   SuperDocCollaborationSessionState,
   SuperDocCollaborationSessionChangePayload,
   SuperDocCollaborationScope,

@@ -446,7 +446,7 @@ const EXEMPT_PATHS = new Map([
     { reason: 'fixture asserts the workspace-escape rule itself fires', allow: /(?:^|\/)v2(?:\/|$)/ },
   ],
   [
-    'scripts/__tests__/publish-fonts-baseline.test.mjs',
+    'scripts/__tests__/publish-fonts-baseline.test.mts',
     {
       reason: 'asserts release scoping against the private engine tree, and uses a fake home path as a fixture',
       allow: /(?:(?:^|\/)v2(?:\/|$)|^\/(?:Users\/someone|home\/runner)\/|^[A-Za-z]:[\\/])/,

@@ -12,9 +12,9 @@ import {
   verifyInstalledEngine,
   verifyPreparedEngine,
   ENGINE_EXPECTED_RECEIPT_DIGEST_ENV,
-} from '../../../scripts/engine-prepared-input.mjs';
-import { createSuperDocArtifactStore } from '../../../scripts/superdoc-artifact-store.mjs';
-import { startBuildTiming } from '../../../scripts/superdoc-build-timing.mjs';
+} from '../../../scripts/engine-prepared-input.mts';
+import { createSuperDocArtifactStore } from '../../../scripts/superdoc-artifact-store.mts';
+import { startBuildTiming } from '../../../scripts/superdoc-build-timing.mts';
 import {
   observePublicSourceIdentity,
   observePublicEngineInput,

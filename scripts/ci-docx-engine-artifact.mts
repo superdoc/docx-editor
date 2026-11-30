@@ -18,7 +18,7 @@ import {
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { canonicalJson, observeEngineInputIdentity, verifyPreparedEngine } from './engine-prepared-input.mjs';
+import { canonicalJson, observeEngineInputIdentity, verifyPreparedEngine } from './engine-prepared-input.mts';
 import { isRecord } from './lib/object-guards.mts';
 
 export const ENGINE_CONSUMER_ARTIFACT_SCHEMA = 'superdoc-engine-consumer-artifact.v1';
@@ -70,20 +70,6 @@ interface RunOptions {
 export type EngineArtifactCommandRunner = (executable: string, args: string[], options?: RunOptions) => void;
 
 type Checkpoint = (name: string) => void;
-
-interface PreparedEngineVerification {
-  v2Root: string;
-  expectedVersion: unknown;
-  surfaces?: string[];
-  currentInputIdentity?: unknown;
-  expectedBuildProfile?: 'canonical' | 'eval-fast';
-}
-
-interface PreparedEngineInputs {
-  verify(options: PreparedEngineVerification): { receipt: { digest: string; buildProfile: unknown } };
-}
-
-const preparedEngineInputs: PreparedEngineInputs = { verify: verifyPreparedEngine };
 
 function field(value: unknown, key: string): unknown {
   return isRecord(value) ? value[key] : undefined;
@@ -329,7 +315,7 @@ export function packEngine({
   try {
     mkdirSync(nextRoot);
     const manifest: unknown = JSON.parse(readFileSync(path.join(v2Root, 'package.json'), 'utf8'));
-    const verifiedInput = preparedEngineInputs.verify({
+    const verifiedInput = verifyPreparedEngine({
       v2Root,
       expectedVersion: field(manifest, 'version'),
       surfaces: ['dist', 'dist-cdn'],
@@ -345,7 +331,7 @@ export function packEngine({
     for (const file of readdirSync(nextRoot)) {
       if (file.endsWith('.tgz') && path.join(nextRoot, file) !== engineArchive) rmSync(path.join(nextRoot, file));
     }
-    const verifiedEngine = preparedEngineInputs.verify({
+    const verifiedEngine = verifyPreparedEngine({
       v2Root,
       expectedVersion: field(manifest, 'version'),
       surfaces: ['dist', 'dist-cdn'],

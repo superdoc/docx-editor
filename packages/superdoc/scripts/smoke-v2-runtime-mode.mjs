@@ -19,7 +19,7 @@ import {
   observeEngineInputIdentity,
   readDeclaredEngineVersion,
   writeEngineProducerReceipt,
-} from '../../../scripts/engine-prepared-input.mjs';
+} from '../../../scripts/engine-prepared-input.mts';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PACKAGE_ROOT = path.resolve(HERE, '..');

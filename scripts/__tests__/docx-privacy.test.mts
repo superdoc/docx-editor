@@ -21,7 +21,7 @@ import {
   docxPrivacyFindings,
   writeZipEntries,
 } from '../lib/docx-privacy.mts';
-import { sanitizeDocxBuffer } from '../sanitize-docx.mjs';
+import { sanitizeDocxBuffer } from '../sanitize-docx.mts';
 
 interface DocxParts {
   core?: string;

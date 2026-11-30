@@ -154,7 +154,7 @@
     "pack:local": "pnpm run pack:es",
     "pack:dist": "pnpm run pack:es",
     "pack:sealed": "node ./scripts/pack-sealed.mjs",
-    "pack:es": "node ../../scripts/pack-superdoc.mjs",
+    "pack:es": "node ../../scripts/pack-superdoc.mts",
     "test": "vp test"
   },
   "dependencies": {

@@ -58,7 +58,7 @@ function main(): number {
     [
       '',
       'Fix by one of:',
-      '  1. node scripts/sanitize-docx.mjs <file>   (strip identity metadata in place)',
+      '  1. node scripts/sanitize-docx.mts <file>   (strip identity metadata in place)',
       '  2. Replace the fixture with a synthetic equivalent.',
       '  3. Move an externally sourced document out of the public tree.',
       '',

@@ -1,9 +1,9 @@
 const {
   createCommitAnalyzer,
   createReleaseNotesGenerator,
-} = require('../../scripts/semantic-release/strict-breaking-parser.cjs');
+} = require('../../scripts/semantic-release/strict-breaking-parser.mts');
 
-require('../../scripts/semantic-release/patch-commit-filter.cjs')(['packages/fonts', 'shared', 'pnpm-workspace.yaml']);
+require('../../scripts/semantic-release/patch-commit-filter.mts').patchCommitFilter(['packages/fonts', 'shared', 'pnpm-workspace.yaml']);
 
 const branch = process.env.GITHUB_REF_NAME || process.env.CI_COMMIT_BRANCH;
 
@@ -24,7 +24,7 @@ const config = {
     createCommitAnalyzer(),
     notesPlugin,
     ['semantic-release-pnpm', { npmPublish: false }],
-    '../../scripts/publish-fonts.cjs',
+    '../../scripts/publish-fonts.mts',
   ],
 };
 
@@ -39,7 +39,7 @@ if (!isPrerelease) {
 }
 
 config.plugins.push([
-  '../../scripts/semantic-release/linear-commit-sync.cjs',
+  '../../scripts/semantic-release/linear-commit-sync.mts',
   {
     teamKeys: ['SD'],
     addComment: shouldCommentOnLinearRelease,

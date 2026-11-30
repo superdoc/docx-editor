@@ -37,4 +37,4 @@ Fixtures are synthetic by default. A `.docx` is a zip archive, so a text-based
 secret scanner reads its compressed bytes and finds nothing: `pnpm
 check:docx-privacy` opens every tracked `.docx` and reads the identity-bearing
 parts instead. It fails closed, so a fixture it cannot read is a failure rather
-than a pass. `node scripts/sanitize-docx.mjs <file>` strips the metadata.
+than a pass. `node scripts/sanitize-docx.mts <file>` strips the metadata.

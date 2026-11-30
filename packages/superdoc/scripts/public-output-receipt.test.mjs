@@ -17,8 +17,8 @@ import {
   hashEngineTree,
   observeEngineInputIdentity,
   writeEngineProducerReceipt,
-} from '../../../scripts/engine-prepared-input.mjs';
-import { createSuperDocArtifactStore } from '../../../scripts/superdoc-artifact-store.mjs';
+} from '../../../scripts/engine-prepared-input.mts';
+import { createSuperDocArtifactStore } from '../../../scripts/superdoc-artifact-store.mts';
 import {
   hashPublicTree,
   observePublicSourceIdentity,

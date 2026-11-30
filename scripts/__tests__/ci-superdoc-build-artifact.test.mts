@@ -9,7 +9,12 @@ import {
   verifyCiSuperdocMaterialization,
 } from '../ci-superdoc-build-artifact.mts';
 import { writeEngineConsumerArtifactReceipt } from '../ci-docx-engine-artifact.mts';
-import { artifactCanonicalSha256, createSuperDocArtifactStore } from '../superdoc-artifact-store.mjs';
+import {
+  type ArtifactComponent,
+  type CompatibilityViewInput,
+  artifactCanonicalSha256,
+  createSuperDocArtifactStore,
+} from '../superdoc-artifact-store.mts';
 import {
   createFixture,
   packFixture,
@@ -30,14 +35,6 @@ interface ArchiveJson {
     digest: string;
   };
   entries: { path: string; content: string }[];
-}
-
-interface EngineArtifactStore {
-  installObject(options: { sourceRoot: string }): Promise<{ digest: unknown }>;
-  promote(options?: {
-    components?: { id: string; objectDigest: unknown }[];
-    compatibilityViews?: { id: string; componentId: string; destination: string }[];
-  }): Promise<unknown>;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -338,7 +335,7 @@ test('rejects a transitive runtime leaf changed after materialization', () => {
 test('packs runtime leaves from the immutable producer pointer instead of mutable compatibility views', async () => {
   const fixture = createFixture();
   try {
-    const store: EngineArtifactStore = createSuperDocArtifactStore({
+    const store = createSuperDocArtifactStore({
       root: path.join(fixture.v2Root, '.build-artifacts', 'engine'),
     });
     const componentSources = [
@@ -347,8 +344,8 @@ test('packs runtime leaves from the immutable producer pointer instead of mutabl
       ...Object.entries(fixture.runtimeRoots),
       ['receipt', path.join(fixture.v2Root, 'build-receipts')],
     ];
-    const components: { id: string; objectDigest: unknown }[] = [];
-    const compatibilityViews: { id: string; componentId: string; destination: string }[] = [];
+    const components: ArtifactComponent[] = [];
+    const compatibilityViews: CompatibilityViewInput[] = [];
     for (const [id, sourceRoot] of componentSources) {
       const object = await store.installObject({ sourceRoot });
       components.push({ id, objectDigest: object.digest });

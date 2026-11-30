@@ -2,7 +2,7 @@ const path = require('path');
 const {
   createCommitAnalyzer,
   createReleaseNotesGenerator,
-} = require('../../scripts/semantic-release/strict-breaking-parser.cjs');
+} = require('../../scripts/semantic-release/strict-breaking-parser.mts');
 
 const SUPERDOC_PACKAGES = [
   'packages/superdoc',
@@ -74,7 +74,7 @@ if (!isLocalPreview) {
         npmPublish: false,
       },
     ],
-    '../../scripts/publish-superdoc.cjs',
+    '../../scripts/publish-superdoc.mts',
   );
 }
 
@@ -90,7 +90,7 @@ if (!isLocalPreview && !isPrerelease) {
 
 if (!isLocalPreview) {
   config.plugins.push([
-    '../../scripts/semantic-release/linear-commit-sync.cjs',
+    '../../scripts/semantic-release/linear-commit-sync.mts',
     {
       teamKeys: ['SD'],
       addComment: shouldCommentOnLinearRelease,

@@ -1,9 +1,9 @@
 const {
   createCommitAnalyzer,
   createReleaseNotesGenerator,
-} = require('../../scripts/semantic-release/strict-breaking-parser.cjs');
+} = require('../../scripts/semantic-release/strict-breaking-parser.mts');
 
-require('../../scripts/semantic-release/patch-commit-filter.cjs')([
+require('../../scripts/semantic-release/patch-commit-filter.mts').patchCommitFilter([
   'packages/react',
   'packages/superdoc',
   'packages/layout-engine',
@@ -42,7 +42,7 @@ const config = {
     }),
     notesPlugin,
     ['semantic-release-pnpm', { npmPublish: false }],
-    '../../scripts/publish-react.cjs',
+    '../../scripts/publish-react.mts',
   ],
 };
 
@@ -57,7 +57,7 @@ if (!isPrerelease) {
 }
 
 config.plugins.push([
-  '../../scripts/semantic-release/linear-commit-sync.cjs',
+  '../../scripts/semantic-release/linear-commit-sync.mts',
   { teamKeys: ['SD'], addComment: shouldCommentOnLinearRelease, packageName: 'react' },
 ]);
 

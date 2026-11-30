@@ -21,12 +21,12 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { auditSuperdocPackageArtifact } from '../../../scripts/audit-publish-artifact.mts';
-import { withUncompressedTarball } from '../../../scripts/tarball-audit.mjs';
+import { withUncompressedTarball } from '../../../scripts/tarball-audit.mts';
 import {
   observeEngineInputIdentity,
   readDeclaredEngineVersion,
   verifyPreparedEngine,
-} from '../../../scripts/engine-prepared-input.mjs';
+} from '../../../scripts/engine-prepared-input.mts';
 import {
   hashPublicTree,
   readPublicOutputSelection,

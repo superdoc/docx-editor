@@ -22,14 +22,14 @@ import {
   resolveEngineInputContract,
   verifyInstalledEngine,
   verifyPreparedEngine,
-} from '../../../scripts/engine-prepared-input.mjs';
+} from '../../../scripts/engine-prepared-input.mts';
 import {
   ARTIFACT_ENVELOPE_SCHEMA,
   ARTIFACT_POINTER_SCHEMA,
   ARTIFACT_TREE_SCHEMA,
   artifactCanonicalSha256,
   computeArtifactContentSetDigest,
-} from '../../../scripts/superdoc-artifact-store.mjs';
+} from '../../../scripts/superdoc-artifact-store.mts';
 
 export const PUBLIC_OUTPUT_RECEIPT_SCHEMA = 'superdoc-public-producer-receipt.v1';
 

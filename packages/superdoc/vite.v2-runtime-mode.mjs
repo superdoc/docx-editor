@@ -9,7 +9,7 @@ import {
   resolveEngineInputContract,
   verifyInstalledEngine,
   verifyPreparedEngine,
-} from '../../scripts/engine-prepared-input.mjs';
+} from '../../scripts/engine-prepared-input.mts';
 
 export const PACKAGE_MODE = 'package';
 export const SOURCE_MODE = 'source';

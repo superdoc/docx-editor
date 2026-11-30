@@ -8,7 +8,7 @@ import {
   observeEngineInputIdentity,
   verifyPreparedEngine,
   writeEngineProducerReceipt,
-} from '../../engine-prepared-input.mjs';
+} from '../../engine-prepared-input.mts';
 import { packCiSuperdocBuildArtifact } from '../../ci-superdoc-build-artifact.mts';
 import { writeEngineConsumerArtifactReceipt } from '../../ci-docx-engine-artifact.mts';
 import { writePublicOutputReceipt } from '../../../packages/superdoc/scripts/public-output-receipt.mjs';

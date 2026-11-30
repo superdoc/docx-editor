@@ -1,9 +1,9 @@
 const {
   createCommitAnalyzer,
   createReleaseNotesGenerator,
-} = require('../../scripts/semantic-release/strict-breaking-parser.cjs');
+} = require('../../scripts/semantic-release/strict-breaking-parser.mts');
 
-require('../../scripts/semantic-release/patch-commit-filter.cjs')([
+require('../../scripts/semantic-release/patch-commit-filter.mts').patchCommitFilter([
   'apps/vscode-ext',
   'packages/superdoc',
   'packages/super-editor',
@@ -72,7 +72,7 @@ if (isPrerelease) {
 }
 
 config.plugins.push([
-  '../../scripts/semantic-release/linear-commit-sync.cjs',
+  '../../scripts/semantic-release/linear-commit-sync.mts',
   {
     teamKeys: ['SD'],
     addComment: shouldCommentOnLinearRelease,

@@ -5,7 +5,7 @@ import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 
-import { collectPathFilters, matchesSomething } from './lib/workflow-path-filters.mjs';
+import { collectPathFilters, matchesSomething } from './lib/workflow-path-filters.mts';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const workflowDir = path.join(repoRoot, '.github', 'workflows');
@@ -39,7 +39,7 @@ function main() {
       console.error(`  ${relative}:${line}  ${text}`);
     }
     console.error(
-      '\nTeach scripts/lib/workflow-path-filters.mjs this shape, or rewrite the ' +
+      '\nTeach scripts/lib/workflow-path-filters.mts this shape, or rewrite the ' +
         'filter in a form it reads. An unparsed filter cannot be checked.',
     );
     process.exit(1);

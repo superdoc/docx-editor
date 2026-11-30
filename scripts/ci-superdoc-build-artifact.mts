@@ -25,8 +25,8 @@ import {
   hashEngineTree,
   observeEngineInputIdentity,
   readEngineProducerSelection,
-} from './engine-prepared-input.mjs';
-import { ARTIFACT_TREE_SCHEMA, artifactCanonicalSha256, canonicalArtifactJson } from './superdoc-artifact-store.mjs';
+} from './engine-prepared-input.mts';
+import { ARTIFACT_TREE_SCHEMA, artifactCanonicalSha256, canonicalArtifactJson } from './superdoc-artifact-store.mts';
 import {
   readPublicOutputSelection,
   sealPublicArtifactObject,
@@ -165,16 +165,10 @@ interface PublicOutputReceipts {
   verify(options: PublicOutputVerification): PublicProducerReceipt;
 }
 
-interface EngineProducerSelections {
-  read(v2Root: string): { receipt: unknown; runtimeRoots: Readonly<Record<string, string | undefined>> };
-}
-
 const publicOutputReceipts: PublicOutputReceipts = {
   readSelection: readPublicOutputSelection,
   verify: verifyPublicOutputReceipt,
 };
-
-const engineProducerSelections: EngineProducerSelections = { read: readEngineProducerSelection };
 
 export type CiSuperdocCommandRunner = (
   command: string,
@@ -983,7 +977,7 @@ export function packCiSuperdocBuildArtifact({
     root: engineArtifactRoot,
     expectedProducerReceiptDigest: publicReceipt.engineInput.producerReceiptDigest,
   });
-  const engineSelection = engineProducerSelections.read(v2Root);
+  const engineSelection = readEngineProducerSelection(v2Root);
   const engineProducerReceipt = validateEngineProducerReceipt(
     engineSelection.receipt,
     publicReceipt.engineInput.producerReceiptDigest,

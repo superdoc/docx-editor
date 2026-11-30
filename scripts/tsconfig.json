@@ -24,6 +24,7 @@
     "**/*.mjs",
     "**/*.cjs",
     "../commitlint.config.ts",
-    "../packages/superdoc/scripts/public-output-receipt.mjs"
+    "../packages/superdoc/scripts/public-output-receipt.mjs",
+    "../vitest.config.mts"
   ]
 }

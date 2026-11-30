@@ -95,15 +95,14 @@ Room names on the server include SuperDoc's prefix: `documentId: 'contract-42'` 
 
 ## Store rooms elsewhere
 
-`src/storage/file.ts` keeps one file of Yjs state per room, which suits a single server process. To use a
-database or object storage, implement `RoomStore` from `src/storage/types.ts` and pass it as `roomStore` in
-`server.ts`. `load` returns the saved bytes for a room, or `null`; `store` replaces them; `delete` removes them
-and must succeed when the room is not stored.
+`src/storage/file.ts` keeps one Yjs file per room for a single server process. The server needs read access to
+the room directory. Before launch, provision the direct child of any ancestor with search access and no read access.
+For a database or object store, pass a `RoomStore` from `src/storage/types.ts` as `roomStore` in `server.ts`. `load`
+returns the room bytes or `null`, `store` replaces them, and `delete` removes them and succeeds for an absent room.
 
-Each store below replaces a room's whole state, so two server processes holding the same room can overwrite
-each other's newer edits, even with a shared database or bucket. Route every connection for a room to one
-process, or see [Store rooms](https://docs.superdoc.dev/editor/collaboration/deploy-a-server#store-rooms) for
-the other options.
+Each store below replaces the whole room state. Concurrent writers can overwrite newer edits even with shared
+storage. Route every connection for a room to one process, or see
+[Store rooms](https://docs.superdoc.dev/editor/collaboration/deploy-a-server#store-rooms) for other options.
 
 ### Example: Postgres
 
@@ -206,8 +205,9 @@ generation-fenced `coordination.commit`; the store's plain `store` method is ref
 the generation that produced a snapshot. A custom provider must send the `superdoc-room-storage-v1`
 generation message back as its `sdRoomGeneration` reconnect parameter.
 
-For a background reader to see a writer's committed edits, see
-[Await committed storage and cross-instance initial state](https://docs.superdoc.dev/agents/automation/node-sdk#await-committed-storage-and-cross-instance-initial-state).
+`waitForStorageCommit` confirms the backing write of the caller's completed edits, including deletions. A compact
+receipt confirms coverage of the client's Yjs clocks and delete ranges for the room generation. Initial state arrives
+as ordinary Yjs updates. Older peers use whole-room snapshots, so large rooms need compact receipts on both sides. See the [Node SDK storage guide](https://docs.superdoc.dev/agents/automation/node-sdk#await-committed-storage-and-cross-instance-initial-state).
 
 ## Check it
 

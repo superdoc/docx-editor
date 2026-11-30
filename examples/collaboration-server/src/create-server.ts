@@ -1,5 +1,6 @@
+import { randomUUID } from 'node:crypto';
 import { Hocuspocus, type DirectConnection, type Document } from '@hocuspocus/server';
-import { applyUpdate, encodeStateAsUpdate } from 'yjs';
+import { applyUpdate, decodeSnapshot, encodeStateAsUpdate, snapshot, type Snapshot } from 'yjs';
 import type { Authorize } from './auth/types.ts';
 import type { DocxAutosave } from './docx/types.ts';
 import { documentIdFromRoomName } from './room-name.ts';
@@ -21,6 +22,24 @@ export type CollaborationServer = Hocuspocus & {
 };
 
 const ROOM_DELETED_CLOSE = { code: 4403, reason: 'Room deleted.' };
+const LEGACY_STORAGE_PROTOCOL = 'superdoc-room-storage-v1';
+const COMPACT_STORAGE_PROTOCOL = 'superdoc-room-storage-v2';
+
+function coversRevision(available: Snapshot, required: Snapshot): boolean {
+  for (const [client, clock] of required.sv) {
+    if ((available.sv.get(client) ?? 0) < clock) return false;
+  }
+  for (const [client, ranges] of required.ds.clients) {
+    const availableRanges = available.ds.clients.get(client) ?? [];
+    let index = 0;
+    for (const range of ranges) {
+      let covering = availableRanges[index];
+      while (covering && covering.clock + covering.len <= range.clock) covering = availableRanges[++index];
+      if (!covering || covering.clock > range.clock || covering.clock + covering.len < range.clock + range.len) return false;
+    }
+  }
+  return true;
+}
 
 interface RoomAdmission {
   isAutosave: boolean;
@@ -37,6 +56,7 @@ export function createCollaborationServer(options: CollaborationServerOptions): 
   const roomWrites = new Map<string, Promise<Uint8Array>>();
   const deletions = new Map<string, Promise<void>>();
   const roomGenerations = new Map<string, number>();
+  const serverGeneration = randomUUID();
   const roomGeneration = (roomName: string) => roomGenerations.get(roomName) ?? 0;
   const deletedDocuments = new WeakSet<Document>();
   const storedGenerations = new WeakMap<Document, string>();
@@ -142,23 +162,50 @@ export function createCollaborationServer(options: CollaborationServerOptions): 
         if (generation !== undefined) context.storageGeneration = generation;
       } catch { connectionInstance.close(ROOM_DELETED_CLOSE); return; }
       if (typeof context?.storageGeneration === 'string') {
-        connectionInstance.sendStateless(JSON.stringify({ protocol: 'superdoc-room-storage-v1', generation: context.storageGeneration }));
+        connectionInstance.sendStateless(JSON.stringify({ protocol: LEGACY_STORAGE_PROTOCOL, generation: context.storageGeneration }));
       }
     },
 
     async onStateless({ connection, documentName, document, payload }) {
       let message: unknown;
       try { message = JSON.parse(payload); } catch { return; }
-      if (!message || typeof message !== 'object' || !('protocol' in message) || message.protocol !== 'superdoc-room-storage-v1') return;
+      if (!message || typeof message !== 'object' || !('protocol' in message) || message.protocol !== LEGACY_STORAGE_PROTOCOL) return;
       if (!('id' in message) || typeof message.id !== 'string' || message.id.length > 100 || !('action' in message)) return;
       if (message.action !== 'initial' && message.action !== 'commit') return;
       const { id, action } = message;
+      const compact = 'receiptVersion' in message && message.receiptVersion === 2;
+      const protocol = compact ? COMPACT_STORAGE_PROTOCOL : LEGACY_STORAGE_PROTOCOL;
+      const receipt = { protocol, id, action };
       try {
+        const generation = () => {
+          const current = roomGeneration(documentName);
+          if (deletedDocuments.has(document) || current !== connection.context?.roomGeneration ||
+              server.documents.get(documentName) !== document) throw new Error('Room was reset.');
+          return loadedAdmissionGeneration(document, connection.context?.storageGeneration) ?? `${serverGeneration}:${current}`;
+        };
+        const admitted = generation();
+        if (compact && 'generation' in message && message.generation !== admitted) throw new Error('Room was reset.');
         await loadStoredState(documentName, document);
+        if (generation() !== admitted) throw new Error('Room was reset.');
+        if (compact) {
+          if (action === 'commit') {
+            if (!('revision' in message) || typeof message.revision !== 'string') throw new Error('Missing requested room revision.');
+            const required = decodeSnapshot(Buffer.from(message.revision, 'base64'));
+            if (!coversRevision(snapshot(document), required)) {
+              connection.sendStateless(JSON.stringify({ ...receipt, generation: admitted, pending: true }));
+              return;
+            }
+            await storeDocument(documentName, document);
+          }
+          if (generation() !== admitted) throw new Error('Room was reset.');
+          connection.sendStateless(JSON.stringify({ ...receipt, generation: admitted, stored: action === 'commit' }));
+          return;
+        }
         const state = action === 'commit' ? await storeDocument(documentName, document) : encodeStateAsUpdate(document);
-        connection.sendStateless(JSON.stringify({ protocol: 'superdoc-room-storage-v1', id, action, stored: action === 'commit', state: Buffer.from(state).toString('base64') }));
+        if (generation() !== admitted) throw new Error('Room was reset.');
+        connection.sendStateless(JSON.stringify({ ...receipt, stored: action === 'commit', state: Buffer.from(state).toString('base64') }));
       } catch {
-        connection.sendStateless(JSON.stringify({ protocol: 'superdoc-room-storage-v1', id, action, error: 'STORAGE_FAILED' }));
+        connection.sendStateless(JSON.stringify({ ...receipt, error: 'STORAGE_FAILED' }));
       }
     },
 

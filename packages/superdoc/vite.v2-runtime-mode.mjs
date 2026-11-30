@@ -224,7 +224,7 @@ export function headlessImportGuardPlugin(mode) {
           `[v2-runtime-mode] package mode must not resolve ${source}: the published engine has no headless surface. ` +
             'Public source may only consume @superdoc/docx-engine through its approved seams. ' +
             'If a legitimate package-mode dependency is being introduced, it must be explicitly sealed and verified ' +
-            'as a pre-public component first (see docs/superdoc-build-inventory.md).',
+            'as a pre-public component first (see docs/superdoc-build-profiles.md).',
         );
       }
     },

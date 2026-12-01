@@ -9,7 +9,6 @@
     "skipLibCheck": true,
     "allowImportingTsExtensions": true,
     "resolveJsonModule": true,
-    "allowJs": true,
     "types": ["node"]
   },
   "include": ["*.mts", "snapshot/*.mts"]

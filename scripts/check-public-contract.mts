@@ -47,16 +47,6 @@ const stages = [
       'the slow build/matrix stages.',
   },
   {
-    name: 'jsdoc-ratchet',
-    cwd: REPO_ROOT,
-    cmd: 'pnpm',
-    args: ['--filter', 'superdoc', 'run', 'check:jsdoc'],
-    blurb:
-      'Per-file checkJs gate for the 6 hand-curated CHECKED_FILES + ratchet that ' +
-      'fails when new public-reachable JSDoc files land without // @ts-check. ' +
-      'Cheap; runs before the slow build so JSDoc drift fails fast.',
-  },
-  {
     name: 'jsdoc-hygiene-ts-test',
     cwd: REPO_ROOT,
     cmd: 'node',
@@ -79,9 +69,8 @@ const stages = [
       'Strict-zero gate (no grandfathered baseline, ' +
       'no --write): fails on any type-bearing JSDoc tag (@param {T}, @returns {T}, ' +
       '@type, @typedef, @template, etc.). See packages/superdoc/scripts/' +
-      'type-hygiene.md for the rule and fix patterns. Cheap; complements ' +
-      'jsdoc-ratchet (which covers .js files) by enforcing TS-as-single-source ' +
-      'on the .ts side.',
+      'type-hygiene.md for the rule and fix patterns. Cheap; enforces ' +
+      'TS-as-single-source.',
   },
   {
     name: 'public-method-coverage',

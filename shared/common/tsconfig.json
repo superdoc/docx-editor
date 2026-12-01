@@ -6,20 +6,9 @@
     "composite": true,
     "declaration": true,
     "declarationMap": true,
-    "allowJs": true,
-    "checkJs": false,
     "types": ["node"],
     "skipLibCheck": true
   },
-  "include": ["**/*.ts", "**/*.js", "**/*.vue"],
-  "exclude": [
-    "node_modules",
-    "dist",
-    "**/*.test.js",
-    "**/*.test.ts",
-    "data/**",
-    "icons/**",
-    "styles/**",
-    "vitest.config.ts"
-  ]
+  "include": ["**/*.ts", "**/*.vue"],
+  "exclude": ["node_modules", "dist", "**/*.test.ts", "data/**", "icons/**", "styles/**", "vitest.config.ts"]
 }

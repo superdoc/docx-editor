@@ -149,7 +149,6 @@
     "audit:publish": "node ./scripts/audit-public-output.mts",
     "audit:declarations": "node ./scripts/audit-declarations.mts",
     "audit:declarations:informational": "node ./scripts/audit-declarations.mts --informational",
-    "check:jsdoc": "node ./scripts/check-jsdoc.cjs",
     "check:v2-only": "node ./scripts/check-private-core.mts",
     "check:vue": "vue-tsc --noEmit -p tsconfig.vue.json",
     "check:test-types": "vue-tsc --noEmit -p tsconfig.test.json",

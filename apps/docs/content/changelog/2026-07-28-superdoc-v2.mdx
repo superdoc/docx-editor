@@ -38,7 +38,7 @@ const superdoc = new SuperDoc({
 ```
 
 If your v1 code only mounted the editor, waited for it to be ready, and exported, most of it keeps working. Code that
-reached into ProseMirror state, plugin keys, or `superdoc/converter` has no v2 equivalent, because the model it
+reached into ProseMirror state, plugin keys, or the legacy converter entry point has no v2 equivalent, because the model it
 described is gone. Document reads and edits go through the Document API on `superdoc.activeEditor.doc`.
 
 ## What changes when you upgrade

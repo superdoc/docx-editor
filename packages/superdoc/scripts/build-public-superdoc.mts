@@ -221,9 +221,14 @@ async function main() {
             run(
               'pnpm',
               [
-                'exec', 'tsc', '-p', 'tsconfig.collaboration-server.json',
-                '--outDir', path.join(surfaceRoots.npm, 'collaboration-server'),
-                '--declarationDir', path.join(surfaceRoots.npm, 'superdoc/src/public/collaboration-server'),
+                'exec',
+                'tsc',
+                '-p',
+                'tsconfig.collaboration-server.json',
+                '--outDir',
+                path.join(surfaceRoots.npm, 'collaboration-server'),
+                '--declarationDir',
+                path.join(surfaceRoots.npm, 'superdoc/src/public/collaboration-server'),
               ],
               { env: buildEnv },
             ),

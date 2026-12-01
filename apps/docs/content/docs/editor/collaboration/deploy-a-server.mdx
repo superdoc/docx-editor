@@ -333,7 +333,10 @@ options and reuse it on every retry of that operation:
 
 ```ts
 const doc = await client.open(
-  { doc: './contract.docx', collaboration: { providerType: 'hocuspocus', url: serverUrl, documentId, roomMode: 'create' } },
+  {
+    doc: './contract.docx',
+    collaboration: { providerType: 'hocuspocus', url: serverUrl, documentId, roomMode: 'create' },
+  },
   { roomCreationKey: operationId },
 );
 ```
@@ -404,10 +407,7 @@ client. Import its server extension and register it with your existing Hocuspocu
 
 ```ts
 import { Hocuspocus } from '@hocuspocus/server';
-import {
-  createHocuspocusBoundedTransport,
-  createHocuspocusRoomCreation,
-} from 'superdoc/collaboration-server';
+import { createHocuspocusBoundedTransport, createHocuspocusRoomCreation } from 'superdoc/collaboration-server';
 
 const creation = createHocuspocusRoomCreation({
   store: roomCreationStore,

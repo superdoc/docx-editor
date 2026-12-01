@@ -1,23 +1,19 @@
 ---
-title: Block-scoped review reads
+title: Faster review panels, page breaks at the cursor, and reviewer roles
 date: '2026-11-21'
 version: 'superdoc@2.34.0'
 cover: /changelog/covers/v2-34-0.webp
-description: Read tracked changes for just the paragraphs on screen, insert page breaks at the caret, and validate collaboration updates before they reach a room.
+description: Load tracked changes for the paragraphs on screen, insert page breaks at the cursor, and enforce reviewer roles.
 ---
 
-A review panel on a long document had to list every tracked change to show the few on screen, and a custom page-break
-button could only append to the end of the document. This release scopes tracked-change reads to blocks, inserts page
-breaks at the caret, and lets a collaboration server check what an update does before applying it.
+SuperDoc 2.34.0 adds three things for apps built around document review: a review panel that stays fast on long
+documents, a page-break button that works where the cursor is, and reviewer roles your collaboration server enforces.
 
-## Added
+## Keep a review panel fast on long documents
 
-### Read tracked changes for specific blocks
-
-In the browser editor, `trackChanges.list` accepts `blockIds`, so a review panel can read only the changes in the
-paragraphs it shows instead of listing the whole document. An empty array returns no changes. The option is not yet in
-the published `trackChanges.list` input schema, so SDK and CLI callers that validate against the contract may reject
-it.
+A review sidebar shows the tracked changes next to the text on screen. Until now it had to load every change in the
+document to do that, which gets slow on a long contract with thousands of changes. Now it can ask only for the changes
+in the paragraphs it shows:
 
 ```ts
 const result = await superdoc.activeEditor.doc.trackChanges.list({
@@ -25,13 +21,14 @@ const result = await superdoc.activeEditor.doc.trackChanges.list({
 });
 ```
 
-The other list options are covered in [List and inspect changes](/document-api/tracked-changes#list-and-inspect-changes).
+Pass the IDs of the visible paragraphs; an empty list returns no changes. The option works in the browser editor
+only: it isn't in the published `trackChanges.list` schema yet, so SDK and CLI callers that validate against it may
+reject it. See [List and inspect changes](/document-api/tracked-changes#list-and-inspect-changes).
 
-### Insert a page break at the browser caret
+## Insert a page break where the cursor is
 
-In a mounted browser editor, `insert` with a single page-break node and no target now inserts a native Word page break
-(`w:br w:type="page"`) at the current caret instead of appending it to the document. It keeps tracked attribution in
-suggesting mode, joins shared undo history, and syncs to peers.
+A custom "Insert page break" button used to add the break at the end of the document. Now an `insert` of a single page
+break with no target lands at the cursor, as a native Word page break (`w:br w:type="page"`):
 
 ```ts
 const receipt = await superdoc.activeEditor.doc.insert({
@@ -39,17 +36,17 @@ const receipt = await superdoc.activeEditor.doc.insert({
 });
 ```
 
-Other untargeted inserts still append. A range selection, a table selection, or no text caret returns a failure. See
+The break is tracked in suggesting mode, joins undo history, and appears for everyone in a shared document. It needs a
+mounted browser editor with a text cursor: a range selection, a table selection, or no cursor returns a failure. Other
+inserts without a target still append to the end. See
 [Insert a native page break at the browser caret](/document-api/rich-content#insert-a-native-page-break-at-the-browser-caret).
 
-### Validate collaboration updates before admission
+## Let reviewers comment or suggest, but not edit
 
-The new `superdoc/collaboration-validation` entry point (Node.js ESM) classifies a raw Yjs V1 update against the
-room's accepted `Y.Doc` without applying it. `classifyUpdate` returns a decision such as `comment`, `suggestion`,
-`edit`, `attribution`, `noop`, `invalid`, `unverifiable`, or `unsupported`. `isComment`, `isSuggestion`, and `isEdit` are boolean
-shortcuts. A server can use them to let reviewers comment or suggest without granting direct edits. Drop `noop`
-updates without applying them, and admit `attribution` refreshes from writers already allowed in the room: the typed client sends one after a burst of edits,
-and rejecting it leaves that writer's next update unverifiable.
+On a y-websocket server, you can now give someone a comment-only or suggest-only role that holds even if their editor
+is modified. The roles cover new comments on a range and single-line plain-text suggested insertions; replies,
+suggested deletions, and other review actions fall outside them and are denied. Other servers, including the
+Hocuspocus template, need the same check. The new `superdoc/collaboration-validation` entry point (Node.js ESM) runs it:
 
 ```ts
 import { classifyUpdate } from 'superdoc/collaboration-validation';
@@ -67,8 +64,11 @@ function shouldApply(update: Uint8Array) {
 }
 ```
 
-See [Gate y-websocket updates by operation](/editor/collaboration/deploy-a-server#gate-y-websocket-updates-by-operation)
-for the supported room shapes and operations.
+`classifyUpdate` compares a raw Yjs V1 update with the room's accepted `Y.Doc` without applying it and returns
+`comment`, `suggestion`, `edit`, `attribution`, `noop`, `invalid`, `unverifiable`, or `unsupported`. Reject the last
+three and drop `noop`. Admit `attribution` from anyone allowed to write: the editor sends one after a burst of edits,
+and rejecting it makes their next update unverifiable. See
+[Gate y-websocket updates by operation](/editor/collaboration/deploy-a-server#gate-y-websocket-updates-by-operation) for room requirements.
 
 ## Changed
 

@@ -2,8 +2,11 @@ import { randomUUID } from 'node:crypto';
 import { mkdir } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import type { RoomReadSelection, RoomStore, StoredRoom } from './types.ts';
+import type { RoomAppendOptions, RoomCreationAttempt, RoomCreationOutcome, RoomCreationStore, RoomReadSelection, RoomStore, StoredRoom } from './types.ts';
 import { MAX_TAIL_ENTRIES, compactUpdates, joinedUpdates, needsCheckpoint } from './update-journal.ts';
+
+const CREATION_LEASE_MS = 24 * 60 * 60 * 1000;
+const FIRST_LEGACY_WRITE_LEASE_MS = 5 * 60 * 1000;
 
 export async function createSqliteRoomStore(filename: string): Promise<RoomStore & { close(): void }> {
   await mkdir(dirname(filename), { recursive: true });
@@ -49,10 +52,35 @@ export async function createSqliteRoomStore(filename: string): Promise<RoomStore
         PRAGMA user_version=2;
       `);
       });
+    const creationTable = database.prepare("SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = 'room_creations'");
+    if (!creationTable.get()) {
+      await write(() => database.exec(`
+        CREATE TABLE IF NOT EXISTS room_creations (
+          name TEXT PRIMARY KEY,
+          generation TEXT NOT NULL,
+          attempt TEXT NOT NULL,
+          source_sha256 TEXT NOT NULL,
+          principal TEXT NOT NULL,
+          expires_at INTEGER NOT NULL,
+          commit_id TEXT
+        )
+      `));
+    }
   } catch (error) {
     database.close();
     throw error;
   }
+
+  const lookupCreation = database.prepare('SELECT attempt, source_sha256, principal, expires_at, commit_id FROM room_creations WHERE name = ? AND generation = ?');
+  const setCreation = database.prepare(`
+    INSERT INTO room_creations (name, generation, attempt, source_sha256, principal, expires_at)
+    VALUES (?, ?, ?, ?, ?, ?)
+    ON CONFLICT(name) DO UPDATE SET generation = excluded.generation, attempt = excluded.attempt,
+      source_sha256 = excluded.source_sha256, principal = excluded.principal, expires_at = excluded.expires_at, commit_id = NULL
+  `);
+  const confirmCreation = database.prepare('UPDATE room_creations SET commit_id = ? WHERE name = ? AND generation = ? AND attempt = ?');
+  const discardCreation = database.prepare('DELETE FROM room_creations WHERE name = ?');
+  const occupied = (name: string) => Number(baseSize.get(name)?.size) > 2 || Number(history.get(name)?.count) > 0;
 
   const metadata = database.prepare(
     `SELECT generation, coalesce(checkpoint, 0) AS checkpoint, coalesce(revision, 0) AS revision FROM room_snapshots LEFT JOIN room_revisions USING(name) WHERE name = ?`,
@@ -120,10 +148,16 @@ export async function createSqliteRoomStore(filename: string): Promise<RoomStore
     }
   }
 
-  async function append(name: string, generation: string, revision: number | undefined, update: Uint8Array | null) {
+  async function append(name: string, generation: string, revision: number | undefined, update: Uint8Array | null, options?: RoomAppendOptions) {
     return write(() => {
       const current = readRow(name, 'metadata');
       if (!current.generation || current.generation !== generation) throw new Error('Room was reset.');
+      if (update && options?.firstLegacyWrite) {
+        const reservation = lookupCreation.get(name, generation);
+        if (reservation?.attempt !== '' && (reservation?.commit_id || Number(reservation?.expires_at) > Date.now())) {
+          throw new Error('A prepared creation owns the first persisted room state.');
+        }
+      }
       const previous = readRow(name, revision === undefined ? undefined : { generation, revision });
       if (!update) return previous;
       const next = Number(bump.get(name)?.revision);
@@ -149,7 +183,54 @@ export async function createSqliteRoomStore(filename: string): Promise<RoomStore
     });
   }
 
+  function inspectCreation(name: string, attempt: RoomCreationAttempt): RoomCreationOutcome {
+    const generation = metadata.get(name)?.generation;
+    if (generation !== attempt.generation) return { status: 'reset' };
+    const reserved = lookupCreation.get(name, attempt.generation);
+    const matches = reserved?.attempt === attempt.attemptId &&
+      reserved.source_sha256 === attempt.sourceSha256 && reserved.principal === attempt.principal;
+    if (matches && typeof reserved.commit_id === 'string') {
+      return { status: 'committed', commitId: reserved.commit_id, generation, published: false };
+    }
+    if (occupied(name) || reserved?.commit_id) return { status: 'occupied' };
+    const active = Number(reserved?.expires_at) > Date.now();
+    if (matches) return { status: active ? 'staging' : 'available' };
+    if (active || reserved?.attempt === attempt.attemptId) return { status: 'conflict' };
+    return { status: 'available' };
+  }
+
+  const creation: RoomCreationStore = {
+    inspect: (name, attempt) => write(() => inspectCreation(name, attempt)),
+    reserve: (name, attempt) => write(() => {
+      const outcome = inspectCreation(name, attempt);
+      if (outcome.status !== 'available' && outcome.status !== 'staging') return outcome;
+      setCreation.run(name, attempt.generation, attempt.attemptId, attempt.sourceSha256, attempt.principal, Date.now() + CREATION_LEASE_MS);
+      return { status: 'staging' };
+    }),
+    publish: (name, attempt, validatedState) => write(() => {
+      const outcome = inspectCreation(name, attempt);
+      if (outcome.status !== 'staging') return outcome;
+      if (validatedState.byteLength <= 2) throw new Error('A complete creation requires a nonempty room update.');
+      const commitId = randomUUID();
+      const revision = Number(bump.get(name)?.revision);
+      replace.run(validatedState, name);
+      clear.run(name);
+      advanceCheckpoint.run(name);
+      confirmCreation.run(commitId, name, attempt.generation, attempt.attemptId);
+      return { status: 'committed', commitId, generation: attempt.generation, published: true, revision };
+    }),
+    admitLegacyWrite: (name, generation) => write(() => {
+      if (metadata.get(name)?.generation !== generation) return false;
+      if (occupied(name)) return false;
+      const reserved = lookupCreation.get(name, generation);
+      if (reserved && Number(reserved.expires_at) > Date.now()) return reserved.attempt === '';
+      setCreation.run(name, generation, '', '', '', Date.now() + FIRST_LEGACY_WRITE_LEASE_MS);
+      return true;
+    }),
+  };
+
   return {
+    creation,
     coordination: {
       read,
       async open(name) {
@@ -171,6 +252,7 @@ export async function createSqliteRoomStore(filename: string): Promise<RoomStore
     async delete(name) {
       await write(() => {
         reset.run(name, randomUUID());
+        discardCreation.run(name);
         clear.run(name);
         bump.run(name);
         advanceCheckpoint.run(name);

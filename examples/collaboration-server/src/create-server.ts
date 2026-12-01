@@ -4,6 +4,7 @@ import { applyUpdate, decodeSnapshot, encodeStateAsUpdate, snapshot, type Snapsh
 import { createHocuspocusBoundedTransport } from './bounded-transport.ts';
 import type { Authorize } from './auth/types.ts';
 import type { DocxAutosave } from './docx/types.ts';
+import { createHocuspocusRoomCreation } from './room-creation.ts';
 import { documentIdFromRoomName } from './room-name.ts';
 import { appendIntegrated, bufferedCoverage } from './storage/pending-updates.ts';
 import type { RoomStore, StoredRoom } from './storage/types.ts';
@@ -23,6 +24,7 @@ export interface CollaborationServerOptions {
 export type CollaborationServer = Hocuspocus & {
   stop(): Promise<void>;
   deleteRoom(roomName: string): Promise<void>;
+  commitPreparedCreation(connection: Connection, attemptId: string, update: Uint8Array): Promise<void>;
 };
 
 const ROOM_DELETED_CLOSE = { code: 4403, reason: 'Room deleted.' };
@@ -88,6 +90,31 @@ export function createCollaborationServer(options: CollaborationServerOptions): 
     return generation;
   };
 
+  const identity = {
+    generation(connection: Connection) {
+      const document = connection.document;
+      if (deletedDocuments.has(document) || server.documents.get(document.name) !== document ||
+          connection.context?.roomGeneration !== roomGeneration(document.name)) return undefined;
+      try { return loadedAdmissionGeneration(document, connection.context?.storageGeneration); }
+      catch { return undefined; }
+    },
+    principal(connection: Connection) {
+      const userId: unknown = connection.context?.userId;
+      return typeof userId === 'string' ? userId : '';
+    },
+  };
+  const boundedTransferDirectory = roomStore.coordination ? options.boundedTransferDirectory : undefined;
+  const creation = roomStore.creation && roomStore.coordination && createHocuspocusRoomCreation({
+    store: roomStore.creation,
+    refresh: document => loadStoredState(document.name, document),
+    activate(document, generation, update, revision, observe) {
+      if (observe) observe(diskOrigin, () => applyStored(document, update));
+      else applyStored(document, update);
+      if (revision !== undefined) storedRevisions.set(document, { generation, revision });
+      docxAutosave?.roomChanged(document.name);
+    },
+  });
+
   const readAdmission = async (documentName: string, requestParameters: URLSearchParams): Promise<RoomAdmission> => {
     const generation = roomGeneration(documentName);
     if (deletions.has(documentName)) throw new Error('Room is being deleted.');
@@ -139,7 +166,9 @@ export function createCollaborationServer(options: CollaborationServerOptions): 
         if (roomStore.coordination.append && pending) {
           const count = pending.length;
           const update = joinedUpdates(pending);
-          const stored = await roomStore.coordination.append(roomName, generation, storedRevisions.get(document)?.revision, update);
+          const firstLegacyWrite = creation?.hasFirstLegacyWrite(document) ?? false;
+          const stored = await roomStore.coordination.append(roomName, generation, storedRevisions.get(document)?.revision, update, { firstLegacyWrite });
+          if (update) creation?.persistedLegacyWrite(document);
           pending.splice(0, count);
           if (stored.state) applyStored(document, stored.state);
           rememberRevision(document, stored);
@@ -169,19 +198,10 @@ export function createCollaborationServer(options: CollaborationServerOptions): 
     quiet: true,
     stopOnSignals: false,
     extensions: [
-      ...(options.boundedTransferDirectory && roomStore.coordination ? [createHocuspocusBoundedTransport({
-        directory: options.boundedTransferDirectory,
-        generation(connection) {
-          try {
-            return loadedAdmissionGeneration(connection.document, connection.context?.storageGeneration);
-          } catch {
-            return undefined;
-          }
-        },
-        principal(connection) {
-          const userId: unknown = connection.context?.userId;
-          return typeof userId === 'string' ? userId : '';
-        },
+      ...(boundedTransferDirectory ? [createHocuspocusBoundedTransport({
+        directory: boundedTransferDirectory,
+        ...identity,
+        creation,
         persist(connection) {
           return storeDocument(connection.document.name, connection.document);
         },
@@ -255,12 +275,13 @@ export function createCollaborationServer(options: CollaborationServerOptions): 
       }
     },
 
-    async beforeHandleMessage({ connection, context, documentName, document }) {
+    async beforeHandleMessage({ connection, context, documentName, document, update }) {
       if (context?.roomGeneration !== roomGeneration(documentName)) throw new Error('Room was deleted.');
       if (deletedDocuments.has(document)) throw new Error('Room was deleted.');
       const generation = loadedAdmissionGeneration(document, context?.storageGeneration);
       if (generation !== undefined) context.storageGeneration = generation;
       if (shuttingDown && context?.isAutosave !== true) connection.readOnly = true;
+      if (!boundedTransferDirectory) await creation?.beforeHandleMessage(identity, connection, update);
     },
 
     ...(authorize && {
@@ -343,12 +364,15 @@ export function createCollaborationServer(options: CollaborationServerOptions): 
 
     async onDestroy() { shuttingDown = true; clearInterval(synchronization); },
 
+    async onDisconnect({ documentName, document, clientsCount }) {
+      if (clientsCount !== 0) return;
+      if (!boundedTransferDirectory) await creation?.waitForLegacyWrites(document);
+      if (document.getConnectionsCount() === 0 && !deletedDocuments.has(document)) docxAutosave?.roomEmptied(documentName);
+    },
+
     ...(docxAutosave && {
       async onChange({ documentName, document, context }) {
         if (context?.isAutosave !== true && !deletedDocuments.has(document)) docxAutosave.roomChanged(documentName);
-      },
-      async onDisconnect({ documentName, document, clientsCount }) {
-        if (clientsCount === 0 && !deletedDocuments.has(document)) docxAutosave.roomEmptied(documentName);
       },
     }),
   });
@@ -379,6 +403,16 @@ export function createCollaborationServer(options: CollaborationServerOptions): 
     const open = directConnections.get(documentName) ?? new Set<DirectConnection>();
     directConnections.set(documentName, open);
     open.add(connection);
+    const transact = connection.transact.bind(connection);
+    connection.transact = async (transaction, origin) => {
+      const document = connection.document;
+      if (!document) return transact(transaction, origin);
+      if (deletedDocuments.has(document)) throw new Error('Room was deleted.');
+      await creation?.admitLegacyWrite(document, () => deletedDocuments.has(document) || server.documents.get(document.name) !== document
+        ? undefined : storedGenerations.get(document));
+      if (deletedDocuments.has(document)) throw new Error('Room was deleted.');
+      return transact(transaction, origin);
+    };
     const disconnect = connection.disconnect.bind(connection);
     connection.disconnect = async () => {
       open.delete(connection);
@@ -421,6 +455,10 @@ export function createCollaborationServer(options: CollaborationServerOptions): 
   };
 
   return Object.assign(server, {
+    async commitPreparedCreation(connection: Connection, attemptId: string, update: Uint8Array) {
+      if (!creation || !boundedTransferDirectory) throw new Error('Room creation is unavailable on this connection.');
+      await creation.commit(identity, connection, attemptId, update);
+    },
     deleteRoom(roomName: string) {
       const running = deletions.get(roomName);
       if (running) return running;

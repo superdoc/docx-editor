@@ -375,11 +375,12 @@ test('refuses a prepared upload before spooling on a transfer-only server', asyn
   try {
     await server.listen();
     const socket = await connectToRoom(server, sockets);
-    const closed = once(socket, 'close', { signal: AbortSignal.timeout(5_000) });
+    const rejected = control(socket);
     socket.send(uploadOffer('unnegotiated-attempt'));
-    const [event] = await closed;
-    assert.equal(event.code, 4400);
+    const decoder = await rejected;
+    assert.deepEqual([readVarUint(decoder), readVarString(decoder)], [7, UPLOAD]);
     assert.deepEqual(await readdir(uploadDirectory(dir)), []);
+    assert.equal(socket.readyState, WebSocket.OPEN);
   } finally {
     for (const socket of sockets) socket.close();
     await server.destroy();

@@ -276,6 +276,10 @@ integration contracts.
 [Save and restore a room](/editor/collaboration/save-and-restore-a-room) explains why room state and DOCX files are
 stored separately.
 
+With bounded transfer enabled, both built-in stores publish a prepared room and its creation receipt together.
+A retry from the same writer with the same attempt and source can recover that receipt after a restart.
+The file store flushes the prepared seed to disk before making it visible to readers.
+
 ### Upgrade an existing room store
 
 Schedule a maintenance window and stop every server sharing the store. Back up the complete storage directory,
@@ -309,6 +313,34 @@ scripts.
 `createRoom` does not coordinate retries between several backends. If your service retries creation automatically,
 add the single-initializer rules in [Recover an interrupted
 initialization](/editor/collaboration/initialize-a-document#recover-an-interrupted-initialization).
+
+### Recover a room creation
+
+File and SQLite stores support recoverable creation with bounded transfers. The server makes the room
+available to editors only after the complete initial document and its creation outcome reach durable storage.
+When both sides support it, the initial author can reuse its verified upload after the server confirms
+publication. Other peers and later recovery opens read the room from the server.
+
+Browser editors use IndexedDB to retry an interrupted creation across page reloads. If browser storage is
+blocked, a new room can still be created and confirmed. Retry the same open in the same page to check whether
+the server committed it. A partial upload can be resumed in a later open when the prepared data was saved
+in IndexedDB. Once the page reloads, a combined open can still join a committed room.
+
+If a Node SDK create loses its reply, retry the same open with the same source, room, credentials, and SDK
+state directory. The SDK can recover the original creation and open the room with any edits made since.
+For an application that records its own create operations, pass a stable `roomCreationKey` in the open
+options and reuse it on every retry of that operation:
+
+```ts
+const doc = await client.open(
+  { doc: './contract.docx', collaboration: { providerType: 'hocuspocus', url: serverUrl, documentId, roomMode: 'create' } },
+  { roomCreationKey: operationId },
+);
+```
+
+Use a unique key for each intended creation and keep it with the application's operation record. This
+also lets you recover if the application exits after the SDK has received the result but before your
+application records it. If the room has since been reset, the previous attempt no longer applies.
 
 ## Delete or reset a room
 
@@ -372,17 +404,27 @@ client. Import its server extension and register it with your existing Hocuspocu
 
 ```ts
 import { Hocuspocus } from '@hocuspocus/server';
-import { createHocuspocusBoundedTransport } from 'superdoc/collaboration-server';
+import {
+  createHocuspocusBoundedTransport,
+  createHocuspocusRoomCreation,
+} from 'superdoc/collaboration-server';
+
+const creation = createHocuspocusRoomCreation({
+  store: roomCreationStore,
+  refresh: refreshRoomFromStorage,
+  activate: applyCommittedRoomState,
+});
 
 const server = new Hocuspocus({
   ...existingConfig,
   extensions: [
-    ...existingConfig.extensions,
+    ...(existingConfig.extensions ?? []),
     createHocuspocusBoundedTransport({
       directory: '/var/lib/superdoc/transfers',
       generation: admittedRoomGeneration,
       principal: authenticatedUserId,
       persist: commitRoomToStorage,
+      creation,
     }),
   ],
 });
@@ -401,6 +443,18 @@ the rooms and reconnects your server supports.
 Negotiated frames are limited to 2 MiB including metadata, and each data frame carries at most 1 MiB. The server
 applies backpressure when its snapshot or per-connection queues are full. These limits keep individual WebSocket
 messages bounded while retaining images and other media in the collaboration room.
+
+For atomic creation, implement the exported `RoomCreationStore` on the same authoritative
+room store. Its methods inspect and reserve attempts, publish a complete seed once, and
+admit the first write from an older client. Key attempts by room generation, principal,
+attempt ID and source hash. Repeated requests return the same committed result. The
+`refresh` callback loads the current state before admitting a legacy writer. The
+`activate` callback applies a newly committed seed to the live document. Persistence
+must await `creation.waitForLegacyWrites(document)` before storing that first native
+write, and settle its durable reservation after the write. The example's creation and
+storage hooks show the full integration, including direct server writes. A transfer-only
+host can omit `creation` for bounded joins, edits and ordinary room creation. Clients
+requesting atomic creation require the full capability.
 
 The existing authentication and read-only settings still apply. The template's `src/create-server.ts` shows the
 full integration.

@@ -23,7 +23,7 @@ const server = createCollaborationServer({ port: Number(process.argv[3] ?? 0), h
   if (token === 'held-auth') { process.send?.({ type: 'authentication-held' }); await authenticationReleased; }
   if (token === 'allowed') await new Promise(resolve => setTimeout(resolve, 10));
   return { userId: 'fixture-user' };
-} : null, docxAutosave: null });
+} : null, docxAutosave: null, boundedTransferDirectory: process.argv[5] });
 await server.listen();
 process.send?.({ type: 'ready', url: server.webSocketURL, pid: process.pid });
 process.on('message', async (message: unknown) => {

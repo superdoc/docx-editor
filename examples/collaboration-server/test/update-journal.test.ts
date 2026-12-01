@@ -8,7 +8,7 @@ import { Doc, Skip, applyUpdate, decodeUpdate, encodeStateAsUpdate } from 'yjs';
 import { createFileRoomStore } from '../src/storage/file.ts';
 import { appendIntegrated } from '../src/storage/pending-updates.ts';
 import { createSqliteRoomStore } from '../src/storage/sqlite.ts';
-import { connect, startServer, waitFor } from './helpers.ts';
+import { connect, interruptDirectorySync, startServer, waitFor } from './helpers.ts';
 
 test('a bulk journal edit remains one packet across disjoint and overlapping pending changes', () => {
   const author = new Doc();
@@ -315,24 +315,32 @@ test('a durable remote dependency also persists the local Yjs update that it unb
   storage.close();
 });
 
-async function interruptDirectorySync(t: TestContext, directory: string) {
-  const parent = await open(directory, 'r');
-  const { dev, ino } = await parent.stat();
-  const prototype = Reflect.getPrototypeOf(parent);
-  const original = parent.sync;
-  await parent.close();
-  assert.ok(prototype && 'sync' in prototype);
-  const fault = { fail: true, attempts: 0 };
-  t.mock.method(prototype as Pick<FileHandle, 'sync'>, 'sync', async function (this: FileHandle) {
-    const entry = await this.stat();
-    if (entry.dev === dev && entry.ino === ino) {
-      fault.attempts++;
-      if (fault.fail) throw new Error('directory sync interrupted');
-    }
-    await original.call(this);
-  });
-  return fault;
-}
+test('a reopened file room confirms its creation record before returning a committed receipt', {
+  skip: process.platform === 'win32',
+}, async (t) => {
+  const directory = await directoryFor(t);
+  const store = createFileRoomStore(directory);
+  const { generation } = await store.coordination!.open(room);
+  const attempt = { generation, attemptId: 'publish', sourceSha256: 'a'.repeat(64), principal: 'writer' };
+  assert.equal((await store.creation!.reserve(room, attempt)).status, 'staging');
+  const journal = join(directory, (await readdir(directory))[0]!);
+  const record = join(journal, 'creation');
+  const fault = await interruptDirectorySync(t, journal, async () => (await readFile(record, 'utf8')).includes('"commit"'));
+  const document = new Doc();
+  t.after(() => document.destroy());
+  document.getText('body').insert(0, 'prepared room');
+  const seed = encodeStateAsUpdate(document);
+  await assert.rejects(store.creation!.publish(room, attempt, seed), /directory sync interrupted/);
+  const reopened = createFileRoomStore(directory);
+  await assert.rejects(reopened.creation!.inspect(room, attempt), /directory sync interrupted/);
+  await assert.rejects(reopened.creation!.publish(room, attempt, seed), /directory sync interrupted/);
+  fault.fail = false;
+  const receipt = await reopened.creation!.inspect(room, attempt);
+  assert.equal(receipt.status, 'committed');
+  assert.ok(receipt.commitId);
+  assert.deepEqual(await reopened.creation!.publish(room, attempt, seed), receipt);
+  assert.deepEqual(await reopened.load(room), seed);
+});
 
 test('a reopened room store syncs the journal directory entry after an interrupted creation', {
   skip: process.platform === 'win32',

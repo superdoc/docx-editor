@@ -1,12 +1,26 @@
+import assert from 'node:assert/strict';
+import { open as openFile, type FileHandle } from 'node:fs/promises';
 import { HocuspocusProvider, HocuspocusProviderWebsocket } from '@hocuspocus/provider';
+import { createDecoder, hasContent, readVarString, readVarUint, readVarUint8Array } from 'lib0/decoding';
 import { createServer as createNetServer, type AddressInfo } from 'node:net';
 import type { TestContext } from 'node:test';
 import { Doc } from 'yjs';
 import type { Authorize } from '../src/auth/types.ts';
-import type { DocxAutosave } from '../src/docx/autosave.ts';
+import type { DocxAutosave } from '../src/docx/types.ts';
 import { createCollaborationServer } from '../src/create-server.ts';
 import { createFileRoomStore } from '../src/storage/file.ts';
 import type { RoomStore } from '../src/storage/types.ts';
+
+export function inspectPreparedCreationFrame(room: string, bytes: Uint8Array): 'reuse' | Uint8Array | undefined {
+  const decoder = createDecoder(bytes);
+  if (readVarString(decoder) !== room) return;
+  const type = readVarUint(decoder);
+  if (type === 0 && readVarUint(decoder) === 2) return readVarUint8Array(decoder);
+  if (type !== 90 || readVarUint(decoder) !== 4) return;
+  readVarString(decoder);
+  readVarUint(decoder);
+  if (hasContent(decoder) && readVarUint(decoder) === 1) return 'reuse';
+}
 
 export async function waitFor(condition: () => boolean, what: string, timeoutMs = 5000) {
   const deadline = Date.now() + timeoutMs;
@@ -14,6 +28,25 @@ export async function waitFor(condition: () => boolean, what: string, timeoutMs 
     if (Date.now() > deadline) throw new Error(`Timed out waiting for ${what}.`);
     await new Promise((resolve) => setTimeout(resolve, 20));
   }
+}
+
+export async function interruptDirectorySync(t: TestContext, directory: string, shouldFail = async () => true) {
+  const parent = await openFile(directory, 'r');
+  const { dev, ino } = await parent.stat();
+  const prototype = Reflect.getPrototypeOf(parent);
+  const original = parent.sync;
+  await parent.close();
+  assert.ok(prototype && 'sync' in prototype);
+  const fault = { fail: true, attempts: 0 };
+  t.mock.method(prototype as Pick<FileHandle, 'sync'>, 'sync', async function (this: FileHandle) {
+    const entry = await this.stat();
+    if (entry.dev === dev && entry.ino === ino) {
+      fault.attempts++;
+      if (fault.fail && (await shouldFail())) throw new Error('directory sync interrupted');
+    }
+    await original.call(this);
+  });
+  return fault;
 }
 
 export async function freePort() {

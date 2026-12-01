@@ -3,12 +3,19 @@ import { closeSync, existsSync, fsyncSync, mkdirSync, openSync, renameSync, rmSy
 import { link, open, mkdir, readFile, readdir, rename, rm, stat, utimes } from 'node:fs/promises';
 import { join } from 'node:path';
 import { IncomingMessage, MessageReceiver, type Connection, type Extension } from '@hocuspocus/server';
-import { createDecoder, readVarString, readVarUint, readVarUint8Array } from 'lib0/decoding';
+import { createDecoder, hasContent, readVarString, readVarUint, readVarUint8Array } from 'lib0/decoding';
 import { createEncoder, toUint8Array, writeVarString, writeVarUint, writeVarUint8Array } from 'lib0/encoding';
 import { applyUpdate, decodeUpdateV2, snapshot, snapshotContainsUpdate, UpdateDecoderV1 } from 'yjs';
+import { handleRoomCreationStateless, type HocuspocusRoomCreation } from './room-creation.ts';
+
+export { createHocuspocusRoomCreation, type HocuspocusRoomCreation, type HocuspocusRoomCreationOptions } from './room-creation.ts';
+export type { RoomCreationAttempt, RoomCreationOutcome, RoomCreationStore } from './storage/types.ts';
 
 const BOUNDED_MESSAGE_BYTES = 2 * 1024 * 1024;
 const BOUNDED_MESSAGE_TYPE = 90;
+const BOUNDED_FEATURE_PREPARED_CREATE = 1;
+const BOUNDED_FEATURE_REUSE_PREPARED_UPDATE = 2;
+const REUSE_PREPARED_UPDATE = 1;
 const CHUNK_BYTES = 1024 * 1024;
 const DOWNLOAD_WINDOW_CHUNKS = 2;
 const MAX_LOGICAL_BYTES = 2 ** 31 - 1;
@@ -34,6 +41,7 @@ const TransferMessage = {
   Complete: 4,
   Resume: 5,
   Gone: 6,
+  Rejected: 7,
 } as const;
 type TransferMessage = (typeof TransferMessage)[keyof typeof TransferMessage];
 
@@ -42,18 +50,22 @@ export interface HocuspocusBoundedTransportOptions {
   generation(connection: Connection): string | undefined;
   persist(connection: Connection): Promise<unknown>;
   principal?(connection: Connection): string;
+  creation?: HocuspocusRoomCreation;
 }
 
 interface TransferMetadata {
   id: string;
   length: number;
   digest: string;
+  createAttemptId?: string;
 }
 
 interface Transfer extends TransferMetadata {
   path: string;
   offset: number;
 }
+
+type UploadTransfer = Transfer & { reusePreparedUpdate: boolean };
 
 interface DownloadCheckpoint {
   length: number;
@@ -90,11 +102,12 @@ function writeMetadata(encoder: Encoder, metadata: TransferMetadata): void {
 function readMetadata(id: string, decoder: Decoder): TransferMetadata {
   const length = readVarUint(decoder);
   const digest = readVarString(decoder);
-  const reserved = readVarString(decoder);
-  if (length <= BOUNDED_MESSAGE_BYTES || length > MAX_LOGICAL_BYTES || !DIGEST.test(digest) || reserved !== '') {
+  const createAttemptId = readVarString(decoder) || undefined;
+  if (length <= (createAttemptId ? 0 : BOUNDED_MESSAGE_BYTES) || length > MAX_LOGICAL_BYTES ||
+      !DIGEST.test(digest) || (createAttemptId && createAttemptId.length > 128)) {
     throw new Error('Invalid collaboration transfer offer.');
   }
-  return { id, length, digest };
+  return { id, length, digest, createAttemptId };
 }
 
 function syncDirectory(directory: string): void {
@@ -128,24 +141,26 @@ async function readTransfer(path: string, id: string, direction: 'upload' | 'dow
   const size = await fileSize(path + '.data');
   if (size === undefined || !existsSync(path + '.json')) return;
   const meta: unknown = JSON.parse(await readFile(path + '.json', 'utf8'));
+  const attemptId = meta && typeof meta === 'object' && 'createAttemptId' in meta &&
+    typeof meta.createAttemptId === 'string' ? meta.createAttemptId : undefined;
   const offset = direction === 'upload' ? Number(await readFile(path + '.cursor', 'utf8')) : size;
   if (typeof meta !== 'object' || meta === null || !('length' in meta) || !('digest' in meta) ||
       typeof meta.length !== 'number' || typeof meta.digest !== 'string' || !DIGEST.test(meta.digest) ||
-      !Number.isSafeInteger(meta.length) || meta.length <= BOUNDED_MESSAGE_BYTES || meta.length > MAX_LOGICAL_BYTES ||
+      !Number.isSafeInteger(meta.length) || meta.length <= (attemptId ? 0 : BOUNDED_MESSAGE_BYTES) || meta.length > MAX_LOGICAL_BYTES ||
       !Number.isSafeInteger(offset) || offset < 0 || offset > meta.length || offset > size) {
     throw new Error('Invalid collaboration transfer checkpoint.');
   }
-  return { id, path, offset, length: meta.length, digest: meta.digest };
+  return { id, path, offset, length: meta.length, digest: meta.digest, createAttemptId: attemptId };
 }
 
-function acknowledgedValue(connection: Connection, bytes: Uint8Array): Uint8Array | undefined {
+function acknowledgedValue(connection: Connection, bytes: Uint8Array, updateOnly = false): Uint8Array | undefined {
   const decoder = createDecoder(bytes);
   if (readVarString(decoder) !== connection.document.name) throw new Error('Unexpected room in collaboration transfer.');
   const type = readVarUint(decoder);
   if (type === BOUNDED_MESSAGE_TYPE) throw new Error('Unexpected nested collaboration transfer.');
   if (type !== 0) return;
   const syncType = readVarUint(decoder);
-  return syncType === 1 || syncType === 2 ? readVarUint8Array(decoder) : undefined;
+  return syncType === 2 || (!updateOnly && syncType === 1) ? readVarUint8Array(decoder) : undefined;
 }
 
 function isSyncStepOne(messageType: number, decoder: Decoder): boolean {
@@ -153,6 +168,12 @@ function isSyncStepOne(messageType: number, decoder: Decoder): boolean {
 }
 
 export function createHocuspocusBoundedTransport(options: HocuspocusBoundedTransportOptions): Extension {
+  const { creation } = options;
+  const legacyWriteGuard: Extension = {
+    async beforeHandleMessage({ connection, update }) {
+      await creation?.beforeHandleMessage(options, connection, update);
+    },
+  };
   const attached = new WeakMap<Connection, (bytes: Uint8Array) => void>();
   const activePaths = new Map<string, object>();
   const epochs = new Map<string, Promise<void>>();
@@ -235,10 +256,11 @@ export function createHocuspocusBoundedTransport(options: HocuspocusBoundedTrans
     let closed = false;
     let incoming = Promise.resolve();
     let incomingBytes = 0;
-    let upload: Transfer | undefined;
+    let upload: UploadTransfer | undefined;
     let download: Transfer | undefined;
     let checkpointing: Promise<void> | undefined;
     let applyingUpload: Uint8Array | undefined;
+    let preparedEcho: { update?: Uint8Array; suppressed: boolean } | undefined;
     let sentThrough = 0;
     let awaitingDownloadIntent = true;
 
@@ -323,6 +345,14 @@ export function createHocuspocusBoundedTransport(options: HocuspocusBoundedTrans
         fail(4400, 'Collaboration transfer exceeds runtime capacity');
         return;
       }
+      if (preparedEcho?.update && !preparedEcho.suppressed && bytes.byteLength > preparedEcho.update.byteLength &&
+          current() && !connection.readOnly) {
+        const update = acknowledgedValue(connection, bytes, true);
+        if (update && Buffer.compare(preparedEcho.update, update) === 0) {
+          preparedEcho.suppressed = true;
+          return;
+        }
+      }
       if (applyingUpload && bytes.byteLength > BOUNDED_MESSAGE_BYTES) {
         const update = acknowledgedValue(connection, bytes);
         if (update && Buffer.compare(applyingUpload, update) === 0) return;
@@ -398,19 +428,51 @@ export function createHocuspocusBoundedTransport(options: HocuspocusBoundedTrans
       });
     }
 
-    async function finishUpload(transfer: Transfer): Promise<void> {
+    async function finishUpload(transfer: UploadTransfer): Promise<void> {
       if (!current() || upload !== transfer) return;
+      let reusePreparedUpdate = false;
       if (!existsSync(transfer.path + '.done')) {
         const bytes = await readFile(transfer.path + '.data');
         if (!current() || upload !== transfer) return;
         if (bytes.byteLength !== transfer.length || sha256(bytes) !== transfer.digest) {
           throw new Error('Collaboration upload integrity validation failed.');
         }
-        const update = acknowledgedValue(connection, bytes);
-        await connection.callbacks.beforeHandleMessage(connection, bytes);
+        const attemptId = transfer.createAttemptId;
+        const update = attemptId ? bytes : acknowledgedValue(connection, bytes);
+        if (!attemptId) await connection.callbacks.beforeHandleMessage(connection, bytes);
         if (!current() || upload !== transfer) return;
         if (update) {
-          if (connection.readOnly) {
+          if (attemptId) {
+            if (connection.readOnly || !creation) {
+              fail(4403, 'Collaboration room does not allow this creation');
+              return;
+            }
+            try {
+              await creation.commit(options, connection, attemptId, update, transfer.reusePreparedUpdate ? (origin, apply) => {
+                const document = connection.document;
+                const onUpdate = document.callbacks.onUpdate;
+                const echo: NonNullable<typeof preparedEcho> = { suppressed: false };
+                preparedEcho = echo;
+                // SD-5723: Yjs can normalize the committed seed before broadcasting. Match that actual update.
+                document.onUpdate((doc, transactionOrigin, bytes) => {
+                  onUpdate.call(document.callbacks, doc, transactionOrigin, bytes);
+                  echo.update = Object.is(transactionOrigin, origin) ? bytes : undefined;
+                });
+                try {
+                  apply();
+                  reusePreparedUpdate = echo.suppressed;
+                } finally {
+                  document.onUpdate(onUpdate);
+                  preparedEcho = undefined;
+                }
+              } : undefined);
+            } catch {
+              send(TransferMessage.Rejected, encoder => writeVarString(encoder, transfer.id));
+              release(transfer);
+              upload = undefined;
+              return;
+            }
+          } else if (connection.readOnly) {
             if (!snapshotContainsUpdate(snapshot(connection.document), update)) {
               fail(4403, 'Collaboration room is read-only');
               return;
@@ -441,7 +503,13 @@ export function createHocuspocusBoundedTransport(options: HocuspocusBoundedTrans
         }
         durableWrite(directory, transfer.path + '.done', '');
       }
-      if (usable()) sendOffset(TransferMessage.Complete, transfer, transfer.length);
+      if (reusePreparedUpdate) {
+        send(TransferMessage.Complete, encoder => {
+          writeVarString(encoder, transfer.id);
+          writeVarUint(encoder, transfer.length);
+          writeVarUint(encoder, REUSE_PREPARED_UPDATE);
+        });
+      } else if (usable()) sendOffset(TransferMessage.Complete, transfer, transfer.length);
       release(transfer);
       upload = undefined;
     }
@@ -457,6 +525,14 @@ export function createHocuspocusBoundedTransport(options: HocuspocusBoundedTrans
       }
       if (kind === TransferMessage.Offer) {
         const metadata = readMetadata(id, decoder);
+        const flags = hasContent(decoder) ? readVarUint(decoder) : 0;
+        if (flags !== 0 && (flags !== REUSE_PREPARED_UPDATE || !metadata.createAttemptId)) {
+          throw new Error('Invalid collaboration upload flags.');
+        }
+        if (metadata.createAttemptId && (connection.readOnly || !creation)) {
+          send(TransferMessage.Rejected, encoder => writeVarString(encoder, id));
+          return;
+        }
         if (upload && upload.id !== id) throw new Error('An upload is already active.');
         const path = join(directory, 'upload-' + id);
         await lock(path, async () => {
@@ -473,12 +549,12 @@ export function createHocuspocusBoundedTransport(options: HocuspocusBoundedTrans
             durableWrite(directory, path + '.json', JSON.stringify(metadata));
             transfer = { ...metadata, path, offset: 0 };
           }
-          if (metadata.length !== transfer.length || metadata.digest !== transfer.digest) {
+          if (metadata.length !== transfer.length || metadata.digest !== transfer.digest || metadata.createAttemptId !== transfer.createAttemptId) {
             throw new Error('Mismatched collaboration upload checkpoint.');
           }
-          upload = transfer;
+          upload = { ...transfer, reusePreparedUpdate: flags === REUSE_PREPARED_UPDATE };
           activePaths.set(path, lifetime);
-          if (transfer.offset === transfer.length) await finishUpload(transfer);
+          if (upload.offset === upload.length) await finishUpload(upload);
           else sendOffset(TransferMessage.Offset, transfer);
         });
       } else if (kind === TransferMessage.Data) {
@@ -629,7 +705,10 @@ export function createHocuspocusBoundedTransport(options: HocuspocusBoundedTrans
       release(upload);
       void incoming.finally(() => release(download));
     });
-    send(TransferMessage.Hello, encoder => writeVarString(encoder, generation));
+    send(TransferMessage.Hello, encoder => {
+      writeVarString(encoder, generation);
+      if (creation) writeVarUint(encoder, BOUNDED_FEATURE_PREPARED_CREATE | BOUNDED_FEATURE_REUSE_PREPARED_UPDATE);
+    });
     return bytes => {
       if (!awaitingDownloadIntent || !current()) return;
       const decoder = createDecoder(bytes);
@@ -681,6 +760,9 @@ export function createHocuspocusBoundedTransport(options: HocuspocusBoundedTrans
   return {
     extensionName: 'SuperDoc bounded transfer',
     priority: 500,
+    async onConfigure({ configuration }) {
+      if (creation && !configuration.extensions.includes(legacyWriteGuard)) configuration.extensions.push(legacyWriteGuard);
+    },
     async beforeHandleMessage({ connection, requestParameters, update }) {
       if (requestParameters.get('sdBoundedSync') !== '1') return;
       let observeNativeMessage = attached.get(connection);
@@ -691,6 +773,12 @@ export function createHocuspocusBoundedTransport(options: HocuspocusBoundedTrans
         attached.set(connection, observeNativeMessage);
       }
       observeNativeMessage(update);
+    },
+    async onStateless({ connection, payload }) {
+      await handleRoomCreationStateless(creation, options, connection, payload);
+    },
+    async onDisconnect({ document }) {
+      await creation?.waitForLegacyWrites(document);
     },
     async onListen() {
       await sweep();

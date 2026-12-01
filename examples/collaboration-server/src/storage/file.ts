@@ -1,8 +1,9 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, readFile, readdir, rename, rm, stat } from 'node:fs/promises';
 import path from 'node:path';
+import { fileCreation, releaseLegacyAdmission } from './file-creation.ts';
 import { createAtomicWriter, syncDirectory } from './atomic-write.ts';
-import type { RoomReadSelection, RoomStore, StoredRoom } from './types.ts';
+import type { RoomAppendOptions, RoomCreationStore, RoomReadSelection, RoomStore, StoredRoom } from './types.ts';
 import { MAX_TAIL_ENTRIES, compactUpdates, joinedUpdates, needsCheckpoint } from './update-journal.ts';
 
 async function info(filename: string) {
@@ -70,20 +71,33 @@ export function createFileRoomStore(directory: string): RoomStore {
       }
     }
     const names = await readdir(file);
+    const creation = await fileCreation(file, names, generation, write);
     const history = names
       .flatMap((name) => {
         const match = name.startsWith(prefix) && /^(\d+)\.(\d+)\.(base|edit|pack)$/.exec(name.slice(prefix.length));
         return match ? [{ name, revision: Number(match[1]), size: Number(match[2]), kind: match[3] }] : [];
       })
       .sort((a, b) => a.revision - b.revision);
-    const checkpoint = history.filter((entry) => entry.kind === 'base').at(-1);
+    let checkpoint = history.filter((entry) => entry.kind === 'base').at(-1);
+    if (creation.commit && (!checkpoint || checkpoint.revision < creation.commit.revision)) {
+      if (!names.includes(creation.seedName)) throw new Error('Missing committed room seed.');
+      checkpoint = {
+        name: creation.seedName,
+        revision: creation.commit.revision,
+        size: creation.commit.bytes,
+        kind: 'base',
+      };
+      history.push(checkpoint);
+    }
     const afterCheckpoint = history.filter((entry) => entry.revision > (checkpoint?.revision ?? -1));
     const packed = afterCheckpoint.filter((entry) => entry.kind === 'pack').at(-1);
     const edits = afterCheckpoint.filter((entry) => entry.kind === 'edit' && entry.revision > (packed?.revision ?? -1));
     const tail = packed ? [packed, ...edits] : edits;
     const revision = tail.at(-1)?.revision ?? checkpoint?.revision ?? 0;
+    const occupied = (checkpoint?.size ?? 0) > 2 || tail.some((entry) => entry.size > 2);
     if (create) {
       const live = new Set(['generation', checkpoint?.name, ...tail.map((entry) => entry.name)]);
+      if (creation.recorded) live.add('creation');
       for (const name of names) if (!live.has(name)) await rm(path.join(file, name), { force: true });
     }
     async function updates(since?: number): Promise<Uint8Array[]> {
@@ -121,19 +135,30 @@ export function createFileRoomStore(directory: string): RoomStore {
       for (const filename of names.filter((n) => n !== 'generation'))
         await rm(path.join(file, filename), { force: true });
     }
-    return { read, append, replace };
+    return { read, append, replace, creation, occupied, revision };
   }
 
   async function read(name: string, selection?: RoomReadSelection) {
     return locked(name, async (file) => (await journal(file))?.read(selection) ?? missingRoom());
   }
-  async function append(name: string, generation: string, revision: number | undefined, update: Uint8Array | null) {
+  async function append(
+    name: string,
+    generation: string,
+    revision: number | undefined,
+    update: Uint8Array | null,
+    options?: RoomAppendOptions,
+  ) {
     return locked(name, async (file) => {
       const store = await journal(file, { confirm: !update });
       if (!store) throw new Error('Room was reset.');
+      if (update && options?.firstLegacyWrite && !store.creation.acceptsPendingLegacyWrite)
+        throw new Error('Room creation superseded the first legacy write.');
       const before = await store.read(revision === undefined ? undefined : { generation, revision });
       if (before.generation !== generation) throw new Error('Room was reset.');
-      return update ? { ...before, revision: await store.append(update) } : before;
+      if (!update) return before;
+      const next = await store.append(update);
+      releaseLegacyAdmission(file);
+      return { ...before, revision: next };
     });
   }
   const coordination: NonNullable<RoomStore['coordination']> = {
@@ -145,6 +170,28 @@ export function createFileRoomStore(directory: string): RoomStore {
       const previous = await append(name, generation, undefined, state);
       return { ...previous, state: joinedUpdates(previous.state ? [previous.state, state] : [state]) };
     },
+  };
+  const creation: RoomCreationStore = {
+    inspect: (name, attempt) =>
+      locked(name, async (file) => {
+        const room = await journal(file);
+        return room ? room.creation.inspect(attempt, room.occupied) : { status: 'reset' };
+      }),
+    reserve: (name, attempt) =>
+      locked(name, async (file) => {
+        const room = await journal(file);
+        return room ? room.creation.reserve(attempt, room.occupied) : { status: 'reset' };
+      }),
+    publish: (name, attempt, update) =>
+      locked(name, async (file) => {
+        const room = await journal(file);
+        return room ? room.creation.publish(attempt, room.occupied, room.revision, update) : { status: 'reset' };
+      }),
+    admitLegacyWrite: (name, generation) =>
+      locked(name, async (file) => {
+        const room = await journal(file);
+        return room ? room.creation.admitLegacy(generation, room.occupied) : false;
+      }),
   };
   const store: RoomStore = {
     load: (name) =>
@@ -163,13 +210,22 @@ export function createFileRoomStore(directory: string): RoomStore {
       locked(name, async (file) => {
         const existing = await journal(file, { create: true });
         await existing!.replace(null);
+        releaseLegacyAdmission(file);
       }),
   };
   // SD-5723: Fallback to the public read/write methods when an operator decorates either one.
   const { store: originalWrite, load: originalRead } = store;
-  Object.defineProperty(store, 'coordination', {
-    get(this: RoomStore) {
-      return this.store === originalWrite && this.load === originalRead ? coordination : undefined;
+  const usesOriginalStorage = (target: RoomStore) => target.store === originalWrite && target.load === originalRead;
+  Object.defineProperties(store, {
+    coordination: {
+      get(this: RoomStore) {
+        return usesOriginalStorage(this) ? coordination : undefined;
+      },
+    },
+    creation: {
+      get(this: RoomStore) {
+        return usesOriginalStorage(this) ? creation : undefined;
+      },
     },
   });
   return store;

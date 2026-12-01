@@ -69,6 +69,7 @@ export interface SectionColumns {
 export interface SectionLineNumbering {
   enabled: boolean;
   countBy?: number;
+  /** Word's one-based Start at value; defaults to 1 when numbering is enabled. */
   start?: number;
   distance?: number;
   restart?: SectionLineNumberRestart;
@@ -246,6 +247,7 @@ export interface SectionsSetColumnsInput extends SectionTargetInput {
 export interface SectionsSetLineNumberingInput extends SectionTargetInput {
   enabled: boolean;
   countBy?: number;
+  /** Positive one-based Word Start at value; omission uses 1 without storing an offset. */
   start?: number;
   distance?: number;
   restart?: SectionLineNumberRestart;

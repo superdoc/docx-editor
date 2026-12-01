@@ -1,5 +1,15 @@
 {
   "title": "Resources",
   "root": true,
-  "pages": ["how-superdoc-works", "package-compatibility", "security", "license"]
+  "pages": [
+    "how-superdoc-works",
+    "package-compatibility",
+    "security",
+    "[Migrate from v1](/editor/migrate-from-v1/overview)",
+    "license",
+    "[Performance](/editor/performance-and-large-documents)",
+    "[Secure integration](/editor/secure-integration)",
+    "[Telemetry](/editor/telemetry)",
+    "[Editor license](/editor/license)"
+  ]
 }

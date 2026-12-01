@@ -1,15 +1,19 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { DocsLayout } from 'fumadocs-ui/layouts/docs';
+import { SidebarSeparator } from '@/components/sidebar-separator';
 import { DocsArticleHeader, SiteThemeToggle } from '@/components/site-header';
 import { baseOptions } from '@/lib/layout';
+import { sectionTabs, withResourcesGroup } from '@/lib/sidebar-tree';
 import { source } from '@/lib/source';
 
 export default function DocumentationArticleLayout({ children }: { children: ReactNode }) {
+  const tree = source.getPageTree();
   return (
     <DocsLayout
       {...baseOptions()}
-      tree={source.getPageTree()}
-      sidebar={{ collapsible: true }}
+      tree={withResourcesGroup(tree)}
+      tabs={sectionTabs(tree)}
+      sidebar={{ collapsible: true, components: { Separator: SidebarSeparator } }}
       slots={{ header: DocsArticleHeader, themeSwitch: SiteThemeToggle }}
       containerProps={{
         className: 'sd-branded-docs-layout',

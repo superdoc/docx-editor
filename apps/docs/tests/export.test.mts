@@ -168,68 +168,66 @@ function sidebarLinks(html: string): Array<{ active: string | undefined; text: s
   }));
 }
 
-test('exports the condensed primary sections and keeps migration last', async () => {
-  const editor = await readFile(new URL('../out/editor/index.html', import.meta.url), 'utf8');
-  const migrationOverview = await readFile(
-    new URL('../out/editor/migrate-from-v1/overview/index.html', import.meta.url),
-    'utf8',
-  );
-  const migrationRemovedApis = await readFile(
-    new URL('../out/editor/migrate-from-v1/removed-apis/index.html', import.meta.url),
-    'utf8',
-  );
-  const resourcesOverview = await readFile(
-    new URL('../out/resources/how-superdoc-works/index.html', import.meta.url),
-    'utf8',
-  );
-  const resourcesCompatibility = await readFile(
-    new URL('../out/resources/package-compatibility/index.html', import.meta.url),
-    'utf8',
-  );
-  const resourcesSecurity = await readFile(new URL('../out/resources/security/index.html', import.meta.url), 'utf8');
-  const resourcesLicense = await readFile(new URL('../out/resources/license/index.html', import.meta.url), 'utf8');
-  const expectedPrimaryLabels = ['Editor', 'Agents &amp; automation', 'Document API', 'Resources', 'Migrate from v1'];
-  const editorLinks = sidebarLinks(editor);
-  const migrationLinks = sidebarLinks(migrationOverview);
-  const resourceLinks = sidebarLinks(resourcesOverview);
-
-  assert.deepEqual(
-    editorLinks.slice(0, expectedPrimaryLabels.length).map(({ text }) => text),
-    expectedPrimaryLabels,
-  );
-  assert.ok(!editorLinks.some(({ text }) => text === 'Use with React'));
-  assert.ok(!editorLinks.some(({ text }) => text === 'Use with SvelteKit'));
-  assert.deepEqual(
-    editorLinks.slice(-2).map(({ text }) => text),
-    ['Telemetry', 'License'],
-  );
-  assert.deepEqual(
-    migrationLinks.slice(expectedPrimaryLabels.length).map(({ text }) => text),
-    ['Overview', 'Removed APIs', 'Legacy collaboration server'],
-  );
-  assert.deepEqual(
-    resourceLinks.slice(expectedPrimaryLabels.length).map(({ text }) => text),
-    ['How SuperDoc works', 'Package compatibility', 'Security', 'License'],
-  );
-
-  const sectionPages = [
-    [editor, 'Editor'],
-    [migrationOverview, 'Migrate from v1'],
-    [migrationRemovedApis, 'Migrate from v1'],
-    [resourcesOverview, 'Resources'],
-    [resourcesCompatibility, 'Resources'],
-    [resourcesSecurity, 'Resources'],
-    [resourcesLicense, 'Resources'],
+test('ends every section sidebar with the Resources group and no section links', async () => {
+  const page = (path: string) => readFile(new URL(`../out/${path}/index.html`, import.meta.url), 'utf8');
+  const resourcesGroup = [
+    'How SuperDoc works',
+    'Package compatibility',
+    'Security',
+    'Migrate from v1',
+    'License',
+    'Performance',
+    'Secure integration',
+    'Telemetry',
+    'Editor license',
   ];
-  for (const [html, expectedActiveLabel] of sectionPages) {
-    const activePrimaryLabels = sidebarLinks(html)
-      .slice(0, expectedPrimaryLabels.length)
-      .filter(({ active }) => active === 'true')
-      .map(({ text }) => text);
-    assert.deepEqual(activePrimaryLabels, [expectedActiveLabel]);
+  const sections = [
+    ['editor', 'Overview'],
+    ['agents/overview', 'Overview'],
+    ['document-api/mental-model', 'Mental model'],
+    ['editor/migrate-from-v1/removed-apis', 'Removed APIs'],
+  ];
+
+  for (const [path, activeLabel] of sections) {
+    const links = sidebarLinks(await page(path));
+    const labels = links.map(({ text }) => text);
+    assert.ok(!labels.slice(0, 5).includes('Agents &amp; automation'), `${path} must not list section links`);
+    assert.deepEqual(labels.slice(-resourcesGroup.length), resourcesGroup, `${path} must end with Resources`);
+    assert.deepEqual(
+      links.filter(({ active }) => active === 'true').map(({ text }) => text),
+      [activeLabel],
+      `${path} must mark only its own page active`,
+    );
   }
 
-  const primaryNavigation = editor.match(/<nav[^>]+aria-label="Primary navigation"[\s\S]*?<\/nav>/u)?.[0];
+  const editorLabels = sidebarLinks(await page('editor')).map(({ text }) => text);
+  assert.ok(!editorLabels.includes('Use with React'));
+  assert.ok(!editorLabels.includes('Use with SvelteKit'));
+  assert.deepEqual(
+    sidebarLinks(await page('editor/migrate-from-v1/overview'))
+      .slice(0, 3)
+      .map(({ text }) => text),
+    ['Overview', 'Removed APIs', 'Legacy collaboration server'],
+  );
+
+  for (const [path, activeLabel] of [
+    ['resources/how-superdoc-works', 'How SuperDoc works'],
+    ['resources/security', 'Security'],
+    ['editor/telemetry', 'Telemetry'],
+  ]) {
+    const links = sidebarLinks(await page(path));
+    assert.deepEqual(
+      links.map(({ text }) => text),
+      resourcesGroup,
+      `${path} must show the Resources section once`,
+    );
+    assert.deepEqual(
+      links.filter(({ active }) => active === 'true').map(({ text }) => text),
+      [activeLabel],
+    );
+  }
+
+  const primaryNavigation = (await page('editor')).match(/<nav[^>]+aria-label="Primary navigation"[\s\S]*?<\/nav>/u)?.[0];
   assert.ok(primaryNavigation);
   assert.doesNotMatch(primaryNavigation, />Get started</u);
 });

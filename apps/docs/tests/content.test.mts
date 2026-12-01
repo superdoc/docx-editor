@@ -1,3 +1,4 @@
+import type * as PageTree from 'fumadocs-core/page-tree';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { access, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
@@ -284,7 +285,7 @@ test('Editor navigation places setup and accessibility before feature depth', as
   assert.equal(sectionOf('accessibility'), '---Interface---');
   assert.equal(sectionOf('version-history'), '---Features---');
   for (const page of ['performance-and-large-documents', 'secure-integration', 'telemetry', 'license']) {
-    assert.equal(sectionOf(page), '---');
+    assert.ok(!pages.includes(page), `${page} is listed under Resources, not the Editor section`);
   }
 
   const editorRoot = new URL('editor/', contentRoot);
@@ -300,21 +301,8 @@ test('Editor navigation places setup and accessibility before feature depth', as
   const nodes = source.pageTree.children;
   assert.deepEqual(
     nodes.filter((node) => node.type === 'separator').map((node) => node.name),
-    ['Get started', 'Interface', 'Features', undefined],
+    ['Get started', 'Interface', 'Features'],
   );
-  const divider = nodes.findIndex((node) => node.type === 'separator' && !node.name);
-  const trailingGuides = nodes.slice(divider + 1);
-  assert.deepEqual(
-    trailingGuides.map((node) => [node.type, 'url' in node ? node.url : undefined]),
-    ['performance-and-large-documents', 'secure-integration', 'telemetry', 'license'].map((slug) => [
-      'page',
-      `/editor/${slug}`,
-    ]),
-  );
-  for (const node of trailingGuides) {
-    assert.ok('url' in node);
-    assert.ok(source.getPage(node.url.slice('/editor/'.length).split('/')));
-  }
   assert.ok(
     !nodes.some(
       (node) => node.type === 'page' && (node.name === '---' || ('url' in node && node.url.endsWith('/---'))),
@@ -630,7 +618,8 @@ const editorDemoPresets = new Set([
 test('Features exposes an interface-neutral Comments owner without moving existing recipes', async () => {
   const meta = { pages: await readMetaPages(new URL('../content/docs/editor/meta.json', import.meta.url)) };
   const featureStart = meta.pages.indexOf('---Features---');
-  const featureEnd = meta.pages.indexOf('---', featureStart + 1);
+  const nextSection = meta.pages.findIndex((page, index) => index > featureStart && page.startsWith('---'));
+  const featureEnd = nextSection === -1 ? meta.pages.length : nextSection;
   assert.ok(featureEnd > featureStart);
   assert.deepEqual(meta.pages.slice(featureStart + 1, featureEnd), [
     'comments',
@@ -4699,6 +4688,15 @@ test('every meta.json page entry resolves to real content', async () => {
       for (const page of list(meta.pages ?? [], `${metaUrl.pathname} pages`)) {
         if (typeof page !== 'string' || page.startsWith('...') || page.startsWith('---')) continue;
 
+        const link = page.match(/^\[[^\]]+\]\((\/[^)]*)\)$/u);
+        if (link) {
+          const route = link[1].replace(/^\/|\/$/gu, '');
+          const targets = [`${route}.mdx`, `${route}/index.mdx`];
+          const found = await Promise.all(targets.map((path) => pathExists(new URL(path, contentRoot))));
+          if (!found.some(Boolean)) unresolved.push(`${metaUrl.pathname}: "${page}"`);
+          continue;
+        }
+
         const candidates = [`${page}.mdx`, `${page}/meta.json`, `${page}/index.mdx`];
         const resolved = await Promise.all(candidates.map((path) => pathExists(new URL(path, directory))));
         if (!resolved.some(Boolean)) unresolved.push(`${metaUrl.pathname}: "${page}"`);
@@ -4714,23 +4712,65 @@ test('every meta.json page entry resolves to real content', async () => {
   assert.deepEqual(unresolved, []);
 });
 
-test('the sidebar section picker matches the root navigation sections', async () => {
+test('every sidebar section ends with the Resources group, and the section picker always lists Resources', async () => {
   const layout = await readFile(layoutUrl, 'utf8');
-  const links = layout.match(/links:\s*\[([\s\S]*?)\],\s*nav:/u)?.[1] ?? '';
-  const linkedSections = new Set(
-    [...links.matchAll(/(?:href=|url:\s*)'\/([^/'#?]+)(?:\/[^']*)?'/gu)].map(([, section]) => section),
+  assert.doesNotMatch(layout, /links:/u);
+
+  const resources = JSON.parse(await readFile(new URL('resources/meta.json', contentRoot), 'utf8'));
+  assert.equal(resources.root, true);
+  assert.deepEqual(resources.pages, [
+    'how-superdoc-works',
+    'package-compatibility',
+    'security',
+    '[Migrate from v1](/editor/migrate-from-v1/overview)',
+    'license',
+    '[Performance](/editor/performance-and-large-documents)',
+    '[Secure integration](/editor/secure-integration)',
+    '[Telemetry](/editor/telemetry)',
+    '[Editor license](/editor/license)',
+  ]);
+
+  const { resourcesGroupId, sectionTabs, withResourcesGroup } = await import('../lib/sidebar-tree.ts');
+  const page = (url: string): PageTree.Item => ({ type: 'page', name: url, url });
+  const folder = (name: string, children: PageTree.Node[]): PageTree.Folder => ({
+    type: 'folder',
+    root: true,
+    name,
+    children,
+  });
+  const tree: PageTree.Root = {
+    name: 'SuperDoc',
+    children: [
+      folder('Editor', [page('/editor/quickstart')]),
+      folder('Migrate from v1', [page('/editor/migrate-from-v1/overview')]),
+      folder('Resources', [
+        page('/resources/security'),
+        page('/editor/migrate-from-v1/overview'),
+        page('/editor/telemetry'),
+      ]),
+    ],
+  };
+
+  const shown = withResourcesGroup(tree);
+  const lastChild = (name: string) => {
+    const section = shown.children.find((node) => node.name === name);
+    assert.ok(section?.type === 'folder');
+    return section.children.at(-1);
+  };
+  assert.equal(lastChild('Editor')?.$id, resourcesGroupId);
+  assert.equal(lastChild('Migrate from v1')?.$id, resourcesGroupId);
+  assert.notEqual(lastChild('Resources')?.$id, resourcesGroupId);
+
+  const tabs = sectionTabs(tree);
+  assert.deepEqual(
+    tabs.filter((tab) => !tab.unlisted).map((tab) => tab.title),
+    ['Editor', 'Resources'],
   );
-  const rootSections = new Set();
-
-  for (const entry of await readdir(contentRoot, { withFileTypes: true })) {
-    if (!entry.isDirectory()) continue;
-    const metaUrl = new URL(`${entry.name}/meta.json`, contentRoot);
-    if (!(await pathExists(metaUrl))) continue;
-    const meta = await readRecord(metaUrl, metaUrl.pathname);
-    if (meta.root === true) rootSections.add(entry.name);
-  }
-
-  assert.deepEqual([...linkedSections].sort(), [...rootSections].sort());
+  assert.ok(tabs[0]?.urls?.has('/editor/quickstart'));
+  const tabFor = (url: string) => tabs.findLast((tab) => tab.urls?.has(url))?.title;
+  assert.equal(tabFor('/resources/security'), 'Resources');
+  assert.equal(tabFor('/editor/telemetry'), 'Resources');
+  assert.equal(tabFor('/editor/migrate-from-v1/overview'), 'Migrate from v1');
 });
 
 test('the agent example derives tracked support from the SDK action authority', async () => {

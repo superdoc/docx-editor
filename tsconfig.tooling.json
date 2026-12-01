@@ -22,11 +22,8 @@
     "packages/fonts/vite.config.ts",
     "packages/fonts/vitest.config.ts",
     "packages/fonts/scripts/**/*.mts",
-    "packages/document-api/vite.config.ts",
     "packages/layout-engine/*/vitest.config.ts",
     "packages/layout-engine/*/*/vitest.config.ts",
-    "packages/word-layout/vitest.config.ts",
-    "shared/common/vitest.config.ts",
     "shared/font-system/vitest.config.ts",
     "shared/font-system/scripts/*.mts"
   ]

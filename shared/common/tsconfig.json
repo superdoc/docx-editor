@@ -10,5 +10,5 @@
     "skipLibCheck": true
   },
   "include": ["**/*.ts", "**/*.vue"],
-  "exclude": ["node_modules", "dist", "**/*.test.ts", "data/**", "icons/**", "styles/**", "vitest.config.ts"]
+  "exclude": ["node_modules", "dist", "**/*.test.ts", "data/**", "icons/**", "styles/**"]
 }

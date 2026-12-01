@@ -365,6 +365,46 @@ What happens to the file next is up to you: overwrite, keep versions, or pass it
 
 Set `COLLABORATION_DOCX=off` to turn DOCX autosave off.
 
+## Use your own Hocuspocus server
+
+For a Node ESM server using Hocuspocus 2.15.3, install the `superdoc` package version qualified with your V2
+client. Import its server extension and register it with your existing Hocuspocus server:
+
+```ts
+import { Hocuspocus } from '@hocuspocus/server';
+import { createHocuspocusBoundedTransport } from 'superdoc/collaboration-server';
+
+const server = new Hocuspocus({
+  ...existingConfig,
+  extensions: [
+    ...existingConfig.extensions,
+    createHocuspocusBoundedTransport({
+      directory: '/var/lib/superdoc/transfers',
+      generation: admittedRoomGeneration,
+      principal: authenticatedUserId,
+      persist: commitRoomToStorage,
+    }),
+  ],
+});
+```
+
+Supply your application's functions for the three callbacks. Return the admitted room's stable generation and
+authenticated principal for each connection. Change the generation when a room is deleted and recreated, and check
+it on writes. Resolve `persist` only after the authoritative store commits the edit. A reconnect may retry `persist`
+for the same update, so the callback must tolerate repeated writes.
+
+Use a private, dedicated transfer directory on a local persistent filesystem with hard-link support. Give it one
+active server owner, and keep it on the same disk when restarting so interrupted transfers can resume. The extension
+removes completed checkpoints and sweeps inactive checkpoints after 24 hours. Give the directory enough space for
+the rooms and reconnects your server supports.
+
+Negotiated frames are limited to 2 MiB including metadata, and each data frame carries at most 1 MiB. The server
+applies backpressure when its snapshot or per-connection queues are full. These limits keep individual WebSocket
+messages bounded while retaining images and other media in the collaboration room.
+
+The existing authentication and read-only settings still apply. The template's `src/create-server.ts` shows the
+full integration.
+
 ## Add an agent
 
 A backend agent joins a room with the Node SDK like any other collaborator. Editors see its edits live, as tracked

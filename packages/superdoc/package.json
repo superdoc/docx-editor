@@ -98,6 +98,14 @@
       },
       "import": "./dist/public/collaboration.es.js",
       "require": "./dist/public/collaboration.cjs"
+    },
+    "./collaboration-server": {
+      "types": {
+        "import": "./dist/superdoc/src/public/collaboration-server/bounded-transport.d.ts"
+      },
+      "node": {
+        "import": "./dist/collaboration-server/bounded-transport.js"
+      }
     }
   },
   "types": "./dist/superdoc/src/public/index.d.ts",
@@ -159,9 +167,11 @@
   },
   "dependencies": {
     "@superdoc/docx-engine": "0.28.0",
+    "@types/async-lock": "^1.4.2",
     "@types/ws": "catalog:",
     "eventemitter3": "catalog:",
     "konva": "catalog:",
+    "lib0": "catalog:",
     "pinia": "catalog:",
     "pdfjs-dist": "catalog:",
     "use-sync-external-store": "catalog:",
@@ -171,6 +181,7 @@
   },
   "peerDependencies": {
     "@hocuspocus/provider": "^2.13.6",
+    "@hocuspocus/server": "^2.15.3",
     "@liveblocks/client": "^3.15.5",
     "@liveblocks/yjs": "^3.15.5",
     "pdfjs-dist": "^5.4.296",
@@ -178,6 +189,9 @@
     "yjs": "catalog:"
   },
   "peerDependenciesMeta": {
+    "@hocuspocus/server": {
+      "optional": true
+    },
     "@liveblocks/client": {
       "optional": true
     },
@@ -193,6 +207,7 @@
   },
   "devDependencies": {
     "@hocuspocus/provider": "catalog:",
+    "@hocuspocus/server": "2.15.3",
     "@liveblocks/client": "catalog:",
     "@liveblocks/yjs": "catalog:",
     "@superdoc/common": "workspace:*",

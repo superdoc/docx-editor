@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { Connection, Hocuspocus, type DirectConnection, type Document } from '@hocuspocus/server';
 import { applyUpdate, decodeSnapshot, encodeStateAsUpdate, snapshot, type Snapshot } from 'yjs';
+import { createHocuspocusBoundedTransport } from './bounded-transport.ts';
 import type { Authorize } from './auth/types.ts';
 import type { DocxAutosave } from './docx/types.ts';
 import { documentIdFromRoomName } from './room-name.ts';
@@ -16,6 +17,7 @@ export interface CollaborationServerOptions {
   docxAutosave: DocxAutosave | null;
   debounceMs?: number;
   maxDebounceMs?: number;
+  boundedTransferDirectory?: string;
 }
 
 export type CollaborationServer = Hocuspocus & {
@@ -167,6 +169,23 @@ export function createCollaborationServer(options: CollaborationServerOptions): 
     quiet: true,
     stopOnSignals: false,
     extensions: [
+      ...(options.boundedTransferDirectory && roomStore.coordination ? [createHocuspocusBoundedTransport({
+        directory: options.boundedTransferDirectory,
+        generation(connection) {
+          try {
+            return loadedAdmissionGeneration(connection.document, connection.context?.storageGeneration);
+          } catch {
+            return undefined;
+          }
+        },
+        principal(connection) {
+          const userId: unknown = connection.context?.userId;
+          return typeof userId === 'string' ? userId : '';
+        },
+        persist(connection) {
+          return storeDocument(connection.document.name, connection.document);
+        },
+      })] : []),
       {
         async beforeUnloadDocument({ documentName }) {
           for (let write = roomWrites.get(documentName); write; write = roomWrites.get(documentName)) {

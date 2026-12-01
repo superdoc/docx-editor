@@ -21,6 +21,9 @@ export {};
 --- superdoc/src/public/collaboration-worker.d.ts
 export {};
 
+--- superdoc/src/public/collaboration-server/bounded-transport.d.ts
+export {};
+
 --- superdoc/src/public/collaboration.d.ts
 export declare function resolveCollaborationRoomName(documentId: string): string;
 

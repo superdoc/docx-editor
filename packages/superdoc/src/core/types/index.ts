@@ -3331,7 +3331,7 @@ export interface SuperDocCollaborationConnectionChangePayload {
   state: SuperDocCollaborationConnectionState;
   previousState: SuperDocCollaborationConnectionState | null;
   kind: SuperDocCollaborationConnectionKind;
-  /** Extra transport detail, e.g. `reconnecting`, `transport-disconnected`, or `payload-too-large` when the server rejects an oversized message. */
+  /** Extra transport detail, e.g. `reconnecting`, `transport-disconnected`, `payload-too-large` when the server rejects an oversized message, or `bounded-transfer-unavailable` when the server lacks bounded transfer support. */
   detail: string | null;
   superdoc: SuperDoc;
 }

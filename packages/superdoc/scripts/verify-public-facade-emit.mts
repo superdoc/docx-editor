@@ -131,6 +131,14 @@ const FACADE_ENTRIES: FacadeEntry[] = [
     ticket: 'SD-5304',
   },
   {
+    name: 'collaboration-server (./collaboration-server)',
+    esm: path.join(PUBLIC_DIST, 'collaboration-server/bounded-transport.d.ts'),
+    cjs: null,
+    source: path.join(repoRoot, 'examples/collaboration-server/src/bounded-transport.ts'),
+    runsCommandSignatureProbe: false,
+    ticket: 'SD-5723',
+  },
+  {
     name: 'collaboration-validation (./collaboration-validation)',
     esm: path.join(PUBLIC_DIST, 'collaboration-validation.d.ts'),
     cjs: null,

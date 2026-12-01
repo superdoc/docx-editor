@@ -4,7 +4,7 @@ export const common = {
   cancel: 'Cancelar',
   downloadRecovery: 'Baixar cópia de recuperação',
   recoveryDownloadBeforeReload:
-    'O servidor rejeitou uma alteração de colaboração muito grande. Baixe sua cópia de recuperação antes de recarregar a página.',
+    'A colaboração foi interrompida. Baixe sua cópia de recuperação antes de recarregar a página.',
   recoveryPreparing: 'Preparando uma cópia de recuperação. Mantenha esta guia aberta.',
   recoveryStored: 'Uma cópia de recuperação foi salva neste navegador.',
   recoveryStorageFailed:

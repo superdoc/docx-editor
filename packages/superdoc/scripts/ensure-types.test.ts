@@ -46,6 +46,7 @@ function seedDist(files: Record<string, string>, { withEntries = true } = {}): S
     ? {
         'superdoc/src/public/index.d.ts': 'declare class SuperDoc {}\nexport { SuperDoc };\n',
         ...Object.fromEntries(publicEntries.map((entry) => [`superdoc/src/public/${entry}.d.ts`, 'export {};\n'])),
+        'superdoc/src/public/collaboration-server/bounded-transport.d.ts': 'export {};\n',
         'superdoc/src/public/collaboration.d.ts':
           'export declare function resolveCollaborationRoomName(documentId: string): string;\n',
       }

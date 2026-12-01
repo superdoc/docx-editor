@@ -217,6 +217,17 @@ async function main() {
           await timing.stage('npm/collaboration-validation', { parentId: 'npm' }, async () =>
             run('pnpm', ['run', 'build:collaboration-validation'], { env: buildEnv }),
           );
+          await timing.stage('npm/collaboration-server', { parentId: 'npm' }, async () =>
+            run(
+              'pnpm',
+              [
+                'exec', 'tsc', '-p', 'tsconfig.collaboration-server.json',
+                '--outDir', path.join(surfaceRoots.npm, 'collaboration-server'),
+                '--declarationDir', path.join(surfaceRoots.npm, 'superdoc/src/public/collaboration-server'),
+              ],
+              { env: buildEnv },
+            ),
+          );
           await timing.stage('npm/verify', { parentId: 'npm', command: 'pnpm run verify:npm' }, async () =>
             run('pnpm', ['run', 'verify:npm'], { env: buildEnv }),
           );

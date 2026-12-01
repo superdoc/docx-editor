@@ -1,0 +1,14 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "NodeNext",
+    "strict": true,
+    "skipLibCheck": true,
+    "declaration": true,
+    "noEmitOnError": true,
+    "outDir": "dist/collaboration-server",
+    "declarationDir": "dist/superdoc/src/public/collaboration-server",
+    "types": ["node"]
+  },
+  "files": ["../../examples/collaboration-server/src/bounded-transport.ts"]
+}

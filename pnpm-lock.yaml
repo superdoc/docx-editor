@@ -519,6 +519,9 @@ importers:
       '@superdoc/sdk':
         specifier: 2.26.0
         version: 2.26.0
+      lib0:
+        specifier: 0.2.117
+        version: 0.2.117
       yjs:
         specifier: ^13.6.24
         version: 13.6.31
@@ -1131,6 +1134,9 @@ importers:
       '@superdoc/docx-engine':
         specifier: 0.28.0
         version: 0.28.0(@hocuspocus/provider@2.15.3(y-protocols@1.0.7(yjs@13.6.31))(yjs@13.6.31))(@liveblocks/client@3.15.5(@types/json-schema@7.0.15))(@liveblocks/yjs@3.15.5(@types/json-schema@7.0.15)(yjs@13.6.31))(vue@3.5.32(typescript@5.9.3))(y-websocket@3.0.0(yjs@13.6.31))(yjs@13.6.31)
+      '@types/async-lock':
+        specifier: ^1.4.2
+        version: 1.4.2
       '@types/ws':
         specifier: 'catalog:'
         version: 8.18.1
@@ -1140,6 +1146,9 @@ importers:
       konva:
         specifier: 'catalog:'
         version: 10.2.5
+      lib0:
+        specifier: 'catalog:'
+        version: 0.2.117
       pdfjs-dist:
         specifier: 'catalog:'
         version: 5.5.207
@@ -1167,6 +1176,9 @@ importers:
     devDependencies:
       '@hocuspocus/provider':
         specifier: ^2.13.6
+        version: 2.15.3(y-protocols@1.0.7(yjs@13.6.31))(yjs@13.6.31)
+      '@hocuspocus/server':
+        specifier: 2.15.3
         version: 2.15.3(y-protocols@1.0.7(yjs@13.6.31))(yjs@13.6.31)
       '@liveblocks/client':
         specifier: ^3.15.5
@@ -4106,6 +4118,9 @@ packages:
 
   '@types/aria-query@5.0.4':
     resolution: {integrity: sha512-rfT93uj5s0PRL7EzccGMs3brplhcrghnDoV26NqKhCAS1hVo+WdNsPvE/yb6ilfr5hi2MEk6d5EWJTKdxg8jVw==}
+
+  '@types/async-lock@1.4.2':
+    resolution: {integrity: sha512-HlZ6Dcr205BmNhwkdXqrg2vkFMN2PluI7Lgr8In3B3wE5PiQHhjRqtW/lGdVU9gw+sM0JcIDx2AN+cW8oSWIcw==}
 
   '@types/babel__core@7.20.5':
     resolution: {integrity: sha512-qoQprZvz5wQFJwMDqeseRXWv3rqMvhgpbXFfVyWhbx9X47POIA6i/+dXefEmZKoAgOaTdaIgNSMqMIU61yRyzA==}
@@ -12770,6 +12785,8 @@ snapshots:
   '@types/argparse@1.0.38': {}
 
   '@types/aria-query@5.0.4': {}
+
+  '@types/async-lock@1.4.2': {}
 
   '@types/babel__core@7.20.5':
     dependencies:

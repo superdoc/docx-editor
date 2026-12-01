@@ -4,7 +4,7 @@ A starting point for the server that SuperDoc V2 collaboration connects to. Copy
 repository, deploy it on your infrastructure, and point SuperDoc at it with `providerType: 'hocuspocus'`.
 The guide [Deploy a collaboration server](https://docs.superdoc.dev/editor/collaboration/deploy-a-server)
 explains the decisions behind it and covers access checks, room storage, creating, deleting and resetting
-rooms, saving DOCX files, and adding a server-side agent.
+rooms, saving DOCX files, adding a server-side agent, and adding bounded transfers to your own Hocuspocus server.
 
 It is a [Hocuspocus](https://tiptap.dev/docs/hocuspocus) server that stores every room, so a room survives a
 page refresh, the last person leaving, and a server restart. Without storage, Hocuspocus drops a room as soon
@@ -83,6 +83,7 @@ so it can fetch a fresh token.
 | `PORT`                      | `1234`                   | Port to listen on.                                                    |
 | `HOST`                      | `127.0.0.1`              | Address to listen on. Use `0.0.0.0` to accept connections from other machines. |
 | `COLLABORATION_STORAGE_DIR` | `./collaboration-data`   | Directory for room files. Must be on a persistent disk.               |
+| `COLLABORATION_TRANSFER_DIR` | Under the storage directory | Persistent bounded-transfer checkpoint directory owned by this server instance. |
 | `COLLABORATION_AUTH_SECRET` | none                     | Signing secret for the example tokens, at least 32 characters. Required unless access checks are off. |
 | `COLLABORATION_AUTH`        | `example-token`          | Set to `none` to turn access checks off. Only for a private network: anyone who can reach the server can then open any room. |
 | `COLLABORATION_DOCX`        | `autosave`               | Set to `off` to stop saving DOCX files.                               |
@@ -90,8 +91,7 @@ so it can fetch a fresh token.
 | `COLLABORATION_DOCX_IDLE_MS`| `10000`                  | How long a room must go without edits before it is saved.             |
 | `COLLABORATION_SQLITE_FILE` | none                    | Store rooms in this SQLite file instead of `COLLABORATION_STORAGE_DIR`. See [Several processes on one host](#several-processes-on-one-host). |
 
-Room names on the server include SuperDoc's prefix: `documentId: 'contract-42'` arrives as
-`sd2/v2.1/contract-42`.
+Room names on the server include SuperDoc's prefix: `documentId: 'contract-42'` arrives as `sd2/v2.1/contract-42`.
 
 ## Store rooms elsewhere
 

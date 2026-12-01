@@ -1769,13 +1769,17 @@ export class SuperDoc extends EventEmitter<SuperDocEventMap> {
         scope: snapshot.state === 'failed' ? 'unknown' : (snapshot.scope ?? 'unknown'),
       };
       const previousSession = this.#v2SessionState;
-      if (snapshot.scope === 'readonly' || (snapshot.state === 'failed' && snapshot.detail !== 'payload-too-large')) {
+      const recoverableFailure =
+        snapshot.detail === 'payload-too-large' ||
+        snapshot.detail === 'bounded-transfer-unavailable' ||
+        snapshot.detail === 'bounded-transfer-resume-unavailable';
+      if (snapshot.scope === 'readonly' || (snapshot.state === 'failed' && !recoverableFailure)) {
         writableRecoveryKey = undefined;
       }
       if (session.state === 'synced' && session.scope === 'read-write') {
         writableRecoveryKey = this.config.collaborationRecoveryKey?.trim();
       }
-      if (snapshot.state === 'failed' && snapshot.detail === 'payload-too-large' && !this.#v2RecoveryNotice) {
+      if (snapshot.state === 'failed' && recoverableFailure && !this.#v2RecoveryNotice) {
         this.#showV2RecoveryNotice(editor, documentId, writableRecoveryKey);
       }
       if (
@@ -1817,6 +1821,14 @@ export class SuperDoc extends EventEmitter<SuperDocEventMap> {
             if (snapshot.detail === 'payload-too-large') {
               exception.error = new Error(
                 'The collaboration server rejected a message as too large. Export the document to keep a local DOCX copy of your changes.',
+              );
+            } else if (snapshot.detail === 'bounded-transfer-unavailable') {
+              exception.error = new Error(
+                'The collaboration server does not support the bounded transfers this change requires. Upgrade the server to a version with bounded transfer support, and export the document to keep a local DOCX copy of your changes.',
+              );
+            } else if (snapshot.detail === 'bounded-transfer-resume-unavailable') {
+              exception.error = new Error(
+                'The collaboration connection could not resume. Export the document to keep a local DOCX copy of your changes.',
               );
             }
             this.emit('exception', exception);

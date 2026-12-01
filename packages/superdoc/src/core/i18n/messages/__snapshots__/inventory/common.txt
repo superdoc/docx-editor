@@ -7,9 +7,9 @@ common.downloadRecovery
   pt-BR: Baixar cópia de recuperação
   es:    Descargar copia de recuperación
 common.recoveryDownloadBeforeReload
-  en:    The server rejected a large collaboration change. Download your recovery copy before reloading.
-  pt-BR: O servidor rejeitou uma alteração de colaboração muito grande. Baixe sua cópia de recuperação antes de recarregar a página.
-  es:    El servidor rechazó un cambio grande de colaboración. Descargue su copia de recuperación antes de volver a cargar la página.
+  en:    Collaboration stopped. Download your recovery copy before reloading.
+  pt-BR: A colaboração foi interrompida. Baixe sua cópia de recuperação antes de recarregar a página.
+  es:    Se detuvo la colaboración. Descargue su copia de recuperación antes de volver a cargar la página.
 common.recoveryPreparing
   en:    Preparing a recovery copy. Keep this tab open.
   pt-BR: Preparando uma cópia de recuperação. Mantenha esta guia aberta.

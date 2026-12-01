@@ -9,6 +9,7 @@ export const requiredEntryPoints = [
   'superdoc/src/public/ui-vue.d.cts',
   'superdoc/src/public/collaboration-upgrade-engine.d.ts',
   'superdoc/src/public/collaboration-upgrade-engine.d.cts',
+  'superdoc/src/public/collaboration-server/bounded-transport.d.ts',
   'superdoc/src/public/collaboration.d.ts',
   'superdoc/src/public/collaboration.d.cts',
   'superdoc/src/public/collaboration-validation.d.ts',
@@ -153,6 +154,11 @@ export const publicContract: Record<
       subpath: './collaboration',
       tier: 'supported',
       note: 'Import-safe browser and server collaboration room resolver; routes through src/public/collaboration.ts',
+    },
+    {
+      subpath: './collaboration-server',
+      tier: 'supported',
+      note: 'Node ESM extension for bounded Hocuspocus transfers',
     },
     {
       subpath: './collaboration-validation',

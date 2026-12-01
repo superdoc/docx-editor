@@ -339,46 +339,66 @@ describe('FloatingComments sidebar continuity', () => {
     }
   });
 
-  it.each([false, true])('keeps the pending composer beside its selected page (worker presentation: %s)', async (committed) => {
-    const source = metricsHandle();
-    superdocStore.documents[0].getEditor = () =>
-      ({ pageMetrics: source.handle }) as ReturnType<NonNullable<RuntimeDocument['getEditor']>>;
-    if (committed) publishPageInstances();
-    const updateContext = vi.fn();
-    if (committed) commentsStore.committedReviewPresentations['doc-1']!.updateContext = updateContext;
-    const wrapper = await mountSidebar([{ id: 'c-a', top: 20 }], { tracked: false });
-    try {
-      commentsStore.pendingComment = makeComment('draft');
-      commentsStore.editorCommentPositions.pending = { ...makePosition('pending', 200), pageIndex: 0 };
-      await settleLayout();
-      if (committed) {
-        const input = updateContext.mock.lastCall?.[0];
-        expect(input.pending).toMatchObject({ anchorTop: 200, pageIndex: 0 });
-        const presentation = commentsStore.committedReviewPresentations['doc-1']!;
-        commentsStore.committedReviewPresentations = { 'doc-1': { ...presentation, instances: [
-          ...presentation.instances,
-          { id: 'pending', rowId: 'pending', threadId: 'pending', pageIndex: input.pending.pageIndex,
-            positionKey: null, positionEntry: null, anchorTop: 200, anchorBottom: 200, top: 200,
-            height: 110, isPrimary: true, isOffscreenReviewCard: false, mount: true },
-        ] } };
+  it.each([false, true])(
+    'keeps the pending composer beside its selected page (worker presentation: %s)',
+    async (committed) => {
+      const source = metricsHandle();
+      superdocStore.documents[0].getEditor = () =>
+        ({ pageMetrics: source.handle }) as ReturnType<NonNullable<RuntimeDocument['getEditor']>>;
+      if (committed) publishPageInstances();
+      const updateContext = vi.fn();
+      if (committed) commentsStore.committedReviewPresentations['doc-1']!.updateContext = updateContext;
+      const wrapper = await mountSidebar([{ id: 'c-a', top: 20 }], { tracked: false });
+      try {
+        commentsStore.pendingComment = makeComment('draft');
+        commentsStore.editorCommentPositions.pending = { ...makePosition('pending', 200), pageIndex: 0 };
         await settleLayout();
+        if (committed) {
+          const input = updateContext.mock.lastCall?.[0];
+          expect(input.pending).toMatchObject({ anchorTop: 200, pageIndex: 0 });
+          const presentation = commentsStore.committedReviewPresentations['doc-1']!;
+          commentsStore.committedReviewPresentations = {
+            'doc-1': {
+              ...presentation,
+              instances: [
+                ...presentation.instances,
+                {
+                  id: 'pending',
+                  rowId: 'pending',
+                  threadId: 'pending',
+                  pageIndex: input.pending.pageIndex,
+                  positionKey: null,
+                  positionEntry: null,
+                  anchorTop: 200,
+                  anchorBottom: 200,
+                  top: 200,
+                  height: 110,
+                  isPrimary: true,
+                  isOffscreenReviewCard: false,
+                  mount: true,
+                },
+              ],
+            },
+          };
+          await settleLayout();
+        }
+        const composer = wrapper.get('[data-comment-id="pending"]').element as HTMLElement;
+        expect(130 + parseFloat(composer.style.left)).toBe(10);
+        expect(composer.dataset.commentPageIndex).toBe('0');
+        const top = composer.style.top;
+        source.emit(metrics(0.75));
+        await settleLayout();
+        expect(composer.style.left).toBe('-90px');
+        outerScrollTop = 180;
+        window.dispatchEvent(new Event('resize'));
+        await settleLayout();
+        expect(composer.style.left).toBe('-90px');
+        expect(composer.style.top).toBe(top);
+      } finally {
+        wrapper.unmount();
       }
-      const composer = wrapper.get('[data-comment-id="pending"]').element as HTMLElement;
-      expect(130 + parseFloat(composer.style.left)).toBe(10);
-      expect(composer.dataset.commentPageIndex).toBe('0');
-      const top = composer.style.top;
-      source.emit(metrics(0.75));
-      await settleLayout();
-      expect(composer.style.left).toBe('-90px');
-      outerScrollTop = 180;
-      window.dispatchEvent(new Event('resize'));
-      await settleLayout();
-      expect(composer.style.left).toBe('-90px');
-      expect(composer.style.top).toBe(top);
-    } finally {
-      wrapper.unmount();
-    }
-  });
+    },
+  );
 
   it('clears neighboring paper after packed height and zoom updates using its own document origin (SD-8406 R1)', async () => {
     const snapshot = (scale: number) => {

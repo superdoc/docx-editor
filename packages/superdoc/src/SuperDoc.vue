@@ -1001,7 +1001,8 @@ const setSubDocumentRoot = (doc: ShellDocument | null | undefined, el: HTMLEleme
 };
 
 const readDocumentPaintOrigin = (documentId: string | undefined) =>
-  (documentId && subDocumentRoots.get(documentId)?.querySelector('[data-sd-worker-dom-root]')?.getBoundingClientRect()) ||
+  (documentId &&
+    subDocumentRoots.get(documentId)?.querySelector('[data-sd-worker-dom-root]')?.getBoundingClientRect()) ||
   null;
 
 const clearV2RuntimeRegistration = (documentId: string) => {

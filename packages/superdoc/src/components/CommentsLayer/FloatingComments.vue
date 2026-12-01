@@ -4,12 +4,13 @@ const _heightsCache: Record<string, number> = {};
 
 <script setup lang="ts">
 import { storeToRefs } from 'pinia';
-import { ref, computed, nextTick, watch, onMounted, onBeforeUnmount } from 'vue';
+import { ref, shallowRef, computed, nextTick, watch, onMounted, onBeforeUnmount } from 'vue';
 import type { PropType, Ref } from 'vue';
 import { useCommentsStore } from '../../stores/comments-store';
 import { useSuperdocStore } from '../../stores/superdoc-store';
-import type { Document as SuperDocDocument } from '../../core/types/index.js';
+import type { RuntimeDocument as SuperDocDocument } from '../../core/types/index.js';
 import CommentDialog from './CommentDialog.vue';
+import type { PageMetricsSnapshot } from '../../public/ui/page-metrics.js';
 import { isFiniteNumber } from '../../helpers/is-finite-number.js';
 import type { CommentModel } from './use-comment';
 import type {
@@ -22,6 +23,7 @@ import type {
   ViewportRange,
 } from '../../stores/helpers/review-presentation.js';
 import {
+  resolveFloatingCommentPageOffset,
   resolveRemovedReviewCardContinuityTarget,
   resolveOffscreenFloatingCardTop,
   shouldMountFloatingCommentDialog,
@@ -140,11 +142,32 @@ const props = defineProps({
     type: Object as PropType<SuperDocDocument>,
     required: true,
   },
+  isWebLayout: { type: Boolean, default: false },
+  getDocumentPaintOrigin: {
+    type: Function as PropType<() => { top: number } | null>,
+    default: undefined,
+  },
   parent: {
     type: Object as PropType<HTMLElement>,
     required: true,
   },
 });
+
+const pageMetricsSnapshot = shallowRef<PageMetricsSnapshot | null>(null);
+watch(
+  () => [props.currentDocument, props.isWebLayout, props.currentDocument.getEditor?.()?.pageMetrics] as const,
+  ([document, isWebLayout, metrics], _previous, onCleanup) => {
+    pageMetricsSnapshot.value = null;
+    if (document.type === 'application/pdf' || isWebLayout || !metrics) return;
+    pageMetricsSnapshot.value = metrics.getSnapshot();
+    onCleanup(
+      metrics.subscribe((snapshot) => {
+        pageMetricsSnapshot.value = snapshot;
+      }),
+    );
+  },
+  { immediate: true },
+);
 
 const superdocStore = useSuperdocStore();
 const piniaCommentsStore = useCommentsStore();
@@ -531,6 +554,7 @@ const allPositions = computed(() => {
     if (typeof pendingTop === 'number' && !isNaN(pendingTop)) {
       positions.push({
         id: 'pending',
+        pageIndex: editorCommentPositions.value.pending?.pageIndex ?? null,
         anchorTop: pendingTop,
         anchorBottom: pendingTop,
         hasAnchorGeometry: true,
@@ -588,6 +612,25 @@ const readReviewViewport = (): ReviewViewport | null => {
     stageOffsetY: stage.top - rail.top,
   };
 };
+const pageOffsets = computed(() => {
+  void viewportRevision.value;
+  const presentation = committedPresentation.value;
+  const origin = presentation?.readPaintOrigin?.() ?? props.getDocumentPaintOrigin?.();
+  const rail = floatingCommentsContainer.value?.getBoundingClientRect();
+  const stageOffsetY = origin && rail ? origin.top - rail.top : null;
+  return new Map(
+    allPositions.value.map((position) => {
+      const railTranslation = presentation || position.isOffscreenReviewCard ? 0 : sidebarOffsetY.value;
+      const card = isFiniteNumber(stageOffsetY)
+        ? {
+            top: position.top + railTranslation - stageOffsetY,
+            height: measuredHeights.value[position.id] || position.height,
+          }
+        : undefined;
+      return [position.id, resolveFloatingCommentPageOffset(pageMetricsSnapshot.value, position.pageIndex, card)];
+    }),
+  );
+});
 const measuredReviewContext = computed((): ReviewContextInput | null => {
   const presentation = committedPresentation.value;
   const viewport = readReviewViewport();
@@ -624,7 +667,11 @@ const measuredReviewContext = computed((): ReviewContextInput | null => {
     viewport,
     pending:
       pendingComment.value?.fileId === props.currentDocument.id && getPendingAnchorTop() != null
-        ? { anchorTop: getPendingAnchorTop(), height: measuredHeights.value.pending || ESTIMATED_HEIGHT }
+        ? {
+            anchorTop: getPendingAnchorTop(),
+            height: measuredHeights.value.pending || ESTIMATED_HEIGHT,
+            pageIndex: editorCommentPositions.value.pending?.pageIndex ?? null,
+          }
         : null,
     measurements: instances
       .filter((instance) => measuredHeights.value[instance.id] > 0)
@@ -1423,6 +1470,7 @@ onBeforeUnmount(() => {
           // Only the legacy translated rail needs compensation for excluded rows.
           top: (pos.isOffscreenReviewCard && !committedPresentation ? pos.top - sidebarOffsetY : pos.top) + 'px',
           height: pos.height + 'px',
+          left: pageOffsets.get(pos.id) + 'px',
           transition: committedPresentation || disableInstantLayoutTransitions ? 'none' : undefined,
           visibility: pos.instanceRef?.provisional ? 'hidden' : undefined,
         }"

@@ -1000,6 +1000,10 @@ const setSubDocumentRoot = (doc: ShellDocument | null | undefined, el: HTMLEleme
   else subDocumentRoots.delete(doc.id);
 };
 
+const readDocumentPaintOrigin = (documentId: string | undefined) =>
+  (documentId && subDocumentRoots.get(documentId)?.querySelector('[data-sd-worker-dom-root]')?.getBoundingClientRect()) ||
+  null;
+
 const clearV2RuntimeRegistration = (documentId: string) => {
   clearV2ReviewTargetSidebarSync(documentId);
   clearV2CommandShortcutBinding(documentId);
@@ -4082,6 +4086,8 @@ const whiteboardInteractive = computed(() => whiteboardEnabled.value);
           v-for="doc in documentsWithConverations"
           :parent="layers!"
           :current-document="doc"
+          :is-web-layout="proxy.$superdoc.config.viewOptions?.layout === 'web'"
+          :get-document-paint-origin="() => readDocumentPaintOrigin(doc.id)"
         />
       </div>
     </div>

@@ -1,3 +1,4 @@
+import type { PageMetricsSnapshot } from '../../public/ui/page-metrics.js';
 import { isFiniteNumber } from '../../helpers/is-finite-number';
 
 type OptionalNumber = number | null | undefined;
@@ -117,4 +118,45 @@ export const resolveRemovedReviewCardContinuityTarget = ({
   }
 
   return null;
+};
+
+export const resolveFloatingCommentPageOffset = (
+  snapshot: PageMetricsSnapshot | null | undefined,
+  pageIndex: OptionalNumber,
+  card?: { top: number; height: number },
+): number => {
+  if (!snapshot || !isFiniteNumber(pageIndex) || !Number.isInteger(pageIndex) || pageIndex < 0) return 0;
+  const pageWidth = snapshot.pages.find((page) => page.pageIndex === pageIndex)?.base.widthPx;
+  const widestWidth = snapshot.widestPageWidthPx;
+  const scale = snapshot.zoom.scale;
+  if (
+    !isFiniteNumber(pageWidth) ||
+    pageWidth <= 0 ||
+    !isFiniteNumber(widestWidth) ||
+    widestWidth < pageWidth ||
+    !isFiniteNumber(scale) ||
+    scale <= 0
+  )
+    return 0;
+  const pageOffset = (width: number) => (Math.round((widestWidth - width) / 2) + width - widestWidth) * scale;
+  let offset = pageOffset(pageWidth);
+  if (card && isFiniteNumber(card.top) && isFiniteNumber(card.height) && card.height > 0) {
+    for (const page of snapshot.pages) {
+      const band = page.viewport;
+      if (
+        band &&
+        isFiniteNumber(band.yPx) &&
+        isFiniteNumber(band.heightPx) &&
+        band.heightPx > 0 &&
+        card.top < band.yPx + band.heightPx &&
+        card.top + card.height > band.yPx &&
+        isFiniteNumber(page.base.widthPx) &&
+        page.base.widthPx > 0 &&
+        page.base.widthPx <= widestWidth
+      ) {
+        offset = Math.max(offset, pageOffset(page.base.widthPx));
+      }
+    }
+  }
+  return isFiniteNumber(offset) ? offset : 0;
 };

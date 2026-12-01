@@ -205,8 +205,10 @@ export interface BlocksMergeFailureResult {
 }
 export type BlocksMergeResult = BlocksMergeSuccessResult | BlocksMergeFailureResult;
 export interface BlocksMoveInput {
-  /** Paragraph to move. */
+  /** Paragraph to move, or the first paragraph of a direct-mode range. */
   source: BlockNodeAddress;
+  /** Inclusive last paragraph of a contiguous top-level body range. Omit for a single-paragraph move. */
+  sourceEnd?: BlockNodeAddress;
   /** Destination anchor paragraph in the same story. */
   destination: BlockNodeAddress;
   /** Whether to place `source` before or after `destination`. */

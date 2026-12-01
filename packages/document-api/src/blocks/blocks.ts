@@ -357,6 +357,7 @@ function validateBlocksMoveInput(input: BlocksMoveInput): void {
     });
   }
   validateBlockNodeAddressParagraph(input.source, 'blocks.move', 'source');
+  if (input.sourceEnd !== undefined) validateBlockNodeAddressParagraph(input.sourceEnd, 'blocks.move', 'sourceEnd');
   validateBlockNodeAddressParagraph(input.destination, 'blocks.move', 'destination');
   if (input.placement !== 'before' && input.placement !== 'after') {
     throw new DocumentApiValidationError('INVALID_INPUT', 'blocks.move placement must be "before" or "after".', {
@@ -395,7 +396,7 @@ export function executeBlocksMerge(
   return adapter.merge(input, normalizeMutationOptions(options));
 }
 export function executeBlocksMove(
-  adapter: BlocksAdapter,
+  adapter: BlocksAdapter | Pick<BlocksAdapter, 'move'>,
   input: BlocksMoveInput,
   options?: MutationOptions,
 ): BlocksMoveResult {

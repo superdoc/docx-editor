@@ -6150,6 +6150,7 @@ const operationSchemas: Record<OperationId, OperationSchemaSet> = {
     input: objectSchema(
       {
         source: blockNodeAddressSchema,
+        sourceEnd: blockNodeAddressSchema,
         destination: blockNodeAddressSchema,
         placement: { enum: ['before', 'after'] },
       },

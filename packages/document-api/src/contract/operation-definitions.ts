@@ -1193,9 +1193,9 @@ export const OPERATION_DEFINITIONS = {
   'blocks.move': {
     memberPath: 'blocks.move',
     description:
-      'Move a paragraph within the same story to a new anchor paragraph (before or after). Cross-story and relationship-bearing moves reject with named reasons. Tracked-mode authoring emits paired `<w:moveFrom>` / `<w:moveTo>` review state with explicit move range marker identity; safe content (no comment/bookmark/permission anchors and no pre-existing tracked wrappers) is required for tracked authoring.',
+      'Move a paragraph within the same story to a new anchor paragraph (before or after). Direct-mode calls can supply an inclusive sourceEnd to move contiguous top-level body paragraphs in one edit. The destination must be outside the range. Ranges that would disturb structural markup or cross-paragraph anchors reject. An already-in-place range does not create a transaction. Cross-story and relationship-bearing moves reject with named reasons. Tracked-mode authoring emits paired `<w:moveFrom>` / `<w:moveTo>` review state with explicit move range marker identity; safe content (no comment/bookmark/permission anchors and no pre-existing tracked wrappers) is required for tracked authoring.',
     expectedResult:
-      'Returns a BlocksMoveResult; on success carries the moved paragraph address plus affectedStories and a txId. Tracked-mode results include `trackedChangeRefs` pointing at the paired move review entity.',
+      'Returns a BlocksMoveResult; `moved` is the original source address. A committed edit carries affectedStories and a txId. Tracked-mode results include `trackedChangeRefs` pointing at the paired move review entity.',
     requiresDocumentContext: true,
     metadata: mutationOperation({
       idempotency: 'non-idempotent',
@@ -1207,6 +1207,8 @@ export const OPERATION_DEFINITIONS = {
         'CAPABILITY_UNAVAILABLE',
         'INVALID_CONTEXT',
         'INVALID_INPUT',
+        'PERMISSION_DENIED',
+        'REVISION_MISMATCH',
       ],
       throws: [...T_NOT_FOUND_CAPABLE, 'INVALID_TARGET', 'INVALID_INPUT'],
       returnsReceipt: true,

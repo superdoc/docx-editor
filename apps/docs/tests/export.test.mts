@@ -172,6 +172,7 @@ test('ends every section sidebar with the Resources group and no section links',
   const page = (path: string) => readFile(new URL(`../out/${path}/index.html`, import.meta.url), 'utf8');
   const resourcesGroup = [
     'How SuperDoc works',
+    'Word compatibility',
     'Package compatibility',
     'Security',
     'Migrate from v1',

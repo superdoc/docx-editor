@@ -3,6 +3,7 @@
   "root": true,
   "pages": [
     "how-superdoc-works",
+    "word-compatibility",
     "package-compatibility",
     "security",
     "[Migrate from v1](/editor/migrate-from-v1/overview)",

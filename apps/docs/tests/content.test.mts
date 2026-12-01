@@ -580,6 +580,7 @@ const registeredComponents = new Set([
   'EditorDemo',
   'FileDownload',
   'FontResolutionExplorer',
+  'WordCompatibilityTable',
   'FrameworkExample',
   'FrameworkExampleTabs',
   'HyperlinksConfigReference',
@@ -4720,6 +4721,7 @@ test('every sidebar section ends with the Resources group, and the section picke
   assert.equal(resources.root, true);
   assert.deepEqual(resources.pages, [
     'how-superdoc-works',
+    'word-compatibility',
     'package-compatibility',
     'security',
     '[Migrate from v1](/editor/migrate-from-v1/overview)',

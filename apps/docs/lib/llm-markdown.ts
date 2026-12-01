@@ -24,6 +24,7 @@ import { rulerConfigExplorer } from './ruler-config-explorer';
 import { searchConfigExplorer } from './search-config-explorer';
 import { toolbarConfigExplorer } from './toolbar-config-explorer';
 import { renderTemplatePopulationMarkdown } from './template-population';
+import { renderWordCompatibilityMarkdown } from './word-compatibility';
 
 export const llmPlaceholderComponents = [
   'Callout',
@@ -59,6 +60,7 @@ export const llmPlaceholderComponents = [
   'EditorDemo',
   'FileDownload',
   'FontResolutionExplorer',
+  'WordCompatibilityTable',
   'FrameworkExample',
   'FrameworkExampleTabs',
   'HyperlinksConfigReference',
@@ -365,6 +367,9 @@ export function renderLLMMarkdown(markdown: string) {
     },
     FontResolutionExplorer() {
       return renderFontResolutionExplorerMarkdown();
+    },
+    WordCompatibilityTable() {
+      return renderWordCompatibilityMarkdown();
     },
     FrameworkExample({ attributes, children }) {
       const framework = textAttribute(attributes, 'framework') ?? 'Framework';

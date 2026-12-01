@@ -11,7 +11,7 @@ import {
 } from '../../engine-prepared-input.mts';
 import { packCiSuperdocBuildArtifact } from '../../ci-superdoc-build-artifact.mts';
 import { writeEngineConsumerArtifactReceipt } from '../../ci-docx-engine-artifact.mts';
-import { writePublicOutputReceipt } from '../../../packages/superdoc/scripts/public-output-receipt.mjs';
+import { writePublicOutputReceipt } from '../../../packages/superdoc/scripts/public-output-receipt.mts';
 import { ENGINE_NATIVE_RUNTIME_EXPORTS } from '../../engine-native-runtime.mts';
 
 export interface CiSuperdocFixture {

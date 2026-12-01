@@ -17,7 +17,7 @@ export type UiDocRoute = OperationId | DocumentApiAliasRoute | InternalUiDocRout
  * The original v2-native command ids. These are the historically stable
  * `superdoc/ui` built-ins; the broader catalog below adds v1 headless-toolbar
  * coverage. Kept as a named export because it is part of the public `superdoc/ui`
- * surface (`verify-public-facade-emit.cjs`, consumer typechecks).
+ * surface (`verify-public-facade-emit.mts`, consumer typechecks).
  */
 export const BUILT_IN_COMMAND_IDS = {
   bold: 'bold',

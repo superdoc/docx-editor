@@ -23,4 +23,4 @@ There is no baseline or grandfathering: fix the tag.
 The scanner skips `*.d.ts`, `*.test.ts`, `*.spec.ts`, and `dev/`, `__mocks__/`, and `__fixtures__/`
 directories. `.js` files use JSDoc as their type system under `// @ts-check`; `check-jsdoc.cjs` covers them.
 
-Run it locally with `node packages/superdoc/scripts/check-jsdoc-hygiene-ts.cjs`.
+Run it locally with `node packages/superdoc/scripts/check-jsdoc-hygiene-ts.mts`.

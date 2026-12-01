@@ -28,10 +28,13 @@ import {
 } from './engine-prepared-input.mts';
 import { ARTIFACT_TREE_SCHEMA, artifactCanonicalSha256, canonicalArtifactJson } from './superdoc-artifact-store.mts';
 import {
+  type PublicEngineInput,
+  type PublicRecord,
+  normalizeEngineInput,
   readPublicOutputSelection,
   sealPublicArtifactObject,
   verifyPublicOutputReceipt,
-} from '../packages/superdoc/scripts/public-output-receipt.mjs';
+} from '../packages/superdoc/scripts/public-output-receipt.mts';
 import { type EngineConsumerReceipt, verifyEngineConsumerArtifact } from './ci-docx-engine-artifact.mts';
 import {
   ENGINE_NATIVE_RUNTIME_ID,
@@ -106,7 +109,7 @@ interface CiBuildComponent {
 interface CiBuildManifestSource {
   publicProducerReceiptDigest: string;
   publicSourceIdentityDigest: string;
-  publicSourceHeadSha: string;
+  publicSourceHeadSha: string | undefined;
   engineProducerReceiptDigest: string;
   engineConsumerReceiptDigest: string;
   engineProducerReceipt: EngineProducerReceipt;
@@ -142,33 +145,32 @@ interface PublicSurfaceRoots {
   cdn?: string;
 }
 
+type PreparedPublicEngineInput = Extract<PublicEngineInput, { mode: 'prepared' }>;
+
 interface PublicProducerReceipt {
   digest: string;
   target: unknown;
   package: unknown;
-  sourceIdentity: { digest: string; headSha: string };
-  engineInput: { mode: unknown; producerReceiptDigest: string };
+  sourceIdentity: { digest: string; headSha: string | undefined };
+  engineInput: PublicEngineInput;
 }
 
-interface PublicOutputVerification {
-  packageRoot: string;
-  v2Root?: string;
-  requiredSurfaces: readonly string[];
-  env?: NodeJS.ProcessEnv;
-  surfaceRoots?: PublicSurfaceRoots | null;
-  receiptPath?: string;
-  verifyEngineInput?: boolean;
+function publicProducerReceipt(receipt: PublicRecord): PublicProducerReceipt {
+  const { digest, sourceIdentity } = receipt;
+  if (typeof digest !== 'string' || !isRecord(sourceIdentity) || typeof sourceIdentity.digest !== 'string') {
+    throw new Error('Verified public producer receipt has no digest or source identity.');
+  }
+  return {
+    digest,
+    target: receipt.target,
+    package: receipt.package,
+    sourceIdentity: {
+      digest: sourceIdentity.digest,
+      headSha: typeof sourceIdentity.headSha === 'string' ? sourceIdentity.headSha : undefined,
+    },
+    engineInput: normalizeEngineInput(receipt.engineInput),
+  };
 }
-
-interface PublicOutputReceipts {
-  readSelection(options: { packageRoot: string }): { receiptPath: string; surfaceRoots: PublicSurfaceRoots };
-  verify(options: PublicOutputVerification): PublicProducerReceipt;
-}
-
-const publicOutputReceipts: PublicOutputReceipts = {
-  readSelection: readPublicOutputSelection,
-  verify: verifyPublicOutputReceipt,
-};
 
 export type CiSuperdocCommandRunner = (
   command: string,
@@ -531,11 +533,13 @@ function validateEngineProducerReceipt(receipt: unknown, expectedDigest: unknown
 
 function createManifest({
   publicReceipt,
+  engineInput,
   engineReceipt,
   engineProducerReceipt,
   components,
 }: {
   publicReceipt: PublicProducerReceipt;
+  engineInput: PreparedPublicEngineInput;
   engineReceipt: EngineConsumerReceipt;
   engineProducerReceipt: EngineProducerReceipt;
   components: PackedComponent[];
@@ -548,7 +552,7 @@ function createManifest({
       publicProducerReceiptDigest: publicReceipt.digest,
       publicSourceIdentityDigest: publicReceipt.sourceIdentity.digest,
       publicSourceHeadSha: publicReceipt.sourceIdentity.headSha,
-      engineProducerReceiptDigest: publicReceipt.engineInput.producerReceiptDigest,
+      engineProducerReceiptDigest: engineInput.producerReceiptDigest,
       engineConsumerReceiptDigest: engineReceipt.digest,
       engineProducerReceipt,
     },
@@ -786,17 +790,19 @@ function verifyStagedComponents({
 }): { engine: ReturnType<typeof verifyEngineConsumerArtifact>; publicReceipt: PublicProducerReceipt } {
   const byId = new Map(manifest.components.map((component) => [component.id, component]));
   const receiptPath = path.join(stagedRoot(stagingRoots, 'public-receipt'), 'public-producer-receipt.json');
-  const publicReceipt = publicOutputReceipts.verify({
-    packageRoot: path.join(workspaceRoot, 'packages', 'superdoc'),
-    v2Root,
-    requiredSurfaces: ['npm', 'cdn'],
-    surfaceRoots: {
-      npm: stagedRoot(stagingRoots, 'public-npm'),
-      cdn: stagedRoot(stagingRoots, 'public-cdn'),
-    },
-    receiptPath,
-    verifyEngineInput: false,
-  });
+  const publicReceipt = publicProducerReceipt(
+    verifyPublicOutputReceipt({
+      packageRoot: path.join(workspaceRoot, 'packages', 'superdoc'),
+      v2Root,
+      requiredSurfaces: ['npm', 'cdn'],
+      surfaceRoots: {
+        npm: stagedRoot(stagingRoots, 'public-npm'),
+        cdn: stagedRoot(stagingRoots, 'public-cdn'),
+      },
+      receiptPath,
+      verifyEngineInput: false,
+    }),
+  );
   if (
     publicReceipt.digest !== manifest.source.publicProducerReceiptDigest ||
     publicReceipt.sourceIdentity.digest !== manifest.source.publicSourceIdentityDigest ||
@@ -960,15 +966,17 @@ export function packCiSuperdocBuildArtifact({
   env?: NodeJS.ProcessEnv;
   checkpoint?: Checkpoint;
 } = {}): { archivePath: string; manifest: CiBuildManifest } {
-  const selection = publicOutputReceipts.readSelection({ packageRoot });
-  const publicReceipt = publicOutputReceipts.verify({
-    packageRoot,
-    v2Root,
-    requiredSurfaces: ['npm', 'cdn'],
-    surfaceRoots: selection.surfaceRoots,
-    receiptPath: selection.receiptPath,
-    env,
-  });
+  const selection = readPublicOutputSelection({ packageRoot });
+  const publicReceipt = publicProducerReceipt(
+    verifyPublicOutputReceipt({
+      packageRoot,
+      v2Root,
+      requiredSurfaces: ['npm', 'cdn'],
+      surfaceRoots: selection.surfaceRoots,
+      receiptPath: selection.receiptPath,
+      env,
+    }),
+  );
   if (publicReceipt.target !== 'all' || publicReceipt.engineInput.mode !== 'prepared') {
     throw new Error('CI SuperDoc build artifact requires a complete prepared-engine public producer receipt.');
   }
@@ -1002,6 +1010,7 @@ export function packCiSuperdocBuildArtifact({
   const components = componentSpecs.map((spec) => collectedComponent(componentSources, spec));
   const manifest = createManifest({
     publicReceipt,
+    engineInput: publicReceipt.engineInput,
     engineReceipt: engine.receipt,
     engineProducerReceipt,
     components,
@@ -1147,13 +1156,15 @@ export function verifyCiSuperdocMaterialization({
   }
   const packageRoot = path.join(workspaceRoot, 'packages', 'superdoc');
   const publicReceiptPath = path.join(packageRoot, 'build-receipts', 'public-producer-receipt.json');
-  const publicReceipt = publicOutputReceipts.verify({
-    packageRoot,
-    v2Root,
-    requiredSurfaces: ['npm', 'cdn'],
-    receiptPath: publicReceiptPath,
-    verifyEngineInput: false,
-  });
+  const publicReceipt = publicProducerReceipt(
+    verifyPublicOutputReceipt({
+      packageRoot,
+      v2Root,
+      requiredSurfaces: ['npm', 'cdn'],
+      receiptPath: publicReceiptPath,
+      verifyEngineInput: false,
+    }),
+  );
   if (
     publicReceipt.digest !== receipt.publicProducerReceiptDigest ||
     publicReceipt.sourceIdentity.digest !== receipt.publicSourceIdentityDigest ||

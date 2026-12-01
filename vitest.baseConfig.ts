@@ -1,7 +1,6 @@
-import { ViteUserConfig } from 'vite-plus/test/config.js';
 import sourceResolve from './vite.sourceResolve';
 
-const baseConfig: ViteUserConfig = {
+const baseConfig = {
   resolve: sourceResolve,
   environments: {
     ssr: {

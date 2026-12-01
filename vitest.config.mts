@@ -19,7 +19,7 @@ export const publicTestProjectDirectories = [
 
 export function publicSuperdocTestProject() {
   return {
-    extends: fileURLToPath(new URL('./packages/superdoc/vite.config.js', import.meta.url)),
+    extends: fileURLToPath(new URL('./packages/superdoc/vite.config.ts', import.meta.url)),
     root: fileURLToPath(new URL('./packages/superdoc', import.meta.url)),
     resolve: {
       alias: [

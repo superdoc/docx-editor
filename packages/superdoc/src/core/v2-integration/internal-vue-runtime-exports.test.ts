@@ -37,7 +37,7 @@ function namedVueValueImports(source: string): string[] {
 
 describe('packaged internal Vue runtime exports', () => {
   it('keeps the external Vue entries in step with the package build', () => {
-    const viteConfig = readFileSync(join(PACKAGE_ROOT, 'vite.config.js'), 'utf8');
+    const viteConfig = readFileSync(join(PACKAGE_ROOT, 'vite.config.ts'), 'utf8');
     for (const entry of EXTERNAL_VUE_ENTRIES) expect(viteConfig).toContain(`'${entry}'`);
   });
 

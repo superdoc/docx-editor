@@ -60,7 +60,7 @@ const stages = [
     name: 'jsdoc-hygiene-ts-test',
     cwd: REPO_ROOT,
     cmd: 'node',
-    args: ['packages/superdoc/scripts/check-jsdoc-hygiene-ts-tests.cjs'],
+    args: ['packages/superdoc/scripts/check-jsdoc-hygiene-ts-tests.mts'],
     blurb:
       'Self-test suite for the jsdoc-hygiene-ts scanner. 13 in-memory ' +
       'fixtures verifying detector correctness across negative control, ' +
@@ -73,7 +73,7 @@ const stages = [
     name: 'jsdoc-hygiene-ts',
     cwd: REPO_ROOT,
     cmd: 'node',
-    args: ['packages/superdoc/scripts/check-jsdoc-hygiene-ts.cjs'],
+    args: ['packages/superdoc/scripts/check-jsdoc-hygiene-ts.mts'],
     blurb:
       'Type-bearing JSDoc gate for .ts source under packages/superdoc/src. ' +
       'Strict-zero gate (no grandfathered baseline, ' +

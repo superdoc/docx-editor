@@ -28,7 +28,7 @@ export declare function resolveCollaborationRoomName(documentId: string): string
 import { NotACommonExport } from '../../../../../shared/common';
 export type Missing = NotACommonExport;
 
-== $ node ensure-types.cjs
+== $ node ensure-types.mts
 exit code: 1
 -- stdout
 [ensure-types] ✓ Emitted @superdoc/font-system declarations

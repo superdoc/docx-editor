@@ -13,7 +13,7 @@ export type B = CommentEvent;
 --- superdoc/src/missing.d.ts
 export type C = import('../../shared/common/missing.js').Missing;
 
-== $ node audit-declarations.cjs
+== $ node audit-declarations.mts
 exit code: 1
 -- stdout
 [audit-declarations] Declaration surface audit

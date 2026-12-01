@@ -122,7 +122,7 @@ describe('dev v2 collaboration config', () => {
     const testDirectory = dirname(fileURLToPath(import.meta.url));
     const packageRoot = resolve(testDirectory, '../..');
 
-    for (const configFile of ['vite.config.js', 'vite.config.devapp.js']) {
+    for (const configFile of ['vite.config.ts', 'vite.config.devapp.ts']) {
       const configSource = readFileSync(resolve(packageRoot, configFile), 'utf8');
       expect(configSource).not.toContain('y-prosemirror');
       expect(configSource).not.toContain('prosemirror-');

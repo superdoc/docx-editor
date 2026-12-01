@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vite-plus/test';
-import { FONT_SYSTEM_ASSETS, FONT_SYSTEM_OFFERINGS, inMonorepo, resolveFontSystemPath } from './font-system-source.mjs';
+import { FONT_SYSTEM_ASSETS, FONT_SYSTEM_OFFERINGS, inMonorepo, resolveFontSystemPath } from './font-system-source.mts';
 
 describe('font-system source resolution', () => {
   it('resolves the real paths from inside this repository', () => {
@@ -17,7 +17,7 @@ describe('font-system source resolution', () => {
     expect(result.ok).toBe(false);
     expect(result.skip).toBe(false);
     expect(result.message).toMatch(/missing inside the monorepo/u);
-    expect(result.message).toMatch(/font-system-source\.mjs/u);
+    expect(result.message).toMatch(/font-system-source\.mts/u);
   });
 });
 
@@ -36,10 +36,10 @@ describe('outside this repository', () => {
     const scripts = join(installRoot, 'packages/fonts/scripts');
     mkdirSync(scripts, { recursive: true });
     writeFileSync(
-      join(scripts, 'font-system-source.mjs'),
-      readFileSync(new URL('./font-system-source.mjs', import.meta.url), 'utf8'),
+      join(scripts, 'font-system-source.mts'),
+      readFileSync(new URL('./font-system-source.mts', import.meta.url), 'utf8'),
     );
-    return import(join(scripts, 'font-system-source.mjs'));
+    return import(join(scripts, 'font-system-source.mts'));
   }
 
   it('skips rather than fails when there is no root manifest above the package', async () => {

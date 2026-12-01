@@ -137,7 +137,7 @@ describe('ensure-types shared/common relocation', () => {
         "import { vClickOutside as clickOutside } from '@superdoc/common';\nexport type Directive = typeof clickOutside;\n",
     });
 
-    const runs = [run('ensure-types.cjs', seeded.distRoot), run('audit-declarations.cjs', seeded.distRoot)];
+    const runs = [run('ensure-types.mts', seeded.distRoot), run('audit-declarations.mts', seeded.distRoot)];
     await expect(
       record(seeded, runs, {
         outputFiles: [
@@ -158,7 +158,7 @@ describe('ensure-types shared/common relocation', () => {
         "import { NotACommonExport } from '../../../../../shared/common';\nexport type Missing = NotACommonExport;\n",
     });
 
-    await expect(record(seeded, [run('ensure-types.cjs', seeded.distRoot)])).toMatchFileSnapshot(
+    await expect(record(seeded, [run('ensure-types.mts', seeded.distRoot)])).toMatchFileSnapshot(
       './__snapshots__/ensure-types/unknown-shared-common-export.txt',
     );
   }, 120_000);
@@ -169,7 +169,7 @@ describe('ensure-types shared/common relocation', () => {
         "import * as common from '../../../../../shared/common';\nexport type Event = common.CommentEvent;\n",
     });
 
-    await expect(record(seeded, [run('ensure-types.cjs', seeded.distRoot)])).toMatchFileSnapshot(
+    await expect(record(seeded, [run('ensure-types.mts', seeded.distRoot)])).toMatchFileSnapshot(
       './__snapshots__/ensure-types/namespace-import.txt',
     );
   }, 120_000);
@@ -189,7 +189,7 @@ describe('audit-declarations shared/common rule', () => {
       { withEntries: false },
     );
 
-    await expect(record(seeded, [run('audit-declarations.cjs', seeded.distRoot)])).toMatchFileSnapshot(
+    await expect(record(seeded, [run('audit-declarations.mts', seeded.distRoot)])).toMatchFileSnapshot(
       './__snapshots__/ensure-types/unresolved-shared-common.txt',
     );
   });

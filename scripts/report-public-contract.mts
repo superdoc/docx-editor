@@ -167,7 +167,7 @@ function printReport(publicContract: PublicContract, exportsMap: Record<string, 
   console.log(HR);
   console.log('');
   console.log('Tier definitions live in:');
-  console.log('  packages/superdoc/scripts/type-surface.config.cjs (publicContract)');
+  console.log('  packages/superdoc/scripts/type-surface.config.mts (publicContract)');
   console.log('');
   console.log(`Total exports in package.json: ${exportSubpaths.size}`);
   console.log(`Total entries in publicContract: ${contractSubpaths.size}`);
@@ -211,7 +211,7 @@ function runCheck(publicContract: PublicContract, exportsMap: Record<string, unk
   console.error(HR);
   for (const f of failures) console.error(`  - ${f}`);
   console.error('');
-  console.error('Tier definitions: packages/superdoc/scripts/type-surface.config.cjs (publicContract).');
+  console.error('Tier definitions: packages/superdoc/scripts/type-surface.config.mts (publicContract).');
   console.error('Read-only inspection: `pnpm report:public:superdoc` (without --check).');
   process.exit(1);
 }
@@ -240,12 +240,12 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
   const require = createRequire(import.meta.url);
 
-  const config: unknown = require(resolve(REPO_ROOT, 'packages/superdoc/scripts/type-surface.config.cjs'));
+  const config: unknown = require(resolve(REPO_ROOT, 'packages/superdoc/scripts/type-surface.config.mts'));
   const pkg: unknown = JSON.parse(readFileSync(resolve(REPO_ROOT, 'packages/superdoc/package.json'), 'utf8'));
 
   const rawContract = isRecord(config) ? config.publicContract : undefined;
   if (!rawContract) {
-    console.error('FAIL: publicContract not exported from type-surface.config.cjs');
+    console.error('FAIL: publicContract not exported from type-surface.config.mts');
     process.exit(1);
   }
   const publicContract = parsePublicContract(rawContract);

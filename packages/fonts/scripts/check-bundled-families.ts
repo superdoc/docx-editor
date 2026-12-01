@@ -1,5 +1,5 @@
 import { pathToFileURL } from 'node:url';
-import { FONT_SYSTEM_OFFERINGS, resolveFontSystemPath } from './font-system-source.mjs';
+import { FONT_SYSTEM_OFFERINGS, resolveFontSystemPath } from './font-system-source.mts';
 import { BUNDLED_FAMILY_NAMES } from '../src/bundled-families';
 
 const source = resolveFontSystemPath(FONT_SYSTEM_OFFERINGS, 'source');

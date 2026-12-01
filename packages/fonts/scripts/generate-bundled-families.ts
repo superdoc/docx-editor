@@ -1,8 +1,8 @@
 import { writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { FONT_SYSTEM_OFFERINGS, resolveFontSystemPath } from './font-system-source.mjs';
-import { formatGenerated } from './lib/format-generated.mjs';
+import { FONT_SYSTEM_OFFERINGS, resolveFontSystemPath } from './font-system-source.mts';
+import { formatGenerated } from './lib/format-generated.mts';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const outFile = resolve(here, '../src/bundled-families.ts');

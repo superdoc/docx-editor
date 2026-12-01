@@ -21,7 +21,7 @@
  * Document API shapes are surfaced to consumers directly so they don't have to
  * reach into that package themselves. The published-declaration pipeline
  * relocates `@superdoc/document-api` into superdoc's own dist tree
- * (`scripts/ensure-types.cjs` `rewriteDocApiPaths`), so no bare private
+ * (`scripts/ensure-types.mts` `rewriteDocApiPaths`), so no bare private
  * specifier leaks into the emitted `.d.ts`.
  */
 

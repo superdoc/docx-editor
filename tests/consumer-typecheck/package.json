@@ -3,9 +3,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "pretypecheck": "node sync-docs-snippets.mjs",
+    "pretypecheck": "node sync-docs-snippets.mts",
     "typecheck": "tsc --noEmit",
-    "typecheck:matrix": "node typecheck-matrix.mjs"
+    "typecheck:matrix": "node typecheck-matrix.mts"
   },
   "dependencies": {
     "@superdoc/document-api": "file:../../packages/document-api",

@@ -17,7 +17,7 @@
  * When a new TYPE-ONLY root export lands (inDts true, inEsm/inCjs false
  * in the classification), add a corresponding
  * `import { X } from 'superdoc';` + `const _real_X: AssertNotAny<X> = true;`
- * line below. The `check-all-public-types-fixture.mjs` gate derives the
+ * line below. The `check-all-public-types-fixture.mts` gate derives the
  * expected assertion set from the classification artifact and fails CI
  * if any type-only export is missing here, so you cannot silently land a
  * new root type without any-collapse coverage. The SD-2842 matrix

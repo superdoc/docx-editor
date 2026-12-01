@@ -10,7 +10,7 @@ const flags = new Set(process.argv.slice(2));
 const skipBuild = flags.has('--skip-build');
 const requirePreparedCandidate = process.env.SUPERDOC_V2_CI_REQUIRE_PREPARED === '1';
 const consumerMatrixArgs =
-  skipBuild && requirePreparedCandidate ? ['typecheck-matrix.mjs', '--use-existing-tarball'] : ['typecheck-matrix.mjs'];
+  skipBuild && requirePreparedCandidate ? ['typecheck-matrix.mts', '--use-existing-tarball'] : ['typecheck-matrix.mts'];
 
 const stages = [
   {
@@ -87,7 +87,7 @@ const stages = [
     name: 'public-method-coverage',
     cwd: REPO_ROOT,
     cmd: 'node',
-    args: ['tests/consumer-typecheck/check-public-method-coverage.mjs'],
+    args: ['tests/consumer-typecheck/check-public-method-coverage.mts'],
     blurb:
       'Strict-zero obligation gate over public SuperDoc methods + getters. ' +
       'Each member has computed obligations (parameters / returns / call) ' +
@@ -141,7 +141,7 @@ const stages = [
     name: 'deep-type-audit-supported-root',
     cwd: resolve(REPO_ROOT, 'tests/consumer-typecheck'),
     cmd: 'node',
-    args: ['deep-type-audit.mjs', '--strict-supported-root'],
+    args: ['deep-type-audit.mts', '--strict-supported-root'],
     blurb:
       'Strict gate on the supported-root public surface (must be 0 findings). ' +
       'Reuses the install produced by consumer-typecheck-matrix.',
@@ -150,7 +150,7 @@ const stages = [
     name: 'package-shape',
     cwd: resolve(REPO_ROOT, 'tests/consumer-typecheck'),
     cmd: 'node',
-    args: ['package-shape-gate.mjs'],
+    args: ['package-shape-gate.mts'],
     blurb:
       'External npm-package linters (publint + attw) against the packed manifest. ' +
       'Reuses the tarball produced by consumer-typecheck-matrix (not the installed fixture).',
@@ -159,7 +159,7 @@ const stages = [
     name: 'export-snapshots',
     cwd: resolve(REPO_ROOT, 'tests/consumer-typecheck'),
     cmd: 'node',
-    args: ['snapshot.mjs', '--all', '--check'],
+    args: ['snapshot.mts', '--all', '--check'],
     blurb:
       'v2-only package resolution gate plus supported root export inventory. ' +
       'Supported v2 imports must resolve; removed v1 package/subpath imports must fail.',
@@ -168,7 +168,7 @@ const stages = [
     name: 'root-classification-closure',
     cwd: resolve(REPO_ROOT, 'tests/consumer-typecheck'),
     cmd: 'node',
-    args: ['check-root-classification-closure.mjs'],
+    args: ['check-root-classification-closure.mts'],
     blurb:
       'Closure gate: no supported-root or legacy-root export references an ' +
       'internal-candidate type in its public declared shape (SD-3212 A1b).',

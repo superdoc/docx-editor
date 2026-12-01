@@ -86,8 +86,8 @@ function planLocalCi({
       name: '@superdoc/docs',
       scripts: docsV1RouteScripts
         ? {
-            'check:v1-routes': 'node scripts/v1-routes.mjs check',
-            'test:v1-routes': 'node --test tests/v1-routes.test.mjs',
+            'check:v1-routes': 'node scripts/v1-routes.mts check',
+            'test:v1-routes': 'node --test tests/v1-routes.test.mts',
           }
         : {},
     })}\n`,

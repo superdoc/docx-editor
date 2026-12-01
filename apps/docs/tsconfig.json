@@ -37,6 +37,8 @@
     "../../packages/layout-engine/layout-bridge/src/bidi-js.d.ts",
     "**/*.ts",
     "**/*.tsx",
+    "tests/**/*.mts",
+    "next.config.mts",
     ".next/types/**/*.ts",
     ".next/dev/types/**/*.ts",
     ".source/**/*.ts"

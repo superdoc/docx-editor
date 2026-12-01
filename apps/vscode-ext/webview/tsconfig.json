@@ -1,0 +1,11 @@
+{
+  "extends": "../../../tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "types": [],
+    "paths": {
+      "superdoc": ["./superdoc-surface.d.ts"]
+    }
+  },
+  "include": ["main.ts", "env.d.ts"]
+}

@@ -43,7 +43,7 @@ for (const mode of ['environment', 'argument', 'full-generation']) {
     const sdk = invocations.find(({ label }) => label.startsWith('SDK'));
     assert.ok(sdk);
     assert.equal(sdk.command, 'node');
-    assert.ok(sdk.args[0].endsWith('/packages/sdk/scripts/sdk-generate.mjs'));
+    assert.ok(sdk.args[0].endsWith('/packages/sdk/scripts/sdk-generate.mts'));
     assert.ok(sdk.args.includes('--prepare-ci'));
     assert.equal(sdk.args.includes('--skip-rust-sdk'), mode !== 'full-generation');
   });

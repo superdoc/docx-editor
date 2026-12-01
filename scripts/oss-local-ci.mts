@@ -373,7 +373,7 @@ const LANES: Lane[] = [
     stages: [
       { id: 'sdk-generate-all', title: 'Generate SDK artifacts', ...sh('pnpm run generate:all') },
       { id: 'sdk-build-node', title: 'Build Node SDK', ...sh('pnpm --prefix packages/sdk/langs/node run build') },
-      { id: 'sdk-validate', title: 'Validate SDK', ...sh('node packages/sdk/scripts/sdk-validate.mjs') },
+      { id: 'sdk-validate', title: 'Validate SDK', ...sh('node packages/sdk/scripts/sdk-validate.mts') },
       { id: 'mcp-build-superdoc', title: 'Build superdoc for MCP', ...sh('pnpm run build:superdoc') },
       { id: 'mcp-build-sdk', title: 'Build SDK for MCP', ...sh('pnpm --prefix packages/sdk/langs/node run build') },
       { id: 'mcp-build', title: 'Build MCP app', ...sh('pnpm --prefix apps/mcp run build') },

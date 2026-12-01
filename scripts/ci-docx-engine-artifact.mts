@@ -176,7 +176,7 @@ export function createEnginePackArguments({
   localOnly = false,
 }: { v2Root?: string; destination?: string; localOnly?: boolean } = {}): string[] {
   return [
-    path.join(v2Root, 'scripts', 'pack-v2-package.mjs'),
+    path.join(v2Root, 'scripts', 'pack-v2-package.mts'),
     '--package',
     v2Root,
     '--pack-destination',

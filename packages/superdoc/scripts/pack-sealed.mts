@@ -81,16 +81,19 @@ export interface PublicPackReceipt {
   digest: string;
 }
 
-export interface PreparePromotionContext {
+export interface PreparePromotionContext<Stage extends StageMetadata = StageMetadata> {
   generatedTarball: string;
   packReceipt: PublicPackReceipt;
   publicReceipt: PublicRecord;
-  stageMetadata: StageMetadata | null;
+  stageMetadata: Stage | null;
   stageRoot: string;
   temporaryRoot: string;
 }
 
-export interface PackSealedOptions {
+export interface PackSealedOptions<
+  Stage extends StageMetadata = StageMetadata,
+  Promotion extends PromotionMetadata = PromotionMetadata,
+> {
   packageRoot?: string;
   v2Root?: string;
   outputPath?: string;
@@ -102,8 +105,8 @@ export interface PackSealedOptions {
   runPack?: (options: PnpmPackOptions) => string;
   auditTarball?: (tarballPath: string) => unknown;
   validateTarball?: ((tarballPath: string) => unknown) | null;
-  prepareStage?: ((context: PrepareStageContext) => StageMetadata) | null;
-  preparePromotion?: ((context: PreparePromotionContext) => PromotionMetadata) | null;
+  prepareStage?: ((context: PrepareStageContext) => Stage) | null;
+  preparePromotion?: ((context: PreparePromotionContext<Stage>) => Promotion) | null;
   readCatalog?: (options: { packageRoot: string }) => Record<string, unknown>;
   versionOverride?: string | null;
   localOnly?: boolean;
@@ -472,7 +475,10 @@ export function readPublicPackReceipt({
   return receipt;
 }
 
-export function packSealedPublicPackage({
+export function packSealedPublicPackage<
+  Stage extends StageMetadata = StageMetadata,
+  Promotion extends PromotionMetadata = PromotionMetadata,
+>({
   packageRoot = PACKAGE_ROOT,
   v2Root = path.resolve(packageRoot, '../../../v2'),
   outputPath = path.join(packageRoot, 'superdoc.tgz'),
@@ -490,7 +496,7 @@ export function packSealedPublicPackage({
   versionOverride = env.SUPERDOC_PACK_VERSION_OVERRIDE ?? null,
   localOnly = false,
   npmOnly = false,
-}: PackSealedOptions = {}) {
+}: PackSealedOptions<Stage, Promotion> = {}) {
   if (npmOnly && !localOnly)
     throw new Error('npm-only packing requires --local-only; publication requires both surfaces');
   const normalizedVersionOverride = normalizePackVersionOverride(versionOverride);

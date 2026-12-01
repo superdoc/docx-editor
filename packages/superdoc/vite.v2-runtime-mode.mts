@@ -128,7 +128,10 @@ export function buildSourceModeAliases({
       find: '@superdoc/v2-browser-shell/browser',
       replacement: path.resolve(v2Root, 'v2-browser-shell/src/browser.ts'),
     },
-    { find: /^@superdoc\/v2-browser-shell$/, replacement: path.resolve(v2Root, 'v2-browser-shell/src/index.ts') },
+    {
+      find: /^@superdoc\/v2-browser-shell$/,
+      replacement: path.resolve(v2Root, 'v2-browser-shell/src/superdoc-bridge/index.ts'),
+    },
     { find: /^@superdoc\/docx-engine$/, replacement: path.resolve(v2Root, 'src/superdoc/index.ts') },
     { find: '@superdoc/editor-core/browser', replacement: path.resolve(v2Root, 'editor-core/src/browser.ts') },
     { find: /^@superdoc\/collaboration-v2\/leaf\/(.*)$/, replacement: path.resolve(v2Root, 'collaboration-v2/src/$1') },

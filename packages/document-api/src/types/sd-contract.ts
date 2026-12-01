@@ -1,7 +1,3 @@
-/**
- * SDM/1 contract types: mutation receipts, error model, and diagnostics.
- */
-
 import type { BlockNodeAddress } from './base.js';
 import type { SelectionTarget, TextAddress } from './address.js';
 import type { ReceiptEffects, ReceiptSuccess, TextMutationRange } from './receipt.js';

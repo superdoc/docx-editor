@@ -1,11 +1,3 @@
-/**
- * Resolver-independent curation + validation shared by the two entries: the bundler entry
- * (`index.ts`, asset URLs via `import.meta.url`) and the browser/IIFE entry (`cdn-entry.ts`, URLs
- * relative to its own `<script>`). Each entry supplies only its own asset-URL resolver; the
- * `include` / `exclude` validation lives here once so the two entries can never drift.
- *
- * @beta
- */
 import { BUNDLED_FAMILY_NAMES, type BundledFontFamilyName } from './bundled-families.js';
 
 /**

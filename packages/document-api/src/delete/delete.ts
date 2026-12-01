@@ -1,10 +1,3 @@
-/**
- * Delete operation: removes content at a contiguous document selection.
- *
- * Accepts either an explicit `SelectionTarget` or a mutation-ready `ref`
- * string from discovery APIs (`query.match`, `find`).
- */
-
 import type { SelectionTarget, DeleteBehavior, TargetLocator } from '../types/address.js';
 import type { TextMutationReceipt } from '../types/receipt.js';
 import type { TextMutationOptions } from '../write/write.js';

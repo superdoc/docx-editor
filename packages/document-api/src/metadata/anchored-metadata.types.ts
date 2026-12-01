@@ -1,23 +1,3 @@
-/**
- * Anchored metadata — attach a structured payload to a span of text and
- * read it back across DOCX round-trips.
- *
- * Backed by the two-layer pattern (hidden inline content control as
- * anchor + Custom XML Data Storage Part as payload store), but consumers
- * see one operation set: `metadata.attach`, `metadata.list`, `metadata.get`,
- * `metadata.update`, `metadata.remove`, `metadata.resolve`.
- *
- * v1 is opinionated:
- *   - Anchor is a hidden inline SDT (text-range only; same paragraph).
- *   - Payload is JSON, serialized opaquely inside a SuperDoc-owned XML
- *     envelope. VBA/Office.js readers see one escaped text node; use the
- *     SuperDoc API to traverse.
- *   - One Custom XML Data Storage Part per namespace; payload entries
- *     collected inside `<refs xmlns="namespace">` with `<ref id="..." encoding="json">`.
- *   - Schema validation is out of scope (`<ds:schemaRefs>` not written).
- *     Consumers who need schema validation can fall back to
- *     `customXml.parts.patch`.
- */
 import type { AdapterMutationFailure } from '../types/adapter-result.js';
 import type { DiscoveryOutput } from '../types/discovery.js';
 import type { SelectionTarget, TextTarget } from '../types/address.js';

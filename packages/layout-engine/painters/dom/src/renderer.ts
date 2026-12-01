@@ -197,25 +197,11 @@ type ShapeTextDrawingWithEffects = (VectorShapeDrawing | TextboxDrawing) & {
   effectExtent?: EffectExtent;
 };
 
-/**
- * Layout mode for document rendering.
- *
- * `'vertical'` (page-by-page vertical layout) is the only paginated
- * arrangement — horizontal and book modes were deleted at painter plan P7
- * (product decision 2026-07-05). The real presentation axis is `FlowMode`
- * (`'paginated' | 'semantic'`); this type remains for API-shape compatibility.
- */
 export type LayoutMode = 'vertical';
 export type { FlowMode } from '@superdoc/contracts';
 
-/**
- * Interface for position mapping from ProseMirror transactions.
- * Used to efficiently update DOM position attributes without full re-render.
- */
 export interface PositionMapping {
-  /** Transform a position from old to new document coordinates */
   map(pos: number, bias?: number): number;
-  /** Array of step maps - length indicates transaction complexity */
   readonly maps: readonly unknown[];
 }
 
@@ -225,55 +211,27 @@ export type RenderedLineInfo = {
   height: number;
 };
 
-/**
- * Input to `DomPainter.paint()`.
- *
- * The painter consumes only `resolvedLayout`. All fragment, geometry, and
- * page-level metadata it needs is reachable from `ResolvedPaintItem.fragment`
- * back-pointers and `ResolvedPage` fields.
- */
 export type DomPainterInput = {
   resolvedLayout: ResolvedLayout;
 };
 
 export type PageDecorationPayload = {
   fragments: Fragment[];
-  /** Resolved items aligned 1:1 with `fragments`. Same length, same order. */
   items: ResolvedPaintItem[];
-  /** Minimum Y coordinate from layout; negative when content extends above y=0. */
   minY?: number;
   height: number;
-  /** Optional measured content height to aid bottom alignment in footers. */
   contentHeight?: number;
-  /** Decoration band origin in page-local Y. Producer is the sole source of truth (SD-2957). */
   offset: number;
   marginLeft?: number;
   contentWidth?: number;
   headerFooterRefId?: string;
   sectionType?: string;
-  /** True while this rendered header/footer story is the active editing surface. */
   isActiveHeaderFooter?: boolean;
-  /**
-   * When `false`, total-page-count fields (`NUMPAGES` / `SECTIONPAGES`) in this
-   * decoration render their pre-resolved provisional text (source-cached DOCX
-   * result, em dash when absent) instead of the current page totals — used
-   * while pagination is still partial. Absent/`true` = exact totals (existing
-   * caller behavior).
-   */
   pageCountFieldsExact?: boolean;
   box?: { x: number; y: number; width: number; height: number };
   hitRegion?: { x: number; y: number; width: number; height: number };
 };
 
-/**
- * Provider function for page decorations (headers and footers).
- * Called for each page to generate header or footer content.
- *
- * @param {number} pageNumber - The page number (1-indexed)
- * @param {PageMargins} [pageMargins] - Page margin configuration
- * @param {ResolvedPage} [page] - Resolved page from the layout
- * @returns {PageDecorationPayload | null} Decoration payload containing fragments and layout info, or null if no decoration
- */
 export type PageDecorationProvider = (
   pageNumber: number,
   pageMargins?: PageMargins,
@@ -284,38 +242,18 @@ type PainterOptions = {
   pageStyles?: PageStyles;
   layoutMode?: LayoutMode;
   flowMode?: FlowMode;
-  /** Gap between pages in pixels (default: 24px) */
   pageGap?: number;
   headerProvider?: PageDecorationProvider;
   footerProvider?: PageDecorationProvider;
-  /** Called with the paint snapshot after each paint cycle completes. */
   onPaintSnapshot?: (snapshot: PaintSnapshot) => void;
-  /** Render nonprinting formatting marks such as spaces, tabs, and paragraph marks. */
   showFormattingMarks?: boolean;
-  /** Built-in SDT chrome rendering mode. */
   contentControlsChrome?: 'default' | 'none';
-  /** Per-document logical->physical font resolver (face-aware); see DomPainterOptions.resolvePhysical. */
   resolvePhysical?: (cssFontFamily: string, face: { weight: '400' | '700'; style: 'normal' | 'italic' }) => string;
-  /** In-place table patching cell identity; see DomPainterOptions.tableCellSourceIdentity. */
   tableCellSourceIdentity?: TableCellSourceIdentity;
-  /** Populate PaintWorkSummary's per-page index arrays (P5 §4.6). Dark by default; see DomPainterOptions.paintWorkAttribution. */
   paintWorkAttribution?: boolean;
-  /** Story-aware position-coverage validation. Dark by default; see DomPainterOptions.positionValidation. */
   positionValidation?: PositionValidationOptions;
 };
 
-/**
- * Rendering context passed to fragment renderers containing page metadata.
- * Provides information about the current page position and section for dynamic content like page numbers.
- *
- * @typedef {Object} FragmentRenderContext
- * @property {number} pageNumber - Current page number (1-indexed)
- * @property {number} totalPages - Total number of pages in the document
- * @property {'body'|'header'|'footer'} section - Document section being rendered
- * @property {string} [pageNumberText] - Optional formatted page number text (e.g., "Page 1 of 10")
- * @property {number} [displayPageNumber] - Section-aware numeric page value before formatting
- * @property {number} [sectionPageCount] - Physical page count in the current section
- */
 export type FragmentRenderContext = {
   pageNumber: number;
   totalPages: number;
@@ -328,11 +266,6 @@ export type FragmentRenderContext = {
   pageNumberChapterSeparator?: PageNumberChapterSeparator;
   sectionPageCount?: number;
   pageIndex?: number;
-  /**
-   * When `false`, total-page-count tokens render their pre-resolved
-   * provisional run text (source-cached DOCX result / em dash) instead of
-   * `totalPages` / `sectionPageCount`. Absent/`true` = exact (default).
-   */
   pageCountFieldsExact?: boolean;
   derivedRunTextPlane?: DerivedRunTextPlane | null;
 };
@@ -1138,67 +1071,25 @@ export class DomPainter {
   private wordArtPathCounter = 0;
   private sdtLabelsRendered = new Set<string>();
 
-  /**
-   * WeakMap storing tooltip data for hyperlink elements before DOM insertion.
-   * Uses WeakMap to prevent memory leaks - entries are automatically garbage collected
-   * when the corresponding element is removed from memory.
-   * @private
-   */
   private pendingTooltips = new WeakMap<HTMLElement, string>();
   private pageGap = 24;
   private layoutVersion = 0;
   private layoutEpoch = 0;
   private processedLayoutVersion = -1;
-  /** Current transaction mapping for position updates (null if no mapping or complex transaction) */
   private currentMapping: PositionMapping | null = null;
-  /**
-   * Persistent paginated page surface (default persistent page geometry
-   * plan, Unit 1): the generation-owned shell registry plus the bounded
-   * content plane, retained across paints. Snapshot/restored by the private
-   * persistent-page transaction like every other retained plane.
-   */
   private persistentSurface: PersistentPageSurfaceState | null = null;
   private persistentSurfaceInvalidationHandler: () => void = () => undefined;
-  /**
-   * Provider identity may advance every render generation even when the body
-   * page remains reusable. Refresh header/footer DOM on the next content reconcile
-   * without discarding the retained page element or its body fragments.
-   */
   private persistentDecorationsDirty = false;
-  /**
-   * Page-window analog of `currentLayout.documentBackground`: the window path
-   * deliberately runs with `currentLayout = null`, so the document background
-   * scalar from `DomPainterPersistentPageInput` is retained here for
-   * `getEffectivePageStyles()`. Reset by dense `paint()`/`resetState()`/
-   * `dispose()` so a stale window value can never leak across modes/mounts.
-   */
   private persistentDocumentBackground: DocumentBackground | null = null;
   private persistentDerivedRunTextPlane: DerivedRunTextPlane | null = null;
   private paintWork: PaintWorkSummary = createEmptyPaintWorkSummary();
-  /**
-   * P5 §4.6 (review fix): per-page attribution arrays are opt-in. Counters
-   * are O(1) when never consumed; the arrays grow per paint, and product
-   * code never drains the summary — only the perf harness (which needs WHICH
-   * pages for its repaint oracle) turns this on.
-   */
   private readonly paintWorkAttribution: boolean;
-  /**
-   * Story-aware position-coverage collector, owned per painter instance so the
-   * live persistent surface and fresh-state oracle never mix counts.
-   * Dark unless enabled via options; when dark, `record()` is a single branch.
-   */
   private positionValidation: PositionValidationCollector;
   private paintSnapshotBuilder: PaintSnapshotBuilder | null = null;
   private lastPaintSnapshot: PaintSnapshot | null = null;
   private onPaintSnapshotCallback: ((snapshot: PaintSnapshot) => void) | null = null;
-  /**
-   * Private persistent-page transaction state. The package handle exposes this
-   * only through a non-enumerable Symbol.for seam; it is deliberately absent
-   * from the public DomPainterHandle contract.
-   */
   private activePersistentPageTransaction: ActivePersistentPagePainterTransaction | null = null;
   private persistentPageCount = 0;
-  /** Resolved layout for the next-gen paint pipeline. */
   private resolvedLayout: ResolvedLayout | null = null;
   private showFormattingMarks = false;
   private contentControlsChrome: 'default' | 'none' = 'default';
@@ -1249,48 +1140,23 @@ export class DomPainter {
     this.invalidateWindowSurface();
   }
 
-  /**
-   * Forget the persistent surface so its next reconcile rebuilds content
-   * under the current render settings. Provider swaps use a
-   * decoration-only refresh.
-   */
   private invalidateWindowSurface(): void {
     disposePersistentPageSurfaceState(this.persistentSurface);
     this.persistentSurface = null;
   }
 
-  /** Returns the resolved page for a given index, or null if resolved data is unavailable. */
   private getResolvedPage(pageIndex: number): ResolvedPage | null {
     return this.resolvedLayout?.pages[pageIndex] ?? null;
   }
 
-  /**
-   * Returns the latest painter snapshot captured during the last paint cycle.
-   */
   public getPaintSnapshot(): PaintSnapshot | null {
     return this.lastPaintSnapshot;
   }
 
-  /**
-   * Returns the stable page-root indices owned by the current surface.
-   */
   public getPersistentPageIndices(): number[] {
     return Array.from({ length: this.persistentPageCount }, (_, index) => index);
   }
 
-  /**
-   * Begin a rollbackable transaction around a content paint. Named for the
-   * paginated persistent-page path it was minted for; the captured snapshot is
-   * the painter's COMPLETE retained/index state, so the same journal serves
-   * the semantic flow's dense `paint()` entry (the v2 host's canonical
-   * atomic visible commit wraps both paint kinds in one transaction).
-   *
-   * This method is not part of DomPainterHandle. The package factory installs
-   * a non-enumerable Symbol.for hook that the v2 routed wrapper alone reads.
-   * The caller owns the matching DOM mutation journal; rollback here restores
-   * every painter-owned retained/index plane to references for those restored
-   * last-good nodes.
-   */
   public beginPersistentPageTransaction(): PersistentPagePainterTransaction {
     if (this.detachedPreparationActive || this.activePersistentPageTransaction) {
       throw new Error('persistent-page painter transaction already active');
@@ -1591,7 +1457,6 @@ export class DomPainter {
     };
   }
 
-  /** Semantic continuous paint. Paginated flow has only `paintPersistentPages()`. */
   public paint(input: DomPainterInput, mount: HTMLElement, mapping?: PositionMapping): void {
     if (this.detachedPreparationActive) throw new Error('persistent-page painter is busy');
     this.retainedPaintRevision += 1;
@@ -1661,7 +1526,6 @@ export class DomPainter {
     this.currentMapping = null;
   }
 
-  /** Prepare detached content before the host opens its atomic visible transaction. */
   public async preparePersistentPages(
     input: DomPainterPersistentPageInput,
     options: {
@@ -1832,15 +1696,6 @@ export class DomPainter {
     };
   }
 
-  /**
-   * The persistent paginated reconcile (default persistent page geometry
-   * plan, Unit 1): one generation-scoped scaffold owns every page root for
-   * the whole layout generation, and only content descendants are
-   * virtualized. Same-scaffold calls skip shell work in O(1); a new scaffold
-   * identity reconciles page roots by index. There is no viewport-owned shell
-   * set and no spacer node — the scroll extent derives
-   * from the persistent shells plus the container gap alone.
-   */
   public paintPersistentPages(input: DomPainterPersistentPageInput, mount: HTMLElement): void {
     if (this.detachedPreparationActive) throw new Error('persistent-page painter is busy');
     if (this.isSemanticFlow) {
@@ -1943,12 +1798,10 @@ export class DomPainter {
     }
   }
 
-  /** True only while the retained document-wide page-shell plane matches the live DOM. */
   public isPersistentPageSurfaceIntact(): boolean {
     return isPersistentPageSurfaceIntact(this.persistentSurface);
   }
 
-  /** Register the host wake-up used when foreign DOM work removes/replaces page shells. */
   public setPersistentSurfaceInvalidationHandler(handler?: () => void): void {
     const effectiveHandler = handler ?? (() => undefined);
     this.persistentSurfaceInvalidationHandler = effectiveHandler;
@@ -1957,42 +1810,21 @@ export class DomPainter {
     }
   }
 
-  /**
-   * Hydrated content page indices of the persistent surface, ascending.
-   * Page roots cover the whole scaffold; this is the bounded content set.
-   */
   public getHydratedContentPageIndices(): number[] {
     if (!this.persistentSurface) return [];
     return [...this.persistentSurface.content.keys()].sort((left, right) => left - right);
   }
 
-  /**
-   * Painter plan §4.6 (dark observability): persistent-page paint work since the
-   * last consume. Never invents values — fields the path cannot attribute yet
-   * stay 0/null.
-   */
   public consumePaintWorkSummary(): PaintWorkSummary {
     const summary = this.paintWork;
     this.paintWork = createEmptyPaintWorkSummary();
     return summary;
   }
 
-  /**
-   * Story-aware position-coverage since the last consume, drained and reset at
-   * this documented pass boundary. Content-free and bounded; safe to serialize
-   * into a performance report. When the collector is dark (the product
-   * default), the summary is empty (`checked: 0`).
-   */
   public consumePositionValidationSummary(): PositionValidationSummary {
     return this.positionValidation.consume();
   }
 
-  /**
-   * Per-page work attribution (P5 §4.6), opt-in via `paintWorkAttribution`:
-   * the arrays are only drained by `consumePaintWorkSummary()`, so an
-   * always-on push would grow unboundedly on the product path where nothing
-   * ever consumes the summary. Counters stay always-on and O(1).
-   */
   private recordPageWork(kind: PersistentPageWorkKind, pageIndex: number): void {
     if (!this.paintWorkAttribution) return;
     this.paintWork[kind].push(pageIndex);
@@ -2073,11 +1905,6 @@ export class DomPainter {
     }
   }
 
-  /**
-   * The resolved column geometry this region's separators are drawn from, or null when the region
-   * draws none. Returns the geometry rather than bare x positions because the gate needs to know
-   * WHICH column each separator follows, not only where it sits.
-   */
   private resolveSeparatorColumnGeometry(columns: ColumnLayout, contentWidth: number): ColumnGeometry[] | null {
     const normalized = normalizeColumnLayout(columns, contentWidth);
     if (resolveColumnMode(columns) === 'equal') {
@@ -2379,18 +2206,6 @@ export class DomPainter {
     return patchPageContent(this.pageContentContext(), state, page, pageIndex);
   }
 
-  /**
-   * Updates data-pm-start/data-pm-end attributes on all elements within a fragment
-   * using the transaction's mapping. Skips header/footer content (separate PM coordinate space).
-   * Also skips fragments that end before the edit point (their positions don't change).
-   */
-  /**
-   * Refreshes data-pm-start/data-pm-end on a REUSED story fragment from the
-   * fresh resolved item. Story positions are local to their story document,
-   * so the body transaction mapping cannot update them; instead the uniform
-   * shift between the fresh first position and the painted one is applied.
-   * Exact for unchanged blocks (positions inside one block shift uniformly).
-   */
   private updateStoryPositionAttributes(fragmentEl: HTMLElement, resolvedItem: ResolvedPaintItem | undefined): void {
     if (!resolvedItem || resolvedItem.kind !== 'fragment') return;
 
@@ -2492,13 +2307,6 @@ export class DomPainter {
     return renderPageContent(this.pageContentContext(), page, pageIndex);
   }
 
-  /**
-   * Explicit page-content context (painter plan P3a, §4.2): the class state
-   * `renderPage`/`patchPage` consume, rebuilt per call because totalPages,
-   * layoutEpoch, and the transaction mapping change between paints. The deep
-   * fragment-rendering call graph stays on the class, reached through these
-   * bound members.
-   */
   private pageContentContext(): PageContentContext {
     if (!this.doc) {
       throw new Error('DomPainter.pageContentContext requires a document');
@@ -2532,12 +2340,6 @@ export class DomPainter {
     };
   }
 
-  /**
-   * In-place table patching (painter table locality): plan, and optionally
-   * apply, a cell-level patch of an already painted table fragment. Any
-   * failure during application leaves the element to the caller's ordinary
-   * rebuild, which replaces it wholesale.
-   */
   private tableFragmentPatch(
     current: FragmentDomState,
     fragment: TableFragment,
@@ -2658,15 +2460,6 @@ export class DomPainter {
     return el;
   }
 
-  /**
-   * Renders a paragraph fragment with defensive error handling.
-   * Falls back to error placeholder on rendering errors to prevent full paint failure.
-   *
-   * @param fragment - The paragraph fragment to render
-   * @param context - Rendering context with page and column information
-   * @param sdtBoundary - Optional SDT boundary overrides for multi-fragment containers
-   * @returns HTMLElement containing the rendered fragment or error placeholder
-   */
   private renderParagraphFragment(
     fragment: ParaFragment,
     context: FragmentRenderContext,
@@ -2792,22 +2585,6 @@ export class DomPainter {
     return fragmentEl;
   }
 
-  /**
-   * Optionally wrap an image element in an anchor for DrawingML hyperlinks (a:hlinkClick).
-   *
-   * When `hyperlink` is present and its URL passes sanitization, returns an
-   * `<a class="superdoc-link">` wrapping `imageEl`. The existing EditorInputManager
-   * click-delegation on `a.superdoc-link` handles both viewing-mode navigation and
-   * editing-mode event dispatch automatically, with no extra wiring needed here.
-   *
-   * When `hyperlink` is absent or the URL fails sanitization the original element
-   * is returned unchanged.
-   *
-   * @param imageEl   - The image element (img or span wrapper) to potentially wrap.
-   * @param hyperlink - Hyperlink metadata from the ImageBlock/ImageRun, or undefined.
-   * @param display   - CSS display value for the anchor: 'block' for fragment images,
-   *                    'inline-block' for inline runs.
-   */
   private buildImageHyperlinkAnchor(
     imageEl: HTMLElement,
     hyperlink: ImageHyperlink | undefined,
@@ -2817,15 +2594,6 @@ export class DomPainter {
     return buildSharedImageHyperlinkAnchor(this.doc, imageEl, hyperlink, display);
   }
 
-  /**
-   * SD-3521 — stamp canonical textbox interaction metadata (`data-sd-textbox-*`)
-   * onto a painted drawing fragment. The host reads these to drive object
-   * selection + move/resize gestures from canonical geometry (intrinsic
-   * unrotated extent, rotation, flips, per-axis layout scale) plus kernel
-   * capability + OCC revision, never from the rotated outer AABB. Repeated
-   * header/footer instances share the textbox id but get a distinct
-   * instance key (page-scoped). No-ops for non-textbox drawings.
-   */
   private applyTextboxInteractionDataset(
     interactionHost: HTMLElement,
     block: DrawingBlock,
@@ -3098,9 +2866,6 @@ export class DomPainter {
     return container;
   }
 
-  /**
-   * Apply fill and stroke styles to a fallback shape container
-   */
   private applyFallbackShapeStyle(container: HTMLElement, block: ShapeTextDrawingWithEffects): void {
     const isTextboxShape = block.drawingKind === 'textboxShape';
     if (block.imageFill?.mode === 'stretch') {
@@ -3136,13 +2901,6 @@ export class DomPainter {
     }
   }
 
-  /**
-   * Shape stroke widths reach the painter in physical CSS pixels. Preset SVGs
-   * use a normalized 100 × 100 viewBox while VML custom geometry often uses a
-   * coordsize in the thousands. In both cases allowing the viewBox transform to
-   * scale the stroke changes the authored line weight, sometimes by orders of
-   * magnitude. Keep geometry scalable and paint the resolved width verbatim.
-   */
   private applyPhysicalStrokeSemantics(svgElement: SVGElement, block: ShapeTextDrawingWithEffects): void {
     if (typeof block.strokeColor !== 'string' || !(Number(block.strokeWidth) > 0)) return;
     svgElement.style.setProperty('--superdoc-authored-stroke-color', block.strokeColor);
@@ -3159,12 +2917,6 @@ export class DomPainter {
     });
   }
 
-  /**
-   * Produce a stable 8-bit preview color for inactive header/footer graphics.
-   * CSS color-mix() retains fractional sRGB channels and Chromium floors some
-   * half-channel values during rasterization; Word rounds those channels. Keep
-   * the authored color separate and expose the rounded blend as a paint hint.
-   */
   private mixResolvedHexColorWithWhite(color: string, whiteRatio: number): string | null {
     const match = /^#([0-9a-f]{6})$/i.exec(color.trim());
     if (!match) return null;
@@ -3180,7 +2932,6 @@ export class DomPainter {
     return `#${channel(0)}${channel(2)}${channel(4)}`;
   }
 
-  /** Paint a DrawingML picture fill through the existing SVG geometry. */
   private applyShapeImageFill(svgElement: SVGElement, block: ShapeTextDrawingWithEffects): void {
     const fill = block.imageFill;
     if (!fill) return;
@@ -3871,13 +3622,6 @@ export class DomPainter {
     return group;
   }
 
-  /**
-   * Approximates DrawingML's point-wise text-envelope transform with narrow
-   * vector strips. Each strip maps a slice of the unwarped text block between
-   * the authored upper and lower guide paths. Unlike a per-glyph affine
-   * transform, this bends the glyph outlines themselves while preserving SVG
-   * text paint (fills, outlines, glow and shadow) and browser font shaping.
-   */
   private createWordArtEnvelopeMesh(
     lines: Array<Array<{ text: string; formatting?: ShapeTextContent['parts'][number]['formatting'] }>>,
     geometry: WordArtWarpGeometry,
@@ -4145,15 +3889,6 @@ export class DomPainter {
     };
   }
 
-  /**
-   * DrawingML composes glow and shadow after the text outline has been
-   * deformed by the warp. The envelope renderer repeats a clipped source
-   * through many transformed `<use>` elements; leaving a CSS filter on that
-   * source clips and transforms the effect independently in every mesh strip.
-   * Promote a shared run filter to the completed mesh so the browser paints
-   * one effect around the final warped silhouette. Mixed run effects remain on
-   * their source runs because collapsing them would change authored styling.
-   */
   private promoteUniformWordArtEnvelopeFilter(source: SVGGElement, mesh: SVGGElement): void {
     const paintedParts = Array.from(
       source.querySelectorAll<SVGTextContentElement>('[data-superdoc-wordart-part-index]'),
@@ -4515,15 +4250,6 @@ export class DomPainter {
     }
   }
 
-  /**
-   * Create a fallback text element for shapes without SVG
-   * @param textContent - Text content with formatting
-   * @param textAlign - Horizontal text alignment
-   * @param textVerticalAlign - Vertical text alignment (top, center, bottom)
-   * @param textInsets - Text insets in pixels (top, right, bottom, left)
-   * @param _groupScaleX - Reserved parent-group scale factor
-   * @param _groupScaleY - Reserved parent-group scale factor
-   */
   private createFallbackTextElement(
     textContent: ShapeTextContent,
     textAlign: string,
@@ -4750,11 +4476,6 @@ export class DomPainter {
     }
   }
 
-  /**
-   * Creates an SVG string from custom geometry path data (a:custGeom).
-   * Each path in the custom geometry has its own coordinate space (w × h) which is
-   * mapped to the shape's actual dimensions via the SVG viewBox.
-   */
   private tryCreateCustomGeometrySvg(block: ShapeTextDrawingWithEffects, width: number, height: number): string | null {
     const custGeom = block.customGeometry;
     if (!custGeom?.paths?.length) return null;
@@ -5208,10 +4929,6 @@ export class DomPainter {
     return placeholder;
   }
 
-  /**
-   * Create an SVG chart element from a ChartDrawing block.
-   * Delegates to the chart-renderer module for clean separation.
-   */
   private createChartElement(block: ChartDrawing): HTMLElement {
     return renderChartToElement(this.doc!, block.chartData, block.geometry, block.placeholder);
   }
@@ -5265,7 +4982,6 @@ export class DomPainter {
     };
   }
 
-  /** Render drawing content nested in any canonical table, including a textbox-owned table. */
   private renderDrawingContentForTable(
     block: DrawingBlock,
     interactionHost: HTMLElement,
@@ -5315,7 +5031,6 @@ export class DomPainter {
     return completeRenderWork(this.renderTableFragmentWork(fragment, context, sdtBoundary, resolvedItem));
   }
 
-  /** The table renderer inputs shared by a full fragment render and an in-place patch. */
   private tableRenderDependencies(
     fragment: TableFragment,
     context: FragmentRenderContext,
@@ -5511,15 +5226,6 @@ export class DomPainter {
     };
   }
 
-  /**
-   * Updates an existing fragment element's position and dimensions in place.
-   * Used during incremental updates to efficiently reposition fragments without full re-render.
-   *
-   * @param el - The HTMLElement representing the fragment to update
-   * @param fragment - The fragment data containing updated position and dimensions
-   * @param section - The document section ('body', 'header', 'footer') containing this fragment.
-   *                  Selects the wrapper's section-scoped identity and legacy PM attributes.
-   */
   private updateFragmentElement(
     el: HTMLElement,
     fragment: Fragment,
@@ -5568,14 +5274,6 @@ export class DomPainter {
     this.applyFragmentWrapperZIndex(el, fragment, item?.zIndex);
   }
 
-  /**
-   * Applies fragment positioning, dimensions, and metadata to an HTML element.
-   *
-   * @param el - The HTMLElement to apply fragment properties to
-   * @param fragment - The fragment data containing position, dimensions, and PM position information
-   * @param section - The document section ('body', 'header', 'footer') containing this fragment.
-   *                  Selects the wrapper's section-scoped identity and legacy PM attributes.
-   */
   private applyFragmentFrame(
     el: HTMLElement,
     fragment: Fragment,
@@ -5608,11 +5306,6 @@ export class DomPainter {
     }
   }
 
-  /**
-   * Applies PM position data attributes from a legacy Fragment.
-   * Extracted from applyFragmentFrame for use in the resolved wrapper path.
-   * When a resolvedItem is provided, its fields take precedence over fragment fields.
-   */
   private applyFragmentPmAttributes(
     el: HTMLElement,
     fragment: Fragment,
@@ -5632,19 +5325,10 @@ export class DomPainter {
     }
   }
 
-  /**
-   * Applies fragment wrapper positioning from a ResolvedFragmentItem.
-   * Uses resolved data for spatial properties and delegates PM attributes to the legacy path.
-   */
   private isAnchoredMediaFragment(fragment: Fragment): fragment is ImageFragment | DrawingFragment {
     return (fragment.kind === 'image' || fragment.kind === 'drawing') && fragment.isAnchored === true;
   }
 
-  /**
-   * Marks fragments whose paint coordinates are independent from body flow.
-   * DOM consumers such as header/footer hit-testing must not infer page margins
-   * from floating objects that happen to paint above the first flow block.
-   */
   private applyFragmentFlowClass(
     el: HTMLElement,
     fragment: Fragment,
@@ -5717,10 +5401,6 @@ export class DomPainter {
       : INACTIVE_HEADER_FOOTER_WATERMARK_PREVIEW_OPACITY;
   }
 
-  /**
-   * Only anchored images and drawings participate in explicit wrapper stacking.
-   * Inline media intentionally rely on DOM order to preserve legacy paint order.
-   */
   private resolveFragmentWrapperZIndex(fragment: Fragment, resolvedZIndex?: number): string {
     if (!this.isAnchoredMediaFragment(fragment)) {
       return '';

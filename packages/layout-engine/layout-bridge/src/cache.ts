@@ -244,30 +244,6 @@ const writeLegacyBlockHash = (block: FlowBlock, write: HashWriter, capabilities?
   }
 };
 
-/**
- * Generates a cache key hash from a block's content, incorporating text,
- * formatting, and embedded block data.
- *
- * Text content is preserved verbatim without whitespace normalization. Different
- * whitespace (multiple spaces, tabs, leading/trailing spaces) produces different
- * text measurements and must generate distinct cache keys to prevent incorrect
- * cache hits. See PR #1551 for context on the whitespace normalization bug.
- *
- * For image runs, includes the image source (first 50 chars) and dimensions to ensure
- * cache invalidation when image properties change. This is critical for converted
- * metafiles (WMF/EMF) where placeholder images may have different dimensions than
- * the original, preventing stale cached measurements from being served.
- *
- * @param block - The flow block to generate a hash for
- * @returns A string hash representing the block's run content and formatting
- */
-/**
- * Content identity used by the measure cache's key (P8.4: also the adoption
- * key for previous-pass measures when block ids churn). Measures are a pure
- * function of (content, constraints, font signature); this hash IS the
- * content component of that key, so adopting a previous measure on hash
- * equality is exactly as sound as a cache hit.
- */
 export const hashMeasureContent = (block: FlowBlock, capabilities?: FontMeasureCapabilities): string =>
   hashRuns(block, capabilities);
 
@@ -660,26 +636,14 @@ const hashRuns = (block: FlowBlock, capabilities?: FontMeasureCapabilities): str
   return `${trackedMode}:${trackedEnabled ? 'on' : 'off'}|${runsHash}${numberingKey}${paragraphAttrsKey}${inlineBoxesKey}`;
 };
 
-/**
- * Cache statistics with LRU eviction tracking
- */
 export type MeasureCacheStats = {
   hits: number;
   misses: number;
   sets: number;
   invalidations: number;
   clears: number;
-  /**
-   * Number of entries evicted due to LRU policy
-   */
   evictions: number;
-  /**
-   * Current cache size (number of entries)
-   */
   size: number;
-  /**
-   * Estimated memory usage (bytes)
-   */
   memorySizeEstimate: number;
 };
 
@@ -699,37 +663,12 @@ const MAX_DIMENSION = 1_000_000;
 declare const preparedMeasureCacheKeyBrand: unique symbol;
 export type PreparedMeasureCacheKey = string & { readonly [preparedMeasureCacheKeyBrand]: true };
 
-/**
- * LRU-enhanced MeasureCache
- *
- * Key improvements:
- * 1. Bounded size: max 10,000 entries
- * 2. LRU eviction: Evicts least recently used when full
- * 3. O(1) access and eviction using Map insertion order
- * 4. Memory usage estimation
- * 5. Eviction statistics
- *
- * Performance characteristics:
- * - get(): O(1) - Map lookup + delete + re-insert for LRU tracking
- * - set(): O(1) - eviction (delete first key) + insert
- * - invalidate(): O(k) - where k = cached variants for the requested block IDs
- * - Memory: Bounded at 10K entries ~= 50-100MB
- */
 export class MeasureCache<T> {
   private cache = new Map<string, T>();
   private keysByBlockId = new Map<string, Set<string>>();
   private blockIdByKey = new Map<string, string>();
   private stats: MeasureCacheStats = createStats();
 
-  /**
-   * Retrieve a cached measure for the given block and dimensions.
-   * Returns undefined if the block is null/undefined, lacks an ID, or if no cached value exists.
-   *
-   * @param block - The flow block to look up (may be null/undefined)
-   * @param width - The width dimension for cache key
-   * @param height - The height dimension for cache key
-   * @returns The cached value or undefined
-   */
   public get(
     block: FlowBlock | null | undefined,
     width: number,
@@ -740,10 +679,6 @@ export class MeasureCache<T> {
     return this.getPrepared(this.prepareKey(block, width, height, fontSignature, capabilities));
   }
 
-  /**
-   * Compose the complete content, constraint, and font key once for a cache
-   * read followed by an insertion in the same measurement transaction.
-   */
   public prepareKey(
     block: FlowBlock | null | undefined,
     width: number,
@@ -772,15 +707,6 @@ export class MeasureCache<T> {
     }
   }
 
-  /**
-   * Store a measure in the cache for the given block and dimensions.
-   * Silently returns if the block is null/undefined or lacks an ID.
-   *
-   * @param block - The flow block to cache (may be null/undefined)
-   * @param width - The width dimension for cache key
-   * @param height - The height dimension for cache key
-   * @param value - The value to cache
-   */
   public set(
     block: FlowBlock | null | undefined,
     width: number,
@@ -820,17 +746,6 @@ export class MeasureCache<T> {
     this.updateSizeStats();
   }
 
-  /**
-   * Invalidates cached measurements for specific block IDs.
-   * Removes all cache entries whose keys start with any of the provided block IDs.
-   *
-   * @param blockIds - Array of block IDs to invalidate from the cache
-   *
-   * @example
-   * ```typescript
-   * cache.invalidate(['block-123', 'block-456']);
-   * ```
-   */
   public invalidate(blockIds: string[]): void {
     let removed = 0;
     for (const id of new Set(blockIds)) {
@@ -846,10 +761,6 @@ export class MeasureCache<T> {
     this.updateSizeStats();
   }
 
-  /**
-   * Clears all cached measurements and resets statistics.
-   * Use when performing a full document re-layout.
-   */
   public clear(): void {
     this.cache.clear();
     this.keysByBlockId.clear();
@@ -858,10 +769,6 @@ export class MeasureCache<T> {
     this.updateSizeStats();
   }
 
-  /**
-   * Resets cache statistics (hits, misses, sets) to zero.
-   * Does not clear cached values.
-   */
   public resetStats(): void {
     const currentSize = this.cache.size;
     const currentMemory = currentSize * BYTES_PER_ENTRY_ESTIMATE;
@@ -870,40 +777,22 @@ export class MeasureCache<T> {
     this.stats.memorySizeEstimate = currentMemory;
   }
 
-  /**
-   * Returns current cache performance statistics.
-   * Useful for monitoring cache effectiveness.
-   *
-   * @returns Object containing hits, misses, sets, and hit rate
-   */
   public getStats(): MeasureCacheStats {
     return { ...this.stats };
   }
 
-  /**
-   * Get current cache size (number of entries)
-   */
   public getSize(): number {
     return this.cache.size;
   }
 
-  /**
-   * Get maximum cache size
-   */
   public getMaxSize(): number {
     return MAX_CACHE_SIZE;
   }
 
-  /**
-   * Check if cache is near capacity
-   */
   public isNearCapacity(threshold = 0.9): boolean {
     return this.cache.size >= MAX_CACHE_SIZE * threshold;
   }
 
-  /**
-   * Update size statistics
-   */
   private updateSizeStats(): void {
     this.stats.size = this.cache.size;
     this.stats.memorySizeEstimate = this.cache.size * BYTES_PER_ENTRY_ESTIMATE;
@@ -921,15 +810,6 @@ export class MeasureCache<T> {
     return true;
   }
 
-  /**
-   * Composes a cache key from block properties and dimensions.
-   * Validates and clamps dimensions to prevent memory exhaustion.
-   *
-   * @param block - The flow block to create a key for
-   * @param width - Width dimension (will be clamped to [0, MAX_DIMENSION])
-   * @param height - Height dimension (will be clamped to [0, MAX_DIMENSION])
-   * @returns Cache key string
-   */
   private composeKey(
     block: FlowBlock,
     width: number,

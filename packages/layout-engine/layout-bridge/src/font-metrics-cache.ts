@@ -4,42 +4,16 @@ import {
   type LayoutMeasurementContext,
 } from './measurement-environment.js';
 
-/**
- * Font Metrics Cache
- *
- * Pre-measures character widths for common fonts using canvas measureText() API.
- * Enables fast character width lookups without repeated DOM operations.
- *
- * Population Strategy:
- * 1. On document load, scan all text runs for unique font combinations
- * 2. For each font, measure full printable ASCII + common Unicode via canvas
- * 3. Cache is persistent for session, keyed by font signature
- *
- * @module font-metrics-cache
- */
-/**
- * Metrics for a specific font configuration.
- */
 export interface FontMetrics {
-  /** Map of character to width in pixels */
   charWidths: Map<string, number>;
-  /** Width of space character in pixels */
   spaceWidth: number;
-  /** Line height in pixels */
   lineHeight: number;
-  /** Baseline offset from top in pixels */
   baseline: number;
-  /** Average character width (fallback for unmeasured chars) */
   avgCharWidth: number;
-  /** Timestamp when metrics were measured (for cache invalidation) */
   measuredAt: number;
 }
 
-/**
- * Configuration for font metrics caching.
- */
 export interface FontMetricsCacheConfig {
-  /** Font key in format "fontFamily|fontSize|fontWeight|fontStyle" */
   fontKey: string;
 }
 
@@ -91,22 +65,11 @@ const COMMON_UNICODE = [
   '\u00EB',
 ];
 
-/**
- * FontMetricsCache provides fast character width lookups by pre-measuring
- * character widths for font configurations using canvas measureText().
- *
- * This cache is essential for performance when calculating cursor positions,
- * as it avoids repeated DOM measurements.
- */
 export class FontMetricsCache {
   private cache: Map<string, FontMetrics> = new Map();
   private ctx: LayoutMeasurementContext | null = null;
   private fontGeneration = -1;
 
-  /**
-   * Creates a new FontMetricsCache instance.
-   * Initializes the canvas context for measurements.
-   */
   constructor() {
     this.initializeCanvas();
   }
@@ -123,11 +86,6 @@ export class FontMetricsCache {
     }
   }
 
-  /**
-   * Pre-warms the cache by measuring all characters for the specified fonts.
-   *
-   * @param fonts - Array of font configurations to pre-measure
-   */
   warmCache(fonts: FontMetricsCacheConfig[]): void {
     this.ensureFontGeneration();
     for (const config of fonts) {
@@ -144,25 +102,11 @@ export class FontMetricsCache {
     }
   }
 
-  /**
-   * Gets cached metrics for a font key.
-   *
-   * @param fontKey - Font key in format "fontFamily|fontSize|fontWeight|fontStyle"
-   * @returns Font metrics if cached, undefined otherwise
-   */
   getMetrics(fontKey: string): FontMetrics | undefined {
     this.ensureFontGeneration();
     return this.cache.get(fontKey);
   }
 
-  /**
-   * Measures a specific character if not already in cache.
-   * If the font is not cached, measures the entire font first.
-   *
-   * @param fontKey - Font key in format "fontFamily|fontSize|fontWeight|fontStyle"
-   * @param char - Character to measure
-   * @returns Width of the character in pixels
-   */
   measureChar(fontKey: string, char: string): number {
     this.ensureFontGeneration();
     let metrics = this.cache.get(fontKey);
@@ -182,13 +126,6 @@ export class FontMetricsCache {
     return width;
   }
 
-  /**
-   * Measures all common characters for a font and caches the results.
-   *
-   * @param fontKey - Font key in format "fontFamily|fontSize|fontWeight|fontStyle"
-   * @returns Measured font metrics
-   * @private
-   */
   private measureFont(fontKey: string): FontMetrics {
     if (!this.ctx) {
       const fallbackMetrics = this.createDefaultMetrics(fontKey);
@@ -240,14 +177,6 @@ export class FontMetricsCache {
     return metrics;
   }
 
-  /**
-   * Measures the width of a single character.
-   *
-   * @param fontKey - Font key in format "fontFamily|fontSize|fontWeight|fontStyle"
-   * @param char - Character to measure
-   * @returns Width in pixels
-   * @private
-   */
   private measureCharWidth(fontKey: string, char: string): number {
     if (!this.ctx) {
       const { size } = FontMetricsCache.parseFontKey(fontKey);
@@ -260,12 +189,6 @@ export class FontMetricsCache {
     return this.ctx.measureText(char).width;
   }
 
-  /**
-   * Creates default metrics when canvas is not available.
-   *
-   * @returns Default font metrics
-   * @private
-   */
   private createDefaultMetrics(fontKey?: string): FontMetrics {
     const { size } = FontMetricsCache.parseFontKey(fontKey ?? '');
     return {
@@ -278,26 +201,10 @@ export class FontMetricsCache {
     };
   }
 
-  /**
-   * Generates a font key from font properties.
-   *
-   * @param family - Font family name
-   * @param size - Font size in pixels
-   * @param weight - Font weight (e.g., 'normal', 'bold', '400', '700')
-   * @param style - Font style (e.g., 'normal', 'italic')
-   * @returns Font key string
-   */
   static createFontKey(family: string, size: number, weight: string = 'normal', style: string = 'normal'): string {
     return `${family}|${size}|${weight}|${style}`;
   }
 
-  /**
-   * Parses a font key into its components.
-   *
-   * @param fontKey - Font key string
-   * @returns Font properties
-   * @private
-   */
   private static parseFontKey(fontKey: string): {
     family: string;
     size: number;
@@ -313,40 +220,21 @@ export class FontMetricsCache {
     };
   }
 
-  /**
-   * Clears all cached metrics.
-   */
   clear(): void {
     this.cache.clear();
     this.initializeCanvas();
   }
 
-  /**
-   * Gets the number of cached font configurations.
-   */
   get size(): number {
     this.ensureFontGeneration();
     return this.cache.size;
   }
 
-  /**
-   * Checks if metrics exist for a font key.
-   *
-   * @param fontKey - Font key to check
-   * @returns True if metrics are cached
-   */
   has(fontKey: string): boolean {
     this.ensureFontGeneration();
     return this.cache.has(fontKey);
   }
 
-  /**
-   * Validates fontKey format.
-   *
-   * @param fontKey - Font key to validate
-   * @returns True if fontKey has valid format "family|size|weight|style"
-   * @private
-   */
   private isValidFontKey(fontKey: string): boolean {
     if (!fontKey || typeof fontKey !== 'string') {
       return false;

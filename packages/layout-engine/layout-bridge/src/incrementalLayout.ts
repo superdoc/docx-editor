@@ -167,52 +167,24 @@ export type HeaderFooterLayoutResult = {
   layout: HeaderFooterLayout;
   blocks: FlowBlock[];
   measures: Measure[];
-  /** Effective layout width when table grid widths exceed section content width (SD-1837). */
   effectiveWidth?: number;
 };
 
-/**
- * SD-3432: the footnote reserve fixed point of a completed layout run, used to
- * warm-start the next run's convergence loop. The seed is ONLY a starting
- * vector — every run re-validates it through the full convergence machinery
- * (pass-1 relayout + plan stability + grow/tighten + widow + trials), so a
- * stale or wrong seed costs extra passes, never correctness. Captured only
- * when the run ended on an EXACT fixed point (plan === applied reserves), so
- * an unchanged document warm-validates in a single relayout.
- *
- * Guards carried with the vector (fontSignature / measurement constraints)
- * exist purely to discard pathological starting vectors after zoom or font
- * changes; they carry no document identity (no footnote ids, no content
- * hashes — see the SD-3418 post-mortem for why identity keys are forbidden).
- */
 export type FootnoteReserveSeed = {
-  /** Identifies canonical forward output; not, by itself, a reuse certificate. */
   paginationPolicy?: 'coupled-v1';
-  /** Opaque bridge-issued note/profile state; numeric reserve vectors never authorize page reuse. */
   coupled?: CoupledFootnoteRetainedState;
   reserves: number[];
-  /** Sparse page indexes that held a reserve, ledger, or injected note slice. */
   notePageIndexes?: number[];
   separatorSpacingBefore: number | undefined;
   fontSignature: string;
   measurementWidth: number;
   measurementHeight: number;
-  /** Exact note measurement width retained with unchanged section geometry. */
   footnoteMeasurementWidth?: number;
-  /** Section-column inputs used to derive the retained note measurement width. */
   sectionColumnsByIndex?: Map<number, ColumnLayout>;
-  /** Exact note block objects retained by the host's authoritative note-bundle proof. */
   noteBlocksByBlockId?: Map<string, FlowBlock>;
-  /** Measures paired with `noteBlocksByBlockId`; object identity is revalidated before reuse. */
   noteMeasuresByBlockId?: Map<string, Measure>;
   noteBodyHeightById?: Map<string, number>;
   noteFirstLineHeightById?: Map<string, number>;
-  /**
-   * Bridge-issued proof that every reference was assigned on the completed
-   * layout for one host-issued reference-topology revision. A warm local pass
-   * may reuse it only when the exact topology revision is unchanged and every
-   * reference page is outside the relaid interval.
-   */
   footnoteAssignment?: {
     referenceTopologyRevision: string;
     referenceCount: number;
@@ -224,7 +196,6 @@ export type FootnoteReserveSeed = {
 
 type CoupledFootnoteRetainedState = {
   readonly owner: FootnoteCertificateOwner;
-  /** Current note inventory; may extend the certificate owner's page input during exact Undo. */
   readonly prepared: FootnoteCertificatePreparedOptions;
   readonly headerFooterGeometryFingerprint: string;
   readonly reserves: readonly number[];
@@ -236,7 +207,6 @@ type CoupledFootnoteRetainedState = {
   readonly refIndexesByBlock: ReadonlyMap<string, readonly number[]>;
   readonly refIndexById: ReadonlyMap<string, number>;
   readonly blocksById: Map<string, FlowBlock>;
-  /** Current text measures; certificate geometry may predate a layout-equivalent renumber. */
   readonly measuresById: Map<string, Measure>;
   readonly extraBlocks: FlowBlock[];
   readonly extraMeasures: Measure[];
@@ -570,27 +540,15 @@ function rebaseCoupledFootnoteReferences(input: {
 
 export type IncrementalLayoutResult = {
   layout: Layout;
-  /** Pass-owned block plane after derived layout annotations are attached. */
   blocks: FlowBlock[];
   measures: Measure[];
   dirty: ReturnType<typeof computeDirtyRegions>;
   headers?: HeaderFooterLayoutResult[];
   footers?: HeaderFooterLayoutResult[];
-  /**
-   * Extra blocks/measures that should be added to the painter's lookup table.
-   * Used for rendering non-body fragments injected into the layout (e.g., footnotes).
-   */
   extraBlocks?: FlowBlock[];
   extraMeasures?: Measure[];
-  /**
-   * SD-3432: next-run warm-start seed for the footnote convergence loop.
-   * Null when this run did not end on an exact footnote fixed point (or laid
-   * out no footnotes) — the next run then starts cold.
-   */
   footnoteReserveSeed?: FootnoteReserveSeed | null;
-  /** Canonical pre-layout furniture heights that can affect body margins. */
   headerFooterGeometryFingerprint: string;
-  /** Immutable input-owned warm seed; consumers must revalidate every key before reuse. */
   headerFooterGeometrySeed: HeaderFooterGeometrySeed | null;
   layoutReuse?: IncrementalLayoutReuseSummary;
   measureReuse?: {
@@ -599,13 +557,6 @@ export type IncrementalLayoutResult = {
     measuresAdopted: number;
     reason: string;
   };
-  /**
-   * Per-call bridge-owned timing. This is returned with the canonical layout
-   * result so callers do not need to read the process-global metrics collector.
-   * Substage fields are non-overlapping for the top-level reconciliation:
-   * `measureTotalMs` includes cache lookup and actual measurement details,
-   * and `pageTokenTotalMs` includes token remeasure/relayout details.
-   */
   bridgeTiming: IncrementalLayoutBridgeTiming;
   progressive?: {
     status: 'pending';
@@ -745,34 +696,24 @@ const pendingLayoutOwners = new WeakMap<Layout['pages'], { blocks: FlowBlock[]; 
 
 export type IncrementalLayoutBridgeTiming = {
   paginationPreparationRejection?: string;
-  /** Content-free reason a document used the conservative note fallback. */
   footnoteCoupledRejection?: string;
   totalMs: number;
   inputPreparationMs: number;
   measureTotalMs: number;
-  /** Union wall time spent inside caller-owned measure callbacks across body and furniture. */
   measureCallbackWallMs: number;
   measureCacheLookupMs: number;
-  /** Body-measure cache insertion wall time, including content-key composition. */
   measureCacheWriteMs: number;
-  /** Previous-measure content-adoption lookup/build wall time. */
   measureContentAdoptionMs: number;
   measureActualMs: number;
   headerFooterPreLayoutMs: number;
   headerPreLayoutMs: number;
   footerPreLayoutMs: number;
   warmStartPreparationMs: number;
-  /** Wall time inside the initial body `layoutDocument` invocation only. */
   layoutDocumentMs: number;
-  /** Initial body-layout wrapper work outside `layoutDocument` (proof, slice, convergence, splice). */
   layoutReuseOrchestrationMs: number;
-  /** Initial pagination invocation including bridge reuse orchestration. */
   paginationInitialMs: number;
-  /** Body page-token convergence pagination only. */
   paginationPageTokenMs: number;
-  /** Footnote convergence pagination only; overlaps `footnoteMs`. */
   paginationFootnoteMs: number;
-  /** All initial, page-token, and footnote pagination invocation wall time. */
   paginationTotalMs: number;
   paginationMs: number;
   pageTokenSetupMs: number;
@@ -940,48 +881,23 @@ const createFlowBlockKindCounters = (): Record<FlowBlock['kind'], number> => ({
   columnBreak: 0,
 });
 
-/**
- * Structural discriminator for what happened to the document tail (SD-3772
- * D5). Consumers branch on THIS, never on the diagnostic `reason` string:
- * - `none`: no retained tail exists (full recompute).
- * - `adopted-source-tail`: a convergence page was proved and the source tail
- *   was adopted; `tailAdoption` is non-null and range-valid.
- * - `relaid-to-document-end`: the bounded slice reached the exact end of the
- *   document and every terminal page was freshly paginated; `tailAdoption`
- *   is null. Every other combination fails closed before publication.
- */
 export type IncrementalLayoutTailDisposition = 'none' | 'adopted-source-tail' | 'relaid-to-document-end';
 
 export type IncrementalLayoutReuseSummary = {
   mode: 'full' | 'prefix-resume' | 'tail-splice';
-  /** Diagnostic label only; never drives product behavior (SD-3772 D5). */
   reason: string;
   tailDisposition: IncrementalLayoutTailDisposition;
   checkpointPageIndex: number | null;
-  /** Last prior page that can be affected by the dirty content/dependencies. */
   affectedFrontierPageIndex: number | null;
-  /** Last source-generation page covered by the dirty content. */
   sourceAffectedFrontierPageIndex: number | null;
   convergencePageIndex: number | null;
-  /** Source-generation page adopted at convergence (may differ after page-count shifts). */
   sourceConvergencePageIndex: number | null;
   pagesPaginated: number | null;
   pagesSplicedByReuse: number;
-  /** Shifted adopted pages carry exact note queues reissued by the retained coupled owner. */
   coupledFootnoteTailCertificateRebased?: true;
-  /**
-   * Proof for a retained tail. Pages in this interval remain byte-for-byte
-   * retained; consumers apply the position transforms only when a page enters
-   * the active paint window.
-   */
   tailAdoption: IncrementalLayoutTailAdoption | null;
 };
 
-/**
- * Exact dirty-measure proof that is useful even when pagination reuse is
- * independently vetoed. Keeping it separate prevents a global layout
- * dependency from forcing an O(document) measurement-preparation scan.
- */
 export type IncrementalMeasureReuseProof = Pick<
   IncrementalLayoutReuseOptions,
   | 'provedDirtyRegion'
@@ -997,16 +913,12 @@ export type LayoutPositionTransform = {
 };
 
 export type IncrementalSectionPageNumberTransform = {
-  /** Section whose retained pages need rebasing before its next boundary. */
   sectionIndex: number;
-  /** Difference between target and source section-relative page positions. */
   delta: number;
 };
 
 export type IncrementalDisplayPageNumberTransform = {
-  /** First section whose retained display-page values inherit the local page delta. */
   startSectionIndex: number;
-  /** First later section with an explicit numbering restart. */
   endSectionIndexExclusive: number;
   delta: number;
 };
@@ -1019,11 +931,9 @@ export type IncrementalLayoutTailAdoption = {
   pageIndexDelta: number;
   sectionPageNumberTransform: IncrementalSectionPageNumberTransform | null;
   displayPageNumberTransform?: IncrementalDisplayPageNumberTransform | null;
-  /** Exact proof that PAGEREF page/numbering locations are unchanged in the adopted tail. */
   pageReferenceLocationsStable: boolean;
   sourceLayoutEpoch: number | null;
   positionTransforms: readonly LayoutPositionTransform[];
-  /** Lazy old->current block-id rekeys for an ordinal-changing structural splice. */
   blockIdRewrites?: ReadonlyMap<string, string> | null;
 };
 
@@ -1262,9 +1172,7 @@ type IncrementalPaginationProofBase = {
   blockIdsUnchanged: true;
   blockIdsUnique: true;
   renderInputsUnchanged: true;
-  /** The retained dependency scan proved that no body or furniture PAGE_REF token exists. */
   pageReferencesAbsent: boolean;
-  /** The retained dependency scan proved that no live REF/NOTEREF/STYLEREF field exists. */
   crossReferencesAbsent?: boolean;
   pageReferenceDependencyClosure?: {
     referenceBlockIds: readonly string[];
@@ -1280,14 +1188,11 @@ export type IncrementalPaginationProof = IncrementalPaginationProofBase &
         globalDependenciesFencedByDocumentStart?: never;
       }
     | {
-        /** Stable dependency-rich documents must replay from a page-zero checkpoint. */
         profile: 'document-start-local-text';
         globalDependenciesAbsent: false;
         globalDependenciesFencedByDocumentStart: true;
         multiColumnSectionsProvedNonBalanceable: boolean;
-        /** Last balanceable section end; convergence is fenced after its retained page. */
         balanceableSectionsBoundaryBlockId?: string;
-        /** First page-bearing owner in a balanced section; permits same-page-index convergence strictly before it. */
         balanceableSectionsStartBlockId?: string;
         vAlignSectionsBoundaryBlockId?: string;
         vAlignSectionsReplayThroughBoundary?: true;
@@ -1297,7 +1202,6 @@ export type IncrementalPaginationProof = IncrementalPaginationProofBase &
         };
       }
     | {
-        /** Stable dependency-rich documents may replay from an engine-seeded page checkpoint. */
         profile: 'page-checkpoint-local-text';
         globalDependenciesAbsent: false;
         globalDependenciesFencedByPageCheckpoint: true;
@@ -1308,39 +1212,12 @@ export type IncrementalPaginationProof = IncrementalPaginationProofBase &
           checkpointBlockId: string | null;
           predecessorBlockId: string | null;
         };
-        /**
-         * SD-3772 D1: true means the host proved that no
-         * potentially balanceable multi-column section exists anywhere in the
-         * retained document. Balancing is a post-pagination finalizer that a
-         * mid-section checkpoint cannot seed. False is admissible only
-         * together with `balanceableSectionsBoundaryBlockId`, the last
-         * page-bearing block at or before the final balanceable section end.
-         * The bridge replays from document start unless the separately proved
-         * unchanged balanced prefix precedes a complete single-column seed
-         * strictly after the boundary. Convergence remains fenced after it.
-         */
         multiColumnSectionsProvedNonBalanceable: boolean;
         balanceableSectionsBoundaryBlockId?: string;
-        /** First page-bearing owner in a balanced section; permits same-page-index convergence strictly before it. */
         balanceableSectionsStartBlockId?: string;
-        /** The unchanged balanced sections precede every dirty owner; the bridge re-verifies the seeded checkpoint. */
         balanceableSectionsRetainedPrefix?: true;
-        /** Last vertically aligned section page; validated before reuse. */
         vAlignSectionsBoundaryBlockId?: string;
-        /** Replay page zero through the aligned boundary before convergence. */
         vAlignSectionsReplayThroughBoundary?: true;
-        /**
-         * Page-relative body anchors exist WITHOUT the validated non-flowing
-         * inventory proof (`admittedDependencyClasses` must then not contain
-         * `non-flowing-page-relative-body-anchors`). The host proved every
-         * dirty ordinal strictly on `side` of every such anchor and names the
-         * page-extremal anchor block; the bridge itself verifies the page
-         * separation against the retained layout and requires the
-         * document-start checkpoint, so the anchor pages stay either in the
-         * replayed-from-start window (re-laid with cold-run preflight inputs)
-         * or in the start-key-proved adopted tail. Anything else fails
-         * validation and takes the canonical full layout.
-         */
         pageRelativeAnchorsScopedBoundary?: {
           blockId: string;
           side: 'anchors-before-dirty' | 'anchors-after-dirty';
@@ -1350,7 +1227,6 @@ export type IncrementalPaginationProof = IncrementalPaginationProofBase &
 
 export type IncrementalLayoutReuseOptions = {
   previousLayout: Layout | null;
-  /** Epoch that produced every retained page/index/key in this reuse packet. */
   retainedMetadataSourceLayoutEpoch?: number | null;
   previousPageStartKeys: readonly string[] | null;
   previousBlockPageIndex: Map<string, { firstPage: number; lastPage: number }> | null;
@@ -1358,42 +1234,25 @@ export type IncrementalLayoutReuseOptions = {
   requireDocumentStartCheckpoint?: boolean;
   allowBlockIdChurn?: boolean;
   pmShift?: LayoutPositionTransform | null;
-  /** Exact dirty identities from the commit envelope when already available. */
   dirtyBlockIds?: readonly string[];
-  /** Exact retained block index, required to align a structural ±1 measure plane. */
   previousBlockIndexById?: ReadonlyMap<string, number> | null;
-  /** Optional retained ordinal index, avoiding a whole-array checkpoint lookup. */
   currentBlockIndexById?: ReadonlyMap<string, number> | null;
-  /** Inverse identity proof for ordinal-scoped ids shifted by a structural edit. */
   blockIdRewrites?: {
     previousToCurrent: ReadonlyMap<string, string>;
     currentToPrevious: ReadonlyMap<string, string>;
   } | null;
-  /** Retained dependency proof; avoids rescanning every block on a warm edit. */
   dependencyProof?: IncrementalPaginationProof | null;
-  /** Exact retained dirty analysis; bypasses computeDirtyRegions on a proved warm edit. */
   provedDirtyRegion?: ReturnType<typeof computeDirtyRegions> | null;
-  /** Cold-observed exact section constraints for each dirty block. */
   provedDirtyMeasureConstraints?: ReadonlyMap<string, { maxWidth: number; maxHeight: number }> | null;
-  /** Retained key index used for O(1) convergence candidate lookup. */
   previousPageStartKeyIndex?: ReadonlyMap<string, readonly number[]> | null;
-  /**
-   * Host-proved note-only refresh. Body ids are unchanged reference anchors;
-   * only the named note projections may differ from the retained note plane.
-   */
   provedNoteOnlyRefresh?: {
     noteIds: readonly string[];
     bodyReferenceBlockIds: readonly string[];
   };
-  /** History-only inverse of a compiler-proved footnote removal. */
   provedNoteReferenceRestoration?: {
     sourceTxId: string;
     restoredNoteIds: readonly string[];
   };
-  /**
-   * Host-proved header/footer-only refresh. The bridge still compares the
-   * current pre-layout height fingerprint before retaining body pagination.
-   */
   provedHeaderFooterOnlyRefresh?: {
     bodyProjectionRetainedExact: true;
     bodyLayoutInputsUnchanged: true;
@@ -1590,13 +1449,6 @@ function markPostBodyLayoutFailure<T>(error: T): T {
 const headerMeasureCache = new HeaderFooterLayoutCache();
 const headerFooterCacheState = new HeaderFooterCacheState();
 
-/**
- * Reset every module-global cache this bridge holds (measure cache,
- * header/footer measure cache, header/footer invalidation state). A clean
- * cold-recompute oracle must start from exactly the state a fresh worker
- * would have; clearing only the measure cache leaves warm header/footer
- * state that can legally shift page geometry.
- */
 export function clearIncrementalModuleState(): void {
   measureCache.clear();
   headerMeasureCache.clear();
@@ -1614,37 +1466,13 @@ const perfLog = (...args: unknown[]): void => {
 
 type FootnoteReference = {
   id: string;
-  /**
-   * Legacy v1 PM-position anchor. Resolved via fragment `pmStart` / `pmEnd`
-   * range matching. Required for v1 producers; v2 producers may set this
-   * to a synthetic value (e.g. block ordinal) and supply a `blockId`
-   * anchor for resolution.
-   */
   pos: number;
-  /**
-   * v2 source anchor identifying the rendered body
-   * reference marker. When set, `assignFootnotesToColumns` resolves
-   * the reference's page/column by matching against
-   * `layout.pages[].fragments[].blockId` instead of falling back to
-   * positional fragment lookup. Editor-neutral by design.
-   */
   blockId?: string;
-  /**
-   * Optional paragraph-run anchor used by v2 refs.
-   *
-   * A long paragraph can span multiple page fragments. When `blockId` alone
-   * is used, the bridge can only resolve the FIRST fragment carrying that
-   * block, which places later-line footnotes too early and cascades reserve
-   * drift across the document. When `runOrdinal` is present and a paragraph
-   * measure is available, the bridge resolves the fragment whose line range
-   * actually contains the referenced run.
-   */
   runOrdinal?: number | null;
 };
 type FootnotesLayoutInput = {
   refs: FootnoteReference[];
   blocksById: Map<string, FlowBlock[]>;
-  /** Host-issued identity for the body reference topology. */
   referenceTopologyRevision?: string;
   gap?: number;
   topPadding?: number;
@@ -2441,11 +2269,8 @@ function readMeasuredLayoutEquivalentCoupledNotePlane(input: {
 
 export interface IncrementalLayoutExecutionControl {
   signal?: AbortSignal;
-  /** Budget-aware host-task yield; may resolve immediately. */
   yieldToHost?: (checkpoint?: LayoutExecutionCheckpoint) => Promise<void>;
-  /** Measurement checkpoints default to 32 blocks; nested layout checkpoints default to 16. */
   yieldEveryBlocks?: number;
-  /** Time-aware mounted probe. Null is the allocation-free under-budget path. */
   checkpointIfDue?: (checkpoint?: LayoutExecutionCheckpoint) => Promise<void> | null;
   progressive?: { firstBatchPageCount?: number; restartBeforeBlockIndex?: number; restartBeforePageIndex?: number };
 }
@@ -2482,11 +2307,6 @@ async function incrementalLayoutComplete(
     footerBlocksByRId?: Map<string, FlowBlock[]>;
     constraints: HeaderFooterConstraints;
     measure?: HeaderFooterMeasureFn;
-    /**
-     * When `false`, header/footer NUMPAGES/SECTIONPAGES fields keep their
-     * source-cached DOCX text (em dash when absent) instead of resolving to
-     * the current — possibly partial — page total. Defaults to exact.
-     */
     pageCountFieldsExact?: boolean;
     /**
      * @deprecated Compatibility-only. Measurement identity is derived from
@@ -2503,21 +2323,15 @@ async function incrementalLayoutComplete(
   },
   warmStart?: {
     footnoteReserveSeed?: FootnoteReserveSeed | null;
-    /** Per-open-document diagnostic lifetime, including cold relayouts. */
     footnoteWarningOwner?: object;
-    /** Host proved the authoritative note projection bundle was retained exactly. */
     noteMeasurePlaneRetainedExact?: true;
-    /** Host proved this seed is an exact, geometry-equivalent subset of the current note plane. */
     noteMeasurePlaneRetainedSubset?: true;
-    /** Extra note/decorative planes paired with the retained note bundle. */
     retainedFootnoteExtras?: { blocks: FlowBlock[]; measures: Measure[] };
-    /** Bridge-issued pre-removal owner selected by the exact history source tx. */
     historyFootnoteRestoration?: {
       sourceTxId: string;
       restoredNoteIds: readonly string[];
       sourceSeed: FootnoteReserveSeed;
     };
-    /** Current immutable host owner and the prior bridge-issued geometry seed. */
     headerFooterGeometry?: {
       ownerFingerprint: string;
       retainedSeed: HeaderFooterGeometrySeed | null;
@@ -9823,7 +9637,6 @@ function pageSegmentRequiresClone(segment: LazyPageSegment): boolean {
   );
 }
 
-/** Internal live identity readback; every fragment remains visible to ownership validation. */
 export function* readLayoutPageFragmentBlockIds(pages: Page[], pageIndex: number): IterableIterator<string> {
   if (!Number.isSafeInteger(pageIndex) || pageIndex < 0 || pageIndex >= pages.length)
     throw new RangeError(`Layout page index ${pageIndex} is out of range.`);
@@ -9917,7 +9730,6 @@ export function* readLayoutPageFragmentBlockIds(pages: Page[], pageIndex: number
   }
 }
 
-/** Read canonical page boxes without materializing retained PM or fragment transforms. */
 export function readLayoutPageGeometry(pages: Page[], pageIndex: number): LayoutPageGeometry {
   if (!Number.isSafeInteger(pageIndex) || pageIndex < 0 || pageIndex >= pages.length) {
     throw new RangeError(`Layout page index ${pageIndex} is out of range.`);
@@ -11514,14 +11326,6 @@ function readFiniteNumber(value: unknown): number | null {
 const DEFAULT_PAGE_SIZE = { w: 612, h: 792 };
 const DEFAULT_MARGINS = { top: 72, right: 72, bottom: 72, left: 72 };
 
-/**
- * Normalizes a margin value, using a fallback for undefined or non-finite values.
- * Prevents NaN content sizes when margin properties are partially defined.
- *
- * @param value - The margin value to normalize (may be undefined)
- * @param fallback - The default margin value to use if value is invalid
- * @returns The normalized margin value (guaranteed to be finite)
- */
 export const normalizeMargin = (value: number | undefined, fallback: number): number =>
   Number.isFinite(value) ? (value as number) : fallback;
 
@@ -11642,58 +11446,6 @@ function computePerSectionConstraints(
   return result;
 }
 
-/**
- * Resolves the maximum measurement constraints (width and height) needed for measuring blocks
- * across all sections in a document.
- *
- * This function scans the entire document (including all section breaks) to determine the
- * widest column configuration and tallest content area that will be encountered during layout.
- * The result is used for cache invalidation and backward-compatible comparison (see
- * `canReusePreviousMeasures`). Actual per-block measurement uses `computePerSectionConstraints`.
- *
- * Algorithm:
- * 1. Start with base content width/height from options.pageSize and options.margins
- * 2. Calculate base column width from options.columns (if multi-column)
- * 3. Scan all sectionBreak blocks to find maximum column width and content height
- * 4. For each section: compute content area, calculate column width, track maximum
- * 5. Return the widest column width and tallest content height found
- *
- * Column width calculation:
- * - Single column: contentWidth (no gap subtraction)
- * - Multi-column: (contentWidth - totalGap) / columnCount
- * - Total gap = gap * (columnCount - 1)
- *
- * @param options - Layout options containing default page size, margins, and columns
- * @param blocks - Optional array of flow blocks to scan for section breaks
- *   If not provided, only base constraints from options are used
- * @returns Object containing:
- *   - measurementWidth: Maximum column width in pixels (guaranteed positive)
- *   - measurementHeight: Maximum content height in pixels (guaranteed positive)
- *
- * @throws Error if resolved constraints are non-positive (indicates invalid configuration)
- *
- * @example
- * ```typescript
- * // Document with two sections: single column and 2-column
- * const options = {
- *   pageSize: { w: 612, h: 792 }, // Letter size
- *   margins: { top: 72, right: 72, bottom: 72, left: 72 },
- *   columns: { count: 1, gap: 0 }
- * };
- * const blocks = [
- *   // ... content blocks ...
- *   {
- *     kind: 'sectionBreak',
- *     columns: { count: 2, gap: 48 },
- *     // ... other section properties ...
- *   }
- * ];
- * const constraints = resolveMeasurementConstraints(options, blocks);
- * // Returns: { measurementWidth: 468, measurementHeight: 648 }
- * // 468px = (612 - 72 - 72) width, single column (wider than 2-column: 234px)
- * // All blocks measured at 468px will fit in both sections
- * ```
- */
 export function resolveMeasurementConstraints(
   options: LayoutOptions,
   blocks?: FlowBlock[],

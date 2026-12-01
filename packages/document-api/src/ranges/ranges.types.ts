@@ -1,11 +1,3 @@
-/**
- * Types for the `ranges.resolve` operation: deterministic range construction
- * from explicit document anchors.
- *
- * This is a read-only composition layer that resolves two anchor endpoints
- * into a contiguous `SelectionTarget` plus an optional mutation-ready `ref`.
- */
-
 import type { SelectionTarget, SelectionPoint, TextAddress, TextTarget, EntityAddress } from '../types/address.js';
 import type { FootnoteAddress } from '../footnotes/footnotes.types.js';
 import type { BlockNodeType } from '../types/base.js';

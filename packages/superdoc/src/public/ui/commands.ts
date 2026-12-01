@@ -280,7 +280,6 @@ export interface CommandDescriptor {
   reason?: SuperDocUIReason;
 }
 
-/** Strip a trailing `pt` unit from v1-style font sizes (`"12pt"` → `"12"`). */
 function normalizeFontSizePayload(payload: unknown): unknown {
   const strip = (value: unknown): unknown => (typeof value === 'string' ? value.replace(/\s*pt$/i, '').trim() : value);
   if (typeof payload === 'string') return strip(payload);
@@ -291,12 +290,6 @@ function normalizeFontSizePayload(payload: unknown): unknown {
   return payload;
 }
 
-/**
- * Normalize v1-style zoom payloads to the percentage `SuperDoc.setZoom`
- * expects (`100 === 100%`). Accepts `150`, `"150%"`, `"1.5"`, or `1.5`.
- * Percentages pass through as numbers; legacy fraction-style values in the
- * `0..5` range are converted to percentages (`1.5` → `150`).
- */
 function normalizeZoomPayload(payload: unknown): unknown {
   const normalizeNumber = (value: number, percentLiteral: boolean): number => {
     if (!percentLiteral && value > 0 && value <= 5) return value * 100;
@@ -314,12 +307,6 @@ function normalizeZoomPayload(payload: unknown): unknown {
   return payload;
 }
 
-/**
- * Normalize a measurement-unit payload to the `'in'` / `'cm'` form
- * `SuperDoc.setMeasurementUnit` expects. Accepts the canonical `'in'` / `'cm'`,
- * a `{ value }` wrapper, or common long forms (`"inches"`, `"centimeters"`).
- * An unrecognized value passes through so the instance method can reject it.
- */
 function normalizeMeasurementUnitPayload(payload: unknown): unknown {
   const raw =
     payload && typeof payload === 'object' && 'value' in (payload as Record<string, unknown>)
@@ -342,12 +329,6 @@ function normalizeMeasurementUnitPayload(payload: unknown): unknown {
   return raw;
 }
 
-/**
- * Normalize a v1-style color payload to the `#RRGGBB` form the inline
- * `format.color` / `format.highlight` operations expect. Accepts `"#RRGGBB"`,
- * `"RRGGBB"`, or `{ value }`. `null` (clear) passes through unchanged; an
- * unrecognized value is returned as-is so the operation can reject it.
- */
 function normalizeColorPayload(payload: unknown): unknown {
   const coerce = (value: unknown): unknown => {
     if (value === null) return null;
@@ -375,7 +356,6 @@ function unwrapScalar(payload: unknown, keys: readonly string[]): unknown {
   return payload;
 }
 
-/** Normalize a v1 alignment payload (`"left"`, `{ value }`, `"justified"`) to a `ParagraphAlignment`. */
 function normalizeAlignmentPayload(payload: unknown): unknown {
   const raw = unwrapScalar(payload, ['alignment', 'value']);
   if (typeof raw !== 'string') return raw;
@@ -409,12 +389,6 @@ function readPageNumbersRecord(payload: unknown): Record<string, unknown> | null
   return (payload ?? {}) as Record<string, unknown>;
 }
 
-/**
- * Normalize a page-numbers-apply payload. `position` takes 'top' or 'bottom';
- * `kind` takes 'header' or 'footer'; without either the numbers go at the bottom
- * of the page, as in Word. Other omitted options keep the section's settings.
- * Returns null for a value it does not recognize, so the command fails closed.
- */
 function normalizePageNumbersApplyPayload(payload: unknown): PageNumbersApplyCommandInput | null {
   const input = readPageNumbersRecord(payload);
   if (!input) return null;
@@ -441,7 +415,6 @@ function normalizePageNumbersApplyPayload(payload: unknown): PageNumbersApplyCom
   };
 }
 
-/** Normalize a page-numbers-remove payload: an optional `position` or `kind`. */
 function normalizePageNumbersRemovePayload(payload: unknown): PageNumbersRemoveCommandInput | null {
   const input = readPageNumbersRecord(payload);
   if (!input) return null;
@@ -457,7 +430,6 @@ function normalizeLineHeightPayload(payload: unknown): unknown {
   return num <= 10 ? Math.round(num * 240) : Math.round(num);
 }
 
-/** Preserve semantic style intent; normalize legacy linked-style payloads to a concrete ID. */
 function normalizeStyleIdPayload(payload: unknown): unknown {
   if (payload && typeof payload === 'object' && 'role' in (payload as Record<string, unknown>)) {
     return payload;
@@ -466,7 +438,6 @@ function normalizeStyleIdPayload(payload: unknown): unknown {
   return typeof raw === 'string' ? raw.trim() : raw;
 }
 
-/** Resolve a document-mode payload (`"viewing"` or `{ mode }`) to the mode string. */
 function normalizeDocumentModePayload(payload: unknown): unknown {
   if (typeof payload === 'string') return payload;
   if (payload && typeof payload === 'object') {

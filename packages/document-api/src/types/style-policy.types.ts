@@ -1,9 +1,3 @@
-/**
- * Style policy types for mutation plan steps.
- *
- * Defines how inline and paragraph styles are handled during text rewrites.
- */
-
 import { CORE_PROPERTY_IDS, CORE_PROPERTY_ID_SET } from '../inline-semantics/property-ids.js';
 import type { CorePropertyId } from '../inline-semantics/property-ids.js';
 

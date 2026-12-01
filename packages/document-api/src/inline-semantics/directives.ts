@@ -1,10 +1,3 @@
-/**
- * Directive state model and transition semantics for inline properties.
- *
- * Defines the canonical DirectState type, InlinePropertyState for full
- * read-side reporting, and the transition matrix helpers.
- */
-
 import type { CorePropertyId } from './property-ids.js';
 
 /** Tri-state directive representing a run's direct inline formatting state. */

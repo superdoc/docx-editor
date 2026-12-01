@@ -1,10 +1,3 @@
-/**
- * Content Controls API: interface, adapter, and execute functions.
- *
- * Each public method delegates to an `execute*` function that validates input
- * before calling the adapter. The adapter is implemented by the engine layer.
- */
-
 import {
   validateContentControlLockHistory,
   validateContentWriteHistoryOptions,

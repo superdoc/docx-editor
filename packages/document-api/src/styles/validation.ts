@@ -1,10 +1,3 @@
-/**
- * Validation functions for `styles.apply` input.
- *
- * Walks the ValueSchema AST recursively: one function handles all depths.
- * Imports only from registry.ts.
- */
-
 import { DocumentApiValidationError } from '../errors.js';
 import { isRecord } from '../object-guards.js';
 import type { ValueSchema, StylesChannel, StylesScope } from './registry.js';

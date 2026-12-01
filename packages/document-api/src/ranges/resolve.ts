@@ -1,11 +1,3 @@
-/**
- * `ranges.resolve` operation: deterministic range construction from
- * explicit document anchors.
- *
- * Validates input shape, then delegates to the RangeResolverAdapter
- * for ProseMirror-level resolution, ref encoding, and preview generation.
- */
-
 import type { ResolveRangeInput, ResolveRangeOutput, RangeResolverAdapter, RangeAnchor } from './ranges.types.js';
 import { DocumentApiValidationError } from '../errors.js';
 import { assertNoUnknownFields } from '../validation-primitives.js';

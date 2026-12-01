@@ -1,10 +1,3 @@
-/**
- * Diff namespace: engine-agnostic public API and adapter contract.
- *
- * Validates wrapper-level shape, then delegates to the engine adapter.
- * Deep payload validation lives in the engine adapter / shared diff service.
- */
-
 import { DocumentApiValidationError } from '../errors.js';
 import type {
   DiffSnapshot,

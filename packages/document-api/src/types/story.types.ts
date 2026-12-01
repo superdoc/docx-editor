@@ -1,12 +1,3 @@
-/**
- * Story locator types for addressing content within different document stories.
- *
- * A "story" is a distinct content flow within a document: the body, a header,
- * a footer, a footnote, or an endnote. Every address and query can optionally
- * target a specific story; when omitted, the body story is assumed (backward
- * compatible).
- */
-
 import type { SectionAddress } from '../sections/sections.types.js';
 import { isRecord } from '../object-guards.js';
 

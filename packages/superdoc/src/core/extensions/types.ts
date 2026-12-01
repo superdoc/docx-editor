@@ -1,33 +1,4 @@
 /**
- * Public, author-facing contract for v2 SuperDoc extensions.
- *
- * This is the type surface customers program against when they call
- * {@link defineSuperDocExtension} and pass the result to
- * `new SuperDoc({ selector, document, extensions: [...] })`.
- *
- * `superdoc@2` IS the v2 editor — there is no customer-facing `editorVersion`
- * or `editorIntegration` runtime selection. Extensions are always interpreted
- * against the DOCX Engine runtime.
- *
- * These types are intentionally a self-contained, public-package-owned mirror
- * of the internal v2 extension runtime contract. The published `superdoc`
- * package and the internal runtime source live in different workspaces and must not
- * import each other, so the public surface owns its own structural copy and the
- * two connect at the {@link SuperDocExtension} boundary: authors write
- * `defineSuperDocExtension({...})` typed against this copy; the resulting opaque
- * object is activated by the engine runtime typed against its own copy.
- * Keeping the mirror self-contained also keeps internal v2 runtime and
- * Document API workspace packages out of the published `Config` declaration
- * graph.
- *
- * V2 extensions are NOT v1 ProseMirror extensions. The legacy
- * `editorExtensions` config key is a v1/ProseMirror concept and is ignored in
- * `superdoc@2`; v2 uses {@link SuperDocExtension} through `extensions`. None of
- * these types expose raw XML, package bytes, kernel state, ProseMirror state,
- * raw host dispatch, or mutable document DOM nodes — customer writes go through
- * `ctx.doc.*` only.
- */
-/**
  * Story locator mirror. Structurally compatible with the Document API
  * `StoryLocator` discriminated union (body, header/footer, footnote, endnote,
  * textbox), so a Document API target such as a comment's `target` can be

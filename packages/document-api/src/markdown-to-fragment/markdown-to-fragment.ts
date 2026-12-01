@@ -1,11 +1,3 @@
-/**
- * markdownToFragment: converts a Markdown string into an SDFragment.
- *
- * This is a "parse" operation: it takes Markdown text and returns structured
- * SDM/1 content nodes, along with a lossy flag and diagnostics for any
- * unsupported or ambiguous Markdown constructs.
- */
-
 import type { SDMarkdownToFragmentResult } from '../types/sd-contract.js';
 
 export interface MarkdownToFragmentInput {

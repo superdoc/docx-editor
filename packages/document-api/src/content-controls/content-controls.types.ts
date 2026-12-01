@@ -1,10 +1,3 @@
-/**
- * Types for the `contentControls` namespace.
- *
- * Canonical shapes for content control (SDT) discovery, mutation, and
- * typed-control operations. All downstream types reference these definitions.
- */
-
 import type { BlockNodeAddress, NodeKind } from '../types/base.js';
 import type { SelectionTarget } from '../types/address.js';
 import type { SDFragment } from '../types/fragment.js';
@@ -183,13 +176,6 @@ export type ContentControlMoveDestination =
   | { kind: 'documentEnd' }
   | { kind: 'before'; target: ContentControlTarget }
   | { kind: 'after'; target: ContentControlTarget }
-  /**
-   * Drop the control at an arbitrary caret inside a paragraph (SD-3779). `target`
-   * addresses the destination paragraph and `offset` is a text-character offset
-   * within it (0 = paragraph start). Mirrors `ImageCreateLocation`'s `inParagraph`
-   * variant so drag-and-drop can land a content control anywhere in the body, not
-   * just relative to another SDT. Direct-mode only.
-   */
   | { kind: 'inParagraph'; target: BlockNodeAddress; offset?: number };
 
 /**

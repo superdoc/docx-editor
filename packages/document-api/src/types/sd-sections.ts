@@ -1,6 +1,3 @@
-/**
- * SDM/1 section, numbering, reference catalog, and annotation types.
- */
 import type { SDContentNode } from './sd-nodes.js';
 import type { SDRunProps, SDParagraphProps } from './sd-props.js';
 export interface SDNumberingCatalog {

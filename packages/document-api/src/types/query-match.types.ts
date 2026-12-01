@@ -1,13 +1,3 @@
-/**
- * Types for the `query.match` operation: deterministic matching with
- * strict cardinality semantics for mutation targeting and agent planning.
- *
- * Canonical hierarchy: match → blocks → runs.
- * Every run includes explicit styles. Every level has a scoped ref.
- *
- * See plans/query-match-blocks-runs-plan.md for design decisions D1–D20.
- */
-
 import type { BlockNodeAddress, BlockNodeType, NodeAddress } from './base.js';
 import type { SelectionTarget, TextCoordinateSpace } from './address.js';
 import type { TextSelector, NodeSelector } from './query.js';

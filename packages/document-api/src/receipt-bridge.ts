@@ -1,11 +1,3 @@
-/**
- * Bridge utilities for converting internal receipt types to SDMutationReceipt.
- *
- * Two paths produce SDMutationReceipts:
- *   1. Text pipeline: TextMutationReceipt → SDMutationReceipt (via {@link textReceiptToSDReceipt})
- *   2. Structural pipeline: direct construction (via {@link buildStructuralReceipt})
- */
-
 import type {
   TextMutationReceipt,
   TextMutationResolution,

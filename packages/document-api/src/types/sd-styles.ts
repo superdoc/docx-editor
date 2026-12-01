@@ -1,7 +1,3 @@
-/**
- * SDM/1 style dictionaries, theme model, document defaults, and provenance.
- */
-
 import type {
   SDParagraphProps,
   SDRowProps,

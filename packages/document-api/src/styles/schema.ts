@@ -1,9 +1,3 @@
-/**
- * JSON Schema generation from the ValueSchema AST.
- *
- * Imports only from registry.ts. Consumed by contract/schemas.ts.
- */
-
 import type { ValueSchema, StylesChannel, StylesScope } from './registry.js';
 import { EXCLUDED_KEYS_BY_SCOPE, PROPERTY_REGISTRY } from './registry.js';
 

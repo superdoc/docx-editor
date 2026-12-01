@@ -1,10 +1,3 @@
-/**
- * Mutation plan types: core input model for the plan engine.
- *
- * All mutating behavior executes through `mutations.apply`. Every operation
- * that changes document state is a step dispatched by the plan engine.
- */
-
 import type { BlockNodeAddress, BlockNodeType } from './base.js';
 import type { TextAddress, TextTarget, TrackedChangeAddress, SelectionTarget, DeleteBehavior } from './address.js';
 import type { TextSelector, NodeSelector } from './query.js';

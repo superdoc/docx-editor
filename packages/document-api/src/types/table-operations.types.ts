@@ -113,13 +113,6 @@ export type TableAnchorLocation =
  */
 export type TableCreateLocation =
   | TableAnchorLocation
-  /**
-   * Split the target paragraph at an offset and insert the table as a
-   * standalone block between the head/tail halves (Word semantics: a table
-   * cannot splice into a paragraph's runs). Offsets are visible-text by
-   * default; use `coordinateSpace: 'tracked'` for a deletion-inclusive caret
-   * coordinate. Body paragraphs only for now.
-   */
   | {
       kind: 'inParagraph';
       target: BlockNodeAddress;

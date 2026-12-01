@@ -1,16 +1,3 @@
-/**
- * Replace operation: replaces content at a contiguous document selection.
- *
- * Mutually exclusive input shapes:
- * - Text replacement (`text` field): routes through SelectionMutationAdapter.
- * - Rich HTML/Markdown replacement (`value` field): routes through WriteAdapter.replaceStructured.
- * - Structural replacement (`content` field): routes through WriteAdapter.replaceStructured.
- * - Native OOXML (`value`/`capture`) and retained restoration (`snapshotId`): share the structured writer.
- *
- * Text replacement accepts `SelectionTarget` or `ref`. Rich and structural
- * replacements also accept `BlockNodeAddress`.
- */
-
 import { isOoxmlContentSource, validateOoxmlContentSource } from '../selection/selection.js';
 import type { OoxmlContentSource } from '../selection/selection.types.js';
 import type {

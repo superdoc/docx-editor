@@ -1,10 +1,3 @@
-/**
- * Types for the `format.paragraph.*` / `styles.paragraph.*` operation namespaces.
- *
- * External API uses user-centric naming (alignment, indentation, spacing).
- * The adapter layer maps to OOXML-aligned internal keys (justification, indent, etc.).
- */
-
 import type { BlockNodeAddress } from '../types/base.js';
 import type { ReceiptFailure, ReceiptInsert } from '../types/receipt.js';
 import type { SDRunProps } from '../types/sd-props.js';

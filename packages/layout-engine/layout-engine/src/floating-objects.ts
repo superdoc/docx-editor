@@ -15,13 +15,6 @@ type FloatBlock = ImageBlock | DrawingBlock;
 type FloatMeasure = ImageMeasure | DrawingMeasure;
 
 export type FloatingObjectManager = {
-  /**
-   * Register an anchored drawing as an exclusion zone.
-   * Should be called before laying out paragraphs.
-   *
-   * @param resolvedAnchorY — Fully resolved paint Y from {@link resolveAnchoredGraphicY}
-   *   (already includes `offsetV`). Must not add vertical offset again.
-   */
   registerDrawing(
     drawingBlock: FloatBlock,
     measure: FloatMeasure,
@@ -30,13 +23,6 @@ export type FloatingObjectManager = {
     pageNumber: number,
   ): void;
 
-  /**
-   * Register an anchored/floating table as an exclusion zone.
-   * Should be called during Layout Pass 1 before laying out paragraphs.
-   */
-  /**
-   * @param resolvedAnchorY — Fully resolved paint Y (already includes `offsetV`).
-   */
   registerTable(
     tableBlock: TableBlock,
     measure: TableMeasure,
@@ -45,16 +31,8 @@ export type FloatingObjectManager = {
     pageNumber: number,
   ): void;
 
-  /**
-   * Get all exclusion zones that vertically overlap the given line.
-   * Used during paragraph layout to detect affected lines.
-   */
   getExclusionsForLine(lineY: number, lineHeight: number, columnIndex: number, pageNumber: number): ExclusionZone[];
 
-  /**
-   * Compute available width for a line considering exclusion zones.
-   * Returns reduced width and horizontal offset if exclusions present.
-   */
   computeAvailableWidth(
     lineY: number,
     lineHeight: number,
@@ -63,11 +41,6 @@ export type FloatingObjectManager = {
     pageNumber: number,
   ): { width: number; offsetX: number };
 
-  /**
-   * Compute every contiguous horizontal region available to a line.
-   * Unlike computeAvailableWidth, this preserves both sides of a centered
-   * `wrapText="bothSides"` object instead of collapsing them to one side.
-   */
   computeAvailableRegions(
     lineY: number,
     lineHeight: number,
@@ -76,24 +49,12 @@ export type FloatingObjectManager = {
     pageNumber: number,
   ): Array<{ offsetX: number; width: number }>;
 
-  /**
-   * Return the first Y coordinate below every overlapping TopAndBottom float.
-   */
   computeVerticalClearance(lineY: number, lineHeight: number, columnIndex: number, pageNumber: number): number | null;
 
-  /**
-   * Get all floating images for a page (for debugging/painting).
-   */
   getAllFloatsForPage(pageNumber: number): ExclusionZone[];
 
-  /**
-   * Clear all registered exclusion zones.
-   */
   clear(): void;
 
-  /**
-   * Update layout context used for positioning and wrapping (columns, margins, page width).
-   */
   setLayoutContext(columns: ColumnLayout, margins?: { left?: number; right?: number }, pageWidth?: number): void;
 };
 

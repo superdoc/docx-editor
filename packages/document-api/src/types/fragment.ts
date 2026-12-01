@@ -1,21 +1,3 @@
-/**
- * SDM/1 Document Fragment: the canonical structural content model.
- *
- * This is the single most important type family in the structural API surface.
- * Every structural write operation expresses its content as an SDFragment.
- * Every structural read operation returns SDContentNode / SDInlineNode shapes.
- *
- * File organization:
- *   sd-props.ts     : property models (SDRunProps, SDParagraphProps, etc.)
- *   sd-objects.ts   : object layout, geometry, media, drawing source, provenance
- *   sd-nodes.ts     : all concrete node interfaces + SDContentNode/SDInlineNode unions
- *   sd-styles.ts    : style dictionaries, theme, document defaults
- *   sd-sections.ts  : sections, numbering, annotations, reference catalogs
- *   sd-envelope.ts  : SDNodeResult, SDFindResult, SDReadOptions
- *   sd-contract.ts  : SDErrorCode, SDError, SDMutationReceipt, SDDiagnostic
- *   fragment.ts     : (this file) SDFragment, SDDocument, kind constants, barrel re-exports
- */
-
 import type { SDContentNode } from './sd-nodes.js';
 import type { SDStyles, SDDocDefaults, SDTheme } from './sd-styles.js';
 import type { SDNumberingCatalog, SDSection, SDReferenceCatalogs, SDAnnotations } from './sd-sections.js';

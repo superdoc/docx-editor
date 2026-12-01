@@ -1,7 +1,3 @@
-/**
- * Placement and nesting policy types for structural insert/replace operations.
- */
-
 /** Where to place structural content relative to the target. */
 export type Placement = 'before' | 'after' | 'insideStart' | 'insideEnd';
 

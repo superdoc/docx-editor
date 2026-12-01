@@ -1,12 +1,3 @@
-/**
- * Structural input types for insert and replace operations.
- *
- * These define the "structural shape" side of the discriminated union.
- * Legacy string-based shapes are defined in their respective operation files.
- *
- * Discrimination rule: presence of `content` (SDFragment) vs `value`/`text` (string).
- */
-
 import type { BlockNodeAddress } from './base.js';
 import type { SelectionTarget } from './address.js';
 import type { SDFragment } from './fragment.js';

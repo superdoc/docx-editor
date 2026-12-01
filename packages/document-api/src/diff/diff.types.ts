@@ -1,11 +1,3 @@
-/**
- * Public types for the snapshot-based document diff contract.
- *
- * These types are engine-agnostic wrappers around opaque engine payloads.
- * The `payload` field in both DiffSnapshot and DiffPayload is engine-owned
- * and must not be inspected by consumers.
- */
-
 import type { TextAddress, TrackedChangeAddress } from '../types/address.js';
 import type { StoryLocator } from '../types/story.types.js';
 import type { TrackChangeNavigationTarget } from '../types/track-changes.types.js';

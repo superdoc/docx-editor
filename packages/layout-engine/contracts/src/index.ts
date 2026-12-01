@@ -3102,7 +3102,6 @@ export type ColumnRegion = {
   columns: ColumnLayout;
 };
 
-/** A measured line within a block, output by the measurer. */
 /**
  * Measured vertical alignment for one inline image run on a {@link Line}.
  *
@@ -3414,7 +3413,6 @@ export type Measure =
   | PageBreakMeasure
   | ColumnBreakMeasure;
 
-/** A rendered page containing positioned fragments. Page numbers are 1-indexed. */
 /**
  * SD-2656: per-page footnote planning ledger.
  *

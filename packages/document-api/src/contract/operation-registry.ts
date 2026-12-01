@@ -1,10 +1,3 @@
-/**
- * Type projection for dynamic invocation.
- *
- * Operation identity and member paths come from `OPERATION_DEFINITIONS`; input,
- * options, and output types come from the corresponding `DocumentApiSurface`
- * method. This keeps direct methods and `invoke()` on one TypeScript contract.
- */
 import type { DocumentApiSurface } from '../index.js';
 import type { InsertInput, PlainTextInsertInput } from '../insert/insert.js';
 import type { ReplaceInput, TrackedReplaceMutationOptions } from '../replace/replace.js';

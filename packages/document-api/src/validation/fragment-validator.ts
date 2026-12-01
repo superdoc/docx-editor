@@ -1,22 +1,3 @@
-/**
- * Fragment validation: validates structural content before materialization.
- *
- * Handles BOTH SDM/1 shapes (kind-discriminated) and legacy shapes (type-discriminated).
- * SDM/1 validation uses SDErrorCode vocabulary (INVALID_PAYLOAD, DUPLICATE_ID, etc.).
- * Legacy validation uses legacy codes (INVALID_FRAGMENT, EMPTY_FRAGMENT) for backward compat.
- *
- * Validation tree (SDM/1 path):
- *   validateSDFragment(fragment)
- *     ├── normalize to array, reject if empty → INVALID_PAYLOAD
- *     ├── for each node:
- *     │   ├── assertPlainObject → INVALID_PAYLOAD
- *     │   ├── validateKindField → INVALID_PAYLOAD
- *     │   ├── validatePayloadKeyMatchesKind → INVALID_PAYLOAD
- *     │   ├── validateContentNodeKind → INVALID_PAYLOAD
- *     │   └── validateNodeContent (dispatches by kind)
- *     └── validateUniqueIds → DUPLICATE_ID
- */
-
 import type { SDFragment } from '../types/fragment.js';
 import { SD_CONTENT_NODE_KINDS, SD_INLINE_NODE_KINDS } from '../types/fragment.js';
 import { DocumentApiValidationError } from '../errors.js';

@@ -1,11 +1,3 @@
-/**
- * Strict OOXML token parsers for inline properties.
- *
- * Each parser produces a typed result: either a canonical value or a structured
- * `InvalidInlineTokenError` record. The same parser is used by both runtime and
- * import paths: the caller decides fatality (runtime: throw; import: collect).
- */
-
 import type { CoreTogglePropertyId } from './property-ids.js';
 import type { InvalidInlineTokenError, InvalidInlineTokenToggle, InvalidInlineTokenUnderline } from './error-types.js';
 import type { DirectState } from './directives.js';

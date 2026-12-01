@@ -73,7 +73,6 @@ type ToolbarSurfaceOptions = SurfaceOptions<'toolbar'>;
 const isBuiltInSurface = (key: string): key is BuiltInSurface =>
   Object.prototype.hasOwnProperty.call(HISTORICAL_DEFAULTS, key);
 
-/** Every built-in surface `ui: false` turns off. */
 const BUILT_IN_SURFACES = Object.freeze(Object.keys(HISTORICAL_DEFAULTS).filter(isBuiltInSurface));
 
 function resolveSurface(ui: UIConfig | undefined, key: BuiltInSurface): boolean {

@@ -1,12 +1,4 @@
 /**
- * OOXML token acceptance sets: strict, case-sensitive, per-property.
- *
- * These are the exhaustive sets of accepted values for inline property tokens.
- * Any value not in these sets is an invalid token and must produce a structured
- * diagnostic (import) or error (runtime).
- */
-
-/**
  * Accepted `w:val` values for ST_OnOff properties (case-sensitive, per OOXML spec).
  * Absent `w:val` (bare element like `<w:b/>`) normalizes to ON: handled by parsers, not here.
  */

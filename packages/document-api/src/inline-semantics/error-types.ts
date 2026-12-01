@@ -1,12 +1,3 @@
-/**
- * Typed error/diagnostic records for inline formatting.
- *
- * Three frozen schemas:
- * - `INVALID_INLINE_TOKEN`: shared (runtime: thrown; import: collected as diagnostic)
- * - `STYLE_RESOLUTION_FAILED`: runtime-only (thrown)
- * - `INVALID_TARGET`: runtime-only (thrown)
- */
-
 import type { CorePropertyId, CoreTogglePropertyId } from './property-ids.js';
 
 interface InvalidInlineTokenBase {

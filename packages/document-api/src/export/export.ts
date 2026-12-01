@@ -1,11 +1,3 @@
-/**
- * Export namespace: engine-agnostic public API and adapter contract.
- *
- * Validates the requested mode at the public boundary so an invalid mode fails
- * closed with `INVALID_INPUT` before any document work happens, then delegates
- * byte production and degradation reporting to the engine adapter.
- */
-
 import { DocumentApiValidationError } from '../errors.js';
 import {
   DEFAULT_SD_EXPORT_MODE,

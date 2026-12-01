@@ -1,10 +1,3 @@
-/**
- * Engine-agnostic paragraphs domain module.
- *
- * Defines the adapter interface, validation, and execute* functions
- * for all `format.paragraph.*` / `styles.paragraph.*` operations.
- */
-
 import { normalizeMutationOptions, type MutationOptions } from '../write/write.js';
 import { DocumentApiValidationError } from '../errors.js';
 import { assertNoUnknownFields } from '../validation-primitives.js';

@@ -1,11 +1,3 @@
-/**
- * SDM/1 property models: run, paragraph, table, list, image, drawing props.
- *
- * These define the direct formatting ("authored") property bags carried by
- * style-bearing nodes. Resolved/provenance fields are separate concerns
- * populated at read time by the style-engine.
- */
-
 import type { ST_HIGHLIGHT_VALUES } from '../inline-semantics/token-sets.js';
 
 export type SDThemeFontRef =

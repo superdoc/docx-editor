@@ -1,10 +1,3 @@
-/**
- * Format operations: inline style application on contiguous document selections.
- *
- * All format operations now accept `SelectionTarget` or `ref` instead of `TextAddress`.
- * They route through the `SelectionMutationAdapter` (backed by the plan engine).
- */
-
 import type { TextMutationOptions } from '../write/write.js';
 import { normalizeTextMutationOptions } from '../write/write.js';
 import type { SelectionTarget, TargetLocator } from '../types/address.js';

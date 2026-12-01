@@ -1,11 +1,3 @@
-/**
- * Single source of truth for `styles.apply` property definitions.
- *
- * This module is the leaf of the styles/ dependency graph: it imports nothing
- * from validation.ts, schema.ts, or apply.ts. All other styles modules import
- * from here.
- */
-
 import { ST_HIGHLIGHT_VALUES, ST_UNDERLINE_VALUES } from '../inline-semantics/token-sets.js';
 
 export const ST_VERTICAL_ALIGN_RUN = ['superscript', 'subscript', 'baseline'] as const;

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { chmod, mkdir, mkdtemp, open, readFile, readdir, rename, rm, stat, writeFile, type FileHandle } from 'node:fs/promises';
+import fs, { mkdir, mkdtemp, open, readFile, readdir, realpath, rename, rm, stat, writeFile, type FileHandle } from 'node:fs/promises';
+import { syncBuiltinESMExports } from 'node:module';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -452,14 +453,21 @@ for (const inherited of [false, true]) {
 }
 
 test('file journal creation follows the same directory durability rules as atomic writes', {
-  skip: process.platform === 'win32' || process.getuid?.() === 0,
+  skip: process.platform === 'win32',
 }, async (t) => {
   const directory = await directoryFor(t);
-  const ancestor = join(directory, 'ancestor');
+  const ancestor = join(await realpath(directory), 'ancestor');
   const existing = join(ancestor, 'existing');
   const missing = join(ancestor, 'unprovisioned');
   await mkdir(existing, { recursive: true });
-  await chmod(ancestor, 0o300);
+  const openFile = fs.open;
+  const unreadableAncestor = t.mock.method(fs, 'open', async (...args: Parameters<typeof openFile>) => {
+    if (args[0] === ancestor && args[1] === 'r') {
+      throw Object.assign(new Error('Cannot open ancestor for reading'), { code: 'EACCES' });
+    }
+    return openFile(...args);
+  });
+  syncBuiltinESMExports();
   try {
     const denied = await startServer(t, { storageDirectory: join(missing, 'store') });
     await assert.rejects(denied.server.openDirectConnection(room), { code: 'EACCES' });
@@ -473,6 +481,7 @@ test('file journal creation follows the same directory durability rules as atomi
     assert.equal(fresh.getText('body').toString(), 'durable edit');
     fresh.destroy();
   } finally {
-    await chmod(ancestor, 0o700);
+    unreadableAncestor.mock.restore();
+    syncBuiltinESMExports();
   }
 });

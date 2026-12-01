@@ -10,6 +10,7 @@
   --sd-ui-border: #2d4e76;
   --sd-ui-action: #15e3ff;
   --sd-ui-action-hover: #7cf7ff;
+  --sd-ui-action-text: #07111f;
   --sd-ui-shadow: 0 0 0 1px #1f3a5a, 0 10px 28px rgba(0, 0, 0, 0.5);
 
   /* Toolbar / dropdown / context */
@@ -28,7 +29,11 @@
   --sd-ui-menu-bg: #0a1a30;
   --sd-ui-menu-text: #d8eeff;
   --sd-ui-menu-border: #36659a;
+  --sd-ui-menu-text-secondary: #9bd8ff;
+  --sd-ui-menu-text-disabled: #5a89a8;
+  --sd-ui-menu-separator: #1f3a5a;
   --sd-ui-menu-item-hover-bg: #133862;
+  --sd-ui-menu-item-hover-text: #e9fbff;
   --sd-ui-menu-item-active-bg: #1a4a84;
   --sd-ui-menu-item-active-text: #e9fbff;
   --sd-ui-menu-shadow: 0 0 0 1px #2e547f, 0 14px 34px rgba(0, 0, 0, 0.58);

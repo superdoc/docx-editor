@@ -117,13 +117,6 @@ function convertNode(node: OmmlJsonNode, doc: Document): Node | null {
   return fragment.childNodes.length > 0 ? fragment : null;
 }
 
-/**
- * Convert an OMML JSON tree to a MathML <math> DOM element.
- *
- * @param ommlJson - The OMML JSON tree (from a mathInline or mathBlock node's originalXml)
- * @param doc - The document object for creating DOM elements
- * @returns A <math> element ready to be inserted into the DOM, or null if conversion fails
- */
 export function convertOmmlToMathml(ommlJson: unknown, doc: Document): Element | null {
   if (!ommlJson || typeof ommlJson !== 'object') return null;
 
@@ -145,13 +138,6 @@ export function convertOmmlToMathml(ommlJson: unknown, doc: Document): Element |
   return mathEl.childNodes.length > 0 ? mathEl : null;
 }
 
-/**
- * Register a converter for an OMML math object type.
- * Used by community contributors to add support for individual math objects.
- *
- * @param elementName - The OMML element name (e.g., 'm:f', 'm:rad')
- * @param converter - The converter function
- */
 export function registerMathObjectConverter(elementName: string, converter: MathObjectConverter): void {
   MATH_OBJECT_REGISTRY[elementName] = converter;
 }

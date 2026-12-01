@@ -4,19 +4,9 @@ import {
 } from '@superdoc/contracts';
 import type { FlowBlock, Line, ParagraphBlock, ParagraphMeasure, LinePmRange, Run, TextRun } from '@superdoc/contracts';
 
-/**
- * Tracks which paragraph spacing properties were explicitly set.
- *
- * Used to distinguish between explicit spacing values and those inherited
- * from docDefaults/styles. This affects empty paragraph rendering because
- * Word suppresses inherited spacing on empty paragraphs but honors explicit spacing.
- */
 export type SpacingExplicit = {
-  /** Whether 'before' spacing was explicitly set */
   before?: boolean;
-  /** Whether 'after' spacing was explicitly set */
   after?: boolean;
-  /** Whether 'line' spacing was explicitly set */
   line?: boolean;
 };
 
@@ -25,27 +15,6 @@ const isTextRun = (run: Run): run is TextRun => {
   return !runWithKind.kind || runWithKind.kind === 'text';
 };
 
-/**
- * Checks if a paragraph block is an empty text paragraph.
- *
- * An empty text paragraph is defined as:
- * - No runs at all, OR
- * - Exactly one text run with an empty string
- *
- * This is used to determine if special empty paragraph handling
- * should apply (e.g., suppressing inherited spacing).
- *
- * @param block - The paragraph block to check
- * @returns True if the paragraph is empty text
- *
- * @example
- * ```typescript
- * isEmptyTextParagraph({ kind: 'paragraph', runs: [] }); // true
- * isEmptyTextParagraph({ kind: 'paragraph', runs: [{ text: '' }] }); // true
- * isEmptyTextParagraph({ kind: 'paragraph', runs: [{ text: 'Hi' }] }); // false
- * isEmptyTextParagraph({ kind: 'paragraph', runs: [{ kind: 'image', src: '...' }] }); // false
- * ```
- */
 export const isEmptyTextParagraph = (block: ParagraphBlock): boolean => {
   const runs = block.runs;
   if (!runs || runs.length === 0) return true;
@@ -55,29 +24,6 @@ export const isEmptyTextParagraph = (block: ParagraphBlock): boolean => {
   return typeof run.text === 'string' && run.text.length === 0;
 };
 
-/**
- * Determines if spacing should be suppressed for an empty paragraph.
- *
- * In Microsoft Word, empty paragraphs only show spacing if it was explicitly
- * set on the paragraph. Spacing inherited from docDefaults or styles is
- * suppressed for empty paragraphs.
- *
- * @param block - The paragraph block to check
- * @param side - Which spacing side to check ('before' or 'after')
- * @returns True if spacing should be suppressed (paragraph is empty and spacing is not explicit)
- *
- * @example
- * ```typescript
- * // Empty paragraph with inherited spacing - suppress
- * shouldSuppressSpacingForEmpty(emptyBlock, 'before'); // true
- *
- * // Empty paragraph with explicit spacing - don't suppress
- * shouldSuppressSpacingForEmpty(emptyBlockWithExplicit, 'before'); // false
- *
- * // Non-empty paragraph - don't suppress
- * shouldSuppressSpacingForEmpty(nonEmptyBlock, 'before'); // false
- * ```
- */
 export const shouldSuppressSpacingForEmpty = (block: ParagraphBlock, side: 'before' | 'after'): boolean => {
   if (!isEmptyTextParagraph(block)) return false;
   const attrs = block.attrs as { spacingExplicit?: SpacingExplicit } | undefined;
@@ -109,7 +55,6 @@ export function normalizeLines(measure: ParagraphMeasure): ParagraphMeasure['lin
 
 export type { LinePmRange };
 
-/** A marker belongs to the first measured line containing its run. */
 export const findLineIndexForRunOrdinal = (lines: readonly Line[] | undefined, runOrdinal: number): number | null => {
   if (!lines) return null;
   for (let lineIndex = 0; lineIndex < lines.length; lineIndex += 1) {
@@ -129,16 +74,6 @@ export const computeFragmentPmRange = (
 export const computeLinePmRange = (block: ParagraphBlock, line: Line): LinePmRange =>
   computeLinePmRangeUnified(block, line);
 
-/**
- * Per-paragraph contextual spacing (OOXML w:contextualSpacing).
- *
- * A paragraph suppresses its own before/after spacing when it has
- * contextualSpacing enabled and the adjacent paragraph shares the same styleId.
- * The adjacent paragraph's contextualSpacing flag is NOT consulted — each
- * paragraph independently decides whether to suppress its own spacing.
- *
- * @see https://learn.microsoft.com/en-us/dotnet/api/documentformat.openxml.wordprocessing.contextualspacing
- */
 export function shouldSuppressOwnSpacing(
   ownStyleId: string | undefined,
   ownContextualSpacing: boolean,
@@ -147,22 +82,16 @@ export function shouldSuppressOwnSpacing(
   return ownContextualSpacing && !!ownStyleId && !!adjacentStyleId && ownStyleId === adjacentStyleId;
 }
 
-/** Pixels of spacing.before to add after collapsing against previous trailingSpacing. */
 export function collapseSpacingBefore(spacingBefore: number, trailingSpacing: number | undefined): number {
   const prevTrailing = trailingSpacing ?? 0;
   return Math.max(spacingBefore - prevTrailing, 0);
 }
 
-/** OOXML contextual spacing: previous paragraph rewinds its after-gap from cursorY. */
 export function rewindPreviousParagraphTrailing(cursorY: number, trailingSpacing: number | undefined): number {
   const prevTrailing = trailingSpacing ?? 0;
   return prevTrailing > 0 ? cursorY - prevTrailing : cursorY;
 }
 
-/**
- * Y coordinate where paragraph text begins (after spacing-before collapse).
- * Does not advance pages — pagination stays in layout-paragraph PHASE 2.
- */
 export function computeParagraphContentStartY(
   cursorY: number,
   spacingBefore: number,
@@ -175,10 +104,6 @@ export function computeParagraphContentStartY(
   return cursorY + collapseSpacingBefore(spacingBefore, trailingSpacing);
 }
 
-/**
- * Paragraph text start Y including contextual-spacing rewind from the previous paragraph.
- * Used for float-scan preview at paragraph entry; PHASE 2 uses the same primitives inline.
- */
 export function computeParagraphLayoutStartY(input: {
   cursorY: number;
   spacingBefore: number;
@@ -211,7 +136,6 @@ export const extractBlockPmRange = (block: { attrs?: Record<string, unknown> } |
   };
 };
 
-/** Positioned drawings are laid out by their owner, rather than consuming a flow slot. */
 export function isOutOfFlowDrawing(block: FlowBlock): boolean {
   return (
     ((block.kind === 'image' || block.kind === 'drawing') && block.anchor?.isAnchored === true) ||
@@ -219,7 +143,6 @@ export function isOutOfFlowDrawing(block: FlowBlock): boolean {
   );
 }
 
-/** Find the kept paragraph whose page decision also owns this flow block. */
 export function findKeepNextChainStart(blocks: readonly FlowBlock[], index: number): number {
   let start = index;
   let predecessorIndex = index - 1;

@@ -142,19 +142,6 @@ export function resolveRenderedTableWidth(
   return safeMeasuredWidth;
 }
 
-/**
- * Resolve the table fragment frame within a column based on justification.
- *
- * When justification is center or right/end, the table is aligned within the
- * column width and tableIndent is ignored. Otherwise, tableIndent offsets the
- * table from the left margin and clamps width only when needed to avoid overflow.
- *
- * @param baseX - Left edge of the column in pixels
- * @param columnWidth - Available column width in pixels
- * @param tableWidth - Measured table width in pixels
- * @param attrs - Table attributes
- * @returns Resolved x and width for the table fragment
- */
 export function resolveTableFrame(
   baseX: number,
   columnWidth: number,
@@ -384,14 +371,6 @@ type SplitPointResult = {
 
 const MIN_PARTIAL_ROW_HEIGHT = 20;
 
-/**
- * Get the line segments for a single embedded table row.
- *
- * If any cell in the row contains nested tables, recursively expand using
- * the tallest cell's segments. This enables the layout engine to split at
- * sub-row boundaries even for deeply nested tables (table-in-table-in-table).
- * Otherwise, return the row as a single segment with its measured height.
- */
 export function getEmbeddedRowLines(row: TableRowMeasure): Array<{ lineHeight: number }> {
   const hasNestedTable = row.cells.some((cell) => cell.blocks?.some((b) => b.kind === 'table'));
 
@@ -698,19 +677,6 @@ function createFragmentMetadataGenerator(measure: TableMeasure, block: TableBloc
   });
 }
 
-/**
- * Generate fragment metadata for a table fragment.
- *
- * Includes column boundaries and row boundaries for interactive resizing.
- *
- * @param measure - Table measurements
- * @param block - Table block (used for rowSpan and content height inspection)
- * @param fromRow - Starting body row index (inclusive)
- * @param toRow - Ending body row index (exclusive)
- * @param repeatHeaderCount - Number of repeated header rows on this fragment
- * @param effectiveWidths - Optional rescaled column widths
- * @returns Table fragment metadata
- */
 export function generateFragmentMetadata(
   measure: TableMeasure,
   block: TableBlock,
@@ -840,28 +806,6 @@ function sliceMergedCellContent(
   if (slices.length > 0) fragment.mergedCellContent = slices;
 }
 
-/**
- * Layout a table block with row-boundary and mid-row splitting.
- *
- * Implements MS Word-compatible table splitting:
- * - Breaks tables at row boundaries when exceeding page height
- * - Splits rows mid-content when cantSplit is false (default)
- * - Respects cantSplit attribute (prevents row from splitting)
- * - Repeats header rows on continuation fragments
- * - Handles floating tables (tblpPr) with monolithic layout
- * - Tracks partial row continuations across pages
- *
- * Algorithm:
- * 1. Detect floating tables → delegate to monolithic layout
- * 2. Count header rows
- * 3. Loop through rows, finding split points
- * 4. When a partial row split occurs, track it for continuation
- * 5. Create fragments with proper fromRow/toRow/repeatHeaderCount/partialRow
- * 6. Advance cursor by actual fragment height (not total table height)
- *
- * @param context - Table layout context
-
- */
 export function* layoutTableBlockSteps({
   block,
   measure,
@@ -1421,10 +1365,6 @@ export function layoutTableBlock(context: TableLayoutContext): void {
   while (!step.done) step = steps.next();
 }
 
-/**
- * Create a table fragment for an anchored/floating table at its computed position.
- * Called by the layout engine after the float manager computes the table's position.
- */
 export function createAnchoredTableFragment(
   block: TableBlock,
   measure: TableMeasure,

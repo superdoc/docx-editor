@@ -1,17 +1,10 @@
 import type { FlowBlock } from '@superdoc/contracts';
 
-/**
- * Represents a boundary range with start and end positions
- */
 export type BoundaryRange = {
   from: number;
   to: number;
 };
 
-/**
- * Find word boundaries around a given position in a block
- * Uses Unicode word boundary detection
- */
 export function findWordBoundaries(blocks: FlowBlock[], pos: number): BoundaryRange | null {
   const blockInfo = findBlockAtPosition(blocks, pos);
   if (!blockInfo) return null;
@@ -52,9 +45,6 @@ export function findWordBoundaries(blocks: FlowBlock[], pos: number): BoundaryRa
   };
 }
 
-/**
- * Find paragraph boundaries (entire block) around a given position
- */
 export function findParagraphBoundaries(blocks: FlowBlock[], pos: number): BoundaryRange | null {
   const blockInfo = findBlockAtPosition(blocks, pos);
   if (!blockInfo) return null;

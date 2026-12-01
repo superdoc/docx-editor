@@ -41,15 +41,6 @@ const colorWithAlpha = (color: string, alpha: number): string | null => {
   return `#${expanded}${alphaHex}`;
 };
 
-/**
- * Resolve the color used for the kind-level tracked-change CSS variable family.
- *
- * Plain insertion/deletion semantic colors are the default change-kind palette.
- * When an author color is present it remains the visible insert/delete/format
- * highlight color. Side/structural semantic categories (`move-from`,
- * `table-insertion`, `table-cell-insertion`, `cell-merge`, etc.) are explicit
- * semantic paint roles and keep semantic precedence.
- */
 export const resolveTrackedChangeVisualColor = (layer: TrackedChangeMeta): string | undefined => {
   const key = layer.semanticColorKey;
   const semanticOwnsVisual = Boolean(key && key !== 'insertion' && key !== 'deletion');
@@ -57,16 +48,6 @@ export const resolveTrackedChangeVisualColor = (layer: TrackedChangeMeta): strin
   return layer.color ?? layer.semanticColor;
 };
 
-/**
- * Stamps the element-scoped CSS variable family for a single tracked-change
- * layer from its resolved visual color. `meta.color` remains the per-author
- * color and is still surfaced separately as `data-track-change-author-color`.
- * The painter reads only paint-ready metadata; color resolution (overrides /
- * resolver / fallback) happened upstream in layout-adapter. Focused backgrounds
- * are derived from the visual color with alpha and only when it is a hex string
- * `colorWithAlpha` can safely extend (named/non-hex visual colors still set
- * border/text but never fabricate a derived background).
- */
 export const resolveTrackedChangeColorVariables = (layer: TrackedChangeMeta): Record<string, string> => {
   const styles: Record<string, string> = {};
   if (layer.semanticColorKey && !isConfigurableSemanticColorKey(layer.semanticColorKey)) return styles;
@@ -247,26 +228,6 @@ const TRACK_CHANGE_ROW_CELL_CLASS = 'track-row-cell-dec';
 
 const TRACK_CHANGE_CELL_CLASS = 'track-cell-dec';
 
-/**
- * Applies a structural row-level tracked change (inserted/deleted whole row) to
- * a single table cell element, reusing the exact same machinery as inline runs:
- * the shared {@link TrackedChangeMeta}, the `TRACK_CHANGE_BASE_CLASS`
- * (`track-insert-dec` / `track-delete-dec`), the `TRACK_CHANGE_MODIFIER_CLASS`
- * mode map (insert → review:highlighted / original:hidden / final:normal;
- * delete → review:highlighted / original:normal / final:hidden), and
- * `applyTrackedChangeColorVariables` for the tracked-change CSS variable family
- * (author colors own plain insert/delete highlights; semantic categories own
- * move/table/cell visuals).
- *
- * The painter renders a row as cells appended to a container (there is no
- * `<tr>` element), so the row's tracked-change visual is applied to each cell.
- * Boundary-safe: this lives in the painter and only reads paint-ready
- * `TrackedChangeMeta` from contracts.
- *
- * @param elem - The cell element to decorate.
- * @param meta - The row's resolved tracked-change metadata.
- * @param config - Tracked-changes mode/enabled (same source inline runs use).
- */
 export const applyRowTrackedChangeToCell = (
   elem: HTMLElement,
   meta: TrackedChangeMeta,
@@ -313,31 +274,6 @@ export const applyRowTrackedChangeToCell = (
   applySemanticTrackedChangeMetadata(elem, meta);
 };
 
-/**
- * Applies a cell-level structural tracked change (SD-3481
- * `TableCellAttrs.trackedChange`: cell insertion/deletion, merge, or split) to a
- * single table cell element. Mirrors {@link applyRowTrackedChangeToCell} but
- * carries its own marker class {@link TRACK_CHANGE_CELL_CLASS} so cell-level CSS
- * never affects inline spans or row-level decorations, and supports the
- * `format` kind (merge/split paint through the `--sd-tracked-changes-format-*`
- * family).
- *
- * Visual color uses {@link resolveTrackedChangeVisualColor} via
- * {@link applyTrackedChangeColorVariables}; semantic class/datasets come from
- * {@link applySemanticTrackedChangeMetadata}.
- *
- * Coexistence with a row-level tracked change: when this cell already carries a
- * row-level decoration (`track-row-cell-dec`), the row keeps ownership of the
- * shared single-value datasets and same-kind color variable family (row
- * precedence). Different-kind cell metadata still stamps its own independent
- * variable family (for example format vars for a cell merge inside an inserted
- * row), and the semantic datasets/classes are always added so neither
- * structural marker is dropped.
- *
- * @param elem - The cell element to decorate.
- * @param meta - The cell's resolved tracked-change metadata.
- * @param config - Tracked-changes mode/enabled (same source inline runs use).
- */
 export const applyCellTrackedChangeToCell = (
   elem: HTMLElement,
   meta: TrackedChangeMeta,

@@ -1,6 +1,5 @@
 import type { FlowBlock, LayoutSourceIdentity } from '@superdoc/contracts';
 
-/** Opaque adapter-issued identity. The painter never derives this value from DOM or block ids. */
 export type WebFlowStableDomKey = string;
 
 export interface WebFlowPaintItem {
@@ -28,7 +27,6 @@ export type WebFlowPaintCommand =
       readonly expectedLeftKey: WebFlowStableDomKey | null;
       readonly expectedRightKey: WebFlowStableDomKey | null;
       readonly items: readonly WebFlowPaintItem[];
-      /** Identity-only updates for retained nodes downstream of a structural splice. */
       readonly retainedRebases?: readonly WebFlowPaintItem[];
     };
 
@@ -56,26 +54,20 @@ export interface WebFlowPaintSnapshot {
 
 export interface WebFlowAppliedPaint {
   readonly work: WebFlowPaintWorkSummary;
-  /** Bindings directly owned by this command; localized splices never scan the retained root. */
   readonly touchedBindings: readonly WebFlowDomBinding[];
-  /** Bindings whose DOM node or retained identity changed in this command. */
   readonly changedBindings: readonly WebFlowDomBinding[];
 }
 
 export interface WebFlowPaintTransaction {
   readonly command: WebFlowPaintCommand;
-  /** Installs the candidate synchronously. The caller must then finalize or roll it back. */
   apply(): WebFlowAppliedPaint;
-  /** Publishes the applied state and releases the rollback journal. */
   finalize(): WebFlowAppliedPaint;
-  /** Restores the exact pre-apply DOM and retained state. */
   rollback(): void;
 }
 
 export interface WebFlowPainterHandle {
   prepare(command: WebFlowPaintCommand): WebFlowPaintTransaction;
   snapshot(): WebFlowPaintSnapshot;
-  /** Rebuilds the last committed derived DOM after an externally owned mutation. */
   restoreCommittedDomAfterUnownedMutation(): WebFlowPaintSnapshot;
   dispose(): void;
 }
@@ -85,6 +77,5 @@ export interface WebFlowPainterOptions {
     cssFontFamily: string,
     face: { weight: '400' | '700'; style: 'normal' | 'italic' },
   ) => string;
-  /** Fires synchronously when the mutation observer first detects unowned DOM. */
   readonly onUnownedMutation?: (kind: 'text' | 'dom') => void;
 }

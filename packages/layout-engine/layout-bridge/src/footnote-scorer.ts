@@ -24,10 +24,6 @@ export type FootnoteWindowStats = {
   deadReserveSum: number;
   clusterSplitCount: number;
   candidateRenderedLines?: number;
-  /**
-   * Analyzer-only metric. Runtime layout does not know the Word baseline, but
-   * the scorer can carry this when a caller has external alignment data.
-   */
   driftEvents?: number;
 };
 
@@ -87,19 +83,6 @@ export const isMandatoryOnlyFootnotePage = (
   );
 };
 
-/**
- * SD-2656: a page whose LAST anchor partially rendered
- * but spilled to a later page. The user-visible bug is a footnote split across
- * pages even when the preferred reserve would fit the whole anchor on the
- * anchor page (Word does keep it together).
- *
- * The "mandatory-only" predicate catches first-line-only splits; this predicate
- * catches partial splits (lastAnchorRenderedLines > 1 but the rest still spilled).
- * Both feed into the same scorer trial. The scorer's accept criteria
- * (no new cluster spills, no new mandatory-only pages, bounded dead-reserve
- * growth, candidate rendered lines improved) still gates whether the bump
- * actually lands.
- */
 export const isSplitLastAnchorFootnotePage = (
   ledger: FootnotePageLedger,
   preferredDeltaThresholdPx = DEFAULT_PREFERRED_DELTA_THRESHOLD_PX,
@@ -160,12 +143,6 @@ export const getPreferredReserveTrialTargets = (
     .slice(0, Math.max(1, maxTargets));
 };
 
-/**
- * A single remaining range cannot increase the candidate's rendered-line
- * count unless the trial reserve can fit that whole range after the content
- * already in the band. Multi-range continuations stay speculative because
- * the ledger does not expose the first remaining range's individual height.
- */
 export const canPreferredReserveTargetImproveCandidate = (
   candidate: FootnotePreferredReserveCandidate,
   continuation: FootnotePageLedger['continuationOut'][number] | undefined,

@@ -7,12 +7,6 @@ import {
 } from '../runs/tracked-changes.js';
 import type { TrackedChangesRenderConfig } from '../runs/types.js';
 
-/**
- * Permissive view over both marker tracked-change shapes — the contracts
- * `MarkerTrackedChange` (resolved path) and the `@superdoc/common`
- * `MinimalMarkerTrackedChange` (legacy `wordLayout.marker` path). Both are
- * structurally assignable to this view, so neither paint path needs a cast.
- */
 export interface MarkerTrackedChangeView {
   id: string;
   kind: 'insert' | 'delete' | 'format';
@@ -29,7 +23,6 @@ export interface MarkerTrackedChangeView {
   storyKey?: string;
 }
 
-/** Marker-specific marker class so CSS can target marker review chrome only. */
 export const TRACK_CHANGE_MARKER_CLASS = 'track-list-marker-dec';
 
 const toTrackedChangeMeta = (tc: MarkerTrackedChangeView): TrackedChangeMeta =>
@@ -48,15 +41,6 @@ const toTrackedChangeMeta = (tc: MarkerTrackedChangeView): TrackedChangeMeta =>
     ...(tc.date ? { date: tc.date } : {}),
   }) as TrackedChangeMeta;
 
-/**
- * Stamp a marker glyph span with tracked-change review metadata + Word-like
- * styling. Shares the run vocabulary (`track-insert-dec` / `track-delete-dec` /
- * `track-format-dec`, the `--sd-tracked-changes-*` variable family, and the
- * semantic datasets) so marker and run review decorations stay consistent.
- *
- * @param markerEl - The `.superdoc-paragraph-marker` glyph span.
- * @param tc - The marker tracked-change metadata (resolved or legacy shape).
- */
 export const applyMarkerTrackedChange = (
   markerEl: HTMLElement,
   tc: MarkerTrackedChangeView | undefined,

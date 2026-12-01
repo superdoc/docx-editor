@@ -116,11 +116,6 @@ function cacheResolution(
   cache.values.set(sectionIndex, result);
 }
 
-/**
- * Ordered, snapshot-backed resolver for repeated header/footer lookups.
- * Runtime section updates must go through `updateSection` so cached inherited
- * results cannot outlive a reference change.
- */
 export class HeaderFooterResolutionIndex {
   readonly #sectionsByIndex = new Map<number, HeaderFooterResolutionSection>();
   readonly #cache = createResolutionCache();

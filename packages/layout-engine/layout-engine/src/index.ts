@@ -156,10 +156,6 @@ const getColumnWidthAt = (columns: NormalizedColumns, columnIndex: number): numb
 
 const DEFAULT_PARAGRAPH_LINE_HEIGHT_PX = 20;
 
-/**
- * Synthetic page height used in semantic flow mode to avoid pagination-driven clipping
- * during measurement. A large finite value preserves stable measurement constraints.
- */
 export const SEMANTIC_PAGE_HEIGHT_PX = 1_000_000;
 
 function hasHeight(fragment: Fragment): fragment is ImageFragment | DrawingFragment | TableFragment {
@@ -196,160 +192,41 @@ export type LayoutOptions = {
   /** @internal Physical page height used for page-relative tables laid out on a synthetic region canvas. */
   pagePositionedTableFitHeight?: number;
   sectionMetadata?: SectionMetadata[];
-  /**
-   * Extra bottom margin per page index (0-based) reserved for non-body content
-   * rendered at the bottom of the page (e.g., footnotes).
-   *
-   * When provided, the paginator will shrink the body content area on that page by
-   * increasing the effective bottom margin for that page only.
-   */
   footnoteReservedByPageIndex?: number[];
   footnoteIncomingByPageIndex?: ReadonlyArray<{ height: number; refs: number } | undefined>;
   trailingNotePageCount?: number;
-  /**
-   * Footnote metadata. The core layout engine consumes only the fields below
-   * (SD-3049: ref positions + per-footnote body heights for block-aware breaks).
-   * Higher-level orchestration (layout-bridge) attaches additional fields
-   * (`blocksById`, separator dimensions, etc.) which the engine ignores.
-   */
   footnotes?: {
     refs?: Array<{ id: string; pos: number; blockId?: string; runOrdinal?: number | null }>;
-    /**
-     * SD-3049: total measured body height per footnote id (sum of measured
-     * paragraph heights + per-paragraph spacingAfter + inter-footnote gap +
-     * separator overhead). Used by the body paginator to consult footnote
-     * demand at fragment-commit time so body packs tight to the demand.
-     */
     bodyHeightById?: Map<string, number>;
-    /**
-     * SD-2656: per-footnote first valid line/run height. The ordered-cluster
-     * rule (Word-style) requires only the LAST anchor on a page to fit its
-     * first line; all earlier anchors must fit fully (bodyHeightById). When
-     * present, the body slicer uses this value for the last anchor in the
-     * candidate cluster, otherwise falls back to bodyHeightById.
-     */
     firstLineHeightById?: Map<string, number>;
     [key: string]: unknown;
   };
-  /**
-   * Actual measured header content heights per variant type.
-   * When provided, the layout engine will ensure body content starts below
-   * the header content, preventing overlap when headers exceed their allocated margin space.
-   *
-   * Keys correspond to header variant types: 'default', 'first', 'even', 'odd'
-   * Values are the actual content heights in pixels.
-   */
   headerContentHeights?: Partial<Record<'default' | 'first' | 'even' | 'odd', number>>;
-  /**
-   * Actual measured footer content heights per variant type.
-   * When provided, the layout engine will ensure body content ends above
-   * the footer content, preventing overlap when footers exceed their allocated margin space.
-   *
-   * Keys correspond to footer variant types: 'default', 'first', 'even', 'odd'
-   * Values are the actual content heights in pixels.
-   */
   footerContentHeights?: Partial<Record<'default' | 'first' | 'even' | 'odd', number>>;
-  /**
-   * Actual measured header content heights per relationship ID.
-   * Used for multi-section documents where each section may have unique
-   * headers/footers referenced by their relationship IDs.
-   *
-   * Keys are relationship IDs (e.g., 'rId6', 'rId7')
-   * Values are the actual content heights in pixels.
-   */
   headerContentHeightsByRId?: Map<string, number>;
-  /**
-   * Actual measured header content heights per section-specific reference.
-   *
-   * Keys combine the relationship ID and section index using the form
-   * `${rId}::s${sectionIndex}` so the reserve path can distinguish documents
-   * that reuse the same header part across sections with different geometry.
-   */
   headerContentHeightsBySectionRef?: Map<string, number>;
-  /**
-   * Actual measured footer content heights per relationship ID.
-   * Used for multi-section documents where each section may have unique
-   * footers referenced by their relationship IDs.
-   *
-   * Keys are relationship IDs (e.g., 'rId8', 'rId9')
-   * Values are the actual content heights in pixels.
-   */
   footerContentHeightsByRId?: Map<string, number>;
-  /**
-   * Actual measured footer content heights per section-specific reference.
-   *
-   * Keys combine the relationship ID and section index using the form
-   * `${rId}::s${sectionIndex}` so the reserve path can distinguish documents
-   * that reuse the same footer part across sections with different geometry.
-   */
   footerContentHeightsBySectionRef?: Map<string, number>;
-  /**
-   * Allow body layout to synthesize page 1 for anchored tables when a document has
-   * no anchor paragraphs and would otherwise render zero pages.
-   *
-   * Header/footer layout keeps this disabled to avoid changing long-standing
-   * overlay behavior in paragraph-free header/footer regions.
-   */
   allowParagraphlessAnchoredTableFallback?: boolean;
   allowParagraphlessAnchoredDrawingFallback?: boolean;
-  /**
-   * Allow body layout to synthesize page 1 when section metadata exists but no
-   * renderable body blocks survive conversion.
-   *
-   * Header/footer layout keeps this disabled to preserve existing empty-region
-   * behavior for paragraph-free overlays.
-   */
   allowSectionBreakOnlyPageFallback?: boolean;
-  /**
-   * Whether the document has odd/even header/footer differentiation enabled.
-   * Corresponds to the w:evenAndOddHeaders element in OOXML settings.xml.
-   * When true, odd pages use the 'odd' variant and even pages use the 'even' variant.
-   * When false or omitted, all pages use the 'default' variant.
-   *
-   * Must stay in sync with `getHeaderFooterTypeForSection` in
-   * `layout-bridge/src/headerFooterUtils.ts` — both sides read this value
-   * and must agree on variant selection.
-   */
   alternateHeaders?: boolean;
-  /**
-   * Additive start context for page-boundary resume callers. Omitted input
-   * preserves the historical page-1 start behavior.
-   */
   startContext?: {
-    /** Physical page-number offset for emitted `Page.number` values. */
     pageNumberOffset?: number;
-    /** The resumed first paragraph follows an omitted authored pageBreakBefore block. */
     startsAfterPageBreakBefore?: boolean;
-    /** Display/effective page counter to stamp on the first emitted page. */
     activePageCounter?: number;
-    /** Active section index at the page boundary. */
     activeSectionIndex?: number;
-    /** Physical page number on which the active section began. */
     activeSectionFirstPageNumber?: number;
-    /** Effective inherited header/footer refs at the resumed page boundary. */
     activeSectionRefs?: {
       headerRefs?: Partial<Record<'default' | 'first' | 'even' | 'odd', string>>;
       footerRefs?: Partial<Record<'default' | 'first' | 'even' | 'odd', string>>;
     };
-    /** Effective page orientation at the resumed page boundary. */
     activeOrientation?: 'portrait' | 'landscape' | null;
-    /**
-     * Base (uninflated) top/bottom margins of the active section at the
-     * resumed boundary (SD-3772 D2). These seed the section base state so a
-     * resumed run can never re-inflate an already header/footer-inflated
-     * effective margin; `options.margins` stays the document default so
-     * later section breaks with missing fields fall back exactly like cold.
-     */
     activeSectionBaseMargins?: { top: number; bottom: number };
-    /** Active left/right margins of the resumed section. */
     activeSectionSideMargins?: { left: number; right: number };
-    /** Active header/footer distances of the resumed section. */
     activeHeaderFooterDistances?: { header: number; footer: number };
-    /** Active page size at the resumed boundary (document default when omitted). */
     activePageSize?: { w: number; h: number };
-    /** Resolved active column layout at the resumed boundary. */
     activeColumns?: ColumnLayout;
-    /** Engine-authored exact state for a flow-fragment boundary inside the first emitted page. */
     initialPageState?: {
       prefixFragments: readonly Page['fragments'][number][];
       cursorY: number;
@@ -368,11 +245,6 @@ export type LayoutOptions = {
       footnoteRequiredStartRefId?: string;
     };
   };
-  /**
-   * Optional page-boundary stop callback. Called after a page has completed
-   * and before the next page is created; returning true makes layoutDocument
-   * return the completed prefix.
-   */
   pageBoundary?: {
     shouldStopBeforeNewPage?: (input: { completedPageIndex: number; pages: readonly Page[] }) => boolean;
   };
@@ -380,19 +252,9 @@ export type LayoutOptions = {
 
 export type HeaderFooterConstraints = {
   width: number;
-  /** Body content height used as the measurement canvas (pagination boundary). */
   height: number;
-  /** Actual page width for page-relative anchor positioning. */
   pageWidth?: number;
-  /** Physical page height for vertical page-relative anchor conversion. */
   pageHeight?: number;
-  /**
-   * Page margins for anchor positioning.
-   * `left`/`right`: horizontal page-relative conversion.
-   * `top`/`bottom`: vertical margin-relative conversion and fallback footer band origin.
-   * `header`: header distance from page top edge (header band origin).
-   * `footer`: footer distance from page bottom edge (footer band origin).
-   */
   margins?: {
     left: number;
     right: number;
@@ -401,11 +263,6 @@ export type HeaderFooterConstraints = {
     header?: number;
     footer?: number;
   };
-  /**
-   * Optional base height used to bound behindDoc overflow handling.
-   * When provided, decorative assets far outside the header/footer band
-   * won't inflate layout height.
-   */
   overflowBaseHeight?: number;
 };
 
@@ -3851,11 +3708,6 @@ function* layoutDocumentBodySteps(
   return layout;
 }
 
-/**
- * The synchronous API drains the same resumable state machine without host
- * turns. Mounted orchestration uses `layoutDocumentCooperatively`; keeping one
- * algorithm prevents cancellation support from becoming a second paginator.
- */
 export function layoutDocument(blocks: FlowBlock[], measures: Measure[], options: LayoutOptions = {}): Layout {
   const steps = layoutDocumentSteps(blocks, measures, options, null);
   while (true) {
@@ -4152,19 +4004,6 @@ export type LayoutRangeResult = {
   diagnostics: readonly string[];
 };
 
-/**
- * Legacy page-range exploration.
- *
- * This is not used by performance:pipeline or performance:pipeline:typing.
- * The new mutation work starts with the dedicated snapshotComplete stage in
- * the performance pipeline harness and should not be built on this API.
- *
- * Layout a page range from a validated page-boundary checkpoint without
- * replaying the document prefix. This first production slice is deliberately
- * conservative: simple self-contained ranges can be exact; unsupported shapes
- * fail closed so callers can paint pending/degraded slots instead of compacting
- * sparse content into fake page numbers.
- */
 export function layoutDocumentRange(input: LayoutRangeInput): LayoutRangeResult {
   const diagnostics: string[] = [];
   const boundaryPolicy = input.boundaryPolicy ?? 'conservative-context';
@@ -4470,20 +4309,6 @@ function maxFlowAffectingFloatingTableBottom(
   return maxBottom;
 }
 
-/**
- * Lays out header or footer content within specified dimensional constraints.
- *
- * Positions blocks within a header/footer region, handling page-relative anchor
- * transformations and computing the actual height required by visible content.
- *
- * When `kind` and `constraints.pageHeight` are provided, page-relative and
- * margin-relative anchored drawings and page-relative floating footer tables
- * are post-normalized from the synthetic measurement canvas to
- * header/footer-local coordinates.
- *
- * Returns separate measurement bounds (for pagination) and render bounds
- * (for overlay shift). See the Coordinate Contract in the fix plan for details.
- */
 export function layoutHeaderFooter(
   blocks: FlowBlock[],
   measures: Measure[],

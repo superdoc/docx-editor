@@ -1,53 +1,23 @@
 import type { FlowBlock, ParagraphAttrs } from '@superdoc/contracts';
 
-/**
- * Result of PM position validation.
- */
 export interface ValidationResult {
-  /** Whether validation passed */
   valid: boolean;
-  /** Errors found during validation */
   errors: ValidationError[];
-  /** Fraction of document covered by valid PM positions (0-1) */
   coverage: number;
 }
 
-/**
- * An error in PM position continuity.
- */
 export interface ValidationError {
-  /** Type of error */
   type: 'gap' | 'overlap' | 'out_of_order' | 'missing';
-  /** Index of block where error occurred */
   blockIndex: number;
-  /** Expected position range */
   expected: { start: number; end: number };
-  /** Actual position range */
   actual: { start: number; end: number };
 }
 
-/**
- * PmPositionValidator ensures PM position continuity across document blocks.
- */
 export class PmPositionValidator {
-  /**
-   * Validate pmStart/pmEnd continuity across all blocks.
-   *
-   * @param blocks - Array of flow blocks to validate
-   * @returns Validation result with errors and coverage info
-   */
   validate(blocks: FlowBlock[]): ValidationResult {
     return this.validateRange(blocks, 0, blocks.length);
   }
 
-  /**
-   * Validate a subset of blocks for incremental validation.
-   *
-   * @param blocks - Array of flow blocks
-   * @param startIndex - Starting block index (inclusive)
-   * @param endIndex - Ending block index (exclusive)
-   * @returns Validation result
-   */
   validateRange(blocks: FlowBlock[], startIndex: number, endIndex: number): ValidationResult {
     const errors: ValidationError[] = [];
     let coveredPositions = 0;
@@ -111,13 +81,6 @@ export class PmPositionValidator {
     };
   }
 
-  /**
-   * Attempt to repair gaps in pmStart/pmEnd by interpolating missing positions.
-   *
-   * @param blocks - Array of flow blocks
-   * @param errors - Validation errors to repair
-   * @returns Repaired blocks (new array, original unmodified)
-   */
   repair(blocks: FlowBlock[], errors: ValidationError[]): FlowBlock[] {
     const repaired = [...blocks];
 
@@ -154,12 +117,6 @@ export class PmPositionValidator {
     return repaired;
   }
 
-  /**
-   * Get coverage report for complex features.
-   *
-   * @param blocks - Array of flow blocks
-   * @returns Coverage statistics for complex features
-   */
   getFeatureCoverage(blocks: FlowBlock[]): {
     trackedChanges: { total: number; covered: number };
     tables: { total: number; covered: number };
@@ -202,13 +159,6 @@ export class PmPositionValidator {
     return stats;
   }
 
-  /**
-   * Extract pmStart from a block.
-   *
-   * @param block - Flow block
-   * @returns PM start position or undefined
-   * @private
-   */
   private getBlockPmStart(block: FlowBlock): number | undefined {
     if (block.kind === 'paragraph') {
       const attrs = block.attrs as Record<string, unknown> | undefined;
@@ -217,13 +167,6 @@ export class PmPositionValidator {
     return undefined;
   }
 
-  /**
-   * Extract pmEnd from a block.
-   *
-   * @param block - Flow block
-   * @returns PM end position or undefined
-   * @private
-   */
   private getBlockPmEnd(block: FlowBlock): number | undefined {
     if (block.kind === 'paragraph') {
       const attrs = block.attrs as Record<string, unknown> | undefined;

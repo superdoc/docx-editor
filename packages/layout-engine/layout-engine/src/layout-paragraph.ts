@@ -100,14 +100,8 @@ function graphicAnchorH(anchor: TableAnchor): Parameters<typeof resolveAnchoredG
   };
 }
 
-/**
- * SD-2656: ordered footnote anchor entry. The body slicer reads the candidate
- * anchors for a given PM range and pushes them onto `PageState.footnoteAnchorsThisPage`
- * after committing the slice; the demand formula consumes the resulting list.
- */
 export type FootnoteAnchorRef = {
   pmPos: number;
-  /** Exact run in this paragraph; absent for legacy or containing-table anchors. */
   runOrdinal?: number;
   refId: string;
   fullHeight: number;
@@ -245,27 +239,8 @@ export type ParagraphLayoutContext = {
     firstLineIndent?: number,
     lineRegions?: readonly (readonly ParagraphLineRegion[])[],
   ) => ParagraphMeasure;
-  /**
-   * Override the paragraph's spacing-after value. Used when contextual spacing
-   * should suppress spacing between this paragraph and the next (same-style) paragraph.
-   * When undefined, uses the value from block.attrs.spacing.after.
-   */
   overrideSpacingAfter?: number;
-  /** A keep-next preflight moved this paragraph to a fresh page. */
   suppressSpacingBefore?: boolean;
-  /**
-   * SD-3049 / SD-2656: footnote demand under the ordered-cluster rule.
-   *
-   *   demand = sum(fullHeight of cluster[0..N-1]) + firstLineHeight(cluster[N-1])
-   *
-   * where `cluster` is the ordered list of footnote anchors on the page. The
-   * caller passes the already-committed anchors (from PageState) plus the
-   * candidate range; this returns the demand assuming the candidate range is
-   * appended to the page's cluster.
-   *
-   * With no committed list, the in-range anchors are treated as the full
-   * cluster. With no range, returns the whole-block demand.
-   */
   getFootnoteDemandForBlockId?: (
     blockId: string,
     pmStart?: number,
@@ -273,56 +248,18 @@ export type ParagraphLayoutContext = {
     committed?: ReadonlyArray<FootnoteAnchorRef>,
   ) => number;
 
-  /**
-   * SD-2656: returns the ordered anchor entries in `[pmStart, pmEnd]` so the
-   * slicer can push them onto PageState after accepting a candidate line.
-   */
   getFootnoteAnchorsForBlockId?: (
     blockId: string,
     pmStart?: number,
     pmEnd?: number,
   ) => ReadonlyArray<FootnoteAnchorRef>;
 
-  /**
-   * SD-2656: companion to getFootnoteDemandForBlockId — returns the number
-   * of footnote refs anchored in a given PM range of this block. Used to
-   * compute band overhead (separator + per-extra-ref gap + safety margin)
-   * for the candidate slice.
-   */
   getFootnoteRefCountForBlockId?: (blockId: string, pmStart?: number, pmEnd?: number) => number;
 
-  /**
-   * SD-2656: per-page footnote-band overhead in pixels for a given number of
-   * anchored refs. The slicer's `effectiveBottom` budget must match the
-   * planner's, otherwise body packs onto a page whose band cannot fit the
-   * refs. Source of truth lives in the planner (incrementalLayout.ts) and
-   * derives from `topPadding + dividerHeight + separatorSpacingBefore +
-   * (refs-1)*gap`. When not provided, the slicer falls back to a default
-   * formula that matches the planner's default values.
-   */
   getFootnoteBandOverhead?: (refsTotal: number) => number;
-  /**
-   * True when this paragraph exists only as a split line-break carrier for an
-   * anchored sibling from the same source paragraph. The paragraph must remain
-   * anchorable, but it must not emit its own visible fragment or consume
-   * vertical layout height.
-   */
   layoutOnlyAnchorCarrier?: boolean;
-  /**
-   * Keep positioned objects on the page that owns this zero-height carrier.
-   * A carrier immediately before a forcing sectPr belongs to the preceding
-   * section; moving its object for page-fit would insert an extra page before
-   * the section break and detach it from its authored paragraph anchor.
-   */
   preserveAnchorCarrierPage?: boolean;
-  /**
-   * True when a split line-break carrier carries paragraph spacing that should
-   * remain in the flow. The carrier reserves one line plus spacing instead of
-   * using the standalone line-break measure, which would double-count the soft
-   * break after the paragraph was split around the anchored sibling.
-   */
   collapseSplitLineBreakCarrier?: boolean;
-  /** Whether a wrap=around positioned frame advances the surrounding story flow. */
   positionedFrameAffectsFlow?: boolean;
 };
 

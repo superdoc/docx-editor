@@ -17,10 +17,6 @@ const VALID_BOOKMARK_ANCHOR_PATTERN = /^[\p{L}_][\p{L}\p{Mn}\p{Mc}\p{Nd}_]*$/u;
 const AMBIGUOUS_LINK_PATTERNS = /^(click here|read more|more|link|here|this|download|view)$/i;
 const INVALID_TARGET_CHARS = /[\u0000-\u001F\u007F]/;
 
-/**
- * Hyperlink rendering metrics for observability.
- * Tracks sanitization, blocking, and security-related events.
- */
 export const linkMetrics = {
   sanitized: 0,
   blocked: 0,
@@ -44,13 +40,6 @@ export const linkMetrics = {
   },
 };
 
-/**
- * Sanitize a URL to prevent XSS attacks.
- * Only allows http, https, mailto, tel, and internal anchors.
- *
- * @param href - The URL to sanitize
- * @returns Sanitized URL or null if blocked
- */
 export function sanitizeUrl(href: string): string | null {
   if (typeof href !== 'string') return null;
   const sanitized = sanitizeHref(href);
@@ -145,13 +134,6 @@ const resolveLinkRel = (link: FlowRunLink, target?: string): string | undefined 
   return Array.from(relValues).join(' ');
 };
 
-/**
- * Apply data-* attributes to an HTML element from a dataset object.
- * Safely assigns dataset properties while filtering out null/undefined values.
- *
- * @param element - Target HTML element to receive data attributes
- * @param dataset - Object mapping data attribute keys to string values
- */
 export const applyLinkDataset = (element: HTMLElement, dataset?: Record<string, string>): void => {
   if (!dataset) return;
   Object.entries(dataset).forEach(([key, value]) => {
@@ -237,14 +219,6 @@ export const buildLinkRenderData = (link: FlowRunLink): LinkRenderData | null =>
   };
 };
 
-/**
- * Apply tooltip accessibility using aria-describedby for better screen reader support.
- * Creates a visually-hidden element containing the tooltip text and links it to the anchor.
- *
- * @param elem - The anchor element to enhance
- * @param tooltip - The tooltip text to make accessible
- * @returns The unique ID generated for this link
- */
 export const applyTooltipAccessibility = (
   elem: HTMLAnchorElement,
   tooltip: string | null,
@@ -273,14 +247,6 @@ export const applyTooltipAccessibility = (
   return linkId;
 };
 
-/**
- * Enhance accessibility of a link element with ARIA labels and attributes.
- * Adds descriptive ARIA labels for ambiguous text and target=_blank links (WCAG 2.4.4).
- *
- * @param elem - The anchor element to enhance
- * @param linkData - Link metadata including href and target
- * @param textContent - The visible link text to analyze for ambiguity
- */
 export const enhanceAccessibility = (elem: HTMLAnchorElement, linkData: LinkRenderData, textContent: string): void => {
   if (!linkData.href) return;
 
@@ -305,9 +271,6 @@ export const enhanceAccessibility = (elem: HTMLAnchorElement, linkData: LinkRend
   }
 };
 
-/**
- * Apply link attributes to an anchor element.
- */
 export const applyLinkAttributes = (elem: HTMLAnchorElement, linkData: LinkRenderData): void => {
   if (!linkData.href) return;
   elem.href = linkData.href;

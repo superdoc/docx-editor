@@ -20,10 +20,6 @@ const SVG_NS = 'http://www.w3.org/2000/svg';
 const CHART_PADDING = { top: 30, right: 20, bottom: 50, left: 60 };
 const VALUE_TICK_COUNT = 5;
 
-/**
- * Create a chart element from a ChartDrawing block.
- * Routes to the correct renderer based on chart type, with placeholder fallback.
- */
 export function createChartElement(
   doc: Document,
   chartData: ChartModel | undefined,
@@ -74,10 +70,6 @@ export function createChartElement(
   return createChartPlaceholder(doc, container, `Chart: ${chartData.chartType}`);
 }
 
-/**
- * Create a placeholder for charts with missing data or unsupported types.
- * Preserves layout dimensions and is print-visible.
- */
 export function createChartPlaceholder(
   doc: Document,
   container: HTMLElement,
@@ -109,7 +101,6 @@ export function createChartPlaceholder(
   return container;
 }
 
-/** Format a numeric tick value for chart axis labels. */
 export function formatTickValue(value: number): string {
   if (Math.abs(value) >= 1_000_000) return `${(value / 1_000_000).toFixed(1)}M`;
   if (Math.abs(value) >= 1_000) return `${(value / 1_000).toFixed(1)}K`;

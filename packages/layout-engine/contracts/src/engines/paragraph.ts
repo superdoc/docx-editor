@@ -1,9 +1,3 @@
-/**
- * @superdoc/engines-paragraph contract
- *
- * Resolves paragraph spacing and indentation from computed styles and numbering overrides.
- * Consumed by both PM adapter and layout measurer to ensure consistent geometry.
- */
 export interface ParagraphSpacing {
   before: number;
   after: number;
@@ -19,10 +13,6 @@ export interface ParagraphIndent {
   hanging: number;
 }
 
-/**
- * Minimal subset of ComputedStyle required for spacing/indent resolution.
- * The full ComputedStyle lives in @superdoc/style-engine.
- */
 export interface ParagraphStyleInput {
   spacing?: {
     before?: number;
@@ -45,18 +35,6 @@ export interface NumberingStyleInput {
   };
 }
 
-/**
- * Resolve final spacing and indentation values from styles + numbering overrides.
- *
- * Word resolution rules:
- * 1. Start with base paragraph style spacing/indent
- * 2. Apply numbering definition overrides (if list item)
- * 3. Apply direct formatting overrides
- *
- * @param style - Computed paragraph style slice
- * @param numbering - Optional numbering overrides (for list items)
- * @returns Resolved spacing and indent in pt
- */
 export function resolveSpacingIndent(
   style: ParagraphStyleInput,
   numbering?: NumberingStyleInput,

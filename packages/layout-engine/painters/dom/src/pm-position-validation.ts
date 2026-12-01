@@ -1,39 +1,23 @@
 import type { LayoutStoryKind, LayoutStoryLocator } from '@superdoc/contracts';
 
-/**
- * Which editor coordinate model the host is painting under. The host owns this
- * choice; the painter never infers editor semantics from the presence of a
- * number.
- *
- * - `legacy-pm`: v1 input — every text-bearing run requires a document-global
- *   `pmStart`/`pmEnd` span.
- * - `editor-neutral-story`: v2 — body runs still carry compatibility PM spans
- *   during migration, but named stories (headers/footers/notes/textboxes) are
- *   addressed by story identity, not a body PM offset.
- */
 export type PaintCoordinateModel = 'legacy-pm' | 'editor-neutral-story';
 
-/** The coordinate obligation a single run must satisfy, once classified. */
 export type RunCoordinateRequirement =
   | 'legacy-pm-required'
   | 'story-identity-required'
   | 'visual-only'
   | 'not-addressable';
 
-/** Console verbosity. `off` is production and the performance `--quiet` mode. */
 export type PositionValidationConsolePolicy = 'off' | 'summary' | 'verbose';
 
-/** Which painter produced the observation (kept isolated per painter instance). */
 export type PaintKind = 'persistent-page' | 'persistent-page-oracle' | 'semantic';
 
-/** Execution realm, for cross-realm report comparison. */
 export type PaintRealm = 'node-headless' | 'browser-inline' | 'browser-worker' | 'product';
 
 export type PositionValidationSection = 'body' | 'header' | 'footer';
 
 export type PositionRunKind = 'text' | 'image' | 'field' | 'math';
 
-/** Structural issue codes. None carry content. */
 export type PositionValidationCode =
   | 'missing-start'
   | 'missing-end'
@@ -64,11 +48,6 @@ const MAX_GROUPS = 64;
 const MAX_UNEXPECTED_KEYS = 20;
 const MAX_VERBOSE_LINES = 20;
 
-/**
- * The content-free structural tuple that keys aggregation and is echoed in
- * `unexpectedKeys`. Every field is a small enum or boolean — never an id or
- * text.
- */
 export interface PositionValidationStructuralKey {
   coordinateModel: PaintCoordinateModel;
   requirement: RunCoordinateRequirement;
@@ -91,59 +70,37 @@ export interface PositionValidationRequirementTally {
   issues: number;
 }
 
-/**
- * Bounded, content-free snapshot of one painter's validation coverage since the
- * last consume. Safe to serialize into a performance report.
- */
 export interface PositionValidationSummary {
   enabled: boolean;
   coordinateModel: PaintCoordinateModel;
   paintKind: PaintKind;
   realm: PaintRealm;
-  /** Total runs observed. */
   checked: number;
-  /** Runs that met their requirement. */
   valid: number;
-  /** Runs that failed their requirement (checked - valid). */
   issues: number;
   issuesByCode: Record<PositionValidationCode, number>;
   byRequirement: Record<RunCoordinateRequirement, PositionValidationRequirementTally>;
-  /** Distinct verbose lines withheld after the verbose cap was reached. */
   suppressedConsole: number;
-  /** Distinct structural groups seen (<= MAX_GROUPS retained). */
   groupCount: number;
-  /** Run observations not retained after MAX_GROUPS distinct keys (still counted in totals). */
   groupsOverflowed: number;
-  /** Aggregate rows, capped at MAX_GROUPS, most-issues first. */
   groups: PositionValidationGroupRow[];
-  /** First unexpected (issue-bearing) structural keys, capped and content-free. */
   unexpectedKeys: PositionValidationStructuralKey[];
 }
 
-/** A single run's content-free observation, handed to the collector. */
 export interface RunPositionObservation {
   runKind: PositionRunKind;
   section: PositionValidationSection;
   story?: LayoutStoryLocator;
   pmStart?: number | null;
   pmEnd?: number | null;
-  /**
-   * True for render-only dynamic display text (PAGE / NUMPAGES / section-page
-   * fields) that mints no editable coordinate. Such runs are `visual-only`.
-   */
   renderOnly?: boolean;
 }
 
 export interface PositionValidationOptions {
-  /** Dark by default; the perf harness enables it for its proof. */
   enabled?: boolean;
-  /** Host-selected coordinate model. Defaults to the strict `legacy-pm`. */
   coordinateModel?: PaintCoordinateModel;
-  /** Console policy. Defaults to `off` (counters only). */
   policy?: PositionValidationConsolePolicy;
-  /** Which painter this is; keeps oracle and product coverage separable. */
   paintKind?: PaintKind;
-  /** Execution realm for report comparison. */
   realm?: PaintRealm;
 }
 
@@ -159,11 +116,6 @@ const emptyCodeTally = (): Record<PositionValidationCode, number> => {
   return out;
 };
 
-/**
- * Derive the story kind used for classification and reporting. The story
- * locator, when present, is authoritative; otherwise we fall back to the paint
- * section. Never defaults an absent-yet-non-body story to `body`.
- */
 export const resolveStoryKind = (
   section: PositionValidationSection,
   story: LayoutStoryLocator | undefined,
@@ -172,10 +124,6 @@ export const resolveStoryKind = (
   return section === 'body' ? 'body' : section;
 };
 
-/**
- * Pure classification: which coordinate obligation does this run carry?
- * Exported for unit testing.
- */
 export const classifyRequirement = (
   coordinateModel: PaintCoordinateModel,
   storyKind: LayoutStoryKind,
@@ -249,11 +197,6 @@ interface GroupAccumulator extends PositionValidationStructuralKey {
   issues: number;
 }
 
-/**
- * Painter-scoped collector. One instance per `DomPainter`. Bounded memory:
- * counters are O(1), the group map is capped at MAX_GROUPS, and no per-run
- * event array is ever retained.
- */
 export class PositionValidationCollector {
   private readonly enabled: boolean;
   private readonly coordinateModel: PaintCoordinateModel;
@@ -385,7 +328,6 @@ export class PositionValidationCollector {
     this.emitVerbose(keyBase, code, keyStr);
   }
 
-  /** Verbose-mode: one content-free warning per NEW structural key, capped. */
   private emitVerbose(keyBase: PositionValidationStructuralKey, code: PositionValidationCode, keyStr: string): void {
     if (this.policy !== 'verbose') return;
     const codeKey = `${keyStr}|${code}`;
@@ -409,7 +351,6 @@ export class PositionValidationCollector {
     });
   }
 
-  /** Drain and reset. The documented pass boundary. */
   consume(): PositionValidationSummary {
     const summary = this.buildSummary();
 
@@ -436,7 +377,6 @@ export class PositionValidationCollector {
     return summary;
   }
 
-  /** Read without draining (for assertions / mid-run inspection). */
   peek(): PositionValidationSummary {
     return this.buildSummary();
   }

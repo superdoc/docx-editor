@@ -20,7 +20,6 @@ export interface MeasuredVisualBidiCell {
   readonly rtl: boolean;
 }
 
-/** Private measured data; source offsets stay in the line's logical UTF-16 space. */
 export interface MeasuredVisualBidiLine {
   readonly geometry: NeutralLineGeometry;
   readonly cells: readonly MeasuredVisualBidiCell[];
@@ -34,7 +33,6 @@ const runSignature = (block: ParagraphBlock): string =>
     run: block.runs[0],
   });
 
-/** This certificate deliberately excludes shaping classes not covered by the native proof. */
 export function canMeasureVisualBidi(block: ParagraphBlock): block is ParagraphBlock & { runs: [TextRun] } {
   if (getParagraphInlineDirection(block.attrs) !== 'rtl' || block.runs.length !== 1) return false;
   const run = block.runs[0]!;
@@ -77,7 +75,6 @@ interface VisualBidiLineInput {
   ownerCurrent?: () => boolean;
 }
 
-/** Same measured line, source paragraph and font generation as the captured neutral candidate. */
 export function measureVisualBidiLine(input: VisualBidiLineInput): MeasuredVisualBidiLine | null {
   try {
     return measureSourceVisualBidiLine(input);

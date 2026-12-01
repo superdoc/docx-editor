@@ -6,17 +6,6 @@ import type { RunRenderContext } from './types.js';
 import { BROWSER_DEFAULT_FONT_SIZE } from './text-run.js';
 import { allowFontSynthesis } from './font-synthesis.js';
 
-/**
- * Renders a FieldAnnotationRun as an inline "pill" element matching SuperDoc's
- * visual appearance.
- *
- * Field annotations are styled inline elements that display form fields with:
- * - Outer span with border, border-radius, padding, and background color
- * - Inner span containing the displayLabel or type-specific content (image, link, etc.)
- *
- * @param run - The FieldAnnotationRun to render containing field configuration and styling
- * @returns HTMLElement (span) or null if document is not available
- */
 export const renderFieldAnnotationRun = (run: FieldAnnotationRun, context: RunRenderContext): HTMLElement | null => {
   if (run.hidden) {
     const hidden = context.doc.createElement('span');

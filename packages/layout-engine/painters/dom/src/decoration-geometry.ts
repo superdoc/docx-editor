@@ -147,7 +147,6 @@ export function resolveDecorationBandGeometry(data: PageDecorationPayload, kind:
   return { effectiveHeight, effectiveOffset, footerYOffset };
 }
 
-/** Page-local coordinates shared by canonical painting and neutral edit geometry. */
 export function resolveDecorationFragmentPosition(
   page: DecorationPageGeometry,
   kind: 'header' | 'footer',

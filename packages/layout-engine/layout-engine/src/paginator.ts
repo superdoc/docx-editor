@@ -17,42 +17,12 @@ export type PageState = {
   trailingSpacing: number;
   lastParagraphStyleId?: string;
   lastParagraphContextualSpacing: boolean;
-  /** Border hash of the last paragraph for between-border group detection. */
   lastParagraphBorderHash?: string;
-  /** Tracks the maximum cursorY reached across all columns on this page.
-   *  Used when starting a mid-page region so the new section begins below
-   *  all column content, not just the current column's cursor. */
   maxCursorY: number;
-  /** Committed paragraph footprint, excluding speculative before/after spacing. */
   committedBodyBottom?: number;
-  /**
-   * SD-3049: Page-level footnote reserve already baked into `contentBottom`
-   * via `getActiveBottomMargin`. The block-aware break decision compares
-   * `footnoteDemandThisPage` against this; only the excess shrinks the body.
-   */
   pageFootnoteReserve: number;
-  /**
-   * SD-3049: Accumulated measured body height of footnote refs anchored on
-   * fragments already committed to this page (and column-wide). Used by the
-   * paragraph break decision so the body packs tight to footnote demand
-   * instead of relying solely on the post-hoc page-level reserve.
-   */
   footnoteDemandThisPage: number;
-  /**
-   * SD-2656: Number of distinct footnote refs anchored on this page so far.
-   * Drives the slicer's band-overhead computation (separator + per-extra-ref
-   * gap + safety margin), which must match the planner's reserve formula.
-   */
   footnoteRefsThisPage: number;
-  /**
-   * SD-2656: ordered list of footnote anchors committed to this page (by
-   * document/PM order). The body slicer pushes a new entry when it accepts a
-   * candidate line that introduces a new anchor. The list drives the ordered-
-   * cluster demand formula:
-   *   demand = sum(fullHeight of cluster[0..N-1]) + firstLineHeight(cluster[N-1])
-   * i.e. all anchors except the last must fit fully; only the last may split.
-   * Identified by refId so callers can dedupe and walk in document order.
-   */
   footnoteAnchorsThisPage: Array<{
     pmPos: number;
     refId: string;
@@ -72,7 +42,6 @@ export type PaginatorOptions = {
   getActivePageSize(): { w: number; h: number };
   getDefaultPageSize(): { w: number; h: number };
   getActiveColumns(): ColumnLayout;
-  /** Exact first-page state from an engine-authored flow-fragment checkpoint. */
   initialPageState?: {
     prefixFragments: readonly Page['fragments'][number][];
     cursorY: number;
@@ -101,13 +70,7 @@ export type PaginatorOptions = {
     pages: readonly Page[];
     states: readonly PageState[];
   }) => boolean;
-  /**
-   * SD-3049: per-page footnote reserve (the value already added to
-   * `getActiveBottomMargin`). Returned by index for the page about to be
-   * created. Defaults to 0 when not provided.
-   */
   getFootnoteReserveForPage?: (pageIndex: number) => number;
-  /** Coupled note-only continuation pages are real content before note injection. */
   keepNoteOnlyPages?: boolean;
   initializeEmptyBodyBottom?: boolean;
 };
@@ -123,13 +86,6 @@ export function isPaginationEarlyStop(error: unknown): error is PaginationEarlyS
   return error instanceof PaginationEarlyStop;
 }
 
-/**
- * Break paragraph-only spacing and border adjacency at an in-flow block boundary.
- *
- * Paragraph layout has already included `trailingSpacing` in `cursorY`, so this
- * intentionally does not move the cursor. It only prevents a later paragraph
- * from collapsing spacing or borders through an intervening block.
- */
 export function breakParagraphAdjacency(state: PageState): void {
   state.trailingSpacing = 0;
   state.lastParagraphStyleId = undefined;

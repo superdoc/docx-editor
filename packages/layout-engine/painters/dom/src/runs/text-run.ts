@@ -45,7 +45,6 @@ export const checkboxGlyphs = (run: TextRun): CheckboxGlyphs | null => {
   return { checked, unchecked, current: checkbox.checked ? checked : unchecked };
 };
 
-/** Stamps the authored states needed to reflect an accepted checkbox toggle. */
 export const applyCheckboxGlyphMetadata = (element: HTMLElement, run: TextRun): CheckboxGlyphs | null => {
   const glyphs = checkboxGlyphs(run);
   if (!glyphs) return null;
@@ -66,16 +65,6 @@ export const applyRunTypographyStyles = (
   }
 };
 
-/**
- * Applies run styling properties to a DOM element.
- *
- * @param element - The HTML element to style
- * @param run - The run object containing styling information
- * @param _isLink - Whether this run is part of a hyperlink. Note: This parameter
- *                  is kept for API compatibility but no longer affects behavior -
- *                  inline colors are now applied to all runs (including links) to
- *                  ensure OOXML hyperlink character styles appear correctly.
- */
 export const applyRunStyles = (
   element: HTMLElement,
   run: Run,

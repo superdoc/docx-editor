@@ -1,10 +1,5 @@
 import { DOM_CLASS_NAMES } from './constants.js';
 
-/**
- * Fallback font-size applied to child elements inside a line container that
- * carry no explicit fontSize. Matches the browser default so rendering is
- * preserved after the strut-elimination fix (fontSize: '0' on lines).
- */
 export const BROWSER_DEFAULT_FONT_SIZE = '16px';
 
 export const CLASS_NAMES = {
@@ -74,11 +69,6 @@ export const fragmentStyles: Partial<CSSStyleDeclaration> = {
   color: 'inherit',
 };
 
-/**
- * Line container styles. z-index is intentionally not set on the line so that
- * the resize overlay (and other UI) can stack above content. Only the image
- * element itself gets z-index for layering within the line (e.g. above tab leaders).
- */
 export const lineStyles = (lineHeight: number): Partial<CSSStyleDeclaration> => ({
   lineHeight: `${lineHeight}px`,
   height: `${lineHeight}px`,
@@ -366,7 +356,6 @@ const LINK_AND_TOC_STYLES = `
 }
 `;
 
-/** Default inline tracking paint values shared with non-DOM drawing consumers. */
 export const INLINE_TRACKED_CHANGE_DEFAULTS = {
   insert: { border: '#1f6feb', background: '#1f6feb22', borderWidth: 1, strikeWidth: 0 },
   delete: { border: '#cb0e47', background: '#cb0e4722', borderWidth: 1, strikeWidth: 2 },
@@ -1727,7 +1716,6 @@ const ensureStyleElement = (
   doc.head.appendChild(styleEl);
 };
 
-/** One document-scoped stylesheet the paint surface requires: head marker attribute + CSS payload. */
 export type SurfaceStylePreflightEntry = {
   markerAttribute: string;
   cssText: string;
@@ -1782,11 +1770,6 @@ export const ensureSdtContainerStyles = (doc: Document | null | undefined) => {
   );
 };
 
-/**
- * Injects the MathML <menclose> polyfill into the document head. Required
- * because no browser paints menclose natively (MathML Core dropped it). See
- * MATH_MENCLOSE_STYLES for the full rationale.
- */
 export const ensureMathMencloseStyles = (doc: Document | null | undefined) => {
   ensureStyleElement(
     doc,
@@ -1796,10 +1779,6 @@ export const ensureMathMencloseStyles = (doc: Document | null | undefined) => {
   );
 };
 
-/**
- * Injects footnote/endnote interaction styles (text cursor over note content)
- * into the document head. Injected once per document lifecycle. (SD-3400)
- */
 export const ensureFootnoteStyles = (doc: Document | null | undefined) => {
   ensureStyleElement(doc, FOOTNOTE_STYLE.markerAttribute, FOOTNOTE_STYLE.cssText, FOOTNOTE_STYLE.revision);
 };
@@ -1820,12 +1799,6 @@ const SURFACE_STYLE_PREFLIGHT_DEFINITIONS: readonly SurfaceStyleDefinition[] = [
 
 export const SURFACE_STYLE_PREFLIGHT: readonly SurfaceStylePreflightEntry[] = SURFACE_STYLE_PREFLIGHT_DEFINITIONS;
 
-/**
- * Installs the full document-scoped style preflight (idempotent, one
- * `head.querySelector` per marker). The ONLY sanctioned way for a paint entry
- * to install document-level styles — per-path `ensure*Styles()` call lists
- * are the drift mechanism this helper exists to kill.
- */
 export const ensureSurfaceStylePreflight = (doc: Document | null | undefined, styleNonce?: string): void => {
   for (const entry of SURFACE_STYLE_PREFLIGHT_DEFINITIONS) {
     ensureStyleElement(doc, entry.markerAttribute, entry.cssText, entry.revision, styleNonce);

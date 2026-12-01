@@ -24,26 +24,14 @@ export interface ChapterPageInfo {
   chapterStyle?: number;
 }
 
-/**
- * Display page information for a single page in the document.
- * Contains both the physical page number and the section-aware display number.
- */
 export interface DisplayPageInfo {
-  /** Physical page number (1-indexed, continuous across the document) */
   physicalPage: number;
-  /** Section-aware display page number (respects restart and offset) */
   displayNumber: number;
-  /** Formatted display text (e.g., "III", "C", "23") */
   displayText: string;
-  /** Index of the section this page belongs to */
   sectionIndex: number;
-  /** Physical page count in the current section */
   sectionPageCount: number;
-  /** Section PAGE number format before any run-local PAGE switch is applied. */
   pageFormat?: PageNumberFormat;
-  /** MVP chapter prefix text derived from the nearest numbered Heading N marker. */
   chapterNumberText?: string;
-  /** Separator between chapter prefix and page number component. */
   chapterSeparator?: PageNumberChapterSeparator;
 }
 

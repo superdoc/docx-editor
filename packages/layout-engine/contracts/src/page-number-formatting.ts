@@ -158,11 +158,6 @@ export function formatSectionPageNumberText(args: {
   });
 }
 
-/**
- * Formats integer page field values with a Word numeric picture subset.
- * Unsupported ECMA features are intentionally out of scope here: backtick
- * numbered-item references, localized separators, and fractional rounding.
- */
 export function formatIntegerWithNumericPicture(value: number, picture: string): string {
   const integerValue = Math.trunc(Number.isFinite(value) ? value : 0);
   const sections = splitPictureSections(typeof picture === 'string' && picture.length > 0 ? picture : '0');

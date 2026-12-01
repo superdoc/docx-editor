@@ -67,9 +67,6 @@ const recordRunPosition = (
   });
 };
 
-/**
- * Render a single run as an HTML element (span or anchor).
- */
 export const renderRun = (
   run: Run,
   context: FragmentRenderContext,

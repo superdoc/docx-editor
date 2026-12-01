@@ -47,61 +47,30 @@ export type PositionHit = {
   lineIndex: number;
 };
 
-/**
- * Result of hit-testing a table fragment.
- * Contains all information needed to identify the cell and paragraph at a click point.
- */
 export type TableHitResult = {
-  /** The table fragment that was hit */
   fragment: TableFragment;
-  /** The table block from the document structure */
   block: TableBlock;
-  /** The table measurement data */
   measure: TableMeasure;
-  /** Index of the page containing the hit */
   pageIndex: number;
-  /** Row index of the hit cell (0-based) */
   cellRowIndex: number;
-  /** Column index of the hit cell (0-based) */
   cellColIndex: number;
-  /** The paragraph block inside the cell */
   cellBlock: ParagraphBlock;
-  /** Measurement data for the paragraph inside the cell */
   cellMeasure: ParagraphMeasure;
-  /** X coordinate relative to the cell content area */
   localX: number;
-  /** Y coordinate relative to the cell content area */
   localY: number;
-  /**
-   * Cumulative line count of preceding paragraph blocks in this cell.
-   * Used by callers to compute the hit paragraph's local first-line flag
-   * when the row continues from a prior page: `isFirstLineOfParagraph` is
-   * `lineIndex === 0 && max(0, cellLineStart - blockStartGlobal) === 0`,
-   * matching `renderTableCell.ts`'s `localStartLine` computation.
-   */
   blockStartGlobal: number;
 };
 
 export type TextboxHitResult = {
-  /** The textbox drawing fragment that was hit */
   fragment: DrawingFragment;
-  /** The textbox drawing block from the document structure */
   block: Extract<FlowBlock, { kind: 'drawing'; drawingKind: 'textboxShape' }>;
-  /** The drawing measurement data */
   measure: Measure;
-  /** Index of the page containing the hit */
   pageIndex: number;
-  /** The paragraph block inside the textbox */
   contentBlock: ParagraphBlock;
-  /** Measurement data for the paragraph inside the textbox */
   contentMeasure: ParagraphMeasure;
-  /** Paragraph index inside block.contentBlocks */
   paragraphIndex: number;
-  /** X coordinate relative to the textbox content area */
   localX: number;
-  /** Y coordinate relative to the paragraph content area */
   localY: number;
-  /** Cumulative line count of preceding textbox paragraphs */
   blockStartGlobal: number;
 };
 
@@ -168,9 +137,6 @@ export const determineTableColumn = (layout: Layout, fragment: TableFragment, pa
   return determineColumn(layout, fragment.x, page, fragment.y);
 };
 
-/**
- * Finds the line index at a given Y offset within a set of lines.
- */
 export const findLineIndexAtY = (lines: Line[], offsetY: number, fromLine: number, toLine: number): number | null => {
   if (!lines || lines.length === 0) return null;
 
@@ -193,9 +159,6 @@ export const findLineIndexAtY = (lines: Line[], offsetY: number, fromLine: numbe
   return toLine - 1;
 };
 
-/**
- * Maps an X coordinate within a line to a ProseMirror position.
- */
 export const mapPointToPm = (
   block: FlowBlock,
   line: Line,
@@ -221,9 +184,6 @@ export const mapPointToPm = (
   return pmPosition;
 };
 
-/**
- * Finds the nearest paragraph or atomic fragment to a point on a page.
- */
 export function snapToNearestFragment(
   pageHit: PageHit,
   blocks: FlowBlock[],
@@ -356,9 +316,6 @@ export function findBlockIndexByFragmentId(
   return matchingIndices[0];
 }
 
-/**
- * Calculates cumulative Y position for a page (fallback when no geometry helper provided).
- */
 export const calculatePageTopFallback = (layout: Layout, pageIndex: number): number => {
   const pageGap = layout.pageGap ?? 0;
   let y = 0;
@@ -369,10 +326,6 @@ export const calculatePageTopFallback = (layout: Layout, pageIndex: number): num
   return y;
 };
 
-/**
- * Find the page hit given layout and a coordinate relative to the layout container.
- * Accounts for gaps between pages when calculating page boundaries.
- */
 export function hitTestPage(layout: Layout, point: Point, geometryHelper?: PageGeometryHelper): PageHit | null {
   if (geometryHelper) {
     const pageIndex = geometryHelper.getPageIndexAtY(point.y);
@@ -412,9 +365,6 @@ export function hitTestPage(layout: Layout, point: Point, geometryHelper?: PageG
   return null;
 }
 
-/**
- * Hit-test fragments within a page for a given point (page-relative coordinates).
- */
 export function hitTestFragment(
   layout: Layout,
   pageHit: PageHit,
@@ -490,9 +440,6 @@ export const hitTestAtomicFragment = (
   return null;
 };
 
-/**
- * Hit-test table fragments to find the cell and paragraph at a click point.
- */
 export const hitTestTableFragment = (
   pageHit: PageHit,
   blocks: FlowBlock[],
@@ -672,12 +619,6 @@ export const hitTestTableFragment = (
   return null;
 };
 
-/**
- * Walk the paragraph content of an already-resolved textbox fragment and return the
- * paragraph hit at `point`. Callers that already hold a resolved fragment/block should
- * call this directly instead of {@link hitTestTextboxFragment}, which would otherwise
- * re-scan every page fragment and could resolve a different textbox for overlapping shapes.
- */
 export const resolveTextboxContentHit = (
   fragment: DrawingFragment,
   block: TextboxDrawing,
@@ -786,12 +727,6 @@ export const resolveTextboxContentHit = (
   return null;
 };
 
-/**
- * Hit-test textbox drawing fragments to find the paragraph at a click point.
- * Scans all page fragments by point — when the fragment and block are already resolved,
- * call {@link resolveTextboxContentHit} directly to avoid resolving a different textbox
- * for overlapping shapes.
- */
 export const hitTestTextboxFragment = (
   pageHit: PageHit,
   blocks: FlowBlock[],
@@ -818,12 +753,6 @@ export const hitTestTextboxFragment = (
   return null;
 };
 
-/**
- * Enriches a DOM-resolved PM position into a full PositionHit by searching layout
- * metadata. Pure data lookup — no DOM reads.
- *
- * Extracted from the DOM-success path of the original `clickToPosition()`.
- */
 export function resolvePositionHitFromDomPosition(
   layout: Layout,
   blocks: FlowBlock[],
@@ -884,15 +813,6 @@ export function resolvePositionHitFromDomPosition(
   return { pos: domPos, layoutEpoch, blockId: '', pageIndex: 0, column: 0, lineIndex: -1 };
 }
 
-/**
- * Geometry-only hit testing. DOM-free — no `elementsFromPoint`, no `getBoundingClientRect`.
- *
- * When `options.pageHint` is provided, uses the hint's page index and optional
- * page-relative Y instead of recomputing from geometry. This allows callers that
- * have already done DOM page detection to pass their result through.
- *
- * Extracted from the geometry fallback path of the original `clickToPosition()`.
- */
 export function clickToPositionGeometry(
   layout: Layout,
   blocks: FlowBlock[],

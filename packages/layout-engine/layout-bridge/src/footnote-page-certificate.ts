@@ -15,7 +15,6 @@ export type FootnoteCertificateOwner = Readonly<{
 }>;
 
 export type FootnotePageCertificateFacts = Readonly<{
-  /** Issuance/source index; transporting a certificate does not rebase it. */
   pageIndex: number;
   incomingByColumn: FootnotePendingQueue;
   outgoingByColumn: FootnotePendingQueue;
@@ -34,7 +33,6 @@ const issuedCertificates = new WeakSet<object>();
 const isIssuedOwner = (value: unknown): value is FootnoteCertificateOwner =>
   value !== null && typeof value === 'object' && issuedOwners.has(value);
 
-/** Prepared inputs must remain unchanged for the owner's lifetime; no inventory is copied or scanned here. */
 export const createFootnoteCertificateOwner = (
   prepared: FootnoteCertificatePreparedOptions,
 ): FootnoteCertificateOwner => {
@@ -98,7 +96,6 @@ export const issueFootnotePageCertificate = (
   return certificate;
 };
 
-/** Omitting expectedOwner discovers retained inputs only; tail admission must supply its validated owner. */
 export const readFootnotePageCertificate = (
   page: Page | null | undefined,
   expectedOwner?: FootnoteCertificateOwner,
@@ -118,10 +115,6 @@ export const readFootnotePageCertificate = (
   return certificate;
 };
 
-/**
- * Restores note-continuation provenance lost by string-key page cloning.
- * The caller must separately prove body/rekey equivalence; this does not certify body reuse.
- */
 export const transferFootnotePageCertificate = (
   source: Page,
   target: Page,
@@ -146,7 +139,6 @@ export const transferFootnotePageCertificate = (
   return certificate;
 };
 
-/** Reissues exact page-local facts after an owner-proved retained-tail index shift. */
 export const rebaseFootnotePageCertificate = (
   source: Page,
   target: Page,
@@ -194,7 +186,6 @@ const rangesEqual = (left: Readonly<FootnoteRange>, right: Readonly<FootnoteRang
   return true;
 };
 
-/** Queue order and every range field are part of the boundary; equal height is not equivalence. */
 export const pendingFootnoteQueuesEqual = (left: FootnotePendingQueue, right: FootnotePendingQueue): boolean => {
   if (left === right) return true;
   if (left.size !== right.size) return false;

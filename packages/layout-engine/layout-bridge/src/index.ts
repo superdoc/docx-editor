@@ -355,15 +355,6 @@ const readLayoutEpochFromDom = (domContainer: HTMLElement, clientX: number, clie
   return latestEpoch;
 };
 
-/**
- * Compatibility wrapper — delegates to resolvePositionHitFromDomPosition and
- * clickToPositionGeometry from position-hit.ts.
- *
- * Production editor-runtime callers should use resolvePointerPositionHit from
- * their pointer resolver instead. This wrapper exists so that external
- * consumers and tests that import clickToPosition from @superdoc/layout-bridge
- * continue to work unchanged.
- */
 export function clickToPosition(
   layout: Layout,
   blocks: FlowBlock[],
@@ -482,17 +473,6 @@ function pushEmptyLineSelectionBand(
   });
 }
 
-/**
- * Given a PM range [from, to), return selection rectangles for highlighting.
- *
- * @param layout - The layout containing page and fragment data
- * @param blocks - Array of flow blocks
- * @param measures - Array of measurements corresponding to blocks
- * @param from - Start PM position
- * @param to - End PM position
- * @param geometryHelper - Optional PageGeometryHelper for accurate Y calculations (recommended)
- * @returns Array of selection rectangles in container space
- */
 export function selectionToRects(
   layout: Layout,
   blocks: FlowBlock[],
@@ -1090,100 +1070,10 @@ export function findLinesIntersectingRange(
   return hits;
 }
 
-/**
- * Computes the ProseMirror position range for a line within a paragraph block.
- *
- * This function calculates the start and end PM positions by iterating through all runs
- * that contribute to the line, handling partial runs at line boundaries and accounting
- * for various run types (text, images, breaks, annotations).
- *
- * **Empty Run Handling (SD-1108 Fix):**
- * Unlike `pmPosToCharOffset` which skips empty runs during position-to-character mapping,
- * this function intentionally PRESERVES empty runs to support cursor positioning in
- * zero-width content like empty table cells. Empty runs carry PM position metadata that
- * enables click-to-position mapping even when there's no visible text.
- *
- * **Why the difference?**
- * - `computeLinePmRange`: Used for spatial operations (click mapping, selection highlighting)
- *   where we need to know the PM range of ALL content, including zero-width positions.
- * - `pmPosToCharOffset`: Used for text measurement where only visible characters matter.
- *   Empty runs contribute no pixels and should be skipped during character-based calculations.
- *
- * **Algorithm:**
- * 1. Filter out atomic runs (images, line breaks, field annotations) - they have no text length
- * 2. For each text run in the line:
- *    a. If the run is empty (length 0), preserve its PM positions for cursor support
- *    b. If the run has text, calculate PM positions based on character offsets
- *    c. Handle partial runs (first/last in line) by adjusting offsets
- * 3. Return the accumulated PM range
- *
- * **Edge Cases Handled:**
- * - Empty runs (zero text length but valid PM positions) - PRESERVED for SD-1108
- * - Atomic runs (images, breaks) - skipped, don't contribute to text range
- * - Runs with missing PM data - skipped with warning logged
- * - Runs with invalid PM positions (negative, Infinity, NaN) - logged as warnings
- * - Partial runs at line boundaries - offset calculations applied
- *
- * @param block - The flow block to compute PM range for (must be a paragraph block)
- * @param line - The line specification including run range (fromRun to toRun) and character offsets
- * @returns Object containing pmStart and pmEnd positions, or empty object if block is not a paragraph
- *
- * @example
- * ```typescript
- * // Normal text run
- * const range = computeLinePmRange(paragraphBlock, line);
- * // { pmStart: 10, pmEnd: 25 }
- *
- * // Empty table cell (SD-1108 fix)
- * const emptyRange = computeLinePmRange(emptyParagraphBlock, line);
- * // { pmStart: 15, pmEnd: 15 } - zero-width but valid for cursor positioning
- * ```
- *
- * @see pmPosToCharOffset - Related function that skips empty runs during character offset calculation
- */
 export function computeLinePmRange(block: FlowBlock, line: Line): { pmStart?: number; pmEnd?: number } {
   return computeLinePmRangeUnified(block, line);
 }
 
-/**
- * Convert a ProseMirror position to a character offset within a line.
- *
- * This function performs ratio-based interpolation to handle cases where the PM position
- * range doesn't match the text length (e.g., when a run has formatting marks or when
- * there are position gaps between runs due to wrapper nodes).
- *
- * Algorithm:
- * 1. Iterate through runs in the line
- * 2. For each run, calculate its PM range and character count
- * 3. If pmPos falls within the run's PM range:
- *    - Use ratio interpolation: (pmPos - runStart) / runPmRange * runCharCount
- *    - This handles cases where PM positions don't align 1:1 with characters
- * 4. Return the accumulated character offset
- *
- * Edge Cases:
- * - Position before line start: Returns 0
- * - Position after line end: Returns total character count of the line
- * - Empty runs (images, breaks): Skipped, don't contribute to character count
- * - Runs with missing PM data: Skipped
- * - Zero-length PM range: Returns current accumulated offset without adding
- *
- * Performance:
- * - Time complexity: O(n) where n is the number of runs in the line
- * - Space complexity: O(1)
- *
- * @param block - The paragraph block containing the line
- * @param line - The line containing the position
- * @param pmPos - The ProseMirror position to convert
- * @returns Character offset from start of line (0-based), or 0 if position not found
- *
- * @example
- * ```typescript
- * // Run with PM range [10, 15] containing "Hello" (5 chars)
- * // pmPos = 12 should map to character offset 2 within the run
- * const offset = pmPosToCharOffset(block, line, 12);
- * // offset = 2 (ratio: (12-10)/(15-10) * 5 = 2/5 * 5 = 2)
- * ```
- */
 export function pmPosToCharOffset(block: FlowBlock, line: Line, pmPos: number): number {
   if (block.kind !== 'paragraph') return 0;
 
@@ -1269,18 +1159,6 @@ export function pmPosToCharOffset(block: FlowBlock, line: Line, pmPos: number): 
   return charOffset;
 }
 
-/**
- * Convert a ProseMirror position to a rendered character offset within a line.
- *
- * Unlike {@link pmPosToCharOffset}, this helper includes visual-only text runs
- * that do not carry PM positions. That matters for selection highlighting when
- * a line starts with rendered chrome such as a synthetic footnote number:
- * the marker consumes horizontal space in the painter, but it is not part of
- * the editable PM story. Using a PM-only offset would place the highlight too
- * far left by the marker's width.
- *
- * The returned offset is intended for visual X mapping, not for slicing PM text.
- */
 export function pmPosToVisualCharOffset(block: FlowBlock, line: Line, pmPos: number): number {
   if (block.kind !== 'paragraph') return 0;
 

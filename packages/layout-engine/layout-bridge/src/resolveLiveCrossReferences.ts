@@ -83,11 +83,6 @@ type FieldRunGroup = {
   paragraphOrders: Set<number>;
 };
 
-/**
- * Copy only block paths that contain live cross-reference result runs. Stable
- * source blocks may be shared with the previous render plane; resolving into a
- * shared run would mutate the diff baseline and incorrectly retain its measure.
- */
 export function cloneLiveCrossReferenceFieldBlocks<T extends FlowBlock>(blocks: readonly T[]): T[] {
   return blocks.map((block) => cloneLiveCrossReferenceFieldBlock(block) as T);
 }
@@ -147,11 +142,6 @@ function cloneLiveCrossReferenceFieldBlockContents(block: FlowBlock): FlowBlock 
   return block;
 }
 
-/**
- * Resolve live cross-reference results from the current editor-neutral flow
- * graph. This happens before measurement, so changed result text participates
- * in line wrapping and pagination without creating a second document mutation.
- */
 export function resolveLiveCrossReferences(bodyBlocks: FlowBlock[]): boolean {
   const paragraphs = collectParagraphs(bodyBlocks);
   const groups = collectFieldRunGroups(paragraphs).filter((group) => group.paragraphOrders.size === 1);
@@ -194,7 +184,6 @@ export function resolveLiveCrossReferences(bodyBlocks: FlowBlock[]): boolean {
   return changed;
 }
 
-/** Build the page-aware STYLEREF resolver used by repeated headers/footers. */
 export function buildPageStyleReferenceResolver(
   bodyBlocks: readonly FlowBlock[],
   layout: Layout,

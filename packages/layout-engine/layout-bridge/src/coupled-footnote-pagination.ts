@@ -12,7 +12,6 @@ export type CoupledFootnotePaginationOptions = Omit<
   'pageIndex' | 'columnCount' | 'availableHeight' | 'idsByColumn' | 'pendingByColumn'
 > & {
   pageSize: { w: number; h: number };
-  /** The bridge must validate exact boundary provenance before supplying a start, never a height-only seed. */
   start?: {
     pageIndex: number;
     pendingByColumn: FootnotePagePlanInput['pendingByColumn'];
@@ -72,7 +71,6 @@ export class CoupledFootnotePaginationError extends Error {
   }
 }
 
-/** Call only at real document EOF; expected IDs exclude references anchored before this pass. */
 export const validateCoupledFootnoteReferenceConservation = (
   plan: Pick<CoupledFootnotePagination['plan'], 'ledgersByPage'>,
   expectedAnchorIds: Iterable<string>,
@@ -180,10 +178,6 @@ const pendingDemand = (pending: FootnotePagePlanInput['pendingByColumn']): { hei
   return demand;
 };
 
-/**
- * Owns forward page admission from a fresh start or a bridge-validated boundary.
- * Prepared inventories and prior anchor ownership remain lookup-only.
- */
 export const createCoupledFootnotePagination = (
   options: CoupledFootnotePaginationOptions,
 ): CoupledFootnotePagination => {

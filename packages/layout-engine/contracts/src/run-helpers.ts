@@ -16,7 +16,6 @@ export function isPageBreakDeletionAnchorRun(
 export const NOTE_REFERENCE_MARKER_ATTR = 'data-v2-note-ref';
 export const NOTE_LABEL_MARKER_ATTR = 'data-v2-note-label';
 
-/** Body note markers paint text but occupy one source-coordinate unit. */
 export function isBodyNoteReferenceRun(run: Run): boolean {
   return run.kind === 'text' && typeof run.dataAttrs?.[NOTE_REFERENCE_MARKER_ATTR] === 'string';
 }
@@ -43,12 +42,10 @@ export function isGeneratedFieldResultRun(run: Run): boolean {
   );
 }
 
-/** Synthetic note-band or appended-endnote label keyed to its source note. */
 export function isNoteLabelRun(run: Run): boolean {
   return run.kind === 'text' && typeof run.dataAttrs?.[NOTE_LABEL_MARKER_ATTR] === 'string';
 }
 
-/** Numbered marker text whose measurement identity can use digit capabilities. */
 export function isNumberedNoteMarkerRun(run: Run): boolean {
   return isBodyNoteReferenceRun(run) || isNoteLabelRun(run);
 }
@@ -67,12 +64,6 @@ export function isEmptyInlineSdtPlaceholderRun(run: Run): run is TextRun & { vis
   return isEmptySdtPlaceholderRun(run) && run.visualPlaceholder === 'emptyInlineSdt';
 }
 
-/**
- * Expands text runs that contain inline newlines into multiple runs.
- *
- * @param {Run[]} runs - The runs to expand
- * @returns {Run[]} The expanded runs
- */
 export function expandRunsForInlineNewlines(runs: Run[]): Run[] {
   const result: Run[] = [];
   for (const run of runs) {
@@ -105,14 +96,6 @@ export function expandRunsForInlineNewlines(runs: Run[]): Run[] {
   return result;
 }
 
-/**
- * Extracts the subset of runs that appear in a specific line.
- * Handles partial runs that span multiple lines.
- *
- * @param block - The paragraph block containing the runs
- * @param line - The line to extract runs for
- * @returns Array of runs present in the line
- */
 export function sliceRunsForLine(block: FlowBlock, line: Line): Run[] {
   const result: Run[] = [];
   if (block.kind !== 'paragraph') return result;
@@ -181,15 +164,6 @@ export function sliceRunsForLine(block: FlowBlock, line: Line): Run[] {
   return result;
 }
 
-/**
- * Whether a line's text must be painted from measured segment coordinates.
- *
- * Explicit tab coordinates require positioned painting. Horizontally scaled
- * text does as well because browser inline flow cannot preserve the measured
- * advance after `scaleX`. Keeping this decision in the shared contracts layer
- * prevents the resolver and painter from disagreeing about whether paragraph
- * indentation is represented by CSS or by the segments' absolute X values.
- */
 export function usesPositionedTextGeometry(line: Line, runsForLine: Run[], isRtl: boolean): boolean {
   if (isRtl || !line.segments) return false;
   if (line.segments.some((segment) => segment.x !== undefined)) return true;

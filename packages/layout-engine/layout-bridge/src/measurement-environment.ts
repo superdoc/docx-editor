@@ -1,4 +1,3 @@
-/** Native Canvas2D allocation shared by the secondary layout measurers. */
 export type LayoutMeasurementContext = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 
 type UnavailablePolicy = 'require-native' | 'headless-approximation';
@@ -9,7 +8,6 @@ export function getLayoutMeasurementFontGeneration(): number {
   return fontGeneration;
 }
 
-/** Invalidates secondary caches when a face changes behind an unchanged CSS font string. */
 export function invalidateLayoutMeasurementFonts(): void {
   fontGeneration += 1;
 }

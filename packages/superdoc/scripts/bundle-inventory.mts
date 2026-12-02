@@ -141,7 +141,9 @@ export function pnpmStorePackage(source: string): { name: string; version: strin
 
 function readSourceMapSources(moduleFile: string): string[] {
   if (!existsSync(moduleFile)) return [];
-  const reference = SOURCE_MAPPING_URL.exec(readFileSync(moduleFile, 'utf8').slice(-4096))?.[1];
+  const content = readFileSync(moduleFile, 'utf8').trimEnd();
+  const lastLine = content.slice(content.lastIndexOf('\n') + 1);
+  const reference = SOURCE_MAPPING_URL.exec(lastLine)?.[1];
   if (!reference) return [];
   let mapText: string;
   if (BASE64_JSON_DATA_URL.test(reference)) {

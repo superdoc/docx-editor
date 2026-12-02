@@ -336,6 +336,22 @@ describe('bundled-component inventory', () => {
     ]);
   });
 
+  it('reads an inline sourcemap longer than the end of the file it is checked from', () => {
+    const shim = modulePath('node_modules/inline/dist/index.js');
+    mkdirSync(path.dirname(shim), { recursive: true });
+    const map = Buffer.from(
+      JSON.stringify({
+        sources: ['../node_modules/.pnpm/pako@1.0.5/node_modules/pako/index.js'],
+        sourcesContent: ['x'.repeat(10_000)],
+      }),
+    ).toString('base64');
+    writeFileSync(shim, `x;\n//# sourceMappingURL=data:application/json;base64,${map}\n`);
+
+    const embedded = createEmbeddedPackageResolver()(shim, { name: 'inline', version: '1.0.0', license: null });
+
+    expect(embedded).toEqual([{ name: 'pako', version: '1.0.5', license: null }]);
+  });
+
   it('fails closed when a prebuilt file names packages it cannot version', () => {
     writeManifest(modulePath('node_modules/jszip'), { name: 'jszip', version: '3.11.0' });
     const resolveEmbedded = createEmbeddedPackageResolver();

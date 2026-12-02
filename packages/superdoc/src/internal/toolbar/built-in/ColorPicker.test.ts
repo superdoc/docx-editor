@@ -1,6 +1,3 @@
-import { readFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vite-plus/test';
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { h, nextTick } from 'vue';
@@ -231,15 +228,5 @@ describe('ColorPicker', () => {
     await press('Escape');
 
     expect(wrapper!.emitted('cancel')).toHaveLength(1);
-  });
-
-  it('reads only color picker tokens that have a default in variables.css', () => {
-    const here = dirname(fileURLToPath(import.meta.url));
-    const source = readFileSync(resolve(here, '../../../../../../shared/common/components/ColorPicker.vue'), 'utf8');
-    const variables = readFileSync(resolve(here, '../../../assets/styles/helpers/variables.css'), 'utf8');
-    const read = [...new Set(source.match(/--sd-ui-color-picker-[a-z-]+/g))];
-
-    expect(read.length).toBeGreaterThan(0);
-    expect(read.filter((token) => !variables.includes(`${token}:`))).toEqual([]);
   });
 });

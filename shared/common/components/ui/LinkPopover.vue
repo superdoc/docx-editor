@@ -193,7 +193,7 @@ onMounted(() => {
 }
 
 .sd-link-popover__open:hover:not(:disabled) {
-  border-color: var(--sd-ui-input-border, var(--sd-ui-menu-input-border, #d3d6dd));
+  border-color: var(--sd-ui-menu-input-border, #d3d6dd);
   color: var(--sd-ui-action, #1355ff);
 }
 

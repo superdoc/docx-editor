@@ -96,7 +96,6 @@
   --sd-ui-color-picker-swatch-border: none;
   --sd-ui-color-picker-swatch-shadow: var(--sd-ui-menu-swatch-shadow);
   --sd-ui-color-picker-hover-bg: var(--sd-ui-dropdown-hover-bg);
-  --sd-ui-color-picker-focus-ring: 2px solid var(--sd-ui-action);
   --sd-ui-color-picker-selected-ring: none;
   --sd-ui-color-picker-none-slash: #dd3333;
 
@@ -117,6 +116,7 @@
   --sd-ui-toolbar-button-text: var(--sd-ui-text);
   --sd-ui-toolbar-button-hover-bg: var(--sd-ui-hover-bg);
   --sd-ui-toolbar-button-active-bg: var(--sd-ui-active-bg);
+  --sd-ui-toolbar-shadow: none;
   --sd-ui-toolbar-z-index: 10;
   --sd-ui-ruler-bg: var(--sd-ui-bg);
   --sd-ui-ruler-z-index: 10;
@@ -217,6 +217,7 @@
   --sd-ui-comments-mention-hover-bg: #eef3ff;
   --sd-ui-comments-input-bg: var(--sd-ui-bg);
   --sd-ui-comments-input-border: var(--sd-ui-border);
+  --sd-ui-comments-input-focus-border: #4f7cff;
   --sd-ui-comments-internal-bg: var(--sd-comment-internal-bg, #cde6e6);
   --sd-ui-comments-external-bg: var(--sd-comment-external-bg, #f5cfda);
 
@@ -330,6 +331,7 @@
   --sd-ui-surface-title-padding: 16px 20px 0;
   --sd-ui-surface-content-padding: 16px 20px 20px;
   --sd-ui-dialog-backdrop: rgba(0, 0, 0, 0.4);
+  --sd-ui-dialog-z-index: 2147483001;
   --sd-ui-dialog-max-width: 480px;
   --sd-ui-cross-reference-max-width: 480px;
   --sd-ui-cross-reference-list-height: 320px;
@@ -338,6 +340,58 @@
   --sd-ui-floating-max-width: 480px;
   --sd-ui-floating-max-height: min(60vh, calc(100% - 32px));
   --sd-ui-floating-edge-offset: 16px;
+  --sd-ui-dialog-header-padding: 14px 16px;
+  --sd-ui-dialog-title-font-size: 18px;
+  --sd-ui-dialog-title-font-weight: 650;
+  --sd-ui-dialog-subtitle-font-size: 12px;
+  --sd-ui-dialog-close-size: 36px;
+  --sd-ui-dialog-body-gap: 12px;
+  --sd-ui-dialog-body-padding: 16px;
+  --sd-ui-dialog-footer-gap: 8px;
+  --sd-ui-dialog-footer-padding: 10px 16px;
+
+  --sd-ui-popover-width: 320px;
+  --sd-ui-popover-padding: 16px;
+  --sd-ui-popover-gap: 10px;
+  --sd-ui-popover-font-size: 13px;
+  --sd-ui-popover-title-font-size: 14px;
+  --sd-ui-popover-title-font-weight: 600;
+  --sd-ui-popover-actions-gap: 8px;
+  --sd-ui-popover-compact-width: 248px;
+  --sd-ui-popover-compact-padding: 6px 6px 4px;
+  --sd-ui-popover-compact-gap: 8px;
+  --sd-ui-popover-compact-font-size: 12.5px;
+  --sd-ui-popover-compact-title-font-size: 13px;
+
+  --sd-ui-button-min-width: 72px;
+  --sd-ui-button-min-height: 32px;
+  --sd-ui-button-padding: 7px 12px;
+  --sd-ui-button-radius: 6px;
+  --sd-ui-button-font-size: 12px;
+  --sd-ui-button-font-weight: 600;
+  --sd-ui-button-disabled-opacity: 0.55;
+  --sd-ui-button-compact-padding: 6px 16px;
+  --sd-ui-button-compact-radius: 5px;
+  --sd-ui-button-compact-font-size: 12.5px;
+  --sd-ui-button-compact-font-weight: 400;
+
+  --sd-ui-input-height: 36px;
+  --sd-ui-input-padding-x: 10px;
+  --sd-ui-input-radius: 6px;
+  --sd-ui-input-font-size: 12px;
+  --sd-ui-input-font-weight: 400;
+  --sd-ui-input-unit-font-size: 11px;
+  --sd-ui-input-stepper-padding: 3px 0;
+  --sd-ui-input-compact-height: 28px;
+  --sd-ui-input-compact-padding-x: 8px;
+
+  --sd-ui-checkbox-size: 13px;
+  --sd-ui-checkbox-font-size: 11px;
+
+  --sd-ui-segmented-radius: 6px;
+  --sd-ui-segmented-font-size: 11px;
+  --sd-ui-segmented-font-weight: 600;
+  --sd-ui-segmented-option-padding: 5px 10px;
 
   /* UI: dialog form controls (table properties) */
   --sd-ui-dialog-bg: #ffffff;
@@ -374,6 +428,7 @@
 
   /* UI: header and footer editing */
   --sd-ui-header-footer-line: #4a8df0;
+  --sd-ui-header-footer-line-style: solid;
   --sd-ui-header-footer-bg: #eaf2fd;
   --sd-ui-header-footer-hover-bg: #d6e6fb;
   --sd-ui-header-footer-border: #bcd6f7;

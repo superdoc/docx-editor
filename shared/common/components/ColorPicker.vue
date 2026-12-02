@@ -270,7 +270,7 @@ onMounted(async () => {
 }
 
 .sd-color-picker__swatch:focus-visible {
-  outline: var(--sd-ui-color-picker-focus-ring, 2px solid #1355ff);
+  outline: 2px solid var(--sd-ui-color-picker-focus-ring, var(--sd-ui-focus-ring, var(--sd-ui-action, #1355ff)));
   outline-offset: -1px;
 }
 

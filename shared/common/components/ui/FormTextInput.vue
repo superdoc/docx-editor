@@ -77,13 +77,18 @@ defineExpose({
 
 .sd-form-field:focus-within {
   border-color: var(--sd-ui-input-focus-border, var(--sd-ui-action, #1355ff));
-  box-shadow: 0 0 0 3px
-    var(--sd-ui-input-focus-ring, color-mix(in srgb, var(--sd-ui-action, #1355ff) 15%, transparent));
+  box-shadow: 0 0 0 3px var(--sd-ui-input-focus-ring, color-mix(in srgb, var(--sd-ui-action, #1355ff) 15%, transparent));
 }
 
 .sd-form-field--invalid,
 .sd-form-field--invalid:focus-within {
   border-color: var(--sd-ui-input-invalid-border, var(--sd-ui-danger, #b42318));
+}
+
+.sd-form-field--invalid:focus-within {
+  box-shadow:
+    inset 0 0 0 1px var(--sd-ui-input-invalid-border, var(--sd-ui-danger, #b42318)),
+    0 0 0 3px var(--sd-ui-input-focus-ring, color-mix(in srgb, var(--sd-ui-action, #1355ff) 15%, transparent));
 }
 
 .sd-form-field:has(.sd-form-field__input:disabled),

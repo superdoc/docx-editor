@@ -402,11 +402,14 @@ Set `COLLABORATION_DOCX=off` to turn DOCX autosave off.
 
 ## Use your own Hocuspocus server
 
-For a Node ESM server using Hocuspocus 2.15.3, install the `superdoc` package version qualified with your V2
-client. Import its server extension and register it with your existing Hocuspocus server:
+Install the `superdoc` package version qualified with your V2 client in your Node ESM server. The server
+extension supports Hocuspocus 2.x from 2.15.3, 3.x from 3.4.4, and 4.x from 4.2.0. Hocuspocus 4 requires
+Node.js 22 or later.
+
+On Hocuspocus 3 and 4, register the extension when constructing the server:
 
 ```ts
-import { Hocuspocus } from '@hocuspocus/server';
+import { Server } from '@hocuspocus/server';
 import { createHocuspocusBoundedTransport, createHocuspocusRoomCreation } from 'superdoc/collaboration-server';
 
 const creation = createHocuspocusRoomCreation({
@@ -415,7 +418,7 @@ const creation = createHocuspocusRoomCreation({
   activate: applyCommittedRoomState,
 });
 
-const server = new Hocuspocus({
+const server = new Server({
   ...existingConfig,
   extensions: [
     ...(existingConfig.extensions ?? []),
@@ -429,6 +432,15 @@ const server = new Hocuspocus({
   ],
 });
 ```
+
+In `onAuthenticate`, set `connectionConfig.readOnly` from the authenticated user's access to the room.
+On Hocuspocus 2, import `Hocuspocus` and use `new Hocuspocus({ ... })` with the same configuration.
+That version exposes the access setting as `connection.readOnly`.
+
+On Hocuspocus 2, a tokenless client can join a public room when the host's `onConnect` policy admits
+that room without authentication. On Hocuspocus 3 and 4, the extension requests an empty authentication
+greeting from the SuperDoc client. On a bare 3 or 4 host, the JavaScript single-document adapter can
+send an explicit empty token for a public room. The host applies its access policy in each case.
 
 Supply your application's functions for the three callbacks. Return the admitted room's stable generation and
 authenticated principal for each connection. Change the generation when a room is deleted and recreated, and check

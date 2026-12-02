@@ -200,3 +200,46 @@ peerDependencyRules:
 # AIDEV-NOTE: Configuration gates run before native system dependencies exist;
 # dependency lifecycle scripts belong to the explicit install step.
 verifyDepsBeforeRun: false
+
+# Refuse any registry version published less than a day ago. Most malicious
+# publishes are caught and unpublished within hours. pnpm's built-in default is
+# also 1440 minutes but not strict: it silently falls back to an older version.
+# Strict mode fails the install instead, so a young version is a visible choice
+# that needs a reviewed minimumReleaseAgeExclude entry.
+minimumReleaseAge: 1440
+minimumReleaseAgeStrict: true
+# The standalone copy of this workspace installs the DOCX engine and the SDK
+# from npm, pinned to the version just released with it. The SDK's optional
+# platform packages ship at that same version. Exempt only these SuperDoc
+# packages, by name, so a fresh release resolves; every third-party package
+# keeps the one-day wait.
+minimumReleaseAgeExclude:
+  - '@superdoc/docx-engine'
+  - '@superdoc/sdk'
+  - '@superdoc/sdk-darwin-arm64'
+  - '@superdoc/sdk-darwin-x64'
+  - '@superdoc/sdk-linux-arm64'
+  - '@superdoc/sdk-linux-x64'
+  - '@superdoc/sdk-windows-x64'
+
+# Refuse a version that lost the provenance or trusted publishing an earlier
+# release of the same package had; that is how a hijacked maintainer token or
+# CI usually looks. Each exclusion is an exact version whose missing provenance
+# was reviewed. Without one, pnpm fails on that locked version and resolves a
+# range to an older release instead.
+trustPolicy: no-downgrade
+trustPolicyExclude:
+  # Through sass. 4.0.0 and 4.0.1 carried provenance; the maintainer
+  # published 4.0.2 and 4.0.3 without it.
+  - chokidar@4.0.3
+  # Through verdaccio's logger. 9.12.0-9.13.1 used trusted publishing; the
+  # maintainer published 9.14.0 without it.
+  - pino@9.14.0
+  # Through babel, less and read-pkg. The 5.x and 6.x backports of the ReDoS
+  # fix (CVE-2022-25883) were published without the provenance 7.5.1-7.5.4
+  # carried. Falling back would select a vulnerable version. Drop this entry
+  # once the lockfile moves to 5.7.3 and 6.3.2, which use trusted publishing.
+  - semver@5.7.2 || 6.3.1
+  # @types/node@22 requires ~6.21.0. 6.17.0-6.19.2 carried provenance; the
+  # maintainer published 6.19.3 through 6.21.0 without it.
+  - undici-types@6.21.0

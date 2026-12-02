@@ -10,8 +10,8 @@ explain this upfront so you don’t spend time on a PR we can’t accept.
 
 ## Ways to contribute
 
-Report suspected security vulnerabilities privately through
-[GitHub Security Advisories](https://github.com/superdoc/docx-editor/security/advisories/new),
+Report suspected security vulnerabilities privately to security@superdoc.dev or
+through [GitHub Security Advisories](https://github.com/superdoc/docx-editor/security/advisories/new),
 as described in our [security policy](SECURITY.md). Do not include vulnerability
 details in public issues.
 

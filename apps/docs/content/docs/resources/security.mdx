@@ -1,63 +1,43 @@
 ---
 title: Trust & Security
 navTitle: Security
-description: Review SuperDoc's SOC 2 controls, deployment model, data practices, infrastructure, and vulnerability disclosure program.
+description: Where SuperDoc processes documents, how releases are checked, how to request the SOC 2 report, and how to report a vulnerability.
 ---
 
-SuperDoc is SOC 2 Type II certified. Independent auditors verify security, privacy, and compliance controls. Drata continuously monitors more than 100 controls for security and GDPR compliance.
+SuperDoc is a library you ship inside your product. This page covers where it processes documents, how we check what we publish, and how to get our SOC 2 report.
 
-**SuperDoc Editor**, the JavaScript library, is open source and self-hosted. Your documents stay on your infrastructure. The SuperDoc team cannot access your content.
+## Where documents are processed
 
-**SuperDoc APIs** are covered by SOC 2 controls and do not persist document data. Documents are processed and returned without persistent storage.
+- **Editor.** The Editor runs in the browser and needs no SuperDoc server. Documents go where your application sends them.
+- **Headless SDK, CLI, and MCP.** These run in your environment. Your integration decides where documents are stored.
+- **Collaboration.** Document updates go to the collaboration provider you configure.
+
+Telemetry is on by default and sends one document-open event per document. See [Telemetry](/editor/telemetry) to configure it, and [Secure integration](/editor/secure-integration) for every other data boundary.
+
+## How we check releases
+
+SuperDoc ships inside your product, so a compromised dependency would reach your users. We check dependencies at three points:
+
+- **Before merge.** When a pull request changes a lockfile, OSV-Scanner compares it with the target branch. The check fails on newly added known malware and on new critical vulnerabilities in code we ship. A new runtime dependency in a published package needs a written reason and a reviewer's approval. Every third-party GitHub Action is pinned to a commit SHA.
+- **After publishing.** A scan is scheduled daily for what a fresh npm install of our `latest` and `next` packages resolves. Dependabot watches our dependencies for known vulnerabilities and malware.
+- **In the build.** v2 Editor builds generate a CycloneDX software bill of materials for bundled components, including code a scan of installed dependencies can miss.
+
+If a compromised dependency affects a published version, we deprecate that version on npm, release a fix, and publish a [GitHub security advisory](https://github.com/superdoc/docx-editor/security/advisories) with the affected versions and upgrade steps.
+
+The open-source repository also runs CodeQL and secret scanning with push protection.
 
 ## SOC 2 report
 
-An independent auditor maintains the SOC 2 report, certifying the controls that protect your data.
+SuperDoc has a SOC 2 Type II report. To request it for a security review, email [security@superdoc.dev](mailto:security@superdoc.dev).
 
-The report follows the Trust Services Criteria from the AICPA's Assurance Services Executive Committee (ASEC). It evaluates the design and effectiveness of controls for security, availability, processing integrity, confidentiality, and privacy.
+All employees use two-factor authentication and role-based access, and complete annual security training. Independent firms run annual penetration tests.
 
-## Continuous control monitoring
+## Report a vulnerability
 
-Drata monitors more than 100 security and privacy controls continuously, including GDPR compliance. Automated alerts and evidence collection verify SuperDoc's compliance posture.
+Email [security@superdoc.dev](mailto:security@superdoc.dev) or report it privately through [GitHub Security Advisories](https://github.com/superdoc/docx-editor/security/advisories/new). Don't open a public GitHub issue. We acknowledge reports within 2 business days. [SECURITY.md](https://github.com/superdoc/docx-editor/blob/main/SECURITY.md) lists the supported versions.
 
-## Team access and training
+## Legal
 
-All employees use two-factor authentication, have role-based access restrictions, and sign a Non-Disclosure and Confidentiality Agreement. The team completes annual security training.
-
-## Penetration tests
-
-SuperDoc works with independent security firms to perform annual network and application-layer penetration tests.
-
-## Secure software development
-
-Manual and automated security checks run throughout the software development lifecycle.
-
-## Data encryption
-
-Data is encrypted in transit with Transport Layer Security (TLS) and at rest with AES-256 encryption.
-
-## Infrastructure
-
-SuperDoc's cloud infrastructure runs on Google Cloud Platform (GCP). Production data storage uses Google Spanner and Google Cloud Storage. GCP provides security, compliance, and auditing controls.
-
-## Multi-region data storage and automated backups
-
-Cloud data is stored across multiple regions within the United States. Automatic backups replicate data across multiple US data center locations.
-
-## Compliance, audit logs, and monitoring
-
-Third-party monitoring detects potential attacks and anomalous network behavior. User actions in SuperDoc's cloud services are logged and auditable. GCP systems are regularly audited for ongoing security and compliance, including SOC 2.
-
-## Terms of service and privacy policy
-
-SuperDoc is dual-licensed. The open-source SuperDoc project is available under the [GNU AGPLv3](https://www.gnu.org/licenses/agpl-3.0). [Commercial licenses](https://www.superdoc.dev/#pricing) are available for proprietary and commercial deployments.
-
-For licensing questions, [send us a message](https://www.superdoc.dev/contact) or [talk to an engineer](https://meetings.hubspot.com/caio-pizzol).
-
-Use of SuperDoc websites is governed by the [Website Terms of Use](https://www.superdoc.dev/website-terms-of-service).
-
-See the [Privacy Policy](https://www.superdoc.dev/privacy-policy) for how SuperDoc handles data.
-
-## Vulnerability disclosure program
-
-Found a security issue? Email [security@superdoc.dev](mailto:security@superdoc.dev). The security team investigates all reported issues promptly.
+- [Privacy Policy](https://www.superdoc.dev/privacy-policy)
+- [Website Terms of Use](https://www.superdoc.dev/website-terms-of-service)
+- [Licensing](/resources/license)

@@ -17,7 +17,7 @@ And with `locale: 'pt-BR'`:
 
 ## Show the reader's language
 
-Keep the Editor you built in the [Quickstart](/editor/quickstart) and pass the browser's languages to `locale`:
+<span id="quick-start" />Keep the Editor you built in the [Quickstart](/editor/quickstart) and pass the browser's languages to `locale`:
 
 ```ts
 new SuperDoc({ selector: '#editor', document: '/sample.docx', locale: navigator.languages });
@@ -26,7 +26,7 @@ new SuperDoc({ selector: '#editor', document: '/sample.docx', locale: navigator.
 `navigator.languages` lists the browser's languages in order of preference. SuperDoc uses the first one it has a
 language pack for. If none match, it shows English.
 
-`locale` changes toolbar labels, menus, dialogs, comment and review cards, and timestamps. Comment timestamps and
+<span id="dates-and-numbers" />`locale` changes toolbar labels, menus, dialogs, comment and review cards, and timestamps. Comment timestamps and
 numbers are formatted with `Intl` for the chosen language. With `'en'` they keep SuperDoc's existing English format.
 
 ### Supported languages
@@ -52,8 +52,10 @@ new SuperDoc({ selector: '#editor', document: '/sample.docx', locale: 'pt-BR' })
 preference, the same shape as the `locales` argument of `Intl`. It defaults to `'en'`. Invalid tags are skipped; they
 never throw.
 
-To read the language from Clerk, next-intl, i18next, vue-i18n, or the request's `Accept-Language` header, see
-[Localization recipes](/editor/localization/recipes).
+<span id="choose-the-language" /><span id="the-browser" /><span id="clerk" /><span id="next-intl" />
+<span id="i18next-and-react-i18next" /><span id="vue-i18n" /><span id="the-server" />
+<span id="use-your-own-translation-files" />To read the language from Clerk, next-intl, i18next, vue-i18n, or the request's
+`Accept-Language` header, or to load your own translation files, see [Localization recipes](/editor/localization/recipes).
 
 ## Replace built-in text
 
@@ -71,14 +73,14 @@ and applies `translations.en`.
 autocompletes the keys, and a misspelled key fails type checking. [Interface strings](/editor/localization/interface-strings) lists
 every key with its English text and placeholders.
 
-Labels with a number, such as `comments.moreReplies` ("3 more replies"), use ICU plural syntax; see
+<span id="labels-with-a-count" /><span id="which-value-wins" />Labels with a number, such as `comments.moreReplies` ("3 more replies"), use ICU plural syntax; see
 [Labels with a count](/editor/localization/reference#labels-with-a-count). Options on one surface, such as
 `ui.toolbar.strings`, still win over `translations` for the text they control; see
 [Which value wins](/editor/localization/reference#which-value-wins).
 
 ## Change the language
 
-SuperDoc reads `locale` and `translations` once, when the Editor is created. There is no method to change them on a
+<span id="react-and-vue" />SuperDoc reads `locale` and `translations` once, when the Editor is created. There is no method to change them on a
 running Editor. In [React and Vue](/editor/localization/recipes#react-and-vue), where both are props, a later change to
 either prop keeps the open Editor and its unsaved edits, logs a warning, and applies the next time the component mounts.
 
@@ -119,12 +121,33 @@ your interface shows to avoid mixed-language text. The package ships every key a
 [translation tools](/editor/localization/interface-strings#use-a-translation-tool).
 
 SuperDoc does not review or test languages it does not ship: their wording, Word terms and plural forms are yours. To
-add a language for everyone,
-[contribute it](https://github.com/superdoc/docx-editor/blob/main/CONTRIBUTING.md#add-a-language).
+add a language for everyone, [contribute it](#contribute-a-language).
+
+### Contribute a language
+
+Each language is a set of message files, one per area. English, the source for every language, lives in
+`shared/common/ui-strings/<area>.ts`. A translation lives in
+`packages/superdoc/src/core/i18n/messages/<language>/<area>.ts`. To add a language:
+
+1. Copy the `pt-BR` folder and name it after the language tag, such as `fr` or `es-MX`.
+2. Translate each value with the terms Microsoft Word uses in that language. Keep `{placeholders}` such as `{name}`
+   unchanged. For a `{count, plural, ...}` value, write a form for every plural category the language uses for whole
+   numbers, such as `one`, `few`, and `many` in Russian. List the Word terms you used, and where Word shows them, in
+   the folder's `GLOSSARY.md`.
+3. Register the folder in `packages/superdoc/src/core/i18n/messages/index.ts`. Add the tag to the lists of bundled
+   languages: the [Supported languages](#supported-languages) table and the `translations` sentence on this page
+   (`apps/docs/content/docs/editor/localization/index.mdx`), and the `locale` comment in
+   `packages/superdoc/src/core/types/index.ts`.
+4. Run the package tests. They check that the folder and its `index.ts` cover every English area, that every key is
+   translated, that placeholders match, that each plural has the language's forms, and that the lists of bundled
+   languages match the registered folders. The string inventory records every key in each language for review.
+
+Read the [contributing guide](https://github.com/superdoc/docx-editor/blob/main/CONTRIBUTING.md) before you open a pull
+request.
 
 ## What `locale` does not change
 
-`locale` changes SuperDoc's interface, not the document. These stay exactly as the DOCX stores them:
+<span id="what-is-not-translated" />`locale` changes SuperDoc's interface, not the document. These stay exactly as the DOCX stores them:
 
 - Text already in the document, including watermark text inserted earlier, in any language.
 - Content-control placeholder text.
@@ -137,7 +160,7 @@ The document's own language is a separate setting. Word stores the language of e
 `proofing.defaultLanguage` is the language SuperDoc passes to your [proofing provider](/editor/platform/proofing) for
 text without one. `locale` changes neither.
 
-The language belongs to each reader, not to the document. In a collaboration room, each person can open the same
+<span id="collaboration" />The language belongs to each reader, not to the document. In a collaboration room, each person can open the same
 document with their own `locale`: one reviewer sees the toolbar and tracked-change labels in English while another sees
 them in Portuguese. SuperDoc never stores `locale` in the DOCX and never shares it with other people in the room.
 Comment text, author names, and tracked changes appear as each author wrote them.
@@ -145,6 +168,6 @@ Comment text, author names, and tracked changes appear as each author wrote them
 ## Next steps
 
 - [Localization recipes](/editor/localization/recipes): the language from your auth, i18n library, or server.
-- [Localization reference](/editor/localization/reference): language matching, the surfaces that follow `locale`, label
+- <span id="coverage" /><span id="when-keys-change" />[Localization reference](/editor/localization/reference): language matching, the surfaces that follow `locale`, label
   precedence, plural syntax, and key stability.
 - [Interface strings](/editor/localization/interface-strings): every key you can set in `translations`.

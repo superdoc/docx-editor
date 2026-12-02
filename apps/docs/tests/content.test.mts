@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { access, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, extname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { test } from 'node:test';
 import ts from 'typescript';
@@ -5496,6 +5496,22 @@ test('homepage agent prompts link to published guides and their Markdown routes'
     );
     assert.ok(found, `${task.id} prompt points agents at a missing Markdown guide for ${task.guideHref}`);
   }
+});
+
+test('changelog entries are named after their feature', async () => {
+  const issues = [];
+
+  for (const file of await collectMdxFiles(changelogRoot)) {
+    const name = basename(file.pathname, '.mdx');
+    const cover = (await readFile(file, 'utf8')).match(/^cover: \/changelog\/covers\/(\S+)$/mu)?.[1];
+
+    if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/u.test(name)) issues.push(`${name}: use lowercase words joined by hyphens`);
+    if (/^\d{4}-\d{2}-\d{2}-/u.test(name)) issues.push(`${name}: drop the date; the date: field holds it`);
+    if (/^v\d+-\d+/u.test(name)) issues.push(`${name}: name the feature, not the version`);
+    if (cover && basename(cover, extname(cover)) !== name) issues.push(`${name}: name the cover ${name}`);
+  }
+
+  assert.deepEqual(issues, []);
 });
 
 test('changelog entries have a cover or a superdoc release version', async () => {

@@ -137,6 +137,210 @@
       "destination": "/llms.txt",
       "status": 301,
       "reason": "The machine-readable documentation index now owns the choice between Editor and automation workflows."
+    },
+    {
+      "source": "/changelog/2025-12-25-superdoc-v1-0/",
+      "destination": "/changelog/superdoc-v1/",
+      "status": 301,
+      "reason": "Changelog entries are named after their feature, without a date or version."
+    },
+    {
+      "source": "/changelog/2025-12-25-superdoc-v1-0",
+      "destination": "/changelog/superdoc-v1/",
+      "status": 301,
+      "reason": "Changelog entries are named after their feature, without a date or version."
+    },
+    {
+      "source": "/changelog/2026-01-10-custom-context-menu/",
+      "destination": "/changelog/custom-context-menu/",
+      "status": 301,
+      "reason": "Changelog entries are named after their feature, without a date or version."
+    },
+    {
+      "source": "/changelog/2026-01-10-custom-context-menu",
+      "destination": "/changelog/custom-context-menu/",
+      "status": 301,
+      "reason": "Changelog entries are named after their feature, without a date or version."
+    },
+    {
+      "source": "/changelog/2026-01-13-expanded-rendering-support/",
+      "destination": "/changelog/watermarks-and-footnotes/",
+      "status": 301,
+      "reason": "Changelog entries are named after their feature, without a date or version."
+    },
+    {
+      "source": "/changelog/2026-01-13-expanded-rendering-support",
+      "destination": "/changelog/watermarks-and-footnotes/",
+      "status": 301,
+      "reason": "Changelog entries are named after their feature, without a date or version."
+    },
+    {
+      "source": "/changelog/2026-01-28-font-resolution-events/",
+      "destination": "/changelog/missing-font-detection/",
+      "status": 301,
+      "reason": "Changelog entries are named after their feature, without a date or version."
+    },
+    {
+      "source": "/changelog/2026-01-28-font-resolution-events",
+      "destination": "/changelog/missing-font-detection/",
+      "status": 301,
+      "reason": "Changelog entries are named after their feature, without a date or version."
+    },
+    {
+      "source": "/changelog/2026-02-07-granular-review-permissions/",
+      "destination": "/changelog/review-permissions/",
+      "status": 301,
+      "reason": "Changelog entries are named after their feature, without a date or version."
+    },
+    {
+      "source": "/changelog/2026-02-07-granular-review-permissions",
+      "destination": "/changelog/review-permissions/",
+      "status": 301,
+      "reason": "Changelog entries are named after their feature, without a date or version."
+    },
+    {
+      "source": "/changelog/2026-02-24-react-wrapper-for-superdoc/",
+      "destination": "/changelog/react-docx-editor/",
+      "status": 301,
+      "reason": "Changelog entries are named after their feature, without a date or version."
+    },
+    {
+      "source": "/changelog/2026-02-24-react-wrapper-for-superdoc",
+      "destination": "/changelog/react-docx-editor/",
+      "status": 301,
+      "reason": "Changelog entries are named after their feature, without a date or version."
+    },
+    {
+      "source": "/changelog/2026-03-05-comments-revamped/",
+      "destination": "/changelog/comments-redesign/",
+      "status": 301,
+      "reason": "Changelog entries are named after their feature, without a date or version."
+    },
+    {
+      "source": "/changelog/2026-03-05-comments-revamped",
+      "destination": "/changelog/comments-redesign/",
+      "status": 301,
+      "reason": "Changelog entries are named after their feature, without a date or version."
+    },
+    {
+      "source": "/changelog/2026-03-22-document-engine/",
+      "destination": "/changelog/docx-sdk-cli-and-mcp/",
+      "status": 301,
+      "reason": "Changelog entries are named after their feature, without a date or version."
+    },
+    {
+      "source": "/changelog/2026-03-22-document-engine",
+      "destination": "/changelog/docx-sdk-cli-and-mcp/",
+      "status": 301,
+      "reason": "Changelog entries are named after their feature, without a date or version."
+    },
+    {
+      "source": "/changelog/2026-04-10-headless-toolbar/",
+      "destination": "/changelog/headless-toolbar/",
+      "status": 301,
+      "reason": "Changelog entries are named after their feature, without a date or version."
+    },
+    {
+      "source": "/changelog/2026-04-10-headless-toolbar",
+      "destination": "/changelog/headless-toolbar/",
+      "status": 301,
+      "reason": "Changelog entries are named after their feature, without a date or version."
+    },
+    {
+      "source": "/changelog/2026-05-01-bring-your-own-ui/",
+      "destination": "/changelog/custom-editor-ui/",
+      "status": 301,
+      "reason": "Changelog entries are named after their feature, without a date or version."
+    },
+    {
+      "source": "/changelog/2026-05-01-bring-your-own-ui",
+      "destination": "/changelog/custom-editor-ui/",
+      "status": 301,
+      "reason": "Changelog entries are named after their feature, without a date or version."
+    },
+    {
+      "source": "/changelog/2026-06-12-font-support/",
+      "destination": "/changelog/font-picker-and-fallback-fonts/",
+      "status": 301,
+      "reason": "Changelog entries are named after their feature, without a date or version."
+    },
+    {
+      "source": "/changelog/2026-06-12-font-support",
+      "destination": "/changelog/font-picker-and-fallback-fonts/",
+      "status": 301,
+      "reason": "Changelog entries are named after their feature, without a date or version."
+    },
+    {
+      "source": "/changelog/2026-07-28-superdoc-v2/",
+      "destination": "/changelog/superdoc-v2/",
+      "status": 301,
+      "reason": "Changelog entries are named after their feature, without a date or version."
+    },
+    {
+      "source": "/changelog/2026-07-28-superdoc-v2",
+      "destination": "/changelog/superdoc-v2/",
+      "status": 301,
+      "reason": "Changelog entries are named after their feature, without a date or version."
+    },
+    {
+      "source": "/changelog/2026-09-25-collaboration-connection-state/",
+      "destination": "/changelog/collaboration-connection-state/",
+      "status": 301,
+      "reason": "Changelog entries are named after their feature, without a date or version."
+    },
+    {
+      "source": "/changelog/2026-09-25-collaboration-connection-state",
+      "destination": "/changelog/collaboration-connection-state/",
+      "status": 301,
+      "reason": "Changelog entries are named after their feature, without a date or version."
+    },
+    {
+      "source": "/changelog/2026-09-29-word-level-redlines/",
+      "destination": "/changelog/word-level-redlines/",
+      "status": 301,
+      "reason": "Changelog entries are named after their feature, without a date or version."
+    },
+    {
+      "source": "/changelog/2026-09-29-word-level-redlines",
+      "destination": "/changelog/word-level-redlines/",
+      "status": 301,
+      "reason": "Changelog entries are named after their feature, without a date or version."
+    },
+    {
+      "source": "/changelog/2026-10-16-word-styles-api/",
+      "destination": "/changelog/word-styles-api/",
+      "status": 301,
+      "reason": "Changelog entries are named after their feature, without a date or version."
+    },
+    {
+      "source": "/changelog/2026-10-16-word-styles-api",
+      "destination": "/changelog/word-styles-api/",
+      "status": 301,
+      "reason": "Changelog entries are named after their feature, without a date or version."
+    },
+    {
+      "source": "/changelog/2026-10-21-rust-sdk/",
+      "destination": "/changelog/rust-sdk/",
+      "status": 301,
+      "reason": "Changelog entries are named after their feature, without a date or version."
+    },
+    {
+      "source": "/changelog/2026-10-21-rust-sdk",
+      "destination": "/changelog/rust-sdk/",
+      "status": 301,
+      "reason": "Changelog entries are named after their feature, without a date or version."
+    },
+    {
+      "source": "/changelog/v2-34-0/",
+      "destination": "/changelog/reviewer-roles-and-page-breaks/",
+      "status": 301,
+      "reason": "Changelog entries are named after their feature, without a date or version."
+    },
+    {
+      "source": "/changelog/v2-34-0",
+      "destination": "/changelog/reviewer-roles-and-page-breaks/",
+      "status": 301,
+      "reason": "Changelog entries are named after their feature, without a date or version."
     }
   ],
   "retiredRoutes": []

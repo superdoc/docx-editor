@@ -12,7 +12,14 @@ vi.mock('prosemirror-model', () => ({
 }));
 
 const convertEmToPtMock = vi.hoisted(() => vi.fn((html) => html));
-const sanitizeHtmlMock = vi.hoisted(() => vi.fn((html) => ({ innerHTML: html })));
+// Like the real sanitizeHtml, return a container owned by an inert document.
+const sanitizeHtmlMock = vi.hoisted(() =>
+  vi.fn((html) => {
+    const container = document.implementation.createHTMLDocument('').createElement('div');
+    container.innerHTML = html;
+    return container;
+  }),
+);
 
 vi.mock('../../InputRule.js', () => ({
   convertEmToPt: convertEmToPtMock,
@@ -95,5 +102,26 @@ describe('handleGoogleDocsHtml', () => {
     expect(DOMParser.fromSchema).toHaveBeenCalledWith(editor.schema);
     expect(replaceSelectionWith).toHaveBeenCalledWith(parseResult, true);
     expect(dispatch).toHaveBeenCalledWith('next');
+  });
+
+  it('normalizes pasted lists without creating live-page elements from the pasted markup', () => {
+    const liveElements = [];
+    const realCreateElement = document.createElement.bind(document);
+    vi.spyOn(document, 'createElement').mockImplementation((tag, options) => {
+      const element = realCreateElement(tag, options);
+      liveElements.push(element);
+      return element;
+    });
+    const html =
+      '<ol><li aria-level="1" style="list-style-type: decimal">Item <img src="x" onerror="globalThis.__sdPasteProbe=1"></li></ol>';
+    const editor = { schema: {}, view: { dispatch: vi.fn() }, options: {} };
+    const view = { state: { tr: { replaceSelectionWith: vi.fn(() => 'next') } } };
+
+    expect(handleGoogleDocsHtml(html, editor, view)).toBe(true);
+
+    const parsedNode = parseSpy.mock.calls[0][0];
+    expect(parsedNode.ownerDocument).not.toBe(document);
+    expect(parsedNode.querySelector('p[data-num-id]')?.textContent?.trim()).toBe('Item');
+    expect(liveElements.filter((element) => element.querySelector('img'))).toEqual([]);
   });
 });

@@ -1,6 +1,7 @@
 import { DOMParser, Fragment } from 'prosemirror-model';
 import { cleanHtmlUnnecessaryTags, convertEmToPt, handleHtmlPaste } from '../../InputRule.js';
 import { normalizePastedLinks } from '../paste-link-normalizer.js';
+import { createInertContainer, removeActiveMarkup } from '../../helpers/inertHtmlContainer.js';
 import { ListHelpers } from '@helpers/list-numbering-helpers.js';
 import {
   extractListLevelStyles,
@@ -30,9 +31,11 @@ export const handleDocxPaste = (html, editor, view) => {
   let cleanedHtml = convertEmToPt(html);
   cleanedHtml = cleanHtmlUnnecessaryTags(cleanedHtml);
 
-  const tempDiv = document.createElement('div');
+  const tempDiv = createInertContainer(document);
   tempDiv.innerHTML = cleanedHtml;
   tempDiv.querySelectorAll('[data-sd-block-id]').forEach((node) => node.removeAttribute('data-sd-block-id'));
+  // List items are later copied into live-document elements through innerHTML.
+  removeActiveMarkup(tempDiv);
 
   const data = tempDiv.querySelectorAll('p, li, ' + [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `h${n}`).join(', '));
 
@@ -273,7 +276,8 @@ const transformWordLists = (container, editor) => {
     const path = generateListPath(level, currentListByNumId.levels, start);
     if (!path.length) path.push(currentListByNumId.levels[level]);
 
-    const pElement = document.createElement('p');
+    // Create in the inert document that owns the pasted markup, never in the live page.
+    const pElement = item.ownerDocument.createElement('p');
     pElement.innerHTML = item.innerHTML;
     pElement.setAttribute('data-num-id', id);
     pElement.setAttribute('data-list-level', JSON.stringify(path));
@@ -311,7 +315,7 @@ const transformWordLists = (container, editor) => {
     parentNode.appendChild(pElement);
 
     let listForLevel;
-    const newList = numFmt === 'bullet' ? document.createElement('ul') : document.createElement('ol');
+    const newList = item.ownerDocument.createElement(numFmt === 'bullet' ? 'ul' : 'ol');
     newList.setAttribute('data-list-id', id);
     newList.level = level;
 

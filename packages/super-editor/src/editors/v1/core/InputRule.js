@@ -4,6 +4,7 @@ import { CommandService } from './CommandService.js';
 import { chainableEditorState } from './helpers/chainableEditorState.js';
 import { getHTMLFromFragment } from './helpers/getHTMLFromFragment.js';
 import { warnNoDOM } from './helpers/domWarnings.js';
+import { createInertContainer, removeActiveMarkup } from './helpers/inertHtmlContainer.js';
 import { getTextContentFromNodes } from './helpers/getTextContentFromNodes.js';
 import { isRegExp } from './utilities/isRegExp.js';
 import { handleDocxPaste, wrapTextsInRuns } from './inputRules/docx-paste/docx-paste.js';
@@ -576,7 +577,8 @@ export function sanitizeHtml(html, forbiddenTags = ['meta', 'svg', 'script', 'st
     return null;
   }
 
-  const container = resolvedDocument.createElement('div');
+  // Parse in an inert document so markup such as <img onerror> cannot load or run.
+  const container = createInertContainer(resolvedDocument);
   container.innerHTML = html;
   const domNode = resolvedDocument.defaultView?.Node ?? globalThis.Node;
   const COMMENT_NODE = domNode?.COMMENT_NODE ?? 8;
@@ -639,12 +641,12 @@ export function sanitizeHtml(html, forbiddenTags = ['meta', 'svg', 'script', 'st
       if (child.hasAttribute('data-sd-block-id')) {
         child.removeAttribute('data-sd-block-id');
       }
-
       walkAndClean(child);
     }
   };
 
   walkAndClean(container);
+  removeActiveMarkup(container);
   return container;
 }
 

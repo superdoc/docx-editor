@@ -147,6 +147,36 @@ describe('handleDocxPaste', () => {
     expect(dispatch).toHaveBeenCalledWith('next-tr');
   });
 
+  it('rebuilds Word list paragraphs without creating live-page elements from the pasted markup', () => {
+    const liveElements = [];
+    const realCreateElement = document.createElement.bind(document);
+    vi.spyOn(document, 'createElement').mockImplementation((tag, options) => {
+      const element = realCreateElement(tag, options);
+      liveElements.push(element);
+      return element;
+    });
+    const html = `
+      <html><head><style>
+        .MsoNormal { font-size: 12pt; }
+        @list l0:level1 lfo1 { mso-level-number-format: decimal; mso-level-text: "%1."; }
+      </style></head>
+      <body>
+        <p class="MsoListParagraph" style="mso-list:l0 level1 lfo1">Item <img src="x" onerror="globalThis.__sdPasteProbe=1"></p>
+      </body></html>
+    `;
+    const editor = { schema: {}, converter: { convertedXml: '<xml />' }, view: { dispatch: vi.fn() } };
+    const view = { state: { tr: { replaceSelectionWith: vi.fn(() => 'next-tr') } } };
+
+    expect(handleDocxPaste(html, editor, view)).toBe(true);
+
+    const parsedNode = parseSpy.mock.calls[0][0];
+    const paragraph = parsedNode.querySelector('p[data-list-level]');
+    expect(paragraph?.ownerDocument).not.toBe(document);
+    expect(paragraph?.textContent).toContain('Item');
+    expect(parsedNode.querySelector('[onerror]')).toBeNull();
+    expect(liveElements.filter((element) => element.localName === 'img' || element.querySelector('img'))).toEqual([]);
+  });
+
   it('strips CSS string quotes from bullet level text before normalizing markers', () => {
     const html = `
       <html>

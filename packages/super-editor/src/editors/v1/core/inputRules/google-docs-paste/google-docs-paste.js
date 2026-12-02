@@ -17,10 +17,10 @@ import { wrapTextsInRuns } from '../docx-paste/docx-paste.js';
 export const handleGoogleDocsHtml = (html, editor, view) => {
   // convert lists
   const htmlWithPtSizing = convertEmToPt(html);
-  const cleanedHtml = sanitizeHtml(htmlWithPtSizing).innerHTML;
-
-  const tempDiv = document.createElement('div');
-  tempDiv.innerHTML = cleanedHtml;
+  // sanitizeHtml returns a container owned by an inert document. Normalize it in
+  // place instead of re-parsing its markup into a live-page element.
+  const tempDiv = sanitizeHtml(htmlWithPtSizing);
+  if (!tempDiv) return false;
 
   const htmlWithMergedLists = mergeSeparateLists(tempDiv);
   const flattenHtml = flattenListsInHtml(htmlWithMergedLists, editor);

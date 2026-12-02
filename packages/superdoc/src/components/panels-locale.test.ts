@@ -5,7 +5,7 @@ import { mount, type VueWrapper } from '@vue/test-utils';
 import { bookmark } from '@superdoc/common/ui-strings/bookmark';
 import { createUiTranslator } from '@superdoc/common/helpers/ui-text';
 import type { V2UiI18n } from '@superdoc/common/helpers/ui-i18n';
-import type { V2LoaderState } from '@superdoc/common/components/panel-types.ts';
+import type { LoadingOverlayState } from '@superdoc/common/components/panel-types.ts';
 import BookmarkDialog from '@superdoc/common/components/dialogs/BookmarkDialog.vue';
 import CrossReferenceDialog from '@superdoc/common/components/dialogs/CrossReferenceDialog.vue';
 import TablePropertiesDialog from '@superdoc/common/components/dialogs/TablePropertiesDialog.vue';
@@ -143,7 +143,7 @@ describe('built-in panel text', () => {
   });
 });
 
-function pseudoLoaderState(): V2LoaderState {
+function pseudoLoaderState(): LoadingOverlayState {
   const text = (key: string) => pseudo.lookup(`loading.${key}`) ?? '';
   return {
     visible: true,

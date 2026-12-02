@@ -2,10 +2,10 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import type { CSSProperties } from 'vue';
 import type {
-  V2TablePropertiesBorderTarget,
-  V2TablePropertiesPatch,
-  V2TablePropertiesScope,
-  V2TablePropertiesState,
+  TablePropertiesBorderTarget,
+  TablePropertiesPatch,
+  TablePropertiesScope,
+  TablePropertiesState,
 } from '../panel-types';
 import { createUiTranslator } from '../../helpers/ui-text';
 import { v2UiLang, v2UiNumberLocale, type V2UiI18n } from '../../helpers/ui-i18n';
@@ -20,7 +20,7 @@ import FormNumberInput from '../ui/FormNumberInput.vue';
 import FormSegmented from '../ui/FormSegmented.vue';
 import FormSelect from '../ui/FormSelect.vue';
 
-const props = defineProps<{ state?: V2TablePropertiesState | null; stateLoading?: boolean; i18n?: V2UiI18n }>();
+const props = defineProps<{ state?: TablePropertiesState | null; stateLoading?: boolean; i18n?: V2UiI18n }>();
 const t = computed(() => createUiTranslator('tableProperties', tableProperties, props.i18n));
 const shared = computed(() => createUiTranslator('common', common, props.i18n));
 const DIALOG_CLASSES = {
@@ -39,7 +39,7 @@ const uiLang = computed(() => v2UiLang(props.i18n));
 type TablePropertiesKey = keyof typeof tableProperties;
 const pointFormat = computed(() => new Intl.NumberFormat(v2UiNumberLocale(props.i18n)));
 const emit = defineEmits<{
-  (event: 'submit', value: V2TablePropertiesPatch): void;
+  (event: 'submit', value: TablePropertiesPatch): void;
   (event: 'cancel'): void;
 }>();
 
@@ -50,14 +50,14 @@ type HorizontalAlignment = 'left' | 'center' | 'right';
 type VerticalAlignment = 'top' | 'center' | 'bottom';
 type PreviewEdge = 'top' | 'right' | 'bottom' | 'left';
 type BorderGroup = {
-  value: V2TablePropertiesBorderTarget;
+  value: TablePropertiesBorderTarget;
   labelKey: TablePropertiesKey;
-  members: readonly V2TablePropertiesBorderTarget[];
+  members: readonly TablePropertiesBorderTarget[];
 };
 
 const CELL_EDGES = ['top', 'bottom', 'left', 'right'] as const;
 const TABLE_EDGES = ['top', 'bottom', 'left', 'right', 'insideH', 'insideV'] as const;
-const EDGE_LABEL_KEYS: Readonly<Record<V2TablePropertiesBorderTarget, TablePropertiesKey>> = {
+const EDGE_LABEL_KEYS: Readonly<Record<TablePropertiesBorderTarget, TablePropertiesKey>> = {
   all: 'allBorders',
   outside: 'outsideBorders',
   inside: 'insideBorders',
@@ -89,11 +89,11 @@ const shadingColorTrigger = ref<HTMLElement | null>(null);
 const colorPalette = ref<HTMLElement | null>(null);
 const edgeMenuPosition = ref<Record<string, string>>({});
 const palettePosition = ref<Record<string, string>>({});
-const scope = ref<V2TablePropertiesScope>('cell');
+const scope = ref<TablePropertiesScope>('cell');
 const edgeMenuOpen = ref(false);
 const paletteOpen = ref<'border' | 'shading' | null>(null);
 const borderMode = ref<BorderMode>('inherit');
-const selectedBorderTargets = ref<V2TablePropertiesBorderTarget[]>([]);
+const selectedBorderTargets = ref<TablePropertiesBorderTarget[]>([]);
 const borderStyle = ref<BorderStyleChoice>('single');
 const borderWeight = ref('0.5');
 const borderColor = ref('#000000');
@@ -178,7 +178,7 @@ watch(paletteOpen, (open) => {
   if (open) void nextTick(positionFloatingControls);
 });
 
-const atomicEdges = computed<readonly V2TablePropertiesBorderTarget[]>(() =>
+const atomicEdges = computed<readonly TablePropertiesBorderTarget[]>(() =>
   scope.value === 'cell' ? CELL_EDGES : TABLE_EDGES,
 );
 const inheritLabelKey = computed<TablePropertiesKey>(() => (scope.value === 'cell' ? 'sameAsTable' : 'sameAsStyle'));
@@ -365,15 +365,15 @@ const scopeOptions = computed(() =>
   })),
 );
 
-function setScope(value: V2TablePropertiesScope): void {
+function setScope(value: TablePropertiesScope): void {
   edgeMenuOpen.value = false;
   paletteOpen.value = null;
   scope.value = value;
 }
 
 function sameMembers(
-  left: readonly V2TablePropertiesBorderTarget[],
-  right: readonly V2TablePropertiesBorderTarget[],
+  left: readonly TablePropertiesBorderTarget[],
+  right: readonly TablePropertiesBorderTarget[],
 ): boolean {
   return left.length === right.length && left.every((value) => right.includes(value));
 }
@@ -384,12 +384,12 @@ function chooseBorderMode(mode: 'inherit' | 'none'): void {
   edgeMenuOpen.value = false;
 }
 
-function toggleBorderGroup(members: readonly V2TablePropertiesBorderTarget[]): void {
+function toggleBorderGroup(members: readonly TablePropertiesBorderTarget[]): void {
   borderMode.value = 'set';
   selectedBorderTargets.value = sameMembers(selectedBorderTargets.value, members) ? [] : [...members];
 }
 
-function toggleBorderTarget(target: V2TablePropertiesBorderTarget): void {
+function toggleBorderTarget(target: TablePropertiesBorderTarget): void {
   borderMode.value = 'set';
   selectedBorderTargets.value = selectedBorderTargets.value.includes(target)
     ? selectedBorderTargets.value.filter((value) => value !== target)
@@ -494,7 +494,7 @@ function hexWithoutHash(value: string): string {
 
 function submit(): void {
   if (!canSave.value) return;
-  const patch: V2TablePropertiesPatch = { applyTo: scope.value };
+  const patch: TablePropertiesPatch = { applyTo: scope.value };
   if (borderChanged.value) {
     const allTargets = [...atomicEdges.value];
     if (borderMode.value === 'inherit') patch.border = { applyTo: allTargets, value: { kind: 'inherit' } };
@@ -530,7 +530,7 @@ function submit(): void {
       };
     }
   } else if (marginsChanged.value) {
-    const margins: NonNullable<V2TablePropertiesPatch['padding']> = {};
+    const margins: NonNullable<TablePropertiesPatch['padding']> = {};
     for (const [side, key] of [
       ['top', 'topPt'],
       ['right', 'rightPt'],
@@ -592,7 +592,7 @@ onBeforeUnmount(() => {
           :aria-label="t.string('applyToGroup')"
           :disabled="stateLoading"
           data-sd-table-properties-scope-control
-          @update:model-value="setScope($event as V2TablePropertiesScope)"
+          @update:model-value="setScope($event as TablePropertiesScope)"
         />
       </div>
     </template>

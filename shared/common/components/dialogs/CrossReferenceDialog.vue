@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import type { V2CrossReferenceCandidate, V2CrossReferenceTarget } from '../panel-types';
+import type { CrossReferenceCandidate, CrossReferenceTarget } from '../panel-types';
 import { createUiTranslator } from '../../helpers/ui-text';
 import { v2UiLang, type V2UiI18n } from '../../helpers/ui-i18n';
 import { crossReference } from '../../ui-strings/crossReference';
@@ -10,7 +10,7 @@ import FormTextInput from '../ui/FormTextInput.vue';
 
 const props = defineProps<{
   state?: {
-    candidates: V2CrossReferenceCandidate[];
+    candidates: CrossReferenceCandidate[];
     loading: boolean;
     busy: boolean;
     error: string;
@@ -21,7 +21,7 @@ const t = computed(() => createUiTranslator('crossReference', crossReference, pr
 const shared = computed(() => createUiTranslator('common', common, props.i18n));
 const uiLang = computed(() => v2UiLang(props.i18n));
 const emit = defineEmits<{
-  (e: 'submit', target: V2CrossReferenceTarget): void;
+  (e: 'submit', target: CrossReferenceTarget): void;
   (e: 'cancel'): void;
 }>();
 const search = ref('');
@@ -36,7 +36,7 @@ const canInsert = computed(
   () =>
     selected.value && !selected.value.unavailable && !props.state?.loading && !props.state?.busy && !props.state?.error,
 );
-function kindKey(candidate: V2CrossReferenceCandidate): 'heading' | 'bookmark' {
+function kindKey(candidate: CrossReferenceCandidate): 'heading' | 'bookmark' {
   return candidate.target.kind === 'heading' ? 'heading' : 'bookmark';
 }
 function insert(): void {

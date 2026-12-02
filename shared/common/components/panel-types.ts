@@ -1,5 +1,5 @@
-export type V2TablePropertiesScope = 'cell' | 'table';
-export type V2TablePropertiesBorderTarget =
+export type TablePropertiesScope = 'cell' | 'table';
+export type TablePropertiesBorderTarget =
   | 'all'
   | 'outside'
   | 'inside'
@@ -10,37 +10,37 @@ export type V2TablePropertiesBorderTarget =
   | 'insideH'
   | 'insideV';
 
-export type V2TablePropertiesBorderValue =
+export type TablePropertiesBorderValue =
   | { kind: 'set'; lineStyle: string; lineWeightPt: number; color: string }
   | { kind: 'none' }
   | { kind: 'inherit' };
 
-export interface V2TablePropertiesBorder {
-  applyTo: V2TablePropertiesBorderTarget | V2TablePropertiesBorderTarget[];
-  value: V2TablePropertiesBorderValue;
+export interface TablePropertiesBorder {
+  applyTo: TablePropertiesBorderTarget | TablePropertiesBorderTarget[];
+  value: TablePropertiesBorderValue;
 }
 
-export type V2TablePropertiesShading = { kind: 'color'; color: string } | { kind: 'none' } | { kind: 'inherit' };
+export type TablePropertiesShading = { kind: 'color'; color: string } | { kind: 'none' } | { kind: 'inherit' };
 
-export type V2TablePropertiesMargin = number | 'inherit';
+export type TablePropertiesMargin = number | 'inherit';
 
-export interface V2TablePropertiesPadding {
-  topPt?: V2TablePropertiesMargin;
-  rightPt?: V2TablePropertiesMargin;
-  bottomPt?: V2TablePropertiesMargin;
-  leftPt?: V2TablePropertiesMargin;
+export interface TablePropertiesPadding {
+  topPt?: TablePropertiesMargin;
+  rightPt?: TablePropertiesMargin;
+  bottomPt?: TablePropertiesMargin;
+  leftPt?: TablePropertiesMargin;
 }
 
-export interface V2TablePropertiesPatch {
-  applyTo: V2TablePropertiesScope;
-  border?: V2TablePropertiesBorder;
-  shading?: V2TablePropertiesShading;
-  padding?: V2TablePropertiesPadding;
+export interface TablePropertiesPatch {
+  applyTo: TablePropertiesScope;
+  border?: TablePropertiesBorder;
+  shading?: TablePropertiesShading;
+  padding?: TablePropertiesPadding;
   verticalAlign?: 'top' | 'center' | 'bottom' | 'inherit';
   horizontalAlign?: 'left' | 'center' | 'right' | 'inherit';
 }
 
-export interface V2TablePropertiesState {
+export interface TablePropertiesState {
   cellCount: number;
   cell: {
     marginsPt: {
@@ -54,7 +54,7 @@ export interface V2TablePropertiesState {
     hasDirectShading: boolean;
     borders?: {
       mode: 'set' | 'none' | 'inherit' | 'mixed';
-      targets: V2TablePropertiesBorderTarget[];
+      targets: TablePropertiesBorderTarget[];
       lineStyle?: string | 'mixed';
       lineWeightPt?: number | 'mixed';
       color?: string | 'mixed';
@@ -70,7 +70,7 @@ export interface V2TablePropertiesState {
     hasDirectShading: boolean;
     borders?: {
       mode: 'set' | 'none' | 'inherit' | 'mixed';
-      targets: V2TablePropertiesBorderTarget[];
+      targets: TablePropertiesBorderTarget[];
       lineStyle?: string | 'mixed';
       lineWeightPt?: number | 'mixed';
       color?: string | 'mixed';
@@ -79,28 +79,28 @@ export interface V2TablePropertiesState {
   };
 }
 
-export type V2CrossReferenceTarget = { kind: 'heading'; nodeId: string } | { kind: 'bookmark'; name: string };
+export type CrossReferenceTarget = { kind: 'heading'; nodeId: string } | { kind: 'bookmark'; name: string };
 
-export interface V2CrossReferenceCandidate {
+export interface CrossReferenceCandidate {
   id: string;
   label: string;
-  target: V2CrossReferenceTarget;
+  target: CrossReferenceTarget;
   unavailable?: boolean;
 }
 
-export type V2LoaderPhase = 'opening' | 'preparing' | 'almost-ready' | 'hidden';
+export type LoadingOverlayPhase = 'opening' | 'preparing' | 'almost-ready' | 'hidden';
 
-export type V2LoaderTerminal = 'none' | 'render-complete' | 'degraded' | 'failed' | 'cancelled';
+export type LoadingOverlayTerminal = 'none' | 'render-complete' | 'degraded' | 'failed' | 'cancelled';
 
-export interface V2LoaderState {
+export interface LoadingOverlayState {
   visible: boolean;
-  phase: V2LoaderPhase;
+  phase: LoadingOverlayPhase;
   message: string;
   title: string;
   progressLabel: string;
   progressPercent: number;
   progressValueText: string;
-  terminal: V2LoaderTerminal;
+  terminal: LoadingOverlayTerminal;
   accessibleLabel: string;
   progressAriaLabel: string;
 }

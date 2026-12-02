@@ -2,9 +2,9 @@ import { mount } from '@vue/test-utils';
 import { nextTick } from 'vue';
 import { expect, it } from 'vite-plus/test';
 import DocumentLoadingOverlay from '@superdoc/common/components/overlays/DocumentLoadingOverlay.vue';
-import type { V2LoaderState } from '@superdoc/common/components/panel-types.ts';
+import type { LoadingOverlayState } from '@superdoc/common/components/panel-types.ts';
 
-const visible: V2LoaderState = {
+const visible: LoadingOverlayState = {
   visible: true,
   phase: 'preparing',
   message: 'Preparing',

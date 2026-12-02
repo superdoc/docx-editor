@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import { v2UiLang, type V2UiI18n } from '../../helpers/ui-i18n';
-import type { V2LoaderState } from '../panel-types';
+import type { LoadingOverlayState } from '../panel-types';
 import { retainLoadingOverlayWidth } from './loading-overlay-root';
 
 const props = defineProps<{
-  state: V2LoaderState;
+  state: LoadingOverlayState;
   i18n?: V2UiI18n;
 }>();
 const uiLang = computed(() => v2UiLang(props.i18n));

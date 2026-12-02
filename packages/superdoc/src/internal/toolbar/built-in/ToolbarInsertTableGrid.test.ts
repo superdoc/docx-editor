@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vite-plus/test';
 import { mount, type VueWrapper } from '@vue/test-utils';
-import InsertTableGrid from './InsertTableGrid.vue';
+import ToolbarInsertTableGrid from './ToolbarInsertTableGrid.vue';
 
 let wrapper: VueWrapper | null;
 
@@ -11,9 +11,9 @@ afterEach(() => {
 
 const cell = (cols: number, rows: number) => wrapper!.find(`[data-cols="${cols}"][data-rows="${rows}"]`);
 
-describe('InsertTableGrid', () => {
+describe('ToolbarInsertTableGrid', () => {
   it('highlights every cell up to the hovered row and column', async () => {
-    wrapper = mount(InsertTableGrid, { attachTo: document.body });
+    wrapper = mount(ToolbarInsertTableGrid, { attachTo: document.body });
 
     await cell(3, 2).trigger('mouseover');
 
@@ -31,7 +31,7 @@ describe('InsertTableGrid', () => {
   });
 
   it('emits select with the clicked size', async () => {
-    wrapper = mount(InsertTableGrid, { attachTo: document.body });
+    wrapper = mount(ToolbarInsertTableGrid, { attachTo: document.body });
 
     await cell(4, 3).trigger('click');
 

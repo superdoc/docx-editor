@@ -21,7 +21,7 @@ import ToolbarLinkPopover from './ToolbarLinkPopover.vue';
 import AIWriter from './AIWriter.vue';
 import { renderColorOptions } from './color-dropdown-helpers.js';
 import { refocusEditorSurface } from './toolbar-focus-helpers.js';
-import InsertTableGrid from './InsertTableGrid.vue';
+import ToolbarInsertTableGrid from './ToolbarInsertTableGrid.vue';
 import TableActions from './TableActions.vue';
 import PageNumberMenu from './PageNumberMenu.vue';
 import { flashPageNumberRegions } from './page-number-feedback.js';
@@ -750,7 +750,7 @@ export const makeDefaultItems = ({
     };
 
     return h('div', {}, [
-      h(InsertTableGrid as Component, {
+      h(ToolbarInsertTableGrid as Component, {
         onSelect: handleSelect,
       }),
     ]);

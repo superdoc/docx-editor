@@ -1813,7 +1813,14 @@ const scheduleV2DomSelectionSync = () => {
   v2DomSelectionRafHandle = requestAnimationFrame(applyCurrentV2DomSelection);
 };
 
-const handleDocumentSelectionChange = () => {
+const handleV2ViewingSelectAll = (event: Event) => {
+  if (event.target instanceof Node && getActiveV2MountContainer()?.contains(event.target)) {
+    cancelScheduledV2DomSelectionSync();
+  }
+};
+
+const handleDocumentSelectionChange = (event: Event) => {
+  if (event.type === 'selectionchange' && event.target !== document) return;
   scheduleV2DomSelectionSync();
 };
 
@@ -3981,6 +3988,7 @@ const whiteboardInteractive = computed(() => whiteboardEnabled.value);
     }"
     :style="superdocStyleVars"
     @keydown="handleContainerKeydown"
+    @superdoc:v2-viewing-select-all="handleV2ViewingSelectAll"
   >
     <div class="superdoc__layers layers" ref="layers" role="group">
       <div v-if="showToolsFloatingMenu" class="superdoc__tools tools" :style="toolsMenuPosition as StyleValue">

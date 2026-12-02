@@ -8,6 +8,7 @@ import type {
 import { fileToDataUri, IMAGE_PICKER_ACCEPT, isSupportedImageFile } from '../../internal/toolbar/image-upload.js';
 import { ENGLISH_WATERMARK_STRINGS, type WatermarkStrings } from '../../public/ui/watermark-strings.js';
 import { uiLangFor } from '../../core/i18n/ui-lang.js';
+import FormButton from '@superdoc/common/components/ui/FormButton.vue';
 
 const props = withDefaults(
   defineProps<{
@@ -215,9 +216,9 @@ onBeforeUnmount(() => {
               >
             </label>
           </div>
-          <button type="button" :disabled="!editable" @click="model.selectWatermarks([])">
+          <FormButton :disabled="!editable" @click="model.selectWatermarks([])">
             {{ t('watermark.addWatermark') }}
-          </button>
+          </FormButton>
           <p v-if="snapshot.selectedIds.length > 1" class="sd-watermark__notice">
             {{ t('watermark.multipleSelectedNotice', { count: snapshot.selectedIds.length }) }}
           </p>
@@ -263,9 +264,9 @@ onBeforeUnmount(() => {
               />
             </label>
             <div class="sd-watermark__presets" :aria-label="t('watermark.presetsAriaLabel')">
-              <button v-for="(preset, index) in presets" :key="index" type="button" @click="patch({ text: preset })">
+              <FormButton v-for="(preset, index) in presets" :key="index" size="compact" @click="patch({ text: preset })">
                 {{ preset }}
-              </button>
+              </FormButton>
             </div>
             <div class="sd-watermark__font-row">
               <label class="sd-watermark__field">
@@ -343,9 +344,9 @@ onBeforeUnmount(() => {
                 <strong>{{ snapshot.draft.pictureName || t('watermark.noPictureSelected') }}</strong
                 ><small>{{ t('watermark.pictureFormats') }}</small>
               </div>
-              <button type="button" @click="fileInput?.click()">
+              <FormButton @click="fileInput?.click()">
                 {{ snapshot.draft.pictureName ? t('watermark.replacePicture') : t('watermark.choosePicture') }}
-              </button>
+              </FormButton>
               <input
                 ref="fileInput"
                 type="file"
@@ -481,15 +482,15 @@ onBeforeUnmount(() => {
 
     <div v-if="error || snapshot.stale" class="sd-watermark__error" role="alert">
       <p>{{ error || t('watermark.staleFallback') }}</p>
-      <button v-if="snapshot.stale || snapshot.error" type="button" :disabled="busy" @click="reload">
+      <FormButton v-if="snapshot.stale || snapshot.error" :disabled="busy" @click="reload">
         {{ t('watermark.reviewLatest') }}
-      </button>
+      </FormButton>
     </div>
     <footer class="sd-watermark__footer sd-dialog-footer">
       <p role="status" aria-live="polite">{{ status }}</p>
       <div class="sd-watermark__actions">
-        <button type="button" class="sd-dialog-secondary" @click="close">{{ t('watermark.cancel') }}</button>
-        <button type="submit" class="sd-watermark__apply sd-dialog-primary" :disabled="!canApply">
+        <FormButton class="sd-dialog-secondary" @click="close">{{ t('watermark.cancel') }}</FormButton>
+        <FormButton type="submit" variant="primary" class="sd-watermark__apply sd-dialog-primary" :disabled="!canApply">
           {{
             snapshot.phase === 'applying'
               ? t('watermark.applying')
@@ -499,7 +500,7 @@ onBeforeUnmount(() => {
                   : t('watermark.removeWatermark')
                 : t('watermark.applyWatermark')
           }}
-        </button>
+        </FormButton>
       </div>
     </footer>
   </form>
@@ -528,13 +529,13 @@ onBeforeUnmount(() => {
   padding: 0;
   border: 0;
 }
-.sd-watermark button,
+.sd-watermark button:where(:not(.sd-form-button)),
 .sd-watermark input,
 .sd-watermark select {
   font: inherit;
   color: inherit;
 }
-.sd-watermark button,
+.sd-watermark button:where(:not(.sd-form-button)),
 .sd-watermark select,
 .sd-watermark input:not([type='radio'], [type='checkbox'], [type='range'], [type='file']) {
   min-height: 32px;
@@ -549,21 +550,21 @@ onBeforeUnmount(() => {
   max-width: 100%;
   accent-color: var(--sd-ui-action, #1355ff);
 }
-.sd-watermark button {
+.sd-watermark button:where(:not(.sd-form-button)) {
   cursor: pointer;
 }
-.sd-watermark button:hover:not(:disabled) {
+.sd-watermark button:where(:not(.sd-form-button)):hover:not(:disabled) {
   background: color-mix(in srgb, var(--sd-ui-action, #1355ff) 6%, var(--sd-ui-bg, #fff));
 }
 .sd-watermark :focus-visible {
   outline: 2px solid var(--sd-ui-action, #1355ff);
   outline-offset: 2px;
 }
-.sd-watermark button:disabled,
+.sd-watermark button:where(:not(.sd-form-button)):disabled,
 .sd-watermark fieldset:disabled {
   opacity: 0.55;
 }
-.sd-watermark button:disabled {
+.sd-watermark button:where(:not(.sd-form-button)):disabled {
   cursor: not-allowed;
 }
 .sd-watermark__body {
@@ -780,9 +781,6 @@ onBeforeUnmount(() => {
   font-size: 12px;
   font-weight: 500;
 }
-.sd-watermark__picture button {
-  font-size: 12px;
-}
 .sd-watermark__preview {
   display: flex;
   flex-direction: column;
@@ -867,14 +865,6 @@ onBeforeUnmount(() => {
   display: flex;
   gap: 8px;
   flex-shrink: 0;
-}
-.sd-watermark .sd-watermark__apply {
-  color: var(--sd-ui-action-text, #fff);
-  background: var(--sd-ui-action, #1355ff);
-  border-color: var(--sd-ui-action, #1355ff);
-}
-.sd-watermark .sd-watermark__apply:hover:not(:disabled) {
-  background: var(--sd-ui-action-hover, #0f44cc);
 }
 .sd-watermark__sr-only {
   position: absolute;

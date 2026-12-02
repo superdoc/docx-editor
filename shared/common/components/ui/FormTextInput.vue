@@ -7,7 +7,7 @@ const model = defineModel<string | number>({ default: '' });
 
 withDefaults(
   defineProps<{
-    type?: 'text' | 'search' | 'number';
+    type?: 'text' | 'search' | 'number' | 'password';
     size?: 'default' | 'compact';
     invalid?: boolean;
   }>(),

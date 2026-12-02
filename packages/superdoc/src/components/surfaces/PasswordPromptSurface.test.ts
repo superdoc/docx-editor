@@ -67,7 +67,7 @@ describe('PasswordPromptSurface', () => {
 
   it('heading has a deterministic id based on surfaceId', () => {
     const wrapper = mountPrompt();
-    const heading = wrapper.find('.sd-password-prompt__heading');
+    const heading = wrapper.find('.sd-dialog-title');
     expect(heading.attributes('id')).toBe('sd-password-prompt-heading-test-1');
   });
 
@@ -185,7 +185,7 @@ describe('PasswordPromptSurface', () => {
 
   it('shows default title heading for PASSWORD_REQUIRED', () => {
     const wrapper = mountPrompt({ passwordPrompt: { errorCode: 'DOCX_PASSWORD_REQUIRED' } });
-    expect(wrapper.find('.sd-password-prompt__heading').text()).toBe('Password Required');
+    expect(wrapper.find('.sd-dialog-title').text()).toBe('Password Required');
   });
 
   it('shows invalidTitle heading for PASSWORD_INVALID', () => {
@@ -193,7 +193,7 @@ describe('PasswordPromptSurface', () => {
       passwordPrompt: { errorCode: 'DOCX_PASSWORD_INVALID' },
       texts: { invalidTitle: 'Wrong!' },
     });
-    expect(wrapper.find('.sd-password-prompt__heading').text()).toBe('Wrong!');
+    expect(wrapper.find('.sd-dialog-title').text()).toBe('Wrong!');
   });
 
   it('updates heading to invalidTitle after failed retry', async () => {
@@ -206,14 +206,14 @@ describe('PasswordPromptSurface', () => {
       texts: { title: 'Enter password', invalidTitle: 'Try again' },
     });
 
-    expect(wrapper.find('.sd-password-prompt__heading').text()).toBe('Enter password');
+    expect(wrapper.find('.sd-dialog-title').text()).toBe('Enter password');
 
     await wrapper.find('input[type="password"]').setValue('wrong');
     await wrapper.find('.sd-password-prompt__btn--submit').trigger('click');
     await nextTick();
     await nextTick();
 
-    expect(wrapper.find('.sd-password-prompt__heading').text()).toBe('Try again');
+    expect(wrapper.find('.sd-dialog-title').text()).toBe('Try again');
   });
 
   it('submits on Enter without using a native form', async () => {

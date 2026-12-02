@@ -51,12 +51,22 @@ describe('packaged internal Vue selection', () => {
     expect(calls[0][1]).toBe(context);
   });
 
-  it('forwards mergeModels to the installed runtime and rejects a runtime without it', async () => {
-    globalThis[key] = { vue: Vue };
+  it('merges defineModel props and emits like Vue without an installed runtime', async () => {
+    delete globalThis[key];
     const runtime = await import('./internal-vue-runtime.js');
-    expect(runtime.mergeModels(['a'], ['b'])).toEqual(['a', 'b']);
-    globalThis[key] = { vue: { createApp: () => ({}) } };
-    expect(() => runtime.mergeModels(['a'])).toThrow(/does not provide mergeModels/);
+    const props = { type: { type: String, default: 'text' } };
+    const models = { modelValue: { default: '' }, modelModifiers: {} };
+    const cases = [
+      [props, models],
+      [['close'], ['update:modelValue']],
+      [['close'], { 'update:modelValue': null }],
+      [undefined, ['update:modelValue']],
+      [props, null],
+    ];
+    for (const [first, second] of cases) {
+      expect(runtime.mergeModels(first, second)).toEqual(Vue.mergeModels(first, second));
+    }
+    expect(globalThis[key]).toBeUndefined();
   });
 
   it('forwards effects to the installed runtime without replacing registry peers', async () => {

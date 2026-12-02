@@ -152,14 +152,19 @@ export function isRef(...args: Parameters<VueRuntime['isRef']>): ReturnType<VueR
 export function markRaw(...args: Parameters<VueRuntime['markRaw']>): ReturnType<VueRuntime['markRaw']> {
   return runtime().markRaw(...args);
 }
-function isModelMerger(value: unknown): value is (...models: unknown[]) => unknown {
-  return typeof value === 'function';
+type ModelOptions = Record<string, unknown> | string[];
+
+function namedOptions(options: ModelOptions): Record<string, unknown> {
+  return Array.isArray(options) ? Object.fromEntries(options.map((name) => [name, null])) : options;
 }
 
-export function mergeModels(...models: unknown[]): unknown {
-  const merge: unknown = Reflect.get(runtime(), 'mergeModels');
-  if (!isModelMerger(merge)) throw new Error('SuperDoc rendering runtime does not provide mergeModels.');
-  return merge(...models);
+export function mergeModels(
+  first?: ModelOptions | null,
+  second?: ModelOptions | null,
+): ModelOptions | null | undefined {
+  if (!first || !second) return first || second;
+  if (Array.isArray(first) && Array.isArray(second)) return first.concat(second);
+  return { ...namedOptions(first), ...namedOptions(second) };
 }
 export function mergeProps(...args: Parameters<VueRuntime['mergeProps']>): ReturnType<VueRuntime['mergeProps']> {
   return runtime().mergeProps(...args);

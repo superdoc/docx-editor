@@ -8,6 +8,8 @@ import type {
   SurfaceRequest,
 } from '../../core/types/index.js';
 import { useUiLang } from '../../composables/use-ui-lang.js';
+import DialogLayout from '@superdoc/common/components/ui/DialogLayout.vue';
+import FormTextInput from '@superdoc/common/components/ui/FormTextInput.vue';
 
 const props = defineProps({
   surfaceId: { type: String, default: '' },
@@ -62,60 +64,70 @@ function handleCancel() {
 </script>
 
 <template>
-  <div class="sd-password-prompt" :lang="uiLang.surface" @keydown.enter.prevent="handleSubmit">
-    <h3 :id="`sd-password-prompt-heading-${surfaceId}`" class="sd-password-prompt__heading">{{ heading }}</h3>
+  <DialogLayout
+    class="sd-password-prompt"
+    :lang="uiLang.surface"
+    :title="heading"
+    :title-id="`sd-password-prompt-heading-${surfaceId}`"
+    :secondary-label="passwordPrompt.texts.cancelLabel"
+    :secondary-disabled="isBusy"
+    :secondary-attrs="{ class: 'sd-password-prompt__btn sd-password-prompt__btn--cancel' }"
+    :primary-label="isBusy ? passwordPrompt.texts.busyLabel : passwordPrompt.texts.submitLabel"
+    :primary-disabled="!canSubmit"
+    :primary-attrs="{ class: 'sd-password-prompt__btn sd-password-prompt__btn--submit' }"
+    @keydown.enter.prevent="handleSubmit"
+    @primary="handleSubmit"
+    @secondary="handleCancel"
+  >
     <p class="sd-password-prompt__description">{{ passwordPrompt.texts.description }}</p>
 
-    <div class="sd-password-prompt__field">
-      <input
-        v-model="password"
-        type="password"
-        class="sd-password-prompt__input"
-        :placeholder="passwordPrompt.texts.placeholder"
-        :disabled="isBusy"
-        autocomplete="current-password"
-        :aria-label="passwordPrompt.texts.inputAriaLabel"
-      />
-    </div>
+    <FormTextInput
+      v-model="password"
+      type="password"
+      class="sd-password-prompt__field"
+      :placeholder="passwordPrompt.texts.placeholder"
+      :disabled="isBusy"
+      autocomplete="current-password"
+      :aria-label="passwordPrompt.texts.inputAriaLabel"
+    />
 
     <p v-if="errorMessage" class="sd-password-prompt__error" role="alert">
       {{ errorMessage }}
     </p>
-
-    <div class="sd-password-prompt__actions">
-      <button
-        type="button"
-        class="sd-password-prompt__btn sd-password-prompt__btn--cancel"
-        :disabled="isBusy"
-        @click="handleCancel"
-      >
-        {{ passwordPrompt.texts.cancelLabel }}
-      </button>
-      <button
-        type="button"
-        class="sd-password-prompt__btn sd-password-prompt__btn--submit"
-        :disabled="!canSubmit"
-        @click="handleSubmit"
-      >
-        {{ isBusy ? passwordPrompt.texts.busyLabel : passwordPrompt.texts.submitLabel }}
-      </button>
-    </div>
-  </div>
+  </DialogLayout>
 </template>
 
 <style scoped>
 .sd-password-prompt {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sd-ui-password-prompt-gap, 12px);
+  --sd-ui-dialog-body-gap: var(--sd-ui-password-prompt-gap, 12px);
+  --sd-ui-dialog-footer-gap: var(--sd-ui-password-prompt-actions-gap, 8px);
+  --sd-ui-dialog-title-font-size: var(--sd-ui-password-prompt-heading-size, 15px);
+  --sd-ui-dialog-title-font-weight: var(--sd-ui-password-prompt-heading-weight, 600);
+  --sd-ui-input-font-size: var(--sd-ui-password-prompt-input-size, 14px);
+  --sd-ui-input-text: var(--sd-ui-password-prompt-input-color, var(--sd-ui-text));
+  --sd-ui-input-bg: var(--sd-ui-password-prompt-input-bg, #fff);
+  --sd-ui-input-border: var(--sd-ui-password-prompt-input-border, var(--sd-ui-border));
+  --sd-ui-input-radius: var(--sd-ui-password-prompt-input-radius, 4px);
+  --sd-ui-input-focus-border: var(--sd-ui-password-prompt-input-focus-border, var(--sd-ui-action));
+  --sd-ui-button-padding: var(--sd-ui-password-prompt-btn-padding, 6px 16px);
+  --sd-ui-button-font-size: var(--sd-ui-password-prompt-btn-size, 14px);
+  --sd-ui-button-radius: var(--sd-ui-password-prompt-btn-radius, 4px);
+  --sd-ui-button-disabled-opacity: var(--sd-ui-password-prompt-btn-disabled-opacity, 0.5);
+  --sd-ui-button-secondary-bg: var(--sd-ui-password-prompt-cancel-bg, transparent);
+  --sd-ui-button-secondary-border: var(--sd-ui-password-prompt-cancel-border, var(--sd-ui-border));
+  --sd-ui-button-secondary-text: var(--sd-ui-password-prompt-cancel-color, var(--sd-ui-text));
+  --sd-ui-button-secondary-hover-bg: var(--sd-ui-password-prompt-cancel-hover-bg, var(--sd-color-gray-100, #f5f5f5));
+  --sd-ui-button-primary-bg: var(--sd-ui-password-prompt-submit-bg, var(--sd-ui-action));
+  --sd-ui-button-primary-text: var(--sd-ui-password-prompt-submit-color, var(--sd-ui-action-text, #fff));
+  --sd-ui-button-primary-hover-bg: var(--sd-ui-password-prompt-submit-hover-bg, var(--sd-ui-action-hover));
 }
 
-.sd-password-prompt__heading {
-  margin: 0;
-  font-size: var(--sd-ui-password-prompt-heading-size, 15px);
-  font-weight: var(--sd-ui-password-prompt-heading-weight, 600);
-  line-height: 1.4;
+.sd-password-prompt :deep(.sd-dialog-title) {
   color: var(--sd-ui-password-prompt-heading-color, var(--sd-ui-text));
+}
+
+.sd-password-prompt :deep(.sd-password-prompt__btn--submit) {
+  border-color: var(--sd-ui-password-prompt-submit-border, var(--sd-ui-action));
 }
 
 .sd-password-prompt__description {
@@ -125,78 +137,18 @@ function handleCancel() {
   color: var(--sd-ui-password-prompt-description-color, var(--sd-ui-text));
 }
 
-.sd-password-prompt__field {
-  display: flex;
-}
-
-.sd-password-prompt__input {
-  width: 100%;
+.sd-password-prompt .sd-password-prompt__field {
+  height: auto;
   padding: var(--sd-ui-password-prompt-input-padding, 8px 10px);
-  font-size: var(--sd-ui-password-prompt-input-size, 14px);
-  font-family: inherit;
-  color: var(--sd-ui-password-prompt-input-color, var(--sd-ui-text));
-  background: var(--sd-ui-password-prompt-input-bg, #fff);
-  border: 1px solid var(--sd-ui-password-prompt-input-border, var(--sd-ui-border));
-  border-radius: var(--sd-ui-password-prompt-input-radius, 4px);
-  outline: none;
-  transition: border-color 0.15s;
 }
 
-.sd-password-prompt__input:focus {
-  border-color: var(--sd-ui-password-prompt-input-focus-border, var(--sd-ui-action));
-}
-
-.sd-password-prompt__input:disabled {
+.sd-password-prompt .sd-password-prompt__field:has(:disabled) {
   opacity: var(--sd-ui-password-prompt-input-disabled-opacity, 0.6);
-  cursor: not-allowed;
 }
 
 .sd-password-prompt__error {
   margin: 0;
   font-size: var(--sd-ui-password-prompt-error-size, 13px);
   color: var(--sd-ui-password-prompt-error-color, var(--sd-color-red-500, #ed4337));
-}
-
-.sd-password-prompt__actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: var(--sd-ui-password-prompt-actions-gap, 8px);
-  margin-top: 4px;
-}
-
-.sd-password-prompt__btn {
-  padding: var(--sd-ui-password-prompt-btn-padding, 6px 16px);
-  font-size: var(--sd-ui-password-prompt-btn-size, 14px);
-  font-family: inherit;
-  border-radius: var(--sd-ui-password-prompt-btn-radius, 4px);
-  cursor: pointer;
-  transition:
-    background-color 0.15s,
-    opacity 0.15s;
-}
-
-.sd-password-prompt__btn:disabled {
-  opacity: var(--sd-ui-password-prompt-btn-disabled-opacity, 0.5);
-  cursor: not-allowed;
-}
-
-.sd-password-prompt__btn--cancel {
-  background: var(--sd-ui-password-prompt-cancel-bg, transparent);
-  border: 1px solid var(--sd-ui-password-prompt-cancel-border, var(--sd-ui-border));
-  color: var(--sd-ui-password-prompt-cancel-color, var(--sd-ui-text));
-}
-
-.sd-password-prompt__btn--cancel:hover:not(:disabled) {
-  background: var(--sd-ui-password-prompt-cancel-hover-bg, var(--sd-color-gray-100, #f5f5f5));
-}
-
-.sd-password-prompt__btn--submit {
-  background: var(--sd-ui-password-prompt-submit-bg, var(--sd-ui-action));
-  border: 1px solid var(--sd-ui-password-prompt-submit-border, var(--sd-ui-action));
-  color: var(--sd-ui-password-prompt-submit-color, var(--sd-ui-action-text, #fff));
-}
-
-.sd-password-prompt__btn--submit:hover:not(:disabled) {
-  background: var(--sd-ui-password-prompt-submit-hover-bg, var(--sd-ui-action-hover));
 }
 </style>

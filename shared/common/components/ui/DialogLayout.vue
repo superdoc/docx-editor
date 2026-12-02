@@ -5,6 +5,7 @@ withDefaults(
   defineProps<{
     as?: 'section' | 'form' | 'div';
     title: string;
+    titleId?: string;
     subtitle?: string;
     closeLabel?: string;
     closeDisabled?: boolean;
@@ -27,7 +28,7 @@ const emit = defineEmits<{ close: []; primary: []; secondary: [] }>();
   <component :is="as" class="sd-dialog-content">
     <header class="sd-dialog-header">
       <div class="sd-dialog-heading">
-        <h2 class="sd-dialog-title">{{ title }}</h2>
+        <h2 :id="titleId" class="sd-dialog-title">{{ title }}</h2>
         <p v-if="subtitle" class="sd-dialog-subtitle">{{ subtitle }}</p>
       </div>
       <div v-if="$slots['header-actions'] || closeLabel" class="sd-dialog-header-actions">

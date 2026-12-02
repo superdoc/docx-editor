@@ -14,7 +14,7 @@ import { makeV2CommentsAdapter } from '../test-support/v2-review-adapters.js';
 
 vi.mock('@superdoc/v2-browser-shell/vue', () => ({
   V2SuperEditor: defineComponent({ setup: () => () => h('div') }),
-  V2Ruler: defineComponent({ setup: () => () => h('div') }),
+  Ruler: defineComponent({ setup: () => () => h('div') }),
 }));
 
 vi.mock('../core/v2-integration/v2-integration.js', async (importOriginal) => {

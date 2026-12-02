@@ -384,10 +384,17 @@
   --sd-ui-header-footer-panel-divider: #e2ebf6;
   --sd-ui-header-footer-panel-shadow: 0 4px 14px rgba(43, 95, 163, 0.18);
 
+  /* UI: selection outlines and handles on images and tables */
+  --sd-ui-selection-color: var(--sd-ui-action);
+  --sd-ui-selection-handle-size: 8px;
+  --sd-ui-selection-handle-radius: 50%;
+  --sd-ui-selection-handle-bg: #ffffff;
+  --sd-ui-selection-handle-border: var(--sd-ui-selection-color);
+
   /* UI: image selection and resize */
-  --sd-ui-image-selection-border: #4a8df0;
-  --sd-ui-image-handle-bg: #ffffff;
-  --sd-ui-image-handle-border: #8a8f98;
+  --sd-ui-image-selection-border: var(--sd-ui-selection-color);
+  --sd-ui-image-handle-bg: var(--sd-ui-selection-handle-bg);
+  --sd-ui-image-handle-border: var(--sd-ui-selection-handle-border);
   --sd-ui-image-handle-shadow: 0 1px 2px rgba(0, 0, 0, 0.28);
   --sd-ui-image-tooltip-bg: #ffffff;
   --sd-ui-image-tooltip-border: #c7ccd4;
@@ -399,12 +406,12 @@
   --sd-ui-table-handle-bg: #ffffff;
   --sd-ui-table-handle-border: #6a7380;
   --sd-ui-table-handle-icon: #384b60;
-  --sd-ui-table-selection-border: #3278d7;
-  --sd-ui-table-ghost-border: #4778b3;
+  --sd-ui-table-selection-border: var(--sd-ui-selection-color);
+  --sd-ui-table-ghost-border: var(--sd-ui-selection-color);
   --sd-ui-table-ghost-bg: rgba(255, 255, 255, 0.14);
-  --sd-ui-table-drop-indicator: #2674d9;
+  --sd-ui-table-drop-indicator: var(--sd-ui-selection-color);
   --sd-ui-table-drop-indicator-outline: #ffffff;
-  --sd-ui-table-resize-guide: #2563eb;
+  --sd-ui-table-resize-guide: var(--sd-ui-selection-color);
 
   /* UI: find/replace surface */
   --sd-ui-find-replace-gap: 6px;

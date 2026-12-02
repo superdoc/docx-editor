@@ -1,7 +1,7 @@
 import { vi } from 'vite-plus/test';
 import type { Component } from 'vue';
 import type { SuperDocI18n } from '../core/i18n/create-i18n.js';
-import LinkInput from '../internal/toolbar/built-in/LinkInput.vue';
+import ToolbarLinkPopover from '../internal/toolbar/built-in/ToolbarLinkPopover.vue';
 import PageNumberMenu from '../internal/toolbar/built-in/PageNumberMenu.vue';
 import IconGrid from '../internal/toolbar/built-in/IconGrid.vue';
 import AlignmentButtons from '../internal/toolbar/built-in/AlignmentButtons.vue';
@@ -40,9 +40,9 @@ export function propsFor(props: SurfaceProps | undefined, i18n: SuperDocI18n): R
 }
 
 export const TOOLBAR_POPUP_SURFACES: readonly ToolbarPopupSurface[] = [
-  { name: 'link-input-add', component: LinkInput },
-  { name: 'link-input-edit', component: LinkInput, props: { href: 'https://superdoc.dev' } },
-  { name: 'link-input-anchor', component: LinkInput, props: { href: '#_Toc1' } },
+  { name: 'link-input-add', component: ToolbarLinkPopover },
+  { name: 'link-input-edit', component: ToolbarLinkPopover, props: { href: 'https://superdoc.dev' } },
+  { name: 'link-input-anchor', component: ToolbarLinkPopover, props: { href: '#_Toc1' } },
   { name: 'page-number-menu', component: PageNumberMenu, props: pageNumberProps },
   {
     name: 'color-grid',

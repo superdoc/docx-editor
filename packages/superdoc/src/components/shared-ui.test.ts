@@ -1,0 +1,352 @@
+import { describe, it, expect, vi } from 'vite-plus/test';
+import { mount } from '@vue/test-utils';
+import { defineComponent, h, nextTick, ref } from 'vue';
+import { readdirSync, readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import DialogLayout from '@superdoc/common/components/ui/DialogLayout.vue';
+import FormButton from '@superdoc/common/components/ui/FormButton.vue';
+import FormCheckbox from '@superdoc/common/components/ui/FormCheckbox.vue';
+import FormNumberInput from '@superdoc/common/components/ui/FormNumberInput.vue';
+import FormSegmented from '@superdoc/common/components/ui/FormSegmented.vue';
+import FormSelect from '@superdoc/common/components/ui/FormSelect.vue';
+import FormTextInput from '@superdoc/common/components/ui/FormTextInput.vue';
+import LinkPopover from '@superdoc/common/components/ui/LinkPopover.vue';
+import PopoverLayout from '@superdoc/common/components/ui/PopoverLayout.vue';
+import { linkInput } from '@superdoc/common/ui-strings/linkInput';
+
+const UI_DIR = resolve(dirname(fileURLToPath(import.meta.url)), '../../../../shared/common/components/ui');
+
+const translate = (key: keyof typeof linkInput, params?: Record<string, string | number>) =>
+  linkInput[key].replace(/\{(\w+)\}/g, (_, name: string) => String(params?.[name] ?? ''));
+
+describe('FormButton', () => {
+  it('renders the variant and size and keeps native button semantics', async () => {
+    const onClick = vi.fn();
+    const wrapper = mount(FormButton, {
+      props: { variant: 'primary', size: 'compact', type: 'submit' },
+      attrs: { onClick, 'data-item': 'btn' },
+      slots: { default: 'Apply' },
+    });
+    const button = wrapper.get('button');
+    expect(button.classes()).toEqual(
+      expect.arrayContaining(['sd-form-button', 'sd-form-button--primary', 'sd-form-button--compact']),
+    );
+    expect(button.attributes('type')).toBe('submit');
+    expect(button.attributes('data-item')).toBe('btn');
+    await button.trigger('click');
+    expect(onClick).toHaveBeenCalledTimes(1);
+  });
+
+  it('defaults to a secondary button that does not submit forms', () => {
+    const button = mount(FormButton, { slots: { default: 'Cancel' } }).get('button');
+    expect(button.attributes('type')).toBe('button');
+    expect(button.classes()).toContain('sd-form-button--secondary');
+  });
+});
+
+describe('FormTextInput', () => {
+  it('binds the value, sends attributes to the input and layout classes to the field', async () => {
+    const value = ref('one');
+    const wrapper = mount(
+      defineComponent({
+        setup: () => () =>
+          h(FormTextInput, {
+            modelValue: value.value,
+            'onUpdate:modelValue': (next: string | number) => (value.value = String(next)),
+            class: 'host-class',
+            name: 'text',
+            placeholder: 'Text',
+            'data-sd-autofocus': '',
+          }),
+      }),
+    );
+    const input = wrapper.get('input');
+    expect(input.element.value).toBe('one');
+    expect(input.attributes('name')).toBe('text');
+    expect(input.attributes('placeholder')).toBe('Text');
+    expect(input.attributes('data-sd-autofocus')).toBe('');
+    expect(input.classes()).not.toContain('host-class');
+    expect(wrapper.get('.sd-form-field').classes()).toContain('host-class');
+    await input.setValue('two');
+    expect(value.value).toBe('two');
+  });
+
+  it('marks invalid fields for assistive technology and exposes focus', async () => {
+    const wrapper = mount(FormTextInput, { props: { invalid: true }, attachTo: document.body });
+    expect(wrapper.get('input').attributes('aria-invalid')).toBe('true');
+    expect(wrapper.get('.sd-form-field').classes()).toContain('sd-form-field--invalid');
+    (wrapper.vm as unknown as { focus: () => void }).focus();
+    expect(document.activeElement).toBe(wrapper.get('input').element);
+    wrapper.unmount();
+  });
+});
+
+describe('FormNumberInput', () => {
+  it('casts typed values to numbers and keeps the unit out of the accessible name', async () => {
+    const onUpdate = vi.fn();
+    const wrapper = mount(FormNumberInput, {
+      props: { modelValue: 1, unit: 'in', 'onUpdate:modelValue': onUpdate },
+      attrs: { min: '0', max: '2', 'aria-label': 'Top margin' },
+    });
+    const input = wrapper.get('input');
+    expect(input.attributes('type')).toBe('number');
+    expect(input.attributes('aria-label')).toBe('Top margin');
+    expect(wrapper.get('.sd-form-number__unit').attributes('aria-hidden')).toBe('true');
+    await input.setValue('1.5');
+    expect(onUpdate).toHaveBeenLastCalledWith(1.5);
+  });
+
+  it('steps with the pointer stepper without entering the tab order', async () => {
+    const onUpdate = vi.fn();
+    const wrapper = mount(FormNumberInput, {
+      props: { modelValue: 2, 'onUpdate:modelValue': onUpdate },
+      attrs: { min: '1', max: '3', step: '1' },
+    });
+    const [up, down] = wrapper.findAll('.sd-form-number__stepper button');
+    expect(up.attributes('tabindex')).toBe('-1');
+    await up.trigger('click');
+    expect(onUpdate).toHaveBeenLastCalledWith(3);
+    await down.trigger('click');
+    expect(onUpdate).toHaveBeenLastCalledWith(2);
+  });
+
+  it('does not step a disabled input', async () => {
+    const onUpdate = vi.fn();
+    const wrapper = mount(FormNumberInput, {
+      props: { modelValue: 2, 'onUpdate:modelValue': onUpdate },
+      attrs: { disabled: true },
+    });
+    await wrapper.get('.sd-form-number__stepper button').trigger('click');
+    expect(onUpdate).not.toHaveBeenCalled();
+  });
+});
+
+describe('FormSelect', () => {
+  it('binds the selected option and forwards attributes to the select', async () => {
+    const onUpdate = vi.fn();
+    const onChange = vi.fn();
+    const wrapper = mount(FormSelect, {
+      props: { modelValue: 'b', 'onUpdate:modelValue': onUpdate },
+      attrs: { onChange, 'data-sd-test': '' },
+      slots: { default: '<option value="a">A</option><option value="b">B</option>' },
+    });
+    const select = wrapper.get('select');
+    expect(select.element.value).toBe('b');
+    expect(select.attributes('data-sd-test')).toBe('');
+    expect(wrapper.get('.sd-form-select__chevron').attributes('aria-hidden')).toBe('true');
+    await select.setValue('a');
+    expect(onUpdate).toHaveBeenLastCalledWith('a');
+    expect(onChange).toHaveBeenCalled();
+  });
+});
+
+describe('FormCheckbox', () => {
+  it('toggles its model through the labelled checkbox', async () => {
+    const onUpdate = vi.fn();
+    const wrapper = mount(FormCheckbox, {
+      props: { modelValue: false, 'onUpdate:modelValue': onUpdate },
+      attrs: { 'data-sd-test': '' },
+      slots: { default: 'Same as whole table' },
+    });
+    const input = wrapper.get('input[type="checkbox"]');
+    expect(input.attributes('data-sd-test')).toBe('');
+    expect(wrapper.get('label').text()).toBe('Same as whole table');
+    await input.setValue(true);
+    expect(onUpdate).toHaveBeenLastCalledWith(true);
+  });
+});
+
+describe('FormSegmented', () => {
+  const options = [
+    { value: 'cell', label: 'Cell', attrs: { 'data-sd-scope': 'cell' } },
+    { value: 'table', label: 'Table', attrs: { 'data-sd-scope': 'table' } },
+  ] as const;
+
+  it('exposes a labelled group of pressed buttons and selects on click', async () => {
+    const onUpdate = vi.fn();
+    const wrapper = mount(FormSegmented, {
+      props: { modelValue: 'cell', options, ariaLabel: 'Apply to', 'onUpdate:modelValue': onUpdate },
+    });
+    expect(wrapper.get('[role="group"]').attributes('aria-label')).toBe('Apply to');
+    const buttons = wrapper.findAll('button');
+    expect(buttons.map((button) => button.attributes('aria-pressed'))).toEqual(['true', 'false']);
+    expect(buttons[1].attributes('data-sd-scope')).toBe('table');
+    await buttons[1].trigger('click');
+    expect(onUpdate).toHaveBeenLastCalledWith('table');
+  });
+
+  it('disables every option', () => {
+    const wrapper = mount(FormSegmented, {
+      props: { modelValue: 'cell', options, ariaLabel: 'Apply to', disabled: true },
+    });
+    expect(wrapper.findAll('button').every((button) => button.attributes('disabled') !== undefined)).toBe(true);
+  });
+});
+
+describe('DialogLayout', () => {
+  it('renders the shared chrome and reports header and footer actions', async () => {
+    const wrapper = mount(DialogLayout, {
+      props: {
+        title: 'Insert bookmark',
+        subtitle: 'Mark a place',
+        closeLabel: 'Close bookmark',
+        primaryLabel: 'Create',
+        secondaryLabel: 'Cancel',
+        primaryAttrs: { 'data-sd-save': '' },
+      },
+      attrs: { 'data-sd-bookmark-panel': '' },
+      slots: { default: '<p class="body">Body</p>' },
+    });
+    expect(wrapper.attributes('data-sd-bookmark-panel')).toBe('');
+    expect(wrapper.get('.sd-dialog-header h2').text()).toBe('Insert bookmark');
+    expect(wrapper.get('.sd-dialog-subtitle').text()).toBe('Mark a place');
+    expect(wrapper.find('.sd-dialog-body .body').exists()).toBe(true);
+    expect(wrapper.get('.sd-dialog-primary').attributes('data-sd-save')).toBe('');
+    const footer = wrapper.findAll('.sd-dialog-footer button').map((button) => button.text());
+    expect(footer).toEqual(['Cancel', 'Create']);
+    await wrapper.get('.sd-dialog-close').trigger('click');
+    await wrapper.get('.sd-dialog-secondary').trigger('click');
+    await wrapper.get('.sd-dialog-primary').trigger('click');
+    expect(Object.keys(wrapper.emitted())).toEqual(expect.arrayContaining(['close', 'secondary', 'primary']));
+  });
+
+  it('submits forms through a submit primary button without a separate primary event', async () => {
+    const onSubmit = vi.fn((event: Event) => event.preventDefault());
+    const wrapper = mount(DialogLayout, {
+      props: { as: 'form', title: 'Cross-reference', primaryLabel: 'Insert', primaryType: 'submit' },
+      attrs: { onSubmit },
+      attachTo: document.body,
+    });
+    expect(wrapper.element.tagName).toBe('FORM');
+    await wrapper.get('.sd-dialog-primary').trigger('click');
+    expect(wrapper.emitted('primary')).toBeUndefined();
+    await wrapper.trigger('submit');
+    expect(onSubmit).toHaveBeenCalled();
+    wrapper.unmount();
+  });
+
+  it('disables actions and omits the close button and footer when not asked for', () => {
+    const disabled = mount(DialogLayout, {
+      props: { title: 'T', closeLabel: 'Close', closeDisabled: true, primaryLabel: 'OK', primaryDisabled: true },
+    });
+    expect(disabled.get('.sd-dialog-close').attributes('disabled')).toBeDefined();
+    expect(disabled.get('.sd-dialog-primary').attributes('disabled')).toBeDefined();
+    const bare = mount(DialogLayout, { props: { title: 'T' } });
+    expect(bare.find('.sd-dialog-close').exists()).toBe(false);
+    expect(bare.find('.sd-dialog-footer').exists()).toBe(false);
+  });
+});
+
+describe('PopoverLayout', () => {
+  it('keeps keys inside and cancels on Escape when trapping keys', async () => {
+    const outer = vi.fn();
+    const wrapper = mount(PopoverLayout, { props: { title: 'Add link', trapKeys: true }, attachTo: document.body });
+    document.body.addEventListener('keydown', outer);
+    await wrapper.trigger('keydown', { key: 'Escape' });
+    await wrapper.trigger('keydown', { key: 'a' });
+    expect(wrapper.emitted('cancel')).toHaveLength(1);
+    expect(outer).not.toHaveBeenCalled();
+    document.body.removeEventListener('keydown', outer);
+    wrapper.unmount();
+  });
+
+  it('does not cancel while busy and lets keys bubble when not trapping', async () => {
+    const busy = mount(PopoverLayout, { props: { trapKeys: true, busy: true } });
+    await busy.trigger('keydown', { key: 'Escape' });
+    expect(busy.emitted('cancel')).toBeUndefined();
+
+    const outer = vi.fn();
+    const open = mount(PopoverLayout, { props: { title: 'Add link' }, attachTo: document.body });
+    document.body.addEventListener('keydown', outer);
+    await open.trigger('keydown', { key: 'Escape' });
+    expect(open.emitted('cancel')).toBeUndefined();
+    expect(outer).toHaveBeenCalled();
+    document.body.removeEventListener('keydown', outer);
+    open.unmount();
+  });
+
+  it('names an untitled popover with its aria label', () => {
+    const wrapper = mount(PopoverLayout, { props: { as: 'form', ariaLabel: 'Split cell' } });
+    expect(wrapper.element.tagName).toBe('FORM');
+    expect(wrapper.attributes('aria-label')).toBe('Split cell');
+    expect(wrapper.find('.sd-popover-title').exists()).toBe(false);
+  });
+});
+
+describe('LinkPopover', () => {
+  const base = { translate, canApply: true, openDisabled: false };
+
+  it('renders the add form with the public data-item hooks and applies on Enter', async () => {
+    const wrapper = mount(LinkPopover, { props: { ...base, mode: 'add', text: 'Terms', url: 'example.com' } });
+    expect(wrapper.get('.link-title').text()).toBe('Add link');
+    expect(wrapper.get<HTMLInputElement>('input[name="text"]').element.value).toBe('Terms');
+    expect(wrapper.get<HTMLInputElement>('input[name="link"]').element.value).toBe('example.com');
+    expect(wrapper.find('[data-item="btn-link-remove"]').exists()).toBe(false);
+    await wrapper.get('input[name="link"]').trigger('keydown', { key: 'Enter' });
+    await wrapper.get('[data-item="btn-link-apply"]').trigger('click');
+    await wrapper.get('[data-item="btn-link-open"]').trigger('click');
+    expect(wrapper.emitted('apply')).toHaveLength(2);
+    expect(wrapper.emitted('open')).toHaveLength(1);
+  });
+
+  it('shows remove when editing and disables actions while busy or invalid', async () => {
+    const wrapper = mount(LinkPopover, { props: { ...base, mode: 'edit', busy: true, urlInvalid: true } });
+    expect(wrapper.get('.link-title').text()).toBe('Edit link');
+    expect(wrapper.get('[data-item="btn-link-remove"]').attributes('disabled')).toBeDefined();
+    expect(wrapper.get('[data-item="btn-link-apply"]').attributes('disabled')).toBeDefined();
+    expect(wrapper.get('input[name="link"]').attributes('aria-invalid')).toBe('true');
+    await wrapper.setProps({ busy: false, canApply: false, openDisabled: true });
+    expect(wrapper.get('[data-item="btn-link-remove"]').attributes('disabled')).toBeUndefined();
+    expect(wrapper.get('[data-item="btn-link-apply"]').attributes('disabled')).toBeDefined();
+    expect(wrapper.get('[data-item="btn-link-open"]').attributes('disabled')).toBeDefined();
+  });
+
+  it('makes view mode read-only without actions', () => {
+    const wrapper = mount(LinkPopover, { props: { ...base, mode: 'view', url: 'https://example.com' } });
+    expect(wrapper.get('.link-title').text()).toBe('Link details');
+    expect(wrapper.get('input[name="link"]').attributes('readonly')).toBeDefined();
+    expect(wrapper.find('.sd-popover-actions').exists()).toBe(false);
+  });
+
+  it('offers keyboard-reachable anchor navigation', async () => {
+    const wrapper = mount(LinkPopover, { props: { ...base, mode: 'anchor', url: '#_Toc1' } });
+    expect(wrapper.get('.link-title').text()).toBe('Page anchor');
+    const link = wrapper.get('.go-to-anchor a');
+    expect(link.text()).toBe('Go to Toc1');
+    expect(link.attributes('href')).toBe('#');
+    await link.trigger('click');
+    expect(wrapper.emitted('go-to-anchor')).toHaveLength(1);
+    expect(wrapper.find('input').exists()).toBe(false);
+  });
+
+  it('reports errors as alerts and focuses the requested field', async () => {
+    const wrapper = mount(LinkPopover, {
+      props: { ...base, mode: 'add', autofocus: 'url', error: 'Could not apply link.' },
+      attachTo: document.body,
+    });
+    await nextTick();
+    expect(wrapper.get('[role="alert"]').text()).toBe('Could not apply link.');
+    expect(document.activeElement).toBe(wrapper.get('input[name="link"]').element);
+    wrapper.unmount();
+  });
+});
+
+describe('shared UI theming', () => {
+  const STYLED_PROPERTIES =
+    /^\s*(color|background|background-color|border-color|border-radius|font-size|font-weight|padding|gap|width|height|min-width|min-height|box-shadow|accent-color):\s*(.+);$/gm;
+
+  it('reads every themable value from a --sd-* token', () => {
+    const untokened: string[] = [];
+    for (const file of readdirSync(UI_DIR).filter((name) => name.endsWith('.vue'))) {
+      const css = readFileSync(resolve(UI_DIR, file), 'utf8').split('<style scoped>')[1] ?? '';
+      for (const match of css.matchAll(STYLED_PROPERTIES)) {
+        const value = match[2];
+        if (/var\(--sd-/.test(value)) continue;
+        if (/^(0|none|transparent|inherit|100%|auto|1px solid transparent|50%|\d+px)$/.test(value)) continue;
+        untokened.push(`${file}: ${match[1]}: ${value}`);
+      }
+    }
+    expect(untokened).toEqual([]);
+  });
+});

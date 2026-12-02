@@ -1,2 +1,2 @@
-div.link-title "Page anchor"
+div.sd-popover-title "Page anchor"
 a "Go to Toc1"

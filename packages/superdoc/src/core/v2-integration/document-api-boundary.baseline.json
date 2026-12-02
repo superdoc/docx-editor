@@ -20,7 +20,7 @@
   "internal/toolbar/built-in/default-items.ts": {
     "firstParty": 4
   },
-  "internal/toolbar/built-in/LinkInput.vue": {
+  "internal/toolbar/built-in/ToolbarLinkPopover.vue": {
     "firstParty": 2
   },
   "public/ui/create-super-doc-ui.ts": {

@@ -1,14 +1,14 @@
 import { mount } from '@vue/test-utils';
 import { describe, expect, it, vi } from 'vite-plus/test';
-import LinkInput from './LinkInput.vue';
+import ToolbarLinkPopover from './ToolbarLinkPopover.vue';
 
-describe('LinkInput', () => {
+describe('ToolbarLinkPopover', () => {
   it('loads clicked link text when the selection snapshot has no quoted text', async () => {
     const clickedElement = document.createElement('a');
     clickedElement.href = 'https://example.com/';
     clickedElement.textContent = 'Example link text';
 
-    const wrapper = mount(LinkInput, {
+    const wrapper = mount(ToolbarLinkPopover, {
       props: {
         href: 'https://example.com/',
         clickedElement,
@@ -33,7 +33,7 @@ describe('LinkInput', () => {
     clickedElement.href = 'https://example.com/';
     clickedElement.textContent = 'Super';
 
-    const wrapper = mount(LinkInput, {
+    const wrapper = mount(ToolbarLinkPopover, {
       props: {
         href: 'https://example.com/',
         clickedElement,
@@ -57,7 +57,7 @@ describe('LinkInput', () => {
   it('opens the current link in a new tab with noopener isolation', async () => {
     const open = vi.spyOn(window, 'open').mockImplementation(() => null);
     try {
-      const wrapper = mount(LinkInput, {
+      const wrapper = mount(ToolbarLinkPopover, {
         props: {
           href: 'https://example.com/',
           ui: {
@@ -80,7 +80,7 @@ describe('LinkInput', () => {
   it('submits edited link text with the href', async () => {
     const execute = vi.fn(() => ({ success: true }));
     const closePopover = vi.fn();
-    const wrapper = mount(LinkInput, {
+    const wrapper = mount(ToolbarLinkPopover, {
       props: {
         href: 'https://example.com/',
         closePopover,
@@ -125,7 +125,7 @@ describe('LinkInput', () => {
       start: { kind: 'text', blockId: 'p1', offset: 0 },
       end: { kind: 'text', blockId: 'p1', offset: 13 },
     };
-    const wrapper = mount(LinkInput, {
+    const wrapper = mount(ToolbarLinkPopover, {
       props: {
         textTarget,
         selectedText: 'Original text',
@@ -157,7 +157,7 @@ describe('LinkInput', () => {
 
   it('does not dismiss the popover when Remove rejects', async () => {
     const closePopover = vi.fn();
-    const wrapper = mount(LinkInput, {
+    const wrapper = mount(ToolbarLinkPopover, {
       props: {
         href: 'https://example.com/',
         closePopover,
@@ -176,7 +176,7 @@ describe('LinkInput', () => {
   it('omits text when editing an existing link with empty link text', async () => {
     const execute = vi.fn(() => ({ success: true }));
     const closePopover = vi.fn();
-    const wrapper = mount(LinkInput, {
+    const wrapper = mount(ToolbarLinkPopover, {
       props: {
         href: 'https://example.com/',
         closePopover,
@@ -209,7 +209,7 @@ describe('LinkInput', () => {
   it('submits edited link text when pressing Enter in the text field', async () => {
     const execute = vi.fn(() => ({ success: true }));
     const closePopover = vi.fn();
-    const wrapper = mount(LinkInput, {
+    const wrapper = mount(ToolbarLinkPopover, {
       props: {
         href: 'https://example.com/',
         closePopover,
@@ -243,7 +243,7 @@ describe('LinkInput', () => {
     const execute = vi.fn(() => ({ success: true }));
     const closePopover = vi.fn();
     const hyperlinkTarget = { storyId: 'main:/word/document.xml', hyperlinkNodeId: 'hl:1' };
-    const wrapper = mount(LinkInput, {
+    const wrapper = mount(ToolbarLinkPopover, {
       props: {
         href: 'https://example.com/',
         hyperlinkTarget,
@@ -271,7 +271,7 @@ describe('LinkInput', () => {
     const execute = vi.fn(() => ({ success: true }));
     const closePopover = vi.fn();
     const hyperlinkTarget = { storyId: 'main:/word/document.xml', hyperlinkNodeId: 'hl:1' };
-    const wrapper = mount(LinkInput, {
+    const wrapper = mount(ToolbarLinkPopover, {
       props: {
         href: 'https://example.com/',
         hyperlinkTarget,
@@ -303,7 +303,7 @@ describe('LinkInput', () => {
       calls.push('execute');
       return { success: true };
     });
-    const wrapper = mount(LinkInput, {
+    const wrapper = mount(ToolbarLinkPopover, {
       props: {
         restoreSelection,
         closePopover: vi.fn(),
@@ -330,7 +330,7 @@ describe('LinkInput', () => {
 
   it('trims surrounding whitespace before normalizing a pasted URL', async () => {
     const execute = vi.fn(() => ({ success: true }));
-    const wrapper = mount(LinkInput, {
+    const wrapper = mount(ToolbarLinkPopover, {
       props: {
         closePopover: vi.fn(),
         ui: {
@@ -359,7 +359,7 @@ describe('LinkInput', () => {
       start: { kind: 'text', blockId: 'p1', offset: 6 },
       end: { kind: 'text', blockId: 'p1', offset: 11 },
     };
-    const wrapper = mount(LinkInput, {
+    const wrapper = mount(ToolbarLinkPopover, {
       props: {
         textTarget,
         closePopover: vi.fn(),

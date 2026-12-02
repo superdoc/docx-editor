@@ -43,7 +43,7 @@
     "src/helpers/v2-selection-toolbar-component.test.ts",
     "src/helpers/v2-sidebar-toggle-component.test.ts",
     "src/internal/toolbar/built-in-toolbar.test.ts",
-    "src/internal/toolbar/built-in/LinkInput.test.ts",
+    "src/internal/toolbar/built-in/ToolbarLinkPopover.test.ts",
     "src/internal/toolbar/built-in/default-items-font-size.test.ts",
     "src/internal/toolbar/built-in/default-items-link-aria.test.ts",
     "src/internal/toolbar/built-in/default-items-link-navigation.test.ts",

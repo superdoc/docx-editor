@@ -137,9 +137,6 @@ describe('useLinkPopover', () => {
     expect(request.component).toBeDefined();
     expect(request.props).toMatchObject({
       href: 'https://example.com',
-      target: '_blank',
-      rel: 'noopener',
-      tooltip: 'Example',
       documentMode: 'editing',
       ui,
     });

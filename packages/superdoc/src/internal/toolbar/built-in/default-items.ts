@@ -17,7 +17,7 @@ import StyleButtonsList from './StyleButtonsList.vue';
 import { localizedBulletStyleButtons, numberedStyleButtons } from './list-style-buttons.js';
 import DocumentMode from './DocumentMode.vue';
 import LinkedStyle from './LinkedStyle.vue';
-import LinkInput from './LinkInput.vue';
+import ToolbarLinkPopover from './ToolbarLinkPopover.vue';
 import AIWriter from './AIWriter.vue';
 import { renderColorOptions } from './color-dropdown-helpers.js';
 import { refocusEditorSurface } from './toolbar-focus-helpers.js';
@@ -591,7 +591,7 @@ export const makeDefaultItems = ({
     };
 
     return h('div', {}, [
-      h(LinkInput as Component, {
+      h(ToolbarLinkPopover as Component, {
         ui: superToolbar.ui,
         linkItem: link,
         textTarget: selectionTarget,

@@ -1,6 +1,6 @@
 import { markRawComponent } from '../helpers/mark-raw-component.js';
 import type { HyperlinkTarget, TextAddress } from '@superdoc/document-api';
-import LinkInput from '../internal/toolbar/built-in/LinkInput.vue';
+import ToolbarLinkPopover from '../internal/toolbar/built-in/ToolbarLinkPopover.vue';
 import { scrollToElement } from '../internal/toolbar/built-in/scroll-helpers.js';
 import { isPlainObject, isThenable } from '../helpers/object-guards.js';
 import type { SurfaceManager } from '../core/surface-manager.js';
@@ -780,12 +780,9 @@ export function useLinkPopover({
       if (generation !== openGeneration) return;
       openSurfaceDeferred(ctx, {
         ...sharedFloatingConfig(ctx),
-        component: markRawComponent(LinkInput),
+        component: markRawComponent(ToolbarLinkPopover),
         props: {
           href: hyperlinkTarget?.href || ctx.href,
-          target: ctx.target,
-          rel: ctx.rel,
-          tooltip: ctx.tooltip,
           clickedElement: ctx.element,
           hyperlinkTarget,
           hyperlinkText: hyperlinkTarget?.text,

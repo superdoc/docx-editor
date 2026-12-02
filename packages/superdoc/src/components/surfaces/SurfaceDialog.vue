@@ -210,7 +210,6 @@ onBeforeUnmount(() => {
   padding: var(--sd-ui-surface-content-padding);
 }
 
-/* Built-in dialogs share chrome while their components own fields and actions. */
 .sd-surface-dialog:has(.sd-dialog-content) {
   display: flex;
   flex-direction: column;
@@ -234,21 +233,35 @@ onBeforeUnmount(() => {
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding: 14px 16px;
-  border-bottom: 1px solid var(--sd-ui-surface-border, #e4e7ec);
+  padding: var(--sd-ui-dialog-header-padding, 14px 16px);
+  border-bottom: 1px solid var(--sd-ui-dialog-header-border, var(--sd-ui-surface-border, #e4e7ec));
+}
+.sd-surface-dialog :deep(.sd-dialog-heading) {
+  min-width: 0;
 }
 .sd-surface-dialog :deep(.sd-dialog-header h2) {
   margin: 0;
-  font-size: 18px;
-  font-weight: 650;
+  font-size: var(--sd-ui-dialog-title-font-size, 18px);
+  font-weight: var(--sd-ui-dialog-title-font-weight, 650);
   letter-spacing: -0.01em;
+}
+.sd-surface-dialog :deep(.sd-dialog-subtitle) {
+  margin: 4px 0 0;
+  color: var(--sd-ui-dialog-subtitle-text, var(--sd-ui-dialog-text-muted, #667085));
+  font-size: var(--sd-ui-dialog-subtitle-font-size, 12px);
+}
+.sd-surface-dialog :deep(.sd-dialog-header-actions) {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 12px;
 }
 .sd-surface-dialog :deep(.sd-dialog-close) {
   display: grid;
   flex: none;
   place-items: center;
-  width: 36px;
-  height: 36px;
+  width: var(--sd-ui-dialog-close-size, 36px);
+  height: var(--sd-ui-dialog-close-size, 36px);
   padding: 0;
   border: 0;
   border-radius: 6px;
@@ -258,40 +271,62 @@ onBeforeUnmount(() => {
   line-height: 1;
   cursor: pointer;
 }
-.sd-surface-dialog :deep(.sd-dialog-close:hover) {
+.sd-surface-dialog :deep(.sd-dialog-close:hover:not(:disabled)) {
   background: var(--sd-ui-hover-bg, #f2f4f7);
+}
+.sd-surface-dialog :deep(.sd-dialog-close:focus-visible) {
+  outline: 2px solid var(--sd-ui-focus-ring, var(--sd-ui-action, #1355ff));
+  outline-offset: 2px;
+}
+.sd-surface-dialog :deep(.sd-dialog-close:disabled) {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+.sd-surface-dialog :deep(.sd-dialog-body) {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: var(--sd-ui-dialog-body-gap, 12px);
+  min-height: 0;
+  padding: var(--sd-ui-dialog-body-padding, 16px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.sd-surface-dialog :deep(.sd-dialog-body--flush) {
+  gap: 0;
+  padding: 0;
 }
 .sd-surface-dialog :deep(.sd-dialog-footer) {
   display: flex;
   flex: none;
   align-items: center;
   justify-content: flex-end;
-  gap: 8px;
-  padding: 10px 16px;
-  border-top: 1px solid var(--sd-ui-surface-border, #eaecf0);
-  background: var(--sd-ui-surface-bg, #fff);
+  gap: var(--sd-ui-dialog-footer-gap, 8px);
+  padding: var(--sd-ui-dialog-footer-padding, 10px 16px);
+  border-top: 1px solid var(--sd-ui-dialog-footer-border, var(--sd-ui-surface-border, #eaecf0));
+  background: var(--sd-ui-dialog-footer-bg, var(--sd-ui-surface-bg, #fff));
 }
-.sd-surface-dialog :deep(.sd-dialog-footer button) {
-  min-width: 72px;
-  min-height: 32px;
-  padding: 7px 12px;
-  border-radius: 6px;
+.sd-surface-dialog :deep(.sd-dialog-footer button:not(.sd-form-button)) {
+  min-width: var(--sd-ui-button-min-width, 72px);
+  min-height: var(--sd-ui-button-min-height, 32px);
+  padding: var(--sd-ui-button-padding, 7px 12px);
+  border-radius: var(--sd-ui-button-radius, 6px);
   font: inherit;
-  font-size: 12px;
-  font-weight: 600;
+  font-size: var(--sd-ui-button-font-size, 12px);
+  font-weight: var(--sd-ui-button-font-weight, 600);
   cursor: pointer;
 }
-.sd-surface-dialog :deep(.sd-dialog-secondary) {
-  border: 1px solid var(--sd-ui-surface-border, #cfd4dc);
-  background: var(--sd-ui-surface-bg, #fff);
-  color: var(--sd-ui-text, #344054);
+.sd-surface-dialog :deep(.sd-dialog-secondary:not(.sd-form-button)) {
+  border: 1px solid var(--sd-ui-button-secondary-border, var(--sd-ui-surface-border, #cfd4dc));
+  background: var(--sd-ui-button-secondary-bg, var(--sd-ui-surface-bg, #fff));
+  color: var(--sd-ui-button-secondary-text, var(--sd-ui-text, #344054));
 }
-.sd-surface-dialog :deep(.sd-dialog-primary) {
-  border: 1px solid var(--sd-ui-action, #3367d6);
-  background: var(--sd-ui-action, #3367d6);
-  color: var(--sd-ui-action-text, #fff);
+.sd-surface-dialog :deep(.sd-dialog-primary:not(.sd-form-button)) {
+  border: 1px solid var(--sd-ui-button-primary-bg, var(--sd-ui-action, #3367d6));
+  background: var(--sd-ui-button-primary-bg, var(--sd-ui-action, #3367d6));
+  color: var(--sd-ui-button-primary-text, var(--sd-ui-action-text, #fff));
 }
-.sd-surface-dialog :deep(.sd-dialog-footer button:disabled) {
+.sd-surface-dialog :deep(.sd-dialog-footer button:not(.sd-form-button):disabled) {
   cursor: not-allowed;
   opacity: 0.55;
 }

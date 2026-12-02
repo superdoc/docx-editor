@@ -60,7 +60,9 @@ if (!searchIndex.ok) {
     failures.push(`${searchIndexPath}: expected application/json, got ${contentType || 'no content type'}`);
   }
   if (!/^(br|gzip)$/u.test(contentEncoding)) {
-    failures.push(`${searchIndexPath}: expected a compressed response, got ${contentEncoding || 'no content encoding'}`);
+    failures.push(
+      `${searchIndexPath}: expected a compressed response, got ${contentEncoding || 'no content encoding'}`,
+    );
   }
   if ((await searchIndex.text()).length < 1000) {
     failures.push(`${searchIndexPath}: the index is too small to contain the documentation`);

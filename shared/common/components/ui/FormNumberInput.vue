@@ -29,10 +29,14 @@ defineExpose({
       <span v-if="unit" class="sd-form-number__unit" aria-hidden="true">{{ unit }}</span>
       <span class="sd-form-number__stepper" aria-hidden="true">
         <button type="button" tabindex="-1" @mousedown.prevent @click="step(1)">
-          <svg viewBox="0 0 10 6" width="8" height="5"><path d="M1 5 5 1l4 4" fill="none" stroke="currentColor" stroke-width="1.4" /></svg>
+          <svg viewBox="0 0 10 6" width="8" height="5">
+            <path d="M1 5 5 1l4 4" fill="none" stroke="currentColor" stroke-width="1.4" />
+          </svg>
         </button>
         <button type="button" tabindex="-1" @mousedown.prevent @click="step(-1)">
-          <svg viewBox="0 0 10 6" width="8" height="5"><path d="m1 1 4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.4" /></svg>
+          <svg viewBox="0 0 10 6" width="8" height="5">
+            <path d="m1 1 4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.4" />
+          </svg>
         </button>
       </span>
     </template>

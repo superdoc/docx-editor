@@ -71,8 +71,7 @@ const selectAttrs = computed(() => {
 
 .sd-form-select__control:focus-visible {
   border-color: var(--sd-ui-input-focus-border, var(--sd-ui-action, #1355ff));
-  box-shadow: 0 0 0 3px
-    var(--sd-ui-input-focus-ring, color-mix(in srgb, var(--sd-ui-action, #1355ff) 15%, transparent));
+  box-shadow: 0 0 0 3px var(--sd-ui-input-focus-ring, color-mix(in srgb, var(--sd-ui-action, #1355ff) 15%, transparent));
 }
 
 .sd-form-select__control:disabled {

@@ -264,7 +264,12 @@ onBeforeUnmount(() => {
               />
             </label>
             <div class="sd-watermark__presets" :aria-label="t('watermark.presetsAriaLabel')">
-              <FormButton v-for="(preset, index) in presets" :key="index" size="compact" @click="patch({ text: preset })">
+              <FormButton
+                v-for="(preset, index) in presets"
+                :key="index"
+                size="compact"
+                @click="patch({ text: preset })"
+              >
                 {{ preset }}
               </FormButton>
             </div>

@@ -100,7 +100,11 @@ describe('Menu', () => {
     await menu.trigger('keydown', { key: 'End' });
     await menu.trigger('keydown', { key: 'ArrowRight' });
     await menu.trigger('keydown', { key: ' ' });
-    expect(wrapper.emitted('select')?.map(([item]) => (item as { id: string }).id)).toEqual(['cut', 'insert', 'insert']);
+    expect(wrapper.emitted('select')?.map(([item]) => (item as { id: string }).id)).toEqual([
+      'cut',
+      'insert',
+      'insert',
+    ]);
 
     await menu.trigger('keydown', { key: 'Escape' });
     expect(wrapper.emitted('cancel')).toHaveLength(1);
@@ -114,7 +118,9 @@ describe('Menu', () => {
     expect(event.defaultPrevented).toBe(true);
     expect(wrapper.emitted('update:highlighted')).toEqual([[2]]);
     const ignored = new KeyboardEvent('keydown', { key: 'a', cancelable: true });
-    expect((wrapper.vm as unknown as { handleKeydown(event: KeyboardEvent): boolean }).handleKeydown(ignored)).toBe(false);
+    expect((wrapper.vm as unknown as { handleKeydown(event: KeyboardEvent): boolean }).handleKeydown(ignored)).toBe(
+      false,
+    );
     expect(ignored.defaultPrevented).toBe(false);
     wrapper.unmount();
   });
@@ -158,7 +164,10 @@ describe('Menu', () => {
   });
 
   it('adds host classes and renders without the surface when embedded', () => {
-    const wrapper = mountMenu({ surface: false, classes: { item: 'host-item', icon: 'host-icon', label: 'host-label' } });
+    const wrapper = mountMenu({
+      surface: false,
+      classes: { item: 'host-item', icon: 'host-icon', label: 'host-label' },
+    });
     expect(wrapper.get('[role="menu"]').classes()).not.toContain('sd-menu-surface');
     expect(wrapper.findAll('.host-item')).toHaveLength(4);
     expect(wrapper.findAll('.host-icon')).toHaveLength(4);
@@ -173,19 +182,42 @@ describe('Menu theming', () => {
   const menuSource = readFileSync(require.resolve('@superdoc/common/components/menu/Menu.vue'), 'utf-8');
   const style = menuSource.slice(menuSource.indexOf('<style>'));
   const variables = readFileSync(resolve(here, '../../assets/styles/helpers/variables.css'), 'utf-8');
-  const defaults = new Map([...variables.matchAll(/(--sd-ui-menu-[\w-]+):\s*([^;]+);/g)].map((m) => [m[1], m[2].trim()]));
+  const defaults = new Map(
+    [...variables.matchAll(/(--sd-ui-menu-[\w-]+):\s*([^;]+);/g)].map((m) => [m[1], m[2].trim()]),
+  );
 
   it('reads every value from a menu token whose fallback matches its default', () => {
     const declarations = [...style.matchAll(/^\s+([a-z-]+):\s*([^;]+);/gm)];
     const literal = declarations.filter(
       ([, property, value]) =>
         !value.includes('var(--sd-ui-menu-') &&
-        !['display', 'flex', 'flex-direction', 'align-items', 'justify-content', 'box-sizing', 'width', 'height', 'border', 'background', 'font', 'text-align', 'cursor', 'outline', 'user-select', 'line-height', 'fill'].includes(property),
+        ![
+          'display',
+          'flex',
+          'flex-direction',
+          'align-items',
+          'justify-content',
+          'box-sizing',
+          'width',
+          'height',
+          'border',
+          'background',
+          'font',
+          'text-align',
+          'cursor',
+          'outline',
+          'user-select',
+          'line-height',
+          'fill',
+        ].includes(property),
     );
     expect(literal.map(([declaration]) => declaration.trim())).toEqual([]);
 
     const mismatched = [...style.matchAll(/var\((--sd-ui-menu-[\w-]+),\s*([^;]+?)\);/g)]
-      .map(([, name, fallback]) => ({ name, fallback: fallback.replace(/^var\(--sd-ui-menu-text-muted, (.+)\)$/, '$1') }))
+      .map(([, name, fallback]) => ({
+        name,
+        fallback: fallback.replace(/^var\(--sd-ui-menu-text-muted, (.+)\)$/, '$1'),
+      }))
       .filter(({ name }) => defaults.has(name) && !defaults.get(name)!.startsWith('var('))
       .filter(({ name, fallback }) => defaults.get(name) !== fallback);
     expect(mismatched).toEqual([]);

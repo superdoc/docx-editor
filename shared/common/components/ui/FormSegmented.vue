@@ -53,7 +53,10 @@ defineProps<{
 
 .sd-form-segmented__option.is-active {
   background: var(--sd-ui-segmented-active-bg, var(--sd-ui-dialog-bg, #fff));
-  box-shadow: var(--sd-ui-segmented-active-shadow, var(--sd-ui-dialog-segmented-active-shadow, 0 1px 2px rgba(16, 24, 40, 0.12)));
+  box-shadow: var(
+    --sd-ui-segmented-active-shadow,
+    var(--sd-ui-dialog-segmented-active-shadow, 0 1px 2px rgba(16, 24, 40, 0.12))
+  );
   color: var(--sd-ui-segmented-active-text, var(--sd-ui-dialog-selected-text, #174ea6));
 }
 

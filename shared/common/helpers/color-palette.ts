@@ -13,7 +13,9 @@ export interface ColorPickerSection {
 export type ColorPickerPalette = readonly ColorPickerSection[];
 
 export function defaultColorPalette(nameOf: (key: ColorNameKey) => string): ColorPickerPalette {
-  return [{ rows: COLOR_PALETTE.map((row) => row.map(({ hex, nameKey }) => ({ value: `#${hex}`, label: nameOf(nameKey) }))) }];
+  return [
+    { rows: COLOR_PALETTE.map((row) => row.map(({ hex, nameKey }) => ({ value: `#${hex}`, label: nameOf(nameKey) }))) },
+  ];
 }
 
 export function normalizeColor(value: string | null | undefined): string | null {

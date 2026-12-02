@@ -10,6 +10,8 @@ export const loading = {
   failureTitle: "Couldn't open document",
   failureLabel: '{title}. {message}',
   failureCollaborationAccessDenied: 'The collaboration server rejected access to this room.',
+  failureCollaborationBoundedTransferUnavailable:
+    'The collaboration endpoint does not support the bounded transfer required for this document.',
   failureCollaborationConnectionFailed: 'The collaboration connection failed.',
   failureCollaborationSyncTimeout: 'The collaboration room did not finish synchronizing in time.',
   failureWorkerInitFailed: 'The background document worker could not start, so this document cannot be opened here.',

@@ -689,6 +689,8 @@ export interface V2YWebsocketCollaborationConfig {
   params?: Record<string, string> | null;
   /** Maximum initial synchronization wait in milliseconds. Defaults to 30,000. */
   syncTimeoutMs?: number;
+  /** Require the endpoint to negotiate bounded transfer before sending or loading document state. */
+  requireBoundedTransfer?: boolean;
   /** Explicit room operation. Defaults to `'join'`; `'create'` never joins an existing room. */
   roomMode?: 'join' | 'create' | 'create-or-join';
 }
@@ -719,6 +721,8 @@ export interface V2HocuspocusCollaborationConfig {
   token?: string | (() => string | Promise<string>);
   /** Maximum initial synchronization wait in milliseconds. Defaults to 30,000. */
   syncTimeoutMs?: number;
+  /** Require the endpoint to negotiate bounded transfer before sending or loading document state. */
+  requireBoundedTransfer?: boolean;
   /** Explicit room operation. Defaults to `'join'`; `'create'` never joins an existing room. */
   roomMode?: 'join' | 'create' | 'create-or-join';
   /**
@@ -754,6 +758,8 @@ export interface V2LiveblocksCollaborationConfig {
   baseUrl?: string;
   /** Maximum initial synchronization wait in milliseconds. Defaults to 30,000. */
   syncTimeoutMs?: number;
+  /** Require the endpoint to negotiate bounded transfer before sending or loading document state. */
+  requireBoundedTransfer?: boolean;
   /** Explicit room operation. Defaults to `'join'`; `'create'` never joins an existing room. */
   roomMode?: 'join' | 'create' | 'create-or-join';
 }
@@ -771,6 +777,8 @@ export interface V2ProviderExtensionCollaborationConfig {
   token?: string | (() => string | Promise<string>);
   /** Maximum initial synchronization wait in milliseconds. Defaults to 30,000. */
   syncTimeoutMs?: number;
+  /** Require the endpoint to negotiate bounded transfer before sending or loading document state. */
+  requireBoundedTransfer?: boolean;
   /** Explicit room operation. Defaults to `'join'`; `'create'` never joins an existing room. */
   roomMode?: 'join' | 'create' | 'create-or-join';
 }

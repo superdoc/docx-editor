@@ -165,6 +165,7 @@
     "test": "vp test"
   },
   "dependencies": {
+    "@hocuspocus/provider": "catalog:",
     "@superdoc/docx-engine": "0.28.0",
     "@types/async-lock": "^1.4.2",
     "@types/ws": "catalog:",
@@ -179,8 +180,7 @@
     "y-websocket": "catalog:"
   },
   "peerDependencies": {
-    "@hocuspocus/provider": "^2.13.6",
-    "@hocuspocus/server": "^2.15.3",
+    "@hocuspocus/server": "^2.15.3 || ^3.4.4 || ^4.2.0",
     "@liveblocks/client": "^3.15.5",
     "@liveblocks/yjs": "^3.15.5",
     "pdfjs-dist": "^5.4.296",
@@ -205,7 +205,6 @@
     }
   },
   "devDependencies": {
-    "@hocuspocus/provider": "catalog:",
     "@hocuspocus/server": "2.15.3",
     "@liveblocks/client": "catalog:",
     "@liveblocks/yjs": "catalog:",

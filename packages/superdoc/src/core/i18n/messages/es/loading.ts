@@ -12,6 +12,8 @@ export const loading = {
   failureTitle: 'No se pudo abrir el documento',
   failureLabel: '{title}. {message}',
   failureCollaborationAccessDenied: 'El servidor de colaboración denegó el acceso a esta sala.',
+  failureCollaborationBoundedTransferUnavailable:
+    'El servidor de colaboración no admite la transferencia en bloques que requiere este documento.',
   failureCollaborationConnectionFailed: 'Error en la conexión de colaboración.',
   failureCollaborationSyncTimeout: 'La sala de colaboración no terminó de sincronizarse a tiempo.',
   failureWorkerInitFailed:

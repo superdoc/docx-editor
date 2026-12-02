@@ -63,6 +63,7 @@ interface TransferMetadata {
 interface Transfer extends TransferMetadata {
   path: string;
   offset: number;
+  rejection?: { code: number; reason: string };
 }
 
 type UploadTransfer = Transfer & { reusePreparedUpdate: boolean };
@@ -137,6 +138,10 @@ async function fileSize(file: string): Promise<number | undefined> {
   }
 }
 
+function isTerminalUploadClose(code: number): boolean {
+  return code === 1009 || code === 4400 || code === 4401 || code === 4403;
+}
+
 async function readTransfer(path: string, id: string, direction: 'upload' | 'download'): Promise<Transfer | undefined> {
   const size = await fileSize(path + '.data');
   if (size === undefined || !existsSync(path + '.json')) return;
@@ -150,17 +155,27 @@ async function readTransfer(path: string, id: string, direction: 'upload' | 'dow
       !Number.isSafeInteger(offset) || offset < 0 || offset > meta.length || offset > size) {
     throw new Error('Invalid collaboration transfer checkpoint.');
   }
-  return { id, path, offset, length: meta.length, digest: meta.digest, createAttemptId: attemptId };
+  const transfer: Transfer = { id, path, offset, length: meta.length, digest: meta.digest, createAttemptId: attemptId };
+  if ('rejection' in meta) {
+    const rejection = meta.rejection;
+    if (direction !== 'upload' || offset !== meta.length || typeof rejection !== 'object' || !rejection ||
+        !('code' in rejection) || typeof rejection.code !== 'number' || !isTerminalUploadClose(rejection.code) ||
+        !('reason' in rejection) || typeof rejection.reason !== 'string') {
+      throw new Error('Invalid collaboration upload rejection.');
+    }
+    transfer.rejection = { code: rejection.code, reason: rejection.reason };
+  }
+  return transfer;
 }
 
-function acknowledgedValue(connection: Connection, bytes: Uint8Array, updateOnly = false): Uint8Array | undefined {
+function acknowledgedUpdate(address: string, bytes: Uint8Array, updateOnly = false): { type: number; payload: Uint8Array } | undefined {
   const decoder = createDecoder(bytes);
-  if (readVarString(decoder) !== connection.document.name) throw new Error('Unexpected room in collaboration transfer.');
+  if (readVarString(decoder) !== address) throw new Error('Unexpected room in collaboration transfer.');
   const type = readVarUint(decoder);
   if (type === BOUNDED_MESSAGE_TYPE) throw new Error('Unexpected nested collaboration transfer.');
   if (type !== 0) return;
   const syncType = readVarUint(decoder);
-  return syncType === 2 || (!updateOnly && syncType === 1) ? readVarUint8Array(decoder) : undefined;
+  return syncType === 2 || (!updateOnly && syncType === 1) ? { type: syncType, payload: readVarUint8Array(decoder) } : undefined;
 }
 
 function isSyncStepOne(messageType: number, decoder: Decoder): boolean {
@@ -244,6 +259,10 @@ export function createHocuspocusBoundedTransport(options: HocuspocusBoundedTrans
 
   function attach(connection: Connection, generation: string): (bytes: Uint8Array) => void {
     const room = connection.document.name;
+    const address = 'messageAddress' in connection && typeof connection.messageAddress === 'string'
+      ? connection.messageAddress
+      : room;
+    const updateOrigin = 'messageAddress' in connection ? { source: 'connection', connection } : connection;
     const directory = join(options.directory, sha256(JSON.stringify([room, generation, options.principal?.(connection) ?? ''])));
     const snapshots = join(options.directory, sha256(JSON.stringify([room, generation])));
     if (mkdirSync(directory, { recursive: true, mode: 0o700 }) !== undefined) syncDirectory(options.directory);
@@ -267,7 +286,7 @@ export function createHocuspocusBoundedTransport(options: HocuspocusBoundedTrans
     const usable = () => !closed && connection.webSocket.readyState === 1;
     const current = () => usable() && options.generation(connection) === generation;
     const send = (kind: TransferMessage, body: (encoder: Encoder) => void) => {
-      if (usable()) nativeSend(frame(room, kind, body));
+      if (usable()) nativeSend(frame(address, kind, body));
     };
     const sendOffset = (kind: TransferMessage, transfer: Transfer, offset = transfer.offset) => send(kind, encoder => {
       writeVarString(encoder, transfer.id);
@@ -347,15 +366,15 @@ export function createHocuspocusBoundedTransport(options: HocuspocusBoundedTrans
       }
       if (preparedEcho?.update && !preparedEcho.suppressed && bytes.byteLength > preparedEcho.update.byteLength &&
           current() && !connection.readOnly) {
-        const update = acknowledgedValue(connection, bytes, true);
+        const update = acknowledgedUpdate(address, bytes, true)?.payload;
         if (update && Buffer.compare(preparedEcho.update, update) === 0) {
           preparedEcho.suppressed = true;
           return;
         }
       }
       if (applyingUpload && bytes.byteLength > BOUNDED_MESSAGE_BYTES) {
-        const update = acknowledgedValue(connection, bytes);
-        if (update && Buffer.compare(applyingUpload, update) === 0) return;
+        const update = acknowledgedUpdate(address, bytes);
+        if (update && Buffer.compare(applyingUpload, update.payload) === 0) return;
       }
       if (download || awaitingDownloadIntent) {
         if (bytes.byteLength > BOUNDED_MESSAGE_BYTES) {
@@ -438,64 +457,101 @@ export function createHocuspocusBoundedTransport(options: HocuspocusBoundedTrans
           throw new Error('Collaboration upload integrity validation failed.');
         }
         const attemptId = transfer.createAttemptId;
-        const update = attemptId ? bytes : acknowledgedValue(connection, bytes);
-        if (!attemptId) await connection.callbacks.beforeHandleMessage(connection, bytes);
-        if (!current() || upload !== transfer) return;
-        if (update) {
-          if (attemptId) {
-            if (connection.readOnly || !creation) {
-              fail(4403, 'Collaboration room does not allow this creation');
-              return;
-            }
-            try {
-              await creation.commit(options, connection, attemptId, update, transfer.reusePreparedUpdate ? (origin, apply) => {
-                const document = connection.document;
-                const onUpdate = document.callbacks.onUpdate;
-                const echo: NonNullable<typeof preparedEcho> = { suppressed: false };
-                preparedEcho = echo;
-                // SD-5723: Yjs can normalize the committed seed before broadcasting. Match that actual update.
-                document.onUpdate((doc, transactionOrigin, bytes) => {
-                  onUpdate.call(document.callbacks, doc, transactionOrigin, bytes);
-                  echo.update = Object.is(transactionOrigin, origin) ? bytes : undefined;
-                });
-                try {
-                  apply();
-                  reusePreparedUpdate = echo.suppressed;
-                } finally {
-                  document.onUpdate(onUpdate);
-                  preparedEcho = undefined;
-                }
-              } : undefined);
-            } catch {
-              send(TransferMessage.Rejected, encoder => writeVarString(encoder, transfer.id));
-              release(transfer);
-              upload = undefined;
-              return;
-            }
-          } else if (connection.readOnly) {
-            if (!snapshotContainsUpdate(snapshot(connection.document), update)) {
-              fail(4403, 'Collaboration room is read-only');
-              return;
-            }
-          } else {
-            decodeUpdateV2(update, ValidationDecoder);
-            applyingUpload = update;
-            try {
-              applyUpdate(connection.document, update, connection);
-            } finally {
-              applyingUpload = undefined;
-            }
-            try {
-              await options.persist(connection);
-            } catch {
-              fail(1013, 'Collaboration upload is awaiting storage');
-              return;
-            }
+        if (attemptId) {
+          if (connection.readOnly || !creation) {
+            fail(4403, 'Collaboration room does not allow this creation');
+            return;
+          }
+          try {
+            await creation.commit(options, connection, attemptId, bytes, transfer.reusePreparedUpdate ? (origin, apply) => {
+              const document = connection.document;
+              const onUpdate = document.callbacks.onUpdate;
+              const echo: NonNullable<typeof preparedEcho> = { suppressed: false };
+              preparedEcho = echo;
+              // SD-5723: Yjs can normalize the committed seed before broadcasting. Match that actual update.
+              document.onUpdate((doc, transactionOrigin, bytes) => {
+                onUpdate.call(document.callbacks, doc, transactionOrigin, bytes);
+                echo.update = Object.is(transactionOrigin, origin) ? bytes : undefined;
+              });
+              try {
+                apply();
+                reusePreparedUpdate = echo.suppressed;
+              } finally {
+                document.onUpdate(onUpdate);
+                preparedEcho = undefined;
+              }
+            } : undefined);
+          } catch {
+            send(TransferMessage.Rejected, encoder => writeVarString(encoder, transfer.id));
+            release(transfer);
+            upload = undefined;
+            return;
           }
         } else {
-          const message = new IncomingMessage(bytes);
-          message.writeVarString(message.readVarString());
-          new MessageReceiver(message, connection.logger).apply(connection.document, connection);
+          const sync = acknowledgedUpdate(address, bytes);
+          const callbacks = connection.callbacks;
+          await callbacks.beforeHandleMessage(connection, bytes);
+          if (!current() || upload !== transfer) return;
+          let pendingClose: Transfer['rejection'];
+          function rejectUpload(code: number, reason: string): void {
+            pendingClose = { code, reason };
+            if (isTerminalUploadClose(code)) {
+              const { id, length, digest } = transfer;
+              durableWrite(directory, transfer.path + '.json', JSON.stringify({ id, length, digest, rejection: pendingClose }));
+            }
+          }
+          try {
+            if (sync) {
+              const update = sync.payload;
+              if ('beforeSync' in callbacks && typeof callbacks.beforeSync === 'function') {
+                try {
+                  await callbacks.beforeSync(connection, sync);
+                } catch (error) {
+                  // SD-5723: hosts exposing beforeSync default to ResetConnection when a hook omits a close code.
+                  const event = error !== null && typeof error === 'object' ? error : {};
+                  const code = 'code' in event && typeof event.code === 'number' ? event.code : 4205;
+                  const reason = 'reason' in event && typeof event.reason === 'string'
+                    ? event.reason : 'Reset Connection';
+                  rejectUpload(code, reason);
+                  return;
+                }
+                if (!current() || upload !== transfer) return;
+              }
+              if (connection.readOnly) {
+                if (!snapshotContainsUpdate(snapshot(connection.document), update)) {
+                  rejectUpload(4403, 'Collaboration room is read-only');
+                  return;
+                }
+              } else {
+                decodeUpdateV2(update, ValidationDecoder);
+                applyingUpload = update;
+                try {
+                  applyUpdate(connection.document, update, updateOrigin);
+                } finally {
+                  applyingUpload = undefined;
+                }
+                try {
+                  await options.persist(connection);
+                } catch {
+                  rejectUpload(1013, 'Collaboration upload is awaiting storage');
+                  return;
+                }
+              }
+            } else {
+              const message = new IncomingMessage(bytes);
+              message.writeVarString(message.readVarString());
+              await new MessageReceiver(message, connection.logger).apply(connection.document, connection);
+            }
+          } finally {
+            if (typeof callbacks.afterHandleMessage === 'function') {
+              try {
+                await callbacks.afterHandleMessage(connection, bytes);
+              } catch (error) {
+                console.error('Hocuspocus afterHandleMessage failed for a bounded upload', error);
+              }
+            }
+            if (pendingClose) fail(pendingClose.code, pendingClose.reason);
+          }
         }
         if (options.generation(connection) !== generation) {
           fail(4403, 'Collaboration room generation changed');
@@ -551,6 +607,10 @@ export function createHocuspocusBoundedTransport(options: HocuspocusBoundedTrans
           }
           if (metadata.length !== transfer.length || metadata.digest !== transfer.digest || metadata.createAttemptId !== transfer.createAttemptId) {
             throw new Error('Mismatched collaboration upload checkpoint.');
+          }
+          if (transfer.rejection) {
+            fail(transfer.rejection.code, transfer.rejection.reason);
+            return;
           }
           upload = { ...transfer, reusePreparedUpdate: flags === REUSE_PREPARED_UPDATE };
           activePaths.set(path, lifetime);
@@ -671,7 +731,7 @@ export function createHocuspocusBoundedTransport(options: HocuspocusBoundedTrans
           return;
         }
         const decoder = createDecoder(bytes);
-        if (readVarString(decoder) !== room) return;
+        if (readVarString(decoder) !== address) return;
         const messageType = readVarUint(decoder);
         if (messageType !== BOUNDED_MESSAGE_TYPE) {
           const requestsSnapshot = isSyncStepOne(messageType, decoder);
@@ -679,7 +739,7 @@ export function createHocuspocusBoundedTransport(options: HocuspocusBoundedTrans
             if (!current()) return;
             const message = new IncomingMessage(bytes);
             message.writeVarString(message.readVarString());
-            new MessageReceiver(message, connection.logger).apply(connection.document, connection);
+            await new MessageReceiver(message, connection.logger).apply(connection.document, connection);
             if (requestsSnapshot) await checkpointing;
           };
           enqueueIncoming(bytes, async () => {
@@ -698,8 +758,17 @@ export function createHocuspocusBoundedTransport(options: HocuspocusBoundedTrans
         fail(4400, 'Invalid bounded collaboration transfer');
       }
     };
-    connection.onClose(() => {
+    connection.onClose((_document, event) => {
+      const notifyPeer = usable();
       closed = true;
+      if (notifyPeer) {
+        // SD-5723: newer hosts omit the close code, and a queued download must never delay its delivery.
+        const encoder = createEncoder();
+        writeVarString(encoder, address);
+        writeVarUint(encoder, 7);
+        writeVarString(encoder, `superdoc-close/${event?.code ?? 1000}`);
+        nativeSend(toUint8Array(encoder));
+      }
       for (const queued of queue) if (!(queued instanceof Uint8Array)) queued.release();
       queue.length = 0;
       release(upload);
@@ -760,8 +829,18 @@ export function createHocuspocusBoundedTransport(options: HocuspocusBoundedTrans
   return {
     extensionName: 'SuperDoc bounded transfer',
     priority: 500,
-    async onConfigure({ configuration }) {
+    async onConfigure({ configuration, instance, version }) {
       if (creation && !configuration.extensions.includes(legacyWriteGuard)) configuration.extensions.push(legacyWriteGuard);
+      if (!/^[34]\./.test(version)) return;
+      const handle = instance.handleConnection.bind(instance);
+      instance.handleConnection = (socket, request, ...context) => {
+        const connection = handle(socket, request, ...context);
+        if (new URL(request.url ?? '/', 'http://localhost').searchParams.get('sdAnonymousGreeting') === '1') {
+          // SD-5723: an empty address requests the anonymous token on this single-document socket before native admission.
+          socket.send(Uint8Array.of(0, 2, 0));
+        }
+        return connection;
+      };
     },
     async beforeHandleMessage({ connection, requestParameters, update }) {
       if (requestParameters.get('sdBoundedSync') !== '1') return;

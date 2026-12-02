@@ -99,7 +99,7 @@ export async function startServer(
 }
 
 export interface OpenOptions {
-  token?: string;
+  token?: string | (() => string);
   document?: Doc;
   parameters?: Record<string, string>;
   waitMs?: number;

@@ -501,3 +501,9 @@ includes `pnpm agent <documentId> <find> <replacement>` to try it against an ope
 - Set connection and document size limits in the proxy or the server.
 - Test a restart with editors connected: rooms should reopen with their edits, and pending DOCX files should be
   saved before the process exits.
+
+## Require bounded transfer
+
+SuperDoc negotiates bounded transfer automatically with a Hocuspocus server running the SuperDoc bounded transfer extension. To require this capability for a particular create or join, set `collaboration.requireBoundedTransfer` to `true` in the SDK or browser configuration. The CLI accepts the same field in `--collaboration-json`. A capable server proceeds normally. After a stock Hocuspocus server admits the client and answers the capability probe, the SDK reports `COLLABORATION_BOUNDED_TRANSFER_UNAVAILABLE` before sending document state. On a bare Hocuspocus 3 or 4 host, configure SDK authentication so the host answers the probe. A silent endpoint reaches the configured sync timeout. The current y-websocket and Liveblocks adapters also report the missing capability when explicitly required.
+
+Bounded transfer limits the size of each message. A hosted service's room-storage allowance still applies. Check the deployment's entitlement before migrating a room.

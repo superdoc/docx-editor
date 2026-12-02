@@ -573,6 +573,20 @@ test('reports an unavailable checkpoint before offering an edit queued during ne
   }
 });
 
+function sendChunk(socket: WebSocket, bytes: Uint8Array, at: number) {
+  socket.send(request(MESSAGE, encoder => {
+    writeVarUint(encoder, 2);
+    writeVarString(encoder, UPLOAD);
+    writeVarUint(encoder, at);
+    writeVarUint8Array(encoder, bytes.subarray(at, at + MB));
+  }));
+}
+
+async function expectOffset(socket: WebSocket, offset: number, kind = 3) {
+  const decoder = await control(socket);
+  assert.deepEqual([readVarUint(decoder), readVarString(decoder), readVarUint(decoder)], [kind, UPLOAD, offset]);
+}
+
 test('a checkpoint write failure resumes an authorized upload at the last durable byte', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'superdoc-bounded-cursor-'));
   const server = createTestServer(dir);
@@ -584,31 +598,19 @@ test('a checkpoint write failure resumes an authorized upload at the last durabl
     writeVarUint(encoder, 2);
     writeVarUint8Array(encoder, encodeStateAsUpdate(source));
   });
-  function sendChunk(socket: WebSocket, at: number) {
-    socket.send(request(MESSAGE, encoder => {
-      writeVarUint(encoder, 2);
-      writeVarString(encoder, UPLOAD);
-      writeVarUint(encoder, at);
-      writeVarUint8Array(encoder, bytes.subarray(at, at + MB));
-    }));
-  }
-  async function expectOffset(socket: WebSocket, offset: number, kind = 3) {
-    const decoder = await control(socket);
-    assert.deepEqual([readVarUint(decoder), readVarString(decoder), readVarUint(decoder)], [kind, UPLOAD, offset]);
-  }
   try {
     await server.listen();
     const socket = await connectToRoom(server, sockets);
     const offer = uploadOffer('', bytes);
     socket.send(offer);
     await expectOffset(socket, 0);
-    sendChunk(socket, 0);
+    sendChunk(socket, bytes, 0);
     await expectOffset(socket, MB);
     const cursor = join(uploadDirectory(dir), 'upload-' + UPLOAD + '.cursor');
     await rename(cursor, cursor + '.saved');
     await mkdir(cursor);
     const closed = once(socket, 'close', { signal: AbortSignal.timeout(5000) });
-    sendChunk(socket, MB);
+    sendChunk(socket, bytes, MB);
     const [event] = await closed;
     assert.equal(event.code, 1013);
     await rm(cursor, { recursive: true });
@@ -617,12 +619,140 @@ test('a checkpoint write failure resumes an authorized upload at the last durabl
     replacement.send(offer);
     await expectOffset(replacement, MB);
     for (let offset = MB; offset < bytes.length; offset += MB) {
-      sendChunk(replacement, offset);
+      sendChunk(replacement, bytes, offset);
       await expectOffset(replacement, Math.min(offset + MB, bytes.length));
     }
     await expectOffset(replacement, bytes.length, 4);
     assert.deepEqual(server.documents.get(ROOM)?.getMap('files').get('asset'), asset);
   } finally {
+    for (const socket of sockets) socket.close();
+    source.destroy();
+    await server.destroy();
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('a temporary sync policy failure leaves the completed upload available for retry', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'superdoc-bounded-policy-'));
+  const server = createTestServer(dir);
+  const sockets: WebSocket[] = [];
+  const source = new Doc();
+  const asset = new Uint8Array(3 * MB).fill(19);
+  source.getMap('files').set('asset', asset);
+  const bytes = request(0, encoder => {
+    writeVarUint(encoder, 2);
+    writeVarUint8Array(encoder, encodeStateAsUpdate(source));
+  });
+  try {
+    await server.listen();
+    const socket = await connectToRoom(server, sockets);
+    const room = server.documents.get(ROOM);
+    assert.ok(room);
+    // SD-5723: the pinned Hocuspocus 2 host needs the beforeSync callback supplied by newer hosts.
+    let rejectedMessage: Uint8Array | undefined;
+    const callbacks = room.getConnections()[0].callbacks;
+    const writersDuringPostHook: number[] = [];
+    callbacks.afterHandleMessage = async (_connection: unknown, message: Uint8Array) => {
+      writersDuringPostHook.push(room.getConnections().length);
+      await new Promise(resolve => setImmediate(resolve));
+      writersDuringPostHook.push(room.getConnections().length);
+      rejectedMessage = message;
+    };
+    callbacks.beforeSync = async () => {
+      throw { code: 1013, reason: 'Temporarily unavailable' };
+    };
+    const offer = uploadOffer('', bytes);
+    socket.send(offer);
+    await expectOffset(socket, 0);
+    const closed = once(socket, 'close', { signal: AbortSignal.timeout(5000) });
+    for (let offset = 0; offset < bytes.length; offset += MB) {
+      sendChunk(socket, bytes, offset);
+      await expectOffset(socket, Math.min(offset + MB, bytes.length));
+    }
+    const [failure] = await closed;
+    assert.equal(failure.code, 1013);
+    assert.equal(failure.reason, 'Temporarily unavailable');
+    assert.deepEqual(writersDuringPostHook, [1, 1]);
+    assert.ok(rejectedMessage);
+    assert.equal(Buffer.compare(rejectedMessage, bytes), 0);
+    assert.equal(room.getMap('files').has('asset'), false);
+    assert.ok(!(await readdir(uploadDirectory(dir))).includes('upload-' + UPLOAD + '.done'));
+
+    const resetting = await connectToRoom(server, sockets, 'probe');
+    const retryRoom = server.documents.get(ROOM);
+    assert.ok(retryRoom);
+    retryRoom.getConnections()[0].callbacks.beforeSync = async () => { throw new Error('Host restarting'); };
+    const reset = once(resetting, 'close', { signal: AbortSignal.timeout(5000) });
+    resetting.send(offer);
+    const [resetEvent] = await reset;
+    assert.equal(resetEvent.code, 4205);
+    assert.equal(resetEvent.reason, 'Reset Connection');
+    assert.equal(retryRoom.getMap('files').has('asset'), false);
+
+    const replacement = await connectToRoom(server, sockets, 'probe');
+    replacement.send(offer);
+    await expectOffset(replacement, bytes.length, 4);
+    assert.deepEqual(server.documents.get(ROOM)?.getMap('files').get('asset'), asset);
+  } finally {
+    for (const socket of sockets) socket.close();
+    source.destroy();
+    await server.destroy();
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('a disconnected writer receives its original policy denial when it reoffers the checkpoint', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'superdoc-bounded-denied-'));
+  const server = createTestServer(dir);
+  const sockets: WebSocket[] = [];
+  const source = new Doc();
+  source.getMap('files').set('asset', new Uint8Array(3 * MB));
+  const bytes = request(0, encoder => {
+    writeVarUint(encoder, 2);
+    writeVarUint8Array(encoder, encodeStateAsUpdate(source));
+  });
+  let postStarted = false;
+  let finishPost!: () => void;
+  const postFinished = new Promise<void>(resolve => { finishPost = resolve; });
+  let policyCalls = 0;
+  const deny = async () => {
+    policyCalls++;
+    throw { code: 4403, reason: 'Editing permission revoked' };
+  };
+  try {
+    await server.listen();
+    const writer = await connectToRoom(server, sockets);
+    const room = server.documents.get(ROOM);
+    assert.ok(room);
+    const callbacks = room.getConnections()[0].callbacks;
+    callbacks.beforeSync = deny;
+    callbacks.afterHandleMessage = async () => { postStarted = true; await postFinished; };
+    const offer = uploadOffer('', bytes);
+    writer.send(offer);
+    await expectOffset(writer, 0);
+    for (let offset = 0; offset < bytes.length; offset += MB) {
+      sendChunk(writer, bytes, offset);
+      await expectOffset(writer, Math.min(offset + MB, bytes.length));
+    }
+    await waitFor(() => postStarted, 'host processing the denied edit');
+    const disconnected = once(writer, 'close', { signal: AbortSignal.timeout(5000) });
+    writer.close();
+    await disconnected;
+    const retry = await connectToRoom(server, sockets, 'probe');
+    const retryRoom = server.documents.get(ROOM);
+    assert.ok(retryRoom);
+    retryRoom.getConnections()[0].callbacks.beforeSync = deny;
+    const rejected = once(retry, 'close', { signal: AbortSignal.timeout(5000) });
+    retry.send(offer);
+    finishPost();
+    const [event] = await rejected;
+    assert.equal(event.code, 4403);
+    assert.equal(event.reason, 'Editing permission revoked');
+    assert.equal(policyCalls, 1);
+    assert.equal(retryRoom.getMap('files').has('asset'), false);
+    assert.ok(!(await readdir(uploadDirectory(dir))).includes('upload-' + UPLOAD + '.done'));
+  } finally {
+    finishPost();
     for (const socket of sockets) socket.close();
     source.destroy();
     await server.destroy();

@@ -42,6 +42,10 @@ loading.failureCollaborationAccessDenied
   en:    The collaboration server rejected access to this room.
   pt-BR: O servidor de colaboração recusou o acesso a esta sala.
   es:    El servidor de colaboración denegó el acceso a esta sala.
+loading.failureCollaborationBoundedTransferUnavailable
+  en:    The collaboration endpoint does not support the bounded transfer required for this document.
+  pt-BR: O servidor de colaboração não oferece a transferência em blocos exigida por este documento.
+  es:    El servidor de colaboración no admite la transferencia en bloques que requiere este documento.
 loading.failureCollaborationConnectionFailed
   en:    The collaboration connection failed.
   pt-BR: A conexão de colaboração falhou.

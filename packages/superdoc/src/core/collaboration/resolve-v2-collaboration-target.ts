@@ -13,6 +13,7 @@ type V2CollaborationUnsupportedReason =
   | 'invalid-base-url'
   | 'invalid-adapter-id'
   | 'invalid-provider-options'
+  | 'invalid-bounded-transfer-requirement'
   | 'invalid-sync-timeout'
   | 'invalid-expected-revision-scope'
   | 'missing-auth'
@@ -34,6 +35,7 @@ export interface NormalizedV2CollaborationTarget {
   baseUrl?: string;
   adapterId?: string;
   providerOptions?: unknown;
+  requireBoundedTransfer?: boolean;
   syncTimeoutMs?: number;
   roomMode: 'join' | 'create' | 'create-or-join';
   expectedRevisionScope?: 'session' | 'room';
@@ -137,12 +139,20 @@ function normalizeSyncTimeoutMs(value: unknown): number | null | undefined {
   return isFiniteNumber(value) && value > 0 && value <= 2_147_483_647 ? value : null;
 }
 
-function withSyncTimeout(
+function withSyncOptions(
   resolution: V2CollaborationTargetResolution,
   syncTimeoutMs: number | undefined,
+  requireBoundedTransfer: boolean,
 ): V2CollaborationTargetResolution {
-  if (!resolution.ok || syncTimeoutMs === undefined) return resolution;
-  return { ok: true, target: { ...resolution.target, syncTimeoutMs } };
+  if (!resolution.ok) return resolution;
+  return {
+    ok: true,
+    target: {
+      ...resolution.target,
+      ...(syncTimeoutMs === undefined ? {} : { syncTimeoutMs }),
+      ...(requireBoundedTransfer ? { requireBoundedTransfer } : {}),
+    },
+  };
 }
 
 function invalidRoomMode(): V2CollaborationTargetResolution {
@@ -421,6 +431,13 @@ export function resolveV2CollaborationTarget(
     };
   }
 
+  if (candidate.requireBoundedTransfer !== undefined && typeof candidate.requireBoundedTransfer !== 'boolean') {
+    return {
+      ok: false,
+      reason: 'invalid-bounded-transfer-requirement',
+      message: 'SuperDoc v2 collaboration.requireBoundedTransfer must be a boolean.',
+    };
+  }
   const syncTimeoutMs = normalizeSyncTimeoutMs(candidate.syncTimeoutMs);
   if (syncTimeoutMs === null) {
     return {
@@ -434,16 +451,32 @@ export function resolveV2CollaborationTarget(
   const providerType = readProviderType(candidate);
 
   if (providerType === null || providerType === 'y-websocket') {
-    return withSyncTimeout(resolveWebsocketFamily('y-websocket', candidate), syncTimeoutMs);
+    return withSyncOptions(
+      resolveWebsocketFamily('y-websocket', candidate),
+      syncTimeoutMs,
+      candidate.requireBoundedTransfer === true,
+    );
   }
   if (providerType === 'hocuspocus') {
-    return withSyncTimeout(resolveWebsocketFamily('hocuspocus', candidate), syncTimeoutMs);
+    return withSyncOptions(
+      resolveWebsocketFamily('hocuspocus', candidate),
+      syncTimeoutMs,
+      candidate.requireBoundedTransfer === true,
+    );
   }
   if (providerType === 'liveblocks') {
-    return withSyncTimeout(resolveLiveblocksFamily(candidate, authEndpointBaseUrl), syncTimeoutMs);
+    return withSyncOptions(
+      resolveLiveblocksFamily(candidate, authEndpointBaseUrl),
+      syncTimeoutMs,
+      candidate.requireBoundedTransfer === true,
+    );
   }
   if (providerType === 'extension') {
-    return withSyncTimeout(resolveProviderExtension(candidate), syncTimeoutMs);
+    return withSyncOptions(
+      resolveProviderExtension(candidate),
+      syncTimeoutMs,
+      candidate.requireBoundedTransfer === true,
+    );
   }
 
   return {

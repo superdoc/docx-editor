@@ -218,7 +218,8 @@ export function createCollaborationServer(options: CollaborationServerOptions): 
     ...(options.debounceMs === undefined ? {} : { debounce: options.debounceMs }),
     ...(options.maxDebounceMs === undefined ? {} : { maxDebounce: options.maxDebounceMs }),
 
-    async onConnect({ documentName, requestParameters, context }) {
+    async onConnect({ documentName, requestParameters, context, connection }) {
+      connection.requiresAuthentication = Boolean(authorize);
       return admissionFor(context, documentName, requestParameters);
     },
 
@@ -284,25 +285,24 @@ export function createCollaborationServer(options: CollaborationServerOptions): 
       if (!boundedTransferDirectory) await creation?.beforeHandleMessage(identity, connection, update);
     },
 
-    ...(authorize && {
-      async onAuthenticate({ token, documentName, connection, requestParameters, context }) {
-        const admission = await admissionFor(context, documentName, requestParameters);
-        const access = await authorize({
-          token,
-          roomName: documentName,
-          documentId: documentIdFromRoomName(documentName),
-        });
-        if (!access) throw new Error('Access denied.');
-        if (
-          shuttingDown &&
-          (!docxAutosave || requestParameters.get(docxAutosave.marker.name) !== docxAutosave.marker.value)
-        ) {
-          throw new Error('Server is shutting down.');
-        }
-        if (access.readOnly) connection.readOnly = true;
-        return { ...admission, userId: access.userId };
-      },
-    }),
+    async onAuthenticate({ token, documentName, connection, requestParameters, context }) {
+      const admission = await admissionFor(context, documentName, requestParameters);
+      if (!authorize) return admission;
+      const access = await authorize({
+        token,
+        roomName: documentName,
+        documentId: documentIdFromRoomName(documentName),
+      });
+      if (!access) throw new Error('Access denied.');
+      if (
+        shuttingDown &&
+        (!docxAutosave || requestParameters.get(docxAutosave.marker.name) !== docxAutosave.marker.value)
+      ) {
+        throw new Error('Server is shutting down.');
+      }
+      if (access.readOnly) connection.readOnly = true;
+      return { ...admission, userId: access.userId };
+    },
 
     async onLoadDocument({ documentName, document, context }) {
       if (context?.roomGeneration !== roomGeneration(documentName)) throw new Error('Room was deleted.');

@@ -31,6 +31,16 @@ describe('resolveV2CollaborationTarget', () => {
     if (result.ok) expect(result.target.syncTimeoutMs).toBe(45_000);
   });
 
+  it('preserves an explicit bounded transfer requirement in the browser target', () => {
+    const collaboration = { providerType: 'hocuspocus', documentId: 'room', serverUrl: 'wss://example.com' };
+    expect(
+      resolveV2CollaborationTarget({ collaboration: { ...collaboration, requireBoundedTransfer: true } }),
+    ).toMatchObject({ ok: true, target: { requireBoundedTransfer: true } });
+    expect(
+      resolveV2CollaborationTarget({ collaboration: { ...collaboration, requireBoundedTransfer: 'yes' } }),
+    ).toMatchObject({ ok: false, reason: 'invalid-bounded-transfer-requirement' });
+  });
+
   it.each([0, -1, Number.NaN, Number.POSITIVE_INFINITY, 2_147_483_648])(
     'rejects invalid syncTimeoutMs %s',
     (syncTimeoutMs) => {

@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test, { type TestContext } from 'node:test';
 import { createExampleAuthorize, signExampleToken, type ExampleTokenClaims } from '../src/auth/example-token.ts';
-import { connect, open, startServer } from './helpers.ts';
+import { connect, open, startServer, waitFor } from './helpers.ts';
 
 const SECRET = 'test-secret-that-is-at-least-32-characters';
 const ROOM = 'sd2/v2.1/contract-42';
@@ -14,9 +14,21 @@ const token = (claims: Partial<ExampleTokenClaims>, secret = SECRET) =>
 
 async function start(t: TestContext) {
   const storageDirectory = await mkdtemp(path.join(tmpdir(), 'collaboration-server-'));
+  const server = await startServer(t, { storageDirectory, authorize: createExampleAuthorize(SECRET) });
   t.after(() => rm(storageDirectory, { recursive: true, force: true }));
-  return startServer(t, { storageDirectory, authorize: createExampleAuthorize(SECRET) });
+  return server;
 }
+
+test('a public room admits readers with or without an empty authentication greeting', async (t) => {
+  const storageDirectory = await mkdtemp(path.join(tmpdir(), 'collaboration-server-'));
+  const running = await startServer(t, { storageDirectory });
+  t.after(() => rm(storageDirectory, { recursive: true, force: true }));
+  const writer = await connect(running, ROOM, { token: () => '' });
+  writer.document.getText('body').insert(0, 'public change');
+  await waitFor(() => writer.pendingChanges() === 0, 'the public edit to reach the server');
+  const reader = await connect(running, ROOM);
+  assert.equal(reader.document.getText('body').toString(), 'public change');
+});
 
 test('a valid token for the document opens the room', async (t) => {
   const running = await start(t);

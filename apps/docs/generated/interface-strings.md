@@ -307,6 +307,7 @@
 | `loading.failureTitle` | Couldn't open document |  |  |
 | `loading.failureLabel` | {title}. {message} | `{title}`, `{message}` |  |
 | `loading.failureCollaborationAccessDenied` | The collaboration server rejected access to this room. |  |  |
+| `loading.failureCollaborationBoundedTransferUnavailable` | The collaboration endpoint does not support the bounded transfer required for this document. |  |  |
 | `loading.failureCollaborationConnectionFailed` | The collaboration connection failed. |  |  |
 | `loading.failureCollaborationSyncTimeout` | The collaboration room did not finish synchronizing in time. |  |  |
 | `loading.failureWorkerInitFailed` | The background document worker could not start, so this document cannot be opened here. |  |  |

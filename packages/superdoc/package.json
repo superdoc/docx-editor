@@ -1,7 +1,7 @@
 {
   "name": "superdoc",
   "type": "module",
-  "version": "1.46.2",
+  "version": "1.47.3",
   "license": "AGPL-3.0",
   "repository": {
     "type": "git",
@@ -215,5 +215,8 @@
     "vitest": "catalog:",
     "ws": "^8.18.3",
     "xml-js": "catalog:"
+  },
+  "publishConfig": {
+    "tag": "legacy"
   }
 }

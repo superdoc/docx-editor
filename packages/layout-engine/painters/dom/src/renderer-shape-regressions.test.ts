@@ -1459,4 +1459,55 @@ describe('DomPainter shape regressions', () => {
     expect(sourceParts[0]?.style.filter).toContain('drop-shadow');
     expect(sourceParts[1]?.style.filter).toBe('');
   });
+
+  describe('generated shape SVG', () => {
+    const BREAKOUT_COLOR =
+      '#f00"/><foreignObject width="10" height="10"><iframe xmlns="http://www.w3.org/1999/xhtml" ' +
+      'src="javascript:parent.__sdShapeProbe=1"></iframe></foreignObject>' +
+      '<a href="javascript:parent.__sdShapeProbe=2"><path d="M0 0"/></a><style>*{display:none}</style><path a="';
+
+    function paintShape(shape: Partial<DrawingFlowBlock>): HTMLElement {
+      const block = {
+        kind: 'drawing',
+        id: 'generated-shape',
+        drawingKind: 'vectorShape',
+        geometry: { width: 100, height: 100 },
+        strokeWidth: 1,
+        ...shape,
+      } as DrawingFlowBlock;
+      const { blocks, measures, layout } = createDrawingFixtures(block);
+      createDomPainter({ blocks, measures }).paint(layout, mount);
+      return mount.querySelector('.superdoc-drawing-inner') as HTMLElement;
+    }
+
+    it.each([
+      { name: 'preset fill', shape: { shapeKind: 'star5', fillColor: BREAKOUT_COLOR, strokeColor: '#000000' } },
+      { name: 'line stroke', shape: { shapeKind: 'line', strokeColor: BREAKOUT_COLOR } },
+      {
+        name: 'custom geometry stroke',
+        shape: {
+          shapeKind: 'rect',
+          fillColor: '#00ff00',
+          strokeColor: BREAKOUT_COLOR,
+          customGeometry: { paths: [{ d: 'M 0 0 L 100 0 L 100 100 Z', w: 100, h: 100 }] },
+        },
+      },
+    ])('keeps no embedded, linked, or styling content added through a $name', ({ shape }) => {
+      const inner = paintShape(shape as Partial<DrawingFlowBlock>);
+      const svg = inner.querySelector('svg');
+      expect(svg).not.toBeNull();
+      expect(inner.querySelector('foreignObject, iframe, a, style')).toBeNull();
+      expect(svg?.innerHTML).not.toContain('javascript:');
+    });
+
+    it('still renders an ordinary preset shape', () => {
+      const inner = paintShape({ shapeKind: 'star5', fillColor: '#00ff00', strokeColor: '#000000' });
+      expect(inner.querySelector('svg path')?.getAttribute('fill')).toBe('#00ff00');
+    });
+
+    it('keeps crisp edges on an ordinary axis-aligned line', () => {
+      const inner = paintShape({ shapeKind: 'line', strokeColor: '#000000', geometry: { width: 100, height: 1 } });
+      expect(inner.querySelector('svg line')?.getAttribute('shape-rendering')).toBe('crispEdges');
+    });
+  });
 });

@@ -82,11 +82,6 @@ describe('Footnotes in columns', () => {
   });
 
   it('places footnotes in the mirrored column of their reference in an RTL section', async () => {
-    // Footnote refs are assigned to a column by comparing the reference fragment's x against each
-    // column's far edge plus half its gap. "Far edge" is direction-relative: in an RTL section
-    // column 0 sits on the right and x DESCENDS with the index, so the left-to-right test matches
-    // column 0 for every fragment and collapses the whole page's notes into the first column's
-    // group — the left column's notes print under the right column and its own note area is empty.
     const paragraphOne = makeParagraph('para-1', 'Column 1 text', 0);
     const columnBreak: FlowBlock = { kind: 'columnBreak', id: 'col-break-1' };
     const paragraphTwo = makeParagraph('para-2', 'Column 2 text', 40);
@@ -131,7 +126,6 @@ describe('Footnotes in columns', () => {
 
     const page = result.layout.pages[0];
     const columnWidth = (pageSize.w - margins.left - margins.right - columns.gap) / columns.count;
-    // Mirrored: fill column 0 is the RIGHT one, fill column 1 the left.
     const firstColumnX = margins.left + columnWidth + columns.gap;
     const secondColumnX = margins.left;
 
@@ -140,7 +134,6 @@ describe('Footnotes in columns', () => {
 
     expect(footnoteOneFragment?.x).toBeCloseTo(firstColumnX, 2);
     expect(footnoteTwoFragment?.x).toBeCloseTo(secondColumnX, 2);
-    // The two notes must land in DIFFERENT columns; collapsing them into one is the failure mode.
     expect(footnoteOneFragment?.x).not.toBeCloseTo(footnoteTwoFragment?.x ?? 0, 2);
   });
 
@@ -295,8 +288,6 @@ describe('Footnotes in columns', () => {
     const page = result.layout.pages[0];
     const listFragment = page.fragments.find((fragment) => fragment.blockId === listFootnote.id);
     expect(listFragment?.kind).toBe('list-item');
-    // The fragment carries its owning flow column so DOM band ids / note
-    // geometry group it under column 1, not the column-0 fallback.
     expect(listFragment && 'columnIndex' in listFragment ? listFragment.columnIndex : undefined).toBe(1);
   });
 

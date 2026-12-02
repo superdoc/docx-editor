@@ -72,12 +72,6 @@ type ResolveCellAnchoredTopParams = {
   objectHeight: number;
 };
 
-/**
- * Compute the total segment count for a cell's blocks, matching the layout engine's
- * recursive getCellLines() expansion. Paragraph blocks contribute their line count,
- * embedded tables contribute the sum of their rows' recursive segment counts,
- * and other blocks (images, drawings) contribute 1 segment.
- */
 export function getCellSegmentCount(cell: TableCellMeasure): number {
   if (cell.blocks && cell.blocks.length > 0) {
     let total = 0;
@@ -102,12 +96,6 @@ export function getCellSegmentCount(cell: TableCellMeasure): number {
   return 0;
 }
 
-/**
- * Compute the segment count for a single embedded table row.
- * If any cell in the row contains nested tables, recursively expand using the
- * tallest cell's segment count. Otherwise, the row is 1 segment.
- * This mirrors the layout engine's getEmbeddedRowLines() logic.
- */
 function getEmbeddedRowSegmentCount(row: TableRowMeasure): number {
   const hasNestedTable = row.cells.some((cell: TableCellMeasure) => cell.blocks?.some((b) => b.kind === 'table'));
   if (!hasNestedTable) return 1;
@@ -119,9 +107,6 @@ function getEmbeddedRowSegmentCount(row: TableRowMeasure): number {
   return maxSegments > 0 ? maxSegments : 1;
 }
 
-/**
- * Compute the total recursive segment count for an embedded table.
- */
 function getEmbeddedTableSegmentCount(tableMeasure: TableMeasure): number {
   let total = 0;
   for (const row of tableMeasure.rows) {
@@ -130,10 +115,6 @@ function getEmbeddedTableSegmentCount(tableMeasure: TableMeasure): number {
   return total;
 }
 
-/**
- * Compute the visible height for a range of table rows, using partial height
- * where a row is only partially rendered (mid-row split).
- */
 function computeVisibleHeight(
   rows: TableMeasure['rows'],
   fromRow: number,
@@ -151,11 +132,6 @@ function computeVisibleHeight(
   return height;
 }
 
-/**
- * Compute the visible height of a single cell's content for a given segment range.
- * Handles paragraphs, embedded tables, and non-paragraph blocks (images, drawings).
- * Falls back to cell.paragraph for legacy single-paragraph cells.
- */
 function computeCellVisibleHeight(cell: TableCellMeasure, cellFrom: number, cellTo: number): number {
   let cellVisHeight = 0;
   if (cell.blocks && cell.blocks.length > 0) {
@@ -173,8 +149,6 @@ function computeCellVisibleHeight(cell: TableCellMeasure, cellFrom: number, cell
         const nestedTable = blk as TableMeasure;
         for (const nestedRow of nestedTable.rows) {
           const nestedRowSegs = getEmbeddedRowSegmentCount(nestedRow);
-          // TODO: use actual segment heights from getEmbeddedRowLines() instead of
-          // even split for more precise height when rows have non-uniform line heights.
           for (let s = 0; s < nestedRowSegs; s++) {
             if (segIdx >= cellFrom && segIdx < cellTo) {
               cellVisHeight += (nestedRow.height || 0) / nestedRowSegs;
@@ -193,7 +167,6 @@ function computeCellVisibleHeight(cell: TableCellMeasure, cellFrom: number, cell
       }
     }
   } else if (cell.paragraph) {
-    // Legacy single-paragraph fallback (matches getCellSegmentCount)
     const lines = (cell.paragraph as ParagraphMeasure).lines || [];
     for (let i = 0; i < lines.length; i++) {
       if (i >= cellFrom && i < cellTo) {
@@ -301,11 +274,6 @@ const computeRenderedBlockFlowHeight = (
 
 type CellAnchoredTop = {
   top: number;
-  /**
-   * True only when the anchor paragraph was found and used as the base. Fallback results
-   * (page/margin bases, missing/unresolvable anchorParagraphId) keep the legacy
-   * top-of-cell invariant and must NOT be shifted by the vertical-alignment offset.
-   */
   paragraphResolved: boolean;
 };
 
@@ -332,15 +300,10 @@ export const resolveCellAnchoredTop = (params: ResolveCellAnchoredTopParams): Ce
     const blockEndGlobal = cumulativeLineCount + blockSegmentCount;
 
     if (block.kind === 'paragraph' && block.id === params.anchorParagraphId) {
-      // Paint only on the slice where the anchor paragraph STARTS: a paragraph split across
-      // slices intersects several windows, and painting on each would duplicate the object.
       if (blockStartGlobal < params.globalFromLine || blockStartGlobal >= params.globalToLine) {
         return null;
       }
 
-      // Word measures the paragraph anchor base at the paragraph's flow position BEFORE its
-      // own spacing-before region (fixture evidence: adding SpaceBefore moves the text, not
-      // the anchored object), so flowY is not adjusted by this paragraph's spacing.
       const firstLineHeight = (blockMeasure as ParagraphMeasure).lines?.[0]?.lineHeight ?? 0;
       return {
         top: resolveAnchoredGraphicY({
@@ -372,16 +335,6 @@ export const resolveCellAnchoredTop = (params: ResolveCellAnchoredTopParams): Ce
   return { top: offsetV, paragraphResolved: false };
 };
 
-/**
- * Applies inline CSS styles to an element, filtering out null/undefined/empty values.
- *
- * Only applies styles where the key exists in the element's style object and
- * the value is non-null and non-empty. This prevents accidentally clearing
- * existing styles with undefined values.
- *
- * @param el - The HTML element to apply styles to
- * @param styles - Partial CSSStyleDeclaration with styles to apply
- */
 const applyInlineStyles = (el: HTMLElement, styles: Partial<CSSStyleDeclaration>): void => {
   Object.entries(styles).forEach(([key, value]) => {
     if (value != null && value !== '' && key in el.style) {
@@ -397,25 +350,12 @@ const applyTableImageInteractionDataset = (element: HTMLElement, block: ImageBlo
   if (block.imageMutationId) element.dataset.sdImageMutationId = block.imageMutationId;
 };
 
-/**
- * Parameters for rendering a nested table inside a table cell.
- *
- * When a table cell contains another table (nested/embedded table), we render it
- * using the same table rendering infrastructure but with a synthetic TableFragment
- * positioned at (0,0) within the cell content area.
- */
 type EmbeddedTableRenderParams = {
-  /** Document object for creating DOM elements */
   doc: Document;
-  /** The nested table block to render */
   table: TableBlock;
-  /** Measurement data for the nested table */
   measure: TableMeasure;
-  /** Available width for the embedded table (render-scale cell content area) */
   availableWidth: number;
-  /** Rendering context (section, page, column info) */
   context: FragmentRenderContext;
-  /** Function to render a line of paragraph content */
   renderLine: (
     block: ParagraphBlock,
     line: Line,
@@ -424,66 +364,25 @@ type EmbeddedTableRenderParams = {
     isLastLine: boolean,
     resolvedListTextStartPx?: number,
   ) => HTMLElement | RenderWork<HTMLElement>;
-  /** Optional callback invoked after a table line's final styles/markers are applied. */
   captureLineSnapshot?: (
     lineEl: HTMLElement,
     context: FragmentRenderContext,
     options?: { inTableParagraph?: boolean; wrapperEl?: HTMLElement },
   ) => void;
-  /** Optional callback to render drawing content (shapes, etc.) */
   renderDrawingContent?: (block: DrawingBlock, interactionHost: HTMLElement, measure: DrawingMeasure) => HTMLElement;
-  /** Function to apply SDT metadata as data attributes */
   applySdtDataset: (el: HTMLElement | null, metadata?: SdtMetadata | null) => void;
-  /** Built-in SDT chrome rendering mode. */
   chrome?: 'default' | 'none';
-  /** Starting row index for partial rendering (inclusive, default 0) */
   fromRow?: number;
-  /** Ending row index for partial rendering (exclusive, default all rows) */
   toRow?: number;
-  /** Partial row info for mid-row splits within the embedded table */
   partialRow?: PartialRowInfo;
-  /** Optional SDT boundary overrides for container styling */
   sdtBoundary?: SdtBoundaryOptions;
-  /** Ancestor SDT key used to suppress duplicate container chrome in nested tables */
   ancestorContainerKey?: string | null;
-  /** Ancestor SDT metadata used to suppress duplicate id-less container chrome in nested tables */
   ancestorContainerSdt?: SdtMetadata | null;
-  /** Ancestor SDT keys used to suppress duplicate container chrome in nested tables */
   ancestorContainerKeys?: SdtAncestorOptions['ancestorContainerKeys'];
-  /** Ancestor SDT metadata chain used to suppress duplicate id-less container chrome in nested tables */
   ancestorContainerSdts?: SdtAncestorOptions['ancestorContainerSdts'];
-  /** Receives notification when this embedded table or its descendants render SDT chrome */
   onSdtContainerChrome?: () => void;
 };
 
-/**
- * Version identifier for embedded table block lookups.
- * Used to distinguish nested tables from top-level tables in the block lookup map.
- */
-
-/**
- * Renders a nested table that appears inside a table cell.
- *
- * This function creates a synthetic TableFragment positioned at (0,0) within the cell
- * and delegates to the standard table fragment renderer. The embedded table reuses the
- * same rendering infrastructure as top-level tables but with its own isolated block lookup.
- *
- * @param params - Parameters including the table block, measure, and rendering callbacks
- * @returns The rendered table element ready to be appended to the cell content
- *
- * @example
- * ```typescript
- * const tableEl = renderEmbeddedTable({
- *   doc,
- *   table: nestedTableBlock,
- *   measure: nestedTableMeasure,
- *   context,
- *   renderLine,
- *   applySdtDataset,
- * });
- * cellContent.appendChild(tableEl);
- * ```
- */
 function* renderEmbeddedTable(
   params: EmbeddedTableRenderParams,
 ): RenderWork<{ element: HTMLElement; hasSdtContainerChrome: boolean }> {
@@ -514,9 +413,6 @@ function* renderEmbeddedTable(
 
   const visibleHeight = computeVisibleHeight(measure.rows, effectiveFromRow, effectiveToRow, paramPartialRow);
 
-  // Rescale column widths when measurement-scale exceeds render-scale (SD-1962).
-  // Top-level tables get rescaled by layout-engine's rescaleColumnWidths(), but
-  // embedded tables bypass that path. We reuse the same function here.
   const columnWidths = rescaleColumnWidths(measure.columnWidths, measure.totalWidth, availableWidth);
   const fragmentWidth = columnWidths ? availableWidth : measure.totalWidth;
 
@@ -572,13 +468,6 @@ function* renderEmbeddedTable(
   return { element: tableEl, hasSdtContainerChrome };
 }
 
-/**
- * Render an embedded table block within a cell, handling segment-based pagination.
- *
- * Maps the cell's global segment range into the embedded table's local row range,
- * computes partial row info when a page break falls mid-row, and delegates to
- * renderEmbeddedTable for actual DOM creation.
- */
 function* renderPartialEmbeddedTable(params: {
   doc: Document;
   block: TableBlock;
@@ -627,7 +516,6 @@ function* renderPartialEmbeddedTable(params: {
     onSdtContainerChrome,
   } = params;
 
-  // Compute per-row segment counts (recursive, matching getCellLines/getEmbeddedRowLines).
   const rowSegmentCounts = tableMeasure.rows.map((row: TableRowMeasure) => getEmbeddedRowSegmentCount(row));
   const totalTableSegments = rowSegmentCounts.reduce((s: number, c: number) => s + c, 0);
 
@@ -635,22 +523,16 @@ function* renderPartialEmbeddedTable(params: {
   const nextCumulativeLineCount = cumulativeLineCount + totalTableSegments;
   const tableEndSegment = nextCumulativeLineCount;
 
-  // Skip entirely if no segments are in the visible range
   if (tableEndSegment <= globalFromLine || tableStartSegment >= globalToLine) {
     return { element: null, height: 0, nextCumulativeLineCount, hasSdtContainerChrome: false };
   }
 
-  // Map global line range to local segment range within this embedded table
   const localFrom = Math.max(0, globalFromLine - tableStartSegment);
   const localTo = Math.min(totalTableSegments, globalToLine - tableStartSegment);
 
-  // Determine which rows to render and whether any need partial rendering
   let segmentOffset = 0;
   let embeddedFromRow = -1;
   let embeddedToRow = -1;
-  // TODO: partialRowInfo is overwritten each iteration — if the visible segment range
-  // cuts through two different multi-segment rows, only the last one's info survives.
-  // TableFragment only supports a single partialRow, so fixing this requires a design change.
   let partialRowInfo: PartialRowInfo | undefined;
 
   for (let r = 0; r < tableMeasure.rows.length; r++) {
@@ -659,13 +541,11 @@ function* renderPartialEmbeddedTable(params: {
     const rowEnd = segmentOffset + rowSegs;
     segmentOffset = rowEnd;
 
-    // Skip rows completely outside the range
     if (rowEnd <= localFrom || rowStart >= localTo) continue;
 
     if (embeddedFromRow === -1) embeddedFromRow = r;
     embeddedToRow = r + 1;
 
-    // Check if this row needs partial rendering (multi-segment row spanning the boundary)
     if (rowSegs > 1 && (rowStart < localFrom || rowEnd > localTo)) {
       const rowLocalFrom = Math.max(0, localFrom - rowStart);
       const rowLocalTo = Math.min(rowSegs, localTo - rowStart);
@@ -721,11 +601,6 @@ function* renderPartialEmbeddedTable(params: {
     table: block,
     measure: tableMeasure,
     availableWidth: contentWidthPx,
-    // Preserve the inherited section (and story): nested table content in a
-    // header/footer belongs to that furniture story, not the body. Forcing
-    // 'body' here previously misclassified furniture-table runs for position
-    // validation (SD-3715 follow-up). This changes only editor identity and
-    // validation metadata; table geometry and visual layout are unchanged.
     context,
     renderLine,
     captureLineSnapshot,
@@ -752,30 +627,15 @@ function* renderPartialEmbeddedTable(params: {
   };
 }
 
-/**
- * Dependencies required for rendering a table cell.
- *
- * Contains positioning, sizing, content, and rendering functions needed to
- * create a table cell DOM element with its content.
- */
 type TableCellRenderDependencies = {
-  /** Document object for creating DOM elements */
   doc: Document;
-  /** Horizontal position (left edge) in pixels */
   x: number;
-  /** Vertical position (top edge) in pixels */
   y: number;
-  /** Height of the row containing this cell */
   rowHeight: number;
-  /** Measurement data for this cell (width, paragraph layout) */
   cellMeasure: TableRowMeasure['cells'][number];
-  /** Cell data (content, attributes), or undefined for empty cells */
   cell?: TableBlock['rows'][number]['cells'][number];
-  /** Resolved borders for this cell */
   borders?: CellBorders;
-  /** Whether to apply default border if no borders specified */
   useDefaultBorder?: boolean;
-  /** Function to render a line of paragraph content */
   renderLine: (
     block: ParagraphBlock,
     line: Line,
@@ -784,118 +644,33 @@ type TableCellRenderDependencies = {
     isLastLine: boolean,
     resolvedListTextStartPx?: number,
   ) => HTMLElement | RenderWork<HTMLElement>;
-  /** Optional callback invoked after a table line's final styles/markers are applied. */
   captureLineSnapshot?: (
     lineEl: HTMLElement,
     context: FragmentRenderContext,
     options?: { inTableParagraph?: boolean; wrapperEl?: HTMLElement },
   ) => void;
-  /**
-   * Optional callback function to render drawing content (vectorShapes, shapeGroups).
-   * If provided, this callback is used to render DrawingBlocks with drawingKind of 'vectorShape' or 'shapeGroup'.
-   * The callback receives a DrawingBlock and must return an HTMLElement.
-   * The returned element will have width: 100% and height: 100% styles applied automatically.
-   * If undefined, a placeholder element with diagonal stripes pattern is rendered instead.
-   */
   renderDrawingContent?: (block: DrawingBlock, interactionHost: HTMLElement, measure: DrawingMeasure) => HTMLElement;
-  /** Rendering context */
   context: FragmentRenderContext;
-  /** Function to apply SDT metadata as data attributes */
   applySdtDataset: (el: HTMLElement | null, metadata?: SdtMetadata | null) => void;
-  /** Built-in SDT chrome rendering mode. */
   chrome?: 'default' | 'none';
-  /** Ancestor SDT container key for suppressing duplicate container styling in cells */
   ancestorContainerKey?: string | null;
-  /** Ancestor SDT metadata for suppressing duplicate id-less container styling in cells */
   ancestorContainerSdt?: SdtMetadata | null;
-  /** Ancestor SDT keys for suppressing duplicate container styling in cells */
   ancestorContainerKeys?: SdtAncestorOptions['ancestorContainerKeys'];
-  /** Ancestor SDT metadata chain for suppressing duplicate id-less container styling in cells */
   ancestorContainerSdts?: SdtAncestorOptions['ancestorContainerSdts'];
-  /** Receives notification when this cell or descendants render SDT container chrome */
   onSdtContainerChrome?: () => void;
-  /** Table indent in pixels (applied to table fragment positioning) */
   tableIndent?: number;
-  /** Whether the table is visually right-to-left (w:bidiVisual, ECMA-376 §17.4.1) */
   isRtl?: boolean;
-  /** Computed cell width from rescaled columnWidths (overrides cellMeasure.width when present) */
   cellWidth?: number;
-  /** Starting line index for partial row rendering (inclusive) */
   fromLine?: number;
-  /** Ending line index for partial row rendering (exclusive), -1 means render to end */
   toLine?: number;
-  /**
-   * Per-document logical->physical font resolver for in-cell list markers and drop caps. Threaded
-   * from the renderer's per-document resolver so they paint the same physical family they were
-   * measured in. Undefined falls back to the global resolver.
-   */
   resolvePhysical?: ResolvePhysicalFamily;
 };
 
-/**
- * Result of rendering a table cell.
- */
 export type TableCellRenderResult = {
-  /** The cell container element (with borders, background, sizing, and content as child) */
   cellElement: HTMLElement;
   reviewMarkers?: HTMLElement[];
 };
 
-/**
- * Renders a table cell as a DOM element.
- *
- * Creates a single cell element with content as a child:
- * - cellElement: Absolutely-positioned container with borders, background, sizing, padding,
- *   and content rendered inside. Cell uses overflow:hidden to clip any overflow.
- *
- * Handles:
- * - Cell borders (explicit or default)
- * - Background colors
- * - Vertical alignment (top, center, bottom)
- * - Cell padding (applied directly to cell element)
- * - Empty cells
- *
- * **Multi-Block Cell Rendering:**
- * - Iterates through all blocks in the cell (cell.blocks or cell.paragraph)
- * - Each block is rendered sequentially and stacked vertically
- * - Only paragraph blocks are currently rendered (other block types are ignored)
- *
- * **Backward Compatibility:**
- * - Supports legacy cell.paragraph field (single paragraph)
- * - Falls back to empty array if neither cell.blocks nor cell.paragraph is present
- * - Handles mismatches between blockMeasures and cellBlocks arrays using bounds checking
- *
- * **Empty Cell Handling:**
- * - Cells with no blocks render only the cell container (no content inside)
- * - Empty blocks arrays are safe (no content rendered)
- *
- * @param deps - All dependencies required for rendering
- * @returns Object containing cellElement (content is rendered inside as child)
- *
- * @example
- * ```typescript
- * const { cellElement } = renderTableCell({
- *   doc: document,
- *   x: 100,
- *   y: 50,
- *   rowHeight: 30,
- *   cellMeasure,
- *   cell,
- *   borders,
- *   useDefaultBorder: false,
- *   renderLine,
- *   renderDrawingContent: (block) => {
- *     // Custom drawing renderer for vectorShapes and shapeGroups
- *     const el = document.createElement('div');
- *     // Render drawing content...
- *     return el;
- *   },
- *   context,
- *   applySdtDataset
- * });
- * container.appendChild(cellElement);
- * ```
- */
 export function* renderTableCellWork(deps: TableCellRenderDependencies): RenderWork<TableCellRenderResult> {
   const {
     doc,
@@ -932,7 +707,6 @@ export function* renderTableCellWork(deps: TableCellRenderDependencies): RenderW
     display: 'block' | 'inline-block',
   ): HTMLElement => buildImageHyperlinkAnchor(doc, imageEl, hyperlink, display);
 
-  // RTL: swap left↔right cell margins (ECMA-376 Part 4 §14.3.3–14.3.4, §14.3.7–14.3.8)
   const paddingLeft = isRtl ? (padding.right ?? 4) : (padding.left ?? 4);
   const paddingTop = padding.top ?? 0;
   const paddingRight = isRtl ? (padding.left ?? 4) : (padding.right ?? 4);
@@ -945,9 +719,7 @@ export function* renderTableCellWork(deps: TableCellRenderDependencies): RenderW
   cellEl.style.width = `${cellWidth ?? cellMeasure.width}px`;
   cellEl.style.height = `${rowHeight}px`;
   cellEl.style.boxSizing = 'border-box';
-  // Cell clips all overflow - no scrollbars, content just gets clipped at boundaries
   cellEl.style.overflow = 'hidden';
-  // Apply padding directly to cell so content is positioned correctly
   cellEl.style.paddingLeft = `${paddingLeft}px`;
   cellEl.style.paddingTop = `${paddingTop}px`;
   cellEl.style.paddingRight = `${paddingRight}px`;
@@ -963,7 +735,6 @@ export function* renderTableCellWork(deps: TableCellRenderDependencies): RenderW
     cellEl.style.backgroundColor = cell.attrs.background;
   }
 
-  // Support multi-block cells with backward compatibility
   const cellBlocks = cell?.blocks ?? (cell?.paragraph ? [cell.paragraph] : []);
   const blockMeasures = cellMeasure?.blocks ?? (cellMeasure?.paragraph ? [cellMeasure.paragraph] : []);
   const sdtContainerKeys = cellBlocks.map((block) =>
@@ -972,8 +743,6 @@ export function* renderTableCellWork(deps: TableCellRenderDependencies): RenderW
   const sdtBoundaries = getSdtSiblingBoundaries(sdtContainerKeys);
 
   if (cellBlocks.length > 0 && blockMeasures.length > 0) {
-    // Content is a child of the cell, positioned relative to it
-    // Cell's overflow:hidden handles clipping, no explicit width needed
     const content = doc.createElement('div');
     content.style.position = 'relative';
     const verticalText = cellMeasure.verticalText;
@@ -997,18 +766,10 @@ export function* renderTableCellWork(deps: TableCellRenderDependencies): RenderW
       content.style.justifyContent = 'flex-start';
     }
 
-    // Append content to cell (content is now a child, not a sibling)
     cellEl.appendChild(content);
 
-    // Establish a local stacking context so anchored objects can reliably layer above/below text.
-    // (Needed for negative z-index behindDoc behavior.)
     content.style.zIndex = '0';
 
-    // Calculate total segments across all blocks for proper global index mapping.
-    // Embedded tables expand recursively (matching the layout engine's getCellLines()
-    // which uses getEmbeddedRowLines() for recursive nested table expansion).
-    // Non-paragraph blocks (images, drawings) occupy 1 segment each when height > 0,
-    // including anchored blocks (matching getCellLines() in layout-table.ts).
     const blockLineCounts: number[] = [];
     for (let i = 0; i < Math.min(blockMeasures.length, cellBlocks.length); i++) {
       yield;
@@ -1016,19 +777,14 @@ export function* renderTableCellWork(deps: TableCellRenderDependencies): RenderW
       if (bm.kind === 'paragraph') {
         blockLineCounts.push((bm as ParagraphMeasure).lines?.length || 0);
       } else if (bm.kind === 'table') {
-        // Embedded tables: recursively count segments (matches getCellLines expansion)
         blockLineCounts.push(getEmbeddedTableSegmentCount(bm as TableMeasure));
       } else {
-        // Non-paragraph/non-table blocks (images, drawings) occupy 1 segment when
-        // their height > 0, matching getCellLines() in layout-table.ts which only
-        // counts non-paragraph blocks with positive height.
         const blockHeight = 'height' in bm ? (bm as { height: number }).height : 0;
         blockLineCounts.push(blockHeight > 0 ? 1 : 0);
       }
     }
     const totalLines = blockLineCounts.reduce((a, b) => a + b, 0);
 
-    // Determine global line range to render
     const globalFromLine = fromLine ?? 0;
     const globalToLine = toLine === PARTIAL_ROW_RENDERS_TO_CELL_END || toLine === undefined ? totalLines : toLine;
 
@@ -1039,7 +795,7 @@ export function* renderTableCellWork(deps: TableCellRenderDependencies): RenderW
     const anchoredBlocks: Array<{ block: ImageBlock | DrawingBlock; measure: ImageMeasure | DrawingMeasure }> = [];
     const renderedLines: RenderedLineInfo[] = [];
 
-    let cumulativeLineCount = 0; // Track cumulative line count across blocks
+    let cumulativeLineCount = 0;
     for (let i = 0; i < Math.min(blockMeasures.length, cellBlocks.length); i++) {
       yield;
       const blockMeasure = blockMeasures[i];
@@ -1081,15 +837,12 @@ export function* renderTableCellWork(deps: TableCellRenderDependencies): RenderW
       if (blockMeasure.kind === 'image' && block?.kind === 'image') {
         if (block.anchor?.isAnchored) {
           anchoredBlocks.push({ block, measure: blockMeasure as ImageMeasure });
-          // Advance cumulative count only when height > 0 to stay aligned with
-          // getCellLines() which only counts non-paragraph blocks with positive height.
           if (blockMeasure.height > 0) {
             cumulativeLineCount += 1;
           }
           continue;
         }
 
-        // Non-paragraph blocks occupy 1 segment in the combined line/segment index.
         const imgSegmentIndex = cumulativeLineCount;
         cumulativeLineCount += 1;
 
@@ -1125,15 +878,12 @@ export function* renderTableCellWork(deps: TableCellRenderDependencies): RenderW
       if (blockMeasure.kind === 'drawing' && block?.kind === 'drawing') {
         if (block.anchor?.isAnchored) {
           anchoredBlocks.push({ block, measure: blockMeasure as DrawingMeasure });
-          // Advance cumulative count only when height > 0 to stay aligned with
-          // getCellLines() which only counts non-paragraph blocks with positive height.
           if (blockMeasure.height > 0) {
             cumulativeLineCount += 1;
           }
           continue;
         }
 
-        // Non-paragraph blocks occupy 1 segment in the combined line/segment index.
         const drawSegmentIndex = cumulativeLineCount;
         cumulativeLineCount += 1;
 
@@ -1172,7 +922,6 @@ export function* renderTableCellWork(deps: TableCellRenderDependencies): RenderW
             }),
           );
         } else if (renderDrawingContent) {
-          // Use the callback for other drawing types (vectorShape, shapeGroup, etc.)
           const drawingContent = renderDrawingContent(
             block as DrawingBlock,
             drawingWrapper,
@@ -1182,14 +931,12 @@ export function* renderTableCellWork(deps: TableCellRenderDependencies): RenderW
           drawingContent.style.height = '100%';
           drawingInner.appendChild(drawingContent);
         } else {
-          // Fallback placeholder when no rendering callback is provided
           const placeholder = doc.createElement('div');
           placeholder.classList.add('superdoc-drawing-placeholder');
           placeholder.style.width = '100%';
           placeholder.style.height = '100%';
           const stripePattern =
             'repeating-linear-gradient(45deg, rgba(15,23,42,0.1), rgba(15,23,42,0.1) 6px, rgba(15,23,42,0.2) 6px, rgba(15,23,42,0.2) 12px)';
-          // Set both shorthand and longhand to handle partial CSS property support in test DOMs.
           placeholder.style.background = stripePattern;
           placeholder.style.backgroundImage = stripePattern;
           placeholder.style.border = '1px dashed rgba(15, 23, 42, 0.3)';
@@ -1209,11 +956,9 @@ export function* renderTableCellWork(deps: TableCellRenderDependencies): RenderW
         const isLastBlockInCell = i === Math.min(blockMeasures.length, cellBlocks.length) - 1;
         const wordLayout = (block.attrs?.wordLayout ?? null) as MinimalWordLayout | null;
 
-        // Calculate the global line indices for this block
         const blockStartGlobal = cumulativeLineCount;
         const blockEndGlobal = cumulativeLineCount + blockLineCount;
 
-        // Skip blocks entirely before/after the global range
         if (blockEndGlobal <= globalFromLine) {
           cumulativeLineCount += blockLineCount;
           continue;
@@ -1223,12 +968,9 @@ export function* renderTableCellWork(deps: TableCellRenderDependencies): RenderW
           continue;
         }
 
-        // Calculate local line indices within this block
         const localStartLine = Math.max(0, globalFromLine - blockStartGlobal);
         const localEndLine = Math.min(blockLineCount, globalToLine - blockStartGlobal);
 
-        // Create wrapper for this paragraph's SDT metadata
-        // Use absolute positioning within the content container to stack blocks vertically
         const paraWrapper = doc.createElement('div');
         paraWrapper.style.position = 'relative';
         paraWrapper.style.left = '0';
@@ -1247,13 +989,6 @@ export function* renderTableCellWork(deps: TableCellRenderDependencies): RenderW
 
         content.appendChild(paraWrapper);
 
-        // V2 projection: stamp the cell paragraph wrapper with editor-neutral
-        // layout identity + source anchor so host hit-testing can address this
-        // specific cell paragraph (caret placement / selection / structural
-        // editing) instead of falling back to the table-level identity. Guarded
-        // on `block.sourceAnchor` so this is v2-projection-specific and does not
-        // change v1 rendering. `context.story` keeps header/footer table cells
-        // from being addressed as body cells.
         if (block.sourceAnchor) {
           applySourceAnchorDataset(paraWrapper, block.sourceAnchor);
           applyLayoutIdentityDataset(
@@ -1306,18 +1041,9 @@ export function* renderTableCellWork(deps: TableCellRenderDependencies): RenderW
 
         cumulativeLineCount += blockLineCount;
       }
-      // Unsupported block types are skipped (no line count contribution)
-      // TODO: Handle other block types (list) if needed
     }
 
-    // Handle anchor elements
     const verticalAlign = cell?.attrs?.verticalAlign;
-    // The measurer includes paragraph-relative floating objects in cellMeasure.height
-    // when layoutInCell is enabled. Use that measured footprint for vertical alignment:
-    // flex layout only sees in-flow children, so basing this on flowCursorY alone can
-    // center the anchor paragraph while pushing a cell-sized object out of the row.
-    // An exact-height row must therefore consume the larger measured footprint even
-    // though the anchored object remains absolutely positioned.
     const measuredContentHeightPx = Math.max(0, cellMeasure.height - paddingTop - paddingBottom);
     const alignmentOffsetY = tableCellAlignmentOffset(
       verticalAlign,
@@ -1340,19 +1066,10 @@ export function* renderTableCellWork(deps: TableCellRenderDependencies): RenderW
       const objectHeight = anchoredMeasure.height;
 
       const baseLeft = anchor.offsetH ?? 0;
-      // Word probes (SD-3626, real Word 16 PDF-measured): a cell-anchored object with
-      // hRelativeFrom="column" is positioned offsetH from the CELL CONTENT BOX - not from the
-      // page text column - and layoutInCell (1 or 0) does not change that base. Square-wrapped
-      // objects are additionally CLAMPED so the right edge stays inside the cell content box,
-      // while wrapNone objects overflow freely (both probed). The clamp is deliberately limited
-      // to Square: it is the only wrap type probed AND the only one this function builds cell
-      // wrap exclusions for, so widening it would move objects without wrapping text around
-      // them. Probe Tight/Through/TopAndBottom before extending.
+      // SD-3626: Word offsets cell objects from the cell content box and keeps Square-wrapped ones inside it.
       const clampsToCell = anchoredBlock.wrap?.type === 'Square';
       const clampedLeft =
         clampsToCell && baseLeft + objectWidth > contentWidthPx ? Math.max(0, contentWidthPx - objectWidth) : baseLeft;
-      // Omitted hRelativeFrom defaults to column, matching the shared body-path model
-      // (resolveAnchoredGraphicX in @superdoc/contracts uses the same default).
       const left = (anchor.hRelativeFrom ?? 'column') === 'column' ? clampedLeft : baseLeft;
       const anchorParagraphId =
         typeof anchoredBlock.attrs?.anchorParagraphId === 'string' ? anchoredBlock.attrs.anchorParagraphId : undefined;
@@ -1369,19 +1086,10 @@ export function* renderTableCellWork(deps: TableCellRenderDependencies): RenderW
       if (resolvedTop === null) {
         continue;
       }
-      // Flow content is shifted by alignmentOffsetY via the flex container (verticalAlign
-      // center/bottom), and applySquareWrapExclusionsToLines compares lines in that shifted
-      // space - paragraph-anchored objects and their exclusions must follow the paragraph
-      // into that visual space. Fallback results (page/margin bases, missing anchor id)
-      // keep the legacy top-of-cell invariant and stay unshifted.
       const top = resolvedTop.top + (resolvedTop.paragraphResolved ? alignmentOffsetY : 0);
 
       const behindDoc =
         anchor.behindDoc === true || (anchoredBlock.wrap?.type === 'None' && anchoredBlock.wrap?.behindDoc);
-      // Match top-level anchored media: a non-behind object must remain above
-      // the cell/page paint even when OOXML relativeHeight normalizes to zero.
-      // Using the raw block value here made such drawings un-hittable because
-      // z-index: 0 placed them behind the page's stacking background.
       const rawZIndex =
         typeof anchoredBlock.zIndex === 'number'
           ? anchoredBlock.zIndex
@@ -1479,7 +1187,6 @@ export function* renderTableCellWork(deps: TableCellRenderDependencies): RenderW
           placeholder.style.height = '100%';
           const stripePattern =
             'repeating-linear-gradient(45deg, rgba(15,23,42,0.1), rgba(15,23,42,0.1) 6px, rgba(15,23,42,0.2) 6px, rgba(15,23,42,0.2) 12px)';
-          // Set both shorthand and longhand to handle partial CSS property support in test DOMs.
           placeholder.style.background = stripePattern;
           placeholder.style.backgroundImage = stripePattern;
           placeholder.style.border = '1px dashed rgba(15, 23, 42, 0.3)';
@@ -1528,8 +1235,6 @@ export function* renderTableCellWork(deps: TableCellRenderDependencies): RenderW
       content.append(...anchoredElements.map(({ element }) => element));
     }
 
-    // Apply wrapSquare exclusions after all blocks are rendered and anchored positions are known.
-    // This keeps anchored objects out-of-flow while preventing text overlap in table cells.
     applySquareWrapExclusionsToLines(renderedLines, wrapExclusions, contentWidthPx, alignmentOffsetY);
 
     if (captureLineSnapshot && !verticalText) {

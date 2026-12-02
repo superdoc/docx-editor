@@ -1,9 +1,3 @@
-/**
- * Tests for marker suffix rendering in DomPainter
- *
- * Tests all suffix types: 'tab', 'space', 'nothing', and edge cases for gutterWidthPx
- */
-
 import { describe, it, expect, beforeEach } from 'vite-plus/test';
 import { createTestPainter as createDomPainter } from './_test-utils.js';
 import type { FlowBlock, Measure, Layout, WordParagraphLayoutOutput } from '@superdoc/contracts';
@@ -16,9 +10,6 @@ describe('DomPainter marker suffix rendering', () => {
     document.body.appendChild(container);
   });
 
-  /**
-   * Helper to create a list paragraph block with wordLayout
-   */
   function createListBlock(
     blockId: string,
     markerText: string,
@@ -53,9 +44,6 @@ describe('DomPainter marker suffix rendering', () => {
     };
   }
 
-  /**
-   * Helper to create measure for a list paragraph
-   */
   function createListMeasure(): Measure {
     return {
       kind: 'paragraph',
@@ -75,9 +63,6 @@ describe('DomPainter marker suffix rendering', () => {
     };
   }
 
-  /**
-   * Helper to create layout for a list paragraph with marker
-   */
   function createListLayout(blockId: string, markerWidth: number, markerTextWidth = markerWidth): Layout {
     return {
       pageSize: { w: 400, h: 500 },
@@ -117,17 +102,14 @@ describe('DomPainter marker suffix rendering', () => {
 
       painter.paint(layout, container);
 
-      // Find the marker container
       const markerContainer = container.querySelector('.superdoc-paragraph-marker');
       expect(markerContainer).toBeTruthy();
       expect(markerContainer?.textContent).toBe('1.');
 
-      // Find the tab element (inline spacer in the line)
       const tabElement = container.querySelector('.superdoc-tab');
       expect(tabElement).toBeTruthy();
       expect(tabElement?.innerHTML).toBe('&nbsp;');
 
-      // Right-justified markers use hanging indent for tab width (no hanging => 0px).
       const tabWidth = (tabElement as HTMLElement)?.style.width;
       expect(tabWidth).toBe('0px');
     });
@@ -169,7 +151,6 @@ describe('DomPainter marker suffix rendering', () => {
       const tabElement = container.querySelector('.superdoc-tab');
       expect(tabElement).toBeTruthy();
 
-      // Right-justified markers use hanging indent for tab width (no hanging => 0px).
       const tabWidth = (tabElement as HTMLElement)?.style.width;
       expect(tabWidth).toBe('0px');
     });
@@ -190,7 +171,6 @@ describe('DomPainter marker suffix rendering', () => {
       const tabElement = container.querySelector('.superdoc-tab');
       expect(tabElement).toBeTruthy();
 
-      // Right-justified markers use hanging indent for tab width (no hanging => 0px).
       const tabWidth = (tabElement as HTMLElement)?.style.width;
       expect(tabWidth).toBe('0px');
     });
@@ -211,7 +191,6 @@ describe('DomPainter marker suffix rendering', () => {
       const tabElement = container.querySelector('.superdoc-tab');
       expect(tabElement).toBeTruthy();
 
-      // Right-justified markers use hanging indent for tab width (no hanging => 0px).
       const tabWidth = (tabElement as HTMLElement)?.style.width;
       expect(tabWidth).toBe('0px');
     });
@@ -232,7 +211,6 @@ describe('DomPainter marker suffix rendering', () => {
       const tabElement = container.querySelector('.superdoc-tab');
       expect(tabElement).toBeTruthy();
 
-      // Right-justified markers use hanging indent for tab width (no hanging => 0px).
       const tabWidth = (tabElement as HTMLElement)?.style.width;
       expect(tabWidth).toBe('0px');
     });
@@ -258,7 +236,6 @@ describe('DomPainter marker suffix rendering', () => {
       const line = container.querySelector('.superdoc-line');
       expect(line?.textContent || '').toContain('\u00A0');
 
-      // Should NOT have a tab element
       const tabElement = container.querySelector('.superdoc-tab');
       expect(tabElement).toBeFalsy();
     });
@@ -279,7 +256,6 @@ describe('DomPainter marker suffix rendering', () => {
       const markerParent = container.querySelector('.superdoc-paragraph-marker')?.parentElement;
       expect(markerParent).toBeTruthy();
 
-      // Space suffix doesn't use gutterWidthPx - just adds a non-breaking space
       const tabElement = container.querySelector('.superdoc-tab');
       expect(tabElement).toBeFalsy();
     });
@@ -303,7 +279,6 @@ describe('DomPainter marker suffix rendering', () => {
       expect(markerContainer).toBeTruthy();
       expect(markerContainer?.textContent).toBe('3.');
 
-      // Should have only the marker span, no tab or space
       const tabElement = container.querySelector('.superdoc-tab');
       expect(tabElement).toBeFalsy();
 
@@ -324,7 +299,6 @@ describe('DomPainter marker suffix rendering', () => {
 
       painter.paint(layout, container);
 
-      // No tab element should exist
       const tabElement = container.querySelector('.superdoc-tab');
       expect(tabElement).toBeFalsy();
     });
@@ -337,7 +311,6 @@ describe('DomPainter marker suffix rendering', () => {
         marker: {
           markerText: '1.',
           justification: 'right',
-          // suffix intentionally omitted
           run: {
             fontFamily: 'Arial',
             fontSize: 12,
@@ -365,7 +338,6 @@ describe('DomPainter marker suffix rendering', () => {
 
       painter.paint(layout, container);
 
-      // Should default to tab suffix
       const tabElement = container.querySelector('.superdoc-tab');
       expect(tabElement).toBeTruthy();
     });
@@ -426,7 +398,7 @@ describe('DomPainter marker suffix rendering', () => {
                 x: 48,
                 y: 60,
                 width: 300,
-                continuesFromPrev: true, // Second fragment continues
+                continuesFromPrev: true,
               },
             ],
           },
@@ -440,7 +412,6 @@ describe('DomPainter marker suffix rendering', () => {
 
       painter.paint(layout, container);
 
-      // Should have exactly one marker (only on first fragment)
       const markers = container.querySelectorAll('.superdoc-paragraph-marker');
       expect(markers.length).toBe(1);
     });

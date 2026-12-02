@@ -1,7 +1,6 @@
 import { describe, expect, it, mock } from 'bun:test';
 import type { FormatInlineAliasInput, StyleApplyInput } from './format.js';
 
-/** Type-only assertion — validates at compile time, no-op at runtime. */
 function assertType<T>(_value: T): void {}
 
 import { executeStyleApply, executeInlineAlias } from './format.js';
@@ -147,9 +146,6 @@ describe('executeStyleApply validation', () => {
   });
 });
 
-// executeInlineAlias — runtime + type contract
-// ---------------------------------------------------------------------------
-
 describe('executeInlineAlias', () => {
   it('format.bold accepts omitted value (defaults to true)', () => {
     const adapter = makeAdapter();
@@ -229,13 +225,8 @@ describe('executeInlineAlias: format.caps', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// FormatInlineAliasInput — compile-time type shape assertions
-// ---------------------------------------------------------------------------
-
 describe('FormatInlineAliasInput type contract', () => {
   it('boolean keys allow omitted value', () => {
-    // These should all compile — value is optional for boolean keys.
     assertType<FormatInlineAliasInput<'bold'>>({ target: TARGET });
     assertType<FormatInlineAliasInput<'bold'>>({ target: TARGET, value: true });
     assertType<FormatInlineAliasInput<'italic'>>({ target: TARGET });
@@ -251,17 +242,14 @@ describe('FormatInlineAliasInput type contract', () => {
   });
 
   it('non-boolean keys require value', () => {
-    // color requires value
     assertType<FormatInlineAliasInput<'color'>>({ target: TARGET, value: 'FF0000' });
     // @ts-expect-error — value is required for color
     assertType<FormatInlineAliasInput<'color'>>({ target: TARGET });
 
-    // fontSize requires value
     assertType<FormatInlineAliasInput<'fontSize'>>({ target: TARGET, value: 12 });
     // @ts-expect-error — value is required for fontSize
     assertType<FormatInlineAliasInput<'fontSize'>>({ target: TARGET });
 
-    // rFonts requires value
     assertType<FormatInlineAliasInput<'rFonts'>>({ target: TARGET, value: { ascii: 'Arial' } });
     // @ts-expect-error — value is required for rFonts
     assertType<FormatInlineAliasInput<'rFonts'>>({ target: TARGET });

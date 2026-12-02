@@ -11,10 +11,6 @@ import {
 } from './index.js';
 import { DocumentApiValidationError } from '../errors.js';
 
-// ---------------------------------------------------------------------------
-// Test helpers
-// ---------------------------------------------------------------------------
-
 function makeAdapter(): StylesAdapter {
   return {
     apply: mock(
@@ -84,7 +80,6 @@ function expectValidationError(fn: () => void, code: string, messagePattern?: Re
   }
 }
 
-/** Generates a valid test value for a given schema. */
 function validValueForSchema(schema: ValueSchema): unknown {
   switch (schema.kind) {
     case 'boolean':
@@ -100,11 +95,10 @@ function validValueForSchema(schema: ValueSchema): unknown {
       return { [firstKey]: validValueForSchema(schema.children[firstKey]) };
     }
     case 'array':
-      return []; // Empty array is always valid
+      return [];
   }
 }
 
-/** Generates an invalid test value for a given schema. */
 function invalidValueForSchema(schema: ValueSchema): unknown {
   switch (schema.kind) {
     case 'boolean':
@@ -122,14 +116,7 @@ function invalidValueForSchema(schema: ValueSchema): unknown {
   }
 }
 
-// ---------------------------------------------------------------------------
-// Registry-driven acceptance tests
-// ---------------------------------------------------------------------------
-
 describe('styles.apply validation: registry-driven property acceptance', () => {
-  // Skips the registry entries docDefaults excludes: since the registry also
-  // backs the `style` scope, "in the registry" no longer implies "accepted by
-  // styles.apply". The excluded-key suite below covers those.
   for (const def of PROPERTY_REGISTRY.filter((d) => !EXCLUDED_KEYS[d.channel].has(d.key))) {
     it(`accepts valid ${def.channel}.${def.key} (${def.schema.kind})`, () => {
       const adapter = makeAdapter();
@@ -179,10 +166,6 @@ describe('styles.getCatalog validation', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Registry-driven rejection tests
-// ---------------------------------------------------------------------------
-
 describe('styles.apply validation: registry-driven type rejection', () => {
   for (const def of PROPERTY_REGISTRY.filter((d) => !EXCLUDED_KEYS[d.channel].has(d.key))) {
     it(`rejects invalid ${def.channel}.${def.key} type`, () => {
@@ -200,15 +183,7 @@ describe('styles.apply validation: registry-driven type rejection', () => {
   }
 });
 
-// ---------------------------------------------------------------------------
-// classifyPatchKey — public export, reachable without a scope argument
-// ---------------------------------------------------------------------------
-
 describe('classifyPatchKey scope default', () => {
-  // Exported from the package root, so an external caller can reach the
-  // no-scope overload that no internal caller uses: validatePatchObject always
-  // passes a scope. If the default ever flipped to 'style', styles.apply would
-  // silently widen for every consumer that classifies keys itself.
   it('classifies against docDefaults when no scope is given', () => {
     expect(classifyPatchKey('rtl', 'run')).toEqual({ status: 'excluded', reason: 'w:rtl' });
     expect(classifyPatchKey('rtl', 'run', 'docDefaults')).toEqual({ status: 'excluded', reason: 'w:rtl' });
@@ -229,10 +204,6 @@ describe('classifyPatchKey scope default', () => {
   });
 
   it('never offers a docDefaults-excluded key in the styles.apply "Allowed keys" list', () => {
-    // The registry now also backs the style scope, so the list has to be
-    // filtered: unfiltered, styles.apply would answer an unknown key by
-    // offering rtl, cs, highlight and oMath as valid ones — and then reject
-    // every one of them.
     const adapter = makeAdapter();
     try {
       executeStylesApply(adapter, {
@@ -250,10 +221,6 @@ describe('classifyPatchKey scope default', () => {
   });
 
   it('calls a key excluded on both channels excluded, not cross-channel', () => {
-    // `highlight` is a run property, but docDefaults excludes it from the run
-    // channel too. Answering "you sent a run property to the paragraph
-    // channel" would be technically true and useless: the key is not usable on
-    // either channel here, and only the excluded branch carries a reason.
     for (const key of ['highlight', 'rtl', 'cs', 'oMath']) {
       expect(classifyPatchKey(key, 'paragraph', 'docDefaults')).toEqual({
         status: 'excluded',
@@ -269,8 +236,6 @@ describe('classifyPatchKey scope default', () => {
   });
 
   it('reports a key excluded on the other channel as excluded, not unknown', () => {
-    // Step 4 of the classification. Degrading it to 'unknown' would drop the
-    // reason a caller needs to understand the rejection.
     expect(classifyPatchKey('sectPr', 'run', 'docDefaults')).toEqual({ status: 'excluded', reason: 'w:sectPr' });
   });
 
@@ -301,10 +266,6 @@ describe('styles.apply: cross-channel rejection keeps its reason code', () => {
   }
 });
 
-// ---------------------------------------------------------------------------
-// Excluded-key tests
-// ---------------------------------------------------------------------------
-
 describe('styles.apply validation: excluded keys', () => {
   for (const [channel, keys] of Object.entries(EXCLUDED_KEYS) as [string, Map<string, string>][]) {
     for (const [key, xmlPath] of keys) {
@@ -331,12 +292,7 @@ describe('styles.apply validation: excluded keys', () => {
   }
 });
 
-// ---------------------------------------------------------------------------
-// Manual edge-case tests
-// ---------------------------------------------------------------------------
-
 describe('styles.apply validation: manual edge cases', () => {
-  // Integer range boundaries
   it('accepts outlineLvl: 0 (minimum)', () => {
     const adapter = makeAdapter();
     expect(() =>
@@ -429,7 +385,6 @@ describe('styles.apply validation: manual edge cases', () => {
     );
   });
 
-  // underline.val token validation
   it('accepts valid underline.val token', () => {
     const adapter = makeAdapter();
     expect(() =>
@@ -453,7 +408,6 @@ describe('styles.apply validation: manual edge cases', () => {
     );
   });
 
-  // tabStops: [] (empty array is legal)
   it('accepts tabStops: [] (empty array clears tab stops)', () => {
     const adapter = makeAdapter();
     expect(() =>
@@ -464,7 +418,6 @@ describe('styles.apply validation: manual edge cases', () => {
     ).not.toThrow();
   });
 
-  // tabStops: valid non-empty array
   it('accepts valid tabStops array', () => {
     const adapter = makeAdapter();
     expect(() =>
@@ -475,7 +428,6 @@ describe('styles.apply validation: manual edge cases', () => {
     ).not.toThrow();
   });
 
-  // tabStops: invalid item
   it('rejects tabStops with invalid item structure', () => {
     const adapter = makeAdapter();
     expectValidationError(
@@ -488,7 +440,6 @@ describe('styles.apply validation: manual edge cases', () => {
     );
   });
 
-  // Nested paragraph borders validation
   it('accepts valid paragraph borders with edge sub-keys', () => {
     const adapter = makeAdapter();
     expect(() =>
@@ -512,7 +463,6 @@ describe('styles.apply validation: manual edge cases', () => {
     );
   });
 
-  // String property validation
   it('accepts valid effect string', () => {
     const adapter = makeAdapter();
     expect(() =>
@@ -536,7 +486,6 @@ describe('styles.apply validation: manual edge cases', () => {
     );
   });
 
-  // Mixed-type object sub-keys (eastAsianLayout)
   it('accepts eastAsianLayout with mixed sub-key types', () => {
     const adapter = makeAdapter();
     expect(() =>

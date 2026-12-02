@@ -1,23 +1,4 @@
 #!/usr/bin/env node
-/**
- * SD-3213b unified snapshot CLI.
- *
- * One entry point that routes to family modules under ./snapshot/. Each
- * family module exports `FAMILY`, `DESCRIPTION`, and `run({ mode })`
- * returning `{ code: number }`.
- *
- * Usage:
- *   node tests/consumer-typecheck/snapshot.mjs --all --check
- *   node tests/consumer-typecheck/snapshot.mjs --all --write
- *   node tests/consumer-typecheck/snapshot.mjs --family root --check
- *   node tests/consumer-typecheck/snapshot.mjs --family v2-only-resolution --check
- *
- * --check (default) compares against committed snapshots and exits non-zero
- * on drift. --write regenerates snapshots in place.
- *
- * CI workflows call `snapshot.mjs --all --check`. The packed-tarball fixture
- * must be installed first; the typecheck-matrix step in CI handles that.
- */
 import * as v2OnlyResolution from './snapshot/v2-only-resolution.mjs';
 import * as root from './snapshot/root-exports.mjs';
 
@@ -35,6 +16,17 @@ function printUsage() {
   for (const m of FAMILIES) {
     console.error(`  ${m.FAMILY.padEnd(24)} ${m.DESCRIPTION}`);
   }
+  console.error('');
+  console.error('--check (default) exits non-zero on drift; --write regenerates the snapshots in place.');
+  for (const m of FAMILIES) {
+    console.error('');
+    printOnDrift(m);
+  }
+}
+
+function printOnDrift(m) {
+  console.error(`When [${m.FAMILY}] fails:`);
+  for (const line of m.ON_DRIFT) console.error(`  - ${line}`);
 }
 
 function parseArgs(argv) {
@@ -88,7 +80,13 @@ function main() {
   for (const mod of targets) {
     console.log(`\n=== [${mod.FAMILY}] ${mod.DESCRIPTION} ===`);
     const { code } = mod.run({ mode: args.mode });
-    if (code !== 0) exitCode = code;
+    if (code !== 0) {
+      exitCode = code;
+      if (args.mode === 'check') {
+        console.error('');
+        printOnDrift(mod);
+      }
+    }
   }
   process.exit(exitCode);
 }

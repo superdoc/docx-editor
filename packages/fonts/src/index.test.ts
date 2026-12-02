@@ -60,13 +60,10 @@ describe('createSuperDocFonts', () => {
   it('throws on a font name SuperDoc does not bundle, suggesting the closest match for a typo', () => {
     expect(() => createSuperDocFonts({ include: ['Calbri'] })).toThrow(/does not bundle/);
     expect(() => createSuperDocFonts({ include: ['Calbri'] })).toThrow(/did you mean "Calibri"\?/);
-    // A real Word font with no bundled clone is also rejected (curating it would be a no-op).
     expect(() => createSuperDocFonts({ exclude: ['Aptos'] })).toThrow(/does not bundle/);
   });
 
   it('accepts every family the toolbar advertises, including category fallbacks like Verdana', () => {
-    // Regression: the curatable list must mirror the resolver/offerings, not the manifest's narrower
-    // metric-clone `replaces` (which omits Verdana). A font shown in the toolbar must be curatable.
     expect(() => createSuperDocFonts({ exclude: ['Verdana'] })).not.toThrow();
     expect(() => createSuperDocFonts({ include: ['Verdana', 'Calibri'] })).not.toThrow();
     expect(createSuperDocFonts({ exclude: ['Verdana'] }).bundled).toEqual({ exclude: ['Verdana'] });
@@ -81,7 +78,6 @@ describe('BUNDLED_FAMILY_NAMES', () => {
   it('is exported as a non-empty list of curatable Word family names', () => {
     expect(BUNDLED_FAMILY_NAMES.length).toBeGreaterThan(0);
     expect(BUNDLED_FAMILY_NAMES).toContain('Calibri');
-    // Every advertised name is accepted by the curation API (the list and the validator agree).
     expect(() => createSuperDocFonts({ include: [...BUNDLED_FAMILY_NAMES] })).not.toThrow();
   });
 });

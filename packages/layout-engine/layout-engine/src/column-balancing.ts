@@ -1,11 +1,3 @@
-/**
- * Column Balancing Module
- *
- * Implements Word-compatible column balancing for section boundaries.
- * Column balancing distributes content evenly across columns at section end,
- * matching Microsoft Word's behavior.
- */
-
 import {
   findColumnContaining,
   getColumnAtX,
@@ -18,147 +10,69 @@ import { getBalancingHeight, recordedColumnIndex, setRecordedColumnIndex } from 
 import { splitDominantTableAtRowBoundary } from './dominant-table-split.js';
 import { breaksIntoNextColumn, splitParagraphIntoNextColumn, splittableLineHeights } from './paragraph-line-split.js';
 
-// ============================================================================
-// Types and Interfaces
-// ============================================================================
-
-/**
- * Configuration for column balancing behavior.
- */
 export interface ColumnBalancingConfig {
-  /** Whether column balancing is enabled */
   enabled: boolean;
-  /** Acceptable height difference between columns in pixels */
   tolerance: number;
-  /** Maximum iterations to prevent infinite loops */
   maxIterations: number;
-  /** Minimum content height per column in pixels */
   minColumnHeight: number;
 }
 
-/**
- * Default configuration for column balancing.
- * These values are tuned to match Word's behavior.
- */
 export const DEFAULT_BALANCING_CONFIG: ColumnBalancingConfig = {
   enabled: true,
-  tolerance: 5, // 5px tolerance for height differences
-  maxIterations: 10, // Max 10 iterations to find balance
-  minColumnHeight: 20, // Minimum 20px content per column
+  tolerance: 5,
+  maxIterations: 10,
+  minColumnHeight: 20,
 };
 
-/**
- * Context for a column balancing operation.
- * Contains all information needed to calculate balanced layout.
- */
 export interface BalancingContext {
-  /** Number of columns to balance across */
   columnCount: number;
-  /** Width of each column in pixels */
   columnWidth: number;
-  /** Gap between columns in pixels */
   columnGap: number;
-  /** Available height from current position to content bottom */
   availableHeight: number;
-  /** Content blocks to distribute across columns */
   contentBlocks: BalancingBlock[];
 }
 
-/**
- * A content block for balancing calculations.
- * Contains height and constraint information.
- */
 export interface BalancingBlock {
-  /** Unique identifier for the block */
   blockId: string;
-  /** Measured height of the block in pixels */
   measuredHeight: number;
-  /** Whether this block can be split across columns */
   canBreak: boolean;
-  /** Whether this block must stay with the next block */
   keepWithNext: boolean;
-  /** Whether this block must stay together (not split) */
   keepTogether: boolean;
-  /** Minimum lines at start of column (orphan control) */
   orphanLines?: number;
-  /** Minimum lines at end of column (widow control) */
   widowLines?: number;
-  /** Individual line heights for paragraph blocks (for line-level breaking) */
   lineHeights?: number[];
 }
 
-/**
- * Result of a column balancing calculation.
- */
 export interface BalancingResult {
-  /** Target height for each column */
   targetColumnHeight: number;
-  /** Map of block ID to assigned column index */
   columnAssignments: Map<string, number>;
-  /** Whether balancing converged successfully */
   success: boolean;
-  /** Number of iterations used */
   iterations: number;
-  /** Optional break points within blocks (for paragraph splitting) */
   blockBreakPoints?: Map<string, BlockBreakPoint>;
 }
 
-/**
- * Break point information for splitting a block across columns.
- */
 export interface BlockBreakPoint {
-  /** Block ID this break point applies to */
   blockId: string;
-  /** Line index after which to break (for paragraphs) */
   breakAfterLine: number;
-  /** Height of content before the break */
   heightBeforeBreak: number;
-  /** Height of content after the break */
   heightAfterBreak: number;
 }
 
-/**
- * Internal result from simulating a balanced layout.
- */
 interface SimulationResult {
-  /** Map of block ID to column index */
   assignments: Map<string, number>;
-  /** Height of content in each column */
   columnHeights: number[];
-  /** Whether any column overflowed */
   hasOverflow: boolean;
-  /** Break points for split blocks */
   breakPoints: Map<string, BlockBreakPoint>;
 }
 
-// ============================================================================
-// Core Balancing Algorithm
-// ============================================================================
-
-/**
- * Calculate optimal column height for balanced layout.
- *
- * Algorithm:
- * 1. Sum total content height
- * 2. Calculate initial target = total / columnCount
- * 3. Simulate layout with target height
- * 4. Adjust if columns overflow/underflow
- * 5. Iterate until balanced or max iterations reached
- *
- * @param ctx - Balancing context with column config and content blocks
- * @param config - Balancing configuration
- * @returns Balancing result with column assignments
- */
 export function calculateBalancedColumnHeight(
   ctx: BalancingContext,
   config: ColumnBalancingConfig = DEFAULT_BALANCING_CONFIG,
 ): BalancingResult {
-  // Early exit: single column doesn't need balancing
   if (ctx.columnCount <= 1) {
     return createSingleColumnResult(ctx);
   }
 
-  // Early exit: no content to balance
   if (ctx.contentBlocks.length === 0) {
     return {
       targetColumnHeight: 0,
@@ -168,12 +82,6 @@ export function calculateBalancedColumnHeight(
     };
   }
 
-  // Calculate total content height and block-height extremes. A column can
-  // never be shorter than its tallest INDIVISIBLE chunk: the full height for
-  // an unbreakable block, but only the tallest LINE for a breakable paragraph
-  // (SD-3359 — flooring at a breakable paragraph's full height pinned the
-  // search above the balanced height and packed the overflow lines into the
-  // first column instead of splitting evenly).
   const totalHeight = ctx.contentBlocks.reduce((sum, b) => sum + b.measuredHeight, 0);
   const maxBlockHeight = ctx.contentBlocks.reduce((m, b) => {
     const indivisible =
@@ -181,18 +89,11 @@ export function calculateBalancedColumnHeight(
     return Math.max(m, indivisible);
   }, 0);
 
-  // Early exit: content is very small, no need to balance
   if (totalHeight < config.minColumnHeight * ctx.columnCount) {
     return createSingleColumnResult(ctx);
   }
 
-  // Binary-search for the minimum column height H such that a greedy
-  // left-to-right fill places every block with every column ≤ H. This matches
-  // Word's observed behavior: left columns are filled as tightly as possible
-  // against the minimum viable height, leaving the last column shorter when
-  // content doesn't divide evenly (e.g. 7 blocks across 3 columns → 3+3+1,
-  // not 2+2+3). Both splits have the same max column height, but Word prefers
-  // left-heavy packing for visual rhythm.
+  // SD-2452: Word packs balanced columns left-heavy, leaving the last column shorter.
   let lo = Math.max(maxBlockHeight, config.minColumnHeight);
   let hi = Math.min(totalHeight, ctx.availableHeight);
   if (lo > hi) lo = hi;
@@ -227,15 +128,9 @@ export function calculateBalancedColumnHeight(
     };
   }
 
-  // Fallback: simple sequential layout if binary search never found a valid H
-  // (e.g. availableHeight too small to fit content).
   return createSequentialResult(ctx);
 }
 
-/**
- * Simulate layout with given target column height.
- * Does NOT mutate actual layout state.
- */
 function simulateBalancedLayout(ctx: BalancingContext, targetHeight: number): SimulationResult {
   const assignments = new Map<string, number>();
   const breakPoints = new Map<string, BlockBreakPoint>();
@@ -247,23 +142,18 @@ function simulateBalancedLayout(ctx: BalancingContext, targetHeight: number): Si
     const block = ctx.contentBlocks[i];
     const nextBlock = ctx.contentBlocks[i + 1];
 
-    // Check if block fits in current column
     const wouldExceed = columnHeights[currentColumn] + block.measuredHeight > targetHeight;
 
     if (wouldExceed && currentColumn < ctx.columnCount - 1) {
-      // Check keep-with-next constraint
       if (block.keepWithNext && nextBlock) {
-        // This block must stay with next, check if both fit
         const combinedHeight = block.measuredHeight + nextBlock.measuredHeight;
         if (columnHeights[currentColumn] + combinedHeight <= targetHeight) {
-          // Both fit, keep in current column
           assignments.set(block.blockId, currentColumn);
           columnHeights[currentColumn] += block.measuredHeight;
           continue;
         }
       }
 
-      // Check if we can break this block (paragraph with multiple lines)
       if (block.canBreak && block.lineHeights && block.lineHeights.length > 1) {
         const breakPoint = calculateParagraphBreakPoint(
           block,
@@ -273,7 +163,6 @@ function simulateBalancedLayout(ctx: BalancingContext, targetHeight: number): Si
         );
 
         if (breakPoint.canBreak && breakPoint.breakAfterLine >= 0) {
-          // Split the block
           const heightBefore = block.lineHeights.slice(0, breakPoint.breakAfterLine + 1).reduce((sum, h) => sum + h, 0);
           const heightAfter = block.measuredHeight - heightBefore;
 
@@ -284,22 +173,18 @@ function simulateBalancedLayout(ctx: BalancingContext, targetHeight: number): Si
             heightAfterBreak: heightAfter,
           });
 
-          // First part stays in current column
           assignments.set(block.blockId, currentColumn);
           columnHeights[currentColumn] += heightBefore;
 
-          // Move to next column for remaining content
           currentColumn++;
           columnHeights[currentColumn] += heightAfter;
           continue;
         }
       }
 
-      // Move to next column
       currentColumn++;
     }
 
-    // Assign block to current column
     assignments.set(block.blockId, currentColumn);
     columnHeights[currentColumn] += block.measuredHeight;
   }
@@ -312,10 +197,6 @@ function simulateBalancedLayout(ctx: BalancingContext, targetHeight: number): Si
   };
 }
 
-/**
- * Calculate where to break a paragraph for column balancing.
- * Respects orphan/widow constraints.
- */
 function calculateParagraphBreakPoint(
   block: BalancingBlock,
   availableHeight: number,
@@ -333,24 +214,18 @@ function calculateParagraphBreakPoint(
     heightSoFar += lines[i];
 
     if (heightSoFar > availableHeight) {
-      // Found break point, check constraints
       const linesBeforeBreak = i;
       const linesAfterBreak = lines.length - i;
 
-      // Check orphan constraint (min lines at top of next column)
       if (linesAfterBreak < widowLines) {
-        // Not enough lines for next column, try earlier break
         const adjustedBreak = Math.max(0, i - (widowLines - linesAfterBreak));
         if (adjustedBreak < orphanLines) {
-          // Can't satisfy both constraints, don't break
           return { breakAfterLine: -1, canBreak: false };
         }
         return { breakAfterLine: adjustedBreak - 1, canBreak: true };
       }
 
-      // Check orphan constraint (min lines in current column)
       if (linesBeforeBreak < orphanLines) {
-        // Not enough lines in current column, don't break
         return { breakAfterLine: -1, canBreak: false };
       }
 
@@ -358,17 +233,9 @@ function calculateParagraphBreakPoint(
     }
   }
 
-  // All content fits, no break needed
   return { breakAfterLine: lines.length - 1, canBreak: true };
 }
 
-// ============================================================================
-// Helper Functions
-// ============================================================================
-
-/**
- * Create result for single-column layout (no balancing needed).
- */
 function createSingleColumnResult(ctx: BalancingContext): BalancingResult {
   const assignments = new Map<string, number>();
   for (const block of ctx.contentBlocks) {
@@ -382,17 +249,12 @@ function createSingleColumnResult(ctx: BalancingContext): BalancingResult {
   };
 }
 
-/**
- * Create result for sequential (non-balanced) layout.
- * Used as fallback when balancing fails.
- */
 function createSequentialResult(ctx: BalancingContext): BalancingResult {
   const assignments = new Map<string, number>();
   const columnHeights: number[] = new Array(ctx.columnCount).fill(0);
   let currentColumn = 0;
 
   for (const block of ctx.contentBlocks) {
-    // Fill columns sequentially
     if (
       columnHeights[currentColumn] + block.measuredHeight > ctx.availableHeight &&
       currentColumn < ctx.columnCount - 1
@@ -411,205 +273,86 @@ function createSequentialResult(ctx: BalancingContext): BalancingResult {
   };
 }
 
-// ============================================================================
-// Utility Exports
-// ============================================================================
-
-/**
- * Check if column balancing should be triggered for a section.
- *
- * Balancing is triggered when:
- * 1. Section type is 'continuous' (mid-page section break)
- * 2. Section has explicit balanceColumns flag set to true
- * 3. This is the last section in the document (end of document)
- *
- * @param sectionType - Type of section break
- * @param balanceColumns - Explicit balance flag from section properties
- * @param isLastSection - Whether this is the document's final section
- * @returns Whether column balancing should be performed
- */
 export function shouldBalanceColumns(
   sectionType: 'continuous' | 'nextPage' | 'evenPage' | 'oddPage' | undefined,
   balanceColumns: boolean | undefined,
   isLastSection: boolean,
 ): boolean {
-  // Explicit flag takes precedence
   if (balanceColumns === true) return true;
   if (balanceColumns === false) return false;
 
-  // Default behavior: balance for continuous sections and end of document
   return sectionType === 'continuous' || isLastSection;
 }
 
-/**
- * Determine if content should skip balancing (optimization).
- *
- * Skip balancing when:
- * 1. Balancing is disabled
- * 2. Single column (nothing to balance across)
- * 3. No content blocks
- * 4. Single unbreakable block that can't be split
- * 5. Total content fits in a single column (no overflow = no need to balance)
- * 6. Total content is less than minimum column height
- *
- * Word only balances columns when content would overflow a single column.
- * If all content fits comfortably in column 0, there's no redistribution.
- *
- * @param ctx - Balancing context
- * @param config - Balancing configuration
- * @returns Whether to skip balancing
- */
 export function shouldSkipBalancing(
   ctx: BalancingContext,
   config: ColumnBalancingConfig = DEFAULT_BALANCING_CONFIG,
 ): boolean {
-  // Skip if disabled
   if (!config.enabled) return true;
 
-  // Skip for single column
   if (ctx.columnCount <= 1) return true;
 
-  // Skip if no content
   if (ctx.contentBlocks.length === 0) return true;
 
-  // For single block, only skip if it can't be split across columns
-  // A single long paragraph CAN be split, so we should try to balance it
   if (ctx.contentBlocks.length === 1) {
     const block = ctx.contentBlocks[0];
-    // Skip if block is unbreakable - can't distribute a single atomic block
-    // (whether small or large, it will stay in column 0)
     if (!block.canBreak) {
       return true;
     }
   }
 
-  // Calculate total height
   const totalHeight = ctx.contentBlocks.reduce((sum, b) => sum + b.measuredHeight, 0);
 
-  // Skip if content is smaller than minimum column height
-  // (content is too small to meaningfully distribute)
   if (totalHeight < config.minColumnHeight) return true;
 
-  // Skip if balanced height per column would be too small
-  // This prevents distributing tiny content across many columns
   const targetHeightPerColumn = totalHeight / ctx.columnCount;
   if (targetHeightPerColumn < config.minColumnHeight) return true;
 
   return false;
 }
 
-// ============================================================================
-// Post-Layout Column Balancing
-// ============================================================================
-
-/**
- * Fragment with required properties for column balancing.
- * Represents a positioned content block that can be redistributed across columns.
- */
 export interface BalancingFragment {
-  /** Horizontal position in pixels from left edge of page */
   x: number;
-  /** Vertical position in pixels from top edge of page */
   y: number;
-  /** Width of the fragment in pixels (updated during balancing to match column width) */
   width: number;
-  /** Type of content: 'para', 'image', 'drawing', 'table', etc. */
   kind: string;
-  /** Unique identifier linking fragment to its source block */
   blockId: string;
-  /** Starting line index for partial paragraph fragments */
   fromLine?: number;
-  /** Ending line index (exclusive) for partial paragraph fragments */
   toLine?: number;
-  /**
-   * Remeasured lines carried by the fragment itself (set when a paragraph measured at one
-   * width is placed in a narrower column or beside a float). When present, the resolve
-   * stage renders THIS array and ignores fromLine/toLine into measure.lines - so balancing
-   * must source heights from it and slice it when splitting a fragment across columns.
-   */
   lines?: Array<{ lineHeight: number }>;
-  /** Pre-computed height for non-paragraph fragments */
   height?: number;
 }
 
-/**
- * Measure data used to calculate fragment heights.
- * Contains layout measurements from the measuring phase.
- */
 export interface MeasureData {
-  /** Type of measure: 'paragraph', 'image', etc. */
   kind: string;
-  /** Line measurements for paragraph content */
   lines?: Array<{ lineHeight: number }>;
-  /** Total height for non-paragraph content (image, drawing) */
   height?: number;
-  /** Total height for table content (TableMeasure stores this rather than `height`). */
   totalHeight?: number;
 }
 
-// ============================================================================
-// Section-scoped balancing
-// ============================================================================
-
-/**
- * Column layout properties relevant to balancing decisions.
- * Mirrors the subset of ColumnLayout that this module reads.
- */
 export interface SectionColumnLayout {
   count: number;
   gap: number;
   width?: number;
   widths?: number[];
-  /**
-   * Per-column gaps (px), length count-1; explicit mode only. Drives geometry so equal-width
-   * sections with non-uniform gaps (e.g. F9) balance with correct column positions. (SD-2629)
-   */
   gaps?: number[];
   equalWidth?: boolean;
-  /**
-   * Section page direction (`w:sectPr/w:bidi`) and the content width it was normalized against.
-   *
-   * Declared here — and not left to the structural subset above — because balancing REBUILDS the
-   * geometry and then overwrites every fragment's `x` from it. A balanced page that dropped these
-   * would be laid out left-to-right while every earlier page of the same RTL section was laid out
-   * right-to-left, so the last page of a two-column Hebrew section would visibly flip.
-   */
   direction?: BaseDirection;
   contentWidth?: number;
 }
 
 export interface BalanceSectionOnPageArgs {
-  /** All fragments on the target page. Only those belonging to sectionIndex are balanced (mutated in place). */
   fragments: BalancingFragment[];
-  /** Section whose content ends on this page. */
   sectionIndex: number;
-  /** Column layout of the ending section. */
   sectionColumns: SectionColumnLayout;
-  /** True if the section contains an explicit <w:br w:type="column"/> — skip balancing to preserve author intent. */
   sectionHasExplicitColumnBreak: boolean;
-  /** blockId -> sectionIndex map (built once per layout, shared across calls). */
   blockSectionMap: Map<string, number>;
-  /** Left page margin, used to compute column X positions. */
   margins: { left: number };
-  /** Y position where the section's region begins on this page. */
   topMargin: number;
-  /** Column width — passed to balancePageColumns so it can resize fragments. */
   columnWidth: number;
-  /** Available height from topMargin to content bottom. */
   availableHeight: number;
-  /** Measurement data for fragments (built from measures array). */
   measureMap: Map<string, MeasureData>;
-  /**
-   * Block IDs of paragraphs that exist only to carry `<w:sectPr>` properties.
-   * These contribute zero height to balanced columns — see `getBalancingHeight`.
-   * Optional; when omitted no fragment is treated as a marker.
-   */
   sectPrMarkerBlockIds?: Set<string>;
-  /**
-   * Block IDs of paragraphs with `w:keepLines` — the author asked Word not to
-   * split these, so they stay atomic during balancing. Optional; when omitted
-   * every multi-line paragraph is splittable. (SD-3359)
-   */
   keepLinesBlockIds?: Set<string>;
 }
 
@@ -653,33 +396,15 @@ function fragmentColumnIndex(
   return bestIndex ?? getColumnAtX(geometry, fragment.x, originX);
 }
 
-/**
- * Balance the fragments of one section on one page.
- *
- * Returns the tallest balanced column's bottom Y, or null if balancing was skipped.
- * Callers can use the returned Y to update paginator cursors so subsequent content
- * starts just below the balanced section rather than below an unbalanced maxCursorY.
- *
- * Guards (skip balancing when):
- *   - Section has <= 1 column (nothing to balance)
- *   - Section contains an explicit column break (author intent wins)
- *   - Section uses genuinely unequal widths, which require width-aware reflow
- *     rather than this redistribution of fixed line measurements
- *   - No fragments on this page belong to the section
- */
 export function balanceSectionOnPage(args: BalanceSectionOnPageArgs): { maxY: number } | null {
   const { sectionColumns, sectionHasExplicitColumnBreak, sectionIndex, blockSectionMap, fragments } = args;
 
   if (sectionColumns.count <= 1) return null;
   if (sectionHasExplicitColumnBreak) return null;
-  // A height-only redistribution cannot reflow unequal columns. The continuous
-  // paragraph path in index.ts performs bounded width-aware replay instead.
-  // Explicit widths that are all equal can still use this fixed-line balancer.
   if (hasGenuinelyUnequalExplicitColumnWidths(sectionColumns)) {
     return null;
   }
 
-  // Filter to fragments of the target section on this page.
   const sectionFragments = fragments.filter((f) => blockSectionMap.get(f.blockId) === sectionIndex);
   if (sectionFragments.length === 0) return null;
 
@@ -688,17 +413,12 @@ export function balanceSectionOnPage(args: BalanceSectionOnPageArgs): { maxY: nu
   const columnWidth = sectionColumns.width ?? 0;
   if (columnWidth <= 0) return null;
 
-  // Use the minimum Y of the section's fragments as the balancing origin — the
-  // section may start mid-page (e.g. section 0 is single-column and section 1
-  // continues below it). Using topMargin unconditionally would stack balanced
-  // columns on top of earlier single-column content on the same page.
   let sectionTopY = Number.POSITIVE_INFINITY;
   for (const f of sectionFragments) {
     if (f.y < sectionTopY) sectionTopY = f.y;
   }
   if (!Number.isFinite(sectionTopY)) sectionTopY = args.topMargin;
 
-  // Remaining height from the section's actual top to the page content bottom.
   const remainingHeight = args.availableHeight - (sectionTopY - args.topMargin);
   if (remainingHeight <= 0) return null;
 
@@ -720,9 +440,6 @@ export function balanceSectionOnPage(args: BalanceSectionOnPageArgs): { maxY: nu
     ...(sectionColumns.contentWidth !== undefined ? { contentWidth: sectionColumns.contentWidth } : {}),
   });
 
-  // Reconstruct document order from the owning column, then the vertical position inside it. Raw x
-  // is not a column key: indents, positioned frames, and over-wide tables can move a fragment's
-  // origin without moving the fragment to another column.
   const ordered = [...sectionFragments].sort((a, b) => {
     const columnDifference =
       fragmentColumnIndex(a, balancedGeometry, args.margins.left) -
@@ -761,9 +478,6 @@ export function balanceSectionOnPage(args: BalanceSectionOnPageArgs): { maxY: nu
     DEFAULT_BALANCING_CONFIG,
   );
 
-  // Per-column x from the resolved geometry, not a uniform stride. SD-2629's core case is equal
-  // widths with NON-uniform gaps (e.g. F9), which the equal-width guard above still admits, so
-  // columnIndex * (width + gap) would mis-place later columns. Equal gaps reduce to the old stride.
   const columnX = (columnIndex: number): number => getColumnX(balancedGeometry, columnIndex, args.margins.left);
 
   const colCursors = new Array<number>(columnCount).fill(sectionTopY);

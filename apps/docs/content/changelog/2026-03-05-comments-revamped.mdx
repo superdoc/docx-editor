@@ -1,0 +1,26 @@
+---
+title: Comments, revamped
+description: Faster loading, a virtualized comment sidebar, and a refreshed comment UI.
+date: '2026-03-05'
+version: 'superdoc@1.18.0'
+cover: /changelog/covers/2026-03-05-comments-revamped.webp
+---
+
+<Callout>This announcement predates SuperDoc 2.0, so its package names and APIs may no longer apply.</Callout>
+
+Import created one comment transaction per tracked change, each scanning the whole document. A document with 872
+tracked changes made about 824 dispatches. Import now creates them in one batch from a precomputed lookup, which cut
+load time from over 5 seconds to about 2.5 seconds on real documents.
+
+The sidebar mounted every comment bubble at once (588 in one test document). It now mounts only the bubbles near the
+viewport and uses an `IntersectionObserver` to swap placeholders as you scroll. A reactivity bug that re-rendered
+the sidebar on every keystroke was fixed.
+
+Bubbles moved to one continuous column across pages, with the active comment pinned to its anchor. Inactive
+highlights dim instead of disappearing, replies start as a compact pill, and long threads collapse.
+
+## Current guides
+
+- [Comments](/editor/comments)
+- [Built-in comments UI](/editor/built-in-ui/comments)
+- [Performance and large documents](/editor/performance-and-large-documents)

@@ -3,7 +3,6 @@ import type { BrowserDocumentApi, DocumentApi } from 'superdoc/ui';
 declare const doc: DocumentApi;
 declare const browserDoc: BrowserDocumentApi;
 
-// SD-4788: catalog previews say whether their font and color came from the theme.
 const result: ReturnType<DocumentApi['styles']['getCatalog']> = doc.styles.getCatalog({ includePreview: true });
 const preview = result.items[0]?.preview;
 

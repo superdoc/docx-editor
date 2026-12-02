@@ -1,0 +1,9 @@
+options: {"locale":"pt-BR","translations":{"pt-BR":{"comments.moreReplies":"{nome}: {count, plural, other {# respostas de {autor}}}"}}}
+locale: pt-BR
+lang: pt-BR
+lookup toolbar.bold: Negrito
+lookup toolbar.italic: Itálico
+lookup contextMenu.copy: Copiar
+lookup tableProperties.title: Propriedades da Tabela
+warnings:
+  [SuperDoc] translations["pt-BR"]["comments.moreReplies"] uses {nome}, {autor}, which SuperDoc does not fill for this label; it shows as written.

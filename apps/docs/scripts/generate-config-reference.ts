@@ -1,13 +1,23 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createGenerator, type DocEntry } from 'fumadocs-typescript';
+import { createGenerator, createProject, type DocEntry } from 'fumadocs-typescript';
 import type { ConfigExplorerData, ConfigField } from '../lib/config-explorer';
 
 const appRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const publicRoot = resolve(appRoot, '../..');
 const sourcePath = resolve(publicRoot, 'packages/superdoc/src/core/types/index.ts');
-const generator = createGenerator({ tsconfigPath: resolve(appRoot, 'tsconfig.json') });
+const languageRegistryPath = resolve(publicRoot, 'packages/superdoc/src/core/i18n/messages/index.ts');
+const project = await createProject({ tsconfigPath: resolve(appRoot, 'tsconfig.json') });
+project.compilerOptions.set({ stableTypeOrdering: true });
+const generator = createGenerator({ project });
+const bundledLanguages = project
+  .addSourceFileAtPath(languageRegistryPath)
+  .getVariableDeclarationOrThrow('BUNDLED_PACKS')
+  .getType()
+  .getProperties()
+  .map((pack) => `'${pack.getName()}'`)
+  .join(' | ');
 
 type ReferenceDefinition = Omit<ConfigExplorerData, 'fields'> & {
   typeName: string;
@@ -29,7 +39,11 @@ const references: ReferenceDefinition[] = [
     syntax: 'typed-variable',
     excludeDeprecated: true,
     excludeFields: ['experimental'],
-    typeOverrides: { document: 'DocumentSource | null' },
+    typeOverrides: {
+      document: 'DocumentSource | null',
+      translations: `{ [language in ${bundledLanguages}]?: { [key in SuperDocStringKey]?: string } } & { [languageTag: string]: { [key in SuperDocStringKey]?: string } | undefined }`,
+      keyboardShortcuts: 'KeyboardShortcutsConfig',
+    },
     groups: [
       { id: 'essentials', label: 'Essentials' },
       { id: 'document', label: 'Document' },

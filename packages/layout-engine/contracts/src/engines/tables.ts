@@ -4,7 +4,6 @@
  * Column width resolution and row measurement for tables.
  * This is a placeholder for future Phase 2 work (tables pod).
  */
-
 /**
  * OOXML percentage divisor constant.
  * OOXML stores percentages as 1/50ths of a percent:
@@ -61,9 +60,9 @@ export function resolveTableWidthAttr(value: unknown): { width: number; type?: T
 
 export interface TableColumnSpec {
   type: 'auto' | 'fixed' | 'pct';
-  width?: number; // pt or percentage (0-100)
-  minWidth?: number; // pt
-  maxWidth?: number; // pt
+  width?: number;
+  minWidth?: number;
+  maxWidth?: number;
 }
 
 /**
@@ -89,7 +88,6 @@ export interface TableColumnSpec {
  * ) // → [100, 150, 200] (fixed + auto + 50% of remaining)
  */
 export function resolveColumnWidths(columns: TableColumnSpec[], availableWidth: number): number[] {
-  // Placeholder implementation - returns equal widths
   const columnCount = columns.length;
   const width = availableWidth / columnCount;
 
@@ -109,10 +107,6 @@ export function resolveColumnWidths(columns: TableColumnSpec[], availableWidth: 
  * @param columnWidths - Resolved column widths in pt
  * @returns Array of row heights in pt
  */
-export function measureRowHeights(
-  cells: unknown[][], // Placeholder - will be CellContent[][] in real implementation
-  _columnWidths: number[],
-): number[] {
-  // Placeholder implementation - returns fixed height per row
-  return cells.map(() => 20); // 20pt default row height
+export function measureRowHeights(cells: unknown[][], _columnWidths: number[]): number[] {
+  return cells.map(() => 20);
 }

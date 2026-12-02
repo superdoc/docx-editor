@@ -1,13 +1,3 @@
-/**
- * atomic-first-page — provisional vs exact measure-cache identity.
- *
- * A provisional (partial-pagination) header/footer layout preserves
- * source-cached NUMPAGES/SECTIONPAGES text, so its measured line widths can
- * differ from the exact layout of the SAME blocks. The two modes must never
- * share measure-cache entries: the resolved field text can coincide today and
- * diverge after the exact repaint.
- */
-
 import { describe, expect, it, vi } from 'vite-plus/test';
 import type { FlowBlock, Measure, ParagraphBlock, TextRun } from '@superdoc/contracts';
 import { HeaderFooterLayoutCache, layoutHeaderFooterWithCache } from '../src/layoutHeaderFooter';
@@ -74,8 +64,6 @@ describe('atomic-first-page — provisional/exact measure-cache separation', () 
     const provisionalMeasures = measureBlock.mock.calls.length;
     expect(provisionalMeasures).toBeGreaterThan(0);
 
-    // Same blocks, same font signature, same constraints — exact mode must
-    // re-measure rather than replay the provisional entries.
     await layoutHeaderFooterWithCache(
       { default: footerBlocks() },
       CONSTRAINTS,
@@ -90,8 +78,6 @@ describe('atomic-first-page — provisional/exact measure-cache separation', () 
     expect(measureBlock.mock.calls.length).toBeGreaterThan(provisionalMeasures);
     const exactMeasures = measureBlock.mock.calls.length;
 
-    // Repeat provisional layout replays the provisional cache (no new
-    // measures): the split is by mode, not a blanket cache disable.
     await layoutHeaderFooterWithCache(
       { default: footerBlocks() },
       CONSTRAINTS,

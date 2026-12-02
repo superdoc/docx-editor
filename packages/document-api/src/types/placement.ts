@@ -2,10 +2,6 @@
  * Placement and nesting policy types for structural insert/replace operations.
  */
 
-// ---------------------------------------------------------------------------
-// Placement
-// ---------------------------------------------------------------------------
-
 /** Where to place structural content relative to the target. */
 export type Placement = 'before' | 'after' | 'insideStart' | 'insideEnd';
 
@@ -19,10 +15,6 @@ export const PLACEMENT_VALUES: ReadonlySet<string> = new Set<Placement>([
 
 /** Default placement for structural insert when not specified. */
 export const DEFAULT_PLACEMENT: Placement = 'after';
-
-// ---------------------------------------------------------------------------
-// Nesting policy
-// ---------------------------------------------------------------------------
 
 /** Policy controlling whether nested tables are permitted. */
 export type TableNestingPolicy = 'forbid' | 'allow';
@@ -39,10 +31,6 @@ export interface NestingPolicy {
 export const DEFAULT_NESTING_POLICY: Readonly<Required<NestingPolicy>> = Object.freeze({
   tables: 'forbid',
 });
-
-// ---------------------------------------------------------------------------
-// Structural failure codes
-// ---------------------------------------------------------------------------
 
 /**
  * Failure codes specific to structural placement violations.

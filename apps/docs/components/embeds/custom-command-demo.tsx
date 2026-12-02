@@ -182,9 +182,6 @@ export function CustomCommandDemo() {
         },
         onContentError: () => {
           if (!isCurrent()) return;
-          // `onContentError` covers failures while reading *or updating* a document, so it can
-          // fire after onReady with the reader's edits in the session. Only a failure to open
-          // justifies destroying it.
           if (readyRef.current) {
             setMessage('The editor could not apply that change. Your edits are still here.');
             return;
@@ -205,10 +202,6 @@ export function CustomCommandDemo() {
         shortcut: CUSTOM_COMMAND_SHORTCUT,
         getState: ({ documentMode, selection, state: uiState }) => {
           const settled = uiState.ready && selection.status === 'ready';
-          // A settled read still reports both targets as null until the reader places a caret,
-          // and an insert at a non-collapsed range degrades to a replace in the adapter
-          // (document-api-v2-adapter selection-mutation/adapter.ts:349-363), which would delete
-          // the reader's selection instead of inserting the clause.
           const hasCaret = Boolean(selection.selectionTarget ?? selection.target) && selection.empty;
           return {
             enabled: settled && hasCaret && documentMode !== 'viewing',
@@ -315,9 +308,7 @@ export function CustomCommandDemo() {
     try {
       if (document.fullscreenElement === node) await document.exitFullscreen();
       else await node.requestFullscreen();
-    } catch {
-      // The inline demo remains usable when the browser refuses fullscreen.
-    }
+    } catch {}
   }
 
   const controlsReady = state === 'ready';

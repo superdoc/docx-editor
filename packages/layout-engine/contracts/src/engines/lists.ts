@@ -5,14 +5,13 @@
  * Extracted from PM list helpers and DOCX numbering utilities to ensure consistent
  * marker generation across PM and layout.
  */
-
 export interface NumberingLevel {
   format: 'decimal' | 'lowerLetter' | 'upperLetter' | 'lowerRoman' | 'upperRoman' | 'bullet' | 'custom';
-  text: string; // lvlText template (e.g., "%1.", "(%2)", "•")
-  start: number; // Starting number for this level
+  text: string;
+  start: number;
   indent: {
-    left: number; // pt
-    hanging: number; // pt
+    left: number;
+    hanging: number;
   };
   alignment?: 'left' | 'center' | 'right';
 }
@@ -42,7 +41,6 @@ export interface NumberingLevel {
 export function formatListLabel(level: NumberingLevel, indices: number[]): { text: string; width: number } {
   const { format, text: template, start } = level;
 
-  // For bullet lists, return the template directly
   if (format === 'bullet' || format === 'custom') {
     return {
       text: template,
@@ -50,7 +48,6 @@ export function formatListLabel(level: NumberingLevel, indices: number[]): { tex
     };
   }
 
-  // Replace %N placeholders with formatted numbers
   let result = template;
   for (let i = 0; i < indices.length; i++) {
     const placeholder = `%${i + 1}`;
@@ -89,7 +86,6 @@ export function computeListIndent(level: NumberingLevel): {
   };
 }
 
-// Helper: Format a number according to the numbering format
 function formatNumber(num: number, format: NumberingLevel['format']): string {
   switch (format) {
     case 'decimal':
@@ -112,7 +108,6 @@ function formatNumber(num: number, format: NumberingLevel['format']): string {
   }
 }
 
-// Helper: Convert number to letter (1→a, 2→b, ..., 27→aa)
 function toLetter(num: number, uppercase: boolean): string {
   let result = '';
   let n = num;
@@ -127,7 +122,6 @@ function toLetter(num: number, uppercase: boolean): string {
   return result || (uppercase ? 'A' : 'a');
 }
 
-// Helper: Convert number to Roman numerals
 function toRoman(num: number): string {
   const lookup: [number, string][] = [
     [1000, 'M'],
@@ -158,9 +152,6 @@ function toRoman(num: number): string {
   return result;
 }
 
-// Helper: Estimate text width in pt (very rough approximation)
-// Real implementation should use font metrics
 function estimateTextWidth(text: string): number {
-  // Rough estimate: ~7pt per character for typical list markers
   return text.length * 7;
 }

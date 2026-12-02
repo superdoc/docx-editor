@@ -16,7 +16,6 @@
  * unmodified while future editor-neutral consumers (hit-test / range mapping)
  * can address rendered output without consulting ProseMirror positions.
  */
-
 /**
  * Full attribute names for use with `getAttribute` / `setAttribute` / CSS selectors.
  */
@@ -60,12 +59,6 @@ export const DATA_ATTRS = {
   /** Element type discriminator (annotation variant, etc.). */
   TYPE: 'data-type',
 
-  // --- Editor-neutral layout boundary (prep-001) ---
-  // Additive only — `pmStart`/`pmEnd` and `data-pm-*` remain the
-  // authoritative click-to-position surface for v1. These attributes give
-  // future editor-neutral consumers a way to address rendered output without
-  // consulting ProseMirror positions.
-
   /** Schema version for the editor-neutral layout boundary attributes. */
   LAYOUT_BOUNDARY_SCHEMA: 'data-layout-boundary-schema',
 
@@ -103,7 +96,6 @@ export const DATASET_KEYS = {
   VARIANT: 'variant',
   TYPE: 'type',
 
-  // Editor-neutral layout boundary (prep-001).
   LAYOUT_BOUNDARY_SCHEMA: 'layoutBoundarySchema',
   LAYOUT_FRAGMENT_ID: 'layoutFragmentId',
   LAYOUT_STORY: 'layoutStory',

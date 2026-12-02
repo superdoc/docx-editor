@@ -15,7 +15,6 @@ const invocations = new WeakMap<
   }
 >();
 
-/** Only synchronous or canonically immutable passes may share source facts. */
 export function retainParagraphLayoutFacts(blocks: FlowBlock[], current: () => boolean): () => void {
   let owner = invocations.get(blocks);
   if (!owner) {

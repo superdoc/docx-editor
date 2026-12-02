@@ -1,21 +1,3 @@
-// plan.execute - host-side batch executor (recipe-replay Workstream A).
-//
-// Replay-style clients compile maximal runs of operation invocations into one
-// `plan.execute` call instead of one round trip per operation. The executor
-// preserves STEPWISE semantics exactly:
-//   - per-entry execution through the normal dynamic dispatch (never one
-//     atomic transaction across entries);
-//   - host-side capture resolution between entries (capture-ref /
-//     project-text-offset markers, including markers nested inside `where`);
-//   - keep-prefix-and-continue on allowed/expected failures, stop on the
-//     first hard failure (reported in `failure`, prior effects retained);
-//   - capture projection: only `captureReturns` keys travel back to the
-//     client ('*' returns the full capture map).
-//
-// The reference implementation these semantics must match byte-for-byte lives
-// in the recipe-replay client (`replay-batched.test.ts`); its capture-selector
-// and text-offset projections are ported verbatim below.
-
 import { DocumentApiValidationError } from '../errors.js';
 import { OPERATION_BATCHABLE_MAP } from '../contract/command-catalog.js';
 import { isOperationId } from '../contract/types.js';
@@ -141,8 +123,6 @@ function isClientAssetMarker(value: unknown): boolean {
   );
 }
 
-// -- capture selectors (ported verbatim from the replay client) --------------
-
 function lookupCapturePath(root: unknown, dottedPath: string | undefined): unknown {
   if (!dottedPath) return root;
   const segments = dottedPath.split('.').filter(Boolean);
@@ -205,8 +185,6 @@ function resolveCaptureReference(root: unknown, marker: PlanCaptureRefMarker): u
   return lookupCapturePath(cursor, marker.selectPath);
 }
 
-// -- raw-to-public text offset projection (ported verbatim) ------------------
-
 function isPlaceholderCharacter(value: string | null): boolean {
   if (value === null || value.length === 0) return false;
   const codePoint = value.codePointAt(0);
@@ -230,8 +208,6 @@ function projectRawOffsetToPublicText(rawText: string, publicText: string, rawOf
   return Math.min(publicIndex, publicText.length);
 }
 
-// -- capture normalization (mirrors the SDK-client result shaping) -----------
-
 function unwrapResultEnvelope(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== 'object') return {};
   const record = value as Record<string, unknown>;
@@ -251,8 +227,6 @@ function normalizeCapturedResult(value: unknown): unknown {
   if (!payloadRecord || payloadRecord === rawRecord) return value;
   return { ...rawRecord, ...payloadRecord, __raw: rawRecord };
 }
-
-// -- marker substitution (capture/text-offset only; assets are client-side) --
 
 function substitutePlanMarkers(value: unknown, captures: Record<string, unknown>): unknown {
   if (isClientAssetMarker(value)) {
@@ -299,16 +273,6 @@ function substitutePlanMarkers(value: unknown, captures: Record<string, unknown>
   return out;
 }
 
-// -- failed-receipt detection (mirrors the node SDK client) ------------------
-//
-// Document-api mutations report most failures by RETURNING
-// `{ success: false, failure: { code, message } }` rather than throwing. In
-// stepwise mode the SDK client converts such receipts into thrown errors
-// (`extractFailedReceiptError`, packages/sdk/langs/node/src/runtime/host.ts),
-// so replay classification only ever sees throws. The executor must do the
-// same conversion or a failed entry would be recorded `passed`, its receipt
-// stored as a capture, and every downstream capture-ref would die.
-
 interface FailedReceiptRecord {
   success: false;
   failure?: { code?: unknown; message?: unknown };
@@ -329,10 +293,6 @@ function findFailedReceipt(value: unknown): FailedReceiptRecord | null {
   return null;
 }
 
-/**
- * Error shape equivalent to the SDK client's failed-receipt throw: message =
- * failure.message, `.code` = raw failure.code, `.details.failure` preserved.
- */
 function failedReceiptToError(receipt: FailedReceiptRecord): Error {
   const failure = asRecord(receipt.failure) ?? {};
   const message =
@@ -344,8 +304,6 @@ function failedReceiptToError(receipt: FailedReceiptRecord): Error {
   error.details = { failure: receipt.failure };
   return error;
 }
-
-// -- failure classification (mirrors the stepwise replay client) -------------
 
 function errorMessageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
@@ -429,8 +387,6 @@ export function createPlanApi(
   atomicExecutor?: AtomicPlanExecutor,
 ): PlanApi<PlanExecuteResult | Promise<PlanExecuteResult>> {
   const captures: Record<string, unknown> = {};
-  // Empty plans and input validation run before any invoke return can be sampled,
-  // so only native async functions can be forced through the async path up front.
   const forceAsync = isAsyncFunction(invoke);
   return {
     execute(input: PlanExecuteInput): PlanExecuteResult | Promise<PlanExecuteResult> {
@@ -460,8 +416,6 @@ export function createPlanApi(
         const applyResult = (entryIndex: number, entry: PlanExecuteEntry, result: unknown): void => {
           const failedReceipt = findFailedReceipt(result);
           if (failedReceipt) {
-            // Stepwise parity: the SDK converts returned failure receipts into
-            // throws before replay classification ever sees them.
             throw failedReceiptToError(failedReceipt);
           }
           if (entry.captureAs) {

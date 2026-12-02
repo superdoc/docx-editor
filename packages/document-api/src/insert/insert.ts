@@ -4,9 +4,10 @@ import {
   executeWrite,
   validateContentWriteHistoryOptions,
   normalizeRichMutationOptions,
-  normalizeTextMutationOptions,
+  assertTrackedInsertionSupported,
+  normalizeTrackedInsertionOptions,
   type RichContentMutationOptions,
-  type TextMutationOptions,
+  type InsertionMutationOptions,
   type TrackedRichContentMutationOptions,
   type WriteAdapter,
 } from '../write/write.js';
@@ -14,6 +15,11 @@ import type { SelectionTarget, TargetLocator, SDMutationReceipt } from '../types
 import type { SDInsertInput } from '../types/structural-input.js';
 import type { SDFragment } from '../types/fragment.js';
 import type { StoryLocator } from '../types/story.types.js';
+import type {
+  TemporaryBlockInsertInput,
+  TemporaryMutationInput,
+  TemporaryMutationOperation,
+} from '../types/temporary-mutation.js';
 import { type BlockNodeAddress } from '../types/base.js';
 import { PLACEMENT_VALUES, type Placement } from '../types/placement.js';
 import { DocumentApiValidationError } from '../errors.js';
@@ -25,10 +31,6 @@ import { validateDocumentFragment } from '../validation/fragment-validator.js';
 import { validateStoryLocator } from '../validation/story-validator.js';
 import { textReceiptToSDReceipt } from '../receipt-bridge.js';
 import type { SelectionMutationAdapter } from '../selection-mutation.js';
-
-// ---------------------------------------------------------------------------
-// Text insert input shape (uses SelectionTarget/ref)
-// ---------------------------------------------------------------------------
 
 /** Content format for the text insert operation payload. */
 export type InsertContentType = 'text' | 'markdown' | 'html';
@@ -65,10 +67,6 @@ export type RichContentInsertInput = {
 /** @deprecated Use {@link TextInsertInput} instead. */
 export type LegacyInsertInput = TextInsertInput;
 
-// ---------------------------------------------------------------------------
-// Discriminated union: text string shape OR structural SDFragment shape
-// ---------------------------------------------------------------------------
-
 /**
  * Input payload for the `doc.insert` operation.
  *
@@ -84,10 +82,6 @@ export type InsertInput = TextInsertInput | RichContentInsertInput | SDInsertInp
 
 export type PlainTextInsertInput = TextInsertInput & { type?: 'text' };
 
-// ---------------------------------------------------------------------------
-// Allowlists for strict field validation
-// ---------------------------------------------------------------------------
-
 const TEXT_INSERT_ALLOWED_KEYS = new Set(['value', 'type', 'target', 'ref', 'in', 'placement']);
 const STRUCTURAL_INSERT_ALLOWED_KEYS = new Set(['content', 'target', 'placement', 'nestingPolicy', 'in']);
 const MISPLACED_INSERT_OPTION_EXAMPLES = new Map([
@@ -96,18 +90,39 @@ const MISPLACED_INSERT_OPTION_EXAMPLES = new Map([
 ]);
 const VALID_INSERT_TYPES: ReadonlySet<string> = new Set(['text', 'markdown', 'html']);
 
-// ---------------------------------------------------------------------------
-// Shape discrimination
-// ---------------------------------------------------------------------------
-
 /** Returns true when the input uses the structural SDFragment shape. */
 export function isStructuralInsertInput(input: InsertInput): input is SDInsertInput {
   return 'content' in input && input.content !== undefined;
 }
 
-// ---------------------------------------------------------------------------
-// Validation
-// ---------------------------------------------------------------------------
+export function isTemporaryBlockInsertInput(input: unknown): input is TemporaryBlockInsertInput {
+  if (!isRecord(input) || !isBlockNodeAddress(input.target)) return false;
+  if (input.placement !== undefined && input.placement !== 'before' && input.placement !== 'after') return false;
+  if (input.in !== undefined || input.ref !== undefined || input.nestingPolicy !== undefined) return false;
+  const structural = input.content !== undefined && input.value === undefined && input.type === undefined;
+  const rich =
+    input.content === undefined &&
+    typeof input.value === 'string' &&
+    (input.type === 'markdown' || input.type === 'html');
+  return structural || rich;
+}
+
+export function isTemporaryPlainTextInsertInput(input: unknown): boolean {
+  return isRecord(input) && typeof input.value === 'string' && (input.type === undefined || input.type === 'text');
+}
+
+export const TEMPORARY_OPERATION_SUPPORT_MESSAGE =
+  'Temporary insert supports plain text, or block content before or after a block target; temporary replace supports plain text.';
+
+export function temporaryBlockInsertNativeEditConflict(
+  policy: TemporaryMutationInput['onNativeEdit'],
+  operations: readonly TemporaryMutationOperation[],
+): string | undefined {
+  return policy === 'preserve' &&
+    operations.some((item) => item.operation === 'insert' && isTemporaryBlockInsertInput(item.input))
+    ? 'Temporary block inserts support onNativeEdit "cancel" or no native-edit policy, not "preserve".'
+    : undefined;
+}
 
 /**
  * Validates InsertInput as either text or structural shape.
@@ -129,6 +144,7 @@ export function validateInsertInput(input: unknown): asserts input is InsertInpu
         'target',
         'placement',
         'in',
+        'preserveRevisionIds',
         ...('capture' in input ? ['capture'] : ['value', 'type', 'namespaces', 'dependencies', 'sourcePartUri']),
       ]),
       'insert',
@@ -144,7 +160,6 @@ export function validateInsertInput(input: unknown): asserts input is InsertInpu
   const hasValue = 'value' in input && input.value !== undefined;
   const hasContent = 'content' in input && input.content !== undefined;
 
-  // Union conflict rule 1: both discriminants present
   if (hasValue && hasContent) {
     throw new DocumentApiValidationError(
       'INVALID_INPUT',
@@ -153,7 +168,6 @@ export function validateInsertInput(input: unknown): asserts input is InsertInpu
     );
   }
 
-  // Union conflict rule 2: neither discriminant present
   if (!hasValue && !hasContent) {
     throw new DocumentApiValidationError(
       'INVALID_INPUT',
@@ -171,13 +185,10 @@ export function validateInsertInput(input: unknown): asserts input is InsertInpu
   }
 }
 
-/** Validates the text-based insert input shape. */
 function validateTextInsertInput(input: Record<string, unknown>): void {
   const contentType = typeof input.type === 'string' ? input.type : 'text';
   const isRichContent = contentType === 'markdown' || contentType === 'html';
 
-  // Union conflict rule 4: structural-only fields with text shape
-  // placement is allowed for markdown/html since they route through the structural path
   if ('placement' in input && input.placement !== undefined && !isRichContent) {
     throw new DocumentApiValidationError(
       'INVALID_INPUT',
@@ -195,7 +206,6 @@ function validateTextInsertInput(input: Record<string, unknown>): void {
 
   assertNoUnknownFields(input, TEXT_INSERT_ALLOWED_KEYS, 'insert', MISPLACED_INSERT_OPTION_EXAMPLES);
 
-  // Validate placement value when provided for markdown/html
   if (isRichContent && 'placement' in input && input.placement !== undefined) {
     if (typeof input.placement !== 'string' || !PLACEMENT_VALUES.has(input.placement)) {
       throw new DocumentApiValidationError(
@@ -208,7 +218,6 @@ function validateTextInsertInput(input: Record<string, unknown>): void {
 
   const { target, ref, value, type } = input;
 
-  // Mutual exclusivity: target and ref
   if (target !== undefined && ref !== undefined) {
     throw new DocumentApiValidationError(
       'INVALID_INPUT',
@@ -218,8 +227,6 @@ function validateTextInsertInput(input: Record<string, unknown>): void {
   }
 
   if (target !== undefined) {
-    // Markdown/html inserts accept BlockNodeAddress targets (with optional placement)
-    // since they route through the structural insert path and produce block-level content.
     if (isRichContent) {
       if (!isSelectionTarget(target) && !isBlockNodeAddress(target)) {
         throw new DocumentApiValidationError(
@@ -259,9 +266,7 @@ function validateTextInsertInput(input: Record<string, unknown>): void {
   }
 }
 
-/** Validates the structural SDFragment insert input shape. */
 function validateStructuralInsertInput(input: Record<string, unknown>): void {
-  // Union conflict rule 3: text-only "type" field with structural content
   if ('type' in input && input.type !== undefined) {
     throw new DocumentApiValidationError(
       'INVALID_INPUT',
@@ -297,10 +302,6 @@ function validateStructuralInsertInput(input: Record<string, unknown>): void {
   validateDocumentFragment(content as SDFragment);
 }
 
-// ---------------------------------------------------------------------------
-// Execution
-// ---------------------------------------------------------------------------
-
 /**
  * Executes an insert operation, routing to the appropriate adapter path.
  *
@@ -318,12 +319,18 @@ export function executeInsert(
   selectionAdapter: SelectionMutationAdapter,
   writeAdapter: WriteAdapter,
   input: InsertInput,
-  options?: (RichContentMutationOptions | TrackedRichContentMutationOptions | TextMutationOptions) &
+  options?: (RichContentMutationOptions | TrackedRichContentMutationOptions | InsertionMutationOptions) &
     OperationCancellation,
 ): SDMutationReceipt {
   assertOperationCanStart(options);
   validateContentWriteHistoryOptions('insert', input, options);
   validateInsertInput(input);
+  assertTrackedInsertionSupported(writeAdapter, options);
+  if (isOoxmlContentSource(input) && input.preserveRevisionIds && !writeAdapter.supportsPreservedRevisionIds)
+    throw new DocumentApiValidationError(
+      'CAPABILITY_UNAVAILABLE',
+      'This runtime does not support preserving native revision IDs.',
+    );
   if (isOoxmlContentSource(input) && !writeAdapter.supportsNativeOoxml)
     throw new DocumentApiValidationError(
       'CAPABILITY_UNAVAILABLE',
@@ -331,31 +338,26 @@ export function executeInsert(
     );
   if (isOoxmlContentSource(input)) return writeAdapter.insertStructured(input, normalizeRichMutationOptions(options));
 
-  // Structural content path: returns SDMutationReceipt directly
   if (isStructuralInsertInput(input)) {
     return writeAdapter.insertStructured(input, normalizeRichMutationOptions(options));
   }
 
-  // Text string path
   const { value } = input;
   const contentType = input.type ?? 'text';
 
-  // For non-text content types, delegate to the adapter's structured insert path.
   if (contentType !== 'text') {
     return writeAdapter.insertStructured(input, normalizeRichMutationOptions(options, 'insert'));
   }
 
-  // Text path with target/ref → route through SelectionMutationAdapter
   const { target, ref, in: storyIn } = input as TextInsertInput;
   if (target || ref) {
     const request = target
       ? { kind: 'insert' as const, target, text: value, ...(storyIn ? { in: storyIn } : {}) }
       : { kind: 'insert' as const, ref: ref!, text: value, ...(storyIn ? { in: storyIn } : {}) };
-    const textReceipt = selectionAdapter.execute(request, normalizeTextMutationOptions(options));
+    const textReceipt = selectionAdapter.execute(request, normalizeTrackedInsertionOptions(options));
     return textReceiptToSDReceipt(textReceipt);
   }
 
-  // Text path without target/ref → target-less insert at document end
   const request = { kind: 'insert' as const, text: value, ...(storyIn ? { in: storyIn } : {}) };
   const textReceipt = executeWrite(writeAdapter, request, options);
   return textReceiptToSDReceipt(textReceipt);

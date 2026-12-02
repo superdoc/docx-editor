@@ -31,6 +31,32 @@ function createReadyHost(overrides: Record<string, unknown> = {}) {
 }
 
 describe('createV2EditorRuntimeAdapter viewing preferences route', () => {
+  it('refreshes through the registered host and stops routing after detach', async () => {
+    const refreshFields = vi.fn(async () => true);
+    const { runtime, detach } = createV2EditorRuntimeAdapter({
+      id: 'v2-runtime',
+      documentId: 'doc-1',
+      root: document.createElement('div'),
+      host: createReadyHost({ refreshFields }),
+    });
+
+    await expect(runtime.refreshFields?.()).resolves.toBe(true);
+    detach();
+    await expect(runtime.refreshFields?.()).resolves.toBe(false);
+    expect(refreshFields).toHaveBeenCalledOnce();
+  });
+
+  it('reports refresh unavailable on hosts without the capability', async () => {
+    const { runtime } = createV2EditorRuntimeAdapter({
+      id: 'v2-runtime',
+      documentId: 'doc-1',
+      root: document.createElement('div'),
+      host: createReadyHost(),
+    });
+
+    await expect(runtime.refreshFields?.()).resolves.toBe(false);
+  });
+
   it.each(['text.deleteBackward', 'text.deleteForward'] as const)(
     'preserves the accepted caret-only result of %s',
     async (kind) => {

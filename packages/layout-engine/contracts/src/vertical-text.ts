@@ -5,7 +5,6 @@
  * position offset (`position`). During rendering, a zero offset is an identity
  * value and should behave the same as an absent offset.
  */
-
 export type VerticalTextAlign = 'superscript' | 'subscript' | 'baseline';
 
 type VerticalTextFormatting = {

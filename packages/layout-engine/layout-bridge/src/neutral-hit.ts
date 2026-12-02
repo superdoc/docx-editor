@@ -1,20 +1,3 @@
-/**
- * Editor-neutral hit-test and range-mapping substrate (prep-001).
- *
- * Wraps the existing PM-shaped hit-test / selection-rect functions in a
- * neutral surface that does not require `pmStart` / `pmEnd` in its result
- * types. Today the implementation is a thin adapter over `clickToPosition`
- * and `selectionToRects` — that preserves current v1 behavior — but the
- * shape of the result is owned by the layout boundary, not by ProseMirror.
- *
- * Hard rules from `prep-001-layout-boundary-and-identity.md`:
- *
- *  - `pmStart` / `pmEnd` may remain as legacy/diagnostic fields, but the
- *    neutral types here MUST NOT require them.
- *  - No Phase 3/v2 package may be imported from this module.
- *  - This module is additive; nothing here may be load-bearing for v1.
- */
-
 import type {
   FlowBlock,
   Fragment,
@@ -54,10 +37,6 @@ export type LayoutRect = {
   height: number;
   pageIndex: number;
 };
-
-// ---------------------------------------------------------------------------
-// Public neutral types
-// ---------------------------------------------------------------------------
 
 /**
  * Layout-side representation of a hit-tested point.
@@ -154,10 +133,6 @@ export type LayoutRangeMapping = {
  * entry point will accept it (via the function overload defined below).
  */
 export type PmOpaqueRange = { pmFrom: number; pmTo: number };
-
-// ---------------------------------------------------------------------------
-// Internal helpers
-// ---------------------------------------------------------------------------
 
 const buildIdentityForFragment = (fragment: Fragment, story: LayoutStoryLocator): LayoutSourceIdentity => {
   return buildLayoutSourceIdentityForFragment(fragment, story);
@@ -318,10 +293,6 @@ const findFragmentsByNeutralRange = (
   });
   return fragments;
 };
-
-// ---------------------------------------------------------------------------
-// Public entry points
-// ---------------------------------------------------------------------------
 
 /**
  * Hit-test a container-space coordinate and return an editor-neutral

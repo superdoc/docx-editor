@@ -9,10 +9,6 @@ import { EXCLUDED_KEYS_BY_SCOPE, PROPERTY_REGISTRY } from './registry.js';
 
 type JsonSchema = Record<string, unknown>;
 
-// ---------------------------------------------------------------------------
-// ValueSchema → JSON Schema conversion (recursive)
-// ---------------------------------------------------------------------------
-
 /** Converts a ValueSchema AST node to a JSON Schema object. */
 export function toJsonSchema(schema: ValueSchema): JsonSchema {
   switch (schema.kind) {
@@ -52,10 +48,6 @@ export function toJsonSchema(schema: ValueSchema): JsonSchema {
       };
   }
 }
-
-// ---------------------------------------------------------------------------
-// Registry → patch schemas (for contract/schemas.ts)
-// ---------------------------------------------------------------------------
 
 /**
  * Builds a JSON Schema for the patch object of a given channel and scope.

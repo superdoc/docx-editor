@@ -76,16 +76,8 @@ the [CLA](CLA.md).
 
 ## Set up locally
 
-Fork the repository on GitHub, then:
-
-```bash
-git clone https://github.com/<your-username>/docx-editor.git
-cd docx-editor
-pnpm install
-pnpm dev
-```
-
-`pnpm dev` gives you a live editor to try your changes in.
+Fork the repository on GitHub, clone your fork, run `pnpm install`, and use `pnpm dev` for a live
+editor to try your changes in.
 
 ## Where to make changes
 
@@ -105,13 +97,6 @@ intent on export.
 
 ## Test your change
 
-```bash
-pnpm test          # all packages
-pnpm test:superdoc # just the superdoc package
-pnpm run lint
-pnpm run format
-```
-
 Unit tests sit next to the source they cover. Test placement, fixture rules, and
 DOCX fixture privacy are documented in [`tests/README.md`](tests/README.md).
 Read the fixture privacy section before committing a `.docx`: fixtures are
@@ -121,13 +106,9 @@ cannot verify.
 For rendering changes, run the unit suites and then compare the affected `.docx`
 side by side in Microsoft Word and SuperDoc. There is no pixel-diff gate.
 
-Full local CI is a separate, slower step and needs
+Full local CI (`pnpm ci:local`) is a separate, slower step and needs
 [Bun](https://bun.sh/) 1.3.13 on your PATH for the checks that parse TypeScript
-directly:
-
-```bash
-pnpm ci:local
-```
+directly.
 
 ## Open a pull request
 
@@ -148,7 +129,7 @@ A local Git hook checks the message format before the commit lands.
 
 Peer dependencies are a compatibility contract with applications that install a published SuperDoc package. Any authored change to that contract requires manual review. CI compares the effective packed ranges, including `catalog:` and `workspace:` resolutions, with the pull request base and leaves a review comment when they differ.
 
-Use a `feat:` title for a backward-compatible expansion such as widening a tested range, adding an optional peer, or making a required peer optional. Use a breaking `!` title for a change that removes accepted versions, adds a required peer, makes an optional peer required, or removes or replaces a peer contract. The protected check fails when the configured release planner would produce less than the required release impact; a breaking peer change cannot merge until the release path can produce the required major release.
+Use a `feat:` title for a backward-compatible expansion such as widening a tested range, adding an optional peer, or making a required peer optional. Use a breaking `!` title for a change that removes accepted versions, adds a required peer, makes an optional peer required, or removes or replaces a peer contract. The protected check fails when the configured release planner would produce less than the required release impact. Next prereleases may carry an intentional breaking peer contract only with that `!` marker and an explicit candidate record, while Stable promotion still requires a major-capable release. Stable preflight replays every peer change since the source recorded by the previous Stable release, including changes made only through workspace catalogs.
 
 The existing exact `superdoc` dependency and peer in `@superdoc/react` are a release-managed exception: the version stamper moves both pins only as part of the coordinated React and SuperDoc release train after protected PR checks. Changing the pin form, optionality, or compatibility policy is still an authored contract change and follows the rules above.
 

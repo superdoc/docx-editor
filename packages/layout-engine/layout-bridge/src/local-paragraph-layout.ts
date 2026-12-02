@@ -1,15 +1,3 @@
-/**
- * Local Paragraph Layout
- *
- * Provides synchronous, fast paragraph layout using cached font metrics.
- * This is the P0 (sync, <5ms) layout path for instant cursor positioning.
- *
- * Uses simple greedy line breaking algorithm with font metrics cache
- * to avoid expensive DOM measurements.
- *
- * @module local-paragraph-layout
- */
-
 import type { FontMetricsCache } from './font-metrics-cache';
 import type { LineInfo } from './paragraph-line-cache';
 
@@ -90,16 +78,13 @@ export class LocalParagraphLayout {
       return { lines: [], totalHeight: 0, width: 0 };
     }
 
-    // Ensure font is measured (this will happen automatically on first measureChar call)
     let metrics = this.fontMetricsCache.getMetrics(fontKey);
     if (!metrics) {
-      // Trigger font measurement by measuring a single character
       this.fontMetricsCache.measureChar(fontKey, 'M');
       metrics = this.fontMetricsCache.getMetrics(fontKey);
     }
 
     if (!metrics) {
-      // Still no metrics - return empty result
       return { lines: [], totalHeight: 0, width: 0 };
     }
 
@@ -113,15 +98,11 @@ export class LocalParagraphLayout {
     while (i < text.length) {
       const char = text[i];
 
-      // Get character width
       const charWidth = this.fontMetricsCache.measureChar(fontKey, char);
 
-      // Check if adding this character would exceed max width
       if (currentLineWidth + charWidth > maxWidth && currentLineWidth > 0) {
-        // Line break needed - backtrack to last word boundary if possible
         let breakPoint = i;
 
-        // Look backwards for a good break point (space, punctuation)
         for (let j = i - 1; j >= currentLineStart; j--) {
           const c = text[j];
           if (c === ' ' || c === '\t' || c === '-') {
@@ -130,12 +111,10 @@ export class LocalParagraphLayout {
           }
         }
 
-        // If no good break point found and line is not empty, break at current position
         if (breakPoint === i && currentLineStart < i) {
           breakPoint = i;
         }
 
-        // Create line
         lines.push({
           localStart: currentLineStart,
           localEnd: breakPoint,
@@ -145,11 +124,9 @@ export class LocalParagraphLayout {
 
         maxLineWidth = Math.max(maxLineWidth, currentLineWidth);
 
-        // Start new line
         currentLineStart = breakPoint;
         currentLineWidth = 0;
 
-        // Skip leading spaces on new line
         while (currentLineStart < text.length && text[currentLineStart] === ' ') {
           currentLineStart++;
         }
@@ -158,16 +135,14 @@ export class LocalParagraphLayout {
         continue;
       }
 
-      // Add character to current line
       currentLineWidth += charWidth;
       i++;
 
-      // Handle explicit line breaks
       if (char === '\n') {
         lines.push({
           localStart: currentLineStart,
           localEnd: i,
-          width: currentLineWidth - charWidth, // Don't include newline width
+          width: currentLineWidth - charWidth,
           height: lineHeight,
         });
 
@@ -177,7 +152,6 @@ export class LocalParagraphLayout {
       }
     }
 
-    // Add final line if there's remaining content
     if (currentLineStart < text.length) {
       lines.push({
         localStart: currentLineStart,
@@ -189,7 +163,6 @@ export class LocalParagraphLayout {
       maxLineWidth = Math.max(maxLineWidth, currentLineWidth);
     }
 
-    // Handle empty paragraph
     if (lines.length === 0) {
       lines.push({
         localStart: 0,
@@ -223,7 +196,6 @@ export class LocalParagraphLayout {
       return { lines: [], totalHeight: 0, width: 0 };
     }
 
-    // Flatten runs into characters with their font keys
     const chars: Array<{ char: string; fontKey: string; globalIndex: number }> = [];
     let globalIndex = 0;
 
@@ -239,7 +211,6 @@ export class LocalParagraphLayout {
     }
 
     if (chars.length === 0) {
-      // Get font key from first run for empty paragraph height
       const fontKey = runs[0]?.fontKey ?? 'Arial|16|normal|normal';
       const metrics = this.fontMetricsCache.getMetrics(fontKey);
       const lineHeight = metrics?.lineHeight ?? 20;
@@ -264,15 +235,11 @@ export class LocalParagraphLayout {
     while (i < chars.length) {
       const { char, fontKey } = chars[i];
 
-      // Get character width from appropriate font
       const charWidth = this.fontMetricsCache.measureChar(fontKey, char);
 
-      // Check if adding this character would exceed max width
       if (currentLineWidth + charWidth > maxWidth && currentLineWidth > 0) {
-        // Line break needed - backtrack to last word boundary if possible
         let breakPoint = i;
 
-        // Look backwards for a good break point
         for (let j = i - 1; j >= currentLineStart; j--) {
           const c = chars[j].char;
           if (c === ' ' || c === '\t' || c === '-') {
@@ -281,7 +248,6 @@ export class LocalParagraphLayout {
           }
         }
 
-        // Create line
         lines.push({
           localStart: chars[currentLineStart].globalIndex,
           localEnd: chars[breakPoint]?.globalIndex ?? chars[i].globalIndex,
@@ -291,11 +257,9 @@ export class LocalParagraphLayout {
 
         maxLineWidth = Math.max(maxLineWidth, currentLineWidth);
 
-        // Start new line
         currentLineStart = breakPoint;
         currentLineWidth = 0;
 
-        // Skip leading spaces on new line
         while (currentLineStart < chars.length && chars[currentLineStart].char === ' ') {
           currentLineStart++;
         }
@@ -304,11 +268,9 @@ export class LocalParagraphLayout {
         continue;
       }
 
-      // Add character to current line
       currentLineWidth += charWidth;
       i++;
 
-      // Handle explicit line breaks
       if (char === '\n') {
         lines.push({
           localStart: chars[currentLineStart].globalIndex,
@@ -323,7 +285,6 @@ export class LocalParagraphLayout {
       }
     }
 
-    // Add final line if there's remaining content
     if (currentLineStart < chars.length) {
       lines.push({
         localStart: chars[currentLineStart].globalIndex,
@@ -358,16 +319,14 @@ export class LocalParagraphLayout {
   estimateHeight(textLength: number, fontKey: string, maxWidth: number): number {
     const metrics = this.fontMetricsCache.getMetrics(fontKey);
     if (!metrics) {
-      return 20; // Default fallback
+      return 20;
     }
 
     const avgCharWidth = metrics.avgCharWidth;
     const lineHeight = metrics.lineHeight;
 
-    // Estimate characters per line
     const charsPerLine = Math.max(1, Math.floor(maxWidth / avgCharWidth));
 
-    // Estimate line count
     const lineCount = Math.max(1, Math.ceil(textLength / charsPerLine));
 
     return lineCount * lineHeight;

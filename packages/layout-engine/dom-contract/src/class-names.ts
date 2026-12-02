@@ -7,7 +7,6 @@
  *
  * Changing a value here is a breaking change for both systems.
  */
-
 export const DOM_CLASS_NAMES = {
   /** Top-level page container element. */
   PAGE: 'superdoc-page',

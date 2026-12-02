@@ -324,8 +324,6 @@ export const createCoupledFootnotePagination = (
       pendingByColumn,
       requiredStartId: requiredStartRefId,
     });
-    // The diagnostic ledger is rounded and can sum multiple columns. Admission
-    // is tied to the actual placed band, with only floating-point tolerance.
     if (!Number.isFinite(pagePlan.actualReserve) || pagePlan.actualReserve > capacity + HEIGHT_EPSILON) {
       fail('physical-overflow', `Footnote band ${pagePlan.actualReserve} exceeds capacity ${capacity}`);
     }
@@ -367,7 +365,6 @@ export const createCoupledFootnotePagination = (
     const incomingCertificate = copyPending(pendingByColumn);
     const outgoingCertificate = copyPending(pagePlan.pendingByColumn);
 
-    // No page or sequence state is committed before all admission checks pass.
     (page as Page & { bodyMaxY: number }).bodyMaxY = bodyBottom;
     page.margins = { ...page.margins, bottom: pageHeight - physicalBottom + pagePlan.reserve };
     page.footnoteReserved = pagePlan.reserve;

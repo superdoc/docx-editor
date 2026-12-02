@@ -12,7 +12,6 @@ const props = defineProps({
 const getInitials = (name: User['name'], email: User['email']) => {
   if (!name && !email) return;
   if (name) {
-    // Filter to only words that start with a letter (skip parenthesized qualifiers like "(imported)")
     const parts = name
       .trim()
       .split(/\s+/)

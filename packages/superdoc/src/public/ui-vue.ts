@@ -11,7 +11,6 @@
  * `./ui/vue.ts`, which is built on the v2-native controller. No v1 Vue
  * bindings and no private v2 runtime imports.
  */
-
 export {
   provideSuperDocUI,
   useSuperDocUI,

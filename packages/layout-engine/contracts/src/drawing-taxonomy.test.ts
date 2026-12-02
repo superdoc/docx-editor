@@ -1,12 +1,3 @@
-/**
- * Enforcement tests that freeze the drawing support taxonomy.
- *
- * These assertions are the machine-checkable form of the drawing support
- * taxonomy decisions. If a later change adds a family, flips a
- * classification, or adds a diagnostic code without a matching deliberate
- * decision, one of these fails — that is the point of "freezing" the
- * taxonomy in code rather than prose.
- */
 import { describe, it, expect } from 'vite-plus/test';
 
 import {
@@ -33,10 +24,7 @@ describe('drawing support taxonomy (frozen)', () => {
   });
 
   it('covers the exact frozen family set (no silent additions/removals)', () => {
-    // Freeze the inventory. Changing this list requires a deliberate,
-    // documented taxonomy decision.
     const expected: DrawingFamily[] = [
-      // supported
       'inlineBitmap',
       'anchoredBitmap',
       'imageChildInGroup',
@@ -44,7 +32,6 @@ describe('drawing support taxonomy (frozen)', () => {
       'shapeGroup',
       'chart',
       'alternateContent',
-      // fail-closed
       'externalImage',
       'missingRelationship',
       'missingMediaPart',
@@ -62,7 +49,6 @@ describe('drawing support taxonomy (frozen)', () => {
       'unsupportedWrapFields',
       'alternateContentNoSupportedChoice',
       'groupChildUnsupported',
-      // deferred
       'objectEditing',
       'customWrapPolygon',
       'chartFidelity',
@@ -169,7 +155,6 @@ describe('drawing diagnostic code normalization', () => {
     for (const [alias, target] of Object.entries(DRAWING_DIAGNOSTIC_CODE_ALIASES)) {
       expect(canonical.has(target)).toBe(true);
       expect(canonicalDrawingDiagnosticCode(alias)).toBe(target);
-      // Aliases must not collide with canonical codes.
       expect(canonical.has(alias)).toBe(false);
     }
   });
@@ -180,8 +165,6 @@ describe('drawing diagnostic code normalization', () => {
   });
 
   it('preserves the existing live emitter codes as aliases (plan §4 compat)', () => {
-    // These are emitted today by the host resolver / adapter and must keep
-    // resolving until a later plan converges emitters onto canonical codes.
     expect(canonicalDrawingDiagnosticCode('render.media.missing-relationship')).toBe(
       DRAWING_DIAGNOSTIC_CODES.missingRelationship,
     );

@@ -171,7 +171,6 @@ describe('retained table row geometry', () => {
     const rowReads = new Uint32Array(251);
     try {
       const input = freezeData(tableGrid(251, 20));
-      // Transparent proxies count reads without replacing real measurement or adding source getters.
       const original = freezeData({
         ...input,
         rows: input.rows.map(
@@ -188,7 +187,6 @@ describe('retained table row geometry', () => {
       const edited = editRow(original, 123, 'Changed');
       rowReads.fill(0);
       const warm = await measure(runtime, edited, { block: original, measure: initial }, { width: 1920 });
-      // The changed row reads its predecessor's bottom borders once per column.
       const maximumUnchangedRowReads = Math.max(
         ...Array.from(rowReads).filter((_, index) => index < 122 || index > 124),
       );

@@ -1,13 +1,3 @@
-/**
- * Ruler Renderer - DOM element creation for rulers
- *
- * This module handles the creation of ruler DOM elements for the DOM painter.
- * It uses the core ruler logic from ruler-core.ts to generate tick marks
- * and optionally includes interactive margin handles.
- *
- * @module ruler-renderer
- */
-
 import type { RulerDefinition, RulerTick } from './ruler-core.js';
 
 /**
@@ -86,7 +76,6 @@ export type CreateRulerElementOptions = {
 export function createRulerElement(options: CreateRulerElementOptions): HTMLElement {
   const { definition, doc, interactive = false } = options;
 
-  // Validate definition
   if (!Number.isFinite(definition.widthPx) || definition.widthPx <= 0) {
     console.warn(`[createRulerElement] Invalid ruler width: ${definition.widthPx}px. Using minimum width of 1px.`);
     definition.widthPx = Math.max(1, definition.widthPx || 1);
@@ -109,13 +98,11 @@ export function createRulerElement(options: CreateRulerElementOptions): HTMLElem
     pointer-events: ${interactive ? 'auto' : 'none'};
   `;
 
-  // Create tick marks
   for (const tick of definition.ticks) {
     const tickEl = createTickElement(tick, doc);
     ruler.appendChild(tickEl);
   }
 
-  // Create margin handles if interactive
   if (interactive) {
     const leftHandle = createHandleElement('left', definition.leftMarginPx, doc, options);
     const rightHandle = createHandleElement('right', definition.rightMarginPx, doc, options);
@@ -126,13 +113,6 @@ export function createRulerElement(options: CreateRulerElementOptions): HTMLElem
   return ruler;
 }
 
-/**
- * Create a tick mark element.
- *
- * @param tick - Tick definition
- * @param doc - Document to create element in
- * @returns Tick element
- */
 function createTickElement(tick: RulerTick, doc: Document): HTMLElement {
   const el = doc.createElement('div');
 
@@ -154,7 +134,6 @@ function createTickElement(tick: RulerTick, doc: Document): HTMLElement {
     pointer-events: none;
   `;
 
-  // Add label for main ticks
   if (tick.label !== undefined && tick.label !== 0) {
     const label = doc.createElement('span');
     label.className = RULER_CLASS_NAMES.label;
@@ -174,15 +153,6 @@ function createTickElement(tick: RulerTick, doc: Document): HTMLElement {
   return el;
 }
 
-/**
- * Create a margin handle element with drag interaction.
- *
- * @param side - Which side ('left' or 'right')
- * @param x - Initial X position in pixels
- * @param doc - Document to create element in
- * @param options - Ruler creation options with callbacks
- * @returns Handle element
- */
 function createHandleElement(
   side: 'left' | 'right',
   x: number,
@@ -208,7 +178,6 @@ function createHandleElement(
     z-index: 10;
   `;
 
-  // Add hover effect
   handle.addEventListener('mouseenter', () => {
     if (!handle.dataset.dragging) {
       handle.style.backgroundColor = 'rgba(37, 99, 235, 0.4)';
@@ -220,7 +189,6 @@ function createHandleElement(
     }
   });
 
-  // Add drag interaction
   if (options.onDragStart || options.onDrag || options.onDragEnd) {
     setupHandleDrag(handle, side, options);
   }
@@ -228,13 +196,6 @@ function createHandleElement(
   return handle;
 }
 
-/**
- * Set up drag interaction for a margin handle.
- *
- * @param handle - Handle element
- * @param side - Which side ('left' or 'right')
- * @param options - Ruler creation options with callbacks
- */
 function setupHandleDrag(handle: HTMLElement, side: 'left' | 'right', options: CreateRulerElementOptions): void {
   let offsetX = 0;
 

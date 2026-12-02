@@ -23,7 +23,6 @@ const validTarget = { kind: 'entity', entityType: 'bookmark', name: 'bm1' };
 const validStory = { kind: 'story', storyType: 'footnote', noteId: 'fn-1' } as const;
 
 describe('bookmarks validation', () => {
-  // ── Target validation ───────────────────────────────────────────────
   describe('validateBookmarkTarget', () => {
     it('throws INVALID_TARGET for null target', () => {
       const adapter = makeAdapter();
@@ -77,7 +76,6 @@ describe('bookmarks validation', () => {
     });
   });
 
-  // ── Input validation ────────────────────────────────────────────────
   describe('executeBookmarksInsert', () => {
     it.each([
       'has spaces',
@@ -180,7 +178,6 @@ describe('bookmarks validation', () => {
     });
   });
 
-  // ── Delegation tests ────────────────────────────────────────────────
   describe('executeBookmarksList', () => {
     it('delegates to adapter.list with query', () => {
       const adapter = makeAdapter();

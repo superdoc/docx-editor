@@ -41,7 +41,6 @@ export function resolvePermissionRangeEditor(
   if (matches.length !== 1) return { status: 'ambiguous', id };
   const editor = matches[0]!;
   const wordId = editor.email?.trim() || editor.id!;
-  // A unique application ID must not serialize an email/ID shared by another user.
   if (editors.filter((candidate) => editorMatches(candidate, wordId)).length !== 1) {
     return { status: 'ambiguous', id };
   }
@@ -56,10 +55,6 @@ export function listPermissionRangeEditors(
   return Array.from(ids, (id) => resolvePermissionRangeEditor(editors, id));
 }
 
-// ---------------------------------------------------------------------------
-// API / Adapter interfaces
-// ---------------------------------------------------------------------------
-
 export interface PermissionRangesApi {
   list(input?: PermissionRangesListInput): PermissionRangesListResult;
   get(input: PermissionRangesGetInput): PermissionRangeInfo;
@@ -72,10 +67,6 @@ export interface PermissionRangesApi {
 }
 
 export type PermissionRangesAdapter = PermissionRangesApi;
-
-// ---------------------------------------------------------------------------
-// Validation helpers
-// ---------------------------------------------------------------------------
 
 function validatePrincipal(principal: unknown, operationName: string): asserts principal is PermissionRangePrincipal {
   if (!principal || typeof principal !== 'object') {
@@ -109,10 +100,6 @@ function requireNonEmptyId(id: unknown, operationName: string): asserts id is st
     throw new DocumentApiValidationError('INVALID_INPUT', `${operationName} requires a non-empty id string.`);
   }
 }
-
-// ---------------------------------------------------------------------------
-// Execute wrappers
-// ---------------------------------------------------------------------------
 
 export function executePermissionRangesList(
   adapter: PermissionRangesAdapter,

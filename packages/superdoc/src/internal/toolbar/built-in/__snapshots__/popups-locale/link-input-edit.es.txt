@@ -1,0 +1,7 @@
+div.link-input-ctn lang="es"
+  div.link-title "Editar vínculo"
+  div.input-icon "T"
+  input placeholder="Texto"
+  input placeholder="Escriba o pegue un vínculo"
+  button.remove-btn "Quitar"
+  button.sd-submit-btn "Aplicar"

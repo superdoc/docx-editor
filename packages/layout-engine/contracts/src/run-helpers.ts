@@ -1,12 +1,3 @@
-/**
- * Pure transformations on inline-run shapes.
- *
- * These helpers operate on `Run[]` shapes defined in this contracts package.
- * They have no upstream dependencies (no pm-adapter, no layout-bridge, no
- * style-engine), so any stage can consume them without creating a reverse
- * dependency back into a downstream package.
- */
-
 import type { FlowBlock, Line, Run, TextRun } from './index.js';
 
 export const PAGE_BREAK_DELETION_ANCHOR_ATTR = 'data-page-break-deletion-anchor';
@@ -135,9 +126,6 @@ export function sliceRunsForLine(block: FlowBlock, line: Line): Run[] {
       continue;
     }
 
-    // Images, line breaks, breaks, field annotations, and math runs are atomic
-    // units. They occupy a single character of the run sequence and are passed
-    // through to the result without slicing.
     if (
       'src' in run ||
       run.kind === 'lineBreak' ||

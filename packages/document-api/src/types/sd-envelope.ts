@@ -12,10 +12,6 @@ import type { TextSelector, NodeSelector } from './query.js';
 import type { SDContentNode, SDInlineNode } from './sd-nodes.js';
 import type { StoryLocator } from './story.types.js';
 
-// ---------------------------------------------------------------------------
-// Address model
-// ---------------------------------------------------------------------------
-
 export interface SDPoint {
   blockId: string;
   /** UTF-16 code units. */
@@ -29,10 +25,6 @@ export interface SDNodeContext {
   listPosition?: { listId: string; itemPath: number[]; level: number };
 }
 
-// ---------------------------------------------------------------------------
-// Read options
-// ---------------------------------------------------------------------------
-
 export interface SDReadOptions {
   /** Include resolved (cascaded) property values. Default false. */
   includeResolved?: boolean;
@@ -42,19 +34,11 @@ export interface SDReadOptions {
   includeContext?: boolean;
 }
 
-// ---------------------------------------------------------------------------
-// Operation inputs
-// ---------------------------------------------------------------------------
-
 export interface SDGetInput {
   /** Restrict the read to a specific story. Omit for body (backward compatible). */
   in?: StoryLocator;
   options?: SDReadOptions;
 }
-
-// ---------------------------------------------------------------------------
-// Find input
-// ---------------------------------------------------------------------------
 
 export interface SDFindInput {
   select: TextSelector | NodeSelector;
@@ -65,10 +49,6 @@ export interface SDFindInput {
   offset?: number;
   options?: SDReadOptions;
 }
-
-// ---------------------------------------------------------------------------
-// Result envelopes
-// ---------------------------------------------------------------------------
 
 export interface SDNodeResult {
   node: SDContentNode | SDInlineNode;

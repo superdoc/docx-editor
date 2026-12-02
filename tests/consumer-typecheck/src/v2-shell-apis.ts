@@ -1,13 +1,3 @@
-/**
- * Consumer typecheck: v2 shell capability surface on `SuperDoc`.
- *
- * Locks the public return shapes of the opt-in v2 capability helpers exposed
- * on the root `SuperDoc` instance.
- *
- * Drained obligations (2):
- *   - getV2FeatureMatrix:returns
- *   - v2:returns
- */
 import type { SuperDoc } from 'superdoc';
 
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;

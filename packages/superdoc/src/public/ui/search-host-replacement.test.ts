@@ -2,24 +2,28 @@ import { describe, expect, it, vi } from 'vite-plus/test';
 import { createSuperDocUI } from './create-super-doc-ui.js';
 
 function mountSearch(operation: () => unknown) {
-  let state = { query: 'Trustee', total: 2, activeMatchIndex: 0, matches: [{}, {}], canReplace: true };
-  const hostSearch = {
-    setSession: vi.fn(() => state),
+  let state = { query: 'Trustee', total: 2, activeMatchIndex: 0, canReplace: true };
+  const shellSearch = {
+    query: vi.fn((input: { query: string }) => {
+      if (input.query === '') state = { ...state, query: '', total: 0, activeMatchIndex: -1 };
+      return state;
+    }),
     getState: () => state,
-    clear: () => {
-      state = { ...state, query: '', total: 0, activeMatchIndex: -1, matches: [] };
-    },
-    replaceCurrent: vi.fn(operation),
+    replace: vi.fn(operation),
     replaceAll: vi.fn(operation),
   };
+  const editCommands = {
+    search: shellSearch,
+    getSnapshot: () => ({ commands: { 'find.replace': { enabled: true }, 'find.replaceAll': { enabled: true } } }),
+  };
   const ui = createSuperDocUI({
-    superdoc: { activeEditor: { editorVersion: 2, host: { search: hostSearch }, doc: {} } } as never,
+    superdoc: { activeEditor: { editorVersion: 2, editCommands, doc: {} } } as never,
   });
   ui.search.find('Trustee');
-  return { ui, hostSearch };
+  return { ui, shellSearch };
 }
 
-describe.each(['replace', 'replaceAll'] as const)('public host search.%s (SD-5351)', (method) => {
+describe.each(['replace', 'replaceAll'] as const)('public search.%s (SD-5351)', (method) => {
   it('waits for the eventual committed outcome', async () => {
     let settle!: (result: unknown) => void;
     const { ui } = mountSearch(

@@ -58,10 +58,6 @@ function contains(record: TableRecord | undefined, relativeOffset: number, byteL
   );
 }
 
-/**
- * Read a static SFNT face's design-unit baseline pitch without consulting browser font state.
- * Variable fonts fail closed until their MVAR/axis instance can be applied to these metrics.
- */
 export function parseSfntNaturalLineMetrics(bytes: ArrayBuffer | ArrayBufferView): SfntNaturalLineMetrics | null {
   const view =
     bytes instanceof ArrayBuffer ? new DataView(bytes) : new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);

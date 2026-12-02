@@ -129,15 +129,12 @@ export class ParagraphLineCache {
       return null;
     }
 
-    // Linear search through lines
-    // Could be optimized with binary search if needed
     for (const line of entry.lines) {
       if (localOffset >= line.localStart && localOffset < line.localEnd) {
         return line;
       }
     }
 
-    // If offset is beyond all lines, return last line
     if (entry.lines.length > 0 && localOffset >= entry.lines[entry.lines.length - 1].localEnd) {
       return entry.lines[entry.lines.length - 1];
     }
@@ -165,7 +162,6 @@ export class ParagraphLineCache {
       }
     }
 
-    // If offset is beyond all lines, return last line index
     if (entry.lines.length > 0 && localOffset >= entry.lines[entry.lines.length - 1].localEnd) {
       return entry.lines.length - 1;
     }

@@ -187,9 +187,6 @@ function buildReuse(
     previousPageStartKeyIndex,
     previousBlockPageIndex: blockPageIndex(previousLayout),
     currentBlockIndexById: new Map(nextBlocks.map((block, index) => [block.id, index])),
-    // The production host admits three pages beyond the proved affected
-    // frontier; the bridge may materialize up to two lookahead pages while it
-    // proves convergence, keeping total pagination within the six-page gate.
     maxRelaidPages: 3,
     requireDocumentStartCheckpoint: false,
     dirtyBlockIds: provedDirtyRegion.changedBlockIds,
@@ -571,11 +568,6 @@ describe('incrementalLayout admitted checkpoint dependencies', () => {
     });
   });
 
-  // Plan 11: the closure must hold with a REAL pageReference token run in the
-  // retained pages, not only with the closure claimed abstractly. Pagination
-  // stays exact under splice; ref TEXT recomputation is the resolve stage's
-  // contract (anchor-stable → incremental splice, anchor-moved → named full;
-  // pinned in v2-host resolve-layout-incremental.test.ts).
   function pageRefParagraph(id: string, text: string, pmStart: number): ParagraphBlock {
     return {
       kind: 'paragraph',
@@ -713,10 +705,6 @@ describe('incrementalLayout admitted checkpoint dependencies', () => {
     });
   });
 
-  // Plan 13: the anchor closure must hold when the ANCHOR ITSELF is the
-  // dirty block, not only when a stable anchor sits near a dirty paragraph.
-  // A wrap-affecting geometry change (offsetV) re-places the drawing and can
-  // shift line packing on its page; the outcome must stay typed + cold-exact.
   it('keeps a dirty anchored drawing cold-exact with the body-anchored-objects class admitted', async () => {
     const base = paragraphs(36);
     const previousBlocks: FlowBlock[] = [...base.slice(0, 18), anchoredDrawing(), ...base.slice(18)];

@@ -4,21 +4,6 @@ import type { StylesGetCatalogInput } from '@superdoc/document-api';
 import { createSuperDocUI } from './create-super-doc-ui.js';
 import { HEAVY_DOC_READ_POLICY, isHeavyDocReadKey } from './heavy-read-policy.js';
 
-/**
- * Table-driven heavy-read policy tests (during-load typing fix, W2).
- *
- * Every entry in `HEAVY_DOC_READ_POLICY` gets the same assertions, generated
- * from the SAME table the coordinator's gate consumes, so the deferred set
- * cannot silently drift from the tested set:
- *   1. the issuer really fires outside an observed load (vacuity guard),
- *   2. passive recompute defers the read while the source is loading,
- *   3. a settled value is stale-served (no cold refresh) while loading,
- *   4. the source-complete recompute issues the deferred read (idle-gated).
- * Keys with no issuer in this controller yet ("reserved") assert only the
- * matcher, and this test FAILS if a new policy entry has no issuer mapping —
- * growing the policy forces a conscious test decision.
- */
-
 const SELECTION_TARGET = { kind: 'text', segments: [{ blockId: 'P1', range: { start: 0, end: 5 } }] } as const;
 const SELECTION_SELECTION_TARGET = {
   kind: 'selection',
@@ -37,15 +22,10 @@ type LoadStage =
 interface Harness {
   superdoc: Record<string, unknown>;
   ui: ReturnType<typeof createSuperDocUI>;
-  /** Mutable load stage the host snapshot serves. */
   setStage: (stage: LoadStage) => void;
-  /** Fire the captured subscribeDocumentLoading listeners with the current stage. */
   emitLoading: () => void;
-  /** Fire a committed (non-text) mutation event through the host events seam. */
   emitMutation: () => void;
-  /** Fire a committed TYPING-class mutation (carries `editableCommandKind`). */
   emitTypingMutation: () => void;
-  /** Fire a remote collaboration apply with the production host payload. */
   emitRemoteMutation: (
     remoteGeneration: number,
     change?: { changedStoryIds?: string[]; changedPartUris?: string[] },
@@ -57,10 +37,8 @@ interface Harness {
   emitSelection: (snapshot: unknown) => void;
   setSelection: (selection: Record<string, unknown>) => void;
   hyperlinkInputs: () => unknown[];
-  /** Per-policy-key issued-read counters. */
   countFor: (policyKey: string) => number;
   styleCatalogInputs: () => unknown[];
-  /** Raw Document API fallback calls, which the shared v2 catalog must avoid. */
   countAllStoryFallback: () => number;
 }
 
@@ -124,8 +102,6 @@ function makeHarness(
   const trackChangesList = vi.fn((input?: { in?: string }) => ({
     items: input?.in === 'all' ? [] : [],
   }));
-  // Model the worker-backed bridge: both logical UI cache keys attach to one
-  // shared asynchronous catalog transport.
   const trackChangesFeedList = vi.fn(
     options.trackedChangesCatalog ?? (() => Promise.resolve({ items: options.reviewWindowItems?.() ?? [] })),
   );
@@ -139,8 +115,6 @@ function makeHarness(
     comments: { list: commentsList, readCommittedItems: () => options.committedComments?.() },
     trackChanges: { list: trackChangesList },
     contentControls: { list: ccList, listInRange: ccListInRange },
-    // `wrap` makes the routed `link` command resolvable so its active-state
-    // read (`hyperlinks.list` within the selection blocks) actually issues.
     hyperlinks: { list: hyperlinksList, wrap: vi.fn() },
     styles: { getCatalog: stylesGetCatalog },
     selection: {
@@ -168,9 +142,6 @@ function makeHarness(
       })),
     getDocumentLoadingSnapshot: () => ({ sourceStage: stage }),
     subscribeDocumentLoading: (listener: (snapshot: { sourceStage: LoadStage }) => void) => {
-      // Reproduce the non-replaying-subscription race: the host reaches its
-      // terminal stage while the listener is being attached, but does not
-      // replay that terminal snapshot to the new listener.
       if (options.transitionToCompleteDuringSubscribe) stage = 'source-complete';
       loadingListeners.push(listener);
       return () => {};
@@ -295,17 +266,11 @@ async function flushMicrotasks(): Promise<void> {
   await Promise.resolve();
 }
 
-/**
- * Let coordinator reads settle under fake timers. The coordinator defers every
- * cold read by COLD_ASYNC_READ_START_DELAY_MS (180ms) whenever the host
- * exposes foreground-mutation state, so tests must advance past that window.
- */
 async function settle(ms = 600): Promise<void> {
   await vi.advanceTimersByTimeAsync(ms);
   await flushMicrotasks();
 }
 
-/** Policy keys with no issuer in this controller yet (matcher-only coverage). */
 const RESERVED_POLICY_KEYS = new Set(['tables', 'sections']);
 
 afterEach(() => {
@@ -360,7 +325,6 @@ describe('public ui — document-wide selection work (SD-5650)', () => {
       });
     });
     try {
-      // Calibrate the counter against the actual native membership operation.
       expect(['work-paragraph-0'].includes('work-paragraph-missing')).toBe(false);
       expect(candidateReads).toBe(1);
       candidateReads = 0;
@@ -470,7 +434,7 @@ describe('public ui — heavy-read policy during source loading (table-driven ov
       expect(settledCount).toBeGreaterThan(0);
 
       harness.setStage('source-loading');
-      harness.emitMutation(); // bumps the content revision → recompute
+      harness.emitMutation();
       await settle(2_000);
       expect(harness.countFor(entry.key)).toBe(settledCount);
       harness.ui.destroy();
@@ -868,8 +832,6 @@ describe('public ui — heavy-read policy behavior details', () => {
     const attached = harness.countFor('contentControls');
     expect(attached).toBeGreaterThan(0);
 
-    // A mutation advances the content revision. The still-mounted panel must
-    // get the catalog for the new revision, not the one it attached at.
     harness.emitMutation();
     await settle();
     expect(harness.countFor('contentControls')).toBeGreaterThan(attached);
@@ -946,12 +908,9 @@ describe('public ui — heavy-read policy behavior details', () => {
     harness.setStage('source-complete');
     harness.emitLoading();
 
-    // Source completion alone remains idle-gated after the recent edit.
     await vi.advanceTimersByTimeAsync(500);
     expect(harness.countFor('contentControls')).toBe(0);
 
-    // A consumer opening the panel explicitly demands the catalog and must not
-    // wait for the 6.5s idle release.
     harness.ui.contentControls.list();
     await settle();
     expect(harness.countFor('contentControls')).toBeGreaterThan(0);
@@ -974,16 +933,13 @@ describe('public ui — heavy-read policy behavior details', () => {
     const harness = makeHarness('source-loading');
     expect(harness.countFor('contentControls')).toBe(0);
 
-    // Simulate active typing: a committed mutation right before completion.
     harness.emitMutation();
     harness.setStage('source-complete');
     harness.emitLoading();
 
-    // Within the sustained-typing idle window the recompute must keep waiting.
     await vi.advanceTimersByTimeAsync(500);
     expect(harness.countFor('contentControls')).toBe(0);
 
-    // Once input has been idle for the sustained-typing window the deferred reads issue.
     await settle(7_000);
     expect(harness.countFor('contentControls')).toBeGreaterThan(0);
     harness.ui.destroy();
@@ -995,7 +951,6 @@ describe('public ui — heavy-read policy behavior details', () => {
     harness.setStage('source-complete');
     harness.emitLoading();
 
-    // Keep "typing": commit a mutation every 250ms so input never goes idle.
     for (let elapsed = 0; elapsed < 9_000; elapsed += 250) {
       harness.emitMutation();
       await vi.advanceTimersByTimeAsync(250);
@@ -1013,19 +968,14 @@ describe('public ui — heavy-read policy behavior details', () => {
     const harness = makeHarness('source-complete');
     await settle();
     const initial = harness.countFor('contentControls');
-    expect(initial).toBeGreaterThan(0); // settled once in steady state
+    expect(initial).toBeGreaterThan(0);
 
-    // A typing burst: typing-class commits bump the content revision every
-    // 250ms. The settled catalog must be stale-served, not re-fetched, while
-    // keystrokes keep landing — catalog re-reads re-parse the full document
-    // per revision and would otherwise convoy the worker mid-burst.
     for (let elapsed = 0; elapsed < 1_500; elapsed += 250) {
       harness.emitTypingMutation();
       await vi.advanceTimersByTimeAsync(250);
     }
     expect(harness.countFor('contentControls')).toBe(initial);
 
-    // Once typing has been idle for the sustained-typing window the deferred refresh issues.
     await settle(7_000);
     expect(harness.countFor('contentControls')).toBeGreaterThan(initial);
     harness.ui.destroy();

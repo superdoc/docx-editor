@@ -9,7 +9,6 @@ export function activate(context: vscode.ExtensionContext) {
   try {
     debug('Beginning activation...');
 
-    // Register custom editor provider
     const provider = new SuperDocEditorProvider(context);
     const providerRegistration = vscode.window.registerCustomEditorProvider('superdoc.docxEditor', provider, {
       webviewOptions: {
@@ -18,7 +17,6 @@ export function activate(context: vscode.ExtensionContext) {
       supportsMultipleEditorsPerDocument: false,
     });
 
-    // Register command to open with SuperDoc
     const openCommand = vscode.commands.registerCommand('superdoc.openWithSuperdoc', (uri: vscode.Uri) => {
       vscode.commands.executeCommand('vscode.openWith', uri, 'superdoc.docxEditor');
     });

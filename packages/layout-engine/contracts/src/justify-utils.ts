@@ -5,7 +5,6 @@
  * Both the painter (visual rendering) and text measurement (caret positioning) MUST use
  * these functions to ensure consistent behavior and prevent caret drift.
  */
-
 /**
  * Set of characters considered as spaces for justify distribution.
  * Includes both regular space and non-breaking space.
@@ -63,23 +62,18 @@ export function shouldApplyJustify(params: ShouldApplyJustifyParams): boolean {
   } = params;
   const lineHasExplicitTabStops = hasExplicitTabStops ?? hasExplicitPositioning ?? false;
 
-  // Must be justify alignment
-  // Accept both 'justify' (normalized) and 'both' (raw OOXML) for defensive compatibility
   if (alignment !== 'justify' && alignment !== 'both') {
     return false;
   }
 
-  // Explicit override to skip
   if (skipJustifyOverride === true) {
     return false;
   }
 
-  // Column-aligned tab stops fix horizontal positioning; a hanging prefix leaves body text justifiable.
   if (lineHasExplicitTabStops && !justifyAfterHangingTab) {
     return false;
   }
 
-  // Skip justify on the true last line (but NOT if it ends with a soft break)
   if (isLastLineOfParagraph && !paragraphEndsWithLineBreak) {
     return false;
   }
@@ -161,20 +155,16 @@ export function adjustAvailableWidthForTextIndent(
 export function calculateJustifySpacing(params: CalculateJustifySpacingParams): number {
   const { lineWidth, availableWidth, spaceCount, shouldJustify } = params;
 
-  // Don't justify if conditions aren't met
   if (!shouldJustify) {
     return 0;
   }
 
-  // Can't distribute across zero spaces
   if (spaceCount <= 0) {
     return 0;
   }
 
-  // Calculate slack (can be negative for compression)
   const slack = availableWidth - lineWidth;
 
-  // Distribute slack evenly across all spaces
   return slack / spaceCount;
 }
 

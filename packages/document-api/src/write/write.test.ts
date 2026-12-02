@@ -18,9 +18,6 @@ describe('validateChangeMode', () => {
     }
     expect(caught).toBeInstanceOf(DocumentApiValidationError);
     expect((caught as DocumentApiValidationError).code).toBe('INVALID_INPUT');
-    // The error must be identifiable as a changeMode failure so the CLI error
-    // mapping can preserve INVALID_INPUT instead of folding it into the
-    // per-family INVALID_ARGUMENT mapping.
     expect((caught as DocumentApiValidationError).details?.field).toBe('changeMode');
   });
 

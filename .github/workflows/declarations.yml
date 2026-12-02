@@ -1,6 +1,6 @@
 name: Declarations
 
-# Always-run gate for the rule documented in scripts/check-dts-shadows.mjs:
+# Always-run gate for the rule documented in scripts/check-dts-shadows.mts:
 # no sibling .ts + .d.ts files under packages/. Lives in its own workflow so
 # every package change is covered even when the wider CI filter skips it.
 
@@ -9,7 +9,7 @@ on:
   pull_request:
     paths:
       - 'packages/**'
-      - 'scripts/check-dts-shadows.mjs'
+      - 'scripts/check-dts-shadows.mts'
       - '.github/workflows/declarations.yml'
   merge_group:
   workflow_dispatch:
@@ -29,4 +29,4 @@ jobs:
           node-version-file: .nvmrc
 
       - name: Run check
-        run: node scripts/check-dts-shadows.mjs
+        run: node scripts/check-dts-shadows.mts

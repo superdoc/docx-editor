@@ -44,8 +44,6 @@ export const createFootnoteCertificateOwner = (
 };
 
 const readonlyMap = <K, V>(data: Map<K, V>): ReadonlyMap<K, V> => {
-  // A bound Map proxy leaks its mutable target through forEach's third argument
-  // and Object.prototype.valueOf. This facade never exposes that target.
   const view: ReadonlyMap<K, V> = {
     size: data.size,
     get: (key) => data.get(key),
@@ -90,8 +88,6 @@ export const issueFootnotePageCertificate = (
     incomingByColumn: immutableQueueCopy(facts.incomingByColumn),
     outgoingByColumn: immutableQueueCopy(facts.outgoingByColumn),
   }) as FootnotePageCertificate;
-  // Enumerable symbols survive ordinary page spreads and transparent proxies,
-  // while JSON/structuredClone cannot manufacture an issued certificate.
   Object.defineProperty(page, pageCertificate, {
     value: certificate,
     enumerable: true,

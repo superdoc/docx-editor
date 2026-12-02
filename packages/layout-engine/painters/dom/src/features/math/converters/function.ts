@@ -4,11 +4,6 @@ import { convertMathRunAsFunctionName } from './math-run.js';
 const MATHML_NS = 'http://www.w3.org/1998/Math/MathML';
 const FUNCTION_APPLY_OPERATOR = '\u2061';
 
-// Boundary elements for the function-name mathvariant walk: every MathML
-// element whose children occupy their own semantic slot (base, subscript,
-// limit, matrix cell, etc.). When m:fName wraps one of these, the slot
-// content carries authored styling per ECMA-376 §22.1.2.111 and must not be
-// overwritten. Anything inside these is skipped.
 const MATH_VARIANT_BOUNDARY_ELEMENTS = new Set([
   'munder',
   'mover',
@@ -26,9 +21,6 @@ const MATH_VARIANT_BOUNDARY_ELEMENTS = new Set([
 ]);
 
 function forceNormalMathVariant(root: ParentNode): void {
-  // Array.from is required here: HTMLCollection is not iterable under the
-  // default DOM lib (needs `dom.iterable`), so `for…of root.children` fails
-  // type-check.
   for (const child of Array.from(root.children)) {
     if (MATH_VARIANT_BOUNDARY_ELEMENTS.has(child.localName)) continue;
     if (child.localName === 'mi' && !child.hasAttribute('mathvariant')) {
@@ -38,28 +30,8 @@ function forceNormalMathVariant(root: ParentNode): void {
   }
 }
 
-/**
- * Structural MathML elements whose FIRST child is the "function-name base"
- * when nested inside m:fName (e.g. m:limLow → <munder>, m:limUpp → <mover>,
- * m:sSub → <msub>, etc.). Word's OMML2MML.XSL keeps the base text whole
- * (e.g. "lim" as one <mi>) even though it splits regular runs per-character.
- */
-const BASE_BEARING_ELEMENTS = new Set([
-  'munder',
-  'mover',
-  'munderover',
-  'msub',
-  'msup',
-  'msubsup',
-  'mmultiscripts', // m:sPre inside m:fName
-]);
+const BASE_BEARING_ELEMENTS = new Set(['munder', 'mover', 'munderover', 'msub', 'msup', 'msubsup', 'mmultiscripts']);
 
-/**
- * After per-character splitting in convertMathRun, the base of a nested
- * limit/script inside m:fName comes out as multiple single-char <mi> siblings
- * wrapped in an <mrow>. Word's XSL keeps that base whole — merge the siblings
- * back into a single <mi> if they all share the same (or no) mathvariant.
- */
 function collapseFunctionNameBases(root: ParentNode): void {
   for (const child of Array.from(root.children)) {
     if (BASE_BEARING_ELEMENTS.has(child.localName)) {
@@ -88,20 +60,6 @@ function collapseMrowToSingleMi(container: Element): void {
   for (const c of children) c.remove();
 }
 
-/**
- * Convert m:func (function apply) to MathML.
- *
- * OMML structure:
- *   m:func → m:funcPr (optional), m:fName (function name), m:e (argument)
- *
- * MathML output:
- *   <mrow> <mrow>name</mrow> <mo>&#x2061;</mo> <mrow>argument</mrow> </mrow>
- *
- * Function names are rendered upright (mathvariant="normal") instead of the
- * default italic identifier style used by MathML.
- *
- * @spec ECMA-376 §22.1.2.39
- */
 export const convertFunction: MathObjectConverter = (node, doc, convertChildren) => {
   const elements = node.elements ?? [];
   const functionName = elements.find((element) => element.name === 'm:fName');
@@ -110,9 +68,6 @@ export const convertFunction: MathObjectConverter = (node, doc, convertChildren)
   const wrapper = doc.createElementNS(MATHML_NS, 'mrow');
 
   const functionNameRow = doc.createElementNS(MATHML_NS, 'mrow');
-  // m:r children of m:fName stay whole (Word's OMML2MML.XSL keeps multi-letter
-  // function names like "sin" or "lim" as a single <mi>). Non-m:r children —
-  // like a nested m:limLow — go through the normal recursive path.
   for (const child of functionName?.elements ?? []) {
     if (child.name === 'm:r') {
       const atom = convertMathRunAsFunctionName(child, doc);

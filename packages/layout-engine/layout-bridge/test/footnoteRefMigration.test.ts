@@ -1,12 +1,3 @@
-/**
- * SD-3051: Stability guarantee — when block-aware breaks (SD-3049) cause refs
- * to migrate between pages during the convergence loop, the final layout must
- * be deterministic across repeated runs of the same input. The reserve loop
- * already has cycle detection (incrementalLayout.ts:1864) and growReserves is
- * monotonic; this regression test guards against future regressions of those
- * properties.
- */
-
 import { describe, it, expect, vi } from 'vite-plus/test';
 import type { FlowBlock, Measure } from '@superdoc/contracts';
 import { incrementalLayout } from '../src/incrementalLayout';
@@ -33,11 +24,6 @@ const makeMeasure = (lineHeight: number, lineCount: number): Measure => ({
 });
 
 describe('SD-3051: footnote layout is deterministic across runs', () => {
-  /**
-   * Builds a fixture that exercises the migration-prone path: multiple refs
-   * spread across pages with footnotes large enough that block-aware breaks
-   * shift refs between pages relative to a reserve-naive layout.
-   */
   const buildFixture = () => {
     const BODY_LINES = 40;
     const FOOTNOTE_LINES = 6;
@@ -51,7 +37,6 @@ describe('SD-3051: footnote layout is deterministic across runs', () => {
       blocks.push(makeParagraph(`body-${i}`, text, pos));
       pos += text.length + 1;
     }
-    // Three refs, spread so they fall on the boundary of pages
     const refIndexes = [10, 20, 30];
     const refs = refIndexes.map((idx, n) => {
       const refBlock = blocks[idx];
@@ -100,9 +85,6 @@ describe('SD-3051: footnote layout is deterministic across runs', () => {
       result.layout.pages.forEach((page, pageIndex) => {
         for (const f of page.fragments) {
           const id = String(f.blockId);
-          // The first non-continuation fragment of each footnote indicates
-          // the anchor page. Continuation fragments will be assigned to
-          // later pages, so we record the *minimum* page seen.
           const match = id.match(/^footnote-(\d+)-/);
           if (!match) continue;
           const fnId = match[1];

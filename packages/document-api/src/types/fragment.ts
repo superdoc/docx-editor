@@ -22,16 +22,8 @@ import type { SDNumberingCatalog, SDSection, SDReferenceCatalogs, SDAnnotations 
 import type { SDDocumentMeta } from './sd-props.js';
 import type { SDDiagnostic } from './sd-contract.js';
 
-// ---------------------------------------------------------------------------
-// SDFragment: the payload for insert/replace
-// ---------------------------------------------------------------------------
-
 /** Structural content payload for insert and replace operations. */
 export type SDFragment = SDContentNode | SDContentNode[];
-
-// ---------------------------------------------------------------------------
-// SDDocument: full document read shape
-// ---------------------------------------------------------------------------
 
 export interface SDDocument {
   modelVersion: 'sdm/1';
@@ -48,10 +40,6 @@ export interface SDDocument {
   /** Missing, malformed or fallback package parts, and read options not honored yet. */
   diagnostics?: SDDiagnostic[];
 }
-
-// ---------------------------------------------------------------------------
-// Kind constants (runtime-accessible)
-// ---------------------------------------------------------------------------
 
 export const SD_CONTENT_NODE_KINDS = [
   'paragraph',
@@ -79,9 +67,7 @@ export type SDContentNodeKind = (typeof SD_CONTENT_NODE_KINDS)[number];
 
 type Assert<_T extends true> = void;
 type KnownSDContentNodeKind = Exclude<SDContentNode['kind'], `ext.${string}`>;
-/** Fails compilation when a concrete public node and the runtime kind inventory drift. */
 type _AllConcreteContentNodesAreRegistered = Assert<KnownSDContentNodeKind extends SDContentNodeKind ? true : false>;
-/** Fails compilation when the runtime inventory contains a kind absent from the public union. */
 type _AllRegisteredContentKindsAreModeled = Assert<SDContentNodeKind extends KnownSDContentNodeKind ? true : false>;
 
 export const SD_INLINE_NODE_KINDS = [
@@ -106,10 +92,6 @@ export const SD_INLINE_NODE_KINDS = [
 ] as const;
 
 export type SDInlineNodeKind = (typeof SD_INLINE_NODE_KINDS)[number];
-
-// ---------------------------------------------------------------------------
-// Barrel re-exports
-// ---------------------------------------------------------------------------
 
 export * from './sd-props.js';
 export * from './sd-objects.js';

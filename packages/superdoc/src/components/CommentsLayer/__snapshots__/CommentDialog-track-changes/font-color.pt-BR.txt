@@ -1,0 +1,2 @@
+div.comments-dialog lang="pt-BR" role="dialog" aria-label="Formatado: Cor da fonte: Vermelho"
+  span.change-type "Formatado: Cor da fonte: Vermelho"

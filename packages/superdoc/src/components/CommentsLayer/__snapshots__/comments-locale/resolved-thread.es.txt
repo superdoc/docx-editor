@@ -1,0 +1,5 @@
+div.comments-dialog lang="es" role="dialog" aria-label="Comentario de Alice"
+  div.resolved-badge "Resuelto por"
+    span lang="" "Bruno"
+    time "12:00 19 nov"
+  div.comment lang="" "Revisar a cláusula 4"

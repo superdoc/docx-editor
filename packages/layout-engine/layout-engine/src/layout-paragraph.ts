@@ -46,21 +46,17 @@ import { clampPageRelativeFloatingTableY } from './floating-table-anchor.js';
 import { paragraphContinuation } from './paragraph-continuation.js';
 import type { AnchoredTable } from './anchors.js';
 
-/** Points → CSS pixels (96 dpi / 72 pt-per-inch). */
 const PX_PER_PT = 96 / 72;
 
-/** FP tolerance when comparing a measure's constraint width against the active column width. */
 const REMEASURE_WIDTH_EPSILON_PX = 0.5;
 
 const spacingDebugEnabled = false;
 
-/** Line-scoped tblpY (form field beside label on the same line). */
 function isLineScopedTblpY(firstLineHeight: number, offsetV: number): boolean {
   if (firstLineHeight <= 0) return offsetV <= 1;
   return offsetV <= firstLineHeight * 1.5;
 }
 
-/** Vertically center a tall single-line form field with its anchor line (Word line-scoped tblpY). */
 function anchorForLineScopedFormField(
   anchor: TableAnchor | undefined,
   tableHeight: number,
@@ -119,74 +115,41 @@ export type FootnoteAnchorRef = {
   rowIndex?: number;
 };
 
-/**
- * Type definition for Word layout attributes attached to paragraph blocks.
- * This is a subset of the WordParagraphLayoutOutput from @superdoc/word-layout.
- */
 type WordLayoutAttrs = {
   textStartMode?: 'paragraph';
-  /** List marker layout information */
   marker?: {
-    /** Width of the marker box in pixels */
     markerBoxWidthPx?: number;
   };
-  /**
-   * True when list uses firstLine indent pattern (marker at left+firstLine)
-   * instead of standard hanging pattern (marker at left-hanging).
-   */
   firstLineIndentMode?: boolean;
-  /** Horizontal position where paragraph text begins in pixels */
   textStartPx?: number;
 };
 
-/**
- * Type definition for paragraph spacing attributes.
- * Represents spacing values in pixels for paragraph layout.
- */
 type ParagraphSpacingAttrs = {
-  /** Spacing before the paragraph in pixels */
   before?: number;
-  /** Spacing after the paragraph in pixels */
   after?: number;
-  /** Legacy property for spacing before */
   lineSpaceBefore?: number;
-  /** Legacy property for spacing after */
   lineSpaceAfter?: number;
 };
 
-/**
- * Type definition for paragraph block attributes accessed during layout.
- * Provides type-safe access to common paragraph properties.
- */
 type ParagraphBlockAttrs = {
-  /** Spacing configuration for the paragraph */
   spacing?: ParagraphSpacingAttrs;
-  /** Tracks which spacing properties were explicitly set on the paragraph */
   spacingExplicit?: {
     before?: boolean;
     after?: boolean;
     line?: boolean;
   };
-  /** Style identifier for the paragraph */
   styleId?: string;
-  /** Whether to suppress spacing between same-style paragraphs */
   contextualSpacing?: boolean | string | number;
-  /** Word layout output for list paragraphs */
   wordLayout?: WordLayoutAttrs;
-  /** Frame positioning attributes */
   frame?: {
     wrap?: string;
     x?: number;
     y?: number;
     xAlign?: 'left' | 'right' | 'center';
   };
-  /** Float alignment (left, right, center) */
   floatAlignment?: unknown;
-  /** Keep all lines of the paragraph on the same page */
   keepLines?: boolean;
-  /** Prevent a single first or last line from appearing alone on a page (default: true). */
   widowControl?: boolean;
-  /** Border attributes for the paragraph */
   borders?: ParagraphBorders;
 };
 
@@ -194,13 +157,6 @@ const spacingDebugLog = (..._args: unknown[]): void => {
   if (!spacingDebugEnabled) return;
 };
 
-/**
- * Type guard to safely access paragraph block attributes.
- * Validates that the attrs property exists and returns it with proper typing.
- *
- * @param block - The paragraph block to extract attributes from
- * @returns Typed paragraph attributes or undefined if attrs is missing
- */
 const getParagraphAttrs = (block: ParagraphBlock): ParagraphBlockAttrs | undefined => {
   if (!block.attrs || typeof block.attrs !== 'object') {
     return undefined;
@@ -208,24 +164,10 @@ const getParagraphAttrs = (block: ParagraphBlock): ParagraphBlockAttrs | undefin
   return block.attrs as ParagraphBlockAttrs;
 };
 
-/**
- * Safely extracts a string value from an unknown type.
- * Used for extracting styleId and similar string properties.
- *
- * @param value - The value to extract
- * @returns The value as a string, or undefined if not a string
- */
 const asString = (value: unknown): string | undefined => {
   return typeof value === 'string' ? value : undefined;
 };
 
-/**
- * Safely extracts a boolean value from OOXML boolean representations.
- * Handles true, 1, '1', 'true', 'on' as truthy values.
- *
- * @param value - The value to convert to boolean
- * @returns Boolean value, or false if value is falsy or invalid
- */
 const asBoolean = (value: unknown): boolean => {
   if (value === true || value === 1) return true;
   if (typeof value === 'string') {
@@ -235,22 +177,6 @@ const asBoolean = (value: unknown): boolean => {
   return false;
 };
 
-/**
- * Safely extracts a finite numeric value, returning 0 for invalid values.
- * Validates that the number is finite (not NaN, Infinity, or -Infinity) and non-negative.
- *
- * @param value - The value to extract and validate
- * @returns A finite non-negative number, or 0 if value is invalid
- *
- * @example
- * ```typescript
- * asSafeNumber(15)        // 15
- * asSafeNumber(NaN)       // 0
- * asSafeNumber(Infinity)  // 0
- * asSafeNumber(-10)       // 0
- * asSafeNumber(null)      // 0
- * ```
- */
 const asSafeNumber = (value: unknown): number => {
   if (typeof value !== 'number') {
     return 0;
@@ -261,10 +187,6 @@ const asSafeNumber = (value: unknown): number => {
   return value;
 };
 
-/**
- * Simple hash of paragraph borders for between-border group detection.
- * Two paragraphs form a group when their border hashes match (ECMA-376 §17.3.1.5).
- */
 const hashBorders = (borders?: ParagraphBorders): string | undefined => {
   if (!borders) return undefined;
   const side = (b?: { style?: string; width?: number; color?: string; space?: number }) =>
@@ -272,21 +194,13 @@ const hashBorders = (borders?: ParagraphBorders): string | undefined => {
   return `${side(borders.top)}|${side(borders.right)}|${side(borders.bottom)}|${side(borders.left)}|${side(borders.between)}`;
 };
 
-/**
- * Computes the vertical border expansion for a paragraph fragment.
- * The border's `space` attribute (in points) plus the border width extends
- * the visual box beyond the content area. This ensures cursorY accounts
- * for the full visual height when paragraphs have borders with space.
- */
 const computeBorderVerticalExpansion = (borders?: ParagraphBorders): { top: number; bottom: number } => {
   if (!borders) return { top: 0, bottom: 0 };
 
-  // Top border: space (pts) + width (px)
   const topSpace = (borders.top?.space ?? 0) * PX_PER_PT;
   const topWidth = borders.top?.width ?? 0;
   const top = topSpace + topWidth;
 
-  // Bottom border: space (pts) + width (px)
   const bottomSpace = (borders.bottom?.space ?? 0) * PX_PER_PT;
   const bottomWidth = borders.bottom?.width ?? 0;
   const bottom = bottomSpace + bottomWidth;
@@ -294,77 +208,20 @@ const computeBorderVerticalExpansion = (borders?: ParagraphBorders): { top: numb
   return { top, bottom };
 };
 
-/**
- * Calculates the first line indent for list markers when remeasuring paragraphs.
- *
- * In Word layout, there are two distinct list marker layout patterns:
- *
- * 1. **firstLineIndentMode** (marker inline with text):
- *    - The marker is positioned at `left + firstLine` and consumes horizontal space on the first line
- *    - Text begins after the marker (at `textStartPx`)
- *    - The first line's available width must account for the marker's width
- *    - This pattern is indicated by `firstLineIndentMode === true`
- *
- * 2. **Standard hanging indent** (marker in hanging area):
- *    - The marker is positioned absolutely in the hanging region at `left - hanging`
- *    - The marker does NOT consume horizontal space from the text flow
- *    - Text begins at `left` on ALL lines (first and subsequent)
- *    - The first line's available width is the same as subsequent lines
- *    - This is the default pattern when `firstLineIndentMode` is not set
- *
- * This function determines which pattern is in use and calculates the appropriate
- * first line indent for the remeasurement operation.
- *
- * @param block - The paragraph block being remeasured
- * @param measure - The current paragraph measurement (may contain marker measurements)
- * @returns The first line indent in pixels. Returns 0 for standard hanging indent,
- *   or the marker width + gutter width for firstLineIndentMode.
- *
- * @example
- * ```typescript
- * // Standard hanging indent - marker doesn't consume first line space
- * const block1 = {
- *   attrs: {
- *     wordLayout: {
- *       marker: { markerBoxWidthPx: 20 },
- *       // firstLineIndentMode is NOT set
- *     }
- *   }
- * };
- * const indent1 = calculateFirstLineIndent(block1, measure);
- * // Returns: 0 (marker is in hanging area)
- *
- * // firstLineIndentMode - marker consumes first line space
- * const block2 = {
- *   attrs: {
- *     wordLayout: {
- *       marker: { markerBoxWidthPx: 20 },
- *       firstLineIndentMode: true
- *     }
- *   }
- * };
- * const indent2 = calculateFirstLineIndent(block2, measure);
- * // Returns: markerWidth + gutterWidth (marker is inline)
- * ```
- */
 function calculateFirstLineIndent(block: ParagraphBlock, measure: ParagraphMeasure): number {
   const wordLayout = block.attrs?.wordLayout as WordLayoutAttrs | undefined;
 
-  // Only apply first line indent in firstLineIndentMode
   if (!wordLayout?.firstLineIndentMode || wordLayout.textStartMode === 'paragraph') {
     return 0;
   }
 
-  // Ensure marker exists in both wordLayout and measure
   if (!wordLayout.marker || !measure.marker) {
     return 0;
   }
 
-  // Extract marker width with fallback chain and validation
   const markerWidthRaw = measure.marker.markerWidth ?? wordLayout.marker.markerBoxWidthPx ?? 0;
   const markerWidth = Number.isFinite(markerWidthRaw) && markerWidthRaw >= 0 ? markerWidthRaw : 0;
 
-  // Extract gutter width with validation
   const gutterWidthRaw = measure.marker.gutterWidth ?? 0;
   const gutterWidth = Number.isFinite(gutterWidthRaw) && gutterWidthRaw >= 0 ? gutterWidthRaw : 0;
 
@@ -482,8 +339,6 @@ export type ParagraphAnchorsContext = {
   pageWidth: number;
   pageMargins: PageMargins;
   pagePositionedTableFitHeight?: number;
-  // Carries the resolved column layout through to resolveAnchoredGraphicX, direction included: a
-  // column-relative anchor in an RTL section resolves against the mirrored geometry.
   columns: ColumnLayoutForAnchor;
   placedAnchoredIds: Set<string>;
 };
@@ -505,8 +360,6 @@ function shouldAdvanceForParagraphRelativeDrawing(
     const anchor = entry.block.anchor;
     const objectHeight = entry.measure.height ?? 0;
     const wrapType = entry.block.wrap?.type ?? 'Inline';
-    // Word keeps foreground wrap-none pictures, text-free shapes and
-    // unwarped rectangular textboxes with their fitting paragraph at the footer.
     const block = entry.block;
     const isOverlay =
       block.kind === 'image' ||
@@ -580,45 +433,26 @@ export function* layoutParagraphBlockSteps(
 
   let lines = collapseSplitLineBreakCarrierLines(normalizeLines(measure), ctx.collapseSplitLineBreakCarrier);
 
-  // Check if paragraph was measured at a wider width than the current column.
-  // This happens when a document has sections with different column counts -
-  // text measured for a single-column section may need remeasurement when
-  // placed in a multi-column section with narrower columns.
   const measurementWidth = lines[0]?.maxWidth;
   const paraIndent = (block.attrs as { indent?: { left?: number; right?: number } } | undefined)?.indent;
   const indentLeft = typeof paraIndent?.left === 'number' && Number.isFinite(paraIndent.left) ? paraIndent.left : 0;
   const indentRight = typeof paraIndent?.right === 'number' && Number.isFinite(paraIndent.right) ? paraIndent.right : 0;
   const negativeLeftIndent = indentLeft < 0 ? indentLeft : 0;
   const negativeRightIndent = indentRight < 0 ? indentRight : 0;
-  // Paragraph content width should honor paragraph indents (including negative values).
   const remeasureWidth = Math.max(1, columnWidth - indentLeft - indentRight);
-  // Width-change detection must compare the constraint the measure was produced
-  // for, not per-line available widths: the first line legitimately exceeds the
-  // body width under hanging/negative first-line indents, so the legacy
-  // `lines[0].maxWidth` heuristic remeasured every hanging-indent paragraph even
-  // when the column width never changed — replacing canonical measures with the
-  // degraded fast-path lines (no ascent/descent) and dominating pagination cost.
-  // The first-line heuristic remains only as a fallback for measures that
-  // predate the `measuredAtMaxWidth` stamp.
   const measuredAtMaxWidth = measure.measuredAtMaxWidth;
   const needsRemeasureForColumnWidth =
     typeof measuredAtMaxWidth === 'number' && Number.isFinite(measuredAtMaxWidth)
       ? Math.abs(measuredAtMaxWidth - columnWidth) > REMEASURE_WIDTH_EPSILON_PX
       : typeof measurementWidth === 'number' && measurementWidth > remeasureWidth;
   let didRemeasureForColumnWidth = false;
-  // Track remeasured marker info to ensure fragment gets accurate marker text width
   let remeasuredMarkerInfo: ParagraphMeasure['marker'] | undefined;
   if (typeof remeasureParagraph === 'function' && needsRemeasureForColumnWidth) {
-    // Use the proper helper to calculate firstLineIndent based on list marker mode.
-    // This ensures correct handling of firstLineIndentMode vs standard hanging indent.
     const firstLineIndent = calculateFirstLineIndent(block, measure);
-    // Pass columnWidth (not remeasureWidth) because the measurer handles indent subtraction internally.
-    // Using remeasureWidth would cause double-subtraction, making line.maxWidth too small for justify calculations.
     const newMeasure = remeasureParagraph(blockForRemeasure(), columnWidth, firstLineIndent);
     const newLines = collapseSplitLineBreakCarrierLines(normalizeLines(newMeasure), ctx.collapseSplitLineBreakCarrier);
     lines = newLines;
     didRemeasureForColumnWidth = true;
-    // Capture marker info from remeasure (may have updated markerTextWidth)
     if (newMeasure.marker) {
       remeasuredMarkerInfo = newMeasure.marker;
     }
@@ -638,7 +472,6 @@ export function* layoutParagraphBlockSteps(
     if (!spacingExplicit.before) spacingBefore = 0;
     if (!spacingExplicit.after) spacingAfter = 0;
   }
-  /** Original spacing before value, preserved for blank page calculations where no trailing collapse occurs. */
   const baseSpacingBefore = spacingBefore;
   if (ctx.suppressSpacingBefore) spacingBefore = 0;
   let appliedSpacingBefore = spacingBefore === 0;
@@ -654,8 +487,6 @@ export function* layoutParagraphBlockSteps(
 
   let previewState = ensurePage();
 
-  // Border expansion must be included in anchor Y and float-scan line Y so they match
-  // fragment placement (`state.cursorY + borderExpansion.top` in PHASE 2).
   const rawBorderExpansion = computeBorderVerticalExpansion(attrs?.borders);
   const currentBorderHash = hashBorders(attrs?.borders);
   let inBorderGroup = currentBorderHash != null && currentBorderHash === previewState.lastParagraphBorderHash;
@@ -687,8 +518,6 @@ export function* layoutParagraphBlockSteps(
       previewState.topMargin,
       floatScanStartY - (suppressSpacingBefore ? 0 : spacingBefore),
     );
-    // Paragraph-relative drawings retain the preceding after-gap. Subtracting
-    // the full before-gap after spacing collapse would rewind that gap twice.
     const paragraphRelativeDrawingOrigin = Math.max(
       previewState.topMargin,
       computeParagraphLayoutStartY({
@@ -730,8 +559,7 @@ export function* layoutParagraphBlockSteps(
       previewState.page.number !== previousPageNumber &&
       Math.abs(previewState.cursorY - previewState.topMargin) < 1e-6
     ) {
-      // Word suppresses spaceBefore when the drawing carrier automatically
-      // moves to a fresh page, before resolving its paragraph-relative floats.
+      // SD-5282: Word drops spaceBefore when a drawing carrier paragraph moves to a fresh page.
       spacingBefore = 0;
       appliedSpacingBefore = true;
     }
@@ -757,10 +585,7 @@ export function* layoutParagraphBlockSteps(
 
       const contentTop = state.topMargin;
       const contentBottom = state.contentBottom;
-      // DrawingML explicitly anchored to a paragraph resolves from the
-      // paragraph's outer, pre-spacing origin. Legacy VML omits
-      // vRelativeFrom and Word resolves that offset from the paragraph's
-      // content origin after spaceBefore.
+      // SD-4125: Word resolves VML paragraph offsets after spaceBefore and DrawingML ones before it.
       const anchorParagraphY =
         entry.block.anchor?.vRelativeFrom === 'paragraph'
           ? paragraphRelativeDrawingAnchorBaseY
@@ -864,8 +689,6 @@ export function* layoutParagraphBlockSteps(
           const textboxId = entry.block.attrs?.textboxId;
           if (typeof textboxId === 'string' && textboxId.length > 0) fragment.textboxId = textboxId;
         }
-        // SD-5244: carry per-child editable-textbox measurements from the
-        // shape-group measure onto its painted fragment.
         if (entry.block.drawingKind === 'shapeGroup' && entry.measure.groupChildContentMeasures) {
           fragment.groupChildContentMeasures = entry.measure.groupChildContentMeasures;
         }
@@ -990,8 +813,7 @@ export function* layoutParagraphBlockSteps(
 
   const relocateAnchoredTablesToFirstSlice = (state: PageState): void => {
     if (registeredAnchoredTablePlacements.size === 0) return;
-    // Word applies paragraph-relative tblpY from the paragraph's pre-spacing position,
-    // not from the first line after w:spacing/@w:before.
+    // SD-3546: Word measures paragraph-relative tblpY from before the paragraph spaceBefore.
     const paragraphBaseY =
       Math.max(state.topMargin, state.cursorY - spacingBefore) + borderExpansion.top + positionedFrameYOffset;
     const alreadyCurrent = [...registeredAnchoredTablePlacements.values()].every(
@@ -1093,7 +915,6 @@ export function* layoutParagraphBlockSteps(
     };
 
     if (measure.marker || remeasuredMarkerInfo) {
-      // Prefer remeasured marker info when available (has more accurate markerTextWidth)
       const effectiveMarkerInfo = remeasuredMarkerInfo ?? measure.marker;
       fragment.markerWidth = effectiveMarkerInfo?.markerWidth ?? measure.marker?.markerWidth ?? 0;
       const markerTextWidth = remeasuredMarkerInfo?.markerTextWidth ?? measure.marker?.markerTextWidth;
@@ -1146,11 +967,8 @@ export function* layoutParagraphBlockSteps(
     const current = candidateLines[index];
     return clearAllBreaks.some(
       (runIndex) =>
-        // A post-break placeholder has already consumed the clear. An ordinary
-        // break after it must keep wrapping around any later floating object.
         !(index > 1 && isBreakOnlyLine(previous, runIndex)) &&
         runIndex >= previous.toRun &&
-        // A trailing empty line can retain the break's own source run.
         (runIndex < current.fromRun || isBreakOnlyLine(current, runIndex)),
     );
   };
@@ -1217,9 +1035,6 @@ export function* layoutParagraphBlockSteps(
     }
   };
 
-  // PHASE 1: Derive line-specific flow regions before remeasuring. A single
-  // paragraph can be narrow beside a float and full-width immediately below
-  // it, so a paragraph-wide "narrowest width" loses Word's line boundaries.
   let didRemeasureForFloats = false;
 
   const remeasureFloatRegions = (
@@ -1342,9 +1157,6 @@ export function* layoutParagraphBlockSteps(
     if (result.marker) remeasuredMarkerInfo = result.marker;
   }
 
-  // Resolve exact markers after width/float remeasurement, once for this
-  // paragraph invocation. PM boundaries may coincide across lines; native run
-  // ownership must match the final footnote planner rather than charge both.
   const paragraphAnchors = ctx.getFootnoteAnchorsForBlockId?.(block.id) ?? [];
   const anchorLines = new Map<FootnoteAnchorRef, number>();
   const refreshAnchorLines = () => {
@@ -1419,8 +1231,6 @@ export function* layoutParagraphBlockSteps(
       firstLineIndent,
       mapLine,
     );
-    // Already committed fragments keep their lines and source ranges. Only the
-    // unconsumed suffix is composed at the destination column's constraint.
     lines = [...lines.slice(0, fromLine), ...result.lines];
     didRemeasureForColumnWidth = true;
     didRemeasureForFloats = result.constrained;
@@ -1428,7 +1238,6 @@ export function* layoutParagraphBlockSteps(
     refreshAnchorLines();
   };
 
-  // PHASE 2: Layout the paragraph with the remeasured lines
   let reclaimedBorderSpacing = false;
   while (fromLine < lines.length) {
     yield { index: fromLine, total: lines.length };
@@ -1436,36 +1245,14 @@ export function* layoutParagraphBlockSteps(
     refreshColumnMeasure(state, true);
     if (state.trailingSpacing == null) state.trailingSpacing = 0;
 
-    // Reclaim the previous paragraph's bottom border expansion when joining a group.
-    // The previous paragraph already reserved space for its bottom border, but in a
-    // group that border is suppressed — so we move cursorY back to close the gap.
     if (inBorderGroup && fromLine === 0 && !reclaimedBorderSpacing) {
       state.cursorY -= rawBorderExpansion.bottom;
       reclaimedBorderSpacing = true;
     }
 
-    /**
-     * Contextual Spacing Logic (OOXML w:contextualSpacing)
-     *
-     * Each paragraph independently decides whether to suppress its own spacing.
-     * A paragraph suppresses its before/after spacing when it has contextualSpacing
-     * enabled and the adjacent paragraph shares the same style. The adjacent
-     * paragraph's contextualSpacing flag is NOT consulted.
-     *
-     * Two independent checks:
-     * 1. Current paragraph suppresses its own before-spacing (based on current's flag)
-     * 2. Previous paragraph suppresses its own after-spacing (based on previous's flag,
-     *    carried in state.lastParagraphContextualSpacing)
-     *
-     * Input Validation:
-     * - trailingSpacing is validated to be a finite, non-negative number
-     * - Invalid values (NaN, Infinity, negative, null, undefined) are treated as 0
-     */
-    // Current paragraph suppresses its own before-spacing
     if (shouldSuppressOwnSpacing(styleId, contextualSpacing, state.lastParagraphStyleId)) {
       spacingBefore = 0;
     }
-    // Previous paragraph suppresses its own after-spacing (rewind trailing)
     if (shouldSuppressOwnSpacing(state.lastParagraphStyleId, state.lastParagraphContextualSpacing, styleId)) {
       const prevTrailing = asSafeNumber(state.trailingSpacing);
       if (prevTrailing > 0) {
@@ -1473,18 +1260,6 @@ export function* layoutParagraphBlockSteps(
         state.trailingSpacing = 0;
       }
     }
-
-    /**
-     * Keep Lines Together (OOXML w:keepLines)
-     *
-     * When keepLines is enabled, all lines of the paragraph should stay on the same page.
-     * If the paragraph doesn't fit in the remaining space but WOULD fit on a blank page,
-     * advance to the next page/column before laying out any lines.
-     *
-     * This check only runs when starting from line 0 (not when continuing after a page break).
-     * We use baseSpacingBefore for the blank page check because on a new page there's no
-     * previous trailing spacing to collapse with.
-     */
 
     const keepLines = attrs?.keepLines === true;
     if (keepLines && fromLine === 0) {
@@ -1540,32 +1315,6 @@ export function* layoutParagraphBlockSteps(
           });
         }
         if (state.cursorY + neededSpacingBefore > state.contentBottom) {
-          /**
-           * Infinite Loop Guard: Prevents layout hang when spacingBefore exceeds content area.
-           *
-           * When spacingBefore is larger than the entire available content area, the layout engine
-           * would otherwise enter an infinite loop: attempting to advance to a new page/column,
-           * finding the cursor at the top, attempting to apply spacing, finding it doesn't fit,
-           * advancing again, and repeating indefinitely.
-           *
-           * Condition checked: cursor is at or above the top margin (start of page/column).
-           * This indicates we've already advanced to a fresh page/column and the spacing
-           * still won't fit, meaning it exceeds the total content area height.
-           *
-           * Resolution: Skip the spacing entirely and proceed with content placement at the
-           * current cursor position (topMargin). This ensures layout completes successfully
-           * even with pathological spacing values.
-           *
-           * Common scenarios:
-           * - Header/footer layout with minimal height constraints
-           * - Documents with very large spacingBefore values on small pages
-           * - Edge cases where content area is smaller than spacing requirements
-           *
-           * Note on floating point precision: Epsilon comparison is not needed here because
-           * both cursorY and topMargin are derived from integer pixel margins and direct
-           * assignments (cursorY = topMargin) that occur during page/column advances.
-           * No complex floating point arithmetic is involved between assignment and comparison.
-           */
           if (state.cursorY <= state.topMargin) {
             if (spacingDebugEnabled) {
               spacingDebugLog('spacingBefore exceeds page capacity, skipping', {
@@ -1627,9 +1376,6 @@ export function* layoutParagraphBlockSteps(
 
     refreshColumnMeasure(state);
 
-    // TopAndBottom wrapping is a vertical exclusion, not a horizontal width
-    // reduction. Move the next flow line below every overlapping band,
-    // including the authored bottom text distance.
     const lineTop = state.cursorY + borderExpansion.top;
     const verticalClearance = lineClearance(lineTop, lines[fromLine]!, state, clearsBeforeLine(lines, fromLine));
     if (verticalClearance != null && verticalClearance > lineTop) {
@@ -1641,18 +1387,6 @@ export function* layoutParagraphBlockSteps(
       }
     }
 
-    // SD-2656: footnote band overhead. Source of truth is the planner
-    // (incrementalLayout.ts), which derives overhead from data-driven
-    // separator dimensions (`topPadding`, `dividerHeight`,
-    // `separatorSpacingBefore`, inter-ref `gap`). The planner threads its
-    // formula through `ctx.getFootnoteBandOverhead` so the slicer's
-    // `effectiveBottom` budget matches the planner's exactly — otherwise
-    // body packs onto a page whose band can't actually fit the refs.
-    //
-    // The fallback formula below matches the planner's *default* values
-    // (topPadding=6, dividerHeight=6, separatorSpacingBefore≈14, gap=2)
-    // and is only used when ctx doesn't supply the overhead function (e.g.
-    // tests that don't exercise footnotes).
     const FN_SAFETY_MARGIN_PX = 1;
     const fallbackBandOverhead = (refsTotal: number): number =>
       refsTotal > 0 ? 22 + Math.max(0, refsTotal - 1) * 2 : 0;
@@ -1666,26 +1400,6 @@ export function* layoutParagraphBlockSteps(
       return base + FN_SAFETY_MARGIN_PX;
     };
 
-    /**
-     * SD-2656: effective bottom for a candidate slice.
-     *
-     * Critical: we ignore `state.pageFootnoteReserve` here and use the
-     * page's raw content area (contentBottom + reserve). With range-aware
-     * demand, the slicer knows exactly which fns are anchored on this
-     * page — the planner's pre-allocated reserve is no longer needed and
-     * actively harmful when it over-allocates. Body shrinkage is driven
-     * entirely by what THIS page's slices have charged so far + what the
-     * candidate slice would charge.
-     *
-     * `extraDemand` IS the total ordered-cluster demand for the page after
-     * the candidate slice is committed (i.e., the demand function already
-     * received state.footnoteAnchorsThisPage as `committed` and returned the
-     * full cluster demand). Do NOT add state.footnoteDemandThisPage — that
-     * would double-count the already-committed anchors (e.g. fn4 contributes
-     * `firstLine(fn4)` to state.footnoteDemandThisPage when first committed,
-     * then `full(fn4)` to extraDemand when fn5 arrives and upgrades fn4 from
-     * "last" to "non-last"). Trust extraDemand as the total.
-     */
     const rawContentBottom = state.contentBottom + state.pageFootnoteReserve;
     const computeEffectiveBottom = (extraDemand: number, extraRefs: number): number => {
       if (ctx.incomingFootnoteDemand) {
@@ -1720,8 +1434,6 @@ export function* layoutParagraphBlockSteps(
 
     const previewAnchors = getSliceAnchors(fromLine, fromLine + 1);
     const previewRefs = getSliceRefCount(previewAnchors, fromLine, fromLine + 1);
-    // Re-evaluates against current state after advanceColumn (footnoteAnchorsThisPage
-    // resets on a fresh page, so demand can shrink).
     const computePreviewBottom = () => {
       const demand = computeFootnoteClusterDemand(previewAnchors, fromLine);
       return computeEffectiveBottom(demand, previewRefs);
@@ -1760,22 +1472,9 @@ export function* layoutParagraphBlockSteps(
 
     if (fromLine === 0) relocateAnchoredTablesToFirstSlice(state);
 
-    // Region-aware remeasurement positions individual lines/segments. The
-    // paragraph fragment itself remains column-wide and column-aligned.
     const effectiveColumnWidth = columnWidth;
     const offsetX = 0;
 
-    // Reserve border expansion from available height so the slicer doesn't accept
-    // lines that would overflow the page once border space is added.
-    // SD-3049: use `effectiveBottom` (which already accounts for any
-    // additional footnote demand above the page-level reserve) so we don't
-    // greedily add a line that would push body content into the footnote area.
-    // SD-2656: range-aware slicer. Commit lines one at a time, charging the
-    // fn refs each line anchors. The first line always commits (otherwise
-    // a paragraph with oversized fns could deadlock); subsequent lines must
-    // pass the fit check (cursor + cumulative height + border + cumulative
-    // demand + band overhead ≤ contentBottom). When the next line would
-    // overflow, stop — the rest spills to the next page.
     let toLine = fromLine;
     let height = 0;
     let sliceDemand = 0;
@@ -1791,7 +1490,6 @@ export function* layoutParagraphBlockSteps(
         clearsBeforeLine(lines, toLine),
       );
       if (toLine > fromLine && candidateVerticalClearance != null && candidateVerticalClearance > candidateLineTop) {
-        // A gap within this column is not a page boundary for widow control.
         const candidateAnchors = getSliceAnchors(fromLine, toLine + 1);
         splitsWithinColumn =
           candidateVerticalClearance + lineHeight + borderExpansion.bottom <=
@@ -1799,8 +1497,6 @@ export function* layoutParagraphBlockSteps(
             computeFootnoteClusterDemand(candidateAnchors, toLine),
             getSliceRefCount(candidateAnchors, fromLine, toLine + 1),
           );
-        // Commit the lines above the float as one fragment. The next loop
-        // iteration will move the remaining line below the exclusion band.
         break;
       }
       const candidateAnchors = getSliceAnchors(fromLine, toLine + 1);
@@ -1808,8 +1504,6 @@ export function* layoutParagraphBlockSteps(
       const nextRefs = getSliceRefCount(candidateAnchors, fromLine, toLine + 1);
 
       if (toLine === fromLine) {
-        // First line: commit unconditionally. The pre-slicer checks above
-        // already advanced the column if even a single line couldn't fit.
         height = lineHeight;
         sliceDemand = orderedDemand;
         sliceRefs = nextRefs;
@@ -1830,10 +1524,6 @@ export function* layoutParagraphBlockSteps(
     const remainingLineCount = lines.length - toLine;
     let advanceForWidow = false;
 
-    // ECMA-376 §17.3.1.44: widowControl defaults on. Do not leave a single
-    // first line at the bottom of a populated page, and do not leave a single
-    // final line on the following page. Explicit w:widowControl="off" keeps
-    // the unconstrained line-by-line behavior.
     if (
       widowControl &&
       !splitsWithinColumn &&
@@ -1860,18 +1550,10 @@ export function* layoutParagraphBlockSteps(
     const slice = { toLine, height };
     const fragmentHeight = slice.height;
 
-    // Commit demand from this slice into page state. sliceDemand is the
-    // ordered-cluster TOTAL for the page (it already accounts for committed
-    // anchors), so the page-level tracker is replaced, not accumulated. The
-    // ref count is additive (each slice's refs are new).
     if (sliceDemand > 0 || sliceRefs > 0) {
       state.footnoteDemandThisPage = sliceDemand;
       state.footnoteRefsThisPage = (state.footnoteRefsThisPage ?? 0) + sliceRefs;
     }
-    // SD-2656: push the anchors actually introduced by this slice onto the
-    // page's ordered cluster. The demand for the NEXT slice/block will then
-    // see them as committed (so the current cluster's last anchor upgrades
-    // from firstLine to fullHeight when a new anchor is added later).
     if (ctx.getFootnoteAnchorsForBlockId) {
       const newAnchors = getSliceAnchors(fromLine, toLine);
       if (newAnchors.length > 0) {
@@ -1888,11 +1570,6 @@ export function* layoutParagraphBlockSteps(
     }
     void effectiveBottom;
 
-    // Apply negative indent adjustment to fragment position and width (similar to table indent handling).
-    // Negative left indent shifts content left into page margin; negative right indent extends into right margin.
-    // This matches Word's behavior where paragraphs with negative indents extend beyond the content area.
-    // Adjust x position: negative indent shifts left (e.g., -48px moves fragment 48px left).
-    // When text was remeasured around floats, do not pull lines back into exclusion zones.
     const floatAdjustedX = columnX(state) + offsetX;
     const adjustedX = didRemeasureForFloats
       ? floatAdjustedX + Math.max(negativeLeftIndent, 0)
@@ -1913,23 +1590,17 @@ export function* layoutParagraphBlockSteps(
       sourceAnchor: block.sourceAnchor,
       ...computeFragmentPmRange(block, lines, fromLine, slice.toLine),
     };
-    // Store remeasured lines in fragment so renderer can use them.
-    // This is needed because the original measure has different line breaks.
     if (didRemeasureForColumnWidth || didRemeasureForFloats) {
       fragment.lines = lines.slice(fromLine, slice.toLine);
     }
 
     if ((measure.marker || remeasuredMarkerInfo) && fromLine === 0) {
-      // Prefer remeasured marker info when available (has more accurate markerTextWidth from canvas measurement)
       const effectiveMarkerInfo = remeasuredMarkerInfo ?? measure.marker;
       fragment.markerWidth = effectiveMarkerInfo?.markerWidth ?? measure.marker?.markerWidth ?? 0;
-      // Preserve actual marker text width for accurate tab calculation in renderer
-      // Prefer remeasured value which is measured via canvas (more accurate than original measure)
       const markerTextWidth = remeasuredMarkerInfo?.markerTextWidth ?? measure.marker?.markerTextWidth;
       if (markerTextWidth != null) {
         fragment.markerTextWidth = markerTextWidth;
       }
-      // Preserve gutter info for word-layout lists (used by renderer for tab sizing)
       const gutterWidth = remeasuredMarkerInfo?.gutterWidth ?? measure.marker?.gutterWidth;
       if (gutterWidth != null) {
         fragment.markerGutter = gutterWidth;
@@ -1970,8 +1641,6 @@ export function* layoutParagraphBlockSteps(
   }
 
   if (lastState) {
-    // Only omitted post-break lines need a fallback. Measured blank lines
-    // have already cleared and consumed their height below the float.
     const terminalRun = block.runs.length - 1;
     const hasTrailingBreakLine = lines.length > 1 && isBreakOnlyLine(lines[lines.length - 1], terminalRun);
     if (clearAllBreaks.includes(terminalRun) && !hasTrailingBreakLine) {

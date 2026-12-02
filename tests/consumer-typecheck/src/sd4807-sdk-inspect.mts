@@ -21,3 +21,7 @@ for (const textbox of inspection.textboxes) {
     block.numbering?.marker satisfies string | null | undefined;
   }
 }
+
+for (const field of inspection.fields) {
+  field.instruction satisfies string | undefined;
+}

@@ -64,7 +64,6 @@ const parseCommentIds = (value: string | null): string[] =>
     .map((s) => s.trim())
     .filter(Boolean);
 
-// Click anchor from pointerdown tracking: returns { x, y } in clientX/clientY space if within TTL.
 const resolveInteractionAnchor = (lastClickAnchor: Ref<ClickAnchor>): { x: number; y: number } | null => {
   const anchor = lastClickAnchor?.value;
   if (!anchor) return null;
@@ -77,7 +76,6 @@ const resolveInteractionAnchor = (lastClickAnchor: Ref<ClickAnchor>): { x: numbe
   return { x, y };
 };
 
-// DOM fallback: find the first highlight/TC span for the comment and return its bounding rect.
 const resolveInlineHighlightAnchorRect = ({
   rootEl,
   comment,
@@ -114,7 +112,6 @@ const resolveInlineHighlightAnchorRect = ({
   return null;
 };
 
-// Primary anchor source: stored layout bounds for the active comment thread.
 const resolveEntryAnchorBottom = (
   resolveCommentPositionEntry: CommentPositionLookup,
   comment: CompactComment,
@@ -125,7 +122,6 @@ const resolveEntryAnchorBottom = (
   return toNumber(entry?.bounds?.top);
 };
 
-// Allow DOM-anchor fallback only in PDF-related contexts.
 const isPdfContextForAnchorLookup = ({
   selectionPosition,
   comment,
@@ -137,7 +133,6 @@ const isPdfContextForAnchorLookup = ({
   comment?.selection?.source === 'pdf' ||
   pendingComment.value?.selection?.source === 'pdf';
 
-// PDF fallback when stored bounds are missing: read anchor position from DOM.
 const resolvePdfDomAnchorBottom = ({
   rootEl,
   layersRect,
@@ -155,7 +150,6 @@ const resolvePdfDomAnchorBottom = ({
   return toNumber(anchorRect.bottom) - toNumber(layersRect.top);
 };
 
-// Pending-comment fallback: derive anchor position from current selection coordinates.
 const resolvePendingSelectionAnchorBottom = ({
   comment,
   pendingComment,
@@ -184,7 +178,6 @@ const toPopoverStyle = ({ top, left }: { top: number; left: number }): PopoverSt
   right: 'auto',
 });
 
-// Keep the popover inside the superdoc viewport with safe margins.
 const resolvePopoverPosition = ({
   rootRect,
   layersRect,
@@ -306,9 +299,7 @@ export function useCompactCommentPopover({
     const rootRect = rootEl.getBoundingClientRect();
     const layersRect = layersEl.getBoundingClientRect();
 
-    // 1. Click anchor (most accurate — where user actually clicked).
     const interactionAnchor = resolveInteractionAnchor(lastClickAnchor);
-    // 2. DOM highlight rect (keyboard/API fallback — first span of the comment/TC).
     const inlineRect = !interactionAnchor
       ? resolveInlineHighlightAnchorRect({ rootEl, comment, pendingComment })
       : null;
@@ -323,16 +314,13 @@ export function useCompactCommentPopover({
       anchorBottom = inlineRect.bottom - layersRect.top;
       anchorClientX = inlineRect.left;
     } else {
-      // 3. Stored layout bounds.
       anchorBottom = resolveEntryAnchorBottom(resolveCommentPositionEntry, comment);
     }
 
-    // 4. PDF DOM anchor fallback.
     if (!isFiniteNumber(anchorBottom) && isPdfContextForAnchorLookup({ selectionPosition, comment, pendingComment })) {
       anchorBottom = resolvePdfDomAnchorBottom({ rootEl, layersRect, comment });
     }
 
-    // 5. Pending selection fallback.
     if (!isFiniteNumber(anchorBottom)) {
       anchorBottom = resolvePendingSelectionAnchorBottom({
         comment,

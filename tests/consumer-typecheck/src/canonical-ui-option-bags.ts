@@ -1,22 +1,3 @@
-/**
- * Consumer typecheck: the canonical `ui` option bags reject unknown keys.
- *
- * `ui.comments`, `ui.search`, and `ui.contentControls` were declared as
- * `boolean | Record<string, unknown>`, so a misspelled option compiled and
- * then did nothing: the runtime ignores the unknown key, the surface keeps its
- * default, and the symptom is "my configuration had no effect" with no
- * diagnostic anywhere (#1094).
- *
- * The valid cases matter as much as the rejected ones. A type narrow enough to
- * catch a typo is also narrow enough to reject a field the runtime honors, and
- * that failure is worse: it blocks a working configuration at compile time.
- * Each accepted field below is one the runtime reads.
- *
- * All three canonical bags now have fixed public contracts. Legacy comment
- * pass-through options remain available through `modules.comments`, while
- * `ui.comments` rejects unknown presentation fields instead of accepting a
- * typo that has no effect.
- */
 import type {
   CommentInteractionConfig,
   CommentsConfig,
@@ -28,10 +9,6 @@ import type {
   SearchConfig,
 } from 'superdoc';
 
-// --- Accepted: every field the runtime actually reads ----------------------
-
-// Layout is canonical. Advanced responsive settings stay grouped under the
-// decision they affect instead of exposing compact-mode implementation names.
 const _comments: Config = {
   selector: '#editor',
   ui: {
@@ -51,8 +28,6 @@ const _typoComments: Config = {
   ui: { comments: { layuot: 'inline' } },
 };
 
-// Search behavior and copy are grouped by purpose. `replaceControls` affects
-// the built-in UI; it is not an authorization setting.
 const _search: Config = {
   selector: '#editor',
   ui: {
@@ -87,10 +62,6 @@ const _search: Config = {
   },
 };
 
-// The whole `floating` bag is spread into the surface request and applied over
-// the `modules.surfaces.floating` defaults, so every field in it is honored --
-// including the two that were undeclared until this change and would otherwise
-// have been rejected the moment `ui.search` stopped accepting any object.
 const _searchFloating: Config = {
   selector: '#editor',
   ui: {
@@ -105,20 +76,15 @@ const _searchFloating: Config = {
   },
 };
 
-// `chrome` is the whole bag this surface has.
 const _contentControls: Config = {
   selector: '#editor',
   ui: { contentControls: { chrome: 'none' } },
 };
 
-// The boolean sentinels stay valid: narrowing the object form must not cost
-// the on/off spelling every surface accepts.
 const _sentinels: Config = {
   selector: '#editor',
   ui: { comments: false, search: true, contentControls: false },
 };
-
-// --- Rejected: the typos that used to compile ------------------------------
 
 const _typoSearch: Config = {
   selector: '#editor',
@@ -132,19 +98,12 @@ const _typoChrome: Config = {
   ui: { contentControls: { chromee: 'none' } },
 };
 
-// A wrong value for a real key, which is the other half of the same mistake.
-// This one is caught even in the open bag: the key is named, so its type
-// applies even though unknown keys fall through to the index signature.
 const _badDisplayMode: Config = {
   selector: '#editor',
   // @ts-expect-error 'sidebarr' is not one of the three layouts.
   ui: { comments: { layout: 'sidebarr' } },
 };
 
-// Policy is not presentation. `normalizeUiConfig` strips these three before
-// anything reads them, so accepting them here would advertise a setting that
-// is silently discarded — the same shape of bug as an option bag nobody reads.
-// They are rejected even though the bag is otherwise open.
 const _policyReadOnly: Config = {
   selector: '#editor',
   // @ts-expect-error `readOnly` is policy; set it on `interaction.comments`.
@@ -166,12 +125,9 @@ const _policyLevel: Config = {
 const _policyResolver: Config = {
   selector: '#editor',
   // @ts-expect-error `permissionResolver` is collaboration wiring; it has no
-  // `ui` spelling. Configure it on the top-level `Config` object.
   ui: { comments: { permissionResolver: () => true } },
 };
 
-// Deprecated aliases remain source-compatible while their declarations point
-// consumers to `layout` and `responsive`.
 const _deprecatedPresentation: Config = {
   selector: '#editor',
   ui: {
@@ -188,19 +144,16 @@ const _deprecatedPresentation: Config = {
   },
 };
 
-// The legacy block still accepts its fields for v2 compatibility.
 const _legacyPolicy: Config = {
   selector: '#editor',
   modules: { comments: { readOnly: true, allowResolve: false, permissionResolver: () => true } },
 };
 
-// The deprecated interaction spelling remains type-compatible.
 const _interactionPolicy: Config = {
   selector: '#editor',
   interaction: { comments: { readOnly: true, allowResolve: false } },
 };
 
-// The canonical resolver spelling.
 const _topLevelResolver: Config = {
   selector: '#editor',
   permissionResolver: () => true,
@@ -212,8 +165,6 @@ const _badChrome: Config = {
   ui: { contentControls: { chrome: 'outline' } },
 };
 
-// The interfaces are reachable by name, so an application can annotate the
-// config it builds before handing it over.
 const _namedComments: CommentsConfig = { layout: 'auto' };
 const _namedLayout: CommentsLayout = 'inline';
 const _namedResponsive: CommentsResponsiveConfig = { target: document.body, breakpoint: 900 };

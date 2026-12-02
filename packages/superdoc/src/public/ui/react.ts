@@ -1,16 +1,3 @@
-/**
- * v2-native React bindings for the `superdoc/ui` controller.
- *
- * Provider + hooks over the SuperDoc-owned controller (`superdoc.ui`). For a
- * real `SuperDoc` this layer never creates or destroys a controller; it binds
- * to the one the instance already owns. It falls back to building (and then
- * owning) one only for a structural host that carries no `ui`, since
- * `SuperDocHost` leaves that property optional. Authored with
- * `React.createElement` (no JSX) so the
- * library build needs no JSX transform, and `react` stays an external/optional
- * peer. No v1 editor or private v2 runtime imports.
- */
-
 import { createContext, createElement, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { useSyncExternalStore } from 'use-sync-external-store/shim';
 import type { MutableRefObject, ReactNode } from 'react';
@@ -51,10 +38,6 @@ interface SuperDocUIContextValue {
 
 const SuperDocUIContext = createContext<SuperDocUIContextValue | null>(null);
 
-/**
- * Destroy a controller this provider built itself. Controllers read off
- * `superdoc.ui` are never passed here: the instance owns those.
- */
 function disposeOwnedUi(ref: MutableRefObject<SuperDocUI | null>): void {
   const ui = ref.current;
   if (!ui) return;
@@ -82,20 +65,9 @@ export interface SuperDocUIProviderProps {
 export function SuperDocUIProvider(props: SuperDocUIProviderProps) {
   const [ui, setUi] = useState<BorrowedSuperDocUI | null>(null);
   const [host, setHost] = useState<SuperDocHost | null>(null);
-  /** Only ever holds a controller this provider created for a host lacking one. */
   const ownedUiRef = useRef<SuperDocUI | null>(null);
 
   const setSuperDoc = useCallback((superdoc: SuperDocHost) => {
-    // `SuperDocHost` is structural and its `ui` is optional, so a custom
-    // adapter or test host can satisfy the type without carrying a
-    // controller. A real `SuperDoc` always does. Falling back to the factory
-    // for the rest keeps those hosts working instead of silently binding
-    // nothing; the fallback is owned here, so it is the one controller this
-    // provider is allowed to destroy.
-    //
-    // Read the accessor exactly once: `SuperDoc` caches its getter, but a
-    // structural host's need not, and a second read could hand back a
-    // different controller than the one we published.
     const hostUi = superdoc.ui;
 
     disposeOwnedUi(ownedUiRef);
@@ -162,8 +134,6 @@ export function useSetSuperDoc(): (superdoc: SuperDocHost) => void {
   return useContextValue().setSuperDoc;
 }
 
-// Shared with `./vue.ts`; see `./slice-source.ts` for the normalization
-// contract. Re-exported here so existing unit tests keep their import path.
 export { toSliceSource };
 
 /**
@@ -184,10 +154,7 @@ export function useSuperDocSlice<T>(pick: (ui: BorrowedSuperDocUI) => SliceSourc
     }
     const source = toSliceSource(pick(ui));
     setValue(source.getSnapshot());
-    // `observe` emits the current snapshot immediately, then on each change.
     return source.observe(setValue);
-    // `pick`/`initial` intentionally excluded: re-subscribe only when the
-    // controller identity changes, matching the documented hook contract.
   }, [ui]);
 
   return value;
@@ -241,9 +208,6 @@ export function useSuperDocComments(): CommentsSlice {
 
 /** Subscribe to the content-controls slice. */
 export function useSuperDocContentControls(): ContentControlsSlice {
-  // Explicit type argument: `ContentControlsHandle.get` is overloaded (slice
-  // read + by-id lookup), so inferring the slice type from the handle would
-  // pick up the by-id overload's `ContentControlInfo | null` as well.
   return useSuperDocSlice<ContentControlsSlice>((ui) => ui.contentControls, {
     status: 'pending',
     items: [],
@@ -298,10 +262,6 @@ export function useSuperDocCommand(id: CommandId): UseSuperDocCommandResult {
     return command.observe(publish);
   }, [id, ui]);
 
-  // The subscription only moves to a new `id` or controller in the effect, so
-  // the committed render in between would pair the previous command's state
-  // with `execute` callbacks that already target the new one. Read the current
-  // command's state synchronously for that render instead of serving the old.
   const state =
     observed.id === id && observed.ui === ui
       ? observed.state

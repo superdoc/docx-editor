@@ -56,7 +56,6 @@ export class TableHandler {
       state.dirty = true;
     }
 
-    // Debounce column recalculation
     this.scheduleColumnRecalc(tableIndex);
   }
 
@@ -118,7 +117,6 @@ export class TableHandler {
    * Clear all table states.
    */
   clear(): void {
-    // Cancel all pending recalculations
     for (const timer of this.recalcTimers.values()) {
       clearTimeout(timer);
     }
@@ -148,17 +146,13 @@ export class TableHandler {
    * @private
    */
   private scheduleColumnRecalc(tableIndex: number): void {
-    // Clear existing timer
     const existingTimer = this.recalcTimers.get(tableIndex);
     if (existingTimer) {
       clearTimeout(existingTimer);
     }
 
-    // Set new timer
     const timer = setTimeout(() => {
       this.recalcTimers.delete(tableIndex);
-      // Actual recalculation would be triggered here
-      // In practice, this would emit an event or call a callback
     }, this.columnRecalcDebounce);
 
     this.recalcTimers.set(tableIndex, timer);

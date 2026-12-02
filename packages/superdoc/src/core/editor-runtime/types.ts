@@ -1,31 +1,3 @@
-// Internal SuperDoc editor-runtime contract.
-//
-// This module defines the ONE internal surface shared shell code uses to talk
-// to the mounted v2 document editor. It is shell-owned and
-// NOT a public SDK API, NOT a shared document position model, and NOT a place to
-// re-export editor internals.
-//
-// Boundary rules (enforced by `import-boundary.test.ts`):
-// This file may import only package-local neutral helper types and
-//     browser/platform types. It currently imports nothing.
-// It must NEVER import ProseMirror, legacy editor packages,
-//     concrete editor internals, `EditorInputManager`, `PositionHit`,
-//     `TextSelection`/`NodeSelection`, the concrete v2 host implementation
-//     files, or `SDPosition`/`SDRange`/Document API internals.
-// Runtime positions are opaque handles. The shell may store and round-trip
-//     them, but must never interpret them. Adapters keep non-serializable
-//     internals in adapter-private maps keyed by `tokenId`.
-//
-// Outcome semantics are modeled to preserve the current v2 editor host posture:
-// commit,
-// history-commit, history-noop, receipt-failure, and named rejection  -  not a
-// boolean success/failure collapse. The shared contract defines NEUTRAL codes;
-// the concrete v2 adapter maps its own codes onto these.
-
-// ---------------------------------------------------------------------------
-// Neutral JSON-safe helper types (package-local, no external imports)
-// ---------------------------------------------------------------------------
-
 /** A structured-clone / JSON-safe primitive. */
 type RuntimeJsonPrimitive = string | number | boolean | null;
 
@@ -34,10 +6,6 @@ export type RuntimeJsonValue = RuntimeJsonPrimitive | RuntimeJsonValue[] | { [ke
 
 /** A structured-clone / JSON-safe object. */
 export type RuntimeJsonObject = { [key: string]: RuntimeJsonValue };
-
-// ---------------------------------------------------------------------------
-// Identity + lifecycle
-// ---------------------------------------------------------------------------
 
 /** Which editing architecture backs a mounted runtime. */
 export type EditorRuntimeKind = 'v2';
@@ -60,10 +28,6 @@ export type EditorRuntimeState =
   | 'saving'
   | 'disposed'
   | 'failed';
-
-// ---------------------------------------------------------------------------
-// Opaque position tokens
-// ---------------------------------------------------------------------------
 
 /**
  * An opaque, structured-clone-safe handle to a runtime-owned position or range.
@@ -93,10 +57,6 @@ export interface EditorRuntimePositionToken {
   readonly payload?: RuntimeJsonObject;
 }
 
-// ---------------------------------------------------------------------------
-// Command dispatch (mutations)
-// ---------------------------------------------------------------------------
-
 /**
  * Shell-level, capability-scoped command kinds. This is intentionally NOT the
  * full editor command catalog: it is the coarse set the shared shell needs, grouped
@@ -105,30 +65,24 @@ export interface EditorRuntimePositionToken {
  * owned by later adapter plans; only the coarse routing shape lives here.
  */
 export type EditorRuntimeCommand =
-  // text editing
   | { kind: 'text.insert'; text: string; at?: EditorRuntimePositionToken }
   | { kind: 'text.replace'; text: string; range?: EditorRuntimePositionToken }
   | { kind: 'text.deleteBackward' }
   | { kind: 'text.deleteForward' }
   | { kind: 'text.paste'; text: string; html?: string }
-  // history
   | { kind: 'history.undo' }
   | { kind: 'history.redo' }
-  // structural
   | { kind: 'structural.splitBlock' }
   | { kind: 'structural.indent' }
   | { kind: 'structural.outdent' }
-  // formatting (coarse; adapters resolve the concrete mark/paragraph op)
   | { kind: 'formatting.applyMark'; mark: string; value?: RuntimeJsonValue }
   | { kind: 'formatting.applyParagraph'; properties: RuntimeJsonObject }
-  // comments (domain group; detailed signatures owned by the concrete adapter)
   | { kind: 'comments.create'; text: string; range?: EditorRuntimePositionToken }
   | { kind: 'comments.resolve'; commentId: string }
   | { kind: 'comments.reopen'; commentId: string }
   | { kind: 'comments.delete'; commentId: string }
   | { kind: 'comments.reply'; parentCommentId: string; text: string }
   | { kind: 'comments.edit'; commentId: string; text: string }
-  // tracked changes (domain group; detailed signatures owned by the concrete adapter)
   | { kind: 'trackedChanges.accept'; id: string }
   | { kind: 'trackedChanges.reject'; id: string }
   | { kind: 'trackedChanges.acceptAll' }
@@ -182,10 +136,6 @@ export type EditorRuntimeCommandResult =
   | { status: 'history-noop'; reason: EditorRuntimeNoopReason; result?: unknown }
   | { status: 'receipt-failure'; failure?: unknown }
   | { status: 'rejected'; reason: EditorRuntimeRejectionCode; detail?: string };
-
-// ---------------------------------------------------------------------------
-// Read snapshots (synchronous where they back existing shell APIs / computeds)
-// ---------------------------------------------------------------------------
 
 /**
  * Neutral selection snapshot. Anchor/focus endpoints are opaque position tokens.
@@ -252,10 +202,6 @@ export interface EditorRuntimeSnapshot {
   readonly capabilities: EditorRuntimeCapabilities;
 }
 
-// ---------------------------------------------------------------------------
-// Method option / target types
-// ---------------------------------------------------------------------------
-
 export interface EditorRuntimeFocusOptions {
   /** Restore the previous selection on focus when available. */
   readonly restoreSelection?: boolean;
@@ -289,14 +235,6 @@ export type EditorRuntimeNavigationTarget =
   | { kind: 'page'; page: number }
   | { kind: 'comment'; commentId: string }
   | { kind: 'search-result'; matchIndex: number };
-
-// ---------------------------------------------------------------------------
-// Capability descriptors
-// ---------------------------------------------------------------------------
-//
-// Capabilities DESCRIBE what a runtime supports so unsupported surfaces fail
-// closed without forcing every runtime to emulate every other runtime. The
-// EditorRuntime methods do the work; these descriptors gate the shell.
 
 export interface RuntimeLifecycleCapabilities {
   readonly canFocus: boolean;
@@ -391,10 +329,6 @@ export interface EditorRuntimeCapabilities {
   readonly toolbar?: RuntimeToolbarCapabilities;
 }
 
-// ---------------------------------------------------------------------------
-// Events + subscription
-// ---------------------------------------------------------------------------
-
 /**
  * Runtime-owned events. The registry (the editor runtime boundary) owns active-runtime changes;
  * the runtime owns editor-specific state. Events carry shell-level snapshots,
@@ -410,10 +344,6 @@ export type EditorRuntimeEvent =
 
 export type EditorRuntimeListener = (event: EditorRuntimeEvent) => void;
 export type EditorRuntimeUnsubscribe = () => void;
-
-// ---------------------------------------------------------------------------
-// The runtime contract
-// ---------------------------------------------------------------------------
 
 /**
  * The shell-owned editor runtime contract. Implementable by the current
@@ -456,28 +386,23 @@ export interface EditorRuntime {
    */
   getLegacyEditorProjection?(): unknown;
 
-  // lifecycle / focus
   focus(options?: EditorRuntimeFocusOptions): Promise<boolean>;
   dispose(): void | Promise<void>;
 
-  // command dispatch (mutations)
   dispatch(command: EditorRuntimeCommand): Promise<EditorRuntimeCommandResult>;
+  refreshFields?(): Promise<boolean>;
 
-  // synchronous read snapshots
   getSelectedText(): string;
   getSelectionSnapshot(): EditorRuntimeSelectionSnapshot | null;
   getFindSessionSnapshot?(): EditorRuntimeFindSessionSnapshot | null;
   getToolbarState?(): EditorRuntimeToolbarState | null;
   getLayoutSnapshot(): EditorRuntimeLayoutSnapshot | null;
 
-  // persistence
   save(options?: EditorRuntimeSaveOptions): Promise<ArrayBuffer>;
   exportDocx(options?: EditorRuntimeExportOptions): Promise<ArrayBuffer>;
 
-  // zoom + navigation
   setZoom(percent: number): Promise<EditorRuntimeCommandResult>;
   reveal(target: EditorRuntimeNavigationTarget): Promise<EditorRuntimeCommandResult>;
 
-  // events
   subscribe(listener: EditorRuntimeListener): EditorRuntimeUnsubscribe;
 }

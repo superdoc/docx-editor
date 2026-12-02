@@ -17,7 +17,6 @@ export const TRACK_CHANGE_BASE_CLASS: Record<TrackedChangeKind, string> = {
 };
 const TRACK_CHANGE_OVERLAP_INSERT_DELETE_CLASS = 'track-overlap-insert-delete-dec';
 
-/** Alpha (0-255) applied to a resolved color to derive tracked-change backgrounds. */
 const TRACK_CHANGE_BACKGROUND_ALPHA = 0x22;
 const TRACK_CHANGE_BACKGROUND_FOCUSED_ALPHA = 0x44;
 
@@ -35,12 +34,6 @@ const expandHexColor = (hex: string): string | null => {
   return null;
 };
 
-/**
- * Derives a translucent background from a base color by appending an 8-digit
- * hex alpha. Returns null when it is not a hex string the painter can safely
- * extend (e.g. `rgb(...)`, named colors); the border/text still carry the
- * author color in that case.
- */
 const colorWithAlpha = (color: string, alpha: number): string | null => {
   const expanded = color.trim().startsWith('#') ? expandHexColor(color.trim()) : null;
   if (!expanded) return null;
@@ -76,11 +69,6 @@ export const resolveTrackedChangeVisualColor = (layer: TrackedChangeMeta): strin
  */
 export const resolveTrackedChangeColorVariables = (layer: TrackedChangeMeta): Record<string, string> => {
   const styles: Record<string, string> = {};
-  // CSS-only categories (table structure) are colored by the stylesheet rules
-  // keyed on `data-track-change-semantic-color-key`, themed via the
-  // `--sd-tracked-changes-table-*` variables. These layers never carry a
-  // JS-resolved semanticColor; stamping inline element vars here (from the
-  // author color) would beat any `:root` CSS override, so skip entirely.
   if (layer.semanticColorKey && !isConfigurableSemanticColorKey(layer.semanticColorKey)) return styles;
   const color = resolveTrackedChangeVisualColor(layer);
   if (!color) return styles;
@@ -162,13 +150,7 @@ export const TRACK_CHANGE_MODIFIER_CLASS: Record<TrackedChangeKind, Record<Track
   },
 };
 
-/**
- * Stable DOM class per semantic tracked-change category. The class name
- * matches the canonical {@link TrackedChangeSemanticColorKey} so downstream
- * UI/tests can identify the rendered move side or cell-structural type without
- * reparsing comment metadata.
- */
-const TRACK_CHANGE_SEMANTIC_CLASS: Record<TrackedChangeSemanticColorKey, string> = {
+const TRACK_CHANGE_SEMANTIC_CLASS: Partial<Record<TrackedChangeSemanticColorKey, string>> = {
   insertion: 'insertion',
   deletion: 'deletion',
   move: 'move',
@@ -188,15 +170,6 @@ const TRACK_CHANGE_SEMANTIC_CLASS: Record<TrackedChangeSemanticColorKey, string>
   'image-property-change': 'image-property-change',
 };
 
-/**
- * Stamps the semantic class + datasets for a tracked-change layer. Shared by
- * inline, row-level, and cell-level paint paths so the dataset/class vocabulary
- * stays identical. Only fields that are present are stamped; this never reads
- * or writes the author `color` dataset. The semantic datasets are namespaced
- * (`data-track-change-semantic-*`, `-type`, `-subtype`, `-target-kind`,
- * `-semantic-anchor-scope`) so they never collide with the existing author/
- * structural datasets even when row + cell metadata coexist.
- */
 const resolveSemanticTrackedChangeMetadata = (
   meta: TrackedChangeMeta,
 ): { classes: string[]; attributes: Record<string, string> } => {
@@ -270,19 +243,8 @@ export const resolveTrackedChangesConfig = (block: { attrs?: unknown }): Tracked
   return { mode, enabled };
 };
 
-/**
- * Marks a row-level tracked-change cell so block-context CSS (cell tint /
- * strikethrough / collapse) can target it without colliding with the inline
- * `.track-insert-dec` / `.track-delete-dec` span rules.
- */
 const TRACK_CHANGE_ROW_CELL_CLASS = 'track-row-cell-dec';
 
-/**
- * Marks a cell-level tracked-change cell (SD-3481 `TableCellAttrs.trackedChange`)
- * so block-context CSS can target cell-structural decorations without colliding
- * with the inline `.track-insert-dec` span rules or the row-level
- * `.track-row-cell-dec` rules. Parallel to {@link TRACK_CHANGE_ROW_CELL_CLASS}.
- */
 const TRACK_CHANGE_CELL_CLASS = 'track-cell-dec';
 
 /**
@@ -333,11 +295,6 @@ export const applyRowTrackedChangeToCell = (
   elem.dataset.trackChangeId = meta.id;
   elem.dataset.trackChangeKind = meta.kind;
   elem.dataset.trackChangeStructural = 'row';
-  // No 'body' default: the projector stamps 'body' for genuine body stories, so
-  // a missing key means the owning story is UNKNOWN. Defaulting it to body
-  // would let a header/footer carrier win body-scoped carrier searches
-  // (IT-1250); carrier matching treats an absent key as body only outside
-  // header/footer containers.
   if (meta.storyKey) {
     elem.dataset.storyKey = meta.storyKey;
   }
@@ -405,9 +362,6 @@ export const applyCellTrackedChangeToCell = (
 
   const rowOwnsSameColorFamily = hasRowDecoration && elem.dataset.trackChangeKind === meta.kind;
 
-  // Row precedence: don't clobber the row-level same-kind color variable family
-  // when both structural markers are present. Different tracked-change kinds use
-  // independent variable families and can be stamped safely.
   if (!rowOwnsSameColorFamily) {
     applyTrackedChangeColorVariables(elem, meta);
   }
@@ -416,15 +370,12 @@ export const applyCellTrackedChangeToCell = (
   const existingStructural = elem.dataset.trackChangeStructural;
   elem.dataset.trackChangeStructural =
     existingStructural && existingStructural !== 'cell' ? `${existingStructural} cell` : 'cell';
-  // Row-level metadata (when present) keeps ownership of these shared
-  // single-value datasets; a cell-only change sets them itself.
   if (!elem.dataset.trackChangeId) {
     elem.dataset.trackChangeId = meta.id;
   }
   if (!elem.dataset.trackChangeKind) {
     elem.dataset.trackChangeKind = meta.kind;
   }
-  // No 'body' default for a missing story key (see applyRowTrackedChangeToCell).
   if (!elem.dataset.storyKey && meta.storyKey) {
     elem.dataset.storyKey = meta.storyKey;
   }
@@ -473,8 +424,6 @@ export const resolveTrackedChangeDecorationFacts = (
       classes.add(modifier);
     }
 
-    // Stamp the CSS variable family for this layer's kind from the resolved
-    // visual color. Overlapping layers each contribute their own kind family.
     Object.assign(style, resolveTrackedChangeColorVariables(layer));
   });
 
@@ -487,7 +436,6 @@ export const resolveTrackedChangeDecorationFacts = (
   attributes['data-track-change-kind'] = meta.kind;
   attributes['data-track-change-ids'] = layers.map((layer) => layer.id).join(',');
   attributes['data-track-change-kinds'] = layers.map((layer) => layer.kind).join(',');
-  // No 'body' default for a missing story key (see applyRowTrackedChangeToCell).
   if (meta.storyKey) {
     attributes['data-story-key'] = meta.storyKey;
   }
@@ -509,7 +457,6 @@ export const resolveTrackedChangeDecorationFacts = (
   const semantic = resolveSemanticTrackedChangeMetadata(meta);
   semantic.classes.forEach((name) => classes.add(name));
   Object.assign(attributes, semantic.attributes);
-  // track-change-focused class is applied post-paint by CommentHighlightDecorator.
   return facts();
 };
 

@@ -1,13 +1,6 @@
 import { DocumentApiValidationError } from '../errors.js';
 import type { TocCreateLocation } from '../toc/toc.types.js';
 
-/**
- * Validates create-location inputs that support only `at.target` for
- * `before`/`after` placement.
- *
- * Guards against missing or malformed `at` so callers always receive a
- * {@link DocumentApiValidationError} instead of a raw TypeError.
- */
 const VALID_CREATE_LOCATION_KINDS = new Set<string>(['documentStart', 'documentEnd', 'before', 'after']);
 
 export function validateTargetOnlyTocCreateLocation(at: TocCreateLocation, operationName: string): void {

@@ -8,7 +8,6 @@ const variablesCss = readFileSync(resolve(__dirname, 'variables.css'), 'utf-8');
 const compatCss = readFileSync(resolve(__dirname, 'compat.css'), 'utf-8');
 const themesCss = readFileSync(resolve(__dirname, 'themes.css'), 'utf-8');
 
-/** Extract all --sd-* variable declarations from a CSS string. */
 const extractDeclaredVars = (css: string): Set<string> => {
   const vars = new Set<string>();
   for (const match of css.matchAll(/(--sd-[\w-]+)\s*:/g)) {
@@ -17,7 +16,6 @@ const extractDeclaredVars = (css: string): Set<string> => {
   return vars;
 };
 
-/** Extract all var(--sd-*) references from a CSS string. */
 const extractReferencedVars = (css: string): Set<string> => {
   const vars = new Set<string>();
   for (const match of css.matchAll(/var\((--sd-[\w-]+)/g)) {
@@ -53,17 +51,13 @@ describe('backward compatibility', () => {
     });
 
     it('has no circular references with variables.css', () => {
-      // A circular reference: compat declares --old pointing to --new,
-      // AND variables.css declares --new pointing back to --old.
       const circular: string[] = [];
       for (const compatVar of declaredInCompat) {
-        // Find what this compat alias points to
         const match = compatCss.match(
           new RegExp(`${compatVar.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*:\\s*var\\((--sd-[\\w-]+)`),
         );
         if (!match) continue;
         const target = match[1];
-        // Check if variables.css references the compat var name
         const targetDecl = variablesCss.match(
           new RegExp(
             `${target.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*:[^;]*var\\(${compatVar.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`,
@@ -155,7 +149,6 @@ describe('backward compatibility', () => {
   });
 
   describe('preset themes', () => {
-    /** Extract variables declared inside each .sd-theme-* block. */
     const extractThemeBlocks = (css: string): Map<string, Set<string>> => {
       const themes = new Map<string, Set<string>>();
       const blockRegex = /\.(sd-theme-[\w-]+)\s*\{([^}]+)\}/g;

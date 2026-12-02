@@ -46,7 +46,7 @@ describe('buildFontReport', () => {
     const [rec] = buildFontReport(['Aptos'], reg.asRegistry());
     expect(rec.reason).toBe('as_requested');
     expect(rec.missing).toBe(true);
-    expect(rec.exportFamily).toBe('Aptos'); // export still preserves the requested name
+    expect(rec.exportFamily).toBe('Aptos');
   });
 
   it('an as_requested font that did load is not missing', () => {
@@ -57,7 +57,7 @@ describe('buildFontReport', () => {
 
   it('does not mark a transient unloaded state as missing (no early-pull over-report)', () => {
     const reg = new FakeRegistry();
-    reg.statuses.set('Carlito', 'unloaded'); // registered but the gate has not awaited it yet
+    reg.statuses.set('Carlito', 'unloaded');
     const [rec] = buildFontReport(['Calibri'], reg.asRegistry());
     expect(rec.loadStatus).toBe('unloaded');
     expect(rec.missing).toBe(false);
@@ -65,12 +65,12 @@ describe('buildFontReport', () => {
 
   it('flags a substitute whose asset failed to load as missing (cause kept in reason/loadStatus)', () => {
     const reg = new FakeRegistry();
-    reg.statuses.set('Carlito', 'failed'); // e.g. the bundled .woff2 404s from a bad assetBaseUrl
+    reg.statuses.set('Carlito', 'failed');
     const [rec] = buildFontReport(['Calibri'], reg.asRegistry());
     expect(rec.physicalFamily).toBe('Carlito');
     expect(rec.reason).toBe('bundled_substitute');
     expect(rec.loadStatus).toBe('failed');
-    expect(rec.missing).toBe(true); // broadened: a failed substitute renders wrong, so it is missing
+    expect(rec.missing).toBe(true);
   });
 
   it('covers bundled mappings and dedupes', () => {
@@ -198,17 +198,15 @@ describe('buildFontReport', () => {
 
   it('reports Calibri Light as a non-metric category_fallback and marks it missing even when loaded', () => {
     const reg = new FakeRegistry();
-    reg.statuses.set('Carlito', 'loaded'); // the fallback family itself loads fine...
+    reg.statuses.set('Carlito', 'loaded');
     const [rec] = buildFontReport(['Calibri Light'], reg.asRegistry());
     expect(rec.physicalFamily).toBe('Carlito');
     expect(rec.reason).toBe('category_fallback');
-    // ...but it is NOT a metric clone (reflows + Regular weight), so it is reported missing.
     expect(rec.missing).toBe(true);
     expect(rec.exportFamily).toBe('Calibri Light');
   });
 });
 
-/** A face-aware fake: tracks per-face load status + which faces are registered (hasFace). */
 class FaceRegistry {
   readonly faceStatuses = new Map<string, FontLoadStatus>();
   readonly registered = new Set<string>();
@@ -216,7 +214,7 @@ class FaceRegistry {
     return `${family.toLowerCase()}|${weight}|${style}`;
   }
   getStatus(): FontLoadStatus {
-    return 'unloaded'; // family rollup unused by buildFaceReport
+    return 'unloaded';
   }
   getFaceStatus(req: FontFaceRequest): FontLoadStatus {
     return this.faceStatuses.get(this.#key(req.family, req.weight, req.style)) ?? 'unloaded';
@@ -244,11 +242,7 @@ class FaceRegistry {
 describe('buildFaceReport (face-level)', () => {
   it('single-face substitute: Regular substituted (faithful), Bold fallback_face_absent + missing', () => {
     const reg = new FaceRegistry();
-    reg.setFace('Gelasio', '400', 'normal', 'loaded'); // custom target with only Regular registered
-    // The planner adds the pass-through `Georgia 700` to requiredFaces, so the gate awaits it; an
-    // unregistered family can never report `loaded` (document.fonts.load resolves only registered
-    // faces, not system fonts), so in production it settles to `fallback_used` - model that, not the
-    // prior unrealistic `unloaded`.
+    reg.setFace('Gelasio', '400', 'normal', 'loaded');
     reg.setAwaitedFaceStatus('Georgia', '700', 'normal', 'fallback_used');
     const resolver = createFontResolver();
     resolver.map('Georgia', 'Gelasio');
@@ -267,7 +261,7 @@ describe('buildFaceReport (face-level)', () => {
         reason: 'custom_mapping',
         loadStatus: 'loaded',
         exportFamily: 'Georgia',
-        missing: false, // Regular is faithfully substituted by Gelasio
+        missing: false,
         face: { weight: '400', style: 'normal' },
       },
       {
@@ -276,8 +270,6 @@ describe('buildFaceReport (face-level)', () => {
         reason: 'fallback_face_absent',
         loadStatus: 'fallback_used',
         exportFamily: 'Georgia',
-        // Bold is NOT faithfully substituted (Gelasio has no Bold), so the family passes through and
-        // the face is missing - deterministically, by reason. getMissingFonts() will list Georgia.
         missing: true,
         face: { weight: '700', style: 'normal' },
       },
@@ -286,7 +278,6 @@ describe('buildFaceReport (face-level)', () => {
 
   it('a registered real face for the logical family reports registered_face, not the bundled substitute', () => {
     const reg = new FaceRegistry();
-    // A document/customer registered real Calibri faces (vs the bundled Carlito clone).
     reg.setFace('Calibri', '400', 'normal', 'loaded');
     reg.setFace('Calibri', '700', 'normal', 'loaded');
     const rows = buildFaceReport(
@@ -299,7 +290,7 @@ describe('buildFaceReport (face-level)', () => {
     expect(rows).toEqual([
       {
         logicalFamily: 'Calibri',
-        physicalFamily: 'Calibri', // the real family, not Carlito
+        physicalFamily: 'Calibri',
         reason: 'registered_face',
         loadStatus: 'loaded',
         exportFamily: 'Calibri',
@@ -335,13 +326,13 @@ describe('buildFaceReport (face-level)', () => {
     expect(regular?.loadStatus).toBe('loaded');
     expect(regular?.missing).toBe(false);
     expect(bold?.loadStatus).toBe('failed');
-    expect(bold?.missing).toBe(true); // the bold face failed - reported missing, regular unaffected
+    expect(bold?.missing).toBe(true);
   });
 
   it('hides the internal embedded alias: reports the logical family, but reads status via the alias', () => {
     const reg = new FaceRegistry();
     const PHYS = '__superdoc_embedded_3__0_Calibri';
-    reg.setFace(PHYS, '400', 'normal', 'loaded'); // the embedded face is registered under the alias
+    reg.setFace(PHYS, '400', 'normal', 'loaded');
     const resolver = createFontResolver();
     resolver.mapEmbedded('Calibri', PHYS);
     const [row] = buildFaceReport(
@@ -351,9 +342,9 @@ describe('buildFaceReport (face-level)', () => {
     );
     expect(row).toEqual({
       logicalFamily: 'Calibri',
-      physicalFamily: 'Calibri', // the real name, NOT __superdoc_embedded_*
+      physicalFamily: 'Calibri',
       reason: 'registered_face',
-      loadStatus: 'loaded', // proves the status was looked up via the alias (where the face lives)
+      loadStatus: 'loaded',
       exportFamily: 'Calibri',
       missing: false,
       face: { weight: '400', style: 'normal' },
@@ -362,14 +353,13 @@ describe('buildFaceReport (face-level)', () => {
 
   it('Calibri Light face resolves to Carlito (category_fallback) and stays missing though the face loaded', () => {
     const reg = new FaceRegistry();
-    reg.setFace('Carlito', '400', 'normal', 'loaded'); // Carlito Regular registered + loaded
+    reg.setFace('Carlito', '400', 'normal', 'loaded');
     const rows = buildFaceReport(
       [{ logicalFamily: 'Calibri Light', weight: '400', style: 'normal' }],
       reg.asRegistry(),
     );
     expect(rows[0]?.physicalFamily).toBe('Carlito');
     expect(rows[0]?.reason).toBe('category_fallback');
-    // The face loaded, but it is a non-metric fallback (wrong weight), so it is still reported missing.
     expect(rows[0]?.missing).toBe(true);
   });
 });
@@ -401,7 +391,7 @@ describe('verdict-aware evidence (rendered substitutes only)', () => {
     const reg = new FakeRegistry();
     reg.statuses.set('Caladea', 'loaded');
     const ev = buildFontReport(['Cambria'], reg.asRegistry())[0].evidence;
-    expect(ev?.verdict).toBe('visual_only'); // NOT a clean clone, despite reason bundled_substitute
+    expect(ev?.verdict).toBe('visual_only');
     expect(ev?.lineBreakSafe).toBe(false);
     expect(ev?.glyphExceptions).toMatchObject([{ slot: 'boldItalic', codepoint: 0x60 }]);
   });
@@ -474,12 +464,10 @@ describe('verdict-aware evidence (rendered substitutes only)', () => {
   });
 
   it('attaches NO evidence for as_requested / custom_mapping / registered_face / fallback_face_absent', () => {
-    // as_requested: Aptos has no substitute.
     const fam = new FakeRegistry();
     fam.statuses.set('Aptos', 'loaded');
     expect(buildFontReport(['Aptos'], fam.asRegistry())[0].evidence).toBeUndefined();
 
-    // custom_mapping (Regular) + fallback_face_absent (Bold) via a single-face custom map.
     const face = new FaceRegistry();
     face.setFace('Gelasio', '400', 'normal', 'loaded');
     face.setAwaitedFaceStatus('Georgia', '700', 'normal', 'fallback_used');
@@ -496,7 +484,6 @@ describe('verdict-aware evidence (rendered substitutes only)', () => {
     expect(rows.find((r) => r.reason === 'custom_mapping')?.evidence).toBeUndefined();
     expect(rows.find((r) => r.reason === 'fallback_face_absent')?.evidence).toBeUndefined();
 
-    // registered_face: a real Calibri face registered for the logical family.
     const reg2 = new FaceRegistry();
     reg2.setFace('Calibri', '400', 'normal', 'loaded');
     const [calRow] = buildFaceReport([{ logicalFamily: 'Calibri', weight: '400', style: 'normal' }], reg2.asRegistry());

@@ -4,6 +4,8 @@ import { nextTick, ref, computed } from 'vue';
 import FindReplaceSurface from './FindReplaceSurface.vue';
 import { surfaceRequest } from '../../test-support/surface-request.js';
 import type { FindReplaceHandle, ResolvedFindReplaceTexts } from '../../core/types/index.js';
+import { ENGLISH_I18N, loadSuperDocI18n, type SuperDocI18n } from '../../core/i18n/create-i18n.js';
+import { SUPERDOC_I18N_KEY } from '../../composables/use-superdoc-i18n.js';
 
 const DEFAULT_TEXTS: ResolvedFindReplaceTexts = {
   findPlaceholder: 'Find',
@@ -30,12 +32,6 @@ const DEFAULT_TEXTS: ResolvedFindReplaceTexts = {
   invalidPatternLabel: 'Invalid pattern',
 };
 
-/**
- * Build a ref-shaped findReplace handle that mirrors what useFindReplace provides.
- * goNext / goPrev simulate the real Search extension behaviour of focusing the
- * editor view (which is what causes SD-3045 in production) by moving focus to a
- * detached element supplied via `stealFocusInto`.
- */
 function createHandle(overrides: { stealFocusInto?: HTMLElement; handle?: Partial<FindReplaceHandle> } = {}) {
   const findQuery = ref('Lorem');
   const replaceText = ref('');
@@ -74,8 +70,9 @@ function createHandle(overrides: { stealFocusInto?: HTMLElement; handle?: Partia
   } satisfies FindReplaceHandle;
 }
 
-function mountSurface(handle: FindReplaceHandle) {
+function mountSurface(handle: FindReplaceHandle, i18n: SuperDocI18n = ENGLISH_I18N) {
   return mount(FindReplaceSurface, {
+    global: { provide: { [SUPERDOC_I18N_KEY]: i18n } },
     attachTo: document.body,
     props: {
       surfaceId: 'fr-1',
@@ -109,13 +106,20 @@ describe('FindReplaceSurface — typing', () => {
     expect(handle.replaceText.value).toBe('dolor');
     wrapper.unmount();
   });
+
+  it('turns spell checking off for the literal find and replace text', () => {
+    const wrapper = mountSurface(createHandle({ handle: { showReplace: ref(true) } }));
+
+    expect(wrapper.findAll('input[type="text"]').map((input) => input.attributes('spellcheck'))).toEqual([
+      'false',
+      'false',
+    ]);
+    wrapper.unmount();
+  });
 });
 
 describe('FindReplaceSurface — keyboard focus (SD-3045)', () => {
   it('keeps focus on the find input after pressing Enter, even when goNext steals focus to another element', async () => {
-    // The editor view focus steal is the real-world cause of SD-3045 — simulate it
-    // with a detached div that goNext focuses synchronously, matching the Search
-    // extension's editor.view.focus() side effect.
     const stealTarget = document.createElement('div');
     stealTarget.tabIndex = -1;
     document.body.appendChild(stealTarget);
@@ -174,14 +178,6 @@ describe('FindReplaceSurface — keyboard focus (SD-3045)', () => {
     wrapper.unmount();
   });
 
-  // SD-3045 follow-up (Luccas's PR review comment on #3240): pressing Enter
-  // when the next match is on a different page must not undo the
-  // document renderer scroll that goNext just performed. The
-  // surface is rendered in the normal document flow, so the browser's
-  // default "scroll input into view" behaviour on .focus() snaps the
-  // document back to wherever the find input is, hiding the new match. The
-  // fix is to restore focus with { preventScroll: true } so the document
-  // scroll stays where goNext placed it.
   it('restores focus without scrolling the document back to the find input', async () => {
     const stealTarget = document.createElement('div');
     stealTarget.tabIndex = -1;
@@ -198,10 +194,6 @@ describe('FindReplaceSurface — keyboard focus (SD-3045)', () => {
       await wrapper.find('.sd-find-replace__input').trigger('keydown', { key: 'Enter' });
       await nextTick();
 
-      // After Enter, the surface restores focus to the input. That focus call
-      // must pass preventScroll so the browser does not scroll the document
-      // back to the input — otherwise the goNext scroll is undone for any
-      // match on a different page.
       const calls = focusSpy.mock.calls;
       expect(calls.length).toBeGreaterThan(0);
       const restoreCall = calls[calls.length - 1];
@@ -241,10 +233,6 @@ describe('FindReplaceSurface — keyboard focus (SD-3045)', () => {
     }
   });
 
-  // SD-3045 holistic: clicking the next/prev buttons must also restore focus to
-  // the input — otherwise the button receives focus and the browser scrolls
-  // the document back to the (off-screen) find bar, undoing the goNext scroll
-  // exactly the same way pressing Enter without focus restore did.
   it('restores focus to the find input after clicking the next-match button', async () => {
     const stealTarget = document.createElement('div');
     stealTarget.tabIndex = -1;
@@ -257,7 +245,6 @@ describe('FindReplaceSurface — keyboard focus (SD-3045)', () => {
       const focusSpy = vi.spyOn(input, 'focus');
 
       const buttons = wrapper.findAll('.sd-find-replace__btn--icon');
-      // First two icon buttons are prev (▲) and next (▼); third is close.
       const nextBtn = buttons[1];
       expect(nextBtn.exists()).toBe(true);
 
@@ -291,7 +278,6 @@ describe('FindReplaceSurface — keyboard focus (SD-3045)', () => {
     for (const btn of actionButtons) {
       expect(btn.attributes('disabled')).toBeDefined();
     }
-    // The ignore-diacritics toggle button is hidden for the V2 driver.
     const toggleButtons = wrapper.findAll('.sd-find-replace__btn--toggle');
     const labels = toggleButtons.map((b) => b.text());
     expect(labels).not.toContain('ä≡a');
@@ -378,5 +364,24 @@ describe('FindReplaceSurface — keyboard focus (SD-3045)', () => {
     } finally {
       stealTarget.remove();
     }
+  });
+});
+
+describe('FindReplaceSurface — interface lang', () => {
+  it('adds no lang with no locale', () => {
+    const wrapper = mountSurface(createHandle({ handle: { showReplace: ref(true) } }));
+    expect(wrapper.findAll('[lang]')).toHaveLength(0);
+    wrapper.unmount();
+  });
+
+  it('tags the surface root once; controls, count and inputs inherit it', async () => {
+    const portuguese = await loadSuperDocI18n({ locale: 'pt-BR' });
+    const wrapper = mountSurface(createHandle({ handle: { showReplace: ref(true) } }), portuguese);
+    expect(wrapper.findAll('[lang]').map((element) => element.classes()[0])).toEqual(['sd-find-replace']);
+    expect(wrapper.attributes('lang')).toBe('pt-BR');
+    for (const element of wrapper.findAll('button, input, .sd-find-replace__count')) {
+      expect(element.element.closest('[lang]')?.getAttribute('lang')).toBe('pt-BR');
+    }
+    wrapper.unmount();
   });
 });

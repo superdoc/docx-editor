@@ -1,15 +1,3 @@
-/**
- * Architecture boundary guardrails.
- *
- * These tests enforce the one-way import flow of the layout-engine pipeline:
- *   editor/runtime adapter → FlowBlock[]
- *                          ↓
- *       layout-engine / layout-bridge → painter-dom
- *
- * Violations mean the pipeline has become circular or rendering logic has
- * leaked into data preparation (or vice versa).
- */
-
 import { describe, it, expect } from 'vite-plus/test';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -17,11 +5,6 @@ import path from 'node:path';
 const LAYOUT_ENGINE_ROOT = path.resolve(__dirname, '../../');
 const REMOVED_EDITOR_PACKAGE = '@superdoc/super-editor';
 
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
-/** Recursively collect runtime .ts source files, excluding tests and type-only files. */
 function collectRuntimeSources(dir: string): string[] {
   const files: string[] = [];
   function walk(d: string) {
@@ -50,31 +33,19 @@ function collectRuntimeSources(dir: string): string[] {
   return files;
 }
 
-/** Strip single-line and multi-line comments, then collapse multiline imports. */
 function preprocessSource(raw: string): string {
-  // Strip multi-line comments (non-greedy)
   let src = raw.replace(/\/\*[\s\S]*?\*\//g, '');
-  // Strip single-line comments
   src = src.replace(/\/\/.*$/gm, '');
-  // Collapse multiline import/export statements into single lines:
-  // Match `import {  \n  foo \n } from '...'` → single line
   src = src.replace(/((?:import|export)\s+[\s\S]*?from\s+['"][^'"]+['"])/g, (match) => match.replace(/\n/g, ' '));
   return src;
 }
 
-/**
- * Check whether any file in `srcDir` contains an import (static, dynamic, or
- * re-export) matching the given package name (including subpath imports).
- * Returns an array of `{ file, line }` violations.
- */
 function findImportViolations(srcDir: string, forbiddenPkg: string): { file: string; line: string }[] {
   const files = collectRuntimeSources(srcDir);
   const violations: { file: string; line: string }[] = [];
 
-  // Escape for regex, then add subpath matching: @superdoc/foo or @superdoc/foo/bar
   const escaped = forbiddenPkg.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const pattern = new RegExp(`['"]${escaped}(?:[/'"]|$)`);
-  // Also catch dynamic import()
   const dynamicPattern = new RegExp(`import\\s*\\(\\s*['"]${escaped}(?:[/'"]|$)`);
 
   for (const file of files) {
@@ -90,10 +61,6 @@ function findImportViolations(srcDir: string, forbiddenPkg: string): { file: str
   return violations;
 }
 
-/**
- * Check for relative path imports matching a pattern.
- * Used to catch `../painters/` or similar relative cross-package leaks.
- */
 function findRelativeImportViolations(srcDir: string, pathPattern: RegExp): { file: string; line: string }[] {
   const files = collectRuntimeSources(srcDir);
   const violations: { file: string; line: string }[] = [];
@@ -116,10 +83,6 @@ function expectNoViolations(violations: { file: string; line: string }[]) {
     expect.fail(`Found ${violations.length} forbidden import(s):\n${details}`);
   }
 }
-
-// ---------------------------------------------------------------------------
-// Guards
-// ---------------------------------------------------------------------------
 
 describe('architecture boundaries', () => {
   it('sanity check: architecture guard source roots exist', () => {
@@ -171,9 +134,6 @@ describe('architecture boundaries', () => {
 
     it('painter-dom runtime src does not import @superdoc/layout-resolved (test-only utility)', () => {
       const srcDir = path.join(LAYOUT_ENGINE_ROOT, 'painters/dom/src');
-      // _test-utils.ts is test-only and excluded from runtime collection. The
-      // architecture-boundary check passes when no runtime file imports
-      // layout-resolved.
       const files = collectRuntimeSources(srcDir).filter((f) => !f.endsWith('_test-utils.ts'));
       const violations: { file: string; line: string }[] = [];
       const pattern = new RegExp(`['"]@superdoc/layout-resolved(?:[/'"]|$)`);
@@ -202,16 +162,7 @@ describe('architecture boundaries', () => {
   });
 
   describe('Guard E: painter-dom render path does not measure DOM at paint time (SD-2957)', () => {
-    // Files entirely exempt because they implement interactive UI overlays
-    // (drag handles, scroll plumbing) where DOM measurement IS the job, not a
-    // rendering-stage leak. New entries here require explicit reviewer sign-off.
-    const ALLOWED_INTERACTION_FILES = new Set([
-      'painters/dom/src/ruler/ruler-renderer.ts', // ruler margin-handle drag/pointer mapping
-    ]);
-    // Within render-path files, only these receivers may read DOM measurements
-    // — they are scroll-container references used to detect scrollability and
-    // map pointer coordinates. Adding a receiver name silently is exactly the
-    // regression this guard prevents.
+    const ALLOWED_INTERACTION_FILES = new Set(['painters/dom/src/ruler/ruler-renderer.ts']);
     const ALLOWED_MEASUREMENT_RECEIVERS = new Set(['this.mount', 'mount', 'scrollCont']);
     const FORBIDDEN_PATTERN = /([\w.]+)\.(clientHeight|clientWidth|offsetHeight|offsetWidth|getBoundingClientRect)\b/g;
 
@@ -256,10 +207,6 @@ describe('architecture boundaries', () => {
   });
 
   describe('Guard G: prep-001 layout boundary does not depend on v2 runtime packages', () => {
-    // Editor-neutral substrate added by `prep-001-layout-boundary-and-identity.md`.
-    // It must not silently pick up a dependency on any v2 runtime package — if a
-    // future Phase 3 plan needs to ship a v2 type through this boundary, that
-    // belongs in the v2 layer, not in the shared layout-engine packages.
     const FORBIDDEN_V2_PACKAGES = [
       '@superdoc/editor-core',
       '@superdoc/headless',
@@ -286,11 +233,6 @@ describe('architecture boundaries', () => {
   });
 
   describe('Guard F: painter-dom render path does not coalesce resolved fields with the legacy fragment back-pointer (SD-2957)', () => {
-    // Lines exempt because the LHS reads from a different stage entirely (e.g.
-    // ImageBlock.width is the OOXML natural width, fragment.width is the
-    // resolved layout width — semantically different fallback, not a dead
-    // resolved-stage coalescing). Add a substring here only when the LHS is
-    // demonstrably NOT a resolved-item field.
     const ALLOWED_FRAGMENT_FALLBACKS = ['block.width ?? fragment.width', 'block.height ?? fragment.height'];
     const FORBIDDEN_PATTERN = /\?\?\s*\(?fragment(?:\s+as\s+\w+)?\)?\.[a-zA-Z_$][\w$]*/g;
 
@@ -337,8 +279,6 @@ describe('architecture boundaries', () => {
     ];
 
     for (const dir of LAYOUT_RUNTIME_DIRS) {
-      // Layout runtime packages consume FlowBlock[] and layout contracts only.
-      // They must never reach back into a concrete editor adapter.
       it(`${dir} does not import @superdoc/super-editor`, () => {
         const srcDir = path.join(LAYOUT_ENGINE_ROOT, dir);
         expectNoViolations(findImportViolations(srcDir, REMOVED_EDITOR_PACKAGE));

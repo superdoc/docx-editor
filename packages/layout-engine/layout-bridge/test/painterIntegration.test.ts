@@ -1,11 +1,3 @@
-/**
- * Painter Integration Tests
- *
- * Tests for bucket fallback logic and painter displayPageText integration.
- * Validates that the decoration provider correctly selects header/footer layouts
- * with bucket fallback when exact page matches are not found.
- */
-
 import { describe, it, expect } from 'vite-plus/test';
 import { getBucketForPageNumber, getBucketRepresentative, type DigitBucket } from '../src/layoutHeaderFooter';
 import type { HeaderFooterLayout, HeaderFooterPage } from '@superdoc/contracts';
@@ -56,7 +48,6 @@ describe('Bucket Fallback Logic', () => {
   });
 
   describe('Bucket Fallback Simulation', () => {
-    /** Helper function to simulate the decoration provider's bucket fallback logic. */
     function findHeaderFooterPageForPageNumber(
       pages: HeaderFooterPage[],
       pageNumber: number,
@@ -65,13 +56,11 @@ describe('Bucket Fallback Logic', () => {
         return undefined;
       }
 
-      // 1. Try exact match first
       const exactMatch = pages.find((p) => p.number === pageNumber);
       if (exactMatch) {
         return exactMatch;
       }
 
-      // 2. If bucketing is used, find the representative for this page's bucket
       const bucket = getBucketForPageNumber(pageNumber);
       const representative = getBucketRepresentative(bucket);
       const bucketMatch = pages.find((p) => p.number === representative);
@@ -79,7 +68,6 @@ describe('Bucket Fallback Logic', () => {
         return bucketMatch;
       }
 
-      // 3. Final fallback: return the first available page
       return pages[0];
     }
 
@@ -95,41 +83,33 @@ describe('Bucket Fallback Logic', () => {
     });
 
     it('should fall back to bucket representative when exact match not found', () => {
-      // Large doc scenario: only bucket representatives are laid out
       const pages: HeaderFooterPage[] = [
-        { number: 5, fragments: [] }, // d1 representative
-        { number: 50, fragments: [] }, // d2 representative
-        { number: 500, fragments: [] }, // d3 representative
+        { number: 5, fragments: [] },
+        { number: 50, fragments: [] },
+        { number: 500, fragments: [] },
       ];
 
-      // Page 7 should fall back to d1 representative (page 5)
       const result1 = findHeaderFooterPageForPageNumber(pages, 7);
       expect(result1?.number).toBe(5);
 
-      // Page 42 should fall back to d2 representative (page 50)
       const result2 = findHeaderFooterPageForPageNumber(pages, 42);
       expect(result2?.number).toBe(50);
 
-      // Page 123 should fall back to d3 representative (page 500)
       const result3 = findHeaderFooterPageForPageNumber(pages, 123);
       expect(result3?.number).toBe(500);
     });
 
     it('should fall back to first page when no bucket match found', () => {
-      // Edge case: d4 pages but no d4 representative in layout
       const pages: HeaderFooterPage[] = [
-        { number: 5, fragments: [] }, // d1 representative
-        { number: 50, fragments: [] }, // d2 representative
+        { number: 5, fragments: [] },
+        { number: 50, fragments: [] },
       ];
 
-      // Page 1000 is in d4 bucket, but no d4 representative exists
-      // Should fall back to first available page
       const result = findHeaderFooterPageForPageNumber(pages, 1000);
       expect(result?.number).toBe(5);
     });
 
     it('should handle small doc scenario with per-page layouts', () => {
-      // Small doc (<100 pages): each page has its own layout
       const pages: HeaderFooterPage[] = [
         { number: 1, fragments: [] },
         { number: 2, fragments: [] },
@@ -138,7 +118,6 @@ describe('Bucket Fallback Logic', () => {
         { number: 5, fragments: [] },
       ];
 
-      // Each page should get exact match
       for (let i = 1; i <= 5; i++) {
         const result = findHeaderFooterPageForPageNumber(pages, i);
         expect(result?.number).toBe(i);
@@ -151,26 +130,21 @@ describe('Bucket Fallback Logic', () => {
     });
 
     it('should handle cross-bucket digit transitions', () => {
-      // Test the 9→10 and 99→100 transitions mentioned in the plan
       const pages: HeaderFooterPage[] = [
-        { number: 5, fragments: [] }, // d1 representative
-        { number: 50, fragments: [] }, // d2 representative
-        { number: 500, fragments: [] }, // d3 representative
+        { number: 5, fragments: [] },
+        { number: 50, fragments: [] },
+        { number: 500, fragments: [] },
       ];
 
-      // Page 9 (last of d1) → representative 5
       const result1 = findHeaderFooterPageForPageNumber(pages, 9);
       expect(result1?.number).toBe(5);
 
-      // Page 10 (first of d2) → representative 50
       const result2 = findHeaderFooterPageForPageNumber(pages, 10);
       expect(result2?.number).toBe(50);
 
-      // Page 99 (last of d2) → representative 50
       const result3 = findHeaderFooterPageForPageNumber(pages, 99);
       expect(result3?.number).toBe(50);
 
-      // Page 100 (first of d3) → representative 500
       const result4 = findHeaderFooterPageForPageNumber(pages, 100);
       expect(result4?.number).toBe(500);
     });
@@ -181,7 +155,7 @@ describe('Bucket Fallback Logic', () => {
       const page: HeaderFooterPage = {
         number: 5,
         fragments: [],
-        numberText: 'v', // Roman numeral for 5
+        numberText: 'v',
       };
 
       expect(page.numberText).toBe('v');
@@ -190,10 +164,10 @@ describe('Bucket Fallback Logic', () => {
 
     it('should handle various numberText formats', () => {
       const pages: HeaderFooterPage[] = [
-        { number: 1, fragments: [], numberText: 'i' }, // lowerRoman
-        { number: 2, fragments: [], numberText: 'II' }, // upperRoman
-        { number: 3, fragments: [], numberText: 'C' }, // upperLetter
-        { number: 4, fragments: [], numberText: '4' }, // decimal
+        { number: 1, fragments: [], numberText: 'i' },
+        { number: 2, fragments: [], numberText: 'II' },
+        { number: 3, fragments: [], numberText: 'C' },
+        { number: 4, fragments: [], numberText: '4' },
       ];
 
       pages.forEach((page) => {
@@ -210,9 +184,9 @@ describe('Bucket Fallback Logic', () => {
         minY: 0,
         maxY: 72,
         pages: [
-          { number: 5, fragments: [], numberText: '5' }, // d1 representative
-          { number: 50, fragments: [], numberText: '50' }, // d2 representative
-          { number: 500, fragments: [], numberText: '500' }, // d3 representative
+          { number: 5, fragments: [], numberText: '5' },
+          { number: 50, fragments: [], numberText: '50' },
+          { number: 500, fragments: [], numberText: '500' },
         ],
       };
 
@@ -223,7 +197,6 @@ describe('Bucket Fallback Logic', () => {
     });
 
     it('should have correct structure for per-page layout', () => {
-      // Small doc: per-page layouts
       const layout: HeaderFooterLayout = {
         height: 72,
         pages: Array.from({ length: 10 }, (_, i) => ({
@@ -269,7 +242,6 @@ describe('Painter DisplayPageText Flow', () => {
         { number: 2, fragments: [] },
       ];
 
-      // Should not throw when numberText is missing
       expect(pages[0].numberText).toBeUndefined();
       expect(pages[1].numberText).toBeUndefined();
     });

@@ -51,6 +51,7 @@ export interface ExportToDocxReport {
    * this lane — those failures fail closed before bytes are produced.
    */
   warnings: ReviewWarning[];
+  temporaryPreview?: { safeToPersist: boolean };
 }
 
 /** Result of `export.toDocx`. */

@@ -1,32 +1,24 @@
-/**
- * SuperDoc public facade: root entry.
- *
- * The v2 branch exposes a single root package surface plus CSS assets. V1
- * editor, converter, zipper, toolbar, and UI compatibility subpaths are not
- * part of superdoc@2.
- */
-
 import '../core/v2-integration/browser-peer-runtime.js';
 
-// The common package is workspace-private. Source imports stay readable here;
-// ensure-types.cjs strips and inlines the emitted declarations so consumers
-// never resolve @superdoc/common from the packed package.
 import { DOCX, PDF, HTML, getFileObject, compareVersions } from '@superdoc/common';
 import BlankDOCXAsset from '@superdoc/common/data/blank.docx?url';
 /** URL to the blank DOCX template. */
 export const BlankDOCX: string = BlankDOCXAsset;
 export { DOCX, PDF, HTML, getFileObject, compareVersions };
 
-// Source: ./core/SuperDoc.ts. The `.js` import specifier is intentional
-// for ESM output and resolves to the .ts source during TypeScript builds.
 export { SuperDoc } from '../core/SuperDoc.js';
+export { getBuiltInKeyboardShortcuts } from '../core/config/keyboard-shortcuts.js';
+export type {
+  BuiltInKeyboardShortcut,
+  BuiltInKeyboardShortcutBindingId,
+  BuiltInKeyboardShortcutCommandId,
+  KeyboardShortcutsConfig,
+} from '../core/config/keyboard-shortcuts.js';
 
-// Source: ./core/theme/create-theme.ts
 export { buildTheme } from '../core/theme/create-theme.js';
 export { createTheme } from '../core/theme/create-theme.js';
 export type { ThemeColors, ThemeConfig, ThemeResult, ThemeVariableOverrides } from '../core/theme/create-theme.js';
 
-// Type source: ./core/types/index.js
 export type { AwarenessState } from '../core/types/index.js';
 export type { AwarenessUser } from '../core/types/index.js';
 export type { BlockNavigationAddress } from '../core/types/index.js';
@@ -35,6 +27,7 @@ export type { BookmarkAddress } from '../core/types/index.js';
 export type { BookmarkInfo } from '@superdoc/document-api';
 export type { CanPerformPermissionParams } from '../core/types/index.js';
 export type { CollaborationConfig } from '../core/types/index.js';
+export type { CommentAction, CommentActionResult, CommentActionSelection } from '../core/types/index.js';
 export type { CommentAddress } from '../core/types/index.js';
 export type { CommentsType } from '../core/types/index.js';
 export type { Config } from '../core/types/index.js';
@@ -163,7 +156,12 @@ export type {
   WritingAssistanceConfig,
 } from '../core/types/index.js';
 export type { TrackChangeHighlightColors } from '../core/types/index.js';
-export type { ContentControlsConfig } from '../core/types/index.js';
+export type {
+  ContentControlBlockBoxOptions,
+  ContentControlInlineBoxOptions,
+  ContentControlPresentation,
+  ContentControlsConfig,
+} from '../core/types/index.js';
 export type { RulerConfig } from '../core/types/index.js';
 export type { FontFamilyOption } from './ui/types.js';
 export type { ToolbarConfig } from '../core/types/index.js';
@@ -196,6 +194,12 @@ export type { LinkPopoverContext } from '../core/types/index.js';
 export type { LinkPopoverResolution } from '../core/types/index.js';
 export type { LinkPopoverResolver } from '../core/types/index.js';
 export type { SuperDocLockedPayload } from '../core/types/index.js';
+export type {
+  SuperDocCollaborationRecovery,
+  SuperDocCollaborationSessionState,
+  SuperDocCollaborationSessionChangePayload,
+  SuperDocCollaborationScope,
+} from '../core/types/index.js';
 export type { SuperDocCollaborationConnectionChangePayload } from '../core/types/index.js';
 export type { SuperDocCollaborationConnectionKind } from '../core/types/index.js';
 export type { SuperDocCollaborationConnectionState } from '../core/types/index.js';
@@ -207,11 +211,6 @@ export type { SuperDocPaginationUpdatePayload } from '../core/types/index.js';
 export type { SuperDocReadyPayload } from '../core/types/index.js';
 export type { SuperDocState } from '../core/types/index.js';
 export type { SuperDocTelemetryConfig } from '../core/types/index.js';
-// `BorrowedSuperDocUI` is the type of `SuperDoc.ui`: the controller minus
-// `destroy()`, because the instance owns teardown. `SuperDocUI` is the owned
-// form returned by `createSuperDocUI()`. Both are exported here so the instance
-// property resolves from the root entry alone; `superdoc/ui` remains the home of
-// the controller factory and the rest of its type graph.
 export type { BorrowedSuperDocUI } from './ui/types.js';
 export type { SuperDocUI } from './ui/types.js';
 export type { BuiltInCommandId, ToolbarCommandId } from './ui/types.js';
@@ -246,6 +245,7 @@ export type { CommentInteractionLevel } from '../core/types/index.js';
 export type { InteractionConfig } from '../core/types/index.js';
 export type { SurfacesConfig } from '../core/types/index.js';
 export type { UIConfig } from '../core/types/index.js';
+export type { SuperDocTranslations } from '../core/i18n/create-i18n.js';
 export type { UpgradeToCollaborationOptions } from '../core/types/index.js';
 export type { UpgradeToCollaborationResult } from '../core/types/index.js';
 export type { SuperDocCollaborationUpgradeError } from '../core/types/index.js';
@@ -253,13 +253,21 @@ export type { V2CollaborationConfig } from '../core/types/index.js';
 export type { User } from '../core/types/index.js';
 export type { UserClaim, UserClaimContext } from '../core/types/index.js';
 export type { ChangesConfig } from '../core/types/index.js';
-export type { BlockChange, ChangeActor, ChangeCause, ChangeProvenance, ChangeRecord } from '@superdoc/document-api';
+export type {
+  BlockChange,
+  ChangeActor,
+  ChangeCause,
+  ChangeProvenance,
+  ChangeRecord,
+  ChangeAction,
+  ChangeActionData,
+  ChangeActionScope,
+} from '@superdoc/document-api';
 export type { ViewOptions } from '../core/types/index.js';
 export type { ViewingOptions } from '../core/types/index.js';
 export type { ViewingTrackedChangesMode } from '../core/types/index.js';
 export type { ViewingVisibilityConfig } from '../core/types/index.js';
 
-// Source: ./core/extensions — v2 SuperDoc extension authoring API.
 export { defineSuperDocExtension } from '../core/extensions/index.js';
 export type { SuperDocActiveEditorExtensions } from '../core/extensions/index.js';
 export type { SuperDocActiveEditorExtensionsCommands } from '../core/extensions/index.js';
@@ -320,11 +328,6 @@ export type { SuperDocVisualHandle } from '../core/extensions/index.js';
 export type { SuperDocVisualOptions } from '../core/extensions/index.js';
 export type { SuperDocVisualTarget } from '../core/extensions/index.js';
 
-// `compareVersions`, `DOCX`, `getFileObject`, `HTML`, `PDF` and `BlankDOCX`
-// from `@superdoc/common` are handled at the top of this file
-// (import-then-export pattern; see comment there for rationale).
-
-// Type source: ./core/types/index.js
 export type { ContextMenuConfig } from '../core/types/index.js';
 export type { ContextMenuContext } from '../core/types/index.js';
 export type { ContextMenuItem } from '../core/types/index.js';
@@ -336,8 +339,6 @@ export type { ContextMenuSelectContext } from '../core/types/index.js';
 export type { ContextMenuSelectPayload } from '../core/types/index.js';
 export type { ContextMenuSelectReadiness } from '../core/types/index.js';
 export type { FindReplaceConfig } from '../core/types/index.js';
-
-// BlankDOCX is handled via the import-then-export pattern at the top of this file.
 
 export type {
   DiagnosticsConfig,
@@ -351,3 +352,5 @@ export type { PageMetricsHandle, PageMetricsSnapshot, PageMetricsPage, PageBodyT
 
 export { DocumentLoadError } from '../core/helpers/document-load.js';
 export type { DocumentLoadOptions } from '../core/helpers/document-load.js';
+
+export type { EditorRendering, RenderHealthSnapshot, RenderHealthStatus } from './rendering.js';

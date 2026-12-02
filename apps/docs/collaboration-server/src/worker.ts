@@ -145,7 +145,6 @@ export default {
     }
     const room = await authorizeRoom(url, env.ROOM_SECRET);
     if (!room) return new Response('Room expired or invalid', { status: 403, headers });
-    // Validate before creating an object; untrusted room names must not allocate storage.
     const forwarded = new Request(request);
     forwarded.headers.delete('x-partykit-props');
     return env.ROOMS.get(env.ROOMS.idFromName(room)).fetch(forwarded);

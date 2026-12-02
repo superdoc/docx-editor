@@ -1,0 +1,2 @@
+div.link-title "Page anchor"
+a "Go to Toc1"

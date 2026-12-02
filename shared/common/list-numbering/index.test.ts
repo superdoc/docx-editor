@@ -102,9 +102,6 @@ describe('generateOrderedListIndex', () => {
     expect(result).toBeNull();
   });
 
-  // Word's `upperLetter` / `lowerLetter` use repeated-letter notation (AA, BB,
-  // CC, ..., AAA, BBB, ...) rather than Excel-style base-26 (AA, AB, AC, ...).
-  // OOXML spec: at value n, repeat the letter at index (n-1)%26 floor((n-1)/26)+1 times.
   it('formats upperLetter markers with Word-compatible repeated letters', () => {
     const at = (n: number) =>
       generateOrderedListIndex({ listLevel: [n], lvlText: '%1.', listNumberingType: 'upperLetter' });
@@ -129,10 +126,6 @@ describe('generateOrderedListIndex', () => {
     expect(at(53)).toBe('aaa)');
   });
 
-  // Expected strings for both Chinese formats are pinned to Word 16 output
-  // (ListFormat.ListString), captured codepoint-by-codepoint. Note the two
-  // distinct zero glyphs: chineseCounting uses U+25CB (○) inside positional
-  // values; chineseCountingThousand uses U+3007 (〇) for interior zero runs.
   it('formats chineseCounting markers with Word-compatible ideographs', () => {
     const at = (n: number) =>
       generateOrderedListIndex({ listLevel: [n], lvlText: '%1', listNumberingType: 'chineseCounting' });
@@ -145,7 +138,6 @@ describe('generateOrderedListIndex', () => {
     expect(at(20)).toBe('二十');
     expect(at(21)).toBe('二十一');
     expect(at(99)).toBe('九十九');
-    // From 100 upward Word switches to positional digits with U+25CB zeros.
     expect(at(100)).toBe('一○○');
     expect(at(101)).toBe('一○一');
     expect(at(999)).toBe('九九九');
@@ -165,7 +157,6 @@ describe('generateOrderedListIndex', () => {
     expect(at(19)).toBe('十九');
     expect(at(20)).toBe('二十');
     expect(at(99)).toBe('九十九');
-    // Unlike values 10-19, larger values keep the leading 一 (一百, 一十万).
     expect(at(100)).toBe('一百');
     expect(at(101)).toBe('一百〇一');
     expect(at(999)).toBe('九百九十九');
@@ -187,14 +178,9 @@ describe('generateOrderedListIndex', () => {
     expect(at(109999)).toBe('一十万〇九千九百九十九');
     expect(at(110000)).toBe('一十一万');
     expect(at(999999)).toBe('九十九万九千九百九十九');
-    // Word renders nothing from 1,000,000 upward.
     expect(at(1000000)).toBe('');
   });
 
-  // Expected strings are pinned to Word 16 output (ListFormat.ListString),
-  // captured codepoint-by-codepoint from a DOCX carrying <w:numFmt w:val="hebrew1"/>
-  // and hebrew2. Word represents only 1-392 and then restarts from א, so the
-  // wrap cases below are Word parity rather than an arbitrary choice.
   it('formats hebrew1 markers as Word-compatible gematria numerals', () => {
     const at = (n: number) => generateOrderedListIndex({ listLevel: [n], lvlText: '%1', listNumberingType: 'hebrew1' });
     expect(at(1)).toBe('א');
@@ -209,9 +195,6 @@ describe('generateOrderedListIndex', () => {
     expect(at(392)).toBe('שצב');
   });
 
-  // 15 and 16 are טו and טז rather than יה and יו, which spell divine names.
-  // Word applies the substitution at every hundreds level, and nowhere else:
-  // these eight values are the only places Word departs from naive gematria.
   it('formats hebrew1 15 and 16 as טו/טז at every hundreds level', () => {
     const at = (n: number) => generateOrderedListIndex({ listLevel: [n], lvlText: '%1', listNumberingType: 'hebrew1' });
     expect(at(15)).toBe('טו');
@@ -222,14 +205,10 @@ describe('generateOrderedListIndex', () => {
     expect(at(216)).toBe('רטז');
     expect(at(315)).toBe('שטו');
     expect(at(316)).toBe('שטז');
-    // The rule is scoped to the last two digits: 105 and 110 stay plain.
     expect(at(105)).toBe('קה');
     expect(at(110)).toBe('קי');
   });
 
-  // hebrew2 counts through the 22-letter alphabet, then prefixes a ת per
-  // completed pass. Every hebrew2 marker carries a leading U+200F; no hebrew1
-  // marker does. Both observed on ListFormat.ListString and Field.Result.Text.
   it('formats hebrew2 markers as Word-compatible alphabet counting', () => {
     const at = (n: number) => generateOrderedListIndex({ listLevel: [n], lvlText: '%1', listNumberingType: 'hebrew2' });
     expect(at(1)).toBe('\u200fא');
@@ -253,9 +232,6 @@ describe('generateOrderedListIndex', () => {
     expect(h2(785)).toBe('\u200fא');
   });
 
-  // w:start="0" is schema-valid (ST_DecimalNumber) and Word draws no marker for
-  // that item. Returning '' keeps the render path total: a throw here would
-  // propagate out of computeWordListMarker into layout.
   it('renders an empty Hebrew marker for values Word cannot number', () => {
     const at = (n: number, type: string) =>
       generateOrderedListIndex({ listLevel: [n], lvlText: '%1', listNumberingType: type });
@@ -268,9 +244,6 @@ describe('generateOrderedListIndex', () => {
     }
   });
 
-  // Word repeats the U+200F once per formatted number rather than once per
-  // marker, so a three-level hebrew2 marker carries three of them. Measured on
-  // a multilevel DOCX; hebrew1 markers carry none at any depth.
   it('substitutes Hebrew numerals into multilevel lvlText templates', () => {
     const at = (listLevel: number[], lvlText: string, type: string) =>
       generateOrderedListIndex({ listLevel, lvlText, listNumberingType: type });

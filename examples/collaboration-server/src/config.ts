@@ -1,9 +1,11 @@
 import { isIPv6 } from 'node:net';
+import { join } from 'node:path';
 
 export interface ServerConfig {
   port: number;
   host: string;
   storageDirectory: string;
+  boundedTransferDirectory: string;
   auth: { mode: 'example-token'; secret: string } | { mode: 'none' };
   docx: { mode: 'autosave'; directory: string; idleMs: number } | { mode: 'off' };
 }
@@ -14,10 +16,16 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
     throw new Error(`PORT must be a whole number from 1 to 65535. Received "${env.PORT}".`);
   }
 
+  const host = env.HOST ?? '127.0.0.1';
+  const storageDirectory = env.COLLABORATION_STORAGE_DIR ?? './collaboration-data';
+  const transferFolder = env.COLLABORATION_SQLITE_FILE
+    ? `.bounded-transfers-${encodeURIComponent(host)}-${port}`
+    : '.bounded-transfers';
   return {
     port,
-    host: env.HOST ?? '127.0.0.1',
-    storageDirectory: env.COLLABORATION_STORAGE_DIR ?? './collaboration-data',
+    host,
+    storageDirectory,
+    boundedTransferDirectory: env.COLLABORATION_TRANSFER_DIR || join(storageDirectory, transferFolder),
     auth: loadAuth(env),
     docx: loadDocx(env),
   };

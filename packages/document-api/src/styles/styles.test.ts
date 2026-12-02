@@ -8,10 +8,6 @@ import {
 } from './index.js';
 import { DocumentApiValidationError } from '../errors.js';
 
-// ---------------------------------------------------------------------------
-// Test helpers
-// ---------------------------------------------------------------------------
-
 function makeAdapter(receipt?: Partial<StylesApplyReceipt>): StylesAdapter {
   return {
     apply: mock(
@@ -72,10 +68,6 @@ function expectValidationError(fn: () => void, code: string, messagePattern?: Re
   }
 }
 
-// ---------------------------------------------------------------------------
-// Input shape validation
-// ---------------------------------------------------------------------------
-
 describe('styles.apply validation: input shape', () => {
   it('throws INVALID_INPUT for non-object input', () => {
     const adapter = makeAdapter();
@@ -93,10 +85,6 @@ describe('styles.apply validation: input shape', () => {
     );
   });
 });
-
-// ---------------------------------------------------------------------------
-// Target validation
-// ---------------------------------------------------------------------------
 
 describe('styles.apply validation: target', () => {
   it('throws INVALID_TARGET when target is missing', () => {
@@ -162,10 +150,6 @@ describe('styles.apply validation: target', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Patch validation — run channel
-// ---------------------------------------------------------------------------
-
 describe('styles.apply validation: run patch', () => {
   it('throws INVALID_INPUT when patch is missing', () => {
     const adapter = makeAdapter();
@@ -217,7 +201,6 @@ describe('styles.apply validation: run patch', () => {
     );
   });
 
-  // Boolean properties
   it('accepts bold: true/false', () => {
     const adapter = makeAdapter();
     expect(() =>
@@ -264,7 +247,6 @@ describe('styles.apply validation: run patch', () => {
     );
   });
 
-  // Number properties
   it('accepts valid integer for fontSize', () => {
     const adapter = makeAdapter();
     expect(() =>
@@ -318,7 +300,6 @@ describe('styles.apply validation: run patch', () => {
     ).not.toThrow();
   });
 
-  // Object properties
   it('accepts valid fontFamily object', () => {
     const adapter = makeAdapter();
     expect(() =>
@@ -379,10 +360,6 @@ describe('styles.apply validation: run patch', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Patch validation — paragraph channel
-// ---------------------------------------------------------------------------
-
 describe('styles.apply validation: paragraph patch', () => {
   it('throws INVALID_INPUT for run keys on paragraph channel', () => {
     const adapter = makeAdapter();
@@ -397,7 +374,6 @@ describe('styles.apply validation: paragraph patch', () => {
     );
   });
 
-  // Enum properties
   it('accepts valid justification values', () => {
     const adapter = makeAdapter();
     for (const val of ['left', 'center', 'right', 'justify', 'distribute']) {
@@ -436,7 +412,6 @@ describe('styles.apply validation: paragraph patch', () => {
     );
   });
 
-  // Object properties — spacing
   it('accepts valid spacing object', () => {
     const adapter = makeAdapter();
     expect(() =>
@@ -492,7 +467,6 @@ describe('styles.apply validation: paragraph patch', () => {
     ).not.toThrow();
   });
 
-  // Object properties — indent
   it('accepts valid indent object', () => {
     const adapter = makeAdapter();
     expect(() =>
@@ -516,10 +490,6 @@ describe('styles.apply validation: paragraph patch', () => {
     );
   });
 });
-
-// ---------------------------------------------------------------------------
-// Options validation
-// ---------------------------------------------------------------------------
 
 describe('styles.apply validation: options', () => {
   it('throws INVALID_INPUT for unknown options keys (including changeMode)', () => {
@@ -562,10 +532,6 @@ describe('styles.apply validation: options', () => {
     expect(() => executeStylesApply(adapter, VALID_RUN_INPUT)).not.toThrow();
   });
 });
-
-// ---------------------------------------------------------------------------
-// Execution delegation
-// ---------------------------------------------------------------------------
 
 describe('styles.apply execution', () => {
   it('delegates to adapter with normalized options', () => {

@@ -1,12 +1,3 @@
-/**
- * Compile-time + runtime contract lockdown for the painter's public surface.
- *
- * These assertions fail when someone reintroduces a legacy field on
- * `DomPainterInput`, changes `DomPainterHandle`, or makes
- * `PageDecorationPayload.items` optional. The boundary tests in
- * `tests/src/architecture-boundaries.test.ts` cover the import side; this
- * file covers the type-shape side.
- */
 import { describe, expect, expectTypeOf, it } from 'vite-plus/test';
 import type { ResolvedLayout, ResolvedPaintItem } from '@superdoc/contracts';
 import { createDomPainter, type DomPainterHandle, type DomPainterInput, type PageDecorationPayload } from './index.js';

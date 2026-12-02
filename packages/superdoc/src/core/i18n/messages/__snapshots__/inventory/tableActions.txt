@@ -1,0 +1,52 @@
+tableActions.insertRowAbove
+  en:    Insert row above
+  pt-BR: Inserir Linha Acima
+  es:    Insertar fila encima
+tableActions.insertRowBelow
+  en:    Insert row below
+  pt-BR: Inserir Linha Abaixo
+  es:    Insertar fila debajo
+tableActions.insertColumnLeft
+  en:    Insert column left
+  pt-BR: Inserir Coluna à Esquerda
+  es:    Insertar columna a la izquierda
+tableActions.insertColumnRight
+  en:    Insert column right
+  pt-BR: Inserir Coluna à Direita
+  es:    Insertar columna a la derecha
+tableActions.deleteRow
+  en:    Delete row
+  pt-BR: Excluir Linha
+  es:    Eliminar fila
+tableActions.deleteColumn
+  en:    Delete column
+  pt-BR: Excluir Coluna
+  es:    Eliminar columna
+tableActions.deleteTable
+  en:    Delete table
+  pt-BR: Excluir Tabela
+  es:    Eliminar tabla
+tableActions.removeBorders
+  en:    Remove borders
+  pt-BR: Remover Bordas
+  es:    Quitar bordes
+tableActions.mergeCells
+  en:    Merge cells
+  pt-BR: Mesclar Células
+  es:    Combinar celdas
+tableActions.splitCell
+  en:    Split cell
+  pt-BR: Dividir Célula
+  es:    Dividir celdas
+tableActions.fixTables
+  en:    Fix tables
+  pt-BR: Corrigir Tabelas
+  es:    Corregir tablas
+tableActions.cellsChanged
+  en:    The document changed. Reopen the menu and select the cells again.
+  pt-BR: O documento foi alterado. Abra o menu novamente e selecione as células de novo.
+  es:    El documento ha cambiado. Vuelva a abrir el menú y seleccione de nuevo las celdas.
+tableActions.mergeFailed
+  en:    These cells cannot be merged. Select the cells again.
+  pt-BR: Não é possível mesclar essas células. Selecione as células novamente.
+  es:    Estas celdas no se pueden combinar. Seleccione de nuevo las celdas.

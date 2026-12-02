@@ -205,7 +205,7 @@ overrides:
   protobufjs@8: 8.6.4
   superdoc: workspace:*
   '@superdoc/react': workspace:*
-  '@superdoc/sdk': 2.26.0
+  '@superdoc/sdk': 2.34.0
   '@superdoc/common': workspace:*
   '@superdoc/contracts': workspace:*
   '@superdoc/dom-contract': workspace:*
@@ -227,7 +227,7 @@ overrides:
   '@types/minimatch': 5.1.2
   xml-js: 1.6.11
   y-websocket: ^3.0.0
-  yjs: ^13.6.19
+  yjs: ^13.6.24
   '@superdoc/cli>yjs': 13.6.31
   vitest: 4.1.10
 
@@ -370,8 +370,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/react
       '@superdoc/sdk':
-        specifier: 2.26.0
-        version: 2.26.0
+        specifier: 2.34.0
+        version: 2.34.0
       '@tailwindcss/postcss':
         specifier: ^4.3.3
         version: 4.3.3
@@ -412,7 +412,7 @@ importers:
         specifier: 2.2.0
         version: 2.2.0(@cloudflare/workers-types@4.20260424.1)(partyserver@0.5.10(@cloudflare/workers-types@4.20260424.1))(yjs@13.6.31)
       yjs:
-        specifier: ^13.6.19
+        specifier: ^13.6.24
         version: 13.6.31
     devDependencies:
       '@cloudflare/workers-types':
@@ -486,7 +486,7 @@ importers:
         specifier: workspace:*
         version: link:../../packages/superdoc
       yjs:
-        specifier: ^13.6.19
+        specifier: ^13.6.24
         version: 13.6.31
     devDependencies:
       '@playwright/test':
@@ -517,10 +517,13 @@ importers:
         specifier: 2.15.3
         version: 2.15.3(y-protocols@1.0.7(yjs@13.6.31))(yjs@13.6.31)
       '@superdoc/sdk':
-        specifier: 2.26.0
-        version: 2.26.0
+        specifier: 2.34.0
+        version: 2.34.0
+      lib0:
+        specifier: 0.2.117
+        version: 0.2.117
       yjs:
-        specifier: ^13.6.19
+        specifier: ^13.6.24
         version: 13.6.31
     devDependencies:
       '@hocuspocus/provider':
@@ -542,13 +545,13 @@ importers:
         specifier: 2.15.3
         version: 2.15.3(y-protocols@1.0.7(yjs@13.6.31))(yjs@13.6.31)
       '@superdoc/sdk':
-        specifier: 2.26.0
-        version: 2.26.0
+        specifier: 2.34.0
+        version: 2.34.0
       superdoc:
         specifier: workspace:*
         version: link:../../packages/superdoc
       yjs:
-        specifier: ^13.6.19
+        specifier: ^13.6.24
         version: 13.6.31
     devDependencies:
       '@hocuspocus/provider':
@@ -626,8 +629,8 @@ importers:
   examples/document-comparison:
     dependencies:
       '@superdoc/sdk':
-        specifier: 2.26.0
-        version: 2.26.0
+        specifier: 2.34.0
+        version: 2.34.0
     devDependencies:
       '@types/node':
         specifier: ^22.0.0
@@ -654,6 +657,25 @@ importers:
       jszip:
         specifier: ^3.10.1
         version: 3.10.1
+      typescript:
+        specifier: ^5.9.2
+        version: 5.9.3
+      vite:
+        specifier: ^7.2.7
+        version: 7.3.1(@types/node@22.19.15)(jiti@2.7.0)(less@4.4.2)(lightningcss@1.33.0)(sass@1.97.3)(terser@5.46.1)(tsx@4.21.0)(yaml@2.9.0)
+
+  examples/localization:
+    dependencies:
+      superdoc:
+        specifier: workspace:*
+        version: link:../../packages/superdoc
+    devDependencies:
+      '@playwright/test':
+        specifier: ^1.57.0
+        version: 1.64.0
+      '@types/node':
+        specifier: ^22.0.0
+        version: 22.19.15
       typescript:
         specifier: ^5.9.2
         version: 5.9.3
@@ -732,8 +754,8 @@ importers:
   examples/sdk-batch:
     dependencies:
       '@superdoc/sdk':
-        specifier: 2.26.0
-        version: 2.26.0
+        specifier: 2.34.0
+        version: 2.34.0
     devDependencies:
       '@types/node':
         specifier: ^22.0.0
@@ -828,6 +850,10 @@ importers:
   packages/layout-engine: {}
 
   packages/layout-engine/contracts:
+    dependencies:
+      '@superdoc/common':
+        specifier: workspace:*
+        version: link:../../../shared/common
     devDependencies:
       vite-plus:
         specifier: 'catalog:'
@@ -1106,8 +1132,11 @@ importers:
   packages/superdoc:
     dependencies:
       '@superdoc/docx-engine':
-        specifier: 0.28.0
-        version: 0.28.0(@hocuspocus/provider@2.15.3(y-protocols@1.0.7(yjs@13.6.31))(yjs@13.6.31))(@liveblocks/client@3.15.5(@types/json-schema@7.0.15))(@liveblocks/yjs@3.15.5(@types/json-schema@7.0.15)(yjs@13.6.31))(vue@3.5.32(typescript@5.9.3))(y-websocket@3.0.0(yjs@13.6.31))(yjs@13.6.31)
+        specifier: 0.36.0
+        version: 0.36.0(@hocuspocus/provider@2.15.3(y-protocols@1.0.7(yjs@13.6.31))(yjs@13.6.31))(@liveblocks/client@3.15.5(@types/json-schema@7.0.15))(@liveblocks/yjs@3.15.5(@types/json-schema@7.0.15)(yjs@13.6.31))(vue@3.5.32(typescript@5.9.3))(y-websocket@3.0.0(yjs@13.6.31))(yjs@13.6.31)
+      '@types/async-lock':
+        specifier: ^1.4.2
+        version: 1.4.2
       '@types/ws':
         specifier: 'catalog:'
         version: 8.18.1
@@ -1117,6 +1146,9 @@ importers:
       konva:
         specifier: 'catalog:'
         version: 10.2.5
+      lib0:
+        specifier: 'catalog:'
+        version: 0.2.117
       pdfjs-dist:
         specifier: 'catalog:'
         version: 5.5.207
@@ -1139,11 +1171,14 @@ importers:
         specifier: ^3.0.0
         version: 3.0.0(yjs@13.6.31)
       yjs:
-        specifier: ^13.6.19
+        specifier: ^13.6.24
         version: 13.6.31
     devDependencies:
       '@hocuspocus/provider':
         specifier: ^2.13.6
+        version: 2.15.3(y-protocols@1.0.7(yjs@13.6.31))(yjs@13.6.31)
+      '@hocuspocus/server':
+        specifier: 2.15.3
         version: 2.15.3(y-protocols@1.0.7(yjs@13.6.31))(yjs@13.6.31)
       '@liveblocks/client':
         specifier: ^3.15.5
@@ -2104,13 +2139,13 @@ packages:
     resolution: {integrity: sha512-oadN05m+KL4ylNKVo5YspNG4MXkT2Y+FUFzrgigpQeTjQibkPUwCNmUnkUxMgrGRgxb+O0lJCfirFIJMxedctA==}
     peerDependencies:
       y-protocols: ^1.0.6
-      yjs: ^13.6.19
+      yjs: ^13.6.24
 
   '@hocuspocus/server@2.15.3':
     resolution: {integrity: sha512-Ju4ty4/7JtmvivcP7gKReOLf8KrFwN7Yx/5VhXYh4TRULy4kSo2fsDVUaluPp0neZa6PbVhizJuzlOim73IEbQ==}
     peerDependencies:
       y-protocols: ^1.0.6
-      yjs: ^13.6.19
+      yjs: ^13.6.24
 
   '@hono/node-server@1.19.11':
     resolution: {integrity: sha512-dr8/3zEaB+p0D2n/IUrlPF1HZm586qgJNXK1a9fhg/PzdtkK7Ksd5l312tJX2yBuALqDYBlG20QEbayqPyxn+g==}
@@ -2483,7 +2518,7 @@ packages:
   '@liveblocks/yjs@3.15.5':
     resolution: {integrity: sha512-wDEwSAXkZ8ltMh+5fkZ3ESzF+V8GhogNP8exaCB1dxK7biWTNZE32pil4dkGQutwaG9UMgiz0ahdFtLY/8ywwQ==}
     peerDependencies:
-      yjs: ^13.6.19
+      yjs: ^13.6.24
 
   '@mdx-js/mdx@3.1.1':
     resolution: {integrity: sha512-f6ZO2ifpwAQIpzGWaBQT2TXxPv6z3RBzQKpVftEWN78Vl/YweF1uwussDx8ECAXVtr3Rs89fKyG9YlzUs9DyGQ==}
@@ -3816,15 +3851,15 @@ packages:
   '@standard-schema/spec@1.1.0':
     resolution: {integrity: sha512-l2aFy5jALhniG5HgqrD6jXLi/rUWrKvqN/qJx6yoJsgKhblVd+iqqU4RCXavm/jPityDo5TCvKMnpjKnOriy0w==}
 
-  '@superdoc/docx-engine@0.28.0':
-    resolution: {integrity: sha512-458PT3msaxa7Ho4Epv7lQAeOlbTntjr3Vyh/ZLMjZUZsIdgjcQLk6UuCmyIIRfdWp+K7zhqe0XexYR+jhNWV8g==}
+  '@superdoc/docx-engine@0.36.0':
+    resolution: {integrity: sha512-fVHVP2rcyGcumRH19FSYnY0Zi1HYoelCbiaSxVC8K+0VWB7r5xc6+6WipQKTNIgOxy7w5Mg02hp3RNnwFwCD5A==}
     peerDependencies:
       '@hocuspocus/provider': ^2.13.6
       '@liveblocks/client': ^3.15.5
       '@liveblocks/yjs': ^3.15.5
       vue: 3.5.32
       y-websocket: ^3.0.0
-      yjs: ^13.6.19
+      yjs: ^13.6.24
     peerDependenciesMeta:
       '@hocuspocus/provider':
         optional: true
@@ -3835,38 +3870,38 @@ packages:
       y-websocket:
         optional: true
 
-  '@superdoc/sdk-darwin-arm64@2.26.0':
-    resolution: {integrity: sha512-Qd9Tdir6vdyr+uYDahQEI8dRqnwwmo/ogRHzizL3UH+fnKQsL/5Y1IhJCR4Cfr0ndIa7I8roOciU/eBBARv5rQ==}
+  '@superdoc/sdk-darwin-arm64@2.34.0':
+    resolution: {integrity: sha512-DSSAjkMxqwncfHKc3CsJkjKkECVxBUnZxGiDQ65UI151qLftfP1R/6XOYLCFZ3wSyLkAR8c6QAgWrdiJZIhDBA==}
     cpu: [arm64]
     os: [darwin]
     hasBin: true
 
-  '@superdoc/sdk-darwin-x64@2.26.0':
-    resolution: {integrity: sha512-oeVNsNilKOnVCEiKcRl3joWvnE908iHippEfGafEdzZXVEpQNxwcrDgJxKGsMzE7Cwdy6SwMWiESJmJNqWjeKw==}
+  '@superdoc/sdk-darwin-x64@2.34.0':
+    resolution: {integrity: sha512-QKwW0mGTsvGPIAxoLFUENMo6i/dCwCdBh91cpxjJaJ/aJZadzAGM2dTxSRsIl3qt9e7l59Wxs/gn0zhyZ+fgGg==}
     cpu: [x64]
     os: [darwin]
     hasBin: true
 
-  '@superdoc/sdk-linux-arm64@2.26.0':
-    resolution: {integrity: sha512-DgyxuP+Yl5RkJhdD7AQyDvx0cJgDHAXN0a38MoQeDY6daxBPXM9fXZRcWondvXx/gmbqnvDVL/fw8qs13u8A/Q==}
+  '@superdoc/sdk-linux-arm64@2.34.0':
+    resolution: {integrity: sha512-0Q/MghSHINbnn2dE7yPjNHxYfTnGqhFLFYqH5FYEJFTRsNTmKMRjwZcJVBvgiQ7apFG/zFt8MARJ1umCpyJP4g==}
     cpu: [arm64]
     os: [linux]
     hasBin: true
 
-  '@superdoc/sdk-linux-x64@2.26.0':
-    resolution: {integrity: sha512-F0ISr7TkFJ1yx1y5r+xQR7X1OXFTYNJU+WxLYGy0/Rm9K/vB3v6ZBJoa3LAS7i4iZtbws3iHr1X4yPyRnSu6Bg==}
+  '@superdoc/sdk-linux-x64@2.34.0':
+    resolution: {integrity: sha512-Sg1nNY1tz+3nErC5IEmpZ34HE/XPcl3v42S3GFVVmZCNL+TXC3btVLyaNz8fJWN51GdmzM6wvTP2IUeYtHzNGg==}
     cpu: [x64]
     os: [linux]
     hasBin: true
 
-  '@superdoc/sdk-windows-x64@2.26.0':
-    resolution: {integrity: sha512-dpPnjl+zQnoY/kWvatx5l6FKkHhGxvJ/2lRTNZ4m5yq1ccmWoPgOgMHSQO3vw1M7keKYLE5quB6+HJeuWH7M8w==}
+  '@superdoc/sdk-windows-x64@2.34.0':
+    resolution: {integrity: sha512-FvOwo7UU2py5oynWBSctsEF76zsN74b6uUUXu+KwCmOgeIW7jNHx4bFyoGrGDDySYcVJh9fMsqPAhyJj+Xg2Rw==}
     cpu: [x64]
     os: [win32]
     hasBin: true
 
-  '@superdoc/sdk@2.26.0':
-    resolution: {integrity: sha512-f/bBkQZ5tMggsVYORAuij2HTyO8T52K4yXWH4ZlHNhnshwvDxDgMFVDMXi7+A3S1n+NZCjVpf/8GS3pQME34jQ==}
+  '@superdoc/sdk@2.34.0':
+    resolution: {integrity: sha512-/vY417/V7YyMOkRbMzTxilp3ifjzeA7tmiVoBpKzD0aXDV/XeJrlvKgmBgRDvM70dAENWhCY9554CsmsCDdv7A==}
 
   '@swc/core-darwin-arm64@1.15.21':
     resolution: {integrity: sha512-SA8SFg9dp0qKRH8goWsax6bptFE2EdmPf2YRAQW9WoHGf3XKM1bX0nd5UdwxmC5hXsBUZAYf7xSciCler6/oyA==}
@@ -4083,6 +4118,9 @@ packages:
 
   '@types/aria-query@5.0.4':
     resolution: {integrity: sha512-rfT93uj5s0PRL7EzccGMs3brplhcrghnDoV26NqKhCAS1hVo+WdNsPvE/yb6ilfr5hi2MEk6d5EWJTKdxg8jVw==}
+
+  '@types/async-lock@1.4.2':
+    resolution: {integrity: sha512-HlZ6Dcr205BmNhwkdXqrg2vkFMN2PluI7Lgr8In3B3wE5PiQHhjRqtW/lGdVU9gw+sM0JcIDx2AN+cW8oSWIcw==}
 
   '@types/babel__core@7.20.5':
     resolution: {integrity: sha512-qoQprZvz5wQFJwMDqeseRXWv3rqMvhgpbXFfVyWhbx9X47POIA6i/+dXefEmZKoAgOaTdaIgNSMqMIU61yRyzA==}
@@ -10079,26 +10117,26 @@ packages:
     resolution: {integrity: sha512-9oCFRSPPzBK7/w5vOkJBaVCQZKHXB/v6SIT+WYhnJxlEC61juqG0hBrAf+y3gmSMLFLwICNH9nQ53uscuse6Hg==}
     engines: {node: '>=16.0.0', npm: '>=8.0.0'}
     peerDependencies:
-      yjs: ^13.6.19
+      yjs: ^13.6.24
 
   y-partyserver@2.2.0:
     resolution: {integrity: sha512-AIsTEZ3jPicBe3VHO5c/VdSGSaFr0J9cAGj6+sgRL/RnXLTNSkP3oQXyXf1y8hQNeXv/j9zYDT5NnRv2k1eMGA==}
     peerDependencies:
       '@cloudflare/workers-types': ^4.20260424.1
       partyserver: '>=0.2.0 <1.0.0'
-      yjs: ^13.6.19
+      yjs: ^13.6.24
 
   y-protocols@1.0.7:
     resolution: {integrity: sha512-YSVsLoXxO67J6eE/nV4AtFtT3QEotZf5sK5BHxFBXso7VDUT3Tx07IfA6hsu5Q5OmBdMkQVmFZ9QOA7fikWvnw==}
     engines: {node: '>=16.0.0', npm: '>=8.0.0'}
     peerDependencies:
-      yjs: ^13.6.19
+      yjs: ^13.6.24
 
   y-websocket@3.0.0:
     resolution: {integrity: sha512-mUHy7AzkOZ834T/7piqtlA8Yk6AchqKqcrCXjKW8J1w2lPtRDjz8W5/CvXz9higKAHgKRKqpI3T33YkRFLkPtg==}
     engines: {node: '>=16.0.0', npm: '>=8.0.0'}
     peerDependencies:
-      yjs: ^13.6.19
+      yjs: ^13.6.24
 
   y18n@5.0.8:
     resolution: {integrity: sha512-0pfFzegeDWJHJIAmTLRP2DwHjdF5s7jo9tuztdQxAhINCdvS+3nGINqPd00AphqJR/0LhANUS6/+7SCb98YOfA==}
@@ -10136,6 +10174,10 @@ packages:
 
   yazl@2.5.1:
     resolution: {integrity: sha512-phENi2PLiHnHb6QBVot+dJnaAZ0xosj7p3fWl+znIjBDlnMI2PsZCJZ306BPTFOaHf5qdDEI8x5qFrSOBN5vrw==}
+
+  yjs@13.6.19:
+    resolution: {integrity: sha512-GNKw4mEUn5yWU2QPHRx8jppxmCm9KzbBhB4qJLUJFiiYD0g/tDVgXQ7aPkyh01YO28kbs2J/BEbWBagjuWyejw==}
+    engines: {node: '>=16.0.0', npm: '>=8.0.0'}
 
   yjs@13.6.31:
     resolution: {integrity: sha512-Eq+5BRfbeGyqGVrTJL3bEcr8gKkxPuyuoHmAwpk52fDb8kOVMrfVSTRPd6yiGgX5Fskb96qCRjzjbRjrL4YEnw==}
@@ -12535,7 +12577,7 @@ snapshots:
 
   '@standard-schema/spec@1.1.0': {}
 
-  '@superdoc/docx-engine@0.28.0(@hocuspocus/provider@2.15.3(y-protocols@1.0.7(yjs@13.6.31))(yjs@13.6.31))(@liveblocks/client@3.15.5(@types/json-schema@7.0.15))(@liveblocks/yjs@3.15.5(@types/json-schema@7.0.15)(yjs@13.6.31))(vue@3.5.32(typescript@5.9.3))(y-websocket@3.0.0(yjs@13.6.31))(yjs@13.6.31)':
+  '@superdoc/docx-engine@0.36.0(@hocuspocus/provider@2.15.3(y-protocols@1.0.7(yjs@13.6.31))(yjs@13.6.31))(@liveblocks/client@3.15.5(@types/json-schema@7.0.15))(@liveblocks/yjs@3.15.5(@types/json-schema@7.0.15)(yjs@13.6.31))(vue@3.5.32(typescript@5.9.3))(y-websocket@3.0.0(yjs@13.6.31))(yjs@13.6.31)':
     dependencies:
       vue: 3.5.32(typescript@5.9.3)
       xml-js: 1.6.11
@@ -12544,30 +12586,31 @@ snapshots:
       '@hocuspocus/provider': 2.15.3(y-protocols@1.0.7(yjs@13.6.31))(yjs@13.6.31)
       '@liveblocks/client': 3.15.5(@types/json-schema@7.0.15)
       '@liveblocks/yjs': 3.15.5(@types/json-schema@7.0.15)(yjs@13.6.31)
+      '@napi-rs/canvas': 0.1.100
       y-websocket: 3.0.0(yjs@13.6.31)
 
-  '@superdoc/sdk-darwin-arm64@2.26.0':
+  '@superdoc/sdk-darwin-arm64@2.34.0':
     optional: true
 
-  '@superdoc/sdk-darwin-x64@2.26.0':
+  '@superdoc/sdk-darwin-x64@2.34.0':
     optional: true
 
-  '@superdoc/sdk-linux-arm64@2.26.0':
+  '@superdoc/sdk-linux-arm64@2.34.0':
     optional: true
 
-  '@superdoc/sdk-linux-x64@2.26.0':
+  '@superdoc/sdk-linux-x64@2.34.0':
     optional: true
 
-  '@superdoc/sdk-windows-x64@2.26.0':
+  '@superdoc/sdk-windows-x64@2.34.0':
     optional: true
 
-  '@superdoc/sdk@2.26.0':
+  '@superdoc/sdk@2.34.0':
     optionalDependencies:
-      '@superdoc/sdk-darwin-arm64': 2.26.0
-      '@superdoc/sdk-darwin-x64': 2.26.0
-      '@superdoc/sdk-linux-arm64': 2.26.0
-      '@superdoc/sdk-linux-x64': 2.26.0
-      '@superdoc/sdk-windows-x64': 2.26.0
+      '@superdoc/sdk-darwin-arm64': 2.34.0
+      '@superdoc/sdk-darwin-x64': 2.34.0
+      '@superdoc/sdk-linux-arm64': 2.34.0
+      '@superdoc/sdk-linux-x64': 2.34.0
+      '@superdoc/sdk-windows-x64': 2.34.0
 
   '@swc/core-darwin-arm64@1.15.21':
     optional: true
@@ -12743,6 +12786,8 @@ snapshots:
   '@types/argparse@1.0.38': {}
 
   '@types/aria-query@5.0.4': {}
+
+  '@types/async-lock@1.4.2': {}
 
   '@types/babel__core@7.20.5':
     dependencies:
@@ -20332,6 +20377,10 @@ snapshots:
   yazl@2.5.1:
     dependencies:
       buffer-crc32: 0.2.13
+
+  yjs@13.6.19:
+    dependencies:
+      lib0: 0.2.117
 
   yjs@13.6.31:
     dependencies:

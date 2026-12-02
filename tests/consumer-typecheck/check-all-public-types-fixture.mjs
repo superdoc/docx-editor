@@ -1,40 +1,4 @@
 #!/usr/bin/env node
-/**
- * SD-3213a replacement gate for the retired SD-2860 source-sync check.
- *
- * After the SD-3212 PR C root facade flip, the canonical root contract
- * lives in `packages/superdoc/src/public/index.ts`, locked by
- * `tests/consumer-typecheck/snapshots/superdoc-root-exports.json` and
- * classified at
- * `tests/consumer-typecheck/snapshots/superdoc-root-classification.json`.
- *
- * The SD-2842 matrix scenarios exercise `tests/consumer-typecheck/src/
- * all-public-types.ts` to catch type-only exports collapsing to `any`.
- * Without a forcing function, a future PR can add a new type-only root
- * export (update src/public/index.ts + classification + root snapshot)
- * and pass all other gates while never adding an AssertNotAny<NewType>
- * assertion. The any-collapse coverage silently shrinks relative to the
- * actual public type surface.
- *
- * This script closes that gap by deriving the expected assertion set
- * from the classification artifact instead of the retired legacy typedef
- * block in `packages/superdoc/src/index.js`:
- *
- *   - Expected = classification rows where `inDts` is true and both
- *     runtime presence flags (`inEsm`, `inCjs`) are false. That is the
- *     set of type-only root exports — irrespective of bucket. Type-only
- *     `legacy-root` and `internal-candidate` symbols stay covered because
- *     they are still reachable from the published root and consumers
- *     can still import them (until a future major removes them).
- *   - Actual = `const _real_X: AssertNotAny<X> = ...` assertions found
- *     in `src/all-public-types.ts`.
- *   - Fail on missing OR extra; the failure message names each diff
- *     symbol and points contributors at the fix.
- *
- * Modes:
- *   node check-all-public-types-fixture.mjs            (== --check)
- *   node check-all-public-types-fixture.mjs --check
- */
 import { readFileSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve, join } from 'node:path';

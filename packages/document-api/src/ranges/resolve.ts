@@ -13,10 +13,6 @@ import { isRecord } from '../object-guards.js';
 import { isSelectionPoint } from '../validation/selection-target-validator.js';
 import { validateStoryLocator } from '../validation/story-validator.js';
 
-// ---------------------------------------------------------------------------
-// Anchor validation
-// ---------------------------------------------------------------------------
-
 const VALID_DOCUMENT_EDGES: ReadonlySet<string> = new Set(['start', 'end']);
 const VALID_REF_BOUNDARIES: ReadonlySet<string> = new Set(['start', 'end']);
 const VALID_ANCHOR_KINDS: ReadonlySet<string> = new Set(['document', 'point', 'ref']);
@@ -74,10 +70,6 @@ function validateAnchor(value: unknown, fieldName: string): asserts value is Ran
   }
 }
 
-// ---------------------------------------------------------------------------
-// Input validation
-// ---------------------------------------------------------------------------
-
 const RESOLVE_RANGE_ALLOWED_KEYS = new Set(['start', 'end', 'expectedRevision', 'in']);
 
 function validateResolveRangeInput(input: unknown): asserts input is ResolveRangeInput {
@@ -112,10 +104,6 @@ function validateResolveRangeInput(input: unknown): asserts input is ResolveRang
 
   validateStoryLocator(input.in, 'in');
 }
-
-// ---------------------------------------------------------------------------
-// Execution
-// ---------------------------------------------------------------------------
 
 export function executeResolveRange(adapter: RangeResolverAdapter, input: ResolveRangeInput): ResolveRangeOutput {
   validateResolveRangeInput(input);

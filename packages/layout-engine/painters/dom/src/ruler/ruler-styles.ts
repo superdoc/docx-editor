@@ -9,12 +9,6 @@
 
 import { RULER_CLASS_NAMES } from './ruler-renderer.js';
 
-/**
- * CSS styles for ruler elements.
- *
- * These styles complement the inline styles applied during element creation,
- * providing hover effects, transitions, and print-mode handling.
- */
 const RULER_STYLES = `
 /* Ruler container */
 .${RULER_CLASS_NAMES.ruler} {
@@ -83,7 +77,6 @@ const RULER_STYLES = `
 }
 `;
 
-/** Track whether styles have been injected */
 let rulerStylesInjected = false;
 
 /**

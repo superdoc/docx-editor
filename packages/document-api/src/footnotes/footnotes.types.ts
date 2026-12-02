@@ -4,20 +4,12 @@ import type { TextTarget } from '../types/address.js';
 import type { SDFragment } from '../types/fragment.js';
 import type { InlineNodeAddress } from '../types/base.js';
 
-// ---------------------------------------------------------------------------
-// Address
-// ---------------------------------------------------------------------------
-
 export interface FootnoteAddress {
   kind: 'entity';
   entityType: 'footnote';
   noteId: string;
   noteType?: 'footnote' | 'endnote';
 }
-
-// ---------------------------------------------------------------------------
-// Configuration types (Amendment 6: separate configs with position)
-// ---------------------------------------------------------------------------
 
 export interface FootnoteNumberingConfig {
   format?: 'decimal' | 'lowerRoman' | 'upperRoman' | 'lowerLetter' | 'upperLetter' | 'symbol';
@@ -36,10 +28,6 @@ export interface EndnoteNumberingConfig {
 }
 
 export type FootnoteConfigScope = { kind: 'document' } | { kind: 'section'; sectionId: string };
-
-// ---------------------------------------------------------------------------
-// Input types
-// ---------------------------------------------------------------------------
 
 export interface FootnoteListInput {
   type?: 'footnote' | 'endnote';
@@ -95,10 +83,6 @@ export interface FootnoteConfigureInput {
   numbering?: FootnoteNumberingConfig | EndnoteNumberingConfig;
 }
 
-// ---------------------------------------------------------------------------
-// Info / Domain
-// ---------------------------------------------------------------------------
-
 export interface FootnoteInfo {
   address: FootnoteAddress;
   type: 'footnote' | 'endnote';
@@ -117,10 +101,6 @@ export interface FootnoteDomain {
   references?: InlineNodeAddress[];
 }
 
-// ---------------------------------------------------------------------------
-// Mutation results
-// ---------------------------------------------------------------------------
-
 export interface FootnoteMutationSuccess {
   success: true;
   appliedChangeMode?: 'direct' | 'tracked';
@@ -129,19 +109,11 @@ export interface FootnoteMutationSuccess {
 
 export type FootnoteMutationResult = FootnoteMutationSuccess | AdapterMutationFailure;
 
-// ---------------------------------------------------------------------------
-// Config result
-// ---------------------------------------------------------------------------
-
 export interface FootnoteConfigSuccess {
   success: true;
   appliedChangeMode?: 'direct' | 'tracked';
 }
 
 export type FootnoteConfigResult = FootnoteConfigSuccess | AdapterMutationFailure;
-
-// ---------------------------------------------------------------------------
-// List result
-// ---------------------------------------------------------------------------
 
 export type FootnotesListResult = DiscoveryOutput<FootnoteDomain>;

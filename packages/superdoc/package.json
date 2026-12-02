@@ -1,7 +1,7 @@
 {
   "name": "superdoc",
   "type": "module",
-  "version": "2.29.0",
+  "version": "2.37.0",
   "description": "Browser DOCX editor for reviewing, filling, and editing Word documents.",
   "keywords": [
     "docx editor",
@@ -89,7 +89,24 @@
       "require": "./dist/public/collaboration-worker.cjs"
     },
     "./style.css": "./dist/style.css",
-    "./style.layered.css": "./dist/style.layered.css"
+    "./style.layered.css": "./dist/style.layered.css",
+    "./locales/en.json": "./dist/locales/en.json",
+    "./collaboration": {
+      "types": {
+        "import": "./dist/superdoc/src/public/collaboration.d.ts",
+        "require": "./dist/superdoc/src/public/collaboration.d.cts"
+      },
+      "import": "./dist/public/collaboration.es.js",
+      "require": "./dist/public/collaboration.cjs"
+    },
+    "./collaboration-server": {
+      "types": {
+        "import": "./dist/superdoc/src/public/collaboration-server/bounded-transport.d.ts"
+      },
+      "node": {
+        "import": "./dist/collaboration-server/bounded-transport.js"
+      }
+    }
   },
   "types": "./dist/superdoc/src/public/index.d.ts",
   "typesVersions": {
@@ -108,6 +125,9 @@
       ],
       "collaboration-worker": [
         "./dist/superdoc/src/public/collaboration-worker.d.ts"
+      ],
+      "collaboration": [
+        "./dist/superdoc/src/public/collaboration.d.ts"
       ]
     }
   },
@@ -116,40 +136,42 @@
   "scripts": {
     "dev": "vp dev",
     "dev:orbit": "SUPERDOC_V2_RUNTIME_MODE=source vp dev",
-    "devapp:build": "SUPERDOC_V2_RUNTIME_MODE=source vp build --config vite.config.devapp.js",
-    "devapp:preview": "vp preview --config vite.config.devapp.js --port 9096 --strictPort",
+    "devapp:build": "SUPERDOC_V2_RUNTIME_MODE=source vp build --config vite.config.devapp.ts",
+    "devapp:preview": "vp preview --config vite.config.devapp.ts --port 9096 --strictPort",
     "watch:orbit": "SUPERDOC_V2_RUNTIME_MODE=source vp build --watch",
-    "smoke:v2-resolver": "node ./scripts/smoke-v2-runtime-mode.mjs",
-    "build": "node ./scripts/build-public-superdoc.mjs",
-    "build:npm": "node ./scripts/build-public-superdoc.mjs --surface npm",
+    "smoke:v2-resolver": "node ./scripts/smoke-v2-runtime-mode.mts",
+    "build": "node ./scripts/build-public-superdoc.mts",
+    "build:npm": "node ./scripts/build-public-superdoc.mts --surface npm",
     "build:dev": "SUPERDOC_SKIP_DTS=1 SUPERDOC_NPM_FORMAT=es vp build && SUPERDOC_NPM_FORMAT=cjs vp build",
-    "build:collaboration-upgrade-engine": "vp build --config vite.config.collaboration-upgrade-engine.js",
+    "build:collaboration-upgrade-engine": "vp build --config vite.config.collaboration-upgrade-engine.ts",
     "build:collaboration-validation": "vp build --config vite.config.collaboration-validation.ts",
-    "verify:npm": "node ./scripts/verify-public-npm.mjs",
-    "audit:publish": "node ./scripts/audit-public-output.cjs",
-    "audit:declarations": "node ./scripts/audit-declarations.cjs",
-    "audit:declarations:informational": "node ./scripts/audit-declarations.cjs --informational",
+    "verify:npm": "node ./scripts/verify-public-npm.mts",
+    "audit:publish": "node ./scripts/audit-public-output.mts",
+    "audit:declarations": "node ./scripts/audit-declarations.mts",
+    "audit:declarations:informational": "node ./scripts/audit-declarations.mts --informational",
     "check:jsdoc": "node ./scripts/check-jsdoc.cjs",
-    "check:v2-only": "node ./scripts/check-private-core.cjs",
+    "check:v2-only": "node ./scripts/check-private-core.mts",
     "check:vue": "vue-tsc --noEmit -p tsconfig.vue.json",
     "check:test-types": "vue-tsc --noEmit -p tsconfig.test.json",
     "build:es": "pnpm run build",
     "watch:es": "vp build --watch",
-    "build:cdn": "node ./scripts/build-public-superdoc.mjs --surface cdn",
-    "verify:cdn": "node ./scripts/audit-public-cdn-output.cjs && node ./scripts/audit-cdn-separation.cjs",
-    "watch:cdn": "vp build --watch --config vite.config.cdn.js",
+    "build:cdn": "node ./scripts/build-public-superdoc.mts --surface cdn",
+    "verify:cdn": "node ./scripts/audit-public-cdn-output.mts && node ./scripts/audit-cdn-separation.mts",
+    "watch:cdn": "vp build --watch --config vite.config.cdn.ts",
     "clean": "rm -rf dist dist-cdn",
     "pack:local": "pnpm run pack:es",
     "pack:dist": "pnpm run pack:es",
-    "pack:sealed": "node ./scripts/pack-sealed.mjs",
-    "pack:es": "node ../../scripts/pack-superdoc.mjs",
+    "pack:sealed": "node ./scripts/pack-sealed.mts",
+    "pack:es": "node ../../scripts/pack-superdoc.mts",
     "test": "vp test"
   },
   "dependencies": {
-    "@superdoc/docx-engine": "0.28.0",
+    "@superdoc/docx-engine": "0.36.0",
+    "@types/async-lock": "^1.4.2",
     "@types/ws": "catalog:",
     "eventemitter3": "catalog:",
     "konva": "catalog:",
+    "lib0": "catalog:",
     "pinia": "catalog:",
     "pdfjs-dist": "catalog:",
     "use-sync-external-store": "catalog:",
@@ -159,6 +181,7 @@
   },
   "peerDependencies": {
     "@hocuspocus/provider": "^2.13.6",
+    "@hocuspocus/server": "^2.15.3",
     "@liveblocks/client": "^3.15.5",
     "@liveblocks/yjs": "^3.15.5",
     "pdfjs-dist": "^5.4.296",
@@ -166,6 +189,9 @@
     "yjs": "catalog:"
   },
   "peerDependenciesMeta": {
+    "@hocuspocus/server": {
+      "optional": true
+    },
     "@liveblocks/client": {
       "optional": true
     },
@@ -181,6 +207,7 @@
   },
   "devDependencies": {
     "@hocuspocus/provider": "catalog:",
+    "@hocuspocus/server": "2.15.3",
     "@liveblocks/client": "catalog:",
     "@liveblocks/yjs": "catalog:",
     "@superdoc/common": "workspace:*",

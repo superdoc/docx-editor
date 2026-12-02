@@ -161,7 +161,6 @@ describe('page-number-insert', () => {
 
     const pending = executeFirstPartyCommandAsync(ui, 'page-number-insert');
 
-    // The host queue orders the field against typing only if it is entered now.
     expect(humanInsert).toHaveBeenCalledTimes(1);
     expect(humanInsert).toHaveBeenCalledWith({ instruction: 'PAGE' });
     settleRead(selectionAt(FOOTER));

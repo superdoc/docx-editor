@@ -1,0 +1,4 @@
+div.sd-button-icon role="menuitem" aria-label="Align left"
+div.sd-button-icon role="menuitem" aria-label="Align center"
+div.sd-button-icon role="menuitem" aria-label="Align right"
+div.sd-button-icon role="menuitem" aria-label="Justify"

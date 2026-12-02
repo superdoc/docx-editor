@@ -17,6 +17,9 @@
     "build": "tsc --project tsconfig.json",
     "test": "vp test run"
   },
+  "dependencies": {
+    "@superdoc/common": "workspace:*"
+  },
   "devDependencies": {
     "vite-plus": "catalog:"
   }

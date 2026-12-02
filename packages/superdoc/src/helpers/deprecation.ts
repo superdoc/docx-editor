@@ -1,31 +1,13 @@
-/**
- * Deprecation utilities for steering consumers toward the Document API.
- *
- * ProseMirror will be removed in a future major version. These helpers emit
- * one-time console warnings when deprecated properties are accessed on an
- * editor instance handed to consumer callbacks (onEditorCreate, etc.).
- *
- * Internal code continues to use the raw Editor — only the consumer-facing
- * boundary wraps the editor with a Proxy.
- */
-
 const MIGRATION_URL = 'https://docs.superdoc.dev/guides/migration/document-api';
 
 const _warned = new Set<string>();
 
-/**
- * Log a console.warn once per key. Subsequent calls with the same key are no-ops.
- */
 export function warnOnce(key: string, message: string): void {
   if (_warned.has(key)) return;
   _warned.add(key);
   console.warn(message);
 }
 
-/**
- * Map of deprecated property names to the human-readable access path shown
- * in the warning message.
- */
 const DEPRECATED_PROPERTIES: Readonly<Record<string, string>> = {
   state: 'editor.state',
   view: 'editor.view',
@@ -48,21 +30,11 @@ const rawEditorOf = <T extends object>(editor: WrappedEditor<T> | null | undefin
 const deprecatedName = (prop: string | symbol): string | undefined =>
   typeof prop === 'string' ? DEPRECATED_PROPERTIES[prop] : undefined;
 
-/**
- * Wrap an Editor instance in a Proxy that emits one-time deprecation
- * warnings when consumers access ProseMirror internals or editor commands.
- *
- * The proxy is fully transparent — all property access and method calls are
- * forwarded to the underlying editor. Only the warning side-effect is added.
- *
- * @returns Proxied editor (or the original if null/already wrapped)
- */
 export function createDeprecatedEditorProxy<T extends object | null | undefined>(editor: T): T {
   if (!editor || rawEditorOf(editor)) return editor;
 
   return new Proxy(editor, {
     get(target, prop) {
-      // Escape hatch for internal code that needs the unwrapped editor
       if (prop === RAW_EDITOR) return target;
 
       const name = deprecatedName(prop);
@@ -74,9 +46,6 @@ export function createDeprecatedEditorProxy<T extends object | null | undefined>
         );
       }
 
-      // Bind to target (not receiver/proxy) so private-field brand checks
-      // on the Editor class work correctly. Cache the bound function so
-      // repeated access returns the same reference (preserves identity).
       const value: unknown = Reflect.get(target, prop, target);
       if (typeof value === 'function') {
         let cache = _boundFns.get(target);
@@ -94,10 +63,6 @@ export function createDeprecatedEditorProxy<T extends object | null | undefined>
   });
 }
 
-/**
- * Unwrap a potentially proxied editor back to the raw Editor instance.
- * Safe to call on an already-raw editor — returns it unchanged.
- */
 export function unwrapEditor<T extends object>(editor: T | null | undefined): T | null | undefined {
   return rawEditorOf(editor) ?? editor;
 }

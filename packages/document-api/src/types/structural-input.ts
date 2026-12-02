@@ -13,10 +13,6 @@ import type { SDFragment } from './fragment.js';
 import type { Placement, NestingPolicy } from './placement.js';
 import type { BodyStoryLocator, StoryLocator } from './story.types.js';
 
-// ---------------------------------------------------------------------------
-// Structural insert input
-// ---------------------------------------------------------------------------
-
 /** Structural shape for the insert operation. */
 export interface SDInsertInput {
   /** Optional insertion target. When omitted, inserts at the end of the document. */
@@ -30,10 +26,6 @@ export interface SDInsertInput {
   /** Nesting policy. Defaults to { tables: 'forbid' }. */
   nestingPolicy?: NestingPolicy;
 }
-
-// ---------------------------------------------------------------------------
-// Structural replace input
-// ---------------------------------------------------------------------------
 
 /** Structural shape for the replace operation. */
 type StructuralReplaceLocator =

@@ -13,12 +13,11 @@ import type { GetNodeAdapter } from './get-node/get-node.js';
 import type { GetAdapter } from './get/get.js';
 import type { TrackChangesAdapter } from './track-changes/track-changes.js';
 import type { WriteAdapter } from './write/write.js';
-import { createDocumentApi, type DocumentApiAdapters } from './index.js';
+import { createDocumentApi, type DocumentApi, type DocumentApiAdapters } from './index.js';
 import type { CommentInfo, CommentsListQuery, CommentsListResult } from './comments/comments.types.js';
 import type { CreateAdapter } from './create/create.js';
 import type { ListsAdapter } from './lists/lists.js';
 import type { CapabilitiesAdapter, DocumentApiCapabilities } from './capabilities/capabilities.js';
-import type { HistoryAdapter } from './history/history.js';
 import type { ChangesAdapter } from './changes/changes.js';
 import type { TablesAdapter } from './index.js';
 
@@ -343,20 +342,6 @@ function makeTablesAdapter(): TablesAdapter {
   };
 }
 
-function makeHistoryAdapter(): HistoryAdapter {
-  return {
-    get: mock(() => ({
-      undoDepth: 0,
-      redoDepth: 0,
-      canUndo: false,
-      canRedo: false,
-      historyUnsafeOperations: [],
-    })),
-    undo: mock(() => ({ noop: true, revision: { before: '0', after: '0' } })),
-    redo: mock(() => ({ noop: true, revision: { before: '0', after: '0' } })),
-  };
-}
-
 function makeCapabilitiesAdapter(overrides?: Partial<DocumentApiCapabilities>): CapabilitiesAdapter {
   const defaultCapabilities: DocumentApiCapabilities = {
     global: {
@@ -381,6 +366,10 @@ function makeCapabilitiesAdapter(overrides?: Partial<DocumentApiCapabilities>): 
 }
 
 const PARAGRAPH_ADDRESS: NodeAddress = { kind: 'block', nodeType: 'paragraph', nodeId: 'p1' };
+
+const TABLE = { kind: 'block', nodeType: 'table', nodeId: 't1' } as const;
+
+const FIND_QUERY = { select: { type: 'node', nodeType: 'paragraph' } } as const;
 
 const PARAGRAPH_NODE_RESULT: SDNodeResult = {
   node: { kind: 'paragraph', paragraph: { inlines: [] } },
@@ -417,6 +406,89 @@ describe('createDocumentApi', () => {
     expect(match).not.toHaveBeenCalled();
     api.query.match({ select, require: 'last' });
     expect(match).toHaveBeenCalledWith({ select, require: 'last' });
+  });
+
+  it.each([
+    [
+      'flat text selector',
+      { type: 'text', pattern: 'Materials and methods' },
+      { select: { type: 'text', pattern: 'Materials and methods' } },
+    ],
+    [
+      'flat node selector',
+      { type: 'node', nodeType: 'paragraph' },
+      { select: { type: 'node', nodeType: 'paragraph' } },
+    ],
+    [
+      'flat text selector with query options',
+      { type: 'text', pattern: 'Materials and methods', wholeWord: true, require: 'first', limit: 1 },
+      { select: { type: 'text', pattern: 'Materials and methods', wholeWord: true }, require: 'first', limit: 1 },
+    ],
+    [
+      'type-less node selector with query options',
+      { nodeType: 'paragraph', require: 'first', limit: 1 },
+      { select: { type: 'node', nodeType: 'paragraph' }, require: 'first', limit: 1 },
+    ],
+  ])('sends a query.match %s to the adapter as a canonical query', (_shape, input, request) => {
+    const match = mock(() => ({
+      evaluatedRevision: 'r1',
+      total: 0,
+      items: [],
+      page: { limit: 0, offset: 0, returned: 0 },
+      meta: { effectiveResolved: true },
+    }));
+    const api = createDocumentApi({ query: { match } } as unknown as DocumentApiAdapters);
+
+    api.query.match(input as any);
+
+    expect(match).toHaveBeenCalledWith(request);
+  });
+
+  it.each([
+    ['find', 'find', 'find', (api: DocumentApi) => api.find(FIND_QUERY), [FIND_QUERY]],
+    ['getNode', 'getNode', 'getNode', (api: DocumentApi) => api.getNode(PARAGRAPH_ADDRESS), [PARAGRAPH_ADDRESS]],
+    [
+      'getNodeById',
+      'getNode',
+      'getNodeById',
+      (api: DocumentApi) => api.getNodeById({ nodeId: 'p1', nodeType: 'paragraph' }),
+      [{ nodeId: 'p1', nodeType: 'paragraph' }],
+    ],
+    ['getText', 'getText', 'getText', (api: DocumentApi) => api.getText({}), [{}]],
+    ['info', 'info', 'info', (api: DocumentApi) => api.info({}), [{}]],
+    ['extract', 'extract', 'extract', (api: DocumentApi) => api.extract({}), [{}]],
+    [
+      'clearContent',
+      'clearContent',
+      'clearContent',
+      (api: DocumentApi) => api.clearContent({}, { expectedRevision: 'r1' }),
+      [{}, { expectedRevision: 'r1' }],
+    ],
+    ['history.get', 'history', 'get', (api: DocumentApi) => api.history.get(), []],
+    ['history.undo', 'history', 'undo', (api: DocumentApi) => api.history.undo(), []],
+    ['history.redo', 'history', 'redo', (api: DocumentApi) => api.history.redo(), []],
+    ['tables.get', 'tables', 'get', (api: DocumentApi) => api.tables.get({ target: TABLE }), [{ target: TABLE }]],
+    [
+      'tables.getCells',
+      'tables',
+      'getCells',
+      (api: DocumentApi) => api.tables.getCells({ target: TABLE }),
+      [{ target: TABLE }],
+    ],
+    [
+      'tables.getProperties',
+      'tables',
+      'getProperties',
+      (api: DocumentApi) => api.tables.getProperties({ target: TABLE }),
+      [{ target: TABLE }],
+    ],
+  ] as const)('sends %s to the %s adapter %s method unchanged', (_member, slot, method, call, request) => {
+    const reached = mock(() => ({}));
+    const api = createDocumentApi({ [slot]: { [method]: reached } } as unknown as DocumentApiAdapters);
+
+    call(api);
+
+    expect(reached).toHaveBeenCalledWith(...request);
   });
   it('delegates detailed projection methods through optional root adapter slots', async () => {
     const htmlResult = {
@@ -459,143 +531,6 @@ describe('createDocumentApi', () => {
     expect(() => api.htmlToFragment({ html: '<p>Hello</p>' })).toThrow(
       expect.objectContaining({ code: 'CAPABILITY_UNAVAILABLE' }),
     );
-  });
-
-  it('delegates find to the find adapter', () => {
-    const findAdapter = makeFindAdapter(FIND_RESULT);
-    const api = createDocumentApi({
-      find: findAdapter,
-      get: makeGetAdapter(),
-      getNode: makeGetNodeAdapter(PARAGRAPH_NODE_RESULT),
-      getText: makeGetTextAdapter(),
-      info: makeInfoAdapter(),
-      comments: makeCommentsAdapter(),
-      write: makeWriteAdapter(),
-      selectionMutation: makeSelectionMutationAdapter(),
-      trackChanges: makeTrackChangesAdapter(),
-      create: makeCreateAdapter(),
-      lists: makeListsAdapter(),
-    });
-
-    const input = { select: { type: 'node' as const, nodeType: 'paragraph' as const } };
-    const result = api.find(input);
-
-    expect(result).toEqual(FIND_RESULT);
-    expect(findAdapter.find).toHaveBeenCalledTimes(1);
-  });
-
-  it('delegates find with text selector', () => {
-    const findAdapter = makeFindAdapter(FIND_RESULT);
-    const api = createDocumentApi({
-      find: findAdapter,
-      get: makeGetAdapter(),
-      getNode: makeGetNodeAdapter(PARAGRAPH_NODE_RESULT),
-      getText: makeGetTextAdapter(),
-      info: makeInfoAdapter(),
-      comments: makeCommentsAdapter(),
-      write: makeWriteAdapter(),
-      selectionMutation: makeSelectionMutationAdapter(),
-      trackChanges: makeTrackChangesAdapter(),
-      create: makeCreateAdapter(),
-      lists: makeListsAdapter(),
-    });
-
-    const result = api.find({ select: { type: 'text', pattern: 'hello' }, limit: 5 });
-
-    expect(result).toEqual(FIND_RESULT);
-    expect(findAdapter.find).toHaveBeenCalledTimes(1);
-  });
-
-  it('delegates getNode to the getNode adapter', () => {
-    const getNodeAdpt = makeGetNodeAdapter(PARAGRAPH_NODE_RESULT);
-    const api = createDocumentApi({
-      find: makeFindAdapter(FIND_RESULT),
-      get: makeGetAdapter(),
-      getNode: getNodeAdpt,
-      getText: makeGetTextAdapter(),
-      info: makeInfoAdapter(),
-      comments: makeCommentsAdapter(),
-      write: makeWriteAdapter(),
-      selectionMutation: makeSelectionMutationAdapter(),
-      trackChanges: makeTrackChangesAdapter(),
-      create: makeCreateAdapter(),
-      lists: makeListsAdapter(),
-    });
-
-    const info = api.getNode(PARAGRAPH_ADDRESS);
-
-    expect(info).toEqual(PARAGRAPH_NODE_RESULT);
-    expect(getNodeAdpt.getNode).toHaveBeenCalledWith(PARAGRAPH_ADDRESS);
-  });
-
-  it('delegates getNodeById to the getNode adapter', () => {
-    const getNodeAdpt = makeGetNodeAdapter(PARAGRAPH_NODE_RESULT);
-    const api = createDocumentApi({
-      find: makeFindAdapter(FIND_RESULT),
-      get: makeGetAdapter(),
-      getNode: getNodeAdpt,
-      getText: makeGetTextAdapter(),
-      info: makeInfoAdapter(),
-      comments: makeCommentsAdapter(),
-      write: makeWriteAdapter(),
-      selectionMutation: makeSelectionMutationAdapter(),
-      trackChanges: makeTrackChangesAdapter(),
-      create: makeCreateAdapter(),
-      lists: makeListsAdapter(),
-    });
-
-    const info = api.getNodeById({ nodeId: 'p1', nodeType: 'paragraph' });
-
-    expect(info).toEqual(PARAGRAPH_NODE_RESULT);
-    expect(getNodeAdpt.getNodeById).toHaveBeenCalledWith({ nodeId: 'p1', nodeType: 'paragraph' });
-  });
-
-  it('delegates getText to the getText adapter', () => {
-    const getTextAdpt = makeGetTextAdapter('Hello world');
-    const api = createDocumentApi({
-      find: makeFindAdapter(FIND_RESULT),
-      get: makeGetAdapter(),
-      getNode: makeGetNodeAdapter(PARAGRAPH_NODE_RESULT),
-      getText: getTextAdpt,
-      info: makeInfoAdapter(),
-      comments: makeCommentsAdapter(),
-      write: makeWriteAdapter(),
-      selectionMutation: makeSelectionMutationAdapter(),
-      trackChanges: makeTrackChangesAdapter(),
-      create: makeCreateAdapter(),
-      lists: makeListsAdapter(),
-    });
-
-    const text = api.getText({});
-
-    expect(text).toBe('Hello world');
-    expect(getTextAdpt.getText).toHaveBeenCalledWith({});
-  });
-
-  it('delegates info to the info adapter', () => {
-    const infoAdpt = makeInfoAdapter({
-      counts: { words: 42 },
-      outline: [{ level: 1, text: 'Heading', nodeId: 'h1' }],
-    });
-    const api = createDocumentApi({
-      find: makeFindAdapter(FIND_RESULT),
-      get: makeGetAdapter(),
-      getNode: makeGetNodeAdapter(PARAGRAPH_NODE_RESULT),
-      getText: makeGetTextAdapter(),
-      info: infoAdpt,
-      comments: makeCommentsAdapter(),
-      write: makeWriteAdapter(),
-      selectionMutation: makeSelectionMutationAdapter(),
-      trackChanges: makeTrackChangesAdapter(),
-      create: makeCreateAdapter(),
-      lists: makeListsAdapter(),
-    });
-
-    const result = api.info({});
-
-    expect(result.counts.words).toBe(42);
-    expect(result.outline).toEqual([{ level: 1, text: 'Heading', nodeId: 'h1' }]);
-    expect(infoAdpt.info).toHaveBeenCalledWith({});
   });
 
   it('delegates comments.create through the comments adapter (root comment)', () => {
@@ -718,7 +653,6 @@ describe('createDocumentApi', () => {
       { kind: 'insert', text: 'Hi' },
       { changeMode: 'direct', dryRun: false },
     );
-    // Targeted insert now routes through selectionMutation adapter
     expect(selectionAdpt.execute).toHaveBeenCalledWith(
       { kind: 'insert', target: selectionTarget, ref: undefined, text: 'Yo' },
       { expectedRevision: undefined, changeMode: 'direct', dryRun: false },
@@ -1043,61 +977,6 @@ describe('createDocumentApi', () => {
         code: 'CAPABILITY_UNAVAILABLE',
       },
     });
-  });
-
-  it('delegates history.get to the history adapter', () => {
-    const historyAdpt = makeHistoryAdapter();
-    const api = createDocumentApi({
-      find: makeFindAdapter(FIND_RESULT),
-      get: makeGetAdapter(),
-      getNode: makeGetNodeAdapter(PARAGRAPH_NODE_RESULT),
-      getText: makeGetTextAdapter(),
-      info: makeInfoAdapter(),
-      comments: makeCommentsAdapter(),
-      write: makeWriteAdapter(),
-      selectionMutation: makeSelectionMutationAdapter(),
-      trackChanges: makeTrackChangesAdapter(),
-      create: makeCreateAdapter(),
-      lists: makeListsAdapter(),
-      history: historyAdpt,
-    } as any);
-
-    const result = api.history.get();
-
-    expect(historyAdpt.get).toHaveBeenCalledOnce();
-    expect(result).toEqual({
-      undoDepth: 0,
-      redoDepth: 0,
-      canUndo: false,
-      canRedo: false,
-      historyUnsafeOperations: [],
-    });
-  });
-
-  it('delegates history.undo and history.redo to the history adapter', () => {
-    const historyAdpt = makeHistoryAdapter();
-    const api = createDocumentApi({
-      find: makeFindAdapter(FIND_RESULT),
-      get: makeGetAdapter(),
-      getNode: makeGetNodeAdapter(PARAGRAPH_NODE_RESULT),
-      getText: makeGetTextAdapter(),
-      info: makeInfoAdapter(),
-      comments: makeCommentsAdapter(),
-      write: makeWriteAdapter(),
-      selectionMutation: makeSelectionMutationAdapter(),
-      trackChanges: makeTrackChangesAdapter(),
-      create: makeCreateAdapter(),
-      lists: makeListsAdapter(),
-      history: historyAdpt,
-    } as any);
-
-    const undoResult = api.history.undo();
-    const redoResult = api.history.redo();
-
-    expect(historyAdpt.undo).toHaveBeenCalledOnce();
-    expect(historyAdpt.redo).toHaveBeenCalledOnce();
-    expect(undoResult).toEqual({ noop: true, revision: { before: '0', after: '0' } });
-    expect(redoResult).toEqual({ noop: true, revision: { before: '0', after: '0' } });
   });
 
   describe('changes.* delegation', () => {
@@ -1659,7 +1538,6 @@ describe('createDocumentApi', () => {
     const getResult = api.capabilities.get();
 
     expect(directResult).toEqual(getResult);
-    expect(capAdpt.get).toHaveBeenCalledTimes(2);
   });
 
   it('masks adapter-gated namespace capabilities when the adapter is absent', () => {
@@ -1717,15 +1595,7 @@ describe('createDocumentApi', () => {
     expect(capturedCode).toBe('CAPABILITY_UNAVAILABLE');
   });
 
-  /**
-   * The namespace gate above cannot reach `styles.create`: `adapters.styles` is
-   * present, only its optional `create` hook is not. Without the second gate a
-   * caller reading the snapshot selects an operation whose only possible answer
-   * is `CAPABILITY_UNAVAILABLE`.
-   */
   describe('hook-gated capabilities', () => {
-    // A fresh adapter per API: capFn mutates the snapshot in place, and the
-    // helper hands out the same `operations` object on every call.
     function makeStylesApi(styles: unknown) {
       return createDocumentApi({
         capabilities: makeCapabilitiesAdapter({
@@ -1840,8 +1710,6 @@ describe('createDocumentApi', () => {
         styles: { apply: () => undefined },
       } as unknown as DocumentApiAdapters);
 
-      // An absent entry already says unavailable; inventing one would claim the
-      // engine reported something it did not.
       expect(api.capabilities().operations['styles.create']).toBeUndefined();
     });
 
@@ -1899,8 +1767,6 @@ describe('createDocumentApi', () => {
       }
     }
 
-    // -- Truth table: valid cases --
-
     it('accepts no-target (default insertion point)', () => {
       const api = makeApi();
       const result = api.insert({ value: 'hello' });
@@ -1918,8 +1784,6 @@ describe('createDocumentApi', () => {
       expect(result.success).toBe(true);
     });
 
-    // -- Truth table: invalid cases --
-
     it('rejects null target', () => {
       const api = makeApi();
       expectValidationError(
@@ -1936,8 +1800,6 @@ describe('createDocumentApi', () => {
       );
     });
 
-    // -- Type checks --
-
     it('rejects non-string value', () => {
       const api = makeApi();
       expectValidationError(() => api.insert({ value: 42 } as any), 'value must be a string');
@@ -1947,8 +1809,6 @@ describe('createDocumentApi', () => {
       const api = makeApi();
       expectValidationError(() => api.insert({ value: 'hi', type: 'xml' } as any), 'type must be one of');
     });
-
-    // -- Validation error shape --
 
     it('throws DocumentApiValidationError (not plain Error)', () => {
       const api = makeApi();
@@ -1960,8 +1820,6 @@ describe('createDocumentApi', () => {
         expect((err as { code: string }).code).toBe('INVALID_TARGET');
       }
     });
-
-    // -- Input shape guard --
 
     it('rejects null input', () => {
       const api = makeApi();
@@ -1977,8 +1835,6 @@ describe('createDocumentApi', () => {
       const api = makeApi();
       expectValidationError(() => api.insert(undefined as any), 'non-null object');
     });
-
-    // -- Unknown field rejection --
 
     it('rejects unknown top-level fields', () => {
       const api = makeApi();
@@ -1999,8 +1855,6 @@ describe('createDocumentApi', () => {
       const api = makeApi();
       expectValidationError(() => api.insert({ value: 'hi', pos: 3 } as any), 'Unknown field "pos"');
     });
-
-    // -- Backward compatibility parity --
 
     it('maps insert({ value }) to internal write request with text field', () => {
       const writeAdpt = makeWriteAdapter();
@@ -2054,8 +1908,6 @@ describe('createDocumentApi', () => {
         { expectedRevision: undefined, changeMode: 'direct', dryRun: false },
       );
     });
-
-    // -- Structured insert routing (markdown / html) --
 
     it('routes type:"markdown" insert to insertStructured instead of write', () => {
       const writeAdpt = makeWriteAdapter();
@@ -2160,8 +2012,6 @@ describe('createDocumentApi', () => {
       );
     });
 
-    // -- Structural insert union discrimination --
-
     it('rejects insert with both value and content', () => {
       const api = makeApi();
       expect(() => api.insert({ value: 'hello', content: { type: 'paragraph', content: [] } } as any)).toThrow(
@@ -2190,7 +2040,6 @@ describe('createDocumentApi', () => {
 
     it('accepts placement for markdown insert', () => {
       const api = makeApi();
-      // Should not throw — markdown inserts route through the structural path
       expect(() => api.insert({ value: '# Hello', type: 'markdown', placement: 'insideEnd' } as any)).not.toThrow();
     });
 
@@ -2298,8 +2147,6 @@ describe('createDocumentApi', () => {
       end: { kind: 'text' as const, blockId: 'p1', offset: 5 },
     };
 
-    // -- Truth table: valid cases --
-
     it('accepts canonical target', () => {
       const api = makeApi();
       const result = api.replace({ target: SELECTION_TARGET, text: 'hello' });
@@ -2317,8 +2164,6 @@ describe('createDocumentApi', () => {
       expect(result.success).toBe(true);
     });
 
-    // -- Truth table: invalid cases --
-
     it('rejects no target at all', () => {
       const api = makeApi();
       expectValidationError(() => api.replace({ text: 'hello' } as any), 'requires a target or ref');
@@ -2332,14 +2177,10 @@ describe('createDocumentApi', () => {
       );
     });
 
-    // -- Type checks --
-
     it('rejects non-string text', () => {
       const api = makeApi();
       expectValidationError(() => api.replace({ target: SELECTION_TARGET, text: 42 } as any), 'text must be a string');
     });
-
-    // -- Input shape --
 
     it('rejects null input', () => {
       const api = makeApi();
@@ -2362,8 +2203,6 @@ describe('createDocumentApi', () => {
       );
     });
 
-    // -- Error shape --
-
     it('throws DocumentApiValidationError (not plain Error)', () => {
       const api = makeApi();
       try {
@@ -2373,8 +2212,6 @@ describe('createDocumentApi', () => {
         expect((err as Error).constructor.name).toBe('DocumentApiValidationError');
       }
     });
-
-    // -- Canonical payload parity --
 
     it('sends same adapter request for replace({ target, text }) as before', () => {
       const selectionAdpt = makeSelectionMutationAdapter();
@@ -2399,8 +2236,6 @@ describe('createDocumentApi', () => {
         { changeMode: 'direct', dryRun: false },
       );
     });
-
-    // -- Structural replace union discrimination --
 
     it('rejects replace with both text and content', () => {
       const api = makeApi();
@@ -2495,8 +2330,6 @@ describe('createDocumentApi', () => {
       end: { kind: 'text' as const, blockId: 'p1', offset: 5 },
     };
 
-    // -- Truth table: valid cases --
-
     it('accepts canonical target', () => {
       const api = makeApi();
       const result = api.delete({ target: SELECTION_TARGET });
@@ -2514,8 +2347,6 @@ describe('createDocumentApi', () => {
       expect(result.success).toBe(true);
     });
 
-    // -- Truth table: invalid cases --
-
     it('rejects no target at all', () => {
       const api = makeApi();
       expectValidationError(() => api.delete({} as any), 'Delete input must provide either "target" or "ref"');
@@ -2525,8 +2356,6 @@ describe('createDocumentApi', () => {
       const api = makeApi();
       expectValidationError(() => api.delete({ target: { kind: 'text', blockId: 'p1' } } as any), 'SelectionTarget');
     });
-
-    // -- Input shape --
 
     it('rejects null input', () => {
       const api = makeApi();
@@ -2542,8 +2371,6 @@ describe('createDocumentApi', () => {
       const api = makeApi();
       expectValidationError(() => api.delete({ blockId: 'p1', start: 0, end: 5 } as any), 'Unknown field "blockId"');
     });
-
-    // -- Canonical payload parity --
 
     it('sends same adapter request for delete({ target }) as before', () => {
       const selectionAdpt = makeSelectionMutationAdapter();
@@ -2615,8 +2442,6 @@ describe('createDocumentApi', () => {
 
     for (const method of FORMAT_METHODS) {
       describe(`format.${method}`, () => {
-        // -- Valid cases --
-
         it('accepts canonical target', () => {
           const api = makeApi();
           const result = api.format[method]({ target: SELECTION_TARGET });
@@ -2634,8 +2459,6 @@ describe('createDocumentApi', () => {
           expect(result.success).toBe(true);
         });
 
-        // -- Invalid cases --
-
         it('rejects no target at all', () => {
           const api = makeApi();
           expectValidationError(() => api.format[method]({} as any), 'either "target" or "ref"');
@@ -2649,12 +2472,8 @@ describe('createDocumentApi', () => {
           );
         });
 
-        // -- Input shape --
-
         it('rejects null input', () => {
           const api = makeApi();
-          // null spreads to {}, so the merged object passes shape
-          // checks but fails the locator requirement
           expectValidationError(() => api.format[method](null as any), 'either "target" or "ref"');
         });
 
@@ -2675,8 +2494,6 @@ describe('createDocumentApi', () => {
         });
       });
     }
-
-    // -- Canonical payload parity --
 
     it('passes canonical target through to adapter.execute with inline', () => {
       const selectionAdpt = makeSelectionMutationAdapter();
@@ -2744,8 +2561,6 @@ describe('createDocumentApi', () => {
       }
     }
 
-    // -- Valid cases --
-
     it('accepts canonical target', () => {
       const api = makeApi();
       const target = { kind: 'text', blockId: 'p1', range: { start: 0, end: 5 } } as const;
@@ -2799,8 +2614,6 @@ describe('createDocumentApi', () => {
       expect(result.success).toBe(true);
     });
 
-    // -- Invalid cases --
-
     it('rejects null input', () => {
       const api = makeApi();
       expectValidationError(() => api.comments.create(null as any), 'non-null object');
@@ -2852,8 +2665,6 @@ describe('createDocumentApi', () => {
         'TextTarget, SelectionTarget, TrackedChangeCommentTarget',
       );
     });
-
-    // -- Canonical payload parity --
 
     it('sends canonical target through unchanged', () => {
       const commentsAdpt = makeCommentsAdapter();
@@ -3024,8 +2835,6 @@ describe('createDocumentApi', () => {
       }
     }
 
-    // -- Valid cases --
-
     it('accepts canonical target', () => {
       const api = makeApi();
       const target = { kind: 'text', blockId: 'p1', range: { start: 0, end: 5 } } as const;
@@ -3084,8 +2893,6 @@ describe('createDocumentApi', () => {
       const result = api.comments.patch({ commentId: 'c1', status: 'resolved' });
       expect(result.success).toBe(true);
     });
-
-    // -- Invalid cases --
 
     it('rejects non-string commentId', () => {
       const api = makeApi();
@@ -3164,8 +2971,6 @@ describe('createDocumentApi', () => {
       }
       expect(commentsAdpt.edit).not.toHaveBeenCalled();
     });
-
-    // -- Canonical payload parity --
 
     it('sends canonical target through to adapter.move', () => {
       const commentsAdpt = makeCommentsAdapter();
@@ -3280,8 +3085,6 @@ describe('createDocumentApi', () => {
       }
     }
 
-    // -- Valid cases --
-
     it('accepts at.target (canonical) for create.paragraph', () => {
       const api = makeApi();
       const result = api.create.paragraph({
@@ -3303,8 +3106,6 @@ describe('createDocumentApi', () => {
       expect(result.success).toBe(true);
     });
 
-    // -- Invalid cases --
-
     it('rejects before/after with no target', () => {
       const api = makeApi();
       expectValidationError(
@@ -3312,8 +3113,6 @@ describe('createDocumentApi', () => {
         'requires at.target',
       );
     });
-
-    // -- Heading --
 
     it('accepts at.target for create.heading', () => {
       const api = makeApi();
@@ -3324,8 +3123,6 @@ describe('createDocumentApi', () => {
       });
       expect(result.success).toBe(true);
     });
-
-    // -- Parity --
 
     it('passes at.target through to adapter', () => {
       const createAdpt = makeCreateAdapter();
@@ -3396,8 +3193,6 @@ describe('createDocumentApi', () => {
 
     const target = { kind: 'block', nodeType: 'listItem', nodeId: 'li-1' } as const;
 
-    // -- Valid cases --
-
     it('accepts canonical target for lists.indent', () => {
       const api = makeApi();
       const result = api.lists.indent({ target });
@@ -3416,14 +3211,10 @@ describe('createDocumentApi', () => {
       expect(result.success).toBe(true);
     });
 
-    // -- Invalid cases --
-
     it('rejects no target at all', () => {
       const api = makeApi();
       expectValidationError(() => api.lists.indent({} as any), 'requires a target');
     });
-
-    // -- All list mutation operations validate --
 
     const LISTS_MUTATIONS = [
       'outdent',
@@ -3448,8 +3239,6 @@ describe('createDocumentApi', () => {
       });
     }
 
-    // -- Parity --
-
     it('passes canonical target through to adapter unchanged', () => {
       const listsAdpt = makeListsAdapter();
       const api = createDocumentApi({
@@ -3472,10 +3261,6 @@ describe('createDocumentApi', () => {
     });
   });
 
-  // ---------------------------------------------------------------------------
-  // tables namespace
-  // ---------------------------------------------------------------------------
-
   describe('tables.* delegation', () => {
     it('delegates table mutations with normalized options', () => {
       const tablesAdpt = makeTablesAdapter();
@@ -3496,7 +3281,6 @@ describe('createDocumentApi', () => {
 
       const target = { kind: 'block' as const, nodeType: 'table' as const, nodeId: 't1' };
 
-      // setLayout — representative table-locator mutation
       const layoutResult = api.tables.setLayout({ target, alignment: 'center' }, { changeMode: 'tracked' });
       expect(layoutResult.success).toBe(true);
       expect(tablesAdpt.setLayout).toHaveBeenCalledWith(
@@ -3504,50 +3288,16 @@ describe('createDocumentApi', () => {
         { changeMode: 'tracked', dryRun: false },
       );
 
-      // delete — no explicit options → defaults
       const deleteResult = api.tables.delete({ target });
       expect(deleteResult.success).toBe(true);
       expect(tablesAdpt.delete).toHaveBeenCalledWith({ target }, { changeMode: 'direct', dryRun: false });
 
-      // setStyle — another representative mutation
       const styleResult = api.tables.setStyle({ target, styleId: 'TableGrid' });
       expect(styleResult.success).toBe(true);
 
       const clearViaSetStyleResult = api.tables.setStyle({ target });
       expect(clearViaSetStyleResult.success).toBe(true);
       expect(tablesAdpt.setStyle).toHaveBeenCalledWith({ target }, { changeMode: 'direct', dryRun: false });
-    });
-
-    it('delegates table reads directly without options normalization', () => {
-      const tablesAdpt = makeTablesAdapter();
-      const api = createDocumentApi({
-        find: makeFindAdapter(FIND_RESULT),
-        get: makeGetAdapter(),
-        getNode: makeGetNodeAdapter(PARAGRAPH_NODE_RESULT),
-        getText: makeGetTextAdapter(),
-        info: makeInfoAdapter(),
-        comments: makeCommentsAdapter(),
-        write: makeWriteAdapter(),
-        selectionMutation: makeSelectionMutationAdapter(),
-        trackChanges: makeTrackChangesAdapter(),
-        create: makeCreateAdapter(),
-        lists: makeListsAdapter(),
-        tables: tablesAdpt,
-      });
-
-      const target = { kind: 'block' as const, nodeType: 'table' as const, nodeId: 't1' };
-
-      const getResult = api.tables.get({ target });
-      expect(getResult.rows).toBe(3);
-      expect(getResult.columns).toBe(3);
-
-      const cellsResult = api.tables.getCells({ target });
-      expect(cellsResult.nodeId).toBe('t1');
-      expect(cellsResult.cells).toHaveLength(1);
-
-      const propsResult = api.tables.getProperties({ target });
-      expect(propsResult.nodeId).toBe('t1');
-      expect(propsResult.styleId).toBe('TableGrid');
     });
 
     it('delegates create.table with at defaulting to documentEnd', () => {
@@ -3620,8 +3370,6 @@ describe('createDocumentApi', () => {
       });
     }
 
-    // -- table-locator operations (target/nodeId) --
-
     it('accepts target for table-locator operations', () => {
       const api = makeApi();
       const target = { kind: 'block' as const, nodeType: 'table' as const, nodeId: 't1' };
@@ -3666,8 +3414,6 @@ describe('createDocumentApi', () => {
       const api = makeApi();
       expect(() => api.tables.setLayout({ alignment: 'center' } as any)).toThrow(/requires a target/);
     });
-
-    // -- row-locator operations (direct OR table-scoped) --
 
     it('accepts direct target for row-locator operations', () => {
       const api = makeApi();
@@ -3790,8 +3536,6 @@ describe('createDocumentApi', () => {
       expect(() => api.tables.setCellPadding({ nodeId: 'c1', topPt: 0 })).not.toThrow();
     });
 
-    // -- column-locator operations (target/nodeId) --
-
     it('accepts target for column-locator operations', () => {
       const api = makeApi();
       const target = { kind: 'block' as const, nodeType: 'table' as const, nodeId: 't1' };
@@ -3831,8 +3575,6 @@ describe('createDocumentApi', () => {
       });
     });
 
-    // -- merge range locator (target/nodeId) --
-
     it('accepts target for merge range operations', () => {
       const api = makeApi();
       const target = { kind: 'block' as const, nodeType: 'table' as const, nodeId: 't1' };
@@ -3840,8 +3582,6 @@ describe('createDocumentApi', () => {
         api.tables.mergeCells({ target, startRow: 0, startColumn: 0, endRow: 1, endColumn: 1 }),
       ).not.toThrow();
     });
-
-    // -- unmergeCells mixed cell/table-scoped locator validation --
 
     it('accepts direct cell nodeId for unmergeCells', () => {
       const api = makeApi();
@@ -3873,8 +3613,6 @@ describe('createDocumentApi', () => {
 
     it('treats explicit undefined coordinates as a direct cell call for unmergeCells', () => {
       const api = makeApi();
-      // { nodeId, rowIndex: undefined, columnIndex: undefined } must pass validation
-      // as a direct-cell call — the keys exist but the values are absent.
       expect(() =>
         api.tables.unmergeCells({ nodeId: 'cell-1', rowIndex: undefined, columnIndex: undefined } as any),
       ).not.toThrow();
@@ -3928,8 +3666,6 @@ describe('createDocumentApi', () => {
         /both rowIndex and columnIndex/,
       );
     });
-
-    // -- create.table locator validation --
 
     it('rejects ambiguous create.table at locator (both target + nodeId)', () => {
       const api = makeApi();

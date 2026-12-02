@@ -1,0 +1,6 @@
+div.none-option role="menuitem" aria-label="Borrar la selección de color" "Ninguno"
+div.sd-option-row role="group"
+  div.sd-option role="menuitem" aria-label="negro"
+span.option-grid-ctn__subtitle "Colores personalizados"
+div.sd-option-row role="group"
+  div.sd-option role="menuitem" aria-label="negro"

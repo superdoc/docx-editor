@@ -1,10 +1,3 @@
-/**
- * OOXML z-index normalization utilities.
- *
- * OOXML stores z-order as large relativeHeight numbers (base ~251658240).
- * These helpers convert to small positive CSS z-index values.
- */
-
 import type { ImageBlock, DrawingBlock } from './index.js';
 
 /** Checks whether `value` is a non-null, non-array object. */

@@ -16,10 +16,6 @@ const withStyles = (styles: Record<string, { type?: string; default?: boolean }>
   styles: Object.fromEntries(Object.entries(styles).map(([id, def]) => [id, { styleId: id, ...def }])),
 });
 
-// ──────────────────────────────────────────────────────────────────────────────
-// isKnownTableStyleId
-// ──────────────────────────────────────────────────────────────────────────────
-
 describe('isKnownTableStyleId', () => {
   it('returns true for a valid table style', () => {
     const styles = withStyles({ TableGrid: { type: 'table' } });
@@ -43,10 +39,6 @@ describe('isKnownTableStyleId', () => {
   });
 });
 
-// ──────────────────────────────────────────────────────────────────────────────
-// findTypeDefaultTableStyleId
-// ──────────────────────────────────────────────────────────────────────────────
-
 describe('findTypeDefaultTableStyleId', () => {
   it('finds the style with type=table and default=true', () => {
     const styles = withStyles({
@@ -69,10 +61,6 @@ describe('findTypeDefaultTableStyleId', () => {
     expect(findTypeDefaultTableStyleId(null)).toBeNull();
   });
 });
-
-// ──────────────────────────────────────────────────────────────────────────────
-// resolveExistingTableEffectiveStyleId
-// ──────────────────────────────────────────────────────────────────────────────
 
 describe('resolveExistingTableEffectiveStyleId', () => {
   it('returns explicit source when style exists and is type=table', () => {
@@ -108,10 +96,6 @@ describe('resolveExistingTableEffectiveStyleId', () => {
     expect(result).toEqual({ styleId: null, source: 'none' });
   });
 });
-
-// ──────────────────────────────────────────────────────────────────────────────
-// resolvePreferredNewTableStyleId
-// ──────────────────────────────────────────────────────────────────────────────
 
 describe('resolvePreferredNewTableStyleId', () => {
   it('skips localized Normal Table and selects localized Table Grid from semantic hints', () => {

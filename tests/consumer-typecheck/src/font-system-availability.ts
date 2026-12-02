@@ -1,4 +1,3 @@
-/** Consumer typecheck: system-font availability is visible on font report rows. */
 import type { SuperDoc } from 'superdoc';
 
 type GetReport = SuperDoc['fonts']['getReport'];

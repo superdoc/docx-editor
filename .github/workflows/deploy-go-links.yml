@@ -6,7 +6,7 @@ on:
     paths:
       - '.github/workflows/deploy-go-links.yml'
       - 'go-links/**'
-      - 'scripts/check-go-links.mjs'
+      - 'scripts/check-go-links.mts'
   schedule:
     - cron: '17 6 * * *'
   workflow_dispatch:
@@ -42,7 +42,7 @@ jobs:
         working-directory: .
         env:
           GO_LINKS_HISTORY_REF: HEAD
-        run: node scripts/check-go-links.mjs
+        run: node scripts/check-go-links.mts
 
       - name: Check every destination resolves
         run: npx --yes --package="linkkeeper@${LINKKEEPER_VERSION}" linkkeeper check --commit "${GITHUB_SHA}"

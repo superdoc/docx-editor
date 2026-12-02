@@ -15,7 +15,6 @@ async function readFormatting(): Promise<void> {
   const pendingApplied: boolean | undefined = read.pendingApplied;
   const fontSize = read.properties.fontSize;
   if (fontSize?.state === 'uniform') {
-    // Uniform values use the format.apply value shape and can be written back.
     const size: number | null | undefined = fontSize.value;
     doc.format.apply({ target, inline: { fontSize: size } });
   }

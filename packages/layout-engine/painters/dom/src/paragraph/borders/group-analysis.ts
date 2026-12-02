@@ -1,13 +1,3 @@
-/**
- * Paragraph border group analysis.
- *
- * Determines which consecutive fragments form "border groups" — runs of
- * paragraphs with identical border definitions that Word renders as a
- * single continuous bordered box with between-borders separating them.
- *
- * @ooxml w:pPr/w:pBdr/w:between — between border for grouped paragraphs
- * @spec  ECMA-376 §17.3.1.24 (pBdr)
- */
 import type { ResolvedPaintItem, ResolvedFragmentItem } from '@superdoc/contracts';
 import { hashParagraphBorders } from '../../paragraph-hash-utils.js';
 
@@ -25,18 +15,11 @@ export type BetweenBorderInfo = {
   gapBelow: number;
 };
 
-/**
- * Whether a between border is effectively absent (nil/none or missing).
- */
 const isBetweenBorderNone = (borders: ResolvedFragmentItem['paragraphBorders']): boolean => {
   if (!borders?.between) return true;
   return borders.between.style === 'none';
 };
 
-/**
- * Helper: check whether a resolved item is a ResolvedFragmentItem with
- * pre-computed paragraph border data.
- */
 function isResolvedFragmentWithBorders(
   item: ResolvedPaintItem | undefined,
 ): item is ResolvedFragmentItem & { paragraphBorders: NonNullable<ResolvedFragmentItem['paragraphBorders']> } {
@@ -71,7 +54,6 @@ function isResolvedFragmentWithBorders(
 export const computeBetweenBorderFlags = (
   resolvedItems: readonly ResolvedPaintItem[],
 ): Map<number, BetweenBorderInfo> => {
-  // Phase 1: determine which consecutive pairs form between-border groups
   const pairFlags = new Set<number>();
   const noBetweenPairs = new Set<number>();
 
@@ -95,7 +77,6 @@ export const computeBetweenBorderFlags = (
     if (!isResolvedFragmentWithBorders(resolvedNext)) continue;
     const nextBorders = resolvedNext.paragraphBorders;
 
-    // Compare using pre-computed hashes when available, falling back to computing on-the-fly.
     const curHash =
       'paragraphBorderHash' in resolvedCur && (resolvedCur as ResolvedFragmentItem).paragraphBorderHash
         ? (resolvedCur as ResolvedFragmentItem).paragraphBorderHash!
@@ -106,20 +87,15 @@ export const computeBetweenBorderFlags = (
         : hashParagraphBorders(nextBorders);
     if (curHash !== nextHash) continue;
 
-    // Skip fragments in different columns (different x positions)
     if (frag.x !== next.x) continue;
 
     pairFlags.add(i);
 
-    // Track nil/none/absent between pairs — these get suppressBottomBorder instead of showBetweenBorder.
-    // Per ECMA-376 §17.3.1.5: grouping happens when ALL borders are identical.
-    // When no between border is defined, the group has no separator line.
     if (isBetweenBorderNone(borders) && isBetweenBorderNone(nextBorders)) {
       noBetweenPairs.add(i);
     }
   }
 
-  // Phase 2: build per-fragment info with gap distances and top suppression
   const result = new Map<number, BetweenBorderInfo>();
 
   for (const i of pairFlags) {
@@ -132,9 +108,6 @@ export const computeBetweenBorderFlags = (
     const gapBelow = Math.max(0, next.y - (frag.y + fragHeight));
     const isNoBetween = noBetweenPairs.has(i);
 
-    // Current fragment: extend into gap.
-    // Real between → showBetweenBorder (replace bottom with between definition).
-    // Nil/none between → suppressBottomBorder (hide bottom, keep left/right continuous).
     if (!result.has(i)) {
       result.set(i, {
         showBetweenBorder: !isNoBetween,
@@ -149,7 +122,6 @@ export const computeBetweenBorderFlags = (
       existing.gapBelow = gapBelow;
     }
 
-    // Next fragment: suppress top border (previous fragment's extended layer covers boundary)
     if (!result.has(i + 1)) {
       result.set(i + 1, {
         showBetweenBorder: false,

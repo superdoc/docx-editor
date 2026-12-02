@@ -1,10 +1,15 @@
 import { toolbarIcons } from './toolbarIcons.js';
+import type { SuperDocTranslate } from '../../../core/i18n/create-i18n.js';
 
 export const bulletStyleButtons = [
-  { key: 'disc', icon: toolbarIcons.bulletListDisc, ariaLabel: 'Opaque circle' },
-  { key: 'circle', icon: toolbarIcons.bulletListCircle, ariaLabel: 'Outline circle' },
-  { key: 'square', icon: toolbarIcons.bulletListSquare, ariaLabel: 'Opaque square' },
-];
+  { key: 'disc', icon: toolbarIcons.bulletListDisc, ariaLabelKey: 'toolbar.bulletDisc' },
+  { key: 'circle', icon: toolbarIcons.bulletListCircle, ariaLabelKey: 'toolbar.bulletCircle' },
+  { key: 'square', icon: toolbarIcons.bulletListSquare, ariaLabelKey: 'toolbar.bulletSquare' },
+] as const;
+
+export function localizedBulletStyleButtons(t: SuperDocTranslate) {
+  return bulletStyleButtons.map(({ key, icon, ariaLabelKey }) => ({ key, icon, ariaLabel: t(ariaLabelKey) }));
+}
 
 export const numberedStyleButtons = [
   { key: 'decimal', icon: toolbarIcons.numberedListDecimal, ariaLabel: '1. 2. 3.' },

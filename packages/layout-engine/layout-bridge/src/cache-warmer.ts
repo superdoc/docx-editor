@@ -1,18 +1,3 @@
-/**
- * Cache Warmer
- *
- * Proactively warms font metrics and paragraph line caches to reduce
- * layout calculation time during initial document load and scrolling.
- *
- * Warming Strategy:
- * 1. Pre-measure fonts on document load
- * 2. Pre-calculate line breaks for visible paragraphs
- * 3. Warm adjacent pages as user scrolls
- * 4. Track warming progress for UI feedback
- *
- * @module cache-warmer
- */
-
 import type { FontMetricsCache } from './font-metrics-cache';
 import type { ParagraphLineCache } from './paragraph-line-cache';
 
@@ -64,15 +49,13 @@ export class CacheWarmer {
     this.warmingProgress.total = config.fonts.length;
     this.warmingProgress.fontsCached = 0;
 
-    // Warm font metrics cache
     for (const fontKey of config.fonts) {
       if (!this.fontMetricsCache.has(fontKey)) {
-        this.fontMetricsCache.measureChar(fontKey, ' '); // Triggers font measurement
+        this.fontMetricsCache.measureChar(fontKey, ' ');
       }
       this.warmingProgress.fontsCached++;
     }
 
-    // Prefetch adjacent pages if enabled
     if (config.prefetchAdjacent) {
       for (const pageIndex of config.viewportPages) {
         this.warmForScroll(pageIndex);
@@ -85,11 +68,7 @@ export class CacheWarmer {
    *
    * @param currentPage - Current page index
    */
-  warmForScroll(_currentPage: number): void {
-    // In a real implementation, this would prefetch layout data
-    // for pages currentPage-1, currentPage, currentPage+1
-    // For now, this is a placeholder for the infrastructure
-  }
+  warmForScroll(_currentPage: number): void {}
 
   /**
    * Pre-calculate line breaks for visible paragraphs.
@@ -101,12 +80,9 @@ export class CacheWarmer {
     this.warmingProgress.paragraphsCached = 0;
 
     for (const para of paragraphs) {
-      // Check if already cached
       const cached = this.paragraphLineCache.getLines(para.index);
 
       if (!cached) {
-        // In real implementation, would calculate and cache line breaks
-        // For now, this is infrastructure placeholder
       }
 
       this.warmingProgress.paragraphsCached++;

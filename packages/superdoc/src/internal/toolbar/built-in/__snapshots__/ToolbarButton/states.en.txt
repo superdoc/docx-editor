@@ -1,0 +1,44 @@
+bold inactive
+div.sd-toolbar-item role="button" aria-label="Bold" aria-pressed="false"
+
+bold active
+div.sd-toolbar-item role="button" aria-label="Bold" aria-pressed="true"
+
+bold active in the overflow menu
+div.sd-toolbar-item role="button" aria-label="Bold" aria-pressed="true"
+
+italic inactive
+div.sd-toolbar-item role="button" aria-label="Italic" aria-pressed="false"
+
+italic active
+div.sd-toolbar-item role="button" aria-label="Italic" aria-pressed="true"
+
+italic active in the overflow menu
+div.sd-toolbar-item role="button" aria-label="Italic" aria-pressed="true"
+
+copyFormat inactive
+div.sd-toolbar-item role="button" aria-label="Copy formatting" aria-pressed="false"
+
+copyFormat active
+div.sd-toolbar-item role="button" aria-label="Copy formatting" aria-pressed="true"
+
+copyFormat active in the overflow menu
+div.sd-toolbar-item role="button" aria-label="Copy formatting" aria-pressed="true"
+
+clearFormatting inactive
+div.sd-toolbar-item role="button" aria-label="Clear formatting"
+
+clearFormatting active
+div.sd-toolbar-item role="button" aria-label="Clear formatting"
+
+clearFormatting active in the overflow menu
+div.sd-toolbar-item role="menuitem" aria-label="Clear formatting"
+
+link inactive
+div.sd-toolbar-item role="button" aria-label="Link dropdown"
+
+link active
+div.sd-toolbar-item role="button" aria-label="Link dropdown"
+
+link active in the overflow menu
+div.sd-toolbar-item role="menuitem" aria-label="Link dropdown"

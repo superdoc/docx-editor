@@ -2,15 +2,6 @@ import { describe, expect, it } from 'bun:test';
 
 import { createNumberingManager, type NumberingManager, type NumberingCursor } from '../src/numbering-manager.js';
 
-/**
- * Compact (cursor-timeline) mode must be behaviourally identical to the
- * cache-enabled reference the projection resolver uses today
- * (`createFreshNumberingManager` → `enableCache()`), while retaining only
- * last-seen facts instead of the historical per-position maps. These tests pin
- * that equivalence, the same-realm cursor contract, and linear persistent
- * retention across active scopes and transitions.
- */
-
 interface Def {
   numId: number | string;
   abstractId: number | string;
@@ -21,7 +12,6 @@ interface Def {
   ancestorStartSettings?: Array<{ ilvl: number; start: number; restart?: number; startOverridden: boolean }>;
 }
 
-/** Mirror `computeWordListMarker`'s exact manager call sequence. */
 function project(manager: NumberingManager, def: Def, ordinal: number): { counter: number; path: number[] } {
   if (def.ancestorStartSettings) {
     for (const a of def.ancestorStartSettings) {
@@ -47,12 +37,9 @@ function compactManager(): NumberingManager {
   return m;
 }
 
-/** A dense, varied scenario: flat continuation, nesting, restart, shared abstract, startOverride. */
 const SCENARIO: Array<{ def: Def; ordinal: number }> = [
-  // Flat list on abstract A (numId 1).
   { def: { numId: 1, abstractId: 'A', ilvl: 0, start: 1 }, ordinal: 0 },
   { def: { numId: 1, abstractId: 'A', ilvl: 0, start: 1 }, ordinal: 1 },
-  // Nested level 1 with ancestor priming; then a level-0 sibling forces a restart of level 1.
   {
     def: {
       numId: 1,
@@ -75,12 +62,9 @@ const SCENARIO: Array<{ def: Def; ordinal: number }> = [
     },
     ordinal: 5,
   },
-  // Shared abstract A via a second concrete numId (2) — counters continue across numIds.
   { def: { numId: 2, abstractId: 'A', ilvl: 0, start: 1 }, ordinal: 6 },
-  // Independent numId 9 with startOverride scoping counters to the concrete numId.
   { def: { numId: 9, abstractId: 'B', ilvl: 0, start: 5, startOverridden: true }, ordinal: 7 },
   { def: { numId: 9, abstractId: 'B', ilvl: 0, start: 5, startOverridden: true }, ordinal: 8 },
-  // restart=0 → simple increment regardless of lower-level usage.
   { def: { numId: 4, abstractId: 'C', ilvl: 0, start: 1, restart: 0 }, ordinal: 9 },
   {
     def: {
@@ -153,10 +137,6 @@ describe('NumberingManager compact mode parity', () => {
       longCursors.push(long.captureCursor());
     }
 
-    // Cursors hold one immutable state pointer. The final state's allocation
-    // count covers every structurally-shared trie node reachable through the
-    // retained cursor history, so doubling both paragraphs and active scopes
-    // must remain linear rather than the ~4x prefix-clone curve.
     const allocatedNodes = (cursor: NumberingCursor): number =>
       (cursor as unknown as { state: { allocatedNodes: number } }).state.allocatedNodes;
     const shortNodes = allocatedNodes(shortCursors[shortCursors.length - 1]!);
@@ -171,14 +151,12 @@ describe('NumberingManager compact mode parity', () => {
 
 describe('NumberingManager cursor capture/restore', () => {
   it('resumes projection identically after capture + restore into a fresh manager', () => {
-    // Uninterrupted reference.
     const uninterrupted = compactManager();
     const expected: number[] = [];
     for (let o = 0; o < 20; o++) {
       expected.push(project(uninterrupted, { numId: 1, abstractId: 'A', ilvl: 0 }, o).counter);
     }
 
-    // Project a prefix, capture, restore into a fresh compact manager, continue.
     const first = compactManager();
     const got: number[] = [];
     for (let o = 0; o < 10; o++) got.push(project(first, { numId: 1, abstractId: 'A', ilvl: 0 }, o).counter);
@@ -198,7 +176,6 @@ describe('NumberingManager cursor capture/restore', () => {
     for (let o = 5; o < 8; o++) project(base, { numId: 1, abstractId: 'A', ilvl: 0 }, o);
     const cursorAt8 = base.captureCursor();
 
-    // Restore the later cursor first, then the earlier one — each continues correctly.
     const later = compactManager();
     later.restoreCursor(cursorAt8);
     expect(project(later, { numId: 1, abstractId: 'A', ilvl: 0 }, 8).counter).toBe(9);
@@ -220,10 +197,8 @@ describe('NumberingManager cursor capture/restore', () => {
     project(m, { numId: 1, abstractId: 'A', ilvl: 0 }, 0);
     const cursor = m.captureCursor();
     expect(JSON.stringify(cursor)).toBe('{}');
-    // A cursor that crossed a worker/page boundary loses its Symbol brand.
     const serialized = structuredClone(cursor) as NumberingCursor;
     expect(() => compactManager().restoreCursor(serialized)).toThrow(/foreign or serialized/i);
-    // A plain object masquerading as a cursor is also rejected.
     expect(() => compactManager().restoreCursor({} as unknown as NumberingCursor)).toThrow();
   });
 
@@ -237,8 +212,6 @@ describe('NumberingManager cursor capture/restore', () => {
   });
 
   it('keeps live and shared-abstract counters continuous across a restore', () => {
-    // numId 1 and numId 2 share abstract A; the cursor must carry the shared
-    // abstract counter so a numId-2 paragraph continues numId-1's sequence.
     const m = compactManager();
     expect(project(m, { numId: 1, abstractId: 'A', ilvl: 0 }, 0).counter).toBe(1);
     expect(project(m, { numId: 1, abstractId: 'A', ilvl: 0 }, 1).counter).toBe(2);

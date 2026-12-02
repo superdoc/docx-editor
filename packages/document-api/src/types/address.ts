@@ -61,10 +61,6 @@ export type TextTarget = {
   coordinateSpace?: TextCoordinateSpace;
 };
 
-// ---------------------------------------------------------------------------
-// Selection-based mutation targeting
-// ---------------------------------------------------------------------------
-
 /**
  * Block node types valid as `nodeEdge` selection anchors.
  *
@@ -159,10 +155,6 @@ export type TrackedChangeAddress = {
 };
 
 export type EntityAddress = CommentAddress | TrackedChangeAddress;
-
-// ---------------------------------------------------------------------------
-// Navigation addressing
-// ---------------------------------------------------------------------------
 
 /**
  * Address for navigating to a block-level element by its node ID.

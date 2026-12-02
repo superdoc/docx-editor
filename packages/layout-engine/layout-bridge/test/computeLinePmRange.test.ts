@@ -71,7 +71,6 @@ describe('computeLinePmRange', () => {
 
       const result = computeLinePmRange(block, line);
 
-      // Empty run sets initial pmStart, non-empty run extends pmEnd
       expect(result.pmStart).toBe(5);
       expect(result.pmEnd).toBe(10);
     });
@@ -177,7 +176,6 @@ describe('computeLinePmRange', () => {
             text: '',
             fontFamily: 'Arial',
             fontSize: 14,
-            // Missing pmStart and pmEnd
           },
           {
             text: 'Valid',
@@ -202,7 +200,6 @@ describe('computeLinePmRange', () => {
 
       const result = computeLinePmRange(block, line);
 
-      // Should skip invalid empty run and use valid run
       expect(result.pmStart).toBe(15);
       expect(result.pmEnd).toBe(20);
     });
@@ -260,7 +257,7 @@ describe('computeLinePmRange', () => {
         fromRun: 0,
         fromChar: 0,
         toRun: 0,
-        toChar: 5, // Only "Hello"
+        toChar: 5,
         width: 60,
         ascent: 12,
         descent: 4,
@@ -270,7 +267,7 @@ describe('computeLinePmRange', () => {
       const result = computeLinePmRange(block, line);
 
       expect(result.pmStart).toBe(1);
-      expect(result.pmEnd).toBe(6); // 1 + 5
+      expect(result.pmEnd).toBe(6);
     });
 
     it('computes PM range for partial run (last run of line)', () => {
@@ -290,7 +287,7 @@ describe('computeLinePmRange', () => {
 
       const line: Line = {
         fromRun: 0,
-        fromChar: 6, // Start from "world"
+        fromChar: 6,
         toRun: 0,
         toChar: 11,
         width: 60,
@@ -301,8 +298,8 @@ describe('computeLinePmRange', () => {
 
       const result = computeLinePmRange(block, line);
 
-      expect(result.pmStart).toBe(7); // 1 + 6
-      expect(result.pmEnd).toBe(12); // Min of 1 + 11 and 12
+      expect(result.pmStart).toBe(7);
+      expect(result.pmEnd).toBe(12);
     });
 
     it('computes PM range spanning multiple runs', () => {
@@ -354,7 +351,6 @@ describe('computeLinePmRange', () => {
             fontFamily: 'Arial',
             fontSize: 16,
             pmStart: 10,
-            // pmEnd will be inferred as pmStart + text.length = 15
           },
         ],
       };
@@ -385,7 +381,6 @@ describe('computeLinePmRange', () => {
             text: 'Invalid',
             fontFamily: 'Arial',
             fontSize: 16,
-            // Missing pmStart and pmEnd
           },
           {
             text: 'Valid',
@@ -493,8 +488,6 @@ describe('computeLinePmRange', () => {
 
       const result = computeLinePmRange(block, line);
 
-      // Line break is atomic but occupies PM position 5-6
-      // Empty runs preserve their PM positions for cursor support
       expect(result.pmStart).toBe(1);
       expect(result.pmEnd).toBe(6);
     });
@@ -533,8 +526,6 @@ describe('computeLinePmRange', () => {
 
       const result = computeLinePmRange(block, line);
 
-      // Field annotation is atomic but occupies PM position 5-6
-      // Empty runs preserve their PM positions for cursor support
       expect(result.pmStart).toBe(1);
       expect(result.pmEnd).toBe(6);
     });
@@ -638,7 +629,7 @@ describe('computeLinePmRange', () => {
       const line: Line = {
         fromRun: 0,
         fromChar: 0,
-        toRun: 5, // Beyond array bounds
+        toRun: 5,
         toChar: 4,
         width: 50,
         ascent: 12,
@@ -648,7 +639,6 @@ describe('computeLinePmRange', () => {
 
       const result = computeLinePmRange(block, line);
 
-      // Should still process run 0 successfully
       expect(result.pmStart).toBe(1);
       expect(result.pmEnd).toBe(5);
     });
@@ -681,7 +671,6 @@ describe('computeLinePmRange', () => {
 
       const result = computeLinePmRange(block, line);
 
-      // null text coalesces to empty string, length 0, treated as empty run
       expect(result.pmStart).toBe(1);
       expect(result.pmEnd).toBe(1);
     });
@@ -716,7 +705,6 @@ describe('computeLinePmRange', () => {
 
       const result = computeLinePmRange(block, line);
 
-      // Should still process but this indicates data corruption
       expect(result.pmStart).toBe(-5);
       expect(typeof result.pmEnd).toBe('number');
     });
@@ -749,7 +737,6 @@ describe('computeLinePmRange', () => {
 
       const result = computeLinePmRange(block, line);
 
-      // Should still process but this indicates data corruption
       expect(result.pmStart).toBe(Infinity);
       expect(typeof result.pmEnd).toBe('number');
     });
@@ -782,8 +769,6 @@ describe('computeLinePmRange', () => {
 
       const result = computeLinePmRange(block, line);
 
-      // NaN != null check passes, but NaN-based calculations fail
-      // The function continues processing other runs
       expect(result.pmStart).toBeNaN();
     });
   });

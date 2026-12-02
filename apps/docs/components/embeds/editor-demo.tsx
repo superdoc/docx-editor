@@ -98,8 +98,6 @@ function documentReplacementSucceeded(result: unknown) {
 const pinnedToolbarItems = {
   left: [...toolbarDemoItems.left],
   center: [...toolbarDemoItems.center],
-  // Translate the public item id and include the overflow trigger required by
-  // the stable release pinned in config/editor-demo-runtime.json.
   right: ['documentMode', 'zoom', 'overflow'],
 };
 
@@ -110,8 +108,6 @@ const addNoteIcon = [
 ].join('');
 
 function getPinnedToolbarBaseOptions(container: HTMLDivElement): ToolbarUiConfig {
-  // The docs app runs the exact stable release pinned in editor-demo-runtime.json.
-  // Keep the layout adapter separate from the public customItems configuration.
   return { container, responsiveToContainer: true };
 }
 
@@ -150,8 +146,6 @@ function getPinnedToolbarOptions(strategy: ToolbarDemoStrategy, container: HTMLD
 }
 
 function getPinnedCommentsOptions(layout: CommentsDemoLayout): CommentsUiConfig {
-  // The exact stable release in editor-demo-runtime.json predates `layout`.
-  // Published examples and agent Markdown use the canonical field.
   return { displayMode: layout };
 }
 
@@ -483,8 +477,6 @@ export function EditorDemo({
     const initialIncludeTrackedDeletions = options.includeTrackedDeletions ?? false;
     const initialReplaceControls = options.replaceControls ?? true;
     const initialToolbarStrategy = options.toolbarStrategy ?? 'items';
-    // The loading preset exists to expose the real status/progress surface.
-    // `inert` would remove that status from the accessibility tree.
     if (preset !== 'loading') setDemoInteractionBlocked(true);
     setConfigurationError(null);
     setState('loading');
@@ -546,10 +538,6 @@ export function EditorDemo({
           loading: preset === 'loading',
           ...(preset === 'search'
             ? {
-                // AIDEV-NOTE: The embed runs the exact stable release in
-                // config/editor-demo-runtime.json. Keep these older fields
-                // inside this adapter until that pin includes the canonical
-                // SearchConfig names used by the published examples.
                 search: {
                   replaceEnabled: initialReplaceControls,
                   includeDeletedText: initialIncludeTrackedDeletions,
@@ -572,9 +560,6 @@ export function EditorDemo({
           ...(preset === 'hyperlinks'
             ? {
                 comments: false,
-                // AIDEV-NOTE: This embed executes the exact stable release in
-                // config/editor-demo-runtime.json. Keep this adapter until that
-                // pin supports the canonical Config.hyperlinks API used below.
                 linkPopover: getPinnedRuntimeLinkPopover(initialHyperlinkBehavior),
                 toolbar: getPinnedFocusedToolbarOptions(builtInToolbar!, { center: ['link'] }),
               }

@@ -37,7 +37,6 @@ describe('resolveStoryKind', () => {
 describe('classifyRequirement', () => {
   it('requires legacy PM for every run under the legacy-pm model', () => {
     expect(classifyRequirement('legacy-pm', 'body', false)).toBe('legacy-pm-required');
-    // Even a named furniture story is PM-required under v1 semantics.
     expect(classifyRequirement('legacy-pm', 'header', false)).toBe('legacy-pm-required');
   });
 
@@ -105,7 +104,6 @@ describe('PositionValidationCollector — v2 story awareness', () => {
 
   it('does NOT flag a named furniture run that lacks a document-global PM span', () => {
     const c = createPositionValidationCollector({ enabled: true, coordinateModel: 'editor-neutral-story' });
-    // The exact shape of the 18,323 warnings: header text, no PM. Now a non-issue.
     c.record(obs({ section: 'header', story: header, pmStart: null, pmEnd: null }));
     const s = c.consume();
     expect(s.checked).toBe(1);
@@ -220,13 +218,12 @@ describe('PositionValidationCollector — console policy', () => {
   it('summary: exactly one content-free line per pass, only when issues > 0', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const c = createPositionValidationCollector({ enabled: true, policy: 'summary' });
-    c.record(obs()); // valid
+    c.record(obs());
     c.consume();
     expect(warn).not.toHaveBeenCalled();
     c.record(obs({ pmStart: null, pmEnd: null }));
     c.consume();
     expect(warn).toHaveBeenCalledTimes(1);
-    // Content-free: the payload carries no document text.
     const payload = warn.mock.calls[0][1] as Record<string, unknown>;
     expect(Object.keys(payload)).not.toContain('text');
     expect(Object.keys(payload)).not.toContain('textPreview');
@@ -239,7 +236,6 @@ describe('PositionValidationCollector — console policy', () => {
     const sections: PositionValidationSection[] = ['body', 'header', 'footer'];
     const storyKinds = ['body', 'header', 'footer', 'footnote', 'endnote', 'textbox', 'unknown'] as const;
     let count = 0;
-    // Emit 25 distinct issue-bearing structural keys.
     outer: for (const sk of storyKinds) {
       for (const section of sections) {
         for (const runKind of kinds) {
@@ -259,7 +255,6 @@ describe('PositionValidationCollector — console policy', () => {
     const s = c.consume();
     expect(warn.mock.calls.length).toBe(21);
     expect(s.suppressedConsole).toBe(5);
-    // Independent of pages/runs: the same key repeated does not add warnings.
     warn.mockClear();
     const c2 = createPositionValidationCollector({ enabled: true, coordinateModel: 'legacy-pm', policy: 'verbose' });
     for (let i = 0; i < 1000; i++) c2.record(obs({ pmStart: null, pmEnd: null }));
@@ -295,10 +290,6 @@ describe('PositionValidationCollector — bounds and privacy', () => {
     expect(s.groupCount).toBeLessThanOrEqual(64);
     expect(s.groupsOverflowed).toBeGreaterThan(0);
     expect(s.unexpectedKeys.length).toBeLessThanOrEqual(20);
-    // Privacy: the serialized summary carries no text preview or document
-    // content. `runKind: "text"` is a structural enum value, not content — the
-    // real guard is that no preview/content field exists (and the observation
-    // type has no text field, so document text cannot enter by construction).
     const serialized = JSON.stringify(s);
     expect(serialized).not.toContain('textPreview');
     expect(serialized).not.toContain('preview');
@@ -308,8 +299,6 @@ describe('PositionValidationCollector — bounds and privacy', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const SENTINEL = 'CONFIDENTIAL_CUSTOMER_STRING_9f3a';
     const c = createPositionValidationCollector({ enabled: true, coordinateModel: 'legacy-pm', policy: 'verbose' });
-    // The observation API accepts no text field; the closest a caller could get
-    // is a story id. Even that must never be echoed.
     c.record(obs({ story: { kind: 'header', id: SENTINEL }, pmStart: null, pmEnd: null }));
     const s = c.consume();
     expect(JSON.stringify(s)).not.toContain(SENTINEL);

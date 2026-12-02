@@ -15,8 +15,6 @@ const props = defineProps({
   },
 });
 
-// Re-emit (rather than rely on attribute fallthrough) so this wrapper's own
-// emitted-event surface stays intact for `item`-driven consumers and tests.
 const emit = defineEmits<{
   command: [payload: ComboBoxCommand];
   'item-clicked': [];

@@ -1,7 +1,3 @@
-/**
- * Tests for TrackChangesHandler
- */
-
 import { describe, it, expect, beforeEach } from 'vite-plus/test';
 import { TrackChangesHandler, type TrackChangeSpan } from '../src/track-changes-handler';
 
@@ -24,7 +20,7 @@ describe('TrackChangesHandler', () => {
       const spans: TrackChangeSpan[] = [{ pmStart: 5, pmEnd: 10, type: 'deletion', author: 'user1' }];
       const visualPos = handler.getVisualPosition(15, spans);
 
-      expect(visualPos).toBe(10); // 15 - 5 (deletion length)
+      expect(visualPos).toBe(10);
     });
 
     it('should clamp position within deletion to deletion start', () => {
@@ -41,7 +37,7 @@ describe('TrackChangesHandler', () => {
       ];
       const visualPos = handler.getVisualPosition(25, spans);
 
-      expect(visualPos).toBe(15); // 25 - 5 - 5
+      expect(visualPos).toBe(15);
     });
 
     it('should ignore insertions', () => {

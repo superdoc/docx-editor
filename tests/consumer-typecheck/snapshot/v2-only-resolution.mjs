@@ -22,11 +22,17 @@ const SUPER_EDITOR_PACKAGE_JSON = resolve(REPO_ROOT, 'packages/super-editor/pack
 
 export const FAMILY = 'v2-only-resolution';
 export const DESCRIPTION = 'supported v2 package exports exist; removed v1 exports/package do not';
+export const ON_DRIFT = [
+  'Reject the change unless the v2 public contract changed on purpose.',
+  'Removed v1 package, editor, type, converter, zipper, toolbar and UI surfaces must not come back.',
+  'This family reads packages/superdoc/package.json and the workspace layout only, never a generated fixture.',
+];
 
 const SUPPORTED_EXPORTS = [
   { specifier: 'superdoc', key: '.' },
   { specifier: 'superdoc/style.css', key: './style.css' },
   { specifier: 'superdoc/style.layered.css', key: './style.layered.css' },
+  { specifier: 'superdoc/locales/en.json', key: './locales/en.json' },
   // v2-native public custom-UI entries. Restored as v2-native controllers
   // (not the removed v1 editor UI subpaths); see packages/superdoc/src/public/ui.ts.
   { specifier: 'superdoc/ui', key: './ui' },
@@ -34,6 +40,7 @@ const SUPPORTED_EXPORTS = [
   { specifier: 'superdoc/ui/vue', key: './ui/vue' },
   // Node-only migration engine used by @superdoc/v2-collaboration-upgrade.
   { specifier: 'superdoc/collaboration-upgrade-engine', key: './collaboration-upgrade-engine' },
+  { specifier: 'superdoc/collaboration-server', key: './collaboration-server' },
   { specifier: 'superdoc/collaboration-validation', key: './collaboration-validation' },
   // Browser Worker bootstrap for customer-owned collaboration provider adapters.
   { specifier: 'superdoc/collaboration-worker', key: './collaboration-worker' },

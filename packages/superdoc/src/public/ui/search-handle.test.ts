@@ -24,15 +24,13 @@ function snapshotHandle(sub: Subscribable<SearchSnapshot>): SnapshotSubscribable
 
 function setup() {
   const env: {
-    hostSearch: unknown;
     editSearch: unknown;
     commands: Partial<Record<'find.replace' | 'find.replaceAll', SearchCommandState>>;
     disposed: boolean;
-  } = { hostSearch: null, editSearch: null, commands: {}, disposed: false };
+  } = { editSearch: null, commands: {}, disposed: false };
   const resetHooks: Array<() => void> = [];
   const modeHooks: Array<() => void> = [];
   const controller = createSearchHandle({
-    hostSearch: () => env.hostSearch,
     editCommandSearch: () => env.editSearch,
     editCommandState: (id) => env.commands[id] ?? null,
     snapshotHandle,
@@ -45,24 +43,21 @@ function setup() {
   return { env, controller, search: controller.handle, resetHooks, modeHooks, emitted };
 }
 
-function hostSession(state: Record<string, unknown> = { query: 'a', total: 2, activeMatchIndex: 0, canReplace: true }) {
+function editSession(state: Record<string, unknown> = { query: 'a', total: 2, activeMatchIndex: 0, canReplace: true }) {
   let current: Record<string, unknown> | null = null;
   const move = (activeMatchIndex: number) => {
     current = current ? { ...current, activeMatchIndex } : null;
     return current;
   };
   return {
-    setSession: vi.fn(() => {
-      current = state;
+    query: vi.fn((input: { query: string }) => {
+      current = input.query === '' ? { query: '', total: 0, activeMatchIndex: -1 } : state;
       return current;
     }),
     getState: vi.fn(() => current),
     next: vi.fn(() => move(1)),
     previous: vi.fn(() => move(0)),
-    clear: vi.fn(() => {
-      current = null;
-    }),
-    replaceCurrent: vi.fn((): unknown => ({ status: 'committed' })),
+    replace: vi.fn((): unknown => ({ status: 'committed' })),
     replaceAll: vi.fn((): unknown => ({ status: 'committed' })),
     refresh: vi.fn((): unknown => current),
   };
@@ -87,12 +82,6 @@ afterEach(() => {
 });
 
 describe('createSearchHandle', () => {
-  it('registers one document-reset hook and one mode-change hook', () => {
-    const { resetHooks, modeHooks } = setup();
-    expect(resetHooks).toHaveLength(1);
-    expect(modeHooks).toHaveLength(1);
-  });
-
   it('fails closed when neither facade can search', () => {
     const { search } = setup();
     expect(search.getSnapshot()).toMatchObject({ available: false, reason: SUPERDOC_UI_REASONS.searchUnavailable });
@@ -102,10 +91,10 @@ describe('createSearchHandle', () => {
     expect(search.replace('b')).toEqual({ ok: false, reason: SUPERDOC_UI_REASONS.searchUnavailable });
   });
 
-  it('drives a host session and releases it on close', () => {
+  it('drives an edit-command session and releases it on close', () => {
     const { env, search } = setup();
-    const host = hostSession();
-    env.hostSearch = host;
+    const editSearch = editSession();
+    env.editSearch = editSearch;
     expect(search.find('a', { caseSensitive: true, regex: true })).toMatchObject({
       query: 'a',
       total: 2,
@@ -117,25 +106,25 @@ describe('createSearchHandle', () => {
       caseSensitive: true,
       regex: true,
     });
-    expect(host.setSession).toHaveBeenCalledWith('a', {
+    expect(editSearch.query).toHaveBeenCalledWith({
+      query: 'a',
       caseSensitive: true,
       includeDeletedText: false,
       regex: true,
-      highlight: true,
     });
     expect(search.next()).toEqual({ ok: true });
     expect(search.getSnapshot().activeIndex).toBe(1);
     expect(search.previous()).toEqual({ ok: true });
     expect(search.getSnapshot().activeIndex).toBe(0);
     search.close();
-    expect(host.clear).toHaveBeenCalledOnce();
+    expect(editSearch.query).toHaveBeenLastCalledWith({ query: '' });
     expect(search.getSnapshot()).toMatchObject({ open: false, total: 0, available: true, reason: undefined });
   });
 
-  it('keeps a session whose host reports a query open after close', () => {
+  it('keeps a session whose facade reports a query open after close', () => {
     const { env, search } = setup();
     const state = { query: 'still-painted', total: 1 };
-    env.hostSearch = { setSession: vi.fn(() => state), getState: vi.fn(() => state), clear: vi.fn() };
+    env.editSearch = { query: vi.fn(() => state), getState: vi.fn(() => state) };
     search.find('a');
     search.close();
     expect(search.getSnapshot()).toMatchObject({ query: 'still-painted', open: true });
@@ -149,24 +138,26 @@ describe('createSearchHandle', () => {
     expect(find).toHaveBeenCalledWith('x', undefined);
   });
 
-  it('withholds replace-all from truncated or empty host sessions', () => {
+  it('withholds replace-all from truncated or empty sessions', () => {
     const { env, search } = setup();
-    env.hostSearch = hostSession({ total: 3, canReplace: true, truncated: true });
+    env.editSearch = editSession({ total: 3, canReplace: true, truncated: true });
     expect(search.find('a')).toMatchObject({ canReplace: true, canReplaceAll: false });
-    env.hostSearch = hostSession({ total: 0, canReplace: true });
+    env.editSearch = editSession({ total: 0, canReplace: true });
     expect(search.find('b')).toMatchObject({ canReplace: true, canReplaceAll: false });
   });
 
   it('reports an invalid pattern without marking search unavailable', () => {
     const { env, search } = setup();
-    env.hostSearch = hostSession({ total: 0, queryError: { code: 'invalid-pattern' } });
+    env.editSearch = editSession({ total: 0, queryError: { code: 'invalid-pattern' } });
     expect(search.find('(')).toMatchObject({ available: true, reason: SUPERDOC_UI_REASONS.searchInvalidPattern });
   });
 
-  it('maps host replace outcomes to stable reasons', async () => {
+  it('maps replace outcomes to stable reasons', async () => {
     const { env, search } = setup();
-    const host = hostSession();
-    env.hostSearch = host;
+    const editSearch = editSession();
+    env.editSearch = editSearch;
+    env.commands['find.replace'] = { enabled: true };
+    env.commands['find.replaceAll'] = { enabled: true };
     search.find('a');
     const outcomes: Array<[unknown, unknown]> = [
       [{ status: 'committed' }, { ok: true }],
@@ -189,14 +180,14 @@ describe('createSearchHandle', () => {
       [null, { ok: false, reason: SUPERDOC_UI_REASONS.operationUnavailable }],
     ];
     for (const [raw, expected] of outcomes) {
-      host.replaceCurrent.mockReturnValueOnce(raw);
+      editSearch.replace.mockReturnValueOnce(raw);
       expect(search.replace('b')).toEqual(expected);
     }
-    host.replaceAll.mockReturnValueOnce(Promise.resolve({ status: 'committed' }));
+    editSearch.replaceAll.mockReturnValueOnce(Promise.resolve({ status: 'committed' }));
     expect(await search.replaceAll('b')).toEqual({ ok: true });
     const emitted: SearchSnapshot[] = [];
     search.observe((snapshot) => emitted.push({ ...snapshot }));
-    host.replaceAll.mockReturnValueOnce(Promise.reject(new Error('boom')));
+    editSearch.replaceAll.mockReturnValueOnce(Promise.reject(new Error('boom')));
     expect(await search.replaceAll('b')).toEqual({ ok: false, reason: SUPERDOC_UI_REASONS.searchUnavailable });
     expect(emitted.at(-1)).toMatchObject({ available: false, reason: SUPERDOC_UI_REASONS.searchUnavailable });
   });
@@ -234,18 +225,18 @@ describe('createSearchHandle', () => {
 
   it('resets state and releases the session on a document reset', () => {
     const { env, search, resetHooks } = setup();
-    const host = hostSession();
-    env.hostSearch = host;
+    const editSearch = editSession();
+    env.editSearch = editSearch;
     search.find('a');
     for (const hook of resetHooks) hook();
-    expect(host.clear).toHaveBeenCalledOnce();
+    expect(editSearch.query).toHaveBeenLastCalledWith({ query: '' });
     expect(search.getSnapshot()).toMatchObject({ query: '', total: 0, open: false, available: true });
   });
 
   it('republishes when a mode change alters replace capability', () => {
     const { env, search, modeHooks, emitted } = setup();
     const state: Record<string, unknown> = { query: 'a', total: 1, canReplace: true };
-    env.hostSearch = hostSession(state);
+    env.editSearch = editSession(state);
     search.find('a');
     const count = emitted.length;
     for (const hook of modeHooks) hook();
@@ -311,34 +302,51 @@ describe('createSearchHandle', () => {
   it('refreshes an open session after the delay, and not after stop or disposal', () => {
     vi.useFakeTimers();
     const { env, search, controller } = setup();
-    const host = hostSession();
-    env.hostSearch = host;
+    const editSearch = editSession();
+    env.editSearch = editSearch;
     search.find('a');
     controller.scheduleRefresh();
     vi.advanceTimersByTime(SEARCH_REFRESH_DELAY_MS - 1);
-    expect(host.refresh).not.toHaveBeenCalled();
+    expect(editSearch.refresh).not.toHaveBeenCalled();
     vi.advanceTimersByTime(1);
-    expect(host.refresh).toHaveBeenCalledOnce();
+    expect(editSearch.refresh).toHaveBeenCalledOnce();
 
     controller.scheduleRefresh();
     controller.stopRefresh();
     vi.advanceTimersByTime(SEARCH_REFRESH_DELAY_MS);
-    expect(host.refresh).toHaveBeenCalledOnce();
+    expect(editSearch.refresh).toHaveBeenCalledOnce();
 
     controller.scheduleRefresh();
     env.disposed = true;
     vi.advanceTimersByTime(SEARCH_REFRESH_DELAY_MS);
-    expect(host.refresh).toHaveBeenCalledOnce();
+    expect(editSearch.refresh).toHaveBeenCalledOnce();
+  });
+
+  it('keeps enabled replace commands when a refresh answers synchronously', () => {
+    vi.useFakeTimers();
+    const { env, search, controller, emitted } = setup();
+    const state = { query: 'a', total: 2, activeMatchIndex: 0 };
+    env.editSearch = { query: vi.fn(() => state), getState: vi.fn(() => state), refresh: vi.fn(() => state) };
+    env.commands['find.replace'] = { enabled: true };
+    env.commands['find.replaceAll'] = { enabled: true };
+    search.find('a');
+    const count = emitted.length;
+    controller.scheduleRefresh();
+    vi.advanceTimersByTime(SEARCH_REFRESH_DELAY_MS);
+    expect(emitted.length).toBeGreaterThan(count);
+    for (const snapshot of emitted.slice(count)) {
+      expect(snapshot).toMatchObject({ total: 2, canReplace: true, canReplaceAll: true });
+    }
   });
 
   it('does not schedule a refresh while no query is open', () => {
     vi.useFakeTimers();
     const { env, controller } = setup();
-    const host = hostSession();
-    env.hostSearch = host;
+    const editSearch = editSession();
+    env.editSearch = editSearch;
     controller.scheduleRefresh();
     vi.advanceTimersByTime(SEARCH_REFRESH_DELAY_MS);
-    expect(host.refresh).not.toHaveBeenCalled();
+    expect(editSearch.refresh).not.toHaveBeenCalled();
   });
 
   it('releases a pending shell refresh when refresh stops', () => {
@@ -366,7 +374,7 @@ describe('createSearchHandle', () => {
 
   it('stops emitting after listeners are cleared', () => {
     const { env, search, controller, emitted } = setup();
-    env.hostSearch = hostSession();
+    env.editSearch = editSession();
     controller.clearListeners();
     const count = emitted.length;
     search.find('a');

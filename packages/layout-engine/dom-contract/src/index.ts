@@ -12,7 +12,6 @@
  * It must NOT contain DOM querying logic, editor behavior, or painter
  * implementation details.
  */
-
 export { DOM_CLASS_NAMES, STRUCTURED_CONTENT_CHROME_LABEL_CLASS_NAMES } from './class-names.js';
 export type { DomClassName } from './class-names.js';
 

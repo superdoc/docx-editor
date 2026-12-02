@@ -20,6 +20,7 @@ Every example is typechecked and has a behavior test for the outcome its README 
 - [Custom UI](https://go.superdoc.dev/examples/custom-ui) — format a document from an application-owned control.
 - [Content controls](https://go.superdoc.dev/examples/content-controls) — add fields to a DOCX template or fill them from application data.
 - [Document modes](https://go.superdoc.dev/examples/document-modes) — switch between viewing, editing, and suggesting.
+- [Localization](https://go.superdoc.dev/examples/localization) — show the built-in UI in the reader's language, switch languages without losing edits, and replace one label per language.
 - [Search](https://go.superdoc.dev/examples/search) — enable the built-in find surface and navigate matches.
 - [Proofing](https://go.superdoc.dev/examples/proofing) — add local spell checking with suggestions and Ignore.
 - [Collaboration](https://go.superdoc.dev/examples/collaboration) — synchronize one DOCX between two browser pages.

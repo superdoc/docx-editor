@@ -1,4 +1,3 @@
-/** Consumer typecheck: the separately packed font bundle composes with packed SuperDoc. */
 import {
   createSuperDocFonts,
   resolveBundledFontAssetUrl,

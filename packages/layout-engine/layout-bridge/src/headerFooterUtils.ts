@@ -136,10 +136,6 @@ export const resolveHeaderFooterForPage = (
   };
 };
 
-// ============================================================================
-// Multi-Section Header/Footer Support
-// ============================================================================
-
 /**
  * Type for per-section header/footer ID mappings.
  * Maps variant types (default, first, even, odd) to their content IDs.
@@ -151,19 +147,15 @@ export type SectionHeaderFooterIds = Record<'default' | 'first' | 'even' | 'odd'
  * Backward compatible with single-section documents via legacy fields.
  */
 export type MultiSectionHeaderFooterIdentifier = {
-  // Legacy fields for backward compatibility (from section 0 / body sectPr)
   headerIds: SectionHeaderFooterIds;
   footerIds: SectionHeaderFooterIds;
   titlePg: boolean;
   alternateHeaders: boolean;
 
-  // Per-section mappings indexed by sectionIndex
   sectionCount: number;
   sectionHeaderIds: Map<number, SectionHeaderFooterIds>;
   sectionFooterIds: Map<number, SectionHeaderFooterIds>;
-  // Per-section titlePg flags (Word allows different first page per section)
   sectionTitlePg: Map<number, boolean>;
-  // Ordered section metadata used by the shared effective-ref resolver.
   sections: HeaderFooterResolutionSection[];
 };
 
@@ -281,11 +273,9 @@ export function buildMultiSectionIdentifier(
   identifier.alternateHeaders = Boolean(pageStyles?.alternateHeaders ?? false);
   identifier.sectionCount = sectionMetadata.length;
 
-  // Populate per-section maps
   for (const section of sectionMetadata) {
     const idx = section.sectionIndex;
 
-    // Build header IDs for this section
     if (section.headerRefs) {
       identifier.sectionHeaderIds.set(idx, {
         default: section.headerRefs.default ?? null,
@@ -295,7 +285,6 @@ export function buildMultiSectionIdentifier(
       });
     }
 
-    // Build footer IDs for this section
     if (section.footerRefs) {
       identifier.sectionFooterIds.set(idx, {
         default: section.footerRefs.default ?? null,
@@ -305,14 +294,11 @@ export function buildMultiSectionIdentifier(
       });
     }
 
-    // Track per-section titlePg from section metadata (w:titlePg element in OOXML).
-    // The presence of a 'first' header/footer reference does NOT mean titlePg is enabled.
     if (Object.prototype.hasOwnProperty.call(section, 'titlePg')) {
       identifier.sectionTitlePg.set(idx, section.titlePg === true);
     }
   }
 
-  // Set legacy fields from section 0 for backward compatibility
   const section0Headers = identifier.sectionHeaderIds.get(0);
   const section0Footers = identifier.sectionFooterIds.get(0);
   if (section0Headers) {
@@ -323,9 +309,6 @@ export function buildMultiSectionIdentifier(
   }
   identifier.titlePg = identifier.sectionTitlePg.get(0) ?? false;
 
-  // Merge converter IDs as fallbacks for dynamically created headers/footers
-  // Only fill in null values - don't override existing refs from section metadata
-  // Also fall back to converter's titlePg if not set from section metadata
   if (converterIds?.headerIds) {
     if (!identifier.titlePg && converterIds.headerIds.titlePg) {
       identifier.titlePg = true;
@@ -395,8 +378,6 @@ export function getHeaderFooterTypeForSection(
   const sectionPageNumber = options?.sectionPageNumber ?? pageNumber;
   const parityPageNumber = options?.parityPageNumber ?? pageNumber;
 
-  // Check titlePg for this specific section. Omitted section metadata means false;
-  // legacy converter titlePg is only used by the non-section-aware path.
   const sectionTitlePg = getSectionTitlePg(identifier, sectionIndex);
   const variant = selectHeaderFooterVariantForPage({
     documentPageNumber: parityPageNumber,
@@ -534,11 +515,9 @@ export function resolveHeaderFooterForPageAndSection(
   });
   if (!resolvedRef) return null;
 
-  // Look up the concrete slot; odd pages may be backed by OOXML default content.
   const slot = layout.headerFooter?.[resolvedRef.matchedVariant] ?? layout.headerFooter?.[type];
   if (!slot) return null;
 
-  // Find the page entry within the header/footer layout
   const headerFooterPage = slot.pages.find((entry) => entry.number === pageNumber) ?? slot.pages[0];
   if (!headerFooterPage) return null;
 

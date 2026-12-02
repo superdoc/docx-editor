@@ -1,0 +1,44 @@
+bold inactive
+div.sd-toolbar-item role="button" aria-label="Negrito" aria-pressed="false"
+
+bold active
+div.sd-toolbar-item role="button" aria-label="Negrito" aria-pressed="true"
+
+bold active in the overflow menu
+div.sd-toolbar-item role="button" aria-label="Negrito" aria-pressed="true"
+
+italic inactive
+div.sd-toolbar-item role="button" aria-label="Itálico" aria-pressed="false"
+
+italic active
+div.sd-toolbar-item role="button" aria-label="Itálico" aria-pressed="true"
+
+italic active in the overflow menu
+div.sd-toolbar-item role="button" aria-label="Itálico" aria-pressed="true"
+
+copyFormat inactive
+div.sd-toolbar-item role="button" aria-label="Copiar formatação" aria-pressed="false"
+
+copyFormat active
+div.sd-toolbar-item role="button" aria-label="Copiar formatação" aria-pressed="true"
+
+copyFormat active in the overflow menu
+div.sd-toolbar-item role="button" aria-label="Copiar formatação" aria-pressed="true"
+
+clearFormatting inactive
+div.sd-toolbar-item role="button" aria-label="Limpar Formatação"
+
+clearFormatting active
+div.sd-toolbar-item role="button" aria-label="Limpar Formatação"
+
+clearFormatting active in the overflow menu
+div.sd-toolbar-item role="menuitem" aria-label="Limpar Formatação"
+
+link inactive
+div.sd-toolbar-item role="button" aria-label="Menu de link"
+
+link active
+div.sd-toolbar-item role="button" aria-label="Menu de link"
+
+link active in the overflow menu
+div.sd-toolbar-item role="menuitem" aria-label="Menu de link"

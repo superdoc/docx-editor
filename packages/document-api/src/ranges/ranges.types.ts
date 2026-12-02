@@ -11,10 +11,6 @@ import type { FootnoteAddress } from '../footnotes/footnotes.types.js';
 import type { BlockNodeType } from '../types/base.js';
 import type { StoryLocator } from '../types/story.types.js';
 
-// ---------------------------------------------------------------------------
-// Anchor types
-// ---------------------------------------------------------------------------
-
 /** Anchor at the absolute start or end of the document body. */
 export type DocumentEdgeAnchor = {
   kind: 'document';
@@ -42,10 +38,6 @@ export type RefBoundaryAnchor = {
  * - `ref`: boundary of an existing ref from `query.match` or `ranges.resolve`
  */
 export type RangeAnchor = DocumentEdgeAnchor | PointAnchor | RefBoundaryAnchor;
-
-// ---------------------------------------------------------------------------
-// Input / Output
-// ---------------------------------------------------------------------------
 
 export interface ResolveRangeInput {
   /** Start endpoint of the range. */
@@ -112,10 +104,6 @@ export interface ResolveRangeOutput {
   preview: RangePreview;
 }
 
-// ---------------------------------------------------------------------------
-// Adapter interface
-// ---------------------------------------------------------------------------
-
 /**
  * Adapter that the document engine implements for `ranges.resolve`.
  *
@@ -125,10 +113,6 @@ export interface ResolveRangeOutput {
 export interface RangeResolverAdapter {
   resolve(input: ResolveRangeInput): ResolveRangeOutput;
 }
-
-// ---------------------------------------------------------------------------
-// scrollIntoView: input/output value types
-// ---------------------------------------------------------------------------
 
 /**
  * Input for `ui.viewport.scrollIntoView`: scrolls the editor

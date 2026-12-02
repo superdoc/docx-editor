@@ -1,4 +1,7 @@
+import type { CommentInfo } from '../comments/comments.types.js';
+import type { TextTarget } from '../types/address.js';
 import type { StoryLocator } from '../types/story.types.js';
+import type { TrackChangeBroadType, TrackChangeInfo } from '../types/track-changes.types.js';
 
 export type ChangeCause = 'user' | 'api' | 'undo' | 'redo';
 
@@ -119,6 +122,44 @@ export interface ChangeRecordSession {
   clientId: number;
 }
 
+export interface ChangeActionScope {
+  target: TextTarget & { story: StoryLocator; coordinateSpace: 'tracked' };
+  side?: 'inserted' | 'deleted';
+}
+
+export type ChangeActionData =
+  | {
+      kind: 'comment';
+      action: 'resolve' | 'reopen';
+      targetId: string;
+      before?: CommentInfo;
+      actor: ChangeActor | null;
+      changeTag?: string;
+    }
+  | {
+      kind: 'trackedChange';
+      action: 'accept' | 'reject';
+      targetId: string;
+      changeType: TrackChangeBroadType;
+      before?: TrackChangeInfo;
+      scope?: ChangeActionScope;
+      actor: ChangeActor | null;
+      changeTag?: string;
+    };
+
+export type ChangeAction = ChangeActionData & { at: ChangeRecordTimes };
+
+export type ReviewHistorySnapshot =
+  | { kind: 'commentThread'; thread: { root: CommentInfo; replies: CommentInfo[] } }
+  | { kind: 'trackedChange'; change: TrackChangeInfo };
+
+export type ReviewHistoryEvent = ReviewHistorySnapshot & {
+  action: 'removed' | 'restored';
+  reason: 'text' | 'review-decision';
+  actor: ChangeActor | null;
+  at: ChangeRecordTimes;
+};
+
 export interface ChangeRecord {
   id: string;
   seq: number;
@@ -133,6 +174,12 @@ export interface ChangeRecord {
   session: ChangeRecordSession;
   changeTag?: string;
   changes: BlockChange[];
+  actions?: ChangeAction[];
+  omittedActions?: number;
+  actionsIncomplete?: boolean;
+  reviewHistory?: ReviewHistoryEvent[];
+  omittedReviewHistory?: number;
+  reviewHistoryIncomplete?: boolean;
   update?: string;
 }
 

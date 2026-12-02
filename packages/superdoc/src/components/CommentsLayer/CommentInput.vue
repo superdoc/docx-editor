@@ -9,6 +9,9 @@ import { storeToRefs } from 'pinia';
 import { useCommentsStore } from '../../stores/comments-store';
 import type { User } from '../../core/types/index.js';
 import CommentHeader from './CommentHeader.vue';
+import { useUiLang } from '../../composables/use-ui-lang.js';
+import { useSuperDocI18n } from '../../composables/use-superdoc-i18n.js';
+import { commentTextToHtml } from './comment-text-html.js';
 import type { CommentModel } from './use-comment';
 
 type InputConfig = { readOnly?: boolean; allowResolve?: boolean };
@@ -26,6 +29,10 @@ const TEXTAREA_MIN_HEIGHT = 28;
 const TEXTAREA_MAX_HEIGHT = 132;
 
 const emit = defineEmits(['focus']);
+const uiLang = useUiLang();
+const { t } = useSuperDocI18n();
+const inputLabel = t('comments.inputPlaceholder');
+
 const props = defineProps({
   users: {
     type: Array as PropType<readonly MentionUser[]>,
@@ -80,14 +87,6 @@ const scheduleInputHeightSync = () => {
   nextTick(syncInputHeight);
 };
 
-const escapeHtml = (value: unknown) =>
-  String(value ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-
 const htmlToText = (html: unknown) => {
   const value = String(html ?? '');
   if (!value || value === '<p></p>') return '';
@@ -97,8 +96,9 @@ const htmlToText = (html: unknown) => {
       .replace(/<br\s*\/?>/gi, '\n')
       .replace(/<[^>]+>/g, '');
   }
-  const element = document.createElement('div');
-  element.innerHTML = value;
+  const template = document.createElement('template');
+  template.innerHTML = value;
+  const element = template.content;
   element.querySelectorAll('br').forEach((br) => br.replaceWith('\n'));
   element.querySelectorAll('p').forEach((paragraph, index) => {
     if (index > 0) paragraph.before('\n');
@@ -106,16 +106,10 @@ const htmlToText = (html: unknown) => {
   return element.textContent || '';
 };
 
-const textToHtml = (value: unknown) => {
-  const normalized = String(value ?? '').replace(/\r\n/g, '\n');
-  if (!normalized) return '<p></p>';
-  return `<p>${escapeHtml(normalized).replace(/\n/g, '<br>')}</p>`;
-};
-
 const commentDraft = computed({
   get: () => htmlToText(currentCommentText.value),
   set: (value: string) => {
-    currentCommentText.value = textToHtml(value);
+    currentCommentText.value = commentTextToHtml(value);
   },
 });
 
@@ -233,7 +227,8 @@ defineExpose({ focus });
           :aria-activedescendant="activeMentionOptionId"
           data-sd-comment-mention-input
           data-sd-comment-text
-          placeholder="Add a comment"
+          :placeholder="inputLabel"
+          :aria-label="inputLabel"
           rows="1"
           @input="onInput"
           @keydown="onKeydown"
@@ -257,6 +252,7 @@ defineExpose({ focus });
             role="option"
             :aria-selected="index === highlightedMentionIndex"
             :data-sd-comment-mention-option="userKey(user)"
+            :lang="uiLang.documentText"
             @mousedown.prevent="selectMention(user)"
           >
             <span class="comment-mention-option__name">{{ displayName(user) }}</span>

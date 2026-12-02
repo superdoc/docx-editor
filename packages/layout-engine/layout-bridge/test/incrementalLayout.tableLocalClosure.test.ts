@@ -1,17 +1,3 @@
-/**
- * Plan 12 — table-local layout closure at the incremental (m4) admission
- * tier. Plan 05 owns cell PROJECTION and the dependencyCheckpoint suite pins
- * documents that merely CONTAIN stable tables; what was unpinned is the
- * geometry closure when the TABLE ITSELF is the dirty block:
- *
- *  1. a cell text edit that keeps row geometry must stay bounded and
- *     cold-exact with the `tables` class admitted;
- *  2. a cell edit that GROWS its row (page-shifting geometry) must stay
- *     cold-exact — bounded splice if convergence can be proved, named
- *     fallback otherwise;
- *  3. a dirty table without the `tables` class admitted must fail closed to
- *     a named full result with cold-exact output.
- */
 import { beforeEach, describe, expect, it } from 'vite-plus/test';
 import type {
   FlowBlock,
@@ -44,7 +30,6 @@ function paragraph(id: string, text: string, pmStart: number): ParagraphBlock {
   };
 }
 
-/** Three single-cell rows; each cell holds one paragraph. */
 function table(cellTexts: readonly string[], pmStart: number): TableBlock {
   return {
     kind: 'table',
@@ -82,7 +67,6 @@ function largeTableDocument(rowCount: number, growingRow: number | null = null):
   ];
 }
 
-/** Cell paragraphs wrap to one line per 8 characters; body paragraphs are one 30px line. */
 function cellLineCount(text: string): number {
   return Math.max(1, Math.ceil(text.length / 8));
 }
@@ -438,7 +422,6 @@ it('falls back when a clean page start skips an already applied continuous colum
   });
 });
 
-/** Append one character to a cell paragraph, shifting later pm positions. */
 function applyCellEdit(blocks: FlowBlock[], rowIndex: number): { next: FlowBlock[]; editPmEnd: number } {
   let editPmEnd = 0;
   const next = blocks.map((block) => {
@@ -520,7 +503,6 @@ describe('incrementalLayout table-local closure (plan 12)', () => {
   );
 
   it('keeps a same-geometry cell edit bounded and cold-exact with the tables class admitted', async () => {
-    // 7-char base text stays one wrapped line after the '!' append (8 chars).
     const previousBlocks = documentBlocks(['cell-r0', 'cell-r1', 'cell-r2']);
     const previous = await incrementalLayout([], null, previousBlocks, OPTIONS, measureBlock);
     previous.layout.layoutEpoch = 1;
@@ -550,8 +532,6 @@ describe('incrementalLayout table-local closure (plan 12)', () => {
   });
 
   it('keeps a row-growing cell edit cold-exact (page-shifting geometry included)', async () => {
-    // 8-char base text wraps to a SECOND line after the '!' append: the row
-    // grows by one cell line and every later page boundary shifts.
     const previousBlocks = documentBlocks(['cell-r0', 'cellrow1', 'cell-r2']);
     const previous = await incrementalLayout([], null, previousBlocks, OPTIONS, measureBlock);
     previous.layout.layoutEpoch = 1;

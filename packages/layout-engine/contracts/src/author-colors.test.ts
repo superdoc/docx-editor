@@ -69,7 +69,6 @@ describe('stampTrackedChangeColors', () => {
 
     expect(run.trackedChanges![0]!.color).toBe('#123456');
     expect(run.trackedChanges![1]!.color).toBe('#654321');
-    // trackedChange mirror (first layer) is colored too.
     expect(run.trackedChange!.color).toBe('#123456');
   });
 

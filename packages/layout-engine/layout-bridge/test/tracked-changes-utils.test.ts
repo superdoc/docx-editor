@@ -18,9 +18,7 @@ describe('hasTrackedChange', () => {
 
     expect(hasTrackedChange(run)).toBe(true);
 
-    // Verify type narrowing
     if (hasTrackedChange(run)) {
-      // TypeScript should know trackedChange exists
       expect(run.trackedChange.kind).toBe('insertion');
       expect(run.trackedChange.id).toBe('tc-1');
       expect(run.trackedChange.author).toBe('John Doe');
@@ -83,7 +81,6 @@ describe('hasTrackedChange', () => {
     };
 
     if (hasTrackedChange(run)) {
-      // These properties should be accessible without type errors
       expect(run.trackedChange.kind).toBe('deletion');
       expect(run.trackedChange.before).toEqual({ text: 'original' });
       expect(run.text).toBe('test');

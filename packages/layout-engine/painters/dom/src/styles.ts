@@ -40,10 +40,7 @@ export const containerStyles: Partial<CSSStyleDeclaration> = {
   alignItems: 'center',
   background: 'transparent',
   padding: '0',
-  // gap is set dynamically by renderer based on pageGap option (default: 24px)
   overflowY: 'auto',
-  // Contain child z-indices (SDT labels, hover states) so they cannot escape
-  // above sibling UI surfaces like the toolbar or ruler. (SD-2015)
   isolation: 'isolate',
 };
 
@@ -52,10 +49,6 @@ export const pageStyles = (width: number, height: number, overrides?: PageStyles
 
   return {
     position: 'relative',
-    // Resolved page dimensions and fragment coordinates both start at the
-    // physical paper edge. Paint page chrome as a non-sizing outline so the
-    // canonical 1px rule cannot inset or clip page-edge document artwork.
-    // The outline does not change the virtualized page extent.
     boxSizing: 'border-box',
     width: `${width}px`,
     height: `${height}px`,
@@ -89,23 +82,11 @@ export const fragmentStyles: Partial<CSSStyleDeclaration> = {
 export const lineStyles = (lineHeight: number): Partial<CSSStyleDeclaration> => ({
   lineHeight: `${lineHeight}px`,
   height: `${lineHeight}px`,
-  // Eliminate the CSS "strut" created by the inherited font-size (typically
-  // the browser default 16px). Without this, the strut shifts normal-flow
-  // inline children down via baseline alignment, while absolutely-positioned
-  // children (used for tab-aligned segments) are unaffected — causing
-  // tab-indented first lines to appear shifted up relative to continuation
-  // lines. All text-bearing child elements set their own explicit font-size;
-  // elements that don't (empty-run, math wrapper, field annotation wrapper)
-  // are patched individually in renderer.ts.
   fontSize: '0',
   color: 'inherit',
   position: 'relative',
   display: 'block',
   whiteSpace: 'pre',
-  // Allow text to overflow the line container as a safety net.
-  // The primary fix uses accurate font metrics from Canvas API, but this
-  // provides defense-in-depth against any remaining sub-pixel rendering
-  // differences between measurement and display.
   overflow: 'visible',
 });
 
@@ -398,7 +379,8 @@ const TRACK_CHANGE_STYLES = `
   display: none;
 }
 
-.superdoc-layout .track-insert-dec.highlighted {
+.superdoc-layout .track-insert-dec.highlighted,
+.superdoc-layout .superdoc-list-marker-current {
   border-top: var(--sd-tracked-changes-insert-border-width, 1px) dashed var(--sd-tracked-changes-insert-border, ${INLINE_TRACKED_CHANGE_DEFAULTS.insert.border});
   border-bottom: var(--sd-tracked-changes-insert-border-width, 1px) dashed var(--sd-tracked-changes-insert-border, ${INLINE_TRACKED_CHANGE_DEFAULTS.insert.border});
   background-color: var(--sd-tracked-changes-insert-background, ${INLINE_TRACKED_CHANGE_DEFAULTS.insert.background});
@@ -409,7 +391,8 @@ const TRACK_CHANGE_STYLES = `
   text-underline-offset: var(--sd-tracked-changes-insert-underline-offset, 0px);
 }
 
-.superdoc-layout .track-delete-dec.highlighted {
+.superdoc-layout .track-delete-dec.highlighted,
+.superdoc-layout .superdoc-list-marker-original {
   border-top: var(--sd-tracked-changes-delete-border-width, 1px) dashed var(--sd-tracked-changes-delete-border, ${INLINE_TRACKED_CHANGE_DEFAULTS.delete.border});
   border-bottom: var(--sd-tracked-changes-delete-border-width, 1px) dashed var(--sd-tracked-changes-delete-border, ${INLINE_TRACKED_CHANGE_DEFAULTS.delete.border});
   background-color: var(--sd-tracked-changes-delete-background, ${INLINE_TRACKED_CHANGE_DEFAULTS.delete.background});
@@ -636,6 +619,19 @@ const TRACK_CHANGE_STYLES = `
 
 .superdoc-layout .track-format-dec.highlighted.track-change-focused {
   background-color: var(--sd-tracked-changes-format-background-focused, #ffd70033);
+}
+
+.superdoc-layout .superdoc-paragraph-marker.superdoc-list-marker-renumbered {
+  text-decoration: none !important;
+}
+
+.superdoc-layout .superdoc-paragraph-marker.superdoc-list-marker-renumbered:not(.track-change-focused) {
+  background-color: transparent;
+  border-color: transparent;
+}
+
+.superdoc-layout .superdoc-list-marker-current {
+  text-decoration-line: underline;
 }
 
 /*
@@ -881,32 +877,6 @@ const FORMATTING_MARKS_STYLES = `
 }
 `;
 
-/**
- * SDT Container Styles - Styling for document sections and structured content containers.
- *
- * These CSS rules provide visual styling for Structured Document Tag (SDT) containers,
- * matching SuperDoc's appearance. SDTs are Word/OOXML content controls that
- * wrap regions of the document to provide semantic structure and metadata.
- *
- * **Supported SDT Types:**
- * - Document Section (.superdoc-document-section): Gray bordered regions with hover tooltip
- * - Structured Content Block (.superdoc-structured-content-block): Blue bordered regions with label
- * - Structured Content Inline (.superdoc-structured-content-inline): Inline blue border with tooltip
- *
- * **Container Continuation:**
- * When an SDT spans multiple page fragments, visual continuity is maintained via data attributes:
- * - [data-sdt-container-start="true"]: First fragment gets top borders/radius
- * - [data-sdt-container-end="true"]: Last fragment gets bottom borders/radius
- * - Middle fragments: No top border, no border radius (seamless continuation)
- *
- * **Accessibility:**
- * - Labels/tooltips are pointer-events: none to avoid interfering with selection
- * - Print mode hides all visual SDT styling (borders, backgrounds, labels)
- *
- * **Implementation Note:**
- * These styles are injected once per document via ensureSdtContainerStyles() to avoid
- * duplication. The DOM painter applies corresponding classes via applySdtContainerChrome().
- */
 const SDT_CONTAINER_STYLES = `
 /* Document Section - Block-level container with gray border and hover tooltip */
 .superdoc-document-section {
@@ -1658,15 +1628,7 @@ menclose::after {
 }
 `;
 
-/**
- * SD-3400: footnote/endnote note content uses a text (I-beam) cursor like body
- * text, not the default arrow. Note fragments are painted as generic
- * `.superdoc-fragment` elements distinguished only by their block-id prefix
- * (footnote-/endnote-/__sd_semantic_footnote-/__sd_semantic_endnote-), so the
- * cursor rule keys off `data-block-id`. The renderer marks these fragments
- * contenteditable=false, so without this rule the browser shows a default arrow
- * over editable note text.
- */
+// SD-3400: Browsers show an arrow over contenteditable=false note fragments, so force a text cursor.
 const FOOTNOTE_STYLES = `
 [data-block-id^="footnote-"],
 [data-block-id^="endnote-"],
@@ -1718,18 +1680,9 @@ const FOOTNOTE_STYLES = `
 }
 `;
 
-/**
- * Revision stamp for injected style elements: a content hash of the CSS text,
- * stamped as `data-superdoc-style-rev`. Deduplication stays first-wins (see
- * below), so under HMR or mixed bundle versions an older stylesheet can
- * survive while newer code expects different CSS — the revision mismatch is
- * the only observable trace of that skew.
- */
 const STYLE_REV_ATTRIBUTE = 'data-superdoc-style-rev';
 
 const styleRevisionOf = (cssText: string): string => {
-  // djb2 — tiny, deterministic, dependency-free; collisions only risk a
-  // MISSED warning, never wrong CSS (content is still first-wins).
   let hash = 5381;
   for (let i = 0; i < cssText.length; i += 1) {
     hash = ((hash << 5) + hash + cssText.charCodeAt(i)) | 0;
@@ -1740,9 +1693,6 @@ const styleRevisionOf = (cssText: string): string => {
 const warnedStyleRevisionMarkers = new Set<string>();
 
 const warnStyleRevisionSkew = (markerAttribute: string, existingRev: string | null, expectedRev: string): void => {
-  // Development/test observability only: production bundles typically lack a
-  // `process` global (or run with NODE_ENV=production) and stay silent. The
-  // painter is a browser package without node type definitions, so the
   // global is reached through globalThis.
   const env = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env;
   if (!env || env.NODE_ENV === 'production') return;
@@ -1753,13 +1703,6 @@ const warnStyleRevisionSkew = (markerAttribute: string, existingRev: string | nu
   );
 };
 
-/**
- * Idempotent document-head style injection. First-wins by marker: an existing
- * marker element is kept as-is (replacing style elements mid-paint can thrash
- * head nodes and create two-live-version ambiguity under HMR); a revision
- * mismatch against the surviving element warns once per marker in
- * development/test contexts instead.
- */
 const ensureStyleElement = (
   doc: Document | null | undefined,
   markerAttribute: string,
@@ -1797,8 +1740,6 @@ type SurfaceStyleDefinition = SurfaceStylePreflightEntry & {
 const defineSurfaceStyle = (markerAttribute: string, cssText: string): SurfaceStyleDefinition => ({
   markerAttribute,
   cssText,
-  // Precomputed once at module load. Repeat paints must not re-hash the full
-  // stylesheet text before discovering the marker is already installed.
   revision: styleRevisionOf(cssText),
 });
 
@@ -1863,21 +1804,6 @@ export const ensureFootnoteStyles = (doc: Document | null | undefined) => {
   ensureStyleElement(doc, FOOTNOTE_STYLE.markerAttribute, FOOTNOTE_STYLE.cssText, FOOTNOTE_STYLE.revision);
 };
 
-/**
- * The document-level style preflight contract shared by BOTH paint entries
- * (persistent-page rendering preflight plan, 2026-07-07). Every stylesheet a
- * painted document needs regardless of which pages are mounted lives in this
- * manifest, and dense/persistent painting install it through ONE helper
- * — never through hand-maintained per-path call lists. The previous
- * hand-maintained lists are exactly how tracked-change styling silently
- * dropped out of the product persistent-page path: dense paint installed ten
- * stylesheets, the window path installed three, and page-DOM oracles cannot
- * see `document.head`.
- *
- * Adding a document-scoped stylesheet = add its entry here; both paths and
- * every parity oracle (painter unit tests, performance pipeline head
- * preflight) pick it up automatically.
- */
 const SURFACE_STYLE_PREFLIGHT_DEFINITIONS: readonly SurfaceStyleDefinition[] = [
   PRINT_STYLE,
   DOCUMENT_SURFACE_STYLE,

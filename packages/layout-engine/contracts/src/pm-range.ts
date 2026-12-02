@@ -6,57 +6,27 @@ import { isBodyNoteReferenceRun, isEmptySdtPlaceholderRun, hasZeroWidthMarkerSpa
  */
 export type LinePmRange = { pmStart?: number; pmEnd?: number };
 
-/**
- * Type guard to check if a run kind represents an atomic (non-text) element.
- *
- * @param kind - The run kind to check
- * @returns True if the kind is an atomic run type (image, lineBreak, break, tab, fieldAnnotation)
- */
 const isAtomicRunKind = (kind: unknown): kind is 'image' | 'lineBreak' | 'break' | 'tab' | 'fieldAnnotation' =>
   kind === 'image' || kind === 'lineBreak' || kind === 'break' || kind === 'tab' || kind === 'fieldAnnotation';
 
-/**
- * Checks if a run represents an image-like element (has a src property).
- *
- * @param run - The run to check
- * @returns True if the run has a string src property
- */
 const isImageLikeRun = (run: unknown): boolean => {
   if (!run || typeof run !== 'object') return false;
   const candidate = (run as { src?: unknown }).src;
   return typeof candidate === 'string';
 };
 
-/**
- * Safely extracts the text property from a run object.
- *
- * @param run - The run to extract text from
- * @returns The text string if present, empty string otherwise
- */
 const coerceRunText = (run: unknown): string => {
   if (!run || typeof run !== 'object') return '';
   const candidate = (run as { text?: unknown }).text;
   return typeof candidate === 'string' ? candidate : '';
 };
 
-/**
- * Safely extracts the pmStart property from a run object.
- *
- * @param run - The run to extract pmStart from
- * @returns The pmStart number if present and valid, undefined otherwise
- */
 const coercePmStart = (run: unknown): number | undefined => {
   if (!run || typeof run !== 'object') return undefined;
   const candidate = (run as { pmStart?: unknown }).pmStart;
   return typeof candidate === 'number' ? candidate : undefined;
 };
 
-/**
- * Safely extracts the pmEnd property from a run object.
- *
- * @param run - The run to extract pmEnd from
- * @returns The pmEnd number if present and valid, undefined otherwise
- */
 const coercePmEnd = (run: unknown): number | undefined => {
   if (!run || typeof run !== 'object') return undefined;
   const candidate = (run as { pmEnd?: unknown }).pmEnd;

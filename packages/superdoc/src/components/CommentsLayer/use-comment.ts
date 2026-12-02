@@ -6,12 +6,14 @@ import { comments_module_events, type CommentEvent, type Comment as CommonCommen
 import useSelection from '../../helpers/use-selection.js';
 import { DOCUMENT_EDITOR_SELECTION_SOURCE } from '../../helpers/selection-source.js';
 import type { Modules } from '../../core/types/index.js';
-import type {
-  CommentIdentity,
-  CommentInputParams,
-  CommentMention,
-  SelectionBounds,
-  TrackedChangeDecision,
+import {
+  isCommentResolved,
+  type CommentFormat,
+  type CommentIdentity,
+  type CommentInputParams,
+  type CommentMention,
+  type SelectionBounds,
+  type TrackedChangeDecision,
 } from './comment-params.js';
 
 export type UseCommentParams = CommentInputParams &
@@ -58,9 +60,6 @@ const commentsAreReadOnly = (superdoc: CommentsHost | undefined) =>
   superdoc?.commentsStore?.getConfig?.readOnly === true ||
   commentsModuleIsReadOnly(superdoc?.config?.modules?.comments);
 
-/**
- * Comment composable
- */
 export default function useComment(params: UseCommentParams) {
   const uid = ref(params.uid);
   let commentId: string | undefined = params.commentId || uuidv4();
@@ -93,6 +92,7 @@ export default function useComment(params: UseCommentParams) {
   const originalXmlStructure = params.originalXmlStructure;
 
   const commentText = ref(params.commentText || '');
+  const commentFormat = ref<CommentFormat>(params.commentFormat === 'text' ? 'text' : 'html');
 
   const selection: CommentSelection = params.selection
     ? useSelection(params.selection)
@@ -106,7 +106,6 @@ export default function useComment(params: UseCommentParams) {
     ? { ...params.selection.selectionBounds }
     : { top: 0, left: 0, right: 0, bottom: 0 };
 
-  // Tracked changes aka suggestions
   const trackedChange = ref(params.trackedChange);
   const trackedChangeType = ref(params.trackedChangeType || null);
   const trackedChangeText = ref(params.trackedChangeText || null);
@@ -120,25 +119,19 @@ export default function useComment(params: UseCommentParams) {
   const trackedChangeCanonicalId = ref(params.trackedChangeCanonicalId || null);
   const trackedChangePositionAliases = ref(params.trackedChangePositionAliases || []);
   const deletedText = ref(params.deletedText || null);
-  // Signed semantic label + optional per-member detail lines
-  // (`[{ excerpt, label }]`) for list tracked changes (TCS-LIST-005). When
-  // absent the dialog keeps its legacy per-variant copy.
   const trackedChangeLabel = ref(params.trackedChangeLabel || null);
+  const trackedChangeLabelMessage = ref(params.trackedChangeLabelMessage ?? null);
   const trackedChangeDetailLines = ref(params.trackedChangeDetailLines || null);
   const trackedChangeImagePreview = ref(params.trackedChangeImagePreview || null);
   const customAttributes = ref(params.customAttributes ?? null);
 
+  const isResolved = ref(params.isResolved);
   const resolvedTime = ref(params.resolvedTime || null);
   const resolvedById = ref<string | null>(params.resolvedById || null);
   const resolvedByEmail = ref<string | null | undefined>(params.resolvedByEmail || null);
   const resolvedByName = ref<string | null | undefined>(params.resolvedByName || null);
-  // For tracked-change threads: which decision resolved the thread
-  // ('accept' | 'reject'). Null for plain comments and legacy payloads.
   const trackedChangeDecision = ref(params.trackedChangeDecision || null);
 
-  /**
-   * Mark this conversation as resolved with UTC date
-   */
   const resolveComment = ({
     id,
     email,
@@ -149,7 +142,8 @@ export default function useComment(params: UseCommentParams) {
   }: ResolveCommentParams): ReadOnlyMutationOutcome | undefined => {
     const isCanonicalReconciliation = reconciliationToken === COMMENT_RECONCILIATION_TOKEN;
     if (commentsAreReadOnly(superdoc) && !isCanonicalReconciliation) return readOnlyMutationOutcome();
-    if (resolvedTime.value) return;
+    if (isCommentResolved({ isResolved: isResolved.value, resolvedTime: resolvedTime.value })) return;
+    if (isResolved.value !== undefined) isResolved.value = true;
     resolvedTime.value = Date.now();
     resolvedById.value = id ?? null;
     resolvedByEmail.value = email;
@@ -162,9 +156,6 @@ export default function useComment(params: UseCommentParams) {
     propagateUpdate(superdoc, emitData);
   };
 
-  /**
-   * Update the isInternal value of this comment
-   */
   const setIsInternal = ({
     isInternal: newIsInternal,
     superdoc,
@@ -176,7 +167,6 @@ export default function useComment(params: UseCommentParams) {
     const previousValue = isInternal.value;
     if (previousValue === newIsInternal) return;
 
-    // Update the isInternal value
     isInternal.value = newIsInternal;
 
     const emitData = {
@@ -187,14 +177,11 @@ export default function useComment(params: UseCommentParams) {
     propagateUpdate(superdoc, emitData);
   };
 
-  /**
-   *  Update the text value of this comment
-   */
   const setText = ({ text, superdoc, suppressUpdate }: SetTextParams): ReadOnlyMutationOutcome | undefined => {
     if (!suppressUpdate && commentsAreReadOnly(superdoc)) return readOnlyMutationOutcome();
     commentText.value = text;
+    commentFormat.value = 'html';
 
-    // Track mentions
     mentions.value = extractMentions(text);
 
     if (suppressUpdate) return;
@@ -207,9 +194,6 @@ export default function useComment(params: UseCommentParams) {
     propagateUpdate(superdoc, emitData);
   };
 
-  /**
-   * Extract mentions from comment contents
-   */
   const extractMentions = (htmlString: string) => {
     const parser = new DOMParser();
     const doc = parser.parseFromString(htmlString, 'text/html');
@@ -235,9 +219,6 @@ export default function useComment(params: UseCommentParams) {
     return uniqueMentions;
   };
 
-  /**
-   * Update the selection bounds of this comment
-   */
   const updatePosition = (coords: SelectionBounds, parentElement: Pick<Element, 'getBoundingClientRect'>) => {
     selection.source = DOCUMENT_EDITOR_SELECTION_SOURCE;
     const parentTop = parentElement?.getBoundingClientRect()?.top;
@@ -259,9 +240,6 @@ export default function useComment(params: UseCommentParams) {
     return user;
   };
 
-  /**
-   * Emit updates to the end client, and sync with collaboration if necessary
-   */
   const propagateUpdate = (superdoc: CommentsHost, event: CommentsUpdateEvent) => {
     superdoc.emit('comments-update', event);
     syncCommentsToClients(superdoc, event);
@@ -282,9 +260,6 @@ export default function useComment(params: UseCommentParams) {
     }
   };
 
-  /**
-   * Get the raw values of this comment
-   */
   const getValues = () => {
     return {
       uid: uid.value,
@@ -309,6 +284,7 @@ export default function useComment(params: UseCommentParams) {
       docxCommentJSON: docxCommentJSON.value,
       isInternal: isInternal.value,
       commentText: commentText.value,
+      commentFormat: commentFormat.value,
       selection: selection ? selection.getValues() : null,
       trackedChange: trackedChange.value,
       trackedChangeText: trackedChangeText.value,
@@ -324,10 +300,12 @@ export default function useComment(params: UseCommentParams) {
       trackedChangePositionAliases: trackedChangePositionAliases.value,
       trackedChangeDecision: trackedChangeDecision.value,
       trackedChangeLabel: trackedChangeLabel.value,
+      ...(trackedChangeLabelMessage.value ? { trackedChangeLabelMessage: trackedChangeLabelMessage.value } : {}),
       trackedChangeDetailLines: trackedChangeDetailLines.value,
       trackedChangeImagePreview: trackedChangeImagePreview.value,
       customAttributes: customAttributes.value,
       deletedText: deletedText.value,
+      ...(isResolved.value !== undefined ? { isResolved: isResolved.value } : {}),
       resolvedTime: resolvedTime.value,
       resolvedById: resolvedById.value,
       resolvedByEmail: resolvedByEmail.value,
@@ -360,6 +338,7 @@ export default function useComment(params: UseCommentParams) {
     createdTime,
     isInternal,
     commentText,
+    commentFormat,
     selection,
     floatingPosition,
     trackedChange,
@@ -377,9 +356,11 @@ export default function useComment(params: UseCommentParams) {
     trackedChangePositionAliases,
     trackedChangeDecision,
     trackedChangeLabel,
+    trackedChangeLabelMessage,
     trackedChangeDetailLines,
     trackedChangeImagePreview,
     customAttributes,
+    isResolved,
     resolvedTime,
     resolvedById,
     resolvedByEmail,
@@ -392,7 +373,6 @@ export default function useComment(params: UseCommentParams) {
     threadingParentCommentId,
     originalXmlStructure,
 
-    // Actions
     setText,
     getValues,
     resolveComment,

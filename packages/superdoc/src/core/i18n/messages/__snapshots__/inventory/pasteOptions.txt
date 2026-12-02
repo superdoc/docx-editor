@@ -1,0 +1,12 @@
+pasteOptions.keepSourceFormatting
+  en:    Keep Source Formatting
+  pt-BR: Manter Formatação Original
+  es:    Mantener formato de origen
+pasteOptions.matchDestinationFormatting
+  en:    Match Destination Formatting
+  pt-BR: Corresponder Formatação de Destino
+  es:    Hacer coincidir formato de destino
+pasteOptions.keepTextOnly
+  en:    Keep Text Only
+  pt-BR: Manter Somente Texto
+  es:    Conservar solo texto

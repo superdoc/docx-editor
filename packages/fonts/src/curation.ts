@@ -65,9 +65,6 @@ export function resolveCuration(options: SuperDocFontsOptions = {}): {
 } {
   const include = normalizeNameList(options.include, 'include');
   const exclude = normalizeNameList(options.exclude, 'exclude');
-  // include and exclude are mutually exclusive intents; accepting both silently would hide which one
-  // wins. Reject at the API boundary (this runs in the consumer's setup code, so it fails fast and
-  // clearly) rather than picking one arbitrarily.
   if (include && exclude) {
     throw new Error(
       '[@superdoc/fonts] createSuperDocFonts: pass `include` OR `exclude`, not both. ' +
@@ -75,9 +72,6 @@ export function resolveCuration(options: SuperDocFontsOptions = {}): {
         '`exclude` keeps everything but the named families.',
     );
   }
-  // Reject names SuperDoc does not bundle. This runs in the consumer's setup code, so it fails fast
-  // and clearly - especially for `include`, where a typo would otherwise silently hide the fonts the
-  // consumer meant to keep. (Raw `fonts.bundled` set directly stays lenient and only warns.)
   if (include) assertKnownFamilies(include, 'include');
   if (exclude) assertKnownFamilies(exclude, 'exclude');
   if (include) return { bundled: { include } };
@@ -85,7 +79,6 @@ export function resolveCuration(options: SuperDocFontsOptions = {}): {
   return {};
 }
 
-/** Validate and clean a curation list: an array of non-empty strings, or omitted. Throws on misuse. */
 function normalizeNameList(value: readonly string[] | undefined, field: 'include' | 'exclude'): string[] | undefined {
   if (value == null) return undefined;
   if (!Array.isArray(value)) {
@@ -101,7 +94,6 @@ function normalizeNameList(value: readonly string[] | undefined, field: 'include
   return names.length ? names : undefined;
 }
 
-/** Normalize a family name for matching: trim, strip surrounding quotes, lowercase. */
 function normalizeKey(name: string): string {
   return name
     .trim()
@@ -111,7 +103,6 @@ function normalizeKey(name: string): string {
 
 const KNOWN_FAMILY_KEYS: ReadonlySet<string> = new Set(BUNDLED_FAMILY_NAMES.map(normalizeKey));
 
-/** Bounded Levenshtein distance between two short strings, for a "did you mean" hint on a typo. */
 function editDistance(a: string, b: string): number {
   const m = a.length;
   const n = b.length;
@@ -128,7 +119,6 @@ function editDistance(a: string, b: string): number {
   return prev[n];
 }
 
-/** The closest bundled family within edit distance 2, or null - so a typo gets a concrete suggestion. */
 function closestKnownFamily(name: string): string | null {
   const key = normalizeKey(name);
   let best: string | null = null;
@@ -143,7 +133,6 @@ function closestKnownFamily(name: string): string | null {
   return best;
 }
 
-/** Throw on any curation name SuperDoc does not bundle, with a suggestion and the full valid list. */
 function assertKnownFamilies(names: readonly string[], field: 'include' | 'exclude'): void {
   const unknown = names.filter((name) => !KNOWN_FAMILY_KEYS.has(normalizeKey(name)));
   if (unknown.length === 0) return;

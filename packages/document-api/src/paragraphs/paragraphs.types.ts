@@ -10,17 +10,9 @@ import type { ReceiptFailure, ReceiptInsert } from '../types/receipt.js';
 import type { SDRunProps } from '../types/sd-props.js';
 import type { ChangeMode } from '../write/write.js';
 
-// ---------------------------------------------------------------------------
-// Target
-// ---------------------------------------------------------------------------
-
 export type ParagraphBlockType = 'paragraph' | 'heading' | 'listItem';
 
 export type ParagraphTarget = BlockNodeAddress & { nodeType: ParagraphBlockType };
-
-// ---------------------------------------------------------------------------
-// Result
-// ---------------------------------------------------------------------------
 
 export interface MutationResolution {
   target: ParagraphTarget;
@@ -44,15 +36,9 @@ export interface ParagraphMutationFailure {
 
 export type ParagraphMutationResult = ParagraphMutationSuccess | ParagraphMutationFailure;
 
-// ---------------------------------------------------------------------------
-// Enums
-// ---------------------------------------------------------------------------
-
 export const PARAGRAPH_ALIGNMENTS = ['left', 'center', 'right', 'justify'] as const;
 export type ParagraphAlignment = (typeof PARAGRAPH_ALIGNMENTS)[number];
 
-// `clear` is the OOXML `w:tab w:val="clear"` entry: it persists a tab stop that
-// suppresses an inherited (style/default) tab stop at the same position.
 export const TAB_STOP_ALIGNMENTS = ['left', 'center', 'right', 'decimal', 'bar', 'clear'] as const;
 export type TabStopAlignment = (typeof TAB_STOP_ALIGNMENTS)[number];
 
@@ -67,10 +53,6 @@ export type ClearBorderSide = (typeof CLEAR_BORDER_SIDES)[number];
 
 export const LINE_RULES = ['auto', 'exact', 'atLeast'] as const;
 export type LineRule = (typeof LINE_RULES)[number];
-
-// ---------------------------------------------------------------------------
-// Input types
-// ---------------------------------------------------------------------------
 
 export type ParagraphSemanticStyleRole =
   | { kind: 'defaultParagraph' }
@@ -236,10 +218,6 @@ export interface ParagraphsClearShadingInput {
   target: ParagraphTarget;
 }
 
-// ---------------------------------------------------------------------------
-// Direction
-// ---------------------------------------------------------------------------
-
 export const PARAGRAPH_DIRECTIONS = ['ltr', 'rtl'] as const;
 export type ParagraphDirection = (typeof PARAGRAPH_DIRECTIONS)[number];
 
@@ -257,10 +235,6 @@ export interface ParagraphsSetDirectionInput {
 export interface ParagraphsClearDirectionInput {
   target: ParagraphTarget;
 }
-
-// ---------------------------------------------------------------------------
-// Numbering
-// ---------------------------------------------------------------------------
 
 /**
  * format.paragraph.setNumbering

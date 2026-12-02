@@ -29,7 +29,6 @@ const sections = [
           const _canAccept: boolean = context.canAcceptTrackedChange;
           const _canReject: boolean = context.canRejectTrackedChange;
 
-          // The v2 menu never supplies these ProseMirror-era fields.
           // @ts-expect-error ContextMenuOpenContext has no editor handle.
           void context.editor;
           // @ts-expect-error ContextMenuOpenContext has no ProseMirror position.
@@ -99,7 +98,6 @@ const config = {
 type DeprecatedSlashMenuConfig = Exclude<Modules['slashMenu'], undefined>;
 const _slashMenuConfig: AssertEqual<DeprecatedSlashMenuConfig, ContextMenuConfig> = true;
 
-// The legacy callback context stays exported for source compatibility.
 declare const deprecatedContext: ContextMenuContext;
 void deprecatedContext.editor;
 

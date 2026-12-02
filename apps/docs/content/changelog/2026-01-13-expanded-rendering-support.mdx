@@ -1,0 +1,23 @@
+---
+title: Expanded rendering support
+description: Watermarks, footnotes, and the details that make imported documents look right.
+date: '2026-01-13'
+version: 'superdoc@1.6.0'
+cover: /changelog/covers/2026-01-13-expanded-rendering-support.webp
+---
+
+<Callout>This announcement predates SuperDoc 2.0, so its package names and APIs may no longer apply.</Callout>
+
+**Watermarks.** Image watermarks in header VML rendered behind the content on every page, including the `gain` and
+`blacklevel` values Word uses to wash them out. Text watermarks such as "DRAFT" became inline SVG with their rotation,
+fill, opacity, font, and stroke.
+
+**Footnotes.** Footnotes rendered at the bottom of the page or column holding their reference, split across pages with a
+continuation separator when too long, and settled through a layout loop of up to four passes with oscillation detection.
+
+Watermark VML, footnote separators, and `w:footnotePr` survived import and export.
+
+## Current guides
+
+- [Watermarks](/editor/built-in-ui/watermarks)
+- [DOCX support](/editor/docx-support)

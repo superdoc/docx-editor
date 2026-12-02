@@ -1,0 +1,8 @@
+div.toolbar-dropdown-menu lang="pt-BR" role="menu"
+  div.toolbar-dropdown-option role="menuitem" aria-label="Estilos vinculados"
+    div.style-item aria-label="Título 1" data-linked-style-id="Heading1"
+      div.style-name "Título 1"
+      button.style-update aria-label="Atualizar para Corresponder à Seleção: Título 1" title="Atualizar para Corresponder à Seleção"
+    div.style-item lang="" aria-label="Contract clause" data-linked-style-id="ContractClause"
+      div.style-name "Contract clause"
+      button.style-update lang="pt-BR" aria-label="Atualizar para Corresponder à Seleção: Contract clause" title="Atualizar para Corresponder à Seleção"

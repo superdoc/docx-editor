@@ -27,29 +27,15 @@ import { hashRunVisualMarks } from './run-visual-marks.js';
 import { noteMarkerMeasureKey } from './note-marker-measure-key.js';
 import { Utf16Sha256 } from './utf16-sha256.js';
 
-/**
- * Comment annotation structure attached to runs.
- */
 type CommentAnnotation = {
   commentId?: string;
   internal?: boolean;
 };
 
-/**
- * Run type with validated comment annotations.
- */
 type RunWithComments = Run & {
   comments: CommentAnnotation[];
 };
 
-/**
- * Type guard to check if a run has valid comment annotations.
- * Ensures the comments property exists, is an array, and is non-empty
- * before attempting to access comment metadata.
- *
- * @param run - The run to check for comments
- * @returns True if run has valid comments array, false otherwise
- */
 function hasComments(run: Run): run is RunWithComments {
   return (
     'comments' in run &&
@@ -58,26 +44,10 @@ function hasComments(run: Run): run is RunWithComments {
   );
 }
 
-/**
- * Maximum cache size (number of entries)
- * Based on profiling: 500-page doc uses ~3,000 entries
- * 10K provides 3× safety margin while preventing unbounded growth
- */
 const MAX_CACHE_SIZE = 10_000;
 
-/**
- * Estimated memory per cache entry (bytes)
- * Used for memory usage reporting (rough estimate)
- */
-const BYTES_PER_ENTRY_ESTIMATE = 5_000; // ~5KB per entry
+const BYTES_PER_ENTRY_ESTIMATE = 5_000;
 
-/**
- * Creates a deterministic hash string for a paragraph frame.
- * Ensures consistent property ordering for reliable cache keys.
- *
- * @param frame - The paragraph frame to hash
- * @returns A deterministic hash string
- */
 const hashParagraphFrame = (frame: ParagraphFrame): string => {
   const parts: string[] = [];
   if (frame.wrap !== undefined) parts.push(`w:${frame.wrap}`);
@@ -90,26 +60,10 @@ const hashParagraphFrame = (frame: ParagraphFrame): string => {
   return parts.join(',');
 };
 
-/**
- * Returns the content blocks stored in a table cell.
- *
- * Table cells support both the legacy `paragraph` field and the newer `blocks`
- * collection. The cache must normalize those shapes the same way the renderer
- * does so both sides respond to the same content changes.
- *
- * @param cell - The table cell to read blocks from
- * @returns The cell's content blocks in render order
- */
 const getTableCellBlocks = (cell: TableBlock['rows'][number]['cells'][number]): FlowBlock[] => {
   return cell.blocks ?? (cell.paragraph ? [cell.paragraph] : []);
 };
 
-/**
- * Reads a clip path from either the block itself or its attrs record.
- *
- * @param block - The image-like block
- * @returns The clip path string, or an empty string when not present
- */
 const readBlockClipPath = (block: { clipPath?: string; attrs?: Record<string, unknown> }): string => {
   if (typeof block.clipPath === 'string') {
     return block.clipPath;
@@ -120,12 +74,6 @@ const readBlockClipPath = (block: { clipPath?: string; attrs?: Record<string, un
   return '';
 };
 
-/**
- * Creates a compact geometry key for drawing blocks.
- *
- * @param geometry - The drawing geometry
- * @returns A deterministic geometry signature
- */
 const hashDrawingGeometry = (geometry: {
   width: number;
   height: number;
@@ -138,13 +86,6 @@ const hashDrawingGeometry = (geometry: {
   );
 };
 
-/**
- * Hashes an image-like block using the visual properties that can affect
- * measurement and rendering.
- *
- * @param block - The image or image drawing block
- * @returns A deterministic hash fragment for the block
- */
 const hashImageLikeBlock = (
   block: Pick<
     ImageBlock,
@@ -271,11 +212,6 @@ const hashDrawingBlock = (block: DrawingBlock, capabilities?: FontMeasureCapabil
   return chunks.join('');
 };
 
-/**
- * The renderer versions these blocks through `deriveBlockVersion()`. The
- * measure cache must follow the same policy so parent-table repainting and
- * remeasurement stay aligned when nested tables, images, or drawings change.
- */
 const writeNonParagraphCellBlock = (
   block: Exclude<FlowBlock, ParagraphBlock>,
   write: HashWriter,
@@ -296,8 +232,6 @@ const writeNonParagraphCellBlock = (
   }
 };
 
-// Embedded tables must contribute their original stream, rather than nesting a
-// digest into the parent stream and changing its serialization contract.
 const writeLegacyBlockHash = (block: FlowBlock, write: HashWriter, capabilities?: FontMeasureCapabilities): void => {
   if (block.kind === 'table') {
     writeTableHash(block, write, capabilities);
@@ -339,8 +273,6 @@ export const hashMeasureContent = (block: FlowBlock, capabilities?: FontMeasureC
 
 type HashWriter = (value: string) => void;
 
-// Stream the existing serialization without retaining one string per cell or
-// joining the complete table. Nested tables share the writer and its bounded state.
 const writeTableHash = (tableBlock: TableBlock, write: HashWriter, capabilities?: FontMeasureCapabilities): void => {
   write(tableBlock.id);
   write(':table:');
@@ -351,13 +283,11 @@ const writeTableHash = (tableBlock: TableBlock, write: HashWriter, capabilities?
     for (const chunk of chunks) write(chunk);
   };
 
-  // Safety: Check that rows array exists before iterating
   if (!tableBlock.rows) {
     return;
   }
 
   for (const row of tableBlock.rows) {
-    // Safety: Check that cells array exists before iterating
     if (!row.cells) {
       continue;
     }
@@ -367,19 +297,12 @@ const writeTableHash = (tableBlock: TableBlock, write: HashWriter, capabilities?
         `rtcMode:${row.attrs.trackedChangesMode ?? 'review'}:rtcEnabled:${row.attrs.trackedChangesEnabled !== false}`,
       );
     }
-    // Explicit row height (w:trHeight) drives row geometry. Like columnWidths
-    // it lives on the block, not in a hashed border/text field, so a pure
-    // row-height drag (setRowHeight) would otherwise yield an identical hash,
-    // hit the shared header/footer measure cache, and not paint until an
-    // unrelated edit. Round to absorb sub-pixel float jitter.
     if (row.attrs?.rowHeight) {
       const rh = row.attrs.rowHeight;
       append(`rh:${Math.round(rh.value)}:${rh.rule ?? 'auto'}`);
     }
 
     for (const cell of row.cells) {
-      // Include cell-level attributes that affect rendering (borders, padding, etc.)
-      // This ensures cache invalidation when cell formatting changes (e.g., remove borders).
       if (cell.attrs) {
         const cellAttrs = cell.attrs as TableCellAttrs;
         const cellAttrParts: string[] = [];
@@ -406,7 +329,6 @@ const writeTableHash = (tableBlock: TableBlock, write: HashWriter, capabilities?
         }
       }
 
-      // Support both new multi-block cells and legacy single paragraph cells
       const cellBlocks = getTableCellBlocks(cell);
 
       for (const cellBlock of cellBlocks) {
@@ -432,18 +354,11 @@ const writeTableHash = (tableBlock: TableBlock, write: HashWriter, capabilities?
             ])}`,
           );
 
-        // Safety: Check that runs array exists before iterating
         if (!paragraphBlock.runs) {
           continue;
         }
 
         for (const run of paragraphBlock.runs) {
-          // Inline image / math runs carry dimensions that drive the cell's
-          // content height (and therefore an auto-height row's geometry).
-          // Mirror the non-table paragraph path below so resizing an in-cell
-          // inline image invalidates the table measure cache; otherwise the
-          // hash is identical to the pre-resize hash and the row keeps its
-          // stale cached height until an unrelated edit perturbs the key.
           if (run.kind === 'image') {
             const imgRun = run as ImageRun;
             append(
@@ -456,8 +371,6 @@ const writeTableHash = (tableBlock: TableBlock, write: HashWriter, capabilities?
             continue;
           }
 
-          // Text is used verbatim without normalization - whitespace affects measurements
-          // (Fix for PR #1551: previously /\s+/g normalization caused cache collisions)
           const text =
             isNumberedNoteMarkerRun(run) && run.kind === 'text' && 'text' in run
               ? noteMarkerMeasureKey(run, capabilities)
@@ -505,6 +418,7 @@ const writeTableHash = (tableBlock: TableBlock, write: HashWriter, capabilities?
               wordLayout.firstLinePx,
               wordLayout.hangingPx,
               wordLayout.tabsPx,
+              wordLayout.numberingTabsPx,
             ]),
           );
         }
@@ -513,18 +427,12 @@ const writeTableHash = (tableBlock: TableBlock, write: HashWriter, capabilities?
         const trackedEnabled = resolveTrackedChangesEnabled(paragraphBlock.attrs, true);
         append(`tcMode:${trackedMode}:tcEnabled:${trackedEnabled}`);
 
-        // Include paragraph-level attributes that affect layout/rendering in hash.
-        // This ensures cache invalidation when paragraph formatting changes
-        // (alignment, spacing, line height, indent, etc.) without text changes.
-        // Fixes toolbar commands not updating for text inside tables.
         if (paragraphBlock.attrs) {
           const attrs = paragraphBlock.attrs as ParagraphAttrs;
           const parts: string[] = [];
 
-          // Alignment
           if (attrs.alignment) parts.push(`al:${attrs.alignment}`);
 
-          // Spacing (includes line height)
           if (attrs.spacing) {
             const s = attrs.spacing;
             if (s.before !== undefined) parts.push(`sb:${s.before}`);
@@ -533,7 +441,6 @@ const writeTableHash = (tableBlock: TableBlock, write: HashWriter, capabilities?
             if (s.lineRule) parts.push(`sr:${s.lineRule}`);
           }
 
-          // Indentation
           if (attrs.indent) {
             const ind = attrs.indent;
             if (ind.left !== undefined) parts.push(`il:${ind.left}`);
@@ -542,19 +449,16 @@ const writeTableHash = (tableBlock: TableBlock, write: HashWriter, capabilities?
             if (ind.hanging !== undefined) parts.push(`ih:${ind.hanging}`);
           }
 
-          // Borders
           if (attrs.borders) {
             parts.push(`br:${hashParagraphBorders(attrs.borders)}`);
           }
 
-          // Shading
           if (attrs.shading) {
             const sh = attrs.shading;
             if (sh.fill) parts.push(`shf:${sh.fill}`);
             if (sh.color) parts.push(`shc:${sh.color}`);
           }
 
-          // Direction
           const cellDir = getParagraphInlineDirection(attrs);
           if (cellDir) parts.push(`dir:${cellDir}`);
 
@@ -573,8 +477,6 @@ const writeTableHash = (tableBlock: TableBlock, write: HashWriter, capabilities?
       }
     }
   }
-  // Include table-level attributes that affect rendering (borders, etc.)
-  // This ensures cache invalidation when table formatting changes (e.g., remove borders).
   let tableAttrsKey = '';
   if (tableBlock.attrs) {
     const tblAttrs = tableBlock.attrs as TableAttrs;
@@ -598,13 +500,6 @@ const writeTableHash = (tableBlock: TableBlock, write: HashWriter, capabilities?
     }
   }
 
-  // Column widths drive table geometry but live on the block, not block.attrs.
-  // Without them in the key, a pure column-width resize (which changes no
-  // border/text/attr) yields an identical hash, so the shared header/footer
-  // measure cache returns a stale TableMeasure and the resize only appears
-  // after an unrelated edit (e.g. typing) perturbs the hash. Round to absorb
-  // sub-pixel float jitter between the resolver path (unrounded twips*px) and
-  // the readTableColumnWidthsPx fallback (Math.round).
   write(tableAttrsKey);
   if (tableBlock.columnWidths?.length) {
     write('|cw:');
@@ -623,16 +518,8 @@ const hashRuns = (block: FlowBlock, capabilities?: FontMeasureCapabilities): str
     return `table-sha256:${digest.digestHex()}`;
   }
 
-  // Top-level drawings keep stable block ids across property-only mutations
-  // (for example a textbox resize). Their geometry and visual payload must be
-  // part of the shared measure-cache key; keying only by id reuses the old
-  // DrawingMeasure after canonical OOXML has already changed. Table-cell
-  // drawings take the same hash through writeNonParagraphCellBlock above.
   if (block.kind === 'drawing') return `${block.id}:${hashDrawingBlock(block, capabilities)}`;
 
-  // Top-level images retain their block ids across source and geometry
-  // replacements. Hash the visual payload so a refreshed header/footer cannot
-  // pair the new image block with the previous image's cached fragments.
   if (block.kind === 'image') return `${block.id}:image:${hashImageLikeBlock(block)}`;
 
   if (block.kind === 'list') {
@@ -647,11 +534,8 @@ const hashRuns = (block: FlowBlock, capabilities?: FontMeasureCapabilities): str
   const trackedEnabled = resolveTrackedChangesEnabled(block.attrs, true);
   const runsHash = block.runs
     .map((run) => {
-      // For image runs, include src hash and dimensions in the cache key.
-      // This ensures cache invalidation when image source or size changes.
       if (run.kind === 'image') {
         const imgRun = run as ImageRun;
-        // Hash the src (first 50 chars to keep key manageable) + dimensions
         const srcHash = imgRun.src.slice(0, 50);
         return `img:${srcHash}:${imgRun.width}x${imgRun.height}${imgRun.inlineDrawingId ? ':inline-drawing' : ''}`;
       }
@@ -660,13 +544,10 @@ const hashRuns = (block: FlowBlock, capabilities?: FontMeasureCapabilities): str
         return `fa:${fieldAnnotationKey(run)}`;
       }
 
-      // MathRun: use textContent as cache key so equation edits invalidate
       if (run.kind === 'math') {
         return `math:${run.textContent}:${run.width}:${run.height}`;
       }
 
-      // Text is used verbatim without normalization - whitespace affects measurements
-      // (Fix for PR #1551: previously /\s+/g normalization caused cache collisions)
       const text =
         'src' in run || run.kind === 'lineBreak' || run.kind === 'break'
           ? ''
@@ -675,7 +556,6 @@ const hashRuns = (block: FlowBlock, capabilities?: FontMeasureCapabilities): str
             : (run.text ?? '');
       const marks = hashRunVisualMarks(run);
 
-      // Include tracked change metadata in hash
       let trackedKey = '';
       if (hasTrackedChange(run)) {
         trackedKey = `|tc:${trackedChangeMetaSignature(run.trackedChange)}`;
@@ -685,16 +565,11 @@ const hashRuns = (block: FlowBlock, capabilities?: FontMeasureCapabilities): str
     })
     .join('|');
 
-  // Include list/numbering properties in hash to invalidate cache when list status changes
   let numberingKey = '';
   if (block.attrs) {
     const attrs = block.attrs as ParagraphAttrs;
     if (attrs.numberingProperties) {
       const np = attrs.numberingProperties;
-      // Use distinct sentinel values to avoid hash collision:
-      // - "<NULL>" for missing marker (wordLayout.marker not present)
-      // - "<EMPTY>" for empty marker text (marker exists but markerText is empty string)
-      // - actual marker text otherwise
       let markerTextKey: string;
       if (!attrs.wordLayout?.marker) {
         markerTextKey = '<NULL>';
@@ -707,21 +582,16 @@ const hashRuns = (block: FlowBlock, capabilities?: FontMeasureCapabilities): str
     }
   }
 
-  // Include paragraph-level attributes that affect layout/rendering in hash.
-  // This ensures cache invalidation when paragraph formatting changes (alignment, spacing, etc.)
-  // without text changes. Previously only runs were hashed, causing stale measurements
-  // when toolbar commands like "align center" were used.
   let paragraphAttrsKey = '';
   if (block.attrs) {
     const attrs = block.attrs as ParagraphAttrs;
 
-    // Build a deterministic hash of visual paragraph attributes
     const parts: string[] = [];
+    const numberingTabs = attrs.wordLayout?.numberingTabsPx;
+    if (numberingTabs?.length) parts.push(`numTabs:${numberingTabs.join(',')}`);
 
-    // Alignment (most common change via toolbar)
     if (attrs.alignment) parts.push(`al:${attrs.alignment}`);
 
-    // Spacing
     if (attrs.spacing) {
       const s = attrs.spacing;
       if (s.before !== undefined) parts.push(`sb:${s.before}`);
@@ -730,7 +600,6 @@ const hashRuns = (block: FlowBlock, capabilities?: FontMeasureCapabilities): str
       if (s.lineRule) parts.push(`sr:${s.lineRule}`);
     }
 
-    // Indentation
     if (attrs.indent) {
       const ind = attrs.indent;
       if (ind.left !== undefined) parts.push(`il:${ind.left}`);
@@ -739,57 +608,46 @@ const hashRuns = (block: FlowBlock, capabilities?: FontMeasureCapabilities): str
       if (ind.hanging !== undefined) parts.push(`ih:${ind.hanging}`);
     }
 
-    // Borders (use deterministic hash for consistent cache keys)
     if (attrs.borders) {
       parts.push(`br:${hashParagraphBorders(attrs.borders)}`);
     }
 
-    // Shading
     if (attrs.shading) {
       const sh = attrs.shading;
       if (sh.fill) parts.push(`shf:${sh.fill}`);
       if (sh.color) parts.push(`shc:${sh.color}`);
     }
 
-    // Tabs
     if (attrs.tabs && attrs.tabs.length > 0) {
       const tabsHash = attrs.tabs.map((t) => `${t.val ?? ''}:${t.pos ?? ''}:${t.leader ?? ''}`).join(',');
       parts.push(`tb:${tabsHash}`);
     }
 
-    // Direction
     const dir = getParagraphInlineDirection(attrs);
     if (dir) parts.push(`dir:${dir}`);
     if (attrs.directionContext?.writingMode) parts.push(`wm:${attrs.directionContext.writingMode}`);
     if (attrs.textDirection) parts.push(`td:${attrs.textDirection}`);
 
-    // Pagination properties
     if (attrs.keepNext) parts.push('kn');
     if (attrs.keepLines) parts.push('kl');
     if (attrs.widowControl === false) parts.push('wc:0');
 
-    // Float alignment
     if (attrs.floatAlignment) parts.push(`fa:${attrs.floatAlignment}`);
 
-    // Contextual spacing
     if (attrs.contextualSpacing) parts.push('cs');
 
-    // Suppress first line indent
     if (attrs.suppressFirstLineIndent) parts.push('sfi');
 
-    // Drop cap
     if (attrs.dropCap) parts.push(`dc:${attrs.dropCap}`);
     if (attrs.dropCapDescriptor) {
       const dcd = attrs.dropCapDescriptor;
       parts.push(`dcd:${dcd.mode ?? ''}:${dcd.lines ?? ''}`);
     }
 
-    // Frame (use deterministic hash for consistent cache keys)
     if (attrs.frame) {
       parts.push(`fr:${hashParagraphFrame(attrs.frame)}`);
     }
 
-    // Tab settings
     if (attrs.tabIntervalTwips !== undefined) parts.push(`ti:${attrs.tabIntervalTwips}`);
     if (attrs.decimalSeparator) parts.push(`ds:${attrs.decimalSeparator}`);
 
@@ -836,10 +694,6 @@ const createStats = (): MeasureCacheStats => ({
   memorySizeEstimate: 0,
 });
 
-/**
- * Maximum allowed dimension for cache keys.
- * Prevents memory exhaustion from pathological inputs.
- */
 const MAX_DIMENSION = 1_000_000;
 
 declare const preparedMeasureCacheKeyBrand: unique symbol;
@@ -908,8 +762,6 @@ export class MeasureCache<T> {
     if (value !== undefined) {
       this.stats.hits += 1;
 
-      // Move to end (most recently used)
-      // JavaScript Map maintains insertion order, so delete + re-insert moves to end
       this.cache.delete(key);
       this.cache.set(key, value);
 
@@ -943,15 +795,12 @@ export class MeasureCache<T> {
   public setPrepared(key: PreparedMeasureCacheKey | undefined, blockId: string | undefined, value: T): void {
     if (key === undefined || !blockId) return;
 
-    // If key already exists, delete it first (will be re-added at end)
     const alreadyCached = this.cache.has(key);
     if (alreadyCached) {
       this.cache.delete(key);
     }
 
-    // Check if cache is full (before adding new entry)
     if (this.cache.size >= MAX_CACHE_SIZE) {
-      // Evict oldest entry (first in Map)
       const oldestKey = this.cache.keys().next().value;
       if (oldestKey !== undefined) {
         this.deleteKey(oldestKey);
@@ -959,7 +808,6 @@ export class MeasureCache<T> {
       }
     }
 
-    // Add new entry (goes to end of Map)
     this.cache.set(key, value);
     if (!alreadyCached) {
       this.blockIdByKey.set(key, blockId);
@@ -969,7 +817,6 @@ export class MeasureCache<T> {
     }
     this.stats.sets += 1;
 
-    // Update size stats
     this.updateSizeStats();
   }
 
@@ -1093,9 +940,6 @@ export class MeasureCache<T> {
     const safeWidth = Number.isFinite(width) ? Math.max(0, Math.min(Math.floor(width), MAX_DIMENSION)) : 0;
     const safeHeight = Number.isFinite(height) ? Math.max(0, Math.min(Math.floor(height), MAX_DIMENSION)) : 0;
     const hash = hashRuns(block, capabilities);
-    // The font signature (the document resolver's mapping identity) is part of the key so two
-    // documents with identical block content but different `fonts.map` cannot reuse each other's
-    // measure. Appended AFTER the block.id prefix so invalidate(blockIds) prefix-matching holds.
     return `${block.id}@${safeWidth}x${safeHeight}:${hash}#${fontSignature}`;
   }
 }

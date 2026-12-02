@@ -1,8 +1,4 @@
 import { describe, it, expect, beforeEach } from 'vite-plus/test';
-// Fresh isolated documents from the happy-dom test environment (see
-// vitest.config.mjs) - the painter package deliberately has no jsdom
-// dependency, so a direct `import "jsdom"` fails vite's transform here
-// (persistent-page rendering preflight plan, workstream 8).
 const createTestDocument = (): Document => document.implementation.createHTMLDocument('painter-test');
 
 import { createChartElement, createChartPlaceholder, formatTickValue } from './chart-renderer.js';
@@ -211,10 +207,6 @@ describe('createChartElement', () => {
   it('renders bars for each series value', () => {
     const el = createChartElement(doc, makeBarChart(), defaultGeometry);
     const rects = el.querySelectorAll('svg rect');
-    // 3 data points = 3 bar rects (no legend swatch for single series with legendPosition)
-    // Wait — with the fix, legend shows for single series too. Let's check:
-    // Series 1 has 3 values → 3 bars
-    // Legend: 1 series with legendPosition → 1 swatch rect
     expect(rects.length).toBeGreaterThanOrEqual(3);
   });
 
@@ -337,7 +329,6 @@ describe('performance guardrails', () => {
   });
 
   it('falls back to placeholder when estimated SVG elements exceed budget (5000)', () => {
-    // 20 series × 500 points = 10,000 bars alone → exceeds 5,000 budget
     const series = Array.from({ length: 20 }, (_, i) => ({
       name: `S${i}`,
       categories: Array.from({ length: 500 }, (_, j) => `C${j}`),
@@ -346,7 +337,6 @@ describe('performance guardrails', () => {
     const chart = makeBarChart({ series });
     const el = createChartElement(doc, chart, defaultGeometry);
     expect(el.textContent).toContain('too complex');
-    // Should NOT have an SVG — it's a placeholder
     expect(el.querySelector('svg')).toBeNull();
   });
 });

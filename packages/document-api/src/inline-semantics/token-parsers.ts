@@ -16,17 +16,9 @@ import {
   ST_THEME_COLOR_VALUE_SET,
 } from './token-sets.js';
 
-// ---------------------------------------------------------------------------
-// Result types
-// ---------------------------------------------------------------------------
-
 export type TokenParseOk<T> = { ok: true; value: T };
 export type TokenParseError = { ok: false; error: InvalidInlineTokenError };
 export type TokenParseResult<T> = TokenParseOk<T> | TokenParseError;
-
-// ---------------------------------------------------------------------------
-// ST_OnOff parser (bold, italic, strike)
-// ---------------------------------------------------------------------------
 
 /**
  * Parsed result for an ST_OnOff property.
@@ -49,7 +41,6 @@ export function parseStOnOff(
   val: string | null,
   xpath: string,
 ): TokenParseResult<StOnOffParsed> {
-  // Bare element (absent w:val) normalizes to ON
   if (val === null) {
     return { ok: true, value: { direct: 'on' } };
   }
@@ -62,7 +53,6 @@ export function parseStOnOff(
     return { ok: true, value: { direct: 'off' } };
   }
 
-  // If we reach here, the value is not in ON or OFF sets → invalid token.
   const error: InvalidInlineTokenToggle = {
     code: 'INVALID_INLINE_TOKEN',
     property,
@@ -72,10 +62,6 @@ export function parseStOnOff(
   };
   return { ok: false, error };
 }
-
-// ---------------------------------------------------------------------------
-// ST_Underline parser (underline w:val)
-// ---------------------------------------------------------------------------
 
 export interface StUnderlineParsed {
   direct: DirectState;
@@ -90,7 +76,6 @@ export interface StUnderlineParsed {
  * @param xpath - Attribute-level xpath for error reporting.
  */
 export function parseStUnderline(val: string | null, xpath: string): TokenParseResult<StUnderlineParsed> {
-  // Bare element (absent w:val) normalizes to ON with default style
   if (val === null) {
     return { ok: true, value: { direct: 'on', underlineType: 'single' } };
   }
@@ -103,7 +88,6 @@ export function parseStUnderline(val: string | null, xpath: string): TokenParseR
     return { ok: true, value: { direct: 'on', underlineType: val } };
   }
 
-  // Invalid token
   const error: InvalidInlineTokenUnderline = {
     code: 'INVALID_INLINE_TOKEN',
     property: 'underline',
@@ -113,10 +97,6 @@ export function parseStUnderline(val: string | null, xpath: string): TokenParseR
   };
   return { ok: false, error };
 }
-
-// ---------------------------------------------------------------------------
-// Underline rich attribute parsers
-// ---------------------------------------------------------------------------
 
 /**
  * Parses and normalizes a `w:color` attribute on `<w:u>`.
@@ -135,7 +115,6 @@ export function parseUnderlineColor(val: string | null, xpath: string): TokenPar
     return { ok: true, value: undefined };
   }
 
-  // Strip optional # prefix for validation
   const hex = val.startsWith('#') ? val.slice(1) : val;
 
   if (/^[0-9a-fA-F]{6}$/.test(hex)) {

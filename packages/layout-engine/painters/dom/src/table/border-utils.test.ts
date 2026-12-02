@@ -1,15 +1,3 @@
-/**
- * Comprehensive tests for table border utility functions
- *
- * Tests cover:
- * - applyBorder: Border application to DOM elements (tests borderStyleToCSS and isValidHexColor indirectly)
- * - applyCellBorders: Multi-side border application
- * - borderValueToSpec: TableBorderValue to BorderSpec conversion
- * - resolveTableBorderValue: Border value resolution with fallbacks
- * - resolveTableCellBorders: Cell-specific border resolution based on position
- * - createTableBorderOverlay: Border overlay element creation
- */
-
 import { describe, it, expect, beforeEach } from 'vite-plus/test';
 import type { BorderSpec, CellBorders, TableBorders, TableBorderValue, TableFragment } from '@superdoc/contracts';
 import {
@@ -37,7 +25,6 @@ describe('applyBorder', () => {
   it('should apply border with single style (converts to solid)', () => {
     const border: BorderSpec = { style: 'single', width: 2, color: '#FF0000' };
     applyBorder(element, 'Top', border);
-    // Browsers may normalize colors to rgb() format
     expect(element.style.borderTop).toMatch(/2px solid (#FF0000|rgb\(255,\s*0,\s*0\))/i);
   });
 
@@ -164,7 +151,6 @@ describe('applyBorder', () => {
   it('should handle thick border with width multiplier', () => {
     const border: BorderSpec = { style: 'thick', width: 1, color: '#000000' };
     applyBorder(element, 'Top', border);
-    // Thick borders use max(width * 2, 3)
     expect(element.style.borderTop).toMatch(/3px solid (#000000|rgb\(0,\s*0,\s*0\))/i);
   });
 
@@ -177,7 +163,6 @@ describe('applyBorder', () => {
   it('should set border to none for none style', () => {
     const border: BorderSpec = { style: 'none', width: 2, color: '#FF0000' };
     applyBorder(element, 'Top', border);
-    // Setting border to 'none' results in empty string or 'none' depending on browser
     expect(
       ['', 'none', 'medium', '0px'].includes(element.style.borderTop) || /none/i.test(element.style.borderTop),
     ).toBe(true);
@@ -186,7 +171,6 @@ describe('applyBorder', () => {
   it('should set border to none for zero width', () => {
     const border: BorderSpec = { style: 'single', width: 0, color: '#FF0000' };
     applyBorder(element, 'Top', border);
-    // Setting border to 'none' results in empty string or 'none' depending on browser
     expect(
       ['', 'none', 'medium', '0px'].includes(element.style.borderTop) || /none/i.test(element.style.borderTop),
     ).toBe(true);
@@ -515,8 +499,6 @@ describe('hasExplicitCellBorders', () => {
 });
 
 describe('resolveTableCellBorders', () => {
-  // Tests use single-owner border model: each cell owns TOP and LEFT,
-  // only edge cells (last row/col) own BOTTOM and RIGHT
   const tableBorders: TableBorders = {
     top: { style: 'single', width: 2, color: '#FF0000' },
     right: { style: 'single', width: 2, color: '#00FF00' },
@@ -527,7 +509,6 @@ describe('resolveTableCellBorders', () => {
   };
 
   it('should use top/left borders for top-left corner cell (no bottom/right)', () => {
-    // Cell (0,0) in 3x3: owns top and left, but NOT bottom/right (those come from adjacent cells)
     const result = resolveTableCellBorders(tableBorders, {
       rowIndex: 0,
       rowSpan: 1,
@@ -538,12 +519,11 @@ describe('resolveTableCellBorders', () => {
     });
     expect(result.top).toEqual({ style: 'single', width: 2, color: '#FF0000' });
     expect(result.left).toEqual({ style: 'single', width: 2, color: '#FFFF00' });
-    expect(result.bottom).toBeUndefined(); // Not last row
-    expect(result.right).toBeUndefined(); // Not last col
+    expect(result.bottom).toBeUndefined();
+    expect(result.right).toBeUndefined();
   });
 
   it('should use bottom/right borders for bottom-right corner cell', () => {
-    // Cell (2,2) in 3x3: is last row AND last col, so owns all four borders
     const result = resolveTableCellBorders(tableBorders, {
       rowIndex: 2,
       rowSpan: 1,
@@ -559,7 +539,6 @@ describe('resolveTableCellBorders', () => {
   });
 
   it('should use insideH/insideV for middle cells (no bottom/right)', () => {
-    // Cell (1,1) in 3x3: interior cell owns only top and left (insideH/insideV)
     const result = resolveTableCellBorders(tableBorders, {
       rowIndex: 1,
       rowSpan: 1,
@@ -569,13 +548,12 @@ describe('resolveTableCellBorders', () => {
       totalCols: 3,
     });
     expect(result.top).toEqual({ style: 'single', width: 1, color: '#888888' });
-    expect(result.bottom).toBeUndefined(); // Not last row - bottom comes from cell below
+    expect(result.bottom).toBeUndefined();
     expect(result.left).toEqual({ style: 'single', width: 1, color: '#CCCCCC' });
-    expect(result.right).toBeUndefined(); // Not last col - right comes from cell to the right
+    expect(result.right).toBeUndefined();
   });
 
   it('should handle single row table (has both top and bottom)', () => {
-    // Cell in single row table: is both first AND last row
     const result = resolveTableCellBorders(tableBorders, {
       rowIndex: 0,
       rowSpan: 1,
@@ -586,12 +564,10 @@ describe('resolveTableCellBorders', () => {
     });
     expect(result.top).toEqual({ style: 'single', width: 2, color: '#FF0000' });
     expect(result.bottom).toEqual({ style: 'single', width: 2, color: '#0000FF' });
-    // Middle column - no right border
     expect(result.right).toBeUndefined();
   });
 
   it('should handle single column table (has both left and right)', () => {
-    // Cell in single column table: is both first AND last column
     const result = resolveTableCellBorders(tableBorders, {
       rowIndex: 1,
       rowSpan: 1,
@@ -602,7 +578,6 @@ describe('resolveTableCellBorders', () => {
     });
     expect(result.left).toEqual({ style: 'single', width: 2, color: '#FFFF00' });
     expect(result.right).toEqual({ style: 'single', width: 2, color: '#00FF00' });
-    // Middle row - no bottom border
     expect(result.bottom).toBeUndefined();
   });
 
@@ -770,13 +745,11 @@ describe('resolveBorderConflict (ECMA-376 §17.4.66)', () => {
   const D9 = { style: 'single' as const, width: 1.333, color: '#BDD7EE' };
 
   it('collapses two identical borders to one (symmetric → no doubling)', () => {
-    // The M&A checklist case: adjacent cells both specify the same border.
     const winner = resolveBorderConflict(D9, { ...D9 });
     expect(winner).toMatchObject({ style: 'single', color: '#BDD7EE' });
   });
 
   it('keeps the present border when the opposing side is none (asymmetric → no dropped border)', () => {
-    // The it1007 case: header has a bottom border, the body cell below has no top.
     const headerBottom = { style: 'single' as const, width: 1, color: '#000000' };
     expect(resolveBorderConflict(undefined, headerBottom)).toEqual(headerBottom);
     expect(resolveBorderConflict({ style: 'none' }, headerBottom)).toEqual(headerBottom);
@@ -792,7 +765,6 @@ describe('resolveBorderConflict (ECMA-376 §17.4.66)', () => {
   it('the heavier-weight border wins (double over single)', () => {
     const single = { style: 'single' as const, width: 1, color: '#000000' };
     const dbl = { style: 'double' as const, width: 1, color: '#000000' };
-    // weight: single = 1×1 = 1, double = 2×3 = 6 → double wins
     expect(resolveBorderConflict(single, dbl)).toEqual(dbl);
     expect(resolveBorderConflict(dbl, single)).toEqual(dbl);
   });
@@ -800,7 +772,6 @@ describe('resolveBorderConflict (ECMA-376 §17.4.66)', () => {
   it('on equal weight + identical style, the darker color wins', () => {
     const dark = { style: 'single' as const, width: 1, color: '#000000' };
     const light = { style: 'single' as const, width: 1, color: '#FFFFFF' };
-    // brightness(R+B+2G): dark=0 < light=1020 → dark wins
     expect(resolveBorderConflict(light, dark)).toEqual(dark);
   });
 });

@@ -1,5 +1,3 @@
-// Root marker unit tests.
-
 import { describe, expect, it } from 'vite-plus/test';
 import { RUNTIME_ROOT_ATTRIBUTE, markRuntimeRoot, readRuntimeRootId, unmarkRuntimeRoot } from './root-marker.js';
 
@@ -24,7 +22,6 @@ describe('editor-runtime root marker', () => {
     markRuntimeRoot(root, 'runtime-1');
     const child = document.createElement('span');
     root.appendChild(child);
-    // The child has no attribute of its own.
     expect(readRuntimeRootId(child)).toBeNull();
   });
 

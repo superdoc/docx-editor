@@ -3,7 +3,6 @@ import type { BrowserDocumentApi, DocumentApi } from 'superdoc/ui';
 declare const doc: DocumentApi;
 declare const browserDoc: BrowserDocumentApi;
 
-// SD-4787: styles.getTheme() returns the document theme, its part status and diagnostics.
 const input: Parameters<DocumentApi['styles']['getTheme']>[0] = {};
 const result: ReturnType<DocumentApi['styles']['getTheme']> = doc.styles.getTheme(input);
 doc.styles.getTheme();

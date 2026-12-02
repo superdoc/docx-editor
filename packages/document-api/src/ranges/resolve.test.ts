@@ -3,10 +3,6 @@ import { executeResolveRange } from './resolve.js';
 import type { RangeResolverAdapter, ResolveRangeInput, ResolveRangeOutput } from './ranges.types.js';
 import type { SelectionTarget } from '../types/address.js';
 
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
 const STUB_TARGET: SelectionTarget = {
   kind: 'selection',
   start: { kind: 'text', blockId: 'p1', offset: 0 },
@@ -23,10 +19,6 @@ const STUB_OUTPUT: ResolveRangeOutput = {
 function createStubAdapter(output: ResolveRangeOutput = STUB_OUTPUT): RangeResolverAdapter {
   return { resolve: mock(() => output) };
 }
-
-// ---------------------------------------------------------------------------
-// Validation
-// ---------------------------------------------------------------------------
 
 describe('executeResolveRange: validation', () => {
   it('rejects non-object input', () => {
@@ -73,10 +65,6 @@ describe('executeResolveRange: validation', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Anchor validation: document
-// ---------------------------------------------------------------------------
-
 describe('executeResolveRange: document anchor validation', () => {
   it('accepts valid document anchors', () => {
     const adapter = createStubAdapter();
@@ -100,10 +88,6 @@ describe('executeResolveRange: document anchor validation', () => {
     );
   });
 });
-
-// ---------------------------------------------------------------------------
-// Anchor validation: point
-// ---------------------------------------------------------------------------
 
 describe('executeResolveRange: point anchor validation', () => {
   it('accepts valid text point anchor', () => {
@@ -152,10 +136,6 @@ describe('executeResolveRange: point anchor validation', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Anchor validation: ref
-// ---------------------------------------------------------------------------
-
 describe('executeResolveRange: ref anchor validation', () => {
   it('accepts valid ref anchor', () => {
     const adapter = createStubAdapter();
@@ -201,10 +181,6 @@ describe('executeResolveRange: ref anchor validation', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Anchor validation: kind
-// ---------------------------------------------------------------------------
-
 describe('executeResolveRange: anchor kind validation', () => {
   it('rejects unknown anchor kind', () => {
     const adapter = createStubAdapter();
@@ -228,10 +204,6 @@ describe('executeResolveRange: anchor kind validation', () => {
     );
   });
 });
-
-// ---------------------------------------------------------------------------
-// Delegation
-// ---------------------------------------------------------------------------
 
 describe('executeResolveRange: delegation to adapter', () => {
   it('passes validated input through to adapter', () => {

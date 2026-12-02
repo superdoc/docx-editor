@@ -1,6 +1,3 @@
-// Collaboration worker module for a provider extension, as shown in
-// apps/docs/content/docs/editor/collaboration/use-your-own-provider.mdx.
-// The adapter opens a real Hocuspocus connection on the runtime-owned Y.Doc.
 import { HocuspocusProvider, HocuspocusProviderWebsocket } from '@hocuspocus/provider';
 import {
   bootstrapSuperDocCollaborationWorker,
@@ -18,8 +15,7 @@ const appHocuspocus: SuperDocCollaborationProviderFactory = ({ providerOptions, 
 
   return {
     providerFamily: 'hocuspocus',
-    attach({ ydoc, providerRoomName, onSynced, onDegraded, onFailed, onStateless }) {
-      let synced = false;
+    attach({ ydoc, providerRoomName, onSynced, onDegraded, onFailed, onStateless, onScopeChange }) {
       const socket = new HocuspocusProviderWebsocket({ url });
       const provider = new HocuspocusProvider({
         websocketProvider: socket,
@@ -27,12 +23,16 @@ const appHocuspocus: SuperDocCollaborationProviderFactory = ({ providerOptions, 
         document: ydoc,
         token,
         parameters: { tenant },
-        onSynced() {
-          synced = true;
-          onSynced();
+        onAuthenticated() {
+          const scope = provider.authorizedScope;
+          onScopeChange(scope === 'readonly' || scope === 'read-write' ? scope : 'unknown');
+        },
+        onSynced({ state }) {
+          if (state) onSynced();
+          else onDegraded();
         },
         onDisconnect() {
-          if (synced) onDegraded();
+          onDegraded();
         },
         onAuthenticationFailed() {
           onFailed({ reason: 'authentication_failed' });
@@ -46,6 +46,9 @@ const appHocuspocus: SuperDocCollaborationProviderFactory = ({ providerOptions, 
       });
 
       const transport: SuperDocCollaborationProviderTransport = {
+        get readOnly() {
+          return provider.authorizedScope === 'readonly';
+        },
         awareness: provider.awareness,
         sendStateless: (message) => provider.sendStateless(message),
         disconnect: () => provider.disconnect(),

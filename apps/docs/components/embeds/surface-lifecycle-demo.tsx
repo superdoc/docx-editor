@@ -51,8 +51,6 @@ export function SurfaceLifecycleDemo() {
   const [loadError, setLoadError] = useState('');
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
-  // A collapsed preview clips the Editor canvas, and SurfaceHost sizes the teleported host to
-  // the visible intersection — a surface opened then would be clipped out of view.
   const [isPreviewExpanded, setIsPreviewExpanded] = useState(true);
   const ownsFullscreenRef = useRef(false);
   const confirmationButtonRef = useRef<HTMLButtonElement>(null);
@@ -134,9 +132,6 @@ export function SurfaceLifecycleDemo() {
         },
         onContentError: () => {
           if (!isCurrent()) return;
-          // The callback also covers failures while *updating* a document, so it can arrive
-          // after onReady with the reader's edits in the session. Only a failure to open
-          // justifies destroying it — the same rule the custom command demo uses.
           if (readyRef.current) {
             setMessage('The Editor could not apply that change. Your edits are still here.');
             return;
@@ -211,9 +206,6 @@ export function SurfaceLifecycleDemo() {
     };
   }, [teardown]);
 
-  // A promise callback's state update is rendered in a later task, so a microtask queued
-  // beside it still sees the disabled opener and its focus() is dropped. Restoring here runs
-  // after the commit that re-enables the button.
   useLayoutEffect(() => {
     if (isDialogOpen || !restoreOpenerFocusRef.current) return;
     restoreOpenerFocusRef.current = false;
@@ -235,9 +227,6 @@ export function SurfaceLifecycleDemo() {
       activeRef.current = null;
       if (activeRef === dialogRef) {
         setIsDialogOpen(false);
-        // SurfaceDialog restores focus during onBeforeUnmount, while this opener is still
-        // disabled, so the restore lands nowhere. Hand the restore to the layout effect below,
-        // which runs after React has committed the re-enabled button.
         restoreOpenerFocusRef.current = true;
       }
       setMessage(outcomeMessage(label, outcome));
@@ -284,10 +273,6 @@ export function SurfaceLifecycleDemo() {
       },
     });
 
-    // A built-in toolbar dropdown teleports its menu to <body>, above the surface host and
-    // outside the inert toolbar mount, so it would stay interactive over this modal. Dismissing
-    // it *after* openSurface() is what keeps the inspector: the manager assigns activeDialog
-    // synchronously, and SurfaceHost's floating Escape handler defers once a dialog is open.
     document.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'Escape' }));
 
     dialogRef.current = handle;
@@ -353,8 +338,6 @@ export function SurfaceLifecycleDemo() {
     root.dataset.fullscreen = 'true';
     try {
       await document.documentElement.requestFullscreen();
-      // The request can settle after an unmount, which has already run the only cleanup.
-      // Hand fullscreen back rather than recording ownership nobody will release.
       if (!mountedRef.current) {
         void document.exitFullscreen().catch(() => {});
         return;
@@ -405,11 +388,6 @@ export function SurfaceLifecycleDemo() {
               zoom={zoom}
             />
           </div>
-          {/*
-            The dialog's focus trap only sees keydowns bubbling through its own backdrop, so
-            anything focusable outside it can take focus and strand Tab and Escape. Everything
-            beside the modal goes inert while it is open, not just the surface buttons.
-          */}
           <div className='sd-custom-bold-demo-built-in-toolbar' inert={isDialogOpen} ref={builtInToolbarRef} />
         </div>
 

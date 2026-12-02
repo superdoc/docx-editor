@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import { createFakeV2Runtime } from './editor-runtime/conformance/fake-v2-runtime.js';
 import type { EditorRuntime, EditorRuntimeUser } from './editor-runtime/index.js';
 import type { Config, RuntimeDocument, User } from './types/index.js';
+import { BLANK_USER_NAME_WARNING } from './helpers/normalize-user.js';
 
 vi.mock('./v2-integration/v2-integration.js', () => ({
   loadDefaultV2IntegrationOrFallback: () => new Promise(() => {}),
@@ -16,6 +17,9 @@ interface Harness {
 }
 
 const instances: SuperDocInstance[] = [];
+
+const blankNameWarnings = (warn: { mock: { calls: unknown[][] } }) =>
+  warn.mock.calls.filter(([message]) => message === BLANK_USER_NAME_WARNING).length;
 
 function mountReady(config: Partial<Config> = {}) {
   const selector = document.createElement('div');
@@ -84,9 +88,30 @@ describe('SuperDoc.setUser', () => {
     expect(storeUser.image).toBeUndefined();
   });
 
-  it('rejects a blank name without changing anything', async () => {
+  it('trims the name like construction does', async () => {
+    const { instance, setUser } = mountReady({ user: { name: '  Jordan Lee  ' } });
+    expect(instance.config.user?.name).toBe('Jordan Lee');
+    await instance.setUser({ name: '  Sam Ortiz\n' });
+    expect(setUser).toHaveBeenCalledWith({ name: 'Sam Ortiz' });
+    expect(instance.config.user?.name).toBe('Sam Ortiz');
+  });
+
+  it.each([null, undefined, '', '   '])(
+    'switches to the next person with the default name when the name is %j',
+    async (name) => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const { instance, setUser } = mountReady({ user: { id: 'alice', name: 'Alice', email: 'alice@example.com' } });
+      await instance.setUser({ id: 'bob', name });
+      expect(setUser).toHaveBeenCalledWith({ id: 'bob', name: 'Default SuperDoc user' });
+      expect(instance.config.user).toMatchObject({ id: 'bob', name: 'Default SuperDoc user' });
+      expect(instance.config.user?.email ?? null).toBeNull();
+      expect(blankNameWarnings(warn)).toBe(1);
+    },
+  );
+
+  it('rejects a call without a user', async () => {
     const { instance, setUser } = mountReady({ user: { name: 'Jordan Lee' } });
-    await expect(instance.setUser({ name: '   ' })).rejects.toThrow(TypeError);
+    await expect(Reflect.apply(instance.setUser, instance, [])).rejects.toThrow(TypeError);
     expect(setUser).not.toHaveBeenCalled();
     expect(instance.config.user?.name).toBe('Jordan Lee');
   });
@@ -188,4 +213,24 @@ it('applies a pair-only change and owns the queued provider input', async () => 
   });
   await instance.setUser({ name: 'Ada', commentIdentity: null });
   expect(setUser).toHaveBeenLastCalledWith({ name: 'Ada', commentIdentity: null });
+});
+
+describe('a blank user name', () => {
+  it('warns once per instance across construction and setUser', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { instance } = mountReady({ user: { id: 'alice', name: '' } });
+    expect(instance.config.user).toMatchObject({ id: 'alice', name: 'Default SuperDoc user' });
+    await instance.setUser({ id: 'bob', name: '   ' });
+    expect(blankNameWarnings(warn)).toBe(1);
+
+    mountReady({ user: { name: null } });
+    expect(blankNameWarnings(warn)).toBe(2);
+  });
+
+  it('stays silent when user is omitted', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { instance } = mountReady();
+    expect(instance.config.user?.name).toBe('Default SuperDoc user');
+    expect(blankNameWarnings(warn)).toBe(0);
+  });
 });

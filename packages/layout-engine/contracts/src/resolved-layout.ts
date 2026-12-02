@@ -271,10 +271,6 @@ export type ResolvedDropCapItem = {
   height?: number;
 };
 
-// ============================================================================
-// Kind-specific resolved items (PR7: table, image, drawing)
-// ============================================================================
-
 /**
  * A resolved table fragment with pre-extracted block/measure data.
  * Replaces blockLookup.get() in the table render path.
@@ -516,6 +512,7 @@ export type ResolvedListMarkerItem = {
   textStartPx?: number;
   /** Marker text content (e.g., "1.", "a)", bullet). */
   text: string;
+  originalMarkerLength?: number;
   /** Horizontal justification. */
   justification: 'left' | 'right' | 'center';
   /** Suffix type after marker. */

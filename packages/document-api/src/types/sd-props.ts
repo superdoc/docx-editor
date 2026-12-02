@@ -6,10 +6,6 @@
  * populated at read time by the style-engine.
  */
 
-// ---------------------------------------------------------------------------
-// Color and font primitives
-// ---------------------------------------------------------------------------
-
 import type { ST_HIGHLIGHT_VALUES } from '../inline-semantics/token-sets.js';
 
 export type SDThemeFontRef =
@@ -59,10 +55,6 @@ export type SDColorRef =
   | { model: 'theme'; theme: SDThemeColorName; tint?: number; shade?: number }
   | { model: 'auto' };
 
-// ---------------------------------------------------------------------------
-// Inline formatting primitives
-// ---------------------------------------------------------------------------
-
 export type SDHighlightColor = (typeof ST_HIGHLIGHT_VALUES)[number];
 
 export type SDUnderlineStyle =
@@ -107,10 +99,6 @@ export interface SDRunBorder {
   shadow?: boolean;
 }
 
-// ---------------------------------------------------------------------------
-// Tab stops
-// ---------------------------------------------------------------------------
-
 export type SDTabAlignment = 'left' | 'center' | 'right' | 'decimal' | 'bar' | 'clear' | 'num';
 
 export type SDTabLeader = 'none' | 'dot' | 'hyphen' | 'underscore' | 'middleDot' | 'heavy' | 'line';
@@ -123,10 +111,6 @@ export interface SDTabStop {
   leader?: SDTabLeader;
 }
 
-// ---------------------------------------------------------------------------
-// Paragraph borders
-// ---------------------------------------------------------------------------
-
 export interface SDParagraphBorders {
   top?: SDRunBorder;
   left?: SDRunBorder;
@@ -135,10 +119,6 @@ export interface SDParagraphBorders {
   between?: SDRunBorder;
   bar?: SDRunBorder;
 }
-
-// ---------------------------------------------------------------------------
-// Run properties
-// ---------------------------------------------------------------------------
 
 export interface SDRunProps {
   fonts?: SDRunFonts;
@@ -189,10 +169,6 @@ export interface SDRunProps {
   border?: SDRunBorder;
   textEffect?: string;
 }
-
-// ---------------------------------------------------------------------------
-// Paragraph properties
-// ---------------------------------------------------------------------------
 
 export interface SDParagraphProps {
   alignment?:
@@ -277,17 +253,9 @@ export interface SDParagraphProps {
   outlineLevel?: number;
 }
 
-// ---------------------------------------------------------------------------
-// List properties
-// ---------------------------------------------------------------------------
-
 export interface SDListProps {
   tight?: boolean;
 }
-
-// ---------------------------------------------------------------------------
-// Table properties
-// ---------------------------------------------------------------------------
 
 export type SDTableWidth =
   | { kind: 'auto' }
@@ -382,10 +350,6 @@ export interface SDTableStyleCellProps extends Omit<SDCellProps, 'borders'> {
   borders?: SDCellBorders;
 }
 
-// ---------------------------------------------------------------------------
-// Image and drawing properties
-// ---------------------------------------------------------------------------
-
 export interface SDImageProps {
   alignment?: 'left' | 'center' | 'right';
   /** Opacity 0..1. */
@@ -397,10 +361,6 @@ export interface SDDrawingProps {
   /** Opacity 0..1. */
   opacity?: number;
 }
-
-// ---------------------------------------------------------------------------
-// Document metadata
-// ---------------------------------------------------------------------------
 
 export interface SDDocumentMeta {
   title?: string;

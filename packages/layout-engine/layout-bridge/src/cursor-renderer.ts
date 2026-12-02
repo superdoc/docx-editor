@@ -7,11 +7,6 @@
  * @module cursor-renderer
  */
 
-/**
- * Standard cursor blink rate in milliseconds.
- * 530ms is the typical blink rate used by most text editors and matches OS defaults.
- * This creates a comfortable rhythm: on for 530ms, off for 530ms (1.06s full cycle).
- */
 const DEFAULT_CURSOR_BLINK_RATE_MS = 530;
 
 /**
@@ -150,13 +145,11 @@ export class CursorRenderer {
       return;
     }
 
-    // Update cursor position and size
     this.cursorElement.style.display = 'block';
     this.cursorElement.style.left = `${rect.x}px`;
     this.cursorElement.style.top = `${rect.y}px`;
     this.cursorElement.style.height = `${rect.height}px`;
 
-    // Reset blink state when cursor moves
     this.resetBlink();
   }
 
@@ -168,7 +161,6 @@ export class CursorRenderer {
    * @param rects - Array of selection rectangles
    */
   renderSelection(rects: CursorRect[]): void {
-    // Remove excess selection elements
     while (this.selectionElements.length > rects.length) {
       const elem = this.selectionElements.pop();
       if (elem && elem.parentNode) {
@@ -176,27 +168,23 @@ export class CursorRenderer {
       }
     }
 
-    // Create additional selection elements if needed
     while (this.selectionElements.length < rects.length) {
       const elem = document.createElement('div');
       elem.style.position = 'absolute';
       elem.style.backgroundColor = this.selectionColor;
       elem.style.pointerEvents = 'none';
-      elem.style.zIndex = '999'; // Below cursor
+      elem.style.zIndex = '999';
       elem.setAttribute('data-selection', 'true');
       this.container.appendChild(elem);
       this.selectionElements.push(elem);
     }
 
-    // Update positions of selection elements
     for (let i = 0; i < rects.length; i++) {
       const rect = rects[i];
       const elem = this.selectionElements[i];
 
       elem.style.left = `${rect.x}px`;
       elem.style.top = `${rect.y}px`;
-      // Use rect.width if provided, otherwise fall back to a minimal width
-      // Collapsed selections (from === to) should render as a thin cursor (2px)
       const width = rect.width ?? this.cursorWidth;
       elem.style.width = `${Math.max(1, width)}px`;
       elem.style.height = `${rect.height}px`;
@@ -229,7 +217,7 @@ export class CursorRenderer {
    */
   startBlink(): void {
     if (this.blinkInterval !== null) {
-      return; // Already blinking
+      return;
     }
 
     this.isBlinkVisible = true;
@@ -250,7 +238,6 @@ export class CursorRenderer {
       this.blinkInterval = null;
     }
 
-    // Reset to visible state
     this.isBlinkVisible = true;
     this.updateBlinkState();
   }
@@ -323,7 +310,6 @@ export class CursorRenderer {
   setBlinkRate(rate: number): void {
     this.blinkRate = rate;
 
-    // Restart blinking with new rate if currently blinking
     if (this.blinkInterval !== null) {
       this.stopBlink();
       this.startBlink();

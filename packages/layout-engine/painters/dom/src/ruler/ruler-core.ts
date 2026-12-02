@@ -7,7 +7,6 @@
  *
  * @module ruler-core
  */
-
 /**
  * Page size in inches
  */
@@ -80,27 +79,12 @@ export type RulerConfig = {
   unit?: RulerUnit;
 };
 
-/** Default pixels per inch */
 const DEFAULT_PPI = 96;
 
-/** Default ruler height in pixels */
 const DEFAULT_RULER_HEIGHT = 25;
 
-/** Centimetres per inch (exact). */
 const CM_PER_INCH = 2.54;
 
-/**
- * Build the tick marks for a page of the given inch width.
- *
- * Inches (default): 8 subdivisions per inch — a labelled main tick, three eighth
- * ticks, a half tick, three eighth ticks — matching the historical ruler exactly.
- * Spacing is ppi-aware (`ppi / 8` px per eighth), so 1 inch = `ppi` px; at the
- * default 96 ppi this is the historical 12px eighth spacing.
- *
- * Centimetres: a labelled main tick every whole cm with a half tick at each
- * 0.5 cm, matching Word's centimetre ruler. Positions are in unscaled page
- * pixels (the caller scales by zoom), so 1 cm = `ppi / 2.54` px.
- */
 function buildRulerTicks(pageWidthInInches: number, unit: RulerUnit, ppi: number): RulerTick[] {
   const ticks: RulerTick[] = [];
 
@@ -110,7 +94,6 @@ function buildRulerTicks(pageWidthInInches: number, unit: RulerUnit, ppi: number
     for (let cm = 0; cm < totalCm; cm++) {
       const x = cm * cmPx;
       ticks.push({ size: 'main', height: '20%', label: cm, x });
-      // Half-centimetre tick, unless it would fall past the page edge.
       if (totalCm - cm > 0.5) {
         ticks.push({ size: 'half', height: '40%', x: x + cmPx / 2 });
       }
@@ -118,33 +101,25 @@ function buildRulerTicks(pageWidthInInches: number, unit: RulerUnit, ppi: number
     return ticks;
   }
 
-  // Eighth-inch spacing derived from the caller's ppi so inch mode stays
-  // ppi-aware like cm mode. 8 subdivisions per inch → ppi/8 px each
-  // (12px at the default 96 ppi, matching the historical fixed spacing).
   const eighthPx = ppi / 8;
 
   let currentX = 0;
   for (let inch = 0; inch < pageWidthInInches; inch++) {
     const remaining = pageWidthInInches - inch;
 
-    // Main tick (inch marker with label)
     ticks.push({ size: 'main', height: '20%', label: inch, x: currentX });
     currentX += eighthPx;
 
-    // First set of eighth ticks (3 ticks)
     for (let i = 0; i < 3; i++) {
       ticks.push({ size: 'eighth', height: '10%', x: currentX });
       currentX += eighthPx;
     }
 
-    // Half tick
     ticks.push({ size: 'half', height: '40%', x: currentX });
     currentX += eighthPx;
 
-    // Stop if we're at the last half inch
     if (remaining <= 0.5) break;
 
-    // Second set of eighth ticks (3 ticks)
     for (let i = 0; i < 3; i++) {
       ticks.push({ size: 'eighth', height: '10%', x: currentX });
       currentX += eighthPx;
@@ -179,7 +154,6 @@ export function generateRulerDefinition(config: RulerConfig): RulerDefinition {
   const heightPx = config.heightPx ?? DEFAULT_RULER_HEIGHT;
   const { pageSize, pageMargins } = config;
 
-  // Validate inputs
   if (!Number.isFinite(ppi) || ppi <= 0) {
     throw new Error(`Invalid PPI: ${ppi}. Must be a positive finite number.`);
   }
@@ -276,7 +250,6 @@ export function clampHandlePosition(
   pageWidthPx: number,
   minContentWidthPx: number = 200,
 ): number {
-  // Validate inputs
   if (!Number.isFinite(handleX)) {
     throw new Error(`Invalid handleX: ${handleX}. Must be a finite number.`);
   }
@@ -291,12 +264,10 @@ export function clampHandlePosition(
   }
 
   if (side === 'left') {
-    // Left handle: must be >= 0 and leave room for min content width
     const min = 0;
     const max = otherHandleX - minContentWidthPx;
     return Math.max(min, Math.min(max, handleX));
   } else {
-    // Right handle: must be <= page width and leave room for min content width
     const min = otherHandleX + minContentWidthPx;
     const max = pageWidthPx;
     return Math.max(min, Math.min(max, handleX));
@@ -386,7 +357,6 @@ export function generateRulerDefinitionFromPx(config: RulerConfigPx): RulerDefin
   const heightPx = config.heightPx ?? DEFAULT_RULER_HEIGHT;
   const { pageWidthPx, leftMarginPx, rightMarginPx } = config;
 
-  // Validate inputs
   if (!Number.isFinite(ppi) || ppi <= 0) {
     throw new Error(`Invalid PPI: ${ppi}. Must be a positive finite number.`);
   }
@@ -408,7 +378,6 @@ export function generateRulerDefinitionFromPx(config: RulerConfigPx): RulerDefin
     );
   }
 
-  // Calculate page width in inches for tick generation
   const pageWidthInches = pageWidthPx / ppi;
   const ticks = buildRulerTicks(pageWidthInches, config.unit ?? 'in', ppi);
 

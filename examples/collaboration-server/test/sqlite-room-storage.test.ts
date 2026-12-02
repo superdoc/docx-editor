@@ -5,6 +5,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
+import { DatabaseSync } from 'node:sqlite';
 import test, { type TestContext } from 'node:test';
 import { HocuspocusProvider, HocuspocusProviderWebsocket } from '@hocuspocus/provider';
 import { Doc, applyUpdate, encodeStateAsUpdate } from 'yjs';
@@ -285,4 +286,82 @@ test('neither an old generation nor an unfenced snapshot can repopulate a reset 
   await assert.rejects(coordination.commit(ROOM, before.generation, bytes), /Room was reset/);
   await assert.rejects(f.readback.store(ROOM, bytes), /generation-fenced/);
   assert.equal(await f.readback.load(ROOM), null);
+});
+
+test('an idle server polls room metadata, then reads changes from another writer after upgrading a legacy room', async t => {
+  const directory = await mkdtemp(join(tmpdir(), 'sd5723-idle-'));
+  const filename = join(directory, 'rooms.sqlite');
+  const legacy = new DatabaseSync(filename);
+  legacy.exec('CREATE TABLE rooms (name TEXT PRIMARY KEY, generation TEXT NOT NULL, state BLOB)');
+  const legacyUpdate = legacy.prepare('UPDATE rooms SET state = ? WHERE name = ?');
+  const original = new Doc();
+  original.getText('body').insert(0, 'before');
+  legacy.prepare('INSERT INTO rooms VALUES (?, ?, ?)').run(ROOM, 'initial:legacy', encodeStateAsUpdate(original));
+
+  const storage = await createSqliteRoomStore(filename);
+  const coordination = storage.coordination;
+  assert.ok(coordination);
+  let polls = 0;
+  let snapshots = 0;
+  const server = createCollaborationServer({
+    port: await freePort(), host: '127.0.0.1', authorize: null, docxAutosave: null,
+    roomStore: { ...storage, coordination: { ...coordination, async read(name, selection) {
+      const result = await coordination.read(name, selection);
+      if (typeof selection === 'object') {
+        polls++;
+        if (result.state) snapshots++;
+      }
+      return result;
+    } } },
+  });
+  await server.listen();
+  const peer = await connect(server.webSocketURL);
+  t.after(async () => {
+    peer.destroy();
+    await server.destroy();
+    original.destroy();
+    storage.close();
+    legacy.close();
+    await rm(directory, { recursive: true, force: true });
+  });
+  assert.equal(peer.document.getText('body').toString(), 'before');
+  await waitFor(() => polls >= 3, 'several metadata-only polls');
+  assert.equal(snapshots, 0);
+
+  original.getText('body').insert(6, ' after');
+  assert.throws(() => legacy.prepare('UPDATE rooms SET state = ? WHERE name = ?').run(encodeStateAsUpdate(original), ROOM), /view|no such column/i);
+  assert.throws(() => legacyUpdate.run(encodeStateAsUpdate(original), ROOM), /view|no such column/i);
+  const upgraded = await createSqliteRoomStore(filename);
+  try { await upgraded.coordination!.commit(ROOM, 'initial:legacy', encodeStateAsUpdate(original)); }
+  finally { upgraded.close(); }
+  await waitFor(() => peer.document.getText('body').toString() === 'before after', 'a durable change to reach the live peer');
+  const resumedAt = polls;
+  await waitFor(() => polls >= resumedAt + 3, 'the refreshed room to return to metadata-only polls');
+  assert.equal(snapshots, 1);
+});
+
+test('storage migration waits for the last legacy write and steady startup can read during a current write', async t => {
+  const directory = await mkdtemp(join(tmpdir(), 'sd5723-legacy-writer-'));
+  const filename = join(directory, 'rooms.sqlite');
+  const writer = new DatabaseSync(filename);
+  t.after(async () => { writer.close(); await rm(directory, { recursive: true, force: true }); });
+  writer.exec('PRAGMA journal_mode=WAL; CREATE TABLE rooms (name TEXT PRIMARY KEY, generation TEXT NOT NULL, state BLOB)');
+  writer.exec('BEGIN IMMEDIATE');
+  writer.prepare('INSERT INTO rooms (name, generation) VALUES (?, ?)').run(ROOM, 'initial:legacy');
+
+  const release = setTimeout(() => writer.exec('COMMIT'), 120);
+  try {
+    const store = await createSqliteRoomStore(filename);
+    try {
+      const stored = await store.coordination?.read(ROOM, 'metadata');
+      assert.equal(stored?.generation, 'initial:legacy');
+      assert.equal(stored?.revision, 0);
+      writer.exec('BEGIN IMMEDIATE');
+      try {
+        const parallel = await createSqliteRoomStore(filename);
+        try { assert.equal((await parallel.coordination?.read(ROOM, 'metadata'))?.generation, 'initial:legacy'); }
+        finally { parallel.close(); }
+      } finally { writer.exec('ROLLBACK'); }
+    } finally { store.close(); }
+  } finally { clearTimeout(release); }
 });

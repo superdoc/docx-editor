@@ -1,11 +1,5 @@
 import { mergeDefined } from './merge-defined.js';
 
-/**
- * Layer canonical comment presentation over the live legacy config.
- *
- * The responsive options can be migrated independently, so merge that nested
- * bag by field while keeping canonical values authoritative.
- */
 export function mergeCommentsConfig(
   config: Record<string, unknown>,
   presentation: Record<string, unknown>,

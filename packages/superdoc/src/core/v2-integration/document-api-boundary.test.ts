@@ -7,11 +7,6 @@ const SRC_ROOT = join(__dirname, '..', '..');
 const BASELINE_PATH = join(__dirname, 'document-api-boundary.baseline.json');
 const UPDATE = process.env.UPDATE_DOCUMENT_API_BOUNDARY === '1';
 
-// UI code should read and change the document only through the public
-// Document API (`activeEditor.doc`). Each route below bypasses it. The baseline
-// records how many access points each file still has; the count may only move
-// together with the baseline, so it cannot grow and every removal is recorded.
-// This is a syntactic count: a new call through an existing alias is not seen.
 const ROUTES: Record<string, RegExp> = {
   host: /(?<!\.\.)\??\.host\b|\bgetHost\s*\(/g,
   handles: /\bgetHandles\s*(?:\?\.)?\(|'getHandles'/g,
@@ -21,8 +16,6 @@ const ROUTES: Record<string, RegExp> = {
   v1: /\b\w*[eE]ditor(?:Ref)?(?:\??\.value)?\??\.(?:commands|state|view)\b|\{[^{}]*\b(?:commands|state|view)\b[^{}]*\}\s*=\s*\w*[eE]ditor(?:Ref)?\b/g,
 };
 
-// Not editor access: the bound SuperDoc instance, the public painted host
-// element accessor, and strings that only name a path in a warning.
 const EXEMPT =
   /\b(?:useContextValue|useBinding)\(\)\.host\b|^\s*getHost\(\): HTMLElement \| null;|'editor\.\w+(?:\(\))?'/gm;
 

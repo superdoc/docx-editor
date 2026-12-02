@@ -30,19 +30,11 @@ function headerFooterFragmentPageRange(
   return { firstPage, lastPage };
 }
 
-/**
- * Resolves a header/footer layout into a `ResolvedHeaderFooterLayout`.
- *
- * Standalone helper invoked per `HeaderFooterLayoutResult` from `incrementalLayout`.
- * The caller stores results indexed by the same key (type or rId) as the originals;
- * alignment between fragments and resolved items is guaranteed by construction.
- */
 export function resolveHeaderFooterLayout(
   layout: HeaderFooterLayout,
   blocks: FlowBlock[],
   measures: Measure[],
   story?: LayoutStoryLocator,
-  // Folded into each header/footer block's paint-reuse version (see resolveLayout). '' for default.
   fontSignature = '',
 ): ResolvedHeaderFooterLayout {
   const renderDiagnosticOwner = (

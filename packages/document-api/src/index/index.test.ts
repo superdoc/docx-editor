@@ -41,7 +41,6 @@ const validEntryTarget = {
 };
 
 describe('index validation', () => {
-  // ── Index target validation ─────────────────────────────────────────
   describe('validateIndexTarget', () => {
     it('throws INVALID_TARGET for null target', () => {
       const adapter = makeAdapter();
@@ -95,7 +94,6 @@ describe('index validation', () => {
     });
   });
 
-  // ── Index entry target validation ───────────────────────────────────
   describe('validateIndexEntryTarget', () => {
     it('throws INVALID_TARGET for null target', () => {
       const adapter = makeAdapter();
@@ -148,7 +146,6 @@ describe('index validation', () => {
     });
   });
 
-  // ── Input validation ────────────────────────────────────────────────
   describe('executeIndexEntryInsert', () => {
     it('throws INVALID_INPUT when entry is missing', () => {
       const adapter = makeAdapter();
@@ -182,7 +179,6 @@ describe('index validation', () => {
     });
   });
 
-  // ── Index delegation tests ──────────────────────────────────────────
   describe('executeIndexList', () => {
     it('delegates to adapter.list', () => {
       const adapter = makeAdapter();
@@ -269,7 +265,6 @@ describe('index validation', () => {
     });
   });
 
-  // ── Index entry delegation tests ────────────────────────────────────
   describe('executeIndexEntryList', () => {
     it('delegates to adapter.entries.list', () => {
       const adapter = makeAdapter();

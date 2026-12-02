@@ -7,10 +7,6 @@ import {
 } from './directives.js';
 import type { DirectState } from './directives.js';
 
-// ---------------------------------------------------------------------------
-// Transition matrix — exhaustive (3 current × 3 directive = 9 combinations)
-// ---------------------------------------------------------------------------
-
 describe('applyDirectiveTransition', () => {
   const cases: Array<[DirectState, DirectState, DirectState]> = [
     ['on', 'on', 'on'],
@@ -46,10 +42,6 @@ describe('wouldDirectiveChange', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Direct-to-effective derivation (headless/conservative fallback)
-// ---------------------------------------------------------------------------
-
 describe('derivePropertyStateFromDirect', () => {
   it('on → effective: true, provenance: direct-on', () => {
     const state = derivePropertyStateFromDirect('on');
@@ -66,10 +58,6 @@ describe('derivePropertyStateFromDirect', () => {
     expect(state).toEqual({ direct: 'clear', effective: false, provenance: 'unresolved' });
   });
 });
-
-// ---------------------------------------------------------------------------
-// Cascade-resolved effective derivation
-// ---------------------------------------------------------------------------
 
 describe('derivePropertyStateWithCascade', () => {
   it('on with cascade false → still effective: true (direct wins)', () => {

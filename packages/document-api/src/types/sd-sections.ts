@@ -3,9 +3,6 @@
  */
 import type { SDContentNode } from './sd-nodes.js';
 import type { SDRunProps, SDParagraphProps } from './sd-props.js';
-// ---------------------------------------------------------------------------
-// Numbering catalog
-// ---------------------------------------------------------------------------
 export interface SDNumberingCatalog {
   definitions?: Record<
     string,
@@ -21,9 +18,6 @@ export interface SDNumberingCatalog {
     }
   >;
 }
-// ---------------------------------------------------------------------------
-// Section model
-// ---------------------------------------------------------------------------
 export interface SDSection {
   id: string;
   breakType?: 'continuous' | 'nextPage' | 'evenPage' | 'oddPage';
@@ -72,9 +66,6 @@ export interface SDSection {
     even?: SDContentNode[];
   };
 }
-// ---------------------------------------------------------------------------
-// Reference catalogs
-// ---------------------------------------------------------------------------
 export interface SDCitationSource {
   sourceId: string;
   tag?: string;
@@ -84,9 +75,6 @@ export interface SDCitationSource {
 export interface SDReferenceCatalogs {
   citationSources?: SDCitationSource[];
 }
-// ---------------------------------------------------------------------------
-// Annotations
-// ---------------------------------------------------------------------------
 export interface SDAnchorRange {
   kind: 'text';
   segments: Array<{ blockId: string; start: number; end: number }>;

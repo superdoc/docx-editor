@@ -135,25 +135,21 @@ describe('resolveRunText', () => {
       pageCountFieldsExact: false,
     };
 
-    // PAGE always resolves — the physical page a fragment paints on is known.
     expect(resolveRunText({ text: '0', token: 'pageNumber', fontFamily: 'Arial', fontSize: 12 }, provisional)).toBe(
       'v',
     );
-    // Cached DOCX results survive; the partial totals never render.
     expect(
       resolveRunText({ text: '12', token: 'totalPageCount', fontFamily: 'Arial', fontSize: 12 }, provisional),
     ).toBe('12');
     expect(
       resolveRunText({ text: '4', token: 'sectionPageCount', fontFamily: 'Arial', fontSize: 12 }, provisional),
     ).toBe('4');
-    // No cached result: em dash placeholder, never a wrong partial number.
     expect(resolveRunText({ text: '', token: 'totalPageCount', fontFamily: 'Arial', fontSize: 12 }, provisional)).toBe(
       '—',
     );
     expect(
       resolveRunText({ text: ' ', token: 'sectionPageCount', fontFamily: 'Arial', fontSize: 12 }, provisional),
     ).toBe('—');
-    // Exact mode replaces the provisional values with computed totals.
     expect(
       resolveRunText(
         { text: '12', token: 'totalPageCount', fontFamily: 'Arial', fontSize: 12 },

@@ -165,6 +165,42 @@ describe('translateUnzipDiagnostic', () => {
 });
 
 describe('translateRenderReadinessDiagnostic', () => {
+  it('keeps unsupported-numbering warnings out of the exception channel', () => {
+    expect(
+      translateRenderReadinessDiagnostic({
+        code: 'render.numbering.unsupported-numFmt',
+        reason: 'Unsupported numFmt "thaiLetters"',
+        severity: 'warn',
+      }),
+    ).toBeNull();
+  });
+
+  it('preserves unsupported-numbering errors', () => {
+    expect(
+      translateRenderReadinessDiagnostic({
+        code: 'render.numbering.unsupported-numFmt',
+        reason: 'Numbering failed',
+        severity: 'error',
+      }),
+    ).toMatchObject({
+      diagnosticCode: 'UNSUPPORTED_FEATURE',
+      diagnosticStage: 'render',
+      severity: 'error',
+      internalCode: 'render.numbering.unsupported-numFmt',
+      message: 'Numbering failed',
+    });
+  });
+
+  it('preserves unrelated unsupported-feature warnings', () => {
+    expect(
+      translateRenderReadinessDiagnostic({
+        code: 'render.unsupported-feature',
+        reason: 'Unsupported feature',
+        severity: 'warn',
+      }),
+    ).toMatchObject({ diagnosticCode: 'UNSUPPORTED_FEATURE', severity: 'warn' });
+  });
+
   it.each(['render.header-footer.ref-unusable', 'render.header-footer.part-unusable'])(
     'forwards %s as a typed nonfatal input diagnostic',
     (code) => {
@@ -196,11 +232,6 @@ describe('translateRenderReadinessDiagnostic', () => {
   });
 
   it('excludes render.exact-content-hydration-failed as a self-healing rollback, not a real failure', () => {
-    // Confirmed by render-surface-persistent-failure-recovery.test.ts: this
-    // code fires when an automatic hydration attempt rolls back, but page
-    // shells stay mounted/connected and a subsequent repaint succeeds and
-    // hydrates. Promoting it would raise a false customer-facing
-    // UNSUPPORTED_FEATURE for a transient, already-recovered condition.
     expect(
       translateRenderReadinessDiagnostic({
         code: 'render.exact-content-hydration-failed',
@@ -208,8 +239,6 @@ describe('translateRenderReadinessDiagnostic', () => {
         severity: 'warn',
       }),
     ).toBeNull();
-    // Excluded regardless of severity -- it's excluded by code, not by the
-    // severity gate.
     expect(
       translateRenderReadinessDiagnostic({
         code: 'render.exact-content-hydration-failed',
@@ -220,8 +249,6 @@ describe('translateRenderReadinessDiagnostic', () => {
   });
 
   it('maps the real warn-severity page-geometry.failed code to RENDER_ERROR', () => {
-    // render-readiness.ts emits this at severity 'warn', not 'error' -- must
-    // not be filtered out before classification.
     const result = translateRenderReadinessDiagnostic({
       code: 'render.page-geometry.failed',
       reason: 'page geometry could not be resolved: source coverage failed/cancelled',
@@ -259,10 +286,6 @@ describe('translateRenderReadinessDiagnostic', () => {
   });
 
   it('maps the warn-severity render.provider-error code to RENDER_ERROR', () => {
-    // Confirmed by manual testing: fired from the onPageFurnitureDiagnostic
-    // pathway (render-surface.ts) at severity 'warn', not 'error' -- a
-    // genuine render pipeline failure, distinct from the markPage*/
-    // markSectionMetadataStatus pathway above.
     const result = translateRenderReadinessDiagnostic({
       code: 'render.provider-error',
       reason: 'projectBodyWindow failed: signal is aborted without reason',
@@ -308,10 +331,6 @@ describe('translateRenderReadinessDiagnostic', () => {
   });
 
   it('reclassifies a retained-state invariant violation under engine-pass-degraded as RENDER_ERROR', () => {
-    // Confirmed real case: retained-state.ts throws a defensive invariant
-    // assertion (id collision), which emitEnginePassFailure passes through
-    // verbatim as the degraded reason. This is a correctness bug, not a
-    // performance condition.
     const result = translateRenderReadinessDiagnostic({
       code: 'render.engine-pass-degraded',
       reason:
@@ -326,10 +345,6 @@ describe('translateRenderReadinessDiagnostic', () => {
   });
 
   it('reclassifies the same invariant violation once wrapped by the scheduler retry-count prefix', () => {
-    // The scheduler wraps the inner reason with "canonical render failed N
-    // consecutive times: ..." before reporting render.scheduler-degraded --
-    // the retained-state.ts vocabulary must still be detected through that
-    // wrapping.
     const result = translateRenderReadinessDiagnostic({
       code: 'render.scheduler-degraded',
       reason:
@@ -397,10 +412,6 @@ describe('translateBootFailureReason', () => {
   });
 
   it('maps source-load-failed to PARSE_ERROR/unzip', () => {
-    // Confirmed by manual testing: readiness.readiness === 'blocked' (which
-    // is what produces this reason) is set exclusively for a hard
-    // package-invariant failure or a non-zip container -- a genuine unzip
-    // failure, not a transport issue.
     const result = translateBootFailureReason('source-load-failed', 'host-readiness=blocked');
     expect(result).toMatchObject({
       diagnosticCode: 'PARSE_ERROR',
@@ -416,9 +427,6 @@ describe('translateBootFailureReason', () => {
   });
 
   it('maps input-too-large-for-inline-review to PERFORMANCE_ERROR/unzip', () => {
-    // This is a hard blocked-open condition (the document never opens), not
-    // a non-fatal degradation -- severity stays 'error', matching
-    // open-failed/source-load-failed.
     const result = translateBootFailureReason('input-too-large-for-inline-review', 'bytes=123');
     expect(result).toMatchObject({
       diagnosticCode: 'PERFORMANCE_ERROR',
@@ -429,8 +437,6 @@ describe('translateBootFailureReason', () => {
   });
 
   it('classifies by bootErrorName, taking precedence over reason', () => {
-    // Reason is hardcoded to 'open-failed' at the real catch sites even when
-    // the underlying error is a render-path failure — bootErrorName must win.
     const result = translateBootFailureReason('open-failed', 'no progress', {
       bootErrorName: 'OpenRenderNoProgressError',
     });
@@ -451,23 +457,7 @@ describe('translateBootFailureReason', () => {
     });
   });
 
-  it('classifies MountedEnginePassInterrupt as RENDER_ERROR', () => {
-    const result = translateBootFailureReason('open-failed', 'pass interrupted', {
-      bootErrorName: 'MountedEnginePassInterrupt',
-    });
-    expect(result).toMatchObject({
-      diagnosticCode: 'RENDER_ERROR',
-      diagnosticStage: 'render',
-    });
-  });
-
   it('classifies RenderSchedulerWaitError as RENDER_ERROR', () => {
-    // A render-scheduler mount termination (e.g. cold-recovery giving up
-    // after a source-completion failure) previously fell through the
-    // generic `open-failed` catch-all and was misclassified as
-    // PARSE_ERROR/unzip -- a real production incident. `.code` on this
-    // error class is always the generic 'scheduler-disposed', so
-    // classification here matches by `.name`, same as the other entries.
     const result = translateBootFailureReason(
       'open-failed',
       'render mount terminated: diagnostic closure failed: render.complete-before-first-paint-source-failed: source completion failed before first paint',
@@ -563,12 +553,6 @@ describe('translateSsigParseDiagnostic', () => {
   });
 
   it('returns null for warn severity -- every SSIG-*-parse-error code also warns on soft/summary conditions that are not a genuine parse failure', () => {
-    // SSIG-SETTINGS-parse-error warns on a missing-but-optional settings
-    // part; SSIG-SECT-parse-error warns as a chunk-scan summary flag;
-    // SSIG-USAGE-body/numbering-parse-error are warn-only in every producer
-    // site. None represent a real parse failure, so unlike
-    // translateUnzipDiagnostic's main-document-fallback there is no warn
-    // case to allow-list here.
     expect(
       translateSsigParseDiagnostic({ code: 'SSIG-SECT-parse-error', severity: 'warn', message: 'boom' }),
     ).toBeNull();

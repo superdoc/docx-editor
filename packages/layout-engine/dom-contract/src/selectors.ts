@@ -1,10 +1,6 @@
 import { DOM_CLASS_NAMES } from './class-names.js';
 import { DATA_ATTRS } from './data-attrs.js';
 
-// ---------------------------------------------------------------------------
-// Stable selector constants
-// ---------------------------------------------------------------------------
-
 /** Selector for any block SDT element that carries an sdtId attribute. */
 export const SDT_BLOCK_WITH_ID_SELECTOR = `.${DOM_CLASS_NAMES.BLOCK_SDT}[${DATA_ATTRS.SDT_ID}]`;
 
@@ -46,10 +42,6 @@ export function buildInlineImagePmSelector(pmStart: string | number): string {
   ].join(', ');
 }
 
-// ---------------------------------------------------------------------------
-// SDT selectors
-// ---------------------------------------------------------------------------
-
 /**
  * Builds a selector for block-level SDT elements with a given sdtId.
  *
@@ -68,10 +60,6 @@ export function buildSdtBlockSelector(escapedSdtId: string): string {
 export function buildSdtInlineSelector(escapedSdtId: string): string {
   return `.${DOM_CLASS_NAMES.INLINE_SDT_WRAPPER}[${DATA_ATTRS.SDT_ID}="${escapedSdtId}"]`;
 }
-
-// ---------------------------------------------------------------------------
-// Annotation selectors
-// ---------------------------------------------------------------------------
 
 /**
  * Selector for annotation elements that carry a ProseMirror start position.

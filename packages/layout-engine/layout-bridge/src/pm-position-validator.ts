@@ -1,19 +1,3 @@
-/**
- * PM Position Validator
- *
- * Validates pmStart/pmEnd continuity across FlowBlocks to ensure proper cursor positioning.
- * Detects gaps, overlaps, and ordering issues in PM position mappings.
- *
- * Validation Strategy:
- * 1. Check for gaps between consecutive blocks
- * 2. Detect overlapping position ranges
- * 3. Verify correct ordering (pmStart < pmEnd)
- * 4. Calculate document coverage
- * 5. Optionally repair common issues
- *
- * @module pm-position-validator
- */
-
 import type { FlowBlock, ParagraphAttrs } from '@superdoc/contracts';
 
 /**
@@ -74,7 +58,6 @@ export class PmPositionValidator {
       const pmStart = this.getBlockPmStart(block);
       const pmEnd = this.getBlockPmEnd(block);
 
-      // Check for missing PM positions
       if (pmStart === undefined || pmEnd === undefined) {
         errors.push({
           type: 'missing',
@@ -85,7 +68,6 @@ export class PmPositionValidator {
         continue;
       }
 
-      // Check for out-of-order positions
       if (pmStart >= pmEnd) {
         errors.push({
           type: 'out_of_order',
@@ -98,7 +80,6 @@ export class PmPositionValidator {
       coveredPositions += Math.max(0, pmEnd - pmStart);
       totalPositions += pmEnd - pmStart + 1;
 
-      // Check for gaps with next block
       if (i < endIndex - 1) {
         const nextBlock = blocks[i + 1];
         const nextPmStart = this.getBlockPmStart(nextBlock);
@@ -142,7 +123,6 @@ export class PmPositionValidator {
 
     for (const error of errors) {
       if (error.type === 'gap') {
-        // Fill gap by extending the block's pmEnd
         const block = repaired[error.blockIndex];
         if (block.kind === 'paragraph') {
           repaired[error.blockIndex] = {
@@ -154,7 +134,6 @@ export class PmPositionValidator {
           };
         }
       } else if (error.type === 'missing') {
-        // Assign default PM positions based on block index
         const block = repaired[error.blockIndex];
         const prevBlock = error.blockIndex > 0 ? repaired[error.blockIndex - 1] : null;
         const prevPmEnd = prevBlock ? (this.getBlockPmEnd(prevBlock) ?? 0) : 0;
@@ -199,25 +178,21 @@ export class PmPositionValidator {
       const pmEnd = this.getBlockPmEnd(block);
       const hasPmPositions = pmStart !== undefined && pmEnd !== undefined;
 
-      // Detect tracked changes (blocks with tracked_change attr)
       if ('attrs' in block && block.attrs && 'tracked_change' in block.attrs) {
         stats.trackedChanges.total++;
         if (hasPmPositions) stats.trackedChanges.covered++;
       }
 
-      // Detect tables
       if (block.kind === 'table') {
         stats.tables.total++;
         if (hasPmPositions) stats.tables.covered++;
       }
 
-      // Detect embeds (images, drawings, etc.)
       if (block.kind === 'drawing' || block.kind === 'image') {
         stats.embeds.total++;
         if (hasPmPositions) stats.embeds.covered++;
       }
 
-      // Detect tokens (placeholders)
       if ('attrs' in block && block.attrs && typeof block.attrs === 'object' && 'token' in block.attrs) {
         stats.tokens.total++;
         if (hasPmPositions) stats.tokens.covered++;

@@ -3,7 +3,6 @@
  * Used by both the layout-engine painters and document-runtime image handling so the same
  * scale/translate math is applied everywhere.
  */
-
 /** Result of parsing an inset() clip-path for scale/translate. */
 export type InsetClipPathScale = {
   scaleX: number;

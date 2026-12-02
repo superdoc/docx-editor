@@ -1,4 +1,3 @@
-/** Consumer typecheck: canonical toolbar configuration is discoverable and typo-resistant. */
 import type {
   Config,
   FontFamilyOption,
@@ -133,7 +132,6 @@ const toolbar = {
 
 const _config: Config = { selector: '#editor', ui: { toolbar } };
 
-// Page number is opt-in: through includeItems or an explicit items placement.
 const pageNumberIncluded = { includeItems: ['page-number'] } as const satisfies ToolbarConfig;
 const pageNumberPlaced = {
   items: { center: ['bold', 'page-number'] },

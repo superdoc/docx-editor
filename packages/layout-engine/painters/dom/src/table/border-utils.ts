@@ -34,7 +34,6 @@ const ALLOWED_BORDER_STYLES = new Set<BorderStyle>([
 const borderStyleToCSS = (style?: BorderStyle): string => {
   if (!style || style === 'none') return 'none';
 
-  // SECURITY: Validate style is in allowed set
   if (!ALLOWED_BORDER_STYLES.has(style)) {
     console.warn(`Invalid border style: ${style}, using 'solid' fallback`);
     return 'solid';
@@ -79,11 +78,8 @@ const SVG_CELL_BORDER_STYLES = new Set<BorderStyle>([
 const needsCellBorderOverlay = (border?: BorderSpec): boolean => {
   if (!border?.style || (border.width !== undefined && border.width <= 0)) return false;
   const width = border.width ?? 1;
-  // Native CSS borders round positive subpixel widths up to one CSS pixel.
   return SVG_CELL_BORDER_STYLES.has(border.style) || (border.style === 'single' && width > 0 && width < 1);
 };
-// V2 publishes the inverse of its CSS transform on the paint wrapper. Other
-// hosts fall back to 1, so the painter keeps the same one-screen-pixel floor.
 const RENDER_ZOOM_INVERSE_PROPERTY = '--sd-render-zoom-inverse';
 
 const cssPixels = (value: number): string => `${Number(value.toFixed(6))}px`;
@@ -139,13 +135,6 @@ type SvgRectGeometry = {
   height: string;
 };
 
-/**
- * Paints thin double borders in an unclipped sibling SVG. CSS gradients are
- * clipped at cell seams and cannot form Word's continuous rectangular rings.
- * The SVG preserves authored geometry once it is large enough, while the V2
- * wrapper's inverse-zoom variable keeps sub-pixel components at Word's
- * one-screen-pixel minimum across editor zoom levels.
- */
 export const createThinDoubleBorderOverlay = (
   doc: Document,
   source: HTMLElement,
@@ -250,24 +239,6 @@ export const createThinDoubleBorderOverlay = (
   return overlay;
 };
 
-/**
- * Applies a border specification to one side of an HTML element.
- *
- * Converts BorderSpec format to CSS border properties and applies them to the specified
- * side of the element. Handles style conversion (e.g., 'single' → 'solid'), color validation,
- * and special cases like 'thick' borders which use doubled width.
- *
- * @param element - The HTML element to apply the border to
- * @param side - Which side of the element to apply the border ('Top', 'Right', 'Bottom', or 'Left')
- * @param border - The border specification to apply, or undefined to skip
- *
- * @example
- * ```typescript
- * const cell = document.createElement('td');
- * applyBorder(cell, 'Top', { style: 'single', width: 2, color: '#FF0000' });
- * // Sets cell.style.borderTop = '2px solid #FF0000'
- * ```
- */
 export const applyBorder = (element: HTMLElement, side: BorderSide, border?: BorderSpec): void => {
   if (!border) return;
   clearThinDoubleBorderRasterSide(element, side);
@@ -290,25 +261,6 @@ export const applyBorder = (element: HTMLElement, side: BorderSide, border?: Bor
   syncThinDoubleBorderRaster(element);
 };
 
-/**
- * Applies border specifications to all four sides of a table cell element.
- *
- * Convenience function that applies borders to top, right, bottom, and left sides
- * of an element using applyBorder(). Only applies borders for sides that are defined
- * in the CellBorders object.
- *
- * @param element - The HTML element (typically a table cell) to apply borders to
- * @param borders - Cell border specifications for each side, or undefined to skip
- *
- * @example
- * ```typescript
- * const cell = document.createElement('td');
- * applyCellBorders(cell, {
- *   top: { style: 'single', width: 1, color: '#000000' },
- *   left: { style: 'double', width: 2, color: '#FF0000' }
- * });
- * ```
- */
 export const applyCellBorders = (element: HTMLElement, borders?: CellBorders, useSvgOverlay = false): void => {
   if (!borders) return;
   applyBorder(element, 'Top', borders.top);
@@ -325,7 +277,6 @@ export const applyCellBorders = (element: HTMLElement, borders?: CellBorders, us
   }
 };
 
-/** Paints cell border patterns and fractional strokes that native CSS cannot represent. */
 export const createCellBorderOverlay = (
   doc: Document,
   borders: CellBorders | undefined,
@@ -396,7 +347,6 @@ export const createCellBorderOverlay = (
       }
       continue;
     }
-    // Word keeps compound strokes and waves legible even when w:sz is below one CSS pixel.
     const paintBand =
       border.style === 'triple'
         ? Math.max(size, 5)
@@ -416,7 +366,6 @@ export const createCellBorderOverlay = (
     svg.append(group);
 
     if (border.style === 'single') {
-      // Half-stroke caps keep independently rasterized cell edges connected at fractional joins.
       group.setAttribute('stroke-linecap', 'square');
       appendPath(group, `M 0 0 H ${length}`, color, size);
     } else if (border.style === 'triple') {
@@ -575,25 +524,6 @@ export const createCellBorderOverlay = (
   return svg;
 };
 
-/**
- * Converts a TableBorderValue to a BorderSpec for rendering.
- *
- * Handles conversion of table-level border values (which may include {none: true} markers)
- * to BorderSpec format used by the DOM renderer. Supports both 'width' and legacy 'size'
- * properties.
- *
- * @param value - Table border value to convert, or null/undefined
- * @returns BorderSpec for rendering, or undefined if value is null/undefined
- *
- * @example
- * ```typescript
- * const spec = borderValueToSpec({ style: 'single', width: 2, color: '#FF0000' });
- * // Returns: { style: 'single', width: 2, color: '#FF0000' }
- *
- * const none = borderValueToSpec({ none: true });
- * // Returns: { style: 'none', width: 0 }
- * ```
- */
 export const borderValueToSpec = (value?: TableBorderValue | null): BorderSpec | undefined => {
   if (!value) return undefined;
   if (typeof value === 'object' && 'none' in value && value.none) {
@@ -614,25 +544,6 @@ export const borderValueToSpec = (value?: TableBorderValue | null): BorderSpec |
   return undefined;
 };
 
-/**
- * Resolves a table border value with fallback support.
- *
- * Attempts to use the explicit border value first, falling back to the fallback value
- * if the explicit value is undefined or null. This is used when cell borders can come
- * from either cell-specific definitions or table-level definitions.
- *
- * @param explicit - Primary border value to use (e.g., from cell attributes)
- * @param fallback - Fallback border value (e.g., from table borders)
- * @returns Resolved BorderSpec, or undefined if both values are undefined/null
- *
- * @example
- * ```typescript
- * const cellBorder = { style: 'double', width: 3, color: '#FF0000' };
- * const tableBorder = { style: 'single', width: 1, color: '#000000' };
- * const result = resolveTableBorderValue(cellBorder, tableBorder);
- * // Returns BorderSpec from cellBorder (explicit wins)
- * ```
- */
 export const resolveTableBorderValue = (
   explicit: TableBorderValue | undefined | null,
   fallback?: TableBorderValue | undefined | null,
@@ -648,27 +559,6 @@ export const isPresentBorder = isPresentBorderContract;
 export const isExplicitNoneBorder = isExplicitNoneBorderContract;
 export const resolveBorderConflict = resolveBorderConflictContract;
 
-/**
- * Creates a border overlay element for a table fragment.
- *
- * Generates an absolutely-positioned div that renders table-level borders (top, right,
- * bottom, left) on top of the table content. This is used to apply outer table borders
- * without affecting the table's internal layout.
- *
- * @param doc - Document object for creating the overlay element
- * @param fragment - Table fragment containing dimensions for the overlay
- * @param tableBorders - Table border specifications
- * @returns HTMLElement overlay with borders applied, or null if no borders are defined
- *
- * @example
- * ```typescript
- * const overlay = createTableBorderOverlay(document, fragment, {
- *   top: { style: 'single', width: 2, color: '#000000' },
- *   bottom: { style: 'single', width: 2, color: '#000000' }
- * });
- * if (overlay) container.appendChild(overlay);
- * ```
- */
 export const createTableBorderOverlay = (
   doc: Document,
   fragment: TableFragment,
@@ -702,44 +592,6 @@ export const createTableBorderOverlay = (
   return overlay;
 };
 
-/**
- * Resolves cell-specific borders based on cell position within a table.
- *
- * Implements a **single-owner border model** to prevent double borders when
- * rendering tables with absolutely-positioned divs (which don't support CSS
- * border-collapse). Each shared border is owned by exactly one cell:
- *
- * - TOP border: Cell owns its own top (first row uses table.top, others use insideH)
- * - LEFT border: Cell owns its own left (first col uses table.left, others use insideV)
- * - BOTTOM border: Only last row renders it (using table.bottom)
- * - RIGHT border: Only last column renders it (using table.right)
- *
- * This ensures each border line is rendered exactly once, eliminating the
- * double-border issue that occurs when adjacent cells both render their
- * shared edge.
- *
- * @param tableBorders - Table-level border definitions
- * @param cellPosition - Cell position and span within the table grid
- * @returns CellBorders object with resolved borders for all four sides
- *
- * @example
- * ```typescript
- * // For a 3x3 table:
- * // Cell (0,0): top=table.top, left=table.left, bottom=undefined, right=undefined
- * // Cell (1,1): top=insideH, left=insideV, bottom=undefined, right=undefined
- * // Cell (2,2): top=insideH, left=insideV, bottom=table.bottom, right=table.right
- * ```
- */
-/**
- * Checks whether a CellBorders object has at least one explicitly defined side.
- *
- * Returns false when borders is undefined/null or when all four sides are undefined.
- * Used to distinguish "no borders attribute" from "borders attribute present but empty"
- * (intentionally borderless).
- *
- * @param cellBorders - Cell border definitions to check
- * @returns True if at least one side (top, right, bottom, left) is defined
- */
 export const hasExplicitCellBorders = (cellBorders?: CellBorders): cellBorders is CellBorders =>
   Boolean(
     cellBorders &&
@@ -762,23 +614,14 @@ export const resolveTableCellBorders = (
 ): CellBorders => {
   const cellBounds = getTableCellGridBounds(cellPosition);
 
-  // Single-owner model: each cell owns TOP and LEFT, only edge cells own BOTTOM and RIGHT
   return {
-    // Top: first row gets table.top, interior rows get insideH
     top: borderValueToSpec(cellBounds.touchesTopEdge ? tableBorders?.top : tableBorders?.insideH),
-    // Bottom: ONLY last row gets table.bottom (interior cells don't render bottom - it comes from cell below's top)
     bottom: borderValueToSpec(cellBounds.touchesBottomEdge ? tableBorders?.bottom : null),
-    // Left: first col gets table.left, interior cols get insideV
     left: borderValueToSpec(cellBounds.touchesLeftEdge ? tableBorders?.left : tableBorders?.insideV),
-    // Right: ONLY last col gets table.right (interior cells don't render right - it comes from cell to right's left)
     right: borderValueToSpec(cellBounds.touchesRightEdge ? tableBorders?.right : null),
   };
 };
 
-/**
- * Swap left↔right on table borders for RTL tables (ECMA-376 Part 4 §14.3.2, §14.3.6).
- * insideH/insideV and top/bottom are not affected by direction.
- */
 export const swapTableBordersLR = (borders: TableBorders | undefined): TableBorders | undefined => {
   if (!borders) return undefined;
   return {
@@ -788,9 +631,6 @@ export const swapTableBordersLR = (borders: TableBorders | undefined): TableBord
   };
 };
 
-/**
- * Swap left↔right on cell borders for RTL tables (ECMA-376 Part 4 §14.3.1, §14.3.5).
- */
 export const swapCellBordersLR = (borders: CellBorders | undefined): CellBorders | undefined => {
   if (!borders) return undefined;
   return {

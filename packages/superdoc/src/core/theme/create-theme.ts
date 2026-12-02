@@ -105,11 +105,6 @@ function generateTheme(config: ThemeConfig): ThemeResult {
   return { className, css };
 }
 
-/**
- * Inject a theme's CSS into the document as a `<style>` element.
- * Idempotent — re-calling with the same className updates the existing element.
- * No-op when `document` is not available (SSR).
- */
 function injectThemeStyle(className: string, css: string): void {
   if (typeof document === 'undefined' || !css) return;
   let style = document.querySelector(`[data-sd-theme="${className}"]`);

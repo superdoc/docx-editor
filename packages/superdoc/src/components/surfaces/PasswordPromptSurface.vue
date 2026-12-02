@@ -7,18 +7,18 @@ import type {
   SurfaceMode,
   SurfaceRequest,
 } from '../../core/types/index.js';
+import { useUiLang } from '../../composables/use-ui-lang.js';
 
 const props = defineProps({
-  // Reserved surface props (injected by SurfaceDialog)
   surfaceId: { type: String, default: '' },
   mode: { type: String as PropType<SurfaceMode>, default: 'dialog' },
   request: { type: Object as PropType<SurfaceRequest>, default: () => ({}) },
   resolve: { type: Function as PropType<SurfaceComponentProps['resolve']>, default: () => {} },
   close: { type: Function as PropType<SurfaceComponentProps['close']>, default: () => {} },
-  // Feature-specific: the password prompt handle
   passwordPrompt: { type: Object as PropType<PasswordPromptHandle>, required: true },
 });
 
+const uiLang = useUiLang();
 const password = ref('');
 const isBusy = ref(false);
 const isInvalid = ref(props.passwordPrompt.errorCode === 'DOCX_PASSWORD_INVALID');
@@ -43,7 +43,6 @@ async function handleSubmit() {
     return;
   }
 
-  // Stay open — show error, let user retry
   isBusy.value = false;
   password.value = '';
 
@@ -63,7 +62,7 @@ function handleCancel() {
 </script>
 
 <template>
-  <div class="sd-password-prompt" @keydown.enter.prevent="handleSubmit">
+  <div class="sd-password-prompt" :lang="uiLang.surface" @keydown.enter.prevent="handleSubmit">
     <h3 :id="`sd-password-prompt-heading-${surfaceId}`" class="sd-password-prompt__heading">{{ heading }}</h3>
     <p class="sd-password-prompt__description">{{ passwordPrompt.texts.description }}</p>
 

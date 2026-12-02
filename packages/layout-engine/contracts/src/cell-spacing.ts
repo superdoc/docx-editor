@@ -1,6 +1,5 @@
 import type { CellSpacing } from './index.js';
 
-/** 15 twips per pixel (1440 twips/inch ÷ 96 px/inch). */
 const TWIPS_PER_PX = 15;
 
 /**
@@ -19,7 +18,6 @@ export function getCellSpacingPx(cellSpacing: CellSpacing | number | null | unde
   const v = cellSpacing.value;
   if (typeof v !== 'number' || !Number.isFinite(v)) return 0;
   const t = (cellSpacing.type ?? '').toLowerCase();
-  // Editor/store often has value already in px; raw OOXML has twips (dxa). Only convert when value looks like twips (large).
   const asPx = t === 'dxa' && v >= 20 ? v / TWIPS_PER_PX : v;
   return Math.max(0, asPx);
 }

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'bun:test';
+import { resolveListMarkerGeometry } from '@superdoc/common/list-marker-utils';
 
 import { computeWordParagraphLayout, DEFAULT_LIST_HANGING_PX, LIST_MARKER_GAP } from '../src/index.js';
 import type { WordParagraphLayoutInput } from '../src/types.js';
@@ -37,6 +38,41 @@ describe('computeWordParagraphLayout', () => {
     expect(layout.marker?.justification).toBe('left');
     expect(layout.marker?.suffix).toBe('tab');
     expect(layout.marker?.run.fontFamily).toBe('Calibri');
+  });
+
+  it('honors the numbering suffix tab on either side of a default tab stop', () => {
+    const numberingTab = { pos: 1637, val: 'start' as const, numbering: true as const };
+    const inlineTab = { pos: 2880, val: 'start' as const };
+    const withTabs = (tabs: WordParagraphLayoutInput['paragraph']['tabs']) =>
+      computeWordParagraphLayout(buildInput({ paragraph: { indent: { left: 72, firstLine: 0 }, tabs } }));
+    const numbered = withTabs([numberingTab, inlineTab]);
+    const ordinary = withTabs([{ pos: numberingTab.pos, val: 'start' }, inlineTab]);
+
+    for (const width of [22.203125, 23.125, 24.046875]) {
+      const geometry = resolveListMarkerGeometry(numbered, 72, 0, 0, () => width);
+      expect(geometry?.markerStartPx).toBe(72);
+      expect(geometry?.textStartPx).toBeCloseTo(1637 / 15, 8);
+    }
+
+    const earlierExplicit = withTabs([{ pos: 1425, val: 'start' }, numberingTab]);
+    expect(resolveListMarkerGeometry(earlierExplicit, 72, 0, 0, () => 22.203125)?.textStartPx).toBe(95);
+    expect(resolveListMarkerGeometry(ordinary, 72, 0, 0, () => 22.203125)?.textStartPx).toBe(96);
+    const overridden = withTabs([numberingTab, { pos: numberingTab.pos, val: 'start' }, inlineTab]);
+    expect(resolveListMarkerGeometry(overridden, 72, 0, 0, () => 22.203125)?.textStartPx).toBe(96);
+    expect(resolveListMarkerGeometry(withTabs([]), 72, 0, 0, () => 22.203125)?.textStartPx).toBe(96);
+    expect(resolveListMarkerGeometry(numbered, 72, 0, 0, () => 40)?.textStartPx).toBe(144);
+  });
+
+  it('honors an authored numbering tab when the hanging text indent is at the margin', () => {
+    const numberingTab = { pos: 900, val: 'start' as const, numbering: true as const };
+    const indent = { left: 0, firstLine: 0, hanging: 24 };
+    const numbered = computeWordParagraphLayout(buildInput({ paragraph: { indent, tabs: [numberingTab] } }));
+    const ordinary = computeWordParagraphLayout(
+      buildInput({ paragraph: { indent, tabs: [{ pos: 900, val: 'start' }] } }),
+    );
+
+    expect(resolveListMarkerGeometry(numbered, 0, 0, 24, () => 30)?.textStartPx).toBe(60);
+    expect(resolveListMarkerGeometry(ordinary, 0, 0, 24, () => 30)?.textStartPx).toBe(48);
   });
 
   it('accepts preformatted marker text and list alignment', () => {

@@ -1,0 +1,4 @@
+#!/usr/bin/env sh
+gate="$(git rev-parse --show-toplevel)/.agents/hooks/pr-evidence-gate.mjs"
+[ -f "$gate" ] || exit 0
+node "$gate" --pre-push "$@" || true

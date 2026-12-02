@@ -1,0 +1,3 @@
+div.comments-dialog lang="es" role="dialog" aria-label="Comentario de Alice"
+  div.comment lang="" "Revisar a cláusula 4"
+  button.reply-pill "Responda o agregue a otras personas con @"

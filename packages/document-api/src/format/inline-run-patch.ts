@@ -693,11 +693,35 @@ export function validateInlineRunPatch(patch: unknown): asserts patch is InlineR
 }
 
 export function buildInlineRunPatchSchema(): Record<string, unknown> {
-  const properties = Object.fromEntries(INLINE_PROPERTY_REGISTRY.map((entry) => [entry.key, entry.schema]));
+  return buildInlineRunSchema(false);
+}
+
+export function buildInlineRunReadSchema(): Record<string, unknown> {
+  return buildInlineRunSchema(true);
+}
+
+function allowEmptyReadProperty(schema: Record<string, unknown>): Record<string, unknown> {
+  const branches = schema['oneOf'];
+  if (!Array.isArray(branches)) return schema;
+  return {
+    ...schema,
+    oneOf: branches.map((branch: unknown) => {
+      if (typeof branch !== 'object' || branch === null) return branch;
+      if ('minProperties' in branch) return { ...branch, minProperties: 0 };
+      if ('minItems' in branch) return { ...branch, minItems: 0 };
+      return branch;
+    }),
+  };
+}
+
+function buildInlineRunSchema(read: boolean): Record<string, unknown> {
+  const properties = Object.fromEntries(
+    INLINE_PROPERTY_REGISTRY.map(({ key, schema }) => [key, read ? allowEmptyReadProperty(schema) : schema]),
+  );
   return {
     type: 'object',
     properties,
     additionalProperties: false,
-    minProperties: 1,
+    minProperties: read ? 0 : 1,
   };
 }

@@ -1,0 +1,44 @@
+bold inactive
+div.sd-toolbar-item role="button" aria-label="Negrita" aria-pressed="false"
+
+bold active
+div.sd-toolbar-item role="button" aria-label="Negrita" aria-pressed="true"
+
+bold active in the overflow menu
+div.sd-toolbar-item role="button" aria-label="Negrita" aria-pressed="true"
+
+italic inactive
+div.sd-toolbar-item role="button" aria-label="Cursiva" aria-pressed="false"
+
+italic active
+div.sd-toolbar-item role="button" aria-label="Cursiva" aria-pressed="true"
+
+italic active in the overflow menu
+div.sd-toolbar-item role="button" aria-label="Cursiva" aria-pressed="true"
+
+copyFormat inactive
+div.sd-toolbar-item role="button" aria-label="Copiar formato" aria-pressed="false"
+
+copyFormat active
+div.sd-toolbar-item role="button" aria-label="Copiar formato" aria-pressed="true"
+
+copyFormat active in the overflow menu
+div.sd-toolbar-item role="button" aria-label="Copiar formato" aria-pressed="true"
+
+clearFormatting inactive
+div.sd-toolbar-item role="button" aria-label="Borrar formato"
+
+clearFormatting active
+div.sd-toolbar-item role="button" aria-label="Borrar formato"
+
+clearFormatting active in the overflow menu
+div.sd-toolbar-item role="menuitem" aria-label="Borrar formato"
+
+link inactive
+div.sd-toolbar-item role="button" aria-label="Menú de vínculo"
+
+link active
+div.sd-toolbar-item role="button" aria-label="Menú de vínculo"
+
+link active in the overflow menu
+div.sd-toolbar-item role="menuitem" aria-label="Menú de vínculo"

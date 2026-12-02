@@ -1,13 +1,3 @@
-/**
- * Pure layout-side helpers for pointer-hit resolution.
- *
- * This module contains the geometry and data-lookup functions extracted from the
- * original monolithic `clickToPosition()`. Everything here is DOM-free — no
- * `elementsFromPoint`, no `getBoundingClientRect`, no `HTMLElement` references.
- *
- * @module position-hit
- */
-
 import type {
   FlowBlock,
   Layout,
@@ -37,10 +27,6 @@ import {
 } from '@superdoc/contracts';
 import { charOffsetToPm, findCharacterAtX } from './text-measurement.js';
 import type { PageGeometryHelper } from './page-geometry-helper.js';
-
-// ---------------------------------------------------------------------------
-// Types
-// ---------------------------------------------------------------------------
 
 export type Point = { x: number; y: number };
 export type PageHit = { pageIndex: number; page: Layout['pages'][number] };
@@ -131,10 +117,6 @@ export type ClickToPositionGeometryOptions = {
   pageHint?: GeometryPageHint;
 };
 
-// ---------------------------------------------------------------------------
-// Small helpers
-// ---------------------------------------------------------------------------
-
 export const isAtomicFragment = (fragment: Fragment): fragment is AtomicFragment => {
   return fragment.kind === 'drawing' || fragment.kind === 'image';
 };
@@ -154,21 +136,9 @@ export const getAtomicPmRange = (fragment: AtomicFragment, block: FlowBlock): { 
 
 export const isRtlBlock = (block: FlowBlock): boolean => {
   if (block.kind !== 'paragraph') return false;
-  // Do NOT consult attrs.textDirection here: that's writing-mode (ECMA §17.18.93,
-  // values lrTb/tbRl/btLr/lrTbV/tbRlV/tbLrV) which is a separate axis from inline RTL.
   return getParagraphInlineDirection(block.attrs) === 'rtl';
 };
 
-// Columns governing a hit at this page-relative y: prefer the mid-page column REGION it falls in (a
-// continuous section break can change columns within a page; page.columns is only the page-START
-// config, so the contract carries per-region geometry in page.columnRegions, whose yStart/yEnd are
-// page-relative like fragment.y). Otherwise the page's own page.columns. layout.columns (the
-// document-wide / final-active config) is consulted ONLY when no page is supplied: a supplied page is
-// authoritative, and a page with no page.columns is single-column (the engine leaves it unset for
-// single-column pages; callers treat the undefined result as column 0). Deliberately NOT
-// `page.columns ?? layout.columns`: falling back to the document-wide columns for an existing
-// single-column page would reintroduce the cross-section mis-mapping this resolves. Shared by
-// determineColumn and determineTableColumn. (SD-2629)
 function resolveColumnsForHit(layout: Layout, page: Page | undefined, fragmentY?: number): ColumnLayout | undefined {
   if (page === undefined) return layout.columns;
   if (page.columnRegions && typeof fragmentY === 'number') {
@@ -181,12 +151,6 @@ function resolveColumnsForHit(layout: Layout, page: Page | undefined, fragmentY?
 export const determineColumn = (layout: Layout, fragmentX: number, page?: Page, fragmentY?: number): number => {
   const columns = resolveColumnsForHit(layout, page, fragmentY);
   if (!columns || columns.count <= 1) return 0;
-  // Mirror the engine's placement coordinates: fragments sit at marginLeft + content-relative column
-  // x over the CONTENT width (page width minus side margins), NOT the full page width from origin 0 -
-  // the latter mis-classifies clicks near boundaries once margins are non-zero (and for 3+ or
-  // asymmetric-margin layouts). Use the fragment's own page so multi-section docs with varying margins
-  // stay correct, falling back to the first page's margins when no page is supplied. getColumnAtX maps
-  // a gap to the preceding column.
   const pageWidth = page?.size?.w ?? layout.pageSize.w;
   const margins = page?.margins ?? layout.pages[0]?.margins;
   const marginLeft = Math.max(0, margins?.left ?? 0);
@@ -198,18 +162,11 @@ export const determineColumn = (layout: Layout, fragmentX: number, page?: Page, 
 
 export const determineTableColumn = (layout: Layout, fragment: TableFragment, page?: Page): number => {
   if (typeof fragment.columnIndex === 'number') {
-    // Clamp against the count of the region the table sits in (by its y), not the page-START
-    // page.columns: a table laid out in a mid-page two-column region carries columnIndex 1 that the
-    // single-column page-start count would wrongly snap to 0. (SD-2629)
     const count = resolveColumnsForHit(layout, page, fragment.y)?.count ?? 1;
     return Math.max(0, Math.min(Math.max(0, count - 1), fragment.columnIndex));
   }
   return determineColumn(layout, fragment.x, page, fragment.y);
 };
-
-// ---------------------------------------------------------------------------
-// Line / position helpers
-// ---------------------------------------------------------------------------
 
 /**
  * Finds the line index at a given Y offset within a set of lines.
@@ -217,7 +174,6 @@ export const determineTableColumn = (layout: Layout, fragment: TableFragment, pa
 export const findLineIndexAtY = (lines: Line[], offsetY: number, fromLine: number, toLine: number): number | null => {
   if (!lines || lines.length === 0) return null;
 
-  // Validate bounds to prevent out-of-bounds access
   const lineCount = lines.length;
   if (fromLine < 0 || toLine > lineCount || fromLine >= toLine) {
     return null;
@@ -234,7 +190,6 @@ export const findLineIndexAtY = (lines: Line[], offsetY: number, fromLine: numbe
     }
     cursor = next;
   }
-  // If beyond all lines, return the last line in the range
   return toLine - 1;
 };
 
@@ -265,10 +220,6 @@ export const mapPointToPm = (
 
   return pmPosition;
 };
-
-// ---------------------------------------------------------------------------
-// Fragment helpers
-// ---------------------------------------------------------------------------
 
 /**
  * Finds the nearest paragraph or atomic fragment to a point on a page.
@@ -334,26 +285,8 @@ export function snapToNearestFragment(
   return nearestHit;
 }
 
-// ---------------------------------------------------------------------------
-// Block lookup
-// ---------------------------------------------------------------------------
-
-/**
- * Find a block by fragment blockId, handling continuation fragments.
- * When paragraphs split across pages, continuation fragments get suffixed IDs
- * (e.g., "5-paragraph-1") while the blocks array uses the base ID ("5-paragraph").
- */
-// Identity-memoized block-id indexes. Hit/geometry mapping calls
-// findBlockIndexByFragmentId once per FRAGMENT while iterating pages, and the
-// linear findIndex made that O(fragments × blocks) — ~13M comparisons
-// (~125ms of self time) per caret update on a 136-page document. The blocks
-// array is stable between committed passes (the retained chain reuses it), so
-// one map per array identity amortizes to a plain lookup. Entries release
-// with the arrays (WeakMap).
 type BlockIndexLookup = {
-  /** First index per id, skipping page/section breaks (findIndex parity). */
   firstIndexById: Map<string, number>;
-  /** Paragraph indices per id, in document order (split-suffix fallback). */
   paragraphIndicesById: Map<string, number[]>;
 };
 const blockIndexLookupMemo = new WeakMap<FlowBlock[], BlockIndexLookup>();
@@ -423,10 +356,6 @@ export function findBlockIndexByFragmentId(
   return matchingIndices[0];
 }
 
-// ---------------------------------------------------------------------------
-// Page geometry fallback
-// ---------------------------------------------------------------------------
-
 /**
  * Calculates cumulative Y position for a page (fallback when no geometry helper provided).
  */
@@ -439,10 +368,6 @@ export const calculatePageTopFallback = (layout: Layout, pageIndex: number): num
   }
   return y;
 };
-
-// ---------------------------------------------------------------------------
-// Hit test functions
-// ---------------------------------------------------------------------------
 
 /**
  * Find the page hit given layout and a coordinate relative to the layout container.
@@ -595,7 +520,6 @@ export const hitTestTableFragment = (
     const localX = point.x - tableFragment.x;
     const localY = point.y - tableFragment.y;
 
-    // Find the row at localY
     let rowY = 0;
     let rowIndex = -1;
     if (tableMeasure.rows.length === 0 || tableBlock.rows.length === 0) continue;
@@ -617,7 +541,6 @@ export const hitTestTableFragment = (
     const row = tableBlock.rows[rowIndex];
     if (!rowMeasure || !row) continue;
 
-    // Find the column at localX
     const firstCellGridStart = rowMeasure.cells[0]?.gridColumnStart ?? 0;
     let colX = 0;
     if (firstCellGridStart > 0 && tableMeasure.columnWidths) {
@@ -658,11 +581,6 @@ export const hitTestTableFragment = (
     );
 
     let blockStartY = 0;
-    // Cumulative line count of preceding paragraph blocks in this cell.
-    // Tracked in parallel with blockStartY so we can report it on hit return —
-    // callers use it to compute the hit paragraph's local first-line flag
-    // when a row spans multiple pages (matches renderTableCell's per-block
-    // `localStartLine = max(0, globalFromLine - blockStartGlobal)`).
     let blockStartGlobalLines = 0;
     const getBlockHeight = (m: Measure | undefined): number => {
       if (!m) return 0;
@@ -779,8 +697,6 @@ export const resolveTextboxContentHit = (
   const localX = Math.max(0, point.x - fragment.x - insets.left);
   const rawLocalY = point.y - fragment.y - insets.top;
 
-  // Mirror the painter's flex justifyContent offset for center/bottom alignment
-  // (renderer.ts renderTextboxContent sets justifyContent on the inset container).
   const totalContentHeight = contentMeasures.reduce(
     (sum, contentMeasure) =>
       sum +
@@ -902,10 +818,6 @@ export const hitTestTextboxFragment = (
   return null;
 };
 
-// ---------------------------------------------------------------------------
-// New extracted functions
-// ---------------------------------------------------------------------------
-
 /**
  * Enriches a DOM-resolved PM position into a full PositionHit by searching layout
  * metadata. Pure data lookup — no DOM reads.
@@ -969,7 +881,6 @@ export function resolvePositionHitFromDomPosition(
     }
   }
 
-  // Position found by DOM but fragment could not be located in layout
   return { pos: domPos, layoutEpoch, blockId: '', pageIndex: 0, column: 0, lineIndex: -1 };
 }
 
@@ -993,7 +904,6 @@ export function clickToPositionGeometry(
   const geometryHelper = options?.geometryHelper;
   const pageHint = options?.pageHint;
 
-  // Resolve page hit
   let pageHit: PageHit | null = null;
 
   if (pageHint != null) {
@@ -1011,7 +921,6 @@ export function clickToPositionGeometry(
     return null;
   }
 
-  // Calculate page-relative point
   const pageTopY = geometryHelper
     ? geometryHelper.getPageTop(pageHit.pageIndex)
     : calculatePageTopFallback(layout, pageHit.pageIndex);
@@ -1022,7 +931,6 @@ export function clickToPositionGeometry(
 
   let fragmentHit = hitTestFragment(layout, pageHit, blocks, measures, pageRelativePoint);
 
-  // Snap to nearest, but skip when inside a table fragment
   if (!fragmentHit) {
     const isWithinTableFragment = pageHit.page.fragments
       .filter((f) => f.kind === 'table')
@@ -1043,7 +951,6 @@ export function clickToPositionGeometry(
   if (fragmentHit) {
     const { fragment, block, measure, pageIndex, pageY } = fragmentHit;
 
-    // Handle paragraph fragments
     if (fragment.kind === 'para' && measure.kind === 'paragraph' && block.kind === 'paragraph') {
       const lines = fragment.lines ?? measure.lines.slice(fragment.fromLine, fragment.toLine);
 
@@ -1075,8 +982,6 @@ export function clickToPositionGeometry(
       const isListItem = markerWidth > 0;
       const hasRenderedMarkerText = isListItem && Boolean(fragment.markerTextWidth);
 
-      // Adjust availableWidth for first-line text indent to match the painter's justify spacing.
-      // Skip for list-marker first lines — the renderer doesn't adjust those (only when marker has actual text).
       const isFirstLineOfParagraph = lineIndex === 0 && !fragment.continuesFromPrev;
       if (isFirstLineOfParagraph && !hasRenderedMarkerText) {
         const suppressFLI = (block.attrs as Record<string, unknown>)?.suppressFirstLineIndent === true;
@@ -1106,9 +1011,6 @@ export function clickToPositionGeometry(
       block.kind === 'drawing' &&
       block.drawingKind === 'textboxShape'
     ) {
-      // Use resolveTextboxContentHit directly — fragment and block are already resolved
-      // from fragmentHit, so re-scanning via hitTestTextboxFragment could pick a different
-      // textbox when shapes overlap.
       const textboxHit = resolveTextboxContentHit(
         fragment as DrawingFragment,
         block,
@@ -1140,8 +1042,6 @@ export function clickToPositionGeometry(
             );
           }
 
-          // Textboxes are page-contained and never split across pages, so lineIndex === 0
-          // is sufficient — no continuesFromPrev guard needed (unlike body paragraphs).
           const isFirstLineOfParagraph = lineIndex === 0;
           if (isFirstLineOfParagraph) {
             const suppressFLI = (contentBlock.attrs as Record<string, unknown>)?.suppressFirstLineIndent === true;
@@ -1176,7 +1076,6 @@ export function clickToPositionGeometry(
       }
     }
 
-    // Handle atomic fragments (drawing, image)
     if (isAtomicFragment(fragment)) {
       const pmRange = getAtomicPmRange(fragment, block);
       const pos = pmRange.pmStart ?? pmRange.pmEnd ?? null;
@@ -1195,7 +1094,6 @@ export function clickToPositionGeometry(
     }
   }
 
-  // Try table fragment hit testing
   const tableHit = hitTestTableFragment(pageHit, blocks, measures, pageRelativePoint);
   if (tableHit) {
     const { cellBlock, cellMeasure, localX, localY, pageIndex } = tableHit;
@@ -1223,13 +1121,6 @@ export function clickToPositionGeometry(
       const cellMarkerWidth = cellMeasure.marker?.markerWidth ?? 0;
       const isListItem = cellMarkerWidth > 0;
 
-      // Adjust availableWidth for first-line text indent to match the painter's justify spacing.
-      // Skip for list-marker first lines — the renderer doesn't adjust those.
-      // When a row is split across pages, partialRow.fromLineByCell tells us the real
-      // starting line for the cell slice, but the painter decides per-paragraph (see
-      // renderTableCell's `localStartLine = max(0, globalFromLine - blockStartGlobal)`).
-      // Subtract the hit paragraph's cumulative block offset so multi-block cells
-      // spanning pages stay aligned with the painter (SD-2415).
       const cellLineStart = tableHit.fragment.partialRow?.fromLineByCell?.[tableHit.cellColIndex] ?? 0;
       const localStartLine = Math.max(0, cellLineStart - tableHit.blockStartGlobal);
       if (lineIndex === 0 && localStartLine === 0 && !isListItem) {
@@ -1251,13 +1142,6 @@ export function clickToPositionGeometry(
       }
     }
 
-    // Fallback: return first position in the cell.
-    // SD-3328: an EMPTY paragraph (blank line / spacer between bullets) has no runs,
-    // so `firstRun` is undefined and the old code fell through to `return null`. A null
-    // hit aborts the drag (EditorInputManager #handleDragSelectionAt early-return) and
-    // freezes/collapses the in-progress selection while the pointer is over the blank
-    // line. Derive the paragraph's own PM start from its attrs so an empty cell paragraph
-    // always resolves to a valid forward position inside the cell, never null.
     const firstRun = cellBlock.runs?.[0];
     const fallbackPos = firstRun?.pmStart ?? blockPmRangeFromAttrs(cellBlock).pmStart;
     if (fallbackPos != null) {
@@ -1272,7 +1156,6 @@ export function clickToPositionGeometry(
     }
   }
 
-  // Final fallback: direct atomic fragment hit test
   const atomicHit = hitTestAtomicFragment(pageHit, blocks, measures, pageRelativePoint);
   if (atomicHit && isAtomicFragment(atomicHit.fragment)) {
     const { fragment, block, pageIndex } = atomicHit;

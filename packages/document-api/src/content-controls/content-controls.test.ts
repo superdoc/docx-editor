@@ -1,4 +1,5 @@
 import { describe, expect, it, mock } from 'bun:test';
+import { validateContentControlLockHistory } from '../write/write.js';
 import {
   executeContentControlsGet,
   executeContentControlsList,
@@ -176,10 +177,6 @@ const stubAdapter = () =>
     },
   }) as any;
 
-// ---------------------------------------------------------------------------
-// Input shape guard — shared across all target-bearing operations
-// ---------------------------------------------------------------------------
-
 describe('input shape guard', () => {
   it('contentControls.get rejects null', () => {
     expect(() => executeContentControlsGet(stubAdapter(), null as any)).toThrow(/non-null object/);
@@ -189,10 +186,6 @@ describe('input shape guard', () => {
     expect(() => executeContentControlsGet(stubAdapter(), undefined as any)).toThrow(/non-null object/);
   });
 });
-
-// ---------------------------------------------------------------------------
-// Target validation
-// ---------------------------------------------------------------------------
 
 describe('target validation', () => {
   it('rejects missing target', () => {
@@ -263,10 +256,6 @@ describe('target validation', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Discovery operations
-// ---------------------------------------------------------------------------
-
 describe('discovery operations', () => {
   it('list accepts undefined query', () => {
     const adapter = stubAdapter();
@@ -292,10 +281,6 @@ describe('discovery operations', () => {
     expect(() => executeContentControlsSelectByTitle(stubAdapter(), { title: '' })).toThrow(/non-empty string/);
   });
 });
-
-// ---------------------------------------------------------------------------
-// Operations with extra required fields
-// ---------------------------------------------------------------------------
 
 describe('listChildren validates target', () => {
   it('rejects null input', () => {
@@ -418,6 +403,44 @@ describe('patch validates appearance enum', () => {
   });
 });
 
+describe('setLockMode validates history flags', () => {
+  it('rejects invalid flags on object-like inputs before other validation', () => {
+    for (const input of [
+      Object.assign([], { addToHistory: 'false' }),
+      Object.assign(() => {}, { addToHistory: 'false' }),
+    ]) {
+      expect(() => validateContentControlLockHistory(input)).toThrow('addToHistory must be a boolean');
+    }
+  });
+
+  for (const value of ['false', null, 0, {}, []]) {
+    it(`rejects ${JSON.stringify(value)} without dispatch`, () => {
+      const adapter = stubAdapter();
+      const input = { target: validTarget, lockMode: 'contentLocked', addToHistory: value };
+      let error: unknown;
+      try {
+        Reflect.apply(executeContentControlsSetLockMode, undefined, [adapter, input]);
+      } catch (caught) {
+        error = caught;
+      }
+      expect(error).toMatchObject({
+        code: 'INVALID_INPUT',
+        message: 'contentControls.setLockMode addToHistory must be a boolean.',
+        details: { field: 'addToHistory', value },
+      });
+      expect(adapter.setLockMode).not.toHaveBeenCalled();
+    });
+  }
+  for (const value of [undefined, true, false]) {
+    it(`accepts ${String(value)}`, () => {
+      const adapter = stubAdapter();
+      const input = { target: validTarget, lockMode: 'contentLocked' as const, addToHistory: value };
+      executeContentControlsSetLockMode(adapter, input);
+      expect(adapter.setLockMode).toHaveBeenCalledWith(input, undefined);
+    });
+  }
+});
+
 describe('setLockMode validates enum', () => {
   it('rejects invalid lockMode', () => {
     expect(() =>
@@ -515,10 +538,6 @@ describe('patchRawProperties validates patches array', () => {
     ).toThrow(/patches must be an array/);
   });
 });
-
-// ---------------------------------------------------------------------------
-// Typed controls
-// ---------------------------------------------------------------------------
 
 describe('text.setMultiline validates boolean', () => {
   it('rejects non-boolean', () => {
@@ -643,14 +662,6 @@ describe('group.wrap validates target', () => {
     expect(adapter.group.wrap).toHaveBeenCalled();
   });
 });
-
-// ---------------------------------------------------------------------------
-// create.contentControl
-// ---------------------------------------------------------------------------
-
-// ---------------------------------------------------------------------------
-// Deeper payload validation (round 2)
-// ---------------------------------------------------------------------------
 
 describe('patch validates all typed fields', () => {
   it('rejects non-boolean temporary', () => {

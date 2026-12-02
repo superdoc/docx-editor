@@ -1,0 +1,2 @@
+div.comments-dialog lang="es" role="dialog" aria-label="Con formato: Color de fuente: Rojo"
+  span.change-type "Con formato: Color de fuente: Rojo"

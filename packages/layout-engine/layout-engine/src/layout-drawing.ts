@@ -4,64 +4,17 @@ import { breakParagraphAdjacency, type PageState } from './paginator.js';
 import { extractBlockPmRange } from './layout-utils.js';
 import { getFragmentZIndex } from '@superdoc/contracts';
 
-/**
- * Context for laying out a drawing block (vector shape) within the page layout.
- *
- * Drawings are vector-based graphical objects (shapes, diagrams, etc.) that can be
- * positioned inline or anchored. This context provides all necessary information and
- * callbacks for positioning the drawing fragment on the current page/column.
- */
 export type DrawingLayoutContext = {
   inlineParagraphBound?: boolean;
-  /** The drawing block to layout */
   block: DrawingBlock;
-  /** Measured dimensions and geometry data for the drawing */
   measure: DrawingMeasure;
-  /** Normalized column configuration (width, gap, count) for the current layout */
   columns: NormalizedColumns;
-  /** Ensures a page exists and returns the current page state */
   ensurePage: () => PageState;
-  /** Advances to the next column or page, returning the new page state */
   advanceColumn: (state: PageState) => PageState;
-  /** Computes the X coordinate for a column in the given page state (SD-2629). */
   columnX: (state: PageState, columnIndex?: number) => number;
-  /** Optional canonical textbox block measurements carried alongside textbox drawings. */
   textboxContentMeasures?: TextboxContentMeasure[];
 };
 
-/**
- * Layout a drawing block (vector shape) within the document flow.
- *
- * This function handles inline/block-level vector shapes (rectangles, circles, etc.),
- * positioning them on the page with proper scaling and margin handling. Anchored
- * drawings (positioned objects) are skipped and handled separately via the anchoring
- * system.
- *
- * Algorithm:
- * 1. Skip anchored drawings (handled by anchor system)
- * 2. Apply margins and scale drawing to fit within column width
- * 3. Scale down if drawing exceeds page content height
- * 4. Advance column/page if drawing doesn't fit at current cursor position
- * 5. Create DrawingFragment with final position and dimensions
- * 6. Push fragment to page and advance cursor
- *
- * @param context - Layout context containing block, measure, and layout callbacks
- *
- * @remarks
- * **Side Effects:**
- * - Mutates page state via `ensurePage()` and `advanceColumn()`
- * - Pushes DrawingFragment to `state.page.fragments`
- * - Advances `state.cursorY` by the drawing's total height (including margins)
- *
- * **Scaling Behavior:**
- * - Width is constrained to fit within column width (minus margins)
- * - Height is constrained to fit within page content height
- * - Aspect ratio is preserved during scaling
- *
- * **Anchored Drawings:**
- * - Anchored drawings (`block.anchor?.isAnchored === true`) are skipped
- * - They are positioned via the paragraph anchoring pre-pass
- */
 export function layoutDrawingBlock({
   block,
   measure,
@@ -173,9 +126,6 @@ export function layoutDrawingBlock({
     const textboxId = block.attrs?.textboxId;
     if (typeof textboxId === 'string' && textboxId.length > 0) fragment.textboxId = textboxId;
   }
-  // SD-5244: carry per-child editable-textbox measurements from the
-  // shape-group measure onto its painted fragment, mirroring the
-  // `contentMeasures` wiring above.
   if (block.drawingKind === 'shapeGroup' && measure.groupChildContentMeasures) {
     fragment.groupChildContentMeasures = measure.groupChildContentMeasures;
   }

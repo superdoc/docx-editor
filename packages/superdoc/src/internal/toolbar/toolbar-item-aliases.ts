@@ -1,4 +1,3 @@
-/** Canonical toolbar item ids mapped to the names retained by the built-in runtime. */
 export const TOOLBAR_ITEM_ALIASES = Object.freeze({
   'font-family': 'fontFamily',
   'font-size': 'fontSize',

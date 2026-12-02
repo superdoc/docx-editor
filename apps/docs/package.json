@@ -5,10 +5,12 @@
   "scripts": {
     "check:links": "node scripts/check-links.mjs",
     "check:redirects": "node scripts/redirects.mjs check",
+    "check:source-routes": "pnpm generate:reference && node scripts/redirects.mjs check-source",
     "generate:config-reference": "pnpm exec tsx scripts/generate-config-reference.ts",
-    "generate:reference": "pnpm generate:config-reference && pnpm exec tsx scripts/generate-document-api-reference.ts",
+    "generate:interface-strings": "pnpm exec tsx scripts/generate-interface-strings-reference.ts",
+    "generate:reference": "pnpm generate:config-reference && pnpm generate:interface-strings && pnpm exec tsx scripts/generate-document-api-reference.ts",
     "generate:redirects": "node scripts/redirects.mjs generate",
-    "generate:routes": "node scripts/redirects.mjs routes",
+    "generate:routes": "pnpm generate:reference && node scripts/redirects.mjs routes",
     "generate:fixtures": "node scripts/build-getting-started-fixture.mjs && node scripts/build-quickstart-fixture.mjs && node scripts/build-demo-fixtures.mjs",
     "generate:migration-catalog": "tsx scripts/generate-migration-catalog.ts",
     "sync:runtime": "node scripts/sync-editor-demo-runtime.mjs",
@@ -49,7 +51,7 @@
   "devDependencies": {
     "@superdoc/react": "workspace:*",
     "@superdoc/document-api": "workspace:*",
-    "@superdoc/sdk": "2.26.0",
+    "@superdoc/sdk": "2.34.0",
     "@tailwindcss/postcss": "^4.3.3",
     "@types/mdx": "^2.0.13",
     "@types/node": "catalog:",

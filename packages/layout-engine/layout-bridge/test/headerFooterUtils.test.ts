@@ -203,9 +203,7 @@ describe('headerFooterUtils', () => {
         headerIds: { first: 'rIdFirst', titlePg: true },
       });
 
-      // First page should resolve to 'first'
       expect(getHeaderFooterType(1, identifier)).toBe('first');
-      // Subsequent pages have no header (returns null)
       expect(getHeaderFooterType(2, identifier)).toBeNull();
       expect(getHeaderFooterType(3, identifier)).toBeNull();
     });
@@ -216,11 +214,9 @@ describe('headerFooterUtils', () => {
         pageStyles: { alternateHeaders: true },
       });
 
-      // Odd pages use 'odd' variant
       expect(getHeaderFooterType(1, identifier)).toBe('odd');
       expect(getHeaderFooterType(3, identifier)).toBe('odd');
       expect(getHeaderFooterType(5, identifier)).toBe('odd');
-      // Even pages have no header when no 'even' variant is defined.
       expect(getHeaderFooterType(2, identifier)).toBeNull();
       expect(getHeaderFooterType(4, identifier)).toBeNull();
     });
@@ -232,13 +228,11 @@ describe('headerFooterUtils', () => {
         pageStyles: { alternateHeaders: true },
       });
 
-      // Headers
       expect(getHeaderFooterType(1, identifier, { kind: 'header' })).toBe('first');
       expect(getHeaderFooterType(2, identifier, { kind: 'header' })).toBe('even');
       expect(getHeaderFooterType(3, identifier, { kind: 'header' })).toBe('odd');
       expect(getHeaderFooterType(4, identifier, { kind: 'header' })).toBe('even');
 
-      // Footers
       expect(getHeaderFooterType(1, identifier, { kind: 'footer' })).toBe('first');
       expect(getHeaderFooterType(2, identifier, { kind: 'footer' })).toBe('even');
       expect(getHeaderFooterType(3, identifier, { kind: 'footer' })).toBe('odd');
@@ -250,11 +244,9 @@ describe('headerFooterUtils', () => {
         footerIds: { default: 'fDefault', first: 'fFirst', titlePg: true },
       });
 
-      // No headers defined
       expect(getHeaderFooterType(1, identifier, { kind: 'header' })).toBeNull();
       expect(getHeaderFooterType(2, identifier, { kind: 'header' })).toBeNull();
 
-      // Footers work correctly
       expect(getHeaderFooterType(1, identifier, { kind: 'footer' })).toBe('first');
       expect(getHeaderFooterType(2, identifier, { kind: 'footer' })).toBe('default');
       expect(getHeaderFooterType(3, identifier, { kind: 'footer' })).toBe('default');
@@ -313,26 +305,22 @@ describe('headerFooterUtils', () => {
 
   describe('titlePg behavior (regression test for OOXML compliance)', () => {
     it('should NOT use first header when titlePg is false, even if first header reference exists', () => {
-      // This tests the OOXML spec: w:headerReference type="first" defines what header to use IF titlePg is enabled,
-      // but the w:titlePg element must be present in sectPr for it to actually be used.
       const sectionMetadata: SectionMetadata[] = [
         {
           sectionIndex: 0,
           headerRefs: { default: 'h0-default', first: 'h0-first' },
-          titlePg: false, // Explicitly false - first page header should NOT be used
+          titlePg: false,
         },
       ];
 
       const identifier = buildMultiSectionIdentifier(sectionMetadata);
 
-      // First page should use default header, NOT first header
       const firstPageType = getHeaderFooterTypeForSection(1, 0, identifier, {
         kind: 'header',
         sectionPageNumber: 1,
       });
       expect(firstPageType).toBe('default');
 
-      // Verify sectionTitlePg is false
       expect(identifier.sectionTitlePg.get(0)).toBe(false);
       expect(identifier.titlePg).toBe(false);
     });
@@ -342,13 +330,11 @@ describe('headerFooterUtils', () => {
         {
           sectionIndex: 0,
           headerRefs: { default: 'h0-default', first: 'h0-first' },
-          // titlePg omitted - should default to false
         },
       ];
 
       const identifier = buildMultiSectionIdentifier(sectionMetadata);
 
-      // First page should use default header, NOT first header
       const firstPageType = getHeaderFooterTypeForSection(1, 0, identifier, {
         kind: 'header',
         sectionPageNumber: 1,
@@ -361,20 +347,18 @@ describe('headerFooterUtils', () => {
         {
           sectionIndex: 0,
           headerRefs: { default: 'h0-default', first: 'h0-first' },
-          titlePg: true, // Explicitly true - first page header SHOULD be used
+          titlePg: true,
         },
       ];
 
       const identifier = buildMultiSectionIdentifier(sectionMetadata);
 
-      // First page should use first header
       const firstPageType = getHeaderFooterTypeForSection(1, 0, identifier, {
         kind: 'header',
         sectionPageNumber: 1,
       });
       expect(firstPageType).toBe('first');
 
-      // Second page should use default header
       const secondPageType = getHeaderFooterTypeForSection(2, 0, identifier, {
         kind: 'header',
         sectionPageNumber: 2,
@@ -431,7 +415,6 @@ describe('headerFooterUtils', () => {
 
       const identifier = buildMultiSectionIdentifier(sectionMetadata, undefined, converterIds);
 
-      // Converter IDs should be used as fallbacks for null values in section metadata
       expect(identifier.headerIds.default).toBe('converter-h-default');
       expect(identifier.headerIds.first).toBe('converter-h-first');
       expect(identifier.headerIds.odd).toBe('converter-h-odd');
@@ -544,10 +527,8 @@ describe('headerFooterUtils', () => {
 
       const identifier = buildMultiSectionIdentifier(sectionMetadata, undefined, converterIds);
 
-      // Section metadata should take precedence over converter IDs
       expect(identifier.headerIds.default).toBe('section-h-default');
       expect(identifier.headerIds.first).toBe('section-h-first');
-      // Converter IDs should only fill in gaps
       expect(identifier.headerIds.even).toBe('converter-h-even');
       expect(identifier.footerIds.default).toBe('section-f-default');
       expect(identifier.footerIds.odd).toBe('converter-f-odd');
@@ -586,7 +567,6 @@ describe('headerFooterUtils', () => {
 
       const identifier = buildMultiSectionIdentifier(sectionMetadata, undefined, undefined);
 
-      // Should work without converterIds
       expect(identifier.headerIds.default).toBe('section-h-default');
       expect(identifier.headerIds.first).toBeNull();
       expect(identifier.footerIds.default).toBe('section-f-default');
@@ -604,15 +584,12 @@ describe('headerFooterUtils', () => {
 
       const converterIds = {
         headerIds: { default: 'converter-h-default', first: 'converter-h-first' },
-        // footerIds omitted
       };
 
       const identifier = buildMultiSectionIdentifier(sectionMetadata, undefined, converterIds);
 
-      // Header IDs should be merged
       expect(identifier.headerIds.default).toBe('converter-h-default');
       expect(identifier.headerIds.first).toBe('converter-h-first');
-      // Footer IDs should remain null (no converter fallback)
       expect(identifier.footerIds.default).toBeNull();
       expect(identifier.footerIds.first).toBeNull();
     });
@@ -627,16 +604,13 @@ describe('headerFooterUtils', () => {
       ];
 
       const converterIds = {
-        // headerIds omitted
         footerIds: { default: 'converter-f-default', even: 'converter-f-even' },
       };
 
       const identifier = buildMultiSectionIdentifier(sectionMetadata, undefined, converterIds);
 
-      // Header IDs should remain null (no converter fallback)
       expect(identifier.headerIds.default).toBeNull();
       expect(identifier.headerIds.first).toBeNull();
-      // Footer IDs should be merged
       expect(identifier.footerIds.default).toBe('converter-f-default');
       expect(identifier.footerIds.even).toBe('converter-f-even');
     });
@@ -653,7 +627,6 @@ describe('headerFooterUtils', () => {
 
       const identifier = buildMultiSectionIdentifier(sectionMetadata, undefined, converterIds);
 
-      // Section metadata should be preserved
       expect(identifier.headerIds.default).toBe('section-h-default');
       expect(identifier.headerIds.first).toBeNull();
       expect(identifier.footerIds.default).toBeNull();
@@ -675,7 +648,6 @@ describe('headerFooterUtils', () => {
 
       const identifier = buildMultiSectionIdentifier(sectionMetadata, undefined, converterIds);
 
-      // Section metadata takes precedence, converter fills nulls
       expect(identifier.headerIds.default).toBe('section-h-default');
       expect(identifier.headerIds.first).toBe('conv-h-first');
       expect(identifier.headerIds.even).toBe('conv-h-even');
@@ -714,19 +686,7 @@ describe('headerFooterUtils', () => {
   });
 
   describe('header/footer inheritance across sections (SD-1370)', () => {
-    /**
-     * Tests for Word's OOXML inheritance model where sections inherit header/footer
-     * definitions from previous sections when not explicitly defined.
-     *
-     * Scenario: Section 1 has both 'first' and 'default' headers, Section 2 only has
-     * 'default' header but titlePg is enabled. Word inherits Section 1's 'first' header
-     * for Section 2's first page.
-     */
-
     it('returns "first" variant type when titlePg enabled but no first header defined', () => {
-      // Section 2 has titlePg enabled but only defines 'default' header
-      // getHeaderFooterTypeForSection should return 'first' so rendering layer
-      // can implement inheritance from Section 1
       const sectionMetadata: SectionMetadata[] = [
         {
           sectionIndex: 0,
@@ -735,29 +695,25 @@ describe('headerFooterUtils', () => {
         },
         {
           sectionIndex: 1,
-          headerRefs: { default: 'rId8' }, // No 'first' defined
-          titlePg: true, // But titlePg is enabled
+          headerRefs: { default: 'rId8' },
+          titlePg: true,
         },
       ];
 
       const identifier = buildMultiSectionIdentifier(sectionMetadata);
 
-      // Section 1 first page - returns 'first' (has first header)
       const section0FirstPage = getHeaderFooterTypeForSection(1, 0, identifier, {
         kind: 'header',
         sectionPageNumber: 1,
       });
       expect(section0FirstPage).toBe('first');
 
-      // Section 2 first page - should return 'first' even though section doesn't have first header
-      // This allows rendering layer to implement inheritance from previous section
       const section1FirstPage = getHeaderFooterTypeForSection(3, 1, identifier, {
         kind: 'header',
         sectionPageNumber: 1,
       });
       expect(section1FirstPage).toBe('first');
 
-      // Section 2 second page - should return 'default'
       const section1SecondPage = getHeaderFooterTypeForSection(4, 1, identifier, {
         kind: 'header',
         sectionPageNumber: 2,
@@ -769,7 +725,7 @@ describe('headerFooterUtils', () => {
       const sectionMetadata: SectionMetadata[] = [
         {
           sectionIndex: 0,
-          headerRefs: {}, // No headers at all
+          headerRefs: {},
           titlePg: true,
         },
       ];
@@ -787,7 +743,7 @@ describe('headerFooterUtils', () => {
       const sectionMetadata: SectionMetadata[] = [
         {
           sectionIndex: 0,
-          headerRefs: { default: 'rId-default-only' }, // Only default, no first
+          headerRefs: { default: 'rId-default-only' },
           titlePg: true,
         },
       ];
@@ -810,14 +766,13 @@ describe('headerFooterUtils', () => {
         },
         {
           sectionIndex: 1,
-          footerRefs: { default: 'f1-default' }, // No 'first' footer
+          footerRefs: { default: 'f1-default' },
           titlePg: true,
         },
       ];
 
       const identifier = buildMultiSectionIdentifier(sectionMetadata);
 
-      // Section 2 first page - should return 'first' for footers too
       const section1FirstPage = getHeaderFooterTypeForSection(3, 1, identifier, {
         kind: 'footer',
         sectionPageNumber: 1,
@@ -913,14 +868,12 @@ describe('headerFooterUtils', () => {
         },
         {
           sectionIndex: 1,
-          headerRefs: { default: 'h1-default' }, // no explicit even/odd in this section
+          headerRefs: { default: 'h1-default' },
         },
       ];
 
       const identifier = buildMultiSectionIdentifier(sectionMetadata, { alternateHeaders: true });
 
-      // Page 4 belongs to section 1 and is even: variant must stay 'even' so renderer
-      // can resolve inherited even ref rather than prematurely downgrading to default.
       const evenPageType = getHeaderFooterTypeForSection(4, 1, identifier, {
         kind: 'header',
         sectionPageNumber: 2,

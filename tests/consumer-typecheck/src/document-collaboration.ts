@@ -41,7 +41,6 @@ const config = {
   },
 } satisfies Config;
 
-// Hocuspocus accepts a static token or a resolver called for every connection.
 const staticToken = { ...collaboration, token: 'jwt' } satisfies DocumentCollaborationConfig;
 const asyncTokenResolver = {
   ...collaboration,

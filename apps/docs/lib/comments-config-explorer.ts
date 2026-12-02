@@ -18,7 +18,7 @@ type DeprecatedCommentInteractionField = 'readOnly' | 'allowResolve';
 type CommentsField = Exclude<keyof CommentsConfig, DeprecatedCommentsField | UnavailableCommentsField | 'responsive'>;
 type CommentsResponsiveField = keyof CommentsResponsiveConfig;
 type CommentInteractionField = Exclude<keyof CommentInteractionConfig, DeprecatedCommentInteractionField>;
-type CommentsGroupId = 'display' | 'layout' | 'responsive' | 'actions';
+type CommentsGroupId = 'display' | 'layout' | 'responsive' | 'actions' | 'application';
 type CommentsPresentation = {
   group: CommentsGroupId;
   summary: string;
@@ -27,6 +27,11 @@ type CommentsPresentation = {
 };
 
 const commentsPresentation = {
+  onAction: option(
+    'application',
+    'Approve, cancel, or route a built-in comment action to your server before it changes the document.',
+    "async (action) => ({ status: 'cancel' })",
+  ),
   panel: option(
     'display',
     'Show the built-in comments panel. Same as setting ui.comments to false when off.',
@@ -78,6 +83,7 @@ export const commentsConfigExplorer: ConfigExplorerData = {
     { id: 'layout', label: 'Layout', path: ['ui', 'comments'] },
     { id: 'responsive', label: 'Responsive', path: ['ui', 'comments', 'responsive'] },
     { id: 'actions', label: 'Actions', path: ['interaction', 'comments'] },
+    { id: 'application', label: 'Application', path: ['ui', 'comments'] },
   ],
   fields: [
     ...generatedComments.fields

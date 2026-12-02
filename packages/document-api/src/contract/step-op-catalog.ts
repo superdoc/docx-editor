@@ -1,6 +1,6 @@
 import type { OperationId } from './types.js';
 
-export type StepOpDomain = 'assert' | 'text' | 'format' | 'create' | 'tables' | 'structural' | 'internal';
+export type StepOpDomain = 'assert' | 'text' | 'fields' | 'format' | 'create' | 'tables' | 'structural' | 'internal';
 export type StepOpSurface = 'public' | 'internal';
 
 export interface StepOpCatalogEntry<
@@ -46,6 +46,12 @@ const STEP_OP_CATALOG_UNFROZEN = [
   step('text.delete', 'text', 'Delete matched text ranges.', {
     referenceOperationId: 'delete',
   }),
+
+  step(
+    'fields.fill',
+    'fields',
+    'Fill merge fields atomically and prune vendor MERGEFIELD conditional branches by literal equality.',
+  ),
 
   step('format.apply', 'format', 'Apply inline formatting patch changes to matched text ranges.', {
     referenceOperationId: 'format.apply',
@@ -176,7 +182,6 @@ const STEP_OP_CATALOG_UNFROZEN = [
     referenceOperationId: 'tables.clearCellSpacing',
   }),
 
-  // Structural content operations
   step('structural.insert', 'structural', 'Insert structural content (SDFragment) at a target position.', {
     referenceOperationId: 'insert',
   }),
@@ -184,7 +189,6 @@ const STEP_OP_CATALOG_UNFROZEN = [
     referenceOperationId: 'replace',
   }),
 
-  // Internal bridge op used by wrappers that execute pre-compiled plans with _handler closures.
   step('domain.command', 'internal', 'Internal wrapper bridge op. Not a user-authored step.', {
     surface: 'internal',
   }),

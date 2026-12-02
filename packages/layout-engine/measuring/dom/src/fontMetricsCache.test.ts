@@ -1,8 +1,3 @@
-/**
- * Tests for the font metrics cache module.
- * Verifies that actual Canvas TextMetrics are used instead of hardcoded approximations.
- */
-
 import { describe, it, expect, beforeEach } from 'vite-plus/test';
 import {
   getFontMetrics,
@@ -14,7 +9,6 @@ import {
 } from './fontMetricsCache';
 
 describe('fontMetricsCache', () => {
-  // Create a canvas context for testing
   let ctx: CanvasRenderingContext2D;
 
   beforeEach(() => {
@@ -31,11 +25,7 @@ describe('fontMetricsCache', () => {
   it('uses Word-native natural-line calibration for evidenced fonts', () => {
     expect(getCalibratedNaturalSingleLine('Aptos, sans-serif', 16)).toBeCloseTo(19.584, 3);
     expect(getCalibratedNaturalSingleLine('"Helvetica", sans-serif', 16)).toBeCloseTo(19.2, 3);
-    // SD-4125 marker-font mutations: 11pt Symbol resolves to a 13.44pt
-    // first-line box (17.92 CSS px).
     expect(getCalibratedNaturalSingleLine('Symbol, serif', 44 / 3)).toBeCloseTo(17.92, 3);
-    // SD-1331 Word PDF: consecutive 11pt Nunito Sans lines start 15.12pt
-    // apart (20.16 CSS px), including regular and bold paragraphs.
     expect(getCalibratedNaturalSingleLine('Nunito Sans, sans-serif', 44 / 3)).toBeCloseTo(20.16, 3);
     expect(getCalibratedNaturalSingleLine('Unknown Font', 16)).toBeUndefined();
   });
@@ -197,8 +187,6 @@ describe('fontMetricsCache', () => {
         defaultFonts,
       );
 
-      // In deterministic mode, both should use the fallback stack, so metrics should be equal
-      // (though this depends on the test environment having the fallback fonts)
       expect(metricsA.ascent).toBeGreaterThan(0);
       expect(metricsB.ascent).toBeGreaterThan(0);
     });
@@ -221,45 +209,36 @@ describe('fontMetricsCache', () => {
     it('enforces MAX_CACHE_SIZE limit of 1000 entries', () => {
       clearFontMetricsCache();
 
-      // Fill cache to exactly 1000 entries
       for (let i = 0; i < 1000; i++) {
         getFontMetrics(ctx, { fontFamily: `Font${i}`, fontSize: 12 }, 'browser', defaultFonts);
       }
 
       expect(getFontMetricsCacheSize()).toBe(1000);
 
-      // Adding one more entry should trigger eviction
       getFontMetrics(ctx, { fontFamily: 'Font1000', fontSize: 12 }, 'browser', defaultFonts);
 
-      // Cache should still be at max size
       expect(getFontMetricsCacheSize()).toBe(1000);
     });
 
     it('uses FIFO eviction when cache is full', () => {
       clearFontMetricsCache();
 
-      // Fill cache to max capacity
       for (let i = 0; i < 1000; i++) {
         getFontMetrics(ctx, { fontFamily: `Font${i}`, fontSize: 12 }, 'browser', defaultFonts);
       }
 
-      // Get the metrics for the first entry to verify it exists
       const firstEntry = getFontMetrics(ctx, { fontFamily: 'Font0', fontSize: 12 }, 'browser', defaultFonts);
       expect(firstEntry).toBeDefined();
 
-      // Clear cache and refill to test eviction order
       clearFontMetricsCache();
       for (let i = 0; i < 1000; i++) {
         getFontMetrics(ctx, { fontFamily: `Font${i}`, fontSize: 12 }, 'browser', defaultFonts);
       }
 
-      // Add a new entry, which should evict the oldest (Font0)
       getFontMetrics(ctx, { fontFamily: 'NewFont', fontSize: 12 }, 'browser', defaultFonts);
 
-      // Verify cache is still at max size
       expect(getFontMetricsCacheSize()).toBe(1000);
 
-      // The newest entry should be in cache
       const newestEntry = getFontMetrics(ctx, { fontFamily: 'NewFont', fontSize: 12 }, 'browser', defaultFonts);
       expect(newestEntry).toBeDefined();
     });
@@ -267,16 +246,13 @@ describe('fontMetricsCache', () => {
     it('maintains cache integrity during eviction', () => {
       clearFontMetricsCache();
 
-      // Fill cache beyond max size
       for (let i = 0; i < 1100; i++) {
         getFontMetrics(ctx, { fontFamily: `Font${i}`, fontSize: 12 }, 'browser', defaultFonts);
       }
 
-      // Cache should not exceed max size
       expect(getFontMetricsCacheSize()).toBe(1000);
       expect(getFontMetricsCacheSize()).toBeLessThanOrEqual(1000);
 
-      // All recently added entries should still be accessible
       const recentEntry = getFontMetrics(ctx, { fontFamily: 'Font1099', fontSize: 12 }, 'browser', defaultFonts);
       expect(recentEntry).toBeDefined();
       expect(recentEntry.ascent).toBeGreaterThan(0);
@@ -304,7 +280,6 @@ describe('fontMetricsCache', () => {
     });
 
     it('throws TypeError for invalid font size', () => {
-      // Negative font size
       expect(() => {
         getFontMetrics(ctx, { fontFamily: 'Arial', fontSize: -16 }, 'browser', defaultFonts);
       }).toThrow(TypeError);
@@ -312,24 +287,20 @@ describe('fontMetricsCache', () => {
         getFontMetrics(ctx, { fontFamily: 'Arial', fontSize: -16 }, 'browser', defaultFonts);
       }).toThrow('Font size must be a positive finite number');
 
-      // Zero font size
       expect(() => {
         getFontMetrics(ctx, { fontFamily: 'Arial', fontSize: 0 }, 'browser', defaultFonts);
       }).toThrow(TypeError);
 
-      // Infinity font size
       expect(() => {
         getFontMetrics(ctx, { fontFamily: 'Arial', fontSize: Infinity }, 'browser', defaultFonts);
       }).toThrow(TypeError);
 
-      // NaN font size
       expect(() => {
         getFontMetrics(ctx, { fontFamily: 'Arial', fontSize: NaN }, 'browser', defaultFonts);
       }).toThrow(TypeError);
     });
 
     it('throws TypeError for invalid font family', () => {
-      // Empty string
       expect(() => {
         getFontMetrics(ctx, { fontFamily: '', fontSize: 16 }, 'browser', defaultFonts);
       }).toThrow(TypeError);
@@ -337,7 +308,6 @@ describe('fontMetricsCache', () => {
         getFontMetrics(ctx, { fontFamily: '', fontSize: 16 }, 'browser', defaultFonts);
       }).toThrow('Font family must be a non-empty string');
 
-      // Whitespace only
       expect(() => {
         getFontMetrics(ctx, { fontFamily: '   ', fontSize: 16 }, 'browser', defaultFonts);
       }).toThrow(TypeError);
@@ -370,11 +340,9 @@ describe('fontMetricsCache', () => {
 
   describe('fallback behavior', () => {
     it('uses fallback approximations when actualBoundingBox metrics are unavailable', () => {
-      // Mock measureText to simulate legacy browser without actualBoundingBox support
       const originalMeasureText = ctx.measureText;
       ctx.measureText = (text: string): TextMetrics => {
         const metrics = originalMeasureText.call(ctx, text);
-        // Create a new object without actualBoundingBox properties
         return {
           width: metrics.width,
         } as TextMetrics;
@@ -384,11 +352,9 @@ describe('fontMetricsCache', () => {
 
       const metrics = getFontMetrics(ctx, { fontFamily: 'Arial', fontSize: 16 }, 'browser', defaultFonts);
 
-      // Should fall back to approximations: ascent = fontSize * 0.8, descent = fontSize * 0.2
       expect(metrics.ascent).toBe(16 * 0.8);
       expect(metrics.descent).toBe(16 * 0.2);
 
-      // Restore original measureText
       ctx.measureText = originalMeasureText;
     });
 
@@ -407,7 +373,6 @@ describe('fontMetricsCache', () => {
 
       const metrics = getFontMetrics(ctx, { fontFamily: 'Arial', fontSize: 20 }, 'browser', defaultFonts);
 
-      // Should use fallback when ascent is 0
       expect(metrics.ascent).toBe(20 * 0.8);
       expect(metrics.descent).toBe(20 * 0.2);
 
@@ -440,12 +405,9 @@ describe('fontMetricsCache', () => {
 
       const metrics = getFontMetrics(ctx, { fontFamily: 'Arial', fontSize: 16 }, 'browser', defaultFonts);
 
-      // In a real browser environment with Canvas API support,
-      // actual metrics should be different from simple approximations
       expect(metrics.ascent).toBeGreaterThan(0);
       expect(metrics.descent).toBeGreaterThan(0);
 
-      // The actual values should be positive and finite
       expect(Number.isFinite(metrics.ascent)).toBe(true);
       expect(Number.isFinite(metrics.descent)).toBe(true);
     });
@@ -453,29 +415,19 @@ describe('fontMetricsCache', () => {
 
   describe('text clipping prevention', () => {
     it('provides metrics that prevent capital letter clipping', () => {
-      // This test verifies that the actual font metrics from Canvas API
-      // provide sufficient space for rendering without clipping
       const metrics = getFontMetrics(ctx, { fontFamily: 'Arial', fontSize: 16 }, 'browser', defaultFonts);
 
-      // The old hardcoded approach used fontSize * 0.8 = 12.8 for ascent
-      // Actual metrics should be at least as large to prevent clipping
-      // For Arial 16px, the actual ascent is typically around 14-15px
       const oldApproximation = 16 * 0.8;
-      expect(metrics.ascent).toBeGreaterThanOrEqual(oldApproximation * 0.9); // Allow some variance
+      expect(metrics.ascent).toBeGreaterThanOrEqual(oldApproximation * 0.9);
 
-      // Total line height should accommodate full text without clipping
       const totalHeight = metrics.ascent + metrics.descent;
-      expect(totalHeight).toBeGreaterThanOrEqual(16 * 0.9); // Should be close to or exceed font size
+      expect(totalHeight).toBeGreaterThanOrEqual(16 * 0.9);
     });
 
     it('accounts for accented characters in metrics test string', () => {
-      // The metrics test string includes accented capitals like 'ÁÉÍ'
-      // which have larger ascenders than regular letters
       const metrics = getFontMetrics(ctx, { fontFamily: 'Arial', fontSize: 16 }, 'browser', defaultFonts);
 
-      // Metrics should be sufficient to render accented text without clipping
       expect(metrics.ascent).toBeGreaterThan(0);
-      // The ascent should be notably larger than descent for most fonts
       expect(metrics.ascent).toBeGreaterThan(metrics.descent);
     });
   });

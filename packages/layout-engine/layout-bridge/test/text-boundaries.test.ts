@@ -12,9 +12,8 @@ describe('findWordBoundaries', () => {
       },
     ];
 
-    // Click in the middle of 'world' (position 7-8)
     const result = findWordBoundaries(blocks, 8);
-    expect(result).toEqual({ from: 6, to: 11 }); // 'world'
+    expect(result).toEqual({ from: 6, to: 11 });
   });
 
   it('selects a word at the start of text', () => {
@@ -26,9 +25,8 @@ describe('findWordBoundaries', () => {
       },
     ];
 
-    // Click in 'Hello'
     const result = findWordBoundaries(blocks, 2);
-    expect(result).toEqual({ from: 0, to: 5 }); // 'Hello'
+    expect(result).toEqual({ from: 0, to: 5 });
   });
 
   it('selects a word at the end of text', () => {
@@ -40,9 +38,8 @@ describe('findWordBoundaries', () => {
       },
     ];
 
-    // Click in 'world'
     const result = findWordBoundaries(blocks, 9);
-    expect(result).toEqual({ from: 6, to: 11 }); // 'world'
+    expect(result).toEqual({ from: 6, to: 11 });
   });
 
   it('handles multiple runs', () => {
@@ -57,9 +54,8 @@ describe('findWordBoundaries', () => {
       },
     ];
 
-    // Click in 'world' (second run)
     const result = findWordBoundaries(blocks, 8);
-    expect(result).toEqual({ from: 6, to: 11 }); // 'world'
+    expect(result).toEqual({ from: 6, to: 11 });
   });
 
   it('selects whitespace when clicking on space', () => {
@@ -71,10 +67,8 @@ describe('findWordBoundaries', () => {
       },
     ];
 
-    // Click on the spaces between words
     const result = findWordBoundaries(blocks, 6);
     expect(result).toBeDefined();
-    // Should select the whitespace region
     expect(result!.from).toBeLessThanOrEqual(6);
     expect(result!.to).toBeGreaterThan(6);
   });
@@ -88,9 +82,8 @@ describe('findWordBoundaries', () => {
       },
     ];
 
-    // Click in 'world' (before the !)
     const result = findWordBoundaries(blocks, 8);
-    expect(result).toEqual({ from: 7, to: 12 }); // 'world'
+    expect(result).toEqual({ from: 7, to: 12 });
   });
 
   it('handles Unicode characters', () => {
@@ -102,7 +95,6 @@ describe('findWordBoundaries', () => {
       },
     ];
 
-    // Click in the Chinese characters
     const result = findWordBoundaries(blocks, 7);
     expect(result).toBeDefined();
     expect(result!.from).toBe(6);
@@ -162,9 +154,8 @@ describe('findWordBoundaries', () => {
       },
     ];
 
-    // Click in 'Second'
     const result = findWordBoundaries(blocks, 17);
-    expect(result).toEqual({ from: 15, to: 21 }); // 'Second'
+    expect(result).toEqual({ from: 15, to: 21 });
   });
 });
 
@@ -218,7 +209,6 @@ describe('findParagraphBoundaries', () => {
       },
     ];
 
-    // Click in second paragraph
     const result = findParagraphBoundaries(blocks, 20);
     expect(result).toEqual({ from: 15, to: 31 });
   });
@@ -298,15 +288,12 @@ describe('findParagraphBoundaries', () => {
     ];
 
     const result = findParagraphBoundaries(blocks, 5);
-    // Should still work with fallback to 0
     expect(result).toBeDefined();
   });
 
   it('does not match image when pos is outside paragraph ranges (mixed content)', () => {
     const blocks: FlowBlock[] = [
-      // Image first (no PM mapping available here)
       { kind: 'image', id: 'img-1', src: 'img.jpg' },
-      // Paragraph starting at 10
       {
         kind: 'paragraph',
         id: 'block-1',
@@ -314,12 +301,10 @@ describe('findParagraphBoundaries', () => {
       },
     ];
 
-    // Position clearly outside the paragraph range [10,15)
     const outOfRange = 5;
     const result = findParagraphBoundaries(blocks, outOfRange);
     expect(result).toBeNull();
 
-    // Position inside the paragraph should select the paragraph, not the image
     const insidePara = 12;
     const result2 = findParagraphBoundaries(blocks, insidePara);
     expect(result2).toEqual({ from: 10, to: 15 });

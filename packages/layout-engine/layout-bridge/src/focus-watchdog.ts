@@ -30,12 +30,9 @@ export interface FocusWatchdogConfig {
   onRecovery: () => void;
 }
 
-/**
- * Default watchdog configuration.
- */
 const DEFAULT_CONFIG: Partial<FocusWatchdogConfig> = {
-  checkInterval: 1000, // Check every second
-  maxDriftCount: 3, // Trigger recovery after 3 drifts
+  checkInterval: 1000,
+  maxDriftCount: 3,
 };
 
 /**
@@ -111,7 +108,7 @@ export class FocusWatchdog {
    */
   start(): void {
     if (this.running) {
-      return; // Already running
+      return;
     }
 
     if (!this.expectedFocusElement) {
@@ -167,7 +164,7 @@ export class FocusWatchdog {
    */
   check(): boolean {
     if (!this.expectedFocusElement) {
-      return true; // No expected element, nothing to check
+      return true;
     }
 
     const activeElement = document.activeElement;
@@ -230,7 +227,6 @@ export class FocusWatchdog {
     try {
       this.expectedFocusElement.focus();
 
-      // Verify focus was restored
       const restored = document.activeElement === this.expectedFocusElement;
 
       if (restored) {
@@ -261,14 +257,12 @@ export class FocusWatchdog {
       target,
     );
 
-    // Notify handler
     this.config.onDrift(target);
 
-    // Attempt recovery if threshold reached
     if (this.driftCount >= this.config.maxDriftCount) {
       console.warn('FocusWatchdog: Drift threshold reached, attempting recovery');
       this.restoreFocus();
-      this.driftCount = 0; // Reset after recovery attempt
+      this.driftCount = 0;
     }
   }
 

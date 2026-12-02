@@ -1,0 +1,20 @@
+untrackedTableChange.label
+  en:    Untracked table change
+  pt-BR: Alteração de tabela não controlada
+  es:    Cambio de tabla sin seguimiento
+untrackedTableChange.mergeTitle
+  en:    Merge cells
+  pt-BR: Mesclar Células
+  es:    Combinar celdas
+untrackedTableChange.splitTitle
+  en:    Split cell
+  pt-BR: Dividir Célula
+  es:    Dividir celdas
+untrackedTableChange.message
+  en:    This change will not be tracked. It cannot be accepted or rejected as a suggestion. Continue?
+  pt-BR: Esta alteração não será controlada. Ela não poderá ser aceita nem rejeitada como sugestão. Continuar?
+  es:    No se realizará el seguimiento de este cambio. No se podrá aceptar ni rechazar como sugerencia. ¿Desea continuar?
+untrackedTableChange.continue
+  en:    Continue
+  pt-BR: Continuar
+  es:    Continuar

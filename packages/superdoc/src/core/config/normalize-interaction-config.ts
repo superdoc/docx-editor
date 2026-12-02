@@ -1,16 +1,3 @@
-/**
- * Client-side interaction policy, separate from the UI that SuperDoc renders.
- *
- * `modules.comments` currently mixes the two. Highlight styling and `layout`
- * describe the built-in comment UI, while comment capability
- * and tracked-change decisions stay meaningful when the application renders
- * its own UI. Under `ui: false` the built-in dialog is gone, but interaction
- * policy still has to reject forbidden mutations.
- *
- * Keeping policy separate means an application can disable the built-in
- * comments UI without losing the rules enforced by its custom UI.
- */
-
 import { isPlainObject } from '../../helpers/object-guards.js';
 import type {
   CommentInteractionConfig,
@@ -64,9 +51,6 @@ export function normalizeInteractionConfig(config: InteractionSource = {}): Norm
     ? interaction.trackedChanges
     : {};
 
-  // `modules.comments` is `false | object | undefined`. `false` disables the
-  // built-in UI, which says nothing about policy, so it contributes no
-  // legacy values rather than reading as "everything permitted".
   const legacyComments: LegacyCommentsConfig = isPlainObject(config.modules?.comments) ? config.modules.comments : {};
 
   const legacyReadOnly = (interactionComments.readOnly ?? legacyComments.readOnly ?? false) === true;
@@ -90,14 +74,10 @@ export function normalizeInteractionConfig(config: InteractionSource = {}): Norm
   return {
     comments: {
       level,
-      // Keep the resolved booleans for existing custom UI consumers and the
-      // comments store. Canonical `level` wins when both shapes are present.
       readOnly: hasCanonicalLevel ? level === 'read' : legacyReadOnly,
       allowResolve: hasCanonicalLevel ? level === 'resolve' : legacyAllowResolve,
     },
     trackedChanges: {
-      // Deprecated `readOnly` blocked accept/reject as well as comment writes.
-      // Preserve that behavior unless the new dedicated field is explicit.
       allowDecisions: typeof canonicalAllowDecisions === 'boolean' ? canonicalAllowDecisions : !legacyReadOnly,
     },
     touch: {

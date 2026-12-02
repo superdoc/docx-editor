@@ -59,7 +59,6 @@ export const useWhiteboard = <B extends WhiteboardSource>({ proxy, layers, docum
   const superdoc = proxy.$superdoc;
   const whiteboard = superdoc.whiteboard;
 
-  // NOTE: whiteboardPages holds class instances; keep them raw to avoid Vue proxying.
   const whiteboardPages = shallowRef<WhiteboardSourcePage<B>[]>([]);
   const whiteboardPageSizes = reactive<Record<number, WhiteboardPageSize>>({});
   const whiteboardPageOffsets = reactive<Record<number, WhiteboardPageOffset>>({});
@@ -167,7 +166,6 @@ export const useWhiteboard = <B extends WhiteboardSource>({ proxy, layers, docum
     });
   };
 
-  // NOTE: Coordinates are currently absolute (not normalized to page size).
   const updateWhiteboardPageOffsets = () => {
     const layerBounds = layers.value?.getBoundingClientRect?.();
     if (!layerBounds) return;

@@ -22,16 +22,20 @@ pnpm dev
 Open the printed address in two browser windows, with `?user=Ann` and `?user=Ben`. Both edit the same room.
 The server listens on `ws://127.0.0.1:1250` and keeps rooms and versions in `./version-data`.
 
-## Running from an Orbit checkout
+### Run it inside this repository
 
-The source workspace SDK has no packaged CLI binary. Build the engine, SuperDoc and SDK with the repository
-setup instructions, install Bun 1.3.11, then run this from `superdoc/public`:
+The workspace SDK has no packaged CLI binary, so the server fails with `CLI_BINARY_MISSING` when it seeds a room.
+Follow [Run an example in this repository](../README.md#run-an-example-in-this-repository). In an Orbit checkout,
+run `pnpm run prepare:engine` from the Orbit repository root between its `pnpm install` and `pnpm build:superdoc`;
+the build stops with `engine-receipt-missing` without it. Then install Bun 1.3.11, build the SDK and point it at
+the CLI source. Run these from the workspace root, the directory with `pnpm-workspace.yaml`:
 
 ```bash
+pnpm run generate:all && pnpm --filter @superdoc/sdk run build
 SUPERDOC_CLI_BIN="$PWD/apps/cli/src/index.ts" pnpm --filter @superdoc-examples/collaborative-version-history dev
 ```
 
-The copied example installed from npm uses the SDK's embedded CLI instead.
+A copied example installs the published SDK, which embeds the CLI, and needs none of this.
 
 ## Two kinds of saving
 
@@ -120,22 +124,10 @@ shown as made by the server, not by the person who typed them; use the version l
 version. Stored versions are not changed. If the two versions cannot be shown as tracked changes, the server
 answers `422` with the reasons.
 
-## Routes
-
-| Route | Does |
-| --- | --- |
-| `GET /api/documents/:id/versions` | Lists versions, oldest first, and the newest version's id |
-| `POST /api/documents/:id/versions` | Saves the room as a named version: `{ "label", "createdBy" }` |
-| `GET /api/documents/:id/versions/:version/content` | Downloads a version as DOCX |
-| `GET /api/documents/:id/compare?from=v1&to=v3` | Downloads the comparison as tracked changes |
-| `POST /api/documents/:id/restore` | Restores: `{ "versionId", "baseVersionId", "requestedBy" }` |
-
-Version ids are assigned by the server, in order. Two saves at the same moment become two versions.
-
-This example has no sign-in. Add your own access check to the routes and to room connections before you deploy
-it.
-
 ## What this history is, and is not
+
+This example has no sign-in. Add your own access check to the server routes and to room connections before
+you deploy it.
 
 This is a history of saved versions. It records:
 

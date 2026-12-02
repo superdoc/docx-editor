@@ -1,10 +1,3 @@
-/**
- * Unit tests for page numbering module
- *
- * Tests formatPageNumber and computeDisplayPageNumber functions for correct
- * page number formatting and section-aware display numbering.
- */
-
 import { describe, it, expect } from 'bun:test';
 import {
   buildChapterContextByPage,
@@ -675,12 +668,9 @@ describe('computeDisplayPageNumber', () => {
         },
       ];
 
-      // Note: Currently using simplified section tracking
-      // This test documents current behavior; full section tracking may be added later
       const result = computeDisplayPageNumber(pages, sections);
 
       expect(result).toHaveLength(4);
-      // All pages are in section 0 in simplified implementation
       expect(result[0].displayText).toBe('i');
       expect(result[1].displayText).toBe('ii');
       expect(result[2].displayText).toBe('iii');
@@ -737,7 +727,6 @@ describe('computeDisplayPageNumber', () => {
 
       const result = computeDisplayPageNumber(pages, sections);
 
-      // start: 0 means we begin at 0, but display is clamped to min 1
       expect(result[0].displayNumber).toBe(0);
       expect(result[1].displayNumber).toBe(1);
     });
@@ -757,8 +746,6 @@ describe('computeDisplayPageNumber', () => {
 
       const result = computeDisplayPageNumber(pages, sections);
 
-      // Display numbers are clamped to 1 minimum in formatPageNumber
-      // but the internal counter can be negative
       expect(result[0].displayNumber).toBe(-2);
       expect(result[1].displayNumber).toBe(-1);
       expect(result[2].displayNumber).toBe(0);
@@ -817,7 +804,6 @@ describe('computeDisplayPageNumber', () => {
       expect(result[0].displayText).toBe('MMMCMXCVII');
       expect(result[1].displayText).toBe('MMMCMXCVIII');
       expect(result[2].displayText).toBe('MMMCMXCIX');
-      // Should fall back to decimal for > 3999
       expect(result[3].displayText).toBe('4000');
       expect(result[4].displayText).toBe('4001');
     });
@@ -825,7 +811,6 @@ describe('computeDisplayPageNumber', () => {
 
   describe('continuous sections', () => {
     it('should continue numbering without explicit restart in continuous sections', () => {
-      // This documents current behavior - full continuous section support may come later
       const pages: Page[] = [
         { number: 1, fragments: [] },
         { number: 2, fragments: [] },
@@ -839,15 +824,12 @@ describe('computeDisplayPageNumber', () => {
         },
         {
           sectionIndex: 1,
-          // No start value - should continue from previous section
           numbering: { format: 'decimal' },
         },
       ];
 
       const result = computeDisplayPageNumber(pages, sections);
 
-      // Currently all pages are treated as section 0
-      // Full section boundary tracking may be added later
       expect(result).toHaveLength(4);
       expect(result[0].displayNumber).toBe(1);
       expect(result[1].displayNumber).toBe(2);
@@ -859,11 +841,11 @@ describe('computeDisplayPageNumber', () => {
   describe('complex multi-section scenarios', () => {
     it('should handle mixed formats across sections using page.sectionIndex', () => {
       const pages: Page[] = [
-        { number: 1, fragments: [], sectionIndex: 0 }, // Section 0: lowerRoman
-        { number: 2, fragments: [], sectionIndex: 0 }, // Section 0: lowerRoman
-        { number: 3, fragments: [], sectionIndex: 1 }, // Section 1: decimal (restart at 1)
-        { number: 4, fragments: [], sectionIndex: 1 }, // Section 1: decimal
-        { number: 5, fragments: [], sectionIndex: 2 }, // Section 2: upperLetter (restart at 1)
+        { number: 1, fragments: [], sectionIndex: 0 },
+        { number: 2, fragments: [], sectionIndex: 0 },
+        { number: 3, fragments: [], sectionIndex: 1 },
+        { number: 4, fragments: [], sectionIndex: 1 },
+        { number: 5, fragments: [], sectionIndex: 2 },
       ];
       const sections: SectionMetadata[] = [
         {
@@ -883,7 +865,6 @@ describe('computeDisplayPageNumber', () => {
       const result = computeDisplayPageNumber(pages, sections);
 
       expect(result).toHaveLength(5);
-      // Section 0: pages 1-2 in lowerRoman
       expect(result[0]).toEqual({
         physicalPage: 1,
         displayNumber: 1,
@@ -898,7 +879,6 @@ describe('computeDisplayPageNumber', () => {
         sectionIndex: 0,
         sectionPageCount: 2,
       });
-      // Section 1: pages 3-4 in decimal (restarted at 1)
       expect(result[2]).toEqual({
         physicalPage: 3,
         displayNumber: 1,
@@ -913,7 +893,6 @@ describe('computeDisplayPageNumber', () => {
         sectionIndex: 1,
         sectionPageCount: 2,
       });
-      // Section 2: page 5 in upperLetter (restarted at 1)
       expect(result[4]).toEqual({
         physicalPage: 5,
         displayNumber: 1,
@@ -927,7 +906,7 @@ describe('computeDisplayPageNumber', () => {
       const pages: Page[] = [
         { number: 1, fragments: [], sectionIndex: 0 },
         { number: 2, fragments: [], sectionIndex: 0 },
-        { number: 3, fragments: [], sectionIndex: 1 }, // Section 1: no restart, continues from previous
+        { number: 3, fragments: [], sectionIndex: 1 },
         { number: 4, fragments: [], sectionIndex: 1 },
       ];
       const sections: SectionMetadata[] = [
@@ -937,14 +916,12 @@ describe('computeDisplayPageNumber', () => {
         },
         {
           sectionIndex: 1,
-          // No start value - should continue from previous section
           numbering: { format: 'decimal' },
         },
       ];
 
       const result = computeDisplayPageNumber(pages, sections);
 
-      // Pages should continue 1, 2, 3, 4 without restart
       expect(result[0].displayNumber).toBe(1);
       expect(result[1].displayNumber).toBe(2);
       expect(result[2].displayNumber).toBe(3);
@@ -952,9 +929,8 @@ describe('computeDisplayPageNumber', () => {
     });
 
     it('should fall back to section 0 when page has no sectionIndex', () => {
-      // Backward compatibility: pages without sectionIndex default to section 0
       const pages: Page[] = [
-        { number: 1, fragments: [] }, // No sectionIndex, defaults to 0
+        { number: 1, fragments: [] },
         { number: 2, fragments: [] },
       ];
       const sections: SectionMetadata[] = [

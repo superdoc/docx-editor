@@ -53,17 +53,11 @@ class LruCache<T> {
 const exactBlockMeasureCache = new LruCache<Measure>();
 const latestBlockMeasureByContent = new LruCache<{ width: number; measure: Measure }>();
 
-/** Drop cached cell-block measures after a font/runtime measurement change. */
 export function clearTableCellBlockMeasureCache(): void {
   exactBlockMeasureCache.clear();
   latestBlockMeasureByContent.clear();
 }
 
-/**
- * Measure one cell's nested block sequence through a bounded content cache.
- * The key is the same geometry contract as top-level measurement: authored
- * content, exact width, font mapping, and measurement runtime configuration.
- */
 export async function measureTableCellBlocks(
   blocks: readonly FlowBlock[],
   contentWidth: number,
@@ -123,13 +117,6 @@ export async function measureTableCellBlocks(
   return measured;
 }
 
-/**
- * Reuse a width-sensitive measure only when the existing line partition is
- * provably unchanged. Narrowing is safe when every current line still fits;
- * widening is safe for a single line because there is no following line to
- * merge. The returned copy updates the available-width fields consumed by
- * resolve/painter alignment while retaining identical content geometry.
- */
 function adoptMeasureAtWidth(
   block: FlowBlock,
   measure: Measure,
@@ -170,7 +157,6 @@ function adoptMeasureAtWidth(
   };
 }
 
-/** Reapply measured tab stamps for mutable runs; immutable runs use line tab widths. */
 function hydrateTabRunWidthsFromMeasure(block: FlowBlock, measure: Measure): void {
   if (block.kind === 'paragraph' && measure.kind === 'paragraph') {
     hydrateParagraphTabRunWidths(block, measure);

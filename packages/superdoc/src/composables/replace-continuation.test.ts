@@ -1,23 +1,7 @@
-/**
- * The find/replace panel's settled-replace continuation.
- *
- * A worker-backed replace resolves asynchronously, and the session it belongs
- * to can be gone by then: the handle is reassigned when the active editor
- * changes and nulled on teardown. Publishing the resolved snapshot anyway would
- * repopulate the panel for a document the user is no longer looking at.
- *
- * This is the shell counterpart to the controller guards in
- * `search-stale-results.test.ts`. It exists because the guard previously lived
- * in two byte-identical inline closures that no reachable test could exercise,
- * and shipped with a comment saying so. Extracting the continuation to a named
- * function is what made the branch testable; these tests are the point of the
- * extraction, not a formality around it.
- */
 import { describe, expect, it, vi } from 'vite-plus/test';
 
 import { createReplaceContinuation } from './replace-continuation.js';
 
-/** A session handle whose snapshot identifies which document it came from. */
 function createSession(label: string) {
   return { label, getSnapshot: vi.fn(() => ({ from: label })) };
 }
@@ -50,10 +34,8 @@ describe('createReplaceContinuation', () => {
       onSettled,
     })();
 
-    // The resolved snapshot describes a document that is no longer open.
     expect(applySlice).not.toHaveBeenCalled();
     expect(issued.getSnapshot).not.toHaveBeenCalled();
-    // Still settled, or the replace controls stay disabled forever.
     expect(onSettled).toHaveBeenCalledTimes(1);
   });
 
@@ -87,8 +69,6 @@ describe('createReplaceContinuation', () => {
       onSettled,
     });
 
-    // A host torn down between resolution and read must not leave the panel
-    // stuck pending.
     expect(() => settle()).not.toThrow();
     expect(onSettled).toHaveBeenCalledTimes(1);
   });

@@ -159,10 +159,9 @@ describe('normalizeTrackedChangeImagePreview', () => {
         height: Infinity,
         alt: '',
       }),
-    ).toEqual({ src: IMAGE_SRC, alt: 'Tracked image preview' });
+    ).toEqual({ src: IMAGE_SRC });
     expect(normalizeTrackedChangeImagePreview({ src: IMAGE_SRC, role: '', width: -1, height: '80' })).toEqual({
       src: IMAGE_SRC,
-      alt: 'Tracked image preview',
     });
   });
 });

@@ -1,0 +1,220 @@
+colors.black
+  en:    black
+  pt-BR: preto
+  es:    negro
+colors.darkGray
+  en:    dark gray
+  pt-BR: cinza-escuro
+  es:    gris oscuro
+colors.mediumGray
+  en:    medium gray
+  pt-BR: cinza médio
+  es:    gris medio
+colors.lightGray
+  en:    light gray
+  pt-BR: cinza-claro
+  es:    gris claro
+colors.veryLightGray
+  en:    very light gray
+  pt-BR: cinza muito claro
+  es:    gris muy claro
+colors.transparentGray
+  en:    transparent gray
+  pt-BR: cinza transparente
+  es:    gris transparente
+colors.white
+  en:    white
+  pt-BR: branco
+  es:    blanco
+colors.darkRed
+  en:    dark red
+  pt-BR: vermelho-escuro
+  es:    rojo oscuro
+colors.red
+  en:    red
+  pt-BR: vermelho
+  es:    rojo
+colors.coralRed
+  en:    coral red
+  pt-BR: vermelho-coral
+  es:    rojo coral
+colors.lightRed
+  en:    light red
+  pt-BR: vermelho-claro
+  es:    rojo claro
+colors.palePink
+  en:    pale pink
+  pt-BR: rosa-pálido
+  es:    rosa pálido
+colors.transparentPink
+  en:    transparent pink
+  pt-BR: rosa transparente
+  es:    rosa transparente
+colors.brightPink
+  en:    bright pink
+  pt-BR: rosa vivo
+  es:    rosa intenso
+colors.darkPurple
+  en:    dark purple
+  pt-BR: roxo-escuro
+  es:    púrpura oscuro
+colors.purple
+  en:    purple
+  pt-BR: roxo
+  es:    púrpura
+colors.orchid
+  en:    orchid
+  pt-BR: orquídea
+  es:    orquídea
+colors.lightPurple
+  en:    light purple
+  pt-BR: roxo-claro
+  es:    púrpura claro
+colors.lavender
+  en:    lavender
+  pt-BR: lavanda
+  es:    lavanda
+colors.neonPink
+  en:    neon pink
+  pt-BR: rosa neon
+  es:    rosa neón
+colors.maroon
+  en:    maroon
+  pt-BR: bordô
+  es:    granate
+colors.redOrange
+  en:    red-orange
+  pt-BR: vermelho-alaranjado
+  es:    rojo anaranjado
+colors.burntOrange
+  en:    burnt orange
+  pt-BR: laranja queimado
+  es:    naranja tostado
+colors.peach
+  en:    peach
+  pt-BR: pêssego
+  es:    melocotón
+colors.palePeach
+  en:    pale peach
+  pt-BR: pêssego-pálido
+  es:    melocotón pálido
+colors.transparentPeach
+  en:    transparent peach
+  pt-BR: pêssego transparente
+  es:    melocotón transparente
+colors.orange
+  en:    orange
+  pt-BR: laranja
+  es:    naranja
+colors.olive
+  en:    olive
+  pt-BR: oliva
+  es:    oliva
+colors.mustardYellow
+  en:    mustard yellow
+  pt-BR: amarelo-mostarda
+  es:    amarillo mostaza
+colors.yellow
+  en:    yellow
+  pt-BR: amarelo
+  es:    amarillo
+colors.lightYellow
+  en:    light yellow
+  pt-BR: amarelo-claro
+  es:    amarillo claro
+colors.veryPaleYellow
+  en:    very pale yellow
+  pt-BR: amarelo muito pálido
+  es:    amarillo muy pálido
+colors.transparentYellow
+  en:    transparent yellow
+  pt-BR: amarelo transparente
+  es:    amarillo transparente
+colors.neonYellow
+  en:    neon yellow
+  pt-BR: amarelo neon
+  es:    amarillo neón
+colors.forestGreen
+  en:    forest green
+  pt-BR: verde-floresta
+  es:    verde bosque
+colors.green
+  en:    green
+  pt-BR: verde
+  es:    verde
+colors.mediumGreen
+  en:    medium green
+  pt-BR: verde médio
+  es:    verde medio
+colors.lightGreen
+  en:    light green
+  pt-BR: verde-claro
+  es:    verde claro
+colors.mint
+  en:    mint
+  pt-BR: menta
+  es:    menta
+colors.transparentMint
+  en:    transparent mint
+  pt-BR: menta transparente
+  es:    menta transparente
+colors.brightTeal
+  en:    bright teal
+  pt-BR: verde-azulado vivo
+  es:    verde azulado intenso
+colors.navyBlue
+  en:    navy blue
+  pt-BR: azul-marinho
+  es:    azul marino
+colors.blue
+  en:    blue
+  pt-BR: azul
+  es:    azul
+colors.skyBlue
+  en:    sky blue
+  pt-BR: azul-celeste
+  es:    azul cielo
+colors.cornflowerBlue
+  en:    cornflower blue
+  pt-BR: azul-centáurea
+  es:    azul aciano
+colors.lightBlue
+  en:    light blue
+  pt-BR: azul-claro
+  es:    azul claro
+colors.veryLightBlue
+  en:    very light blue
+  pt-BR: azul muito claro
+  es:    azul muy claro
+colors.cyan
+  en:    cyan
+  pt-BR: ciano
+  es:    cian
+colors.deepPurple
+  en:    deep purple
+  pt-BR: roxo profundo
+  es:    púrpura intenso
+colors.indigo
+  en:    indigo
+  pt-BR: índigo
+  es:    añil
+colors.violet
+  en:    violet
+  pt-BR: violeta
+  es:    violeta
+colors.lavenderPink
+  en:    lavender pink
+  pt-BR: rosa-lavanda
+  es:    rosa lavanda
+colors.lightLilac
+  en:    light lilac
+  pt-BR: lilás-claro
+  es:    lila claro
+colors.transparentLilac
+  en:    transparent lilac
+  pt-BR: lilás transparente
+  es:    lila transparente
+colors.neonPurple
+  en:    neon purple
+  pt-BR: roxo neon
+  es:    púrpura neón

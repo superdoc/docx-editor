@@ -132,8 +132,6 @@ function measureSourceVisualBidiLine(input: VisualBidiLineInput): MeasuredVisual
     if (cursor < to && !/^ +$/.test(text.slice(cursor, to))) return null;
     paintedEnd = cursor;
   }
-  // The consumed wrap space remains a source unit but has no painted glyph.
-  // Measure the same retained run slice the painter receives, not that suffix.
   const paintedLine = paintedEnd === to ? line : { ...line, toChar: paintedEnd };
   const signature = runSignature(block),
     generation = getLayoutMeasurementFontGeneration();
@@ -151,8 +149,6 @@ function measureSourceVisualBidiLine(input: VisualBidiLineInput): MeasuredVisual
     paragraph = { text, value: bidi.getEmbeddingLevels(text, 'rtl') };
     paragraphLevels.set(block, paragraph);
   }
-  // Slice resolved paragraph levels only after wrapping. Relative line indices
-  // also keep bidi-js 1.0.3's trailing-whitespace reset within its local array.
   const lineText = text.slice(from, to);
   const levels = paragraph.value.levels.slice(from, to);
   for (let index = lineText.length - 1; index >= 0 && bidi.getBidiCharTypeName(lineText[index]!) === 'WS'; index--)
@@ -178,7 +174,6 @@ function measureSourceVisualBidiLine(input: VisualBidiLineInput): MeasuredVisual
       : effectiveAlignment === 'center'
         ? Math.max(0, (availableWidth - paintedWidth) / 2)
         : Math.max(0, availableWidth - paintedWidth);
-  // The neutral producer supplies its unaligned content origin for this private route.
   let x = geometry.contentLeft + shift;
   const cells = order.map((offset) => {
     const left = x;
@@ -248,7 +243,6 @@ export function measuredVisualBidiCaretX(
   const previousX = previous && (previous.rtl ? previous.left : previous.right);
   if (affinity === 'before') return nextX ?? previousX ?? null;
   if (affinity === 'after') return previousX ?? nextX ?? null;
-  // Strong RTL caret at a bidi boundary; explicit affinity retains both visual sides.
   return next?.rtl ? nextX! : previous?.rtl ? previousX! : (nextX ?? previousX ?? null);
 }
 

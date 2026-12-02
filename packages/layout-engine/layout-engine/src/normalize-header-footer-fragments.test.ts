@@ -2,10 +2,6 @@ import { describe, expect, it } from 'bun:test';
 import type { FlowBlock, Fragment, Measure } from '@superdoc/contracts';
 import { normalizeFragmentsForRegion } from './normalize-header-footer-fragments.js';
 
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
 function makeParaFragment(blockId: string, y: number): Fragment {
   return { kind: 'para', blockId, x: 0, y, fromLine: 0, toLine: 1 } as Fragment;
 }
@@ -40,11 +36,7 @@ const fullConstraints = {
   margins: { left: 72, right: 72, top: 72, bottom: MARGIN_BOTTOM, header: 36, footer: FOOTER_DISTANCE },
 };
 
-const FOOTER_BAND_ORIGIN = PAGE_HEIGHT - FOOTER_DISTANCE; // 1020
-
-// ---------------------------------------------------------------------------
-// Tests
-// ---------------------------------------------------------------------------
+const FOOTER_BAND_ORIGIN = PAGE_HEIGHT - FOOTER_DISTANCE;
 
 describe('normalizeFragmentsForRegion', () => {
   describe('page-covering header overlays (SD-3550)', () => {
@@ -584,7 +576,6 @@ describe('normalizeFragmentsForRegion', () => {
 
       normalizeFragmentsForRegion(pages, [block], [makeDummyMeasure()], 'footer', fullConstraints);
 
-      // physicalY = 0, bandOrigin = 1020
       expect(fragment.y).toBe(0 - FOOTER_BAND_ORIGIN);
     });
 
@@ -601,7 +592,6 @@ describe('normalizeFragmentsForRegion', () => {
 
       normalizeFragmentsForRegion(pages, [block], [makeDummyMeasure()], 'footer', fullConstraints);
 
-      // physicalY = 1056 - 50 = 1006, bandOrigin = 1020
       expect(fragment.y).toBe(PAGE_HEIGHT - imgHeight - FOOTER_BAND_ORIGIN);
     });
 
@@ -618,7 +608,6 @@ describe('normalizeFragmentsForRegion', () => {
 
       normalizeFragmentsForRegion(pages, [block], [makeDummyMeasure()], 'footer', fullConstraints);
 
-      // physicalY = (1056 - 40) / 2 = 508, bandOrigin = 1020
       expect(fragment.y).toBe((PAGE_HEIGHT - imgHeight) / 2 - FOOTER_BAND_ORIGIN);
     });
 
@@ -634,7 +623,6 @@ describe('normalizeFragmentsForRegion', () => {
 
       normalizeFragmentsForRegion(pages, [block], [makeDummyMeasure()], 'footer', fullConstraints);
 
-      // physicalY = 20, bandOrigin = 1020
       expect(fragment.y).toBe(20 - FOOTER_BAND_ORIGIN);
     });
 

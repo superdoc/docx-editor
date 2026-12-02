@@ -32,4 +32,21 @@ describe('ToolbarButton', () => {
 
     wrapper.unmount();
   });
+
+  it('exposes a toggle state through aria-pressed and announces no state text of its own', () => {
+    const toolbarItem = useToolbarItem({
+      type: 'button',
+      name: 'bold',
+      icon: '<svg />',
+      pressable: true,
+      attributes: { ariaLabel: 'Negrito' },
+    });
+    toolbarItem.activate();
+    const wrapper = mount(ToolbarButton, { props: { toolbarItem } });
+    const root = wrapper.find('[data-sd-part="toolbar-item"]');
+    expect(root.attributes('aria-pressed')).toBe('true');
+    expect(wrapper.find('[aria-live]').exists()).toBe(false);
+    expect(wrapper.text()).toBe('');
+    wrapper.unmount();
+  });
 });

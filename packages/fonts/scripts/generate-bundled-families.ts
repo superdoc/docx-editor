@@ -1,18 +1,8 @@
-// Generates src/bundled-families.ts: the Word family names a document can curate via
-// createSuperDocFonts({ include / exclude }), mirrored from @superdoc/font-system's runtime curation
-// set (every logical family the resolver substitutes to a bundled face, including category fallbacks
-// like Verdana) - NOT the asset manifest's narrower metric-clone `replaces`.
-//
-// Inside the monorepo a missing font-system source is a failure: generating nothing would leave the
-// committed list stale and let `check:families` compare it against itself. Outside it, absence is
-// expected and the committed file stands. See `font-system-source.mjs`.
-// Committed so npm consumers get the list without re-generating. Re-run via
-// `pnpm --filter @superdoc/fonts generate` when the curation set changes.
 import { writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { FONT_SYSTEM_OFFERINGS, resolveFontSystemPath } from './font-system-source.mjs';
-import { formatGenerated } from './lib/format-generated.mjs';
+import { FONT_SYSTEM_OFFERINGS, resolveFontSystemPath } from './font-system-source.mts';
+import { formatGenerated } from './lib/format-generated.mts';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const outFile = resolve(here, '../src/bundled-families.ts');

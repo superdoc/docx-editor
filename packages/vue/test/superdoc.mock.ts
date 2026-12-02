@@ -1,10 +1,8 @@
-/** Minimal `superdoc` lifecycle used by the wrapper tests. */
 type SuperDocConfig = {
   selector?: unknown;
   toolbar?: unknown;
   document?: unknown;
   documentMode?: string;
-  /** Test hook: skip the automatic ready microtask; call `fireReady()` manually. */
   manualReady?: boolean;
   onEditorCreate?: (event: { editor: object; superdoc: SuperDoc }) => void;
   onReady?: (event: { superdoc: SuperDoc }) => void;
@@ -63,11 +61,9 @@ export class SuperDoc {
   destroy() {
     if (this.destroyed) return;
     this.destroyed = true;
-    // Match core: wrapper-owned teardown must emit `editor-destroy` itself.
   }
 
   setDocumentMode(mode: string) {
-    // Match the core readiness guard.
     if (!this.ready) throw new Error('setDocumentMode requires a ready SuperDoc');
     this.config.documentMode = mode;
     this.emit('document-mode-change', { documentMode: mode });

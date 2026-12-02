@@ -15,10 +15,6 @@ import type { Placement, NestingPolicy } from './placement.js';
 import type { AffectedRef, ReceiptSuccess } from './receipt.js';
 import type { TextReplacementGranularity } from '../replace/replace.js';
 
-// ---------------------------------------------------------------------------
-// Universal targeting model
-// ---------------------------------------------------------------------------
-
 export type SelectWhere = {
   by: 'select';
   select: TextSelector | NodeSelector;
@@ -51,10 +47,6 @@ export type AssertWhere = {
   within?: BlockNodeAddress;
 };
 
-// ---------------------------------------------------------------------------
-// Replacement content model
-// ---------------------------------------------------------------------------
-
 /**
  * A single replacement block for structured multi-paragraph replacements.
  * In this workstream, per-block inline style overrides are not supported;
@@ -78,10 +70,6 @@ export type ReplacementBlock = {
 export type ReplacementPayload =
   | { text: string; blocks?: undefined }
   | { text?: undefined; blocks: ReplacementBlock[] };
-
-// ---------------------------------------------------------------------------
-// Step types (first registered step family)
-// ---------------------------------------------------------------------------
 
 export type TextRewriteStep = {
   id: string;
@@ -193,6 +181,17 @@ export type DomainStep = {
   args: Record<string, unknown>;
 };
 
+export type FieldsFillValue = {
+  label: string;
+  value: string;
+};
+
+export type FieldsFillStep = {
+  id: string;
+  op: 'fields.fill';
+  args: { fields: FieldsFillValue[] };
+};
+
 export type MutationStep =
   | TextRewriteStep
   | TextInsertStep
@@ -200,13 +199,10 @@ export type MutationStep =
   | StyleApplyStep
   | StructuralInsertStep
   | StructuralReplaceStep
+  | FieldsFillStep
   | AssertStep
   | DomainStep
   | ReviewMutationStep;
-
-// ---------------------------------------------------------------------------
-// Plan input
-// ---------------------------------------------------------------------------
 
 import type { ChangeMode } from '../write/write.js';
 import type { StoryLocator } from './story.types.js';
@@ -234,14 +230,6 @@ export type MutationsPreviewInput = {
   detail?: { offset?: number; limit?: number };
 } & MutationPlanAttribution;
 
-// ---------------------------------------------------------------------------
-// Plan output: receipts
-// ---------------------------------------------------------------------------
-
-// ---------------------------------------------------------------------------
-// Plan limits
-// ---------------------------------------------------------------------------
-
 /** Maximum number of steps per mutation plan. */
 export const MAX_PLAN_STEPS = 200;
 
@@ -250,10 +238,6 @@ export const MAX_PLAN_STEPS = 200;
  * enforces this value; callers must not treat it as a supported target limit.
  */
 export const MAX_PLAN_RESOLVED_TARGETS = 500;
-
-// ---------------------------------------------------------------------------
-// Plan output: receipts
-// ---------------------------------------------------------------------------
 
 export type StepEffect = 'changed' | 'noop' | 'error' | 'assert_passed' | 'assert_failed';
 
@@ -318,7 +302,15 @@ export type ReviewStepData = {
   decidedTrackedChangeIds?: string[];
 };
 
+export type FieldsStepData = {
+  domain: 'fields';
+  matchedCount: number;
+  changedCount: number;
+  prunedGroupCount: number;
+};
+
 export type StepOutcomeData =
+  | FieldsStepData
   | ReviewStepData
   | TextStepData
   | AssertStepData
@@ -353,10 +345,6 @@ export type PlanReceipt = ReceiptSuccess & {
     totalMs: number;
   };
 };
-
-// ---------------------------------------------------------------------------
-// Preview output
-// ---------------------------------------------------------------------------
 
 export type PreviewFailurePhase = 'compile' | 'execute' | 'assert';
 
@@ -394,19 +382,11 @@ export type MutationsPreviewOutput = {
   failures?: PreviewFailure[];
 };
 
-// ---------------------------------------------------------------------------
-// Plan execution error
-// ---------------------------------------------------------------------------
-
 export type PlanExecutionError = {
   code: string;
   message: string;
   stepId?: string;
   details?: unknown;
 };
-
-// ---------------------------------------------------------------------------
-// Revision guard options: canonical definitions in write/write.ts
-// ---------------------------------------------------------------------------
 
 export type { RevisionGuardOptions, MutationOptions, RichContentMutationOptions } from '../write/write.js';

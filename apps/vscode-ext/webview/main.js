@@ -1,4 +1,3 @@
-// SuperDoc integration for VS Code webview
 /* global acquireVsCodeApi */
 
 import superdocCss from 'superdoc/style.css';
@@ -11,7 +10,6 @@ function debug(message) {
 
 debug('Webview main.js loading...');
 
-// Inject SuperDoc CSS
 function initializeWebview() {
   debug('DOM ready, initializing webview...');
 
@@ -32,7 +30,6 @@ if (document.readyState === 'loading') {
 
 debug('VS Code API acquired');
 
-// Import SuperDoc - will be bundled by esbuild
 import { SuperDoc } from 'superdoc';
 debug('SuperDoc imported');
 
@@ -40,7 +37,7 @@ let editor = null;
 let saveTimeout = null;
 let isInitialLoad = true;
 
-const AUTO_SAVE_DELAY = 1000; // milliseconds
+const AUTO_SAVE_DELAY = 1000;
 
 function initializeEditor(fileArrayBuffer) {
   debug('Initializing editor with file buffer');
@@ -191,13 +188,10 @@ window.addEventListener('message', async (event) => {
   }
 });
 
-// Notify VS Code that the webview is ready
 debug('Notifying VS Code that webview is ready');
 vscode.postMessage({ type: 'ready' });
 
-// Handle keyboard shortcuts
 document.addEventListener('keydown', (event) => {
-  // Ctrl/Cmd + S to save
   if ((event.ctrlKey || event.metaKey) && event.key === 's') {
     event.preventDefault();
     void saveDocument();

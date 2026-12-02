@@ -4,10 +4,6 @@ import {
 } from '@superdoc/contracts';
 import type { FlowBlock, Line, ParagraphBlock, ParagraphMeasure, LinePmRange, Run, TextRun } from '@superdoc/contracts';
 
-// ============================================================================
-// Empty Paragraph Detection Types & Utilities
-// ============================================================================
-
 /**
  * Tracks which paragraph spacing properties were explicitly set.
  *
@@ -24,12 +20,6 @@ export type SpacingExplicit = {
   line?: boolean;
 };
 
-/**
- * Type guard to check if a run is a text run.
- *
- * @param run - The run to check
- * @returns True if the run is a text run (no kind or kind === 'text')
- */
 const isTextRun = (run: Run): run is TextRun => {
   const runWithKind = run as { kind?: string };
   return !runWithKind.kind || runWithKind.kind === 'text';
@@ -156,10 +146,6 @@ export function shouldSuppressOwnSpacing(
 ): boolean {
   return ownContextualSpacing && !!ownStyleId && !!adjacentStyleId && ownStyleId === adjacentStyleId;
 }
-
-// ============================================================================
-// Paragraph spacing-before Y (shared by layout-paragraph preview + PHASE 2)
-// ============================================================================
 
 /** Pixels of spacing.before to add after collapsing against previous trailingSpacing. */
 export function collapseSpacingBefore(spacingBefore: number, trailingSpacing: number | undefined): number {

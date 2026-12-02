@@ -1,32 +1,34 @@
 <script setup lang="ts">
 import { onMounted, ref, watch } from 'vue';
 import { useHighContrastMode } from '../../../composables/use-high-contrast-mode';
+import { useSuperDocI18n } from '../../../composables/use-superdoc-i18n.js';
 
 import { toolbarIcons } from './toolbarIcons.js';
 
 const { isHighContrastMode } = useHighContrastMode();
+const { t } = useSuperDocI18n();
 const emit = defineEmits(['select']);
 
 const alignmentButtonsRefs = ref<HTMLElement[]>([]);
 const alignmentButtons = [
   {
     key: 'left',
-    ariaLabel: 'Align left',
+    ariaLabel: t('toolbar.alignLeft'),
     icon: toolbarIcons.alignLeft,
   },
   {
     key: 'center',
-    ariaLabel: 'Align center',
+    ariaLabel: t('toolbar.alignCenter'),
     icon: toolbarIcons.alignCenter,
   },
   {
     key: 'right',
-    ariaLabel: 'Align right',
+    ariaLabel: t('toolbar.alignRight'),
     icon: toolbarIcons.alignRight,
   },
   {
     key: 'justify',
-    ariaLabel: 'Justify',
+    ariaLabel: t('toolbar.alignJustify'),
     icon: toolbarIcons.alignJustify,
   },
 ];
@@ -68,7 +70,6 @@ const handleKeyDown = (e: KeyboardEvent, index: number) => {
   }
 };
 onMounted(() => {
-  // Focus on the first button
   const firstButton = alignmentButtonsRefs.value[0];
   if (firstButton) {
     firstButton.setAttribute('tabindex', '0');

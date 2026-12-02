@@ -1,62 +1,4 @@
 #!/usr/bin/env node
-/**
- * SD-2833 / typecheck-jsdoc-ratchet: per-file checkJs gate for the
- * SuperDoc public-contract surface PLUS a ratchet that prevents new
- * public JSDoc files from accumulating without `// @ts-check`.
- *
- * Why this script exists (rather than turning on project-wide checkJs):
- *
- * The gate here is "files in CHECKED_FILES must stay clean, and new
- * public-reachable JSDoc files must either opt into @ts-check or be
- * allowlisted with a reason."
- *
- * Two gates run here:
- *
- *   1. CHECKED_FILES — Hand-curated list of files explicitly gated by
- *      this script. Each must have `// @ts-check` at the top. The script
- *      runs tsc, filters errors to these paths, and fails if any are
- *      present. New entries are added intentionally — adding a file
- *      means committing to keep it clean and fixing whatever surfaces.
- *      The list is small on purpose. Per-file `// @ts-check` directives
- *      elsewhere (e.g. the broader SuperDoc.js work) are still useful
- *      for IDE feedback but are not enforced through this script; they
- *      are checked by the main `pnpm check:types` (`tsc -b`) run.
- *
- *   2. RATCHET — Discover every public-reachable .js file with JSDoc
- *      type annotations (transitively from the supported `superdoc` root
- *      package entry). The committed debt snapshot at
- *      `jsdoc-debt-snapshot.json` is the set of public JSDoc files that
- *      do NOT yet have `// @ts-check`. The ratchet fails if:
- *        - A NEW public JSDoc file lands without `// @ts-check` and
- *          isn't on the explicit allowlist. The contributor must
- *          either add the directive (preferred) or add an entry to
- *          `jsdoc-allowlist.cjs` with a one-line reason.
- *        - A STALE entry remains in the snapshot (file was deleted,
- *          left the public surface, or gained `// @ts-check`). Rerun
- *          with `--write` to refresh.
- *      Existing files with `// @ts-check` already get IDE / build-time
- *      type-checking from the main `tsc -b` run. They don't need a
- *      second gate here.
- *
- * Adding a file to CHECKED_FILES:
- *   1. Add `// @ts-check` as the first line.
- *   2. Append the file's repo-relative path to the `CHECKED_FILES`
- *      array in `./jsdoc-checked-files.cjs`.
- *   3. Run `pnpm --filter superdoc run check:jsdoc` and fix what
- *      surfaces. If the file was on the debt snapshot, also rerun
- *      with `--write` to drop the stale entry.
- *
- * Refreshing the snapshot after intentional changes:
- *   pnpm --filter superdoc run check:jsdoc -- --write
- *
- * Adding to the allowlist (rare):
- *   Edit `packages/superdoc/scripts/jsdoc-allowlist.cjs`. Each entry must
- *   document WHY the file is exempt (e.g. third-party shim, vendored
- *   code, intentionally untyped boundary). The script enforces the
- *   contract: every entry must carry a non-empty string reason, point at
- *   a file that exists on disk, and still resolve to a public-reachable
- *   JSDoc file. Empty reasons, typo paths, and dead entries all fail.
- */
 
 const fs = require('fs');
 const path = require('path');
@@ -77,9 +19,6 @@ const {
 
 const REACHABILITY_EXEMPT_CHECKED_FILES = new Set(REACHABILITY_EXEMPT_LIST);
 
-// PUBLIC entry points used by the ratchet's public-surface walk. The v2
-// package exposes only the root entry plus stylesheet assets; removed v1
-// compatibility subpaths are intentionally absent.
 const PUBLIC_ENTRY_FILES = [
   'packages/superdoc/src/public/index.ts',
 ];
@@ -101,7 +40,6 @@ const toRepoRelative = (abs) => path.relative(repoRoot, abs).split(path.sep).joi
 const TS_CHECK_DIRECTIVE_RE = /^\s*\/\/\s*@ts-check\b/m;
 const hasTsCheckDirective = (abs) => {
   if (!abs.endsWith('.js')) return false;
-  // 4 KiB margin for a leading license/doc block before the directive.
   const head = fs.readFileSync(abs, 'utf8').slice(0, 4096);
   return TS_CHECK_DIRECTIVE_RE.test(head);
 };
@@ -218,8 +156,6 @@ const collectPublicExportSurface = () => {
   return seen;
 };
 
-// ─── Snapshot + allowlist I/O ─────────────────────────────────────────
-
 function loadDebtSnapshot() {
   if (!fs.existsSync(DEBT_SNAPSHOT_PATH)) return [];
   const raw = JSON.parse(fs.readFileSync(DEBT_SNAPSHOT_PATH, 'utf8'));
@@ -277,8 +213,6 @@ function typeCheckGatedFiles(gatedFiles) {
   );
 }
 
-// ─── Main ────────────────────────────────────────────────────────────
-
 const publicSurface = collectPublicExportSurface();
 const publicJsdocAbs = [...publicSurface].filter(hasJSDocTypeSurface).sort();
 const publicJsdoc = publicJsdocAbs.map(toRepoRelative);
@@ -288,14 +222,6 @@ const checkedFileSet = new Set(CHECKED_FILES);
 const allowlist = loadAllowlist();
 const allowlistedSet = new Set(Object.keys(allowlist));
 
-// Validate the allowlist contract up-front. Every entry must:
-//   1. Carry a non-empty string reason (the whole point of the allowlist
-//      is to leave an explanation).
-//   2. Point at a file that exists on disk (a path-typo silently widening
-//      the exclusion set is exactly what this gate is meant to prevent).
-//   3. Still resolve to a public-reachable JSDoc file (an allowlist entry
-//      for a file that left the public surface is dead weight that hides
-//      what's actually being excluded).
 const allowlistFailures = [];
 for (const [rel, reason] of Object.entries(allowlist)) {
   if (typeof reason !== 'string' || reason.trim().length === 0) {
@@ -314,10 +240,6 @@ for (const [rel, reason] of Object.entries(allowlist)) {
   }
 }
 
-// A public JSDoc file is "accounted for" when it has `// @ts-check`
-// (we trust the per-file directive — broader checkJs catches drift),
-// or is on the allowlist, or is in CHECKED_FILES. The debt snapshot
-// is the catch-all for everything else.
 function isAccountedFor(rel) {
   if (allowlistedSet.has(rel)) return true;
   if (checkedFileSet.has(rel)) return true;
@@ -335,14 +257,9 @@ if (writeMode) {
 const debtSnapshot = loadDebtSnapshot();
 const debtSet = new Set(debtSnapshot);
 
-// Ratchet 1: new public JSDoc files that aren't accounted for AND aren't already in the snapshot.
 const newUngated = expectedKnownUngated.filter((rel) => !debtSet.has(rel));
-// Ratchet 2: snapshot entries that no longer apply (file gone, file gained @ts-check, allowlist, moved out of public surface, etc.).
 const staleDebt = debtSnapshot.filter((rel) => !expectedKnownUngated.includes(rel));
 
-// Pre-flight: every entry in CHECKED_FILES must exist on disk and carry
-// the `// @ts-check` directive. Without this, removing or forgetting
-// the directive makes the gate silently stop covering the file.
 const missingDirective = [];
 const missingFiles = [];
 const nonPublicCheckedFiles = CHECKED_FILES.filter(
@@ -418,8 +335,6 @@ if (preflightFailures.length > 0 || allowlistFailures.length > 0 || ratchetFailu
   }
   process.exit(1);
 }
-
-// ─── Drift check on CHECKED_FILES (the original gate) ────────────────
 
 const checkedAbsolute = CHECKED_FILES.map((rel) => path.join(repoRoot, rel));
 const checkedErrors = typeCheckGatedFiles(checkedAbsolute);

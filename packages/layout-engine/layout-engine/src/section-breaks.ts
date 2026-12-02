@@ -51,37 +51,14 @@ export function isInitialSectionBreak(block: SectionBreakBlock, hasAnyPages: boo
   return !hasAnyPages && (block.attrs?.isFirstSection === true || hasSectionLayoutProperties(block));
 }
 
-/**
- * Get the column configuration for a section break.
- * Returns the explicit column config if defined, otherwise returns single-column default.
- * Per OOXML spec, absence of <w:cols> element means single column layout.
- *
- * @param blockColumns - The columns property from the section break block (may be undefined)
- * @returns Column configuration with count, gap, and separator presence
- */
 function getColumnConfig(blockColumns: ColumnLayout | undefined): ColumnLayout {
   return blockColumns ? cloneColumnLayout(blockColumns) : { ...SINGLE_COLUMN_DEFAULT };
 }
 
-/**
- * Detect if columns are changing between the current active state and a new section.
- * Returns true if:
- * - Section explicitly defines different columns than current, OR
- * - Section has no columns defined (reset to single column) and current has multi-column
- *
- * @param blockColumns - The columns property from the section break block (may be undefined)
- * @param activeColumns - The current active column configuration
- * @returns True if column layout is changing
- */
 function isColumnConfigChanging(blockColumns: ColumnLayout | undefined, activeColumns: ColumnLayout): boolean {
   if (blockColumns) {
-    // Columns change when the block's resolved RENDER layout differs from the active one. Render
-    // equality includes withSeparator (a sep-only toggle needs a new region) and ignores raw
-    // equalWidth / surplus count that resolution discards.
     return !columnRenderLayoutsEqual(blockColumns, activeColumns);
   }
-  // No columns specified = reset to single column (OOXML default). A change if the active layout
-  // renders as multi-column, or the separator was on (the reset implicitly turns it off).
   return resolveColumnCount(activeColumns) > 1 || Boolean(activeColumns.withSeparator);
 }
 
@@ -138,30 +115,20 @@ export function scheduleSectionBreak(
 ): { decision: BreakDecision; state: SectionState } {
   const next = { ...state };
 
-  // Helper to calculate required top margin that accounts for header content height
   const calcRequiredTopMargin = (headerDistance: number, baseTop: number): number => {
     if (maxHeaderContentHeight > 0) {
-      // Word always positions header at headerDistance from page top.
-      // Body must start at headerDistance + headerContentHeight (where header content ends).
-      // This matches Word behavior regardless of baseTop (even for zero-margin docs).
       return Math.max(baseTop, headerDistance + maxHeaderContentHeight);
     }
-    // Without header content, body starts at baseTop (no headerDistance consideration)
     return baseTop;
   };
 
-  // Helper to calculate required bottom margin that accounts for footer content height
   const calcRequiredBottomMargin = (footerDistance: number, baseBottom: number): number => {
     if (maxFooterContentHeight > 0) {
-      // Word always positions footer at footerDistance from page bottom.
-      // Body must end at footerDistance + footerContentHeight from page bottom.
       return Math.max(baseBottom, footerDistance + maxFooterContentHeight);
     }
-    // Without footer content, body ends at baseBottom (no footerDistance consideration)
     return baseBottom;
   };
 
-  // Special handling for first section break (appears before any content)
   if (isInitialSectionBreak(block, next.hasAnyPages)) {
     if (block.pageSize) {
       next.activePageSize = { w: block.pageSize.w, h: block.pageSize.h };
@@ -204,13 +171,11 @@ export function scheduleSectionBreak(
       next.activeRightMargin = rightMargin;
       next.pendingRightMargin = rightMargin;
     }
-    // Set columns for first section: use explicit config or default to single column (OOXML default)
     next.activeColumns = getColumnConfig(block.columns);
     next.pendingColumns = null;
     return { decision: { forcePageBreak: false, forceMidPageRegion: false }, state: next };
   }
 
-  // Update pending margins (take max to ensure header/footer space)
   const headerPx = block.margins?.header;
   const footerPx = block.margins?.footer;
   const topPx = block.margins?.top;
@@ -222,7 +187,6 @@ export function scheduleSectionBreak(
   const nextHeader = next.pendingHeaderDistance ?? next.activeHeaderDistance;
   const nextFooter = next.pendingFooterDistance ?? next.activeFooterDistance;
 
-  // When header margin changes, recalculate top margin accounting for header content height
   if (typeof headerPx === 'number' || typeof topPx === 'number') {
     const newHeaderDist = typeof headerPx === 'number' ? Math.max(0, headerPx) : nextHeader;
     const sectionTop = typeof topPx === 'number' ? Math.max(0, topPx) : baseMargins.top;
@@ -233,7 +197,6 @@ export function scheduleSectionBreak(
     next.pendingHeaderDistance = nextHeader;
   }
 
-  // When footer margin changes, recalculate bottom margin accounting for footer content height
   if (typeof footerPx === 'number' || typeof bottomPx === 'number') {
     const newFooterDist = typeof footerPx === 'number' ? Math.max(0, footerPx) : nextFooter;
     const sectionBottom = typeof bottomPx === 'number' ? Math.max(0, bottomPx) : baseMargins.bottom;
@@ -244,7 +207,6 @@ export function scheduleSectionBreak(
     next.pendingFooterDistance = nextFooter;
   }
 
-  // Update pending left/right margins
   if (typeof block.margins?.left === 'number') {
     next.pendingLeftMargin = Math.max(0, block.margins.left);
   } else {
@@ -256,23 +218,18 @@ export function scheduleSectionBreak(
     next.pendingRightMargin = nextRight;
   }
 
-  // Schedule page size change if present
   if (block.pageSize) {
     next.pendingPageSize = { w: block.pageSize.w, h: block.pageSize.h };
   }
 
-  // Schedule orientation change if present
   if (block.orientation) {
     next.pendingOrientation = block.orientation;
   }
 
-  // Determine section type
   const sectionType = block.type ?? 'continuous';
 
-  // Detect column changes (explicit or implicit reset to single column)
   const isColumnsChanging = isColumnConfigChanging(block.columns, next.activeColumns);
 
-  // Word behavior parity override: require page boundary mid-page when necessary
   if (block.attrs?.requirePageBoundary) {
     next.pendingColumns = getColumnConfig(block.columns);
     return {
@@ -299,8 +256,6 @@ export function scheduleSectionBreak(
     }
     case 'nextColumn': {
       next.pendingColumns = getColumnConfig(block.columns);
-      // Word `w:type="nextColumn"` starts this section in the next column on the
-      // same page; restarting a mid-page region first can orphan the column.
       return {
         decision: { forcePageBreak: false, forceColumnBreak: true, forceMidPageRegion: false },
         state: next,
@@ -323,11 +278,9 @@ export function scheduleSectionBreak(
     case 'continuous':
     default: {
       if (isColumnsChanging) {
-        // Mid-page column change: set pendingColumns and signal forceMidPageRegion
         next.pendingColumns = getColumnConfig(block.columns);
         return { decision: { forcePageBreak: false, forceMidPageRegion: true }, state: next };
       }
-      // No column change, but still schedule column config for next page boundary
       next.pendingColumns = getColumnConfig(block.columns);
       return { decision: { forcePageBreak: false, forceMidPageRegion: false }, state: next };
     }

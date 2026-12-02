@@ -31,7 +31,6 @@ const killPids = (pids, signal) => {
     try {
       process.kill(Number(pid), signal);
     } catch {
-      // Process may have already exited or be inaccessible.
     }
   }
 };

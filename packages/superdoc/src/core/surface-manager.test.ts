@@ -2,27 +2,17 @@ import { describe, it, expect, vi, beforeEach } from 'vite-plus/test';
 import { SurfaceManager } from './surface-manager.js';
 import type { IntentSurfaceRequest, SurfaceResolver, SurfacesModuleConfig } from './types/index.js';
 
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
 function createManager(moduleConfig: SurfacesModuleConfig = {}) {
   return new SurfaceManager({
     getModuleConfig: () => moduleConfig,
   });
 }
 
-/** A minimal Vue component stub */
 const StubComponent = { template: '<div>stub</div>' };
 
-/** A minimal external renderer stub */
 function stubRenderer() {
   return { destroy: vi.fn() };
 }
-
-// ---------------------------------------------------------------------------
-// Tests
-// ---------------------------------------------------------------------------
 
 describe('SurfaceManager', () => {
   let manager: SurfaceManager;
@@ -31,10 +21,6 @@ describe('SurfaceManager', () => {
     manager = createManager();
   });
 
-  // -----------------------------------------------------------------------
-  // open() — direct render
-  // -----------------------------------------------------------------------
-
   describe('open() — direct render with component', () => {
     it('returns a handle with id, mode, close, and result', () => {
       const handle = manager.open({
@@ -42,7 +28,6 @@ describe('SurfaceManager', () => {
         component: StubComponent,
       });
 
-      expect(handle.id).toBeDefined();
       expect(handle.mode).toBe('dialog');
       expect(typeof handle.close).toBe('function');
       expect(handle.result).toBeInstanceOf(Promise);
@@ -68,6 +53,8 @@ describe('SurfaceManager', () => {
     it('generates an id if none provided', () => {
       const h1 = manager.open({ mode: 'dialog', component: StubComponent });
       const h2 = manager.open({ mode: 'floating', component: StubComponent });
+      expect(h1.id).toMatch(/\S/);
+      expect(h2.id).toMatch(/\S/);
       expect(h1.id).not.toBe(h2.id);
     });
 
@@ -88,10 +75,6 @@ describe('SurfaceManager', () => {
       expect(manager.activeDialog.value!.component).toBeUndefined();
     });
   });
-
-  // -----------------------------------------------------------------------
-  // open() — intent-based (resolver)
-  // -----------------------------------------------------------------------
 
   describe('open() — intent-based with resolver', () => {
     it('resolves via a custom resolver returning a component', () => {
@@ -124,7 +107,6 @@ describe('SurfaceManager', () => {
       const m = createManager({
         resolver: () => null,
       });
-      // No built-in registry — should throw "no renderer resolved"
       expect(() => m.open({ kind: 'unknown', mode: 'dialog' })).toThrow('no renderer resolved for kind "unknown"');
     });
 
@@ -135,10 +117,6 @@ describe('SurfaceManager', () => {
       expect(() => m.open({ kind: 'unknown', mode: 'dialog' })).toThrow(/no renderer resolved/);
     });
   });
-
-  // -----------------------------------------------------------------------
-  // open() — validation errors
-  // -----------------------------------------------------------------------
 
   describe('open() — validation errors', () => {
     it('throws if request is null', () => {
@@ -182,10 +160,6 @@ describe('SurfaceManager', () => {
     });
   });
 
-  // -----------------------------------------------------------------------
-  // Replacement lifecycle
-  // -----------------------------------------------------------------------
-
   describe('replacement lifecycle', () => {
     it('replaces an existing dialog and settles the previous handle', async () => {
       const h1 = manager.open({ mode: 'dialog', component: StubComponent });
@@ -215,10 +189,6 @@ describe('SurfaceManager', () => {
     });
   });
 
-  // -----------------------------------------------------------------------
-  // close()
-  // -----------------------------------------------------------------------
-
   describe('close()', () => {
     it('closes by id and resolves with "closed"', async () => {
       const handle = manager.open({ id: 'x', mode: 'dialog', component: StubComponent });
@@ -233,7 +203,7 @@ describe('SurfaceManager', () => {
       const dh = manager.open({ mode: 'dialog', component: StubComponent });
       manager.open({ mode: 'floating', component: StubComponent });
 
-      manager.close(); // should close dialog, not floating
+      manager.close();
       const outcome = await dh.result;
       expect(outcome.status).toBe('closed');
       expect(manager.activeDialog.value).toBeNull();
@@ -252,7 +222,6 @@ describe('SurfaceManager', () => {
     it('passes reason to the outcome', async () => {
       const handle = manager.open({ mode: 'dialog', component: StubComponent });
       manager.close('x-id-not-needed', 'user-cancel');
-      // close by id wasn't matched, so try with actual id
       manager.close(handle.id, 'user-cancel');
 
       const outcome = await handle.result;
@@ -265,10 +234,6 @@ describe('SurfaceManager', () => {
       expect(manager.activeDialog.value).not.toBeNull();
     });
   });
-
-  // -----------------------------------------------------------------------
-  // Content-facing resolve/close on the surface object
-  // -----------------------------------------------------------------------
 
   describe('content-facing resolve/close', () => {
     it('resolve() settles with "submitted", data, and clears the slot', async () => {
@@ -357,10 +322,6 @@ describe('SurfaceManager', () => {
     });
   });
 
-  // -----------------------------------------------------------------------
-  // First settle wins
-  // -----------------------------------------------------------------------
-
   describe('first settle wins', () => {
     it('ignores a second resolve() call', async () => {
       const handle = manager.open({ mode: 'dialog', component: StubComponent });
@@ -396,10 +357,6 @@ describe('SurfaceManager', () => {
     });
   });
 
-  // -----------------------------------------------------------------------
-  // settleAll()
-  // -----------------------------------------------------------------------
-
   describe('settleAll()', () => {
     it('settles all active surfaces and clears slots', async () => {
       const dh = manager.open({ mode: 'dialog', component: StubComponent });
@@ -419,10 +376,6 @@ describe('SurfaceManager', () => {
     });
   });
 
-  // -----------------------------------------------------------------------
-  // destroy()
-  // -----------------------------------------------------------------------
-
   describe('destroy()', () => {
     it('settles all surfaces with "destroyed"', async () => {
       const handle = manager.open({ mode: 'dialog', component: StubComponent });
@@ -440,10 +393,6 @@ describe('SurfaceManager', () => {
       expect(outcome.status).toBe('destroyed');
     });
   });
-
-  // -----------------------------------------------------------------------
-  // Request normalization
-  // -----------------------------------------------------------------------
 
   describe('request normalization', () => {
     it('merges module-level dialog defaults', () => {
@@ -562,10 +511,6 @@ describe('SurfaceManager', () => {
     });
   });
 
-  // -----------------------------------------------------------------------
-  // Resolver call semantics
-  // -----------------------------------------------------------------------
-
   describe('resolver semantics', () => {
     it('resolver receives the normalized request (with generated id)', () => {
       const resolverSpy = vi.fn<SurfaceResolver>(() => ({ type: 'custom', component: StubComponent }));
@@ -588,16 +533,11 @@ describe('SurfaceManager', () => {
     });
   });
 
-  // -----------------------------------------------------------------------
-  // No unhandled promise rejections
-  // -----------------------------------------------------------------------
-
   describe('no unhandled rejections', () => {
     it('handle.result never rejects on replace', async () => {
       const h1 = manager.open({ mode: 'dialog', component: StubComponent });
       manager.open({ mode: 'dialog', component: StubComponent });
 
-      // Should resolve, not reject
       const outcome = await h1.result;
       expect(outcome.status).toBe('replaced');
     });

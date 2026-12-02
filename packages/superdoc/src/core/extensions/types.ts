@@ -27,7 +27,6 @@
  * raw host dispatch, or mutable document DOM nodes — customer writes go through
  * `ctx.doc.*` only.
  */
-
 /**
  * Story locator mirror. Structurally compatible with the Document API
  * `StoryLocator` discriminated union (body, header/footer, footnote, endnote,
@@ -372,10 +371,6 @@ export interface SuperDocDecorationApi {
   invalidate(providerId: string): void;
 }
 
-// ---------------------------------------------------------------------------
-// Visuals (easy authoring layer over the decoration provider runtime)
-// ---------------------------------------------------------------------------
-
 /**
  * A target a visual handle can paint. Accepts a live {@link SuperDocAnchor}, a
  * raw Document API location ({@link SuperDocAnchorTarget}) returned by
@@ -562,10 +557,6 @@ export interface SuperDocExtension<TStorage = Record<string, unknown>> {
 
 /** Alias retained for naming symmetry with other config storage types. */
 export type SuperDocExtensionStorage<TStorage = Record<string, unknown>> = TStorage;
-
-// ---------------------------------------------------------------------------
-// Active-editor extension facet (public command/diagnostics access)
-// ---------------------------------------------------------------------------
 
 /** Diagnostic phase reported by the extension runtime. */
 export type SuperDocExtensionPhase = 'activate' | 'event' | 'command' | 'decoration';

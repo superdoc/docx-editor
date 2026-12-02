@@ -5,15 +5,7 @@
  * visual objects (images, drawings) in the document model.
  */
 
-// ---------------------------------------------------------------------------
-// Object placement
-// ---------------------------------------------------------------------------
-
 export type SDObjectPlacement = 'inline' | 'block' | 'floating';
-
-// ---------------------------------------------------------------------------
-// Accessibility and hyperlink
-// ---------------------------------------------------------------------------
 
 export interface SDObjectHyperlinkTarget {
   href?: string;
@@ -39,10 +31,6 @@ export interface SDAccessibilityInfo {
   /** Optional hover action hyperlink metadata. */
   hoverHyperlink?: SDObjectHyperlinkTarget;
 }
-
-// ---------------------------------------------------------------------------
-// Anchor, wrap, layout
-// ---------------------------------------------------------------------------
 
 export interface SDObjectAnchor {
   relativeX?: 'column' | 'page' | 'margin';
@@ -76,10 +64,6 @@ export interface SDObjectLayout {
   zIndex?: number;
 }
 
-// ---------------------------------------------------------------------------
-// Geometry
-// ---------------------------------------------------------------------------
-
 export interface SDObjectGeometry {
   /** Width in points. */
   width?: number;
@@ -94,10 +78,6 @@ export interface SDObjectGeometry {
   fit?: 'contain' | 'cover' | 'fill' | 'scaleDown';
 }
 
-// ---------------------------------------------------------------------------
-// Media reference
-// ---------------------------------------------------------------------------
-
 export interface SDObjectMediaRef {
   relationshipId?: string;
   embedId?: string;
@@ -107,10 +87,6 @@ export interface SDObjectMediaRef {
   extension?: string;
 }
 
-// ---------------------------------------------------------------------------
-// Compatibility / round-trip fidelity
-// ---------------------------------------------------------------------------
-
 export interface SDObjectCompat {
   /** Optional mc:AlternateContent payload preserved for round-trip fidelity. */
   alternateContent?: Record<string, unknown>;
@@ -119,10 +95,6 @@ export interface SDObjectCompat {
   /** Unmodeled source payload preserved for lossless round-trip. */
   passthrough?: Record<string, unknown>;
 }
-
-// ---------------------------------------------------------------------------
-// Drawing source discriminated union
-// ---------------------------------------------------------------------------
 
 export type SDDrawingSource =
   | {
@@ -147,10 +119,6 @@ export type SDDrawingSource =
       data?: Record<string, unknown>;
     };
 
-// ---------------------------------------------------------------------------
-// Resolved provenance model
-// ---------------------------------------------------------------------------
-
 export interface SDResolvedProperty<T> {
   value: T;
   source: 'docDefaults' | 'style' | 'linkedStyle' | 'tableConditional' | 'direct';
@@ -159,10 +127,6 @@ export interface SDResolvedProperty<T> {
 }
 
 export type SDResolvedProvenance<TProps> = Partial<Record<keyof TProps, SDResolvedProperty<unknown>>>;
-
-// ---------------------------------------------------------------------------
-// Resolved table layout
-// ---------------------------------------------------------------------------
 
 export interface SDResolvedTableLayout {
   /** Table width in points. */

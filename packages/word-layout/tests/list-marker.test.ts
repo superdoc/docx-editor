@@ -42,7 +42,6 @@ describe('computeWordListMarker', () => {
   });
 
   it('normalizes Symbol/Wingdings bullet glyph to the canonical bullet', () => {
-    //  is the Symbol-font bullet codepoint used by Word's default bullet list.
     const manager = createNumberingManager();
     const result = computeWordListMarker({
       definition: baseDef({ numFmt: 'bullet', lvlText: '' }),
@@ -163,7 +162,6 @@ describe('computeWordListMarker', () => {
     const child3 = computeWordListMarker({ definition: lvl1, manager, paragraphOrdinal: 5 });
     expect(child1.listRenderingAttrs.markerText).toBe('1.1.');
     expect(child2.listRenderingAttrs.markerText).toBe('1.2.');
-    // After the lvl0 fires again, lvl1 should restart at its start (1).
     expect(child3.listRenderingAttrs.markerText).toBe('2.1.');
   });
 
@@ -194,12 +192,8 @@ describe('computeWordListMarker', () => {
     const a2 = computeWordListMarker({ definition: def1, manager, paragraphOrdinal: 4 });
 
     expect(a1.counter).toBe(1);
-    // numId 11 with startOverride=5 begins at 5 in its own scope.
     expect(b1.counter).toBe(5);
-    // Second numId 11 paragraph continues from its own numId-scoped history.
     expect(b2.counter).toBe(6);
-    // numId 10 (no override) reads the shared abstract pool, which now
-    // includes numId 11's writes (latest count 6 at pos 3) → next is 7.
     expect(a2.counter).toBe(7);
   });
 
@@ -307,11 +301,9 @@ describe('computeWordListMarker', () => {
       lvlText: '%1.%2',
       ancestorStartSettings: [{ ilvl: 0, start: 2, startOverridden: false }],
     });
-    // Parent emits twice → level 0 counter reaches 3 (start 2, then 3).
     computeWordListMarker({ definition: parent, manager, paragraphOrdinal: 1 });
     computeWordListMarker({ definition: parent, manager, paragraphOrdinal: 2 });
     const r = computeWordListMarker({ definition: child, manager, paragraphOrdinal: 3 });
-    // Ancestor segment is the real counter (3), not the primed start (2).
     expect(r.path).toEqual([3, 1]);
     expect(r.listRenderingAttrs.markerText).toBe('3.1');
   });
@@ -330,8 +322,6 @@ describe('computeWordListMarker', () => {
     const a = computeWordListMarker({ definition: parent, manager, paragraphOrdinal: 1 });
     const b = computeWordListMarker({ definition: child, manager, paragraphOrdinal: 2 });
     expect(a.listRenderingAttrs.markerText).toBe('1');
-    // numId 11's ancestor reads the shared abstract pool (numId 10's counter=1),
-    // not its own primed fallback start (2).
     expect(b.path).toEqual([1, 1]);
     expect(b.listRenderingAttrs.markerText).toBe('1.1');
   });
@@ -349,15 +339,10 @@ describe('computeWordListMarker', () => {
     });
     computeWordListMarker({ definition: parent, manager, paragraphOrdinal: 1 });
     const b = computeWordListMarker({ definition: child, manager, paragraphOrdinal: 2 });
-    // startOverridden scopes the ancestor lookup to numId 11 (no own level-0
-    // counter), so it falls back to the scoped start 7, ignoring numId 10.
     expect(b.path).toEqual([7, 1]);
     expect(b.listRenderingAttrs.markerText).toBe('7.1');
   });
 
-  // SD-4342: Chinese formats through the levelNumberingFormats branch — the
-  // path the v2 adapter always takes. Before the fix this rendered only the
-  // punctuation from lvlText. Zero glyph is U+25CB (○) per Word.
   it('renders chineseCounting markers via level placeholder formats', () => {
     const manager = createNumberingManager();
     const def = baseDef({
@@ -398,11 +383,6 @@ describe('computeWordListMarker', () => {
     expect(r.listRenderingAttrs.markerText).toBe('1.一');
   });
 
-  // Hebrew numbering reaches the marker through both branches of
-  // formatNumberingTemplate. Before the fix, the branch without
-  // levelNumberingFormats dropped the marker entirely, and the branch with them
-  // rendered only the punctuation from lvlText. Expected strings are pinned to
-  // Word 16 (ListFormat.ListString).
   it('renders hebrew1 markers without level placeholder formats', () => {
     const manager = createNumberingManager();
     const def = baseDef({ numFmt: 'hebrew1', start: 14 });
@@ -410,7 +390,6 @@ describe('computeWordListMarker', () => {
     const b = computeWordListMarker({ definition: def, manager, paragraphOrdinal: 2 });
     const c = computeWordListMarker({ definition: def, manager, paragraphOrdinal: 3 });
     expect(a.listRenderingAttrs.markerText).toBe('יד.');
-    // 15 and 16 avoid the divine-name spellings יה and יו.
     expect(b.listRenderingAttrs.markerText).toBe('טו.');
     expect(c.listRenderingAttrs.markerText).toBe('טז.');
   });
@@ -428,7 +407,6 @@ describe('computeWordListMarker', () => {
     expect(b.listRenderingAttrs.markerText).toBe('ק.');
   });
 
-  // Every hebrew2 marker carries a leading U+200F; no hebrew1 marker does.
   it('renders hebrew2 markers via level placeholder formats', () => {
     const manager = createNumberingManager();
     const def = baseDef({
@@ -442,16 +420,12 @@ describe('computeWordListMarker', () => {
     expect(b.listRenderingAttrs.markerText).toBe('\u200fתא.');
   });
 
-  // The widest marker either Hebrew format produces: 18 letters, where a decimal
-  // marker at the same counter would be 3 digits. hebrew2 reaches that width
-  // from 375 onward, so the top of the representable range is one case of it.
   it('renders the widest hebrew2 marker at the top of the range', () => {
     const manager = createNumberingManager();
     const def = baseDef({ numFmt: 'hebrew2', start: 392 });
     const a = computeWordListMarker({ definition: def, manager, paragraphOrdinal: 1 });
     const b = computeWordListMarker({ definition: def, manager, paragraphOrdinal: 2 });
     expect(a.listRenderingAttrs.markerText).toBe('\u200fתתתתתתתתתתתתתתתתתצ.');
-    // 393 is past what Word represents, so the counter restarts from א.
     expect(b.listRenderingAttrs.markerText).toBe('\u200fא.');
   });
 

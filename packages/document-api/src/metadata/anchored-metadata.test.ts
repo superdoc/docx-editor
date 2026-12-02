@@ -56,10 +56,6 @@ const MULTI_SEGMENT_TARGET: TextTarget = {
   ],
 };
 
-// ---------------------------------------------------------------------------
-// attach
-// ---------------------------------------------------------------------------
-
 describe('metadata.attach validation', () => {
   it('accepts a same-block text-range target with a JSON payload + namespace', () => {
     const adapter = makeAdapter();
@@ -202,10 +198,6 @@ describe('metadata.attach validation', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// list
-// ---------------------------------------------------------------------------
-
 describe('metadata.list validation', () => {
   it('accepts no input', () => {
     const adapter = makeAdapter();
@@ -276,10 +268,6 @@ describe('metadata.list validation', () => {
     );
   });
 });
-
-// ---------------------------------------------------------------------------
-// get / update / remove / resolve: id validation
-// ---------------------------------------------------------------------------
 
 describe('metadata.{get,update,remove,resolve} require id', () => {
   it('get accepts a non-empty id', () => {

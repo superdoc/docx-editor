@@ -1,33 +1,3 @@
-/**
- * Position validation (painter-scoped, story-aware, content-free).
- *
- * Replaces the former module-global, text-bearing validator. Its job is
- * unchanged in spirit — observe whether each rendered run carries the
- * coordinates its editing surface needs — but three defects are fixed:
- *
- *  1. PRIVACY: no field in this module ever carries document text, URLs, field
- *     values, source paths, relationship ids, bookmark names, paragraph ids, or
- *     DOM. The former `textPreview` (up to 20 chars of customer text copied to
- *     stderr) is gone. Only content-free STRUCTURAL dimensions are recorded.
- *
- *  2. SCOPE: the collector is owned by a single `DomPainter` instance, not a
- *     module global, so the live surface and a fresh-state oracle never mix
- *     counts.
- *
- *  3. STORY AWARENESS: a v1-era "every run needs a document-global PM span"
- *     assertion is replaced by a per-run requirement derived from the host's
- *     coordinate model and the run's story. A v2 header/footer/note run has a
- *     named story and legitimately has no document-global PM — that is
- *     `pm-not-applicable`, not a warning.
- *
- * Dark-observability contract (mirrors `paintWorkAttribution`): disabled unless
- * a painter opts in via `PositionValidationOptions.enabled`. When disabled,
- * `record()` is a single branch with no allocation. When enabled it counts into
- * bounded aggregate keys (<=64 structural groups) and drains via `consume()`.
- * Console output obeys an explicit policy (`off | summary | verbose`) — never
- * `NODE_ENV`.
- */
-
 import type { LayoutStoryKind, LayoutStoryLocator } from '@superdoc/contracts';
 
 /**
@@ -90,7 +60,6 @@ const ALL_REQUIREMENTS: readonly RunCoordinateRequirement[] = [
   'not-addressable',
 ];
 
-/** Bounded caps (see the plan's volume budgets). */
 const MAX_GROUPS = 64;
 const MAX_UNEXPECTED_KEYS = 20;
 const MAX_VERBOSE_LINES = 20;
@@ -200,7 +169,6 @@ export const resolveStoryKind = (
   story: LayoutStoryLocator | undefined,
 ): LayoutStoryKind => {
   if (story) return story.kind;
-  // No story locator: body is the only surface that legitimately omits one.
   return section === 'body' ? 'body' : section;
 };
 
@@ -215,10 +183,8 @@ export const classifyRequirement = (
 ): RunCoordinateRequirement => {
   if (renderOnly) return 'visual-only';
   if (coordinateModel === 'legacy-pm') return 'legacy-pm-required';
-  // editor-neutral-story (v2)
   switch (storyKind) {
     case 'body':
-      // v2 body carries compatibility PM spans during migration.
       return 'legacy-pm-required';
     case 'header':
     case 'footer':
@@ -228,25 +194,16 @@ export const classifyRequirement = (
       return 'story-identity-required';
     case 'unknown':
     default:
-      // Fail closed. Never treat an unknown story as body.
       return 'not-addressable';
   }
 };
 
-/**
- * Evaluate the observation against its requirement. Returns `null` when valid,
- * or a structural issue code. Content-free.
- */
 const evaluate = (
   obs: RunPositionObservation,
   requirement: RunCoordinateRequirement,
   storyKind: LayoutStoryKind,
   storyNamed: boolean,
 ): PositionValidationCode | null => {
-  // Textboxes are nested stories: they can live in body, header, or footer
-  // geometry while retaining their own editor-neutral story identity. Other
-  // cross-section combinations indicate that a fragment inherited the wrong
-  // render context.
   if (
     (obs.section === 'body' && (storyKind === 'header' || storyKind === 'footer')) ||
     (obs.section === 'header' && storyKind !== 'header' && storyKind !== 'textbox') ||
@@ -273,8 +230,6 @@ const evaluate = (
       return null;
     }
     case 'story-identity-required': {
-      // A named furniture/note story must carry a resolvable identity. Body-kind
-      // here would mean a misroute; unknown is caught by not-addressable.
       if (storyKind === 'unknown') return 'unexpected-story';
       if (!storyNamed && storyKind !== 'body') return 'identity-missing';
       return null;
@@ -368,7 +323,6 @@ export class PositionValidationCollector {
   }
 
   record(obs: RunPositionObservation): void {
-    // The one production branch. No allocation, no work when dark.
     if (!this.enabled) return;
 
     const storyKind = resolveStoryKind(obs.section, obs.story);
@@ -433,7 +387,7 @@ export class PositionValidationCollector {
 
   /** Verbose-mode: one content-free warning per NEW structural key, capped. */
   private emitVerbose(keyBase: PositionValidationStructuralKey, code: PositionValidationCode, keyStr: string): void {
-    if (this.policy !== 'verbose') return; // 'summary' emits once at consume().
+    if (this.policy !== 'verbose') return;
     const codeKey = `${keyStr}|${code}`;
     if (this.verboseKeysSeen!.has(codeKey)) return;
     this.verboseKeysSeen!.add(codeKey);
@@ -442,7 +396,6 @@ export class PositionValidationCollector {
       return;
     }
     this.verboseLines += 1;
-    // Content-free: only the structural tuple + code.
     console.warn('[position-validation] unexpected run coordinate coverage', {
       coordinateModel: keyBase.coordinateModel,
       requirement: keyBase.requirement,
@@ -461,7 +414,6 @@ export class PositionValidationCollector {
     const summary = this.buildSummary();
 
     if (this.policy === 'summary' && summary.issues > 0) {
-      // At most one content-free line per completed pass.
       console.warn('[position-validation] pass coverage summary', {
         coordinateModel: summary.coordinateModel,
         paintKind: summary.paintKind,

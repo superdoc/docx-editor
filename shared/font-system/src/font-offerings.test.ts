@@ -13,7 +13,6 @@ import {
 } from './font-offerings';
 import { SUBSTITUTION_EVIDENCE } from './substitution-evidence';
 
-/** No-pack toolbar baseline: one common Word font per CSS generic, each with a generic CSS fallback. */
 const EXPECTED_BASELINE = ['Arial', 'Courier New', 'Times New Roman'];
 
 const EXPECTED_DEFAULTS = ['Arial', 'Calibri', 'Courier New', 'Helvetica', 'Times New Roman'];
@@ -42,14 +41,6 @@ const EXPECTED_BUILT_IN_TOOLBAR = [
   'Verdana',
 ];
 
-/**
- * Must NOT appear as DEFAULT options yet. Aptos has no clone, Cambria/Georgia/Cooper Black/
- * Baskerville Old Face/Arial Black/Arial Narrow/Century/Century Gothic/Century Schoolbook/ITC
- * Bookman are qualified/category rows, Arial MT/Courier/Times are supported aliases, and Calibri
- * Light/Tahoma/Trebuchet MS/Garamond/Comic Sans MS/Brush Script MT/Gill Sans MT Condensed/Lucida
- * Console/Consolas/Verdana/Segoe UI are category fallbacks. Some may be explicit built-in picker
- * choices, but none should become silent strict defaults.
- */
 const NOT_DEFAULT_YET = [
   'Aptos',
   'Arial MT',
@@ -93,7 +84,6 @@ describe('font offerings', () => {
   });
 
   it('built-in toolbar offerings default to the conservative no-pack baseline', () => {
-    // No activation (and the explicit BASELINE_BUNDLED) = no pack configured = the baseline (one per generic).
     expect(getBuiltInToolbarFontOfferings().map((o) => o.logicalFamily)).toEqual(EXPECTED_BASELINE);
     expect(getBuiltInToolbarFontOfferings(BASELINE_BUNDLED).map((o) => o.logicalFamily)).toEqual(EXPECTED_BASELINE);
   });
@@ -116,8 +106,6 @@ describe('font offerings', () => {
     expect(excluded).toContain('Calibri');
     expect(excluded.length).toBe(EXPECTED_BUILT_IN_TOOLBAR.length - 2);
 
-    // include is an allow-list, applied within the offered set (names outside it stay non-default
-    // toolbar options - use modules.toolbar.fonts for those).
     const included = getBuiltInToolbarFontOfferings(
       createBundledActivation({ packConfigured: true, include: ['Calibri', 'Georgia', 'Arial'] }),
     ).map((o) => o.logicalFamily);
@@ -241,47 +229,22 @@ describe('font offerings', () => {
     });
   });
 
-  it('getDefaultFontFamilyOptions returns the baseline by default (logical label + logical stack)', () => {
-    expect(getDefaultFontFamilyOptions()).toEqual([
-      { label: 'Arial', value: 'Arial, sans-serif' },
-      { label: 'Courier New', value: 'Courier New, monospace' },
-      { label: 'Times New Roman', value: 'Times New Roman, serif' },
-    ]);
-  });
-
-  it('getDefaultFontFamilyOptions returns the full set when the pack is configured', () => {
-    expect(getDefaultFontFamilyOptions(FULLY_ACTIVE_BUNDLED)).toEqual([
-      { label: 'Arial', value: 'Arial, sans-serif' },
-      { label: 'Arial Black', value: 'Arial Black, sans-serif' },
-      { label: 'Arial Narrow', value: 'Arial Narrow, sans-serif' },
-      { label: 'Baskerville Old Face', value: 'Baskerville Old Face, serif' },
-      { label: 'Bookman Old Style', value: 'Bookman Old Style, serif' },
-      { label: 'Brush Script MT', value: 'Brush Script MT, serif' },
-      { label: 'Calibri', value: 'Calibri, sans-serif' },
-      { label: 'Century', value: 'Century, serif' },
-      { label: 'Century Gothic', value: 'Century Gothic, sans-serif' },
-      { label: 'Comic Sans MS', value: 'Comic Sans MS, sans-serif' },
-      { label: 'Cooper Black', value: 'Cooper Black, serif' },
-      { label: 'Courier New', value: 'Courier New, monospace' },
-      { label: 'Garamond', value: 'Garamond, serif' },
-      { label: 'Georgia', value: 'Georgia, serif' },
-      { label: 'Gill Sans MT Condensed', value: 'Gill Sans MT Condensed, sans-serif' },
-      { label: 'Helvetica', value: 'Helvetica, sans-serif' },
-      { label: 'Lucida Console', value: 'Lucida Console, monospace' },
-      { label: 'Segoe UI', value: 'Segoe UI, sans-serif' },
-      { label: 'Tahoma', value: 'Tahoma, sans-serif' },
-      { label: 'Times New Roman', value: 'Times New Roman, serif' },
-      { label: 'Trebuchet MS', value: 'Trebuchet MS, sans-serif' },
-      { label: 'Verdana', value: 'Verdana, sans-serif' },
-    ]);
+  it('getDefaultFontFamilyOptions lists the baseline without a pack and the full set with one', async () => {
+    const section = (title: string, options: readonly { label: string; value: string }[]): string =>
+      [title, ...options.map((o) => `  ${o.label} -> ${o.value}`)].join('\n');
+    const recording = [
+      section('no pack configured', getDefaultFontFamilyOptions()),
+      section('pack configured', getDefaultFontFamilyOptions(FULLY_ACTIVE_BUNDLED)),
+    ].join('\n\n');
+    await expect(`${recording}\n`).toMatchFileSnapshot('./__snapshots__/font-offerings/toolbar-font-options.txt');
   });
 
   it('render stack uses the bundled physical clone for an accurate preview', () => {
     const calibri = getDefaultFontOfferings().find((o) => o.logicalFamily === 'Calibri');
     expect(calibri).toBeDefined();
     if (!calibri) return;
-    expect(fontOfferingStack(calibri)).toBe('Calibri, sans-serif'); // logical: stored / applied
-    expect(fontOfferingRenderStack(calibri)).toBe('Carlito, sans-serif'); // physical: dropdown preview
+    expect(fontOfferingStack(calibri)).toBe('Calibri, sans-serif');
+    expect(fontOfferingRenderStack(calibri)).toBe('Carlito, sans-serif');
   });
 
   it('uses the CSS generic category supplied by DocFonts evidence', () => {
@@ -328,7 +291,6 @@ describe('warnUnknownBundledSelection', () => {
 
   it('does not warn about unknown names on the discarded exclude side when both are set', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    // include wins, so the exclude (a typo) is discarded - its names must not trigger a typo warning.
     warnUnknownBundledSelection({ include: ['Calibri'], exclude: ['Xyzzy'] });
     expect(warn).toHaveBeenCalledWith(expect.stringMatching(/not both/));
     expect(warn.mock.calls.some((c) => /is not a bundled font/.test(String(c[0])))).toBe(false);
@@ -337,8 +299,6 @@ describe('warnUnknownBundledSelection', () => {
 
   it('an empty (or malformed) but provided include still wins: the discarded exclude is not flagged', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    // include is PROVIDED, so it wins and exclude is discarded at runtime even though include is empty;
-    // the discarded exclude's typo must not be flagged as if curating it had an effect.
     warnUnknownBundledSelection({ include: [], exclude: ['Xyzzy'] });
     expect(warn.mock.calls.some((c) => /is not a bundled font/.test(String(c[0])))).toBe(false);
     warn.mockRestore();
@@ -346,7 +306,6 @@ describe('warnUnknownBundledSelection', () => {
 
   it('coerces a non-array include (raw JS) - warns about the shape, never spreads it into characters', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    // A bare string must warn once about the wrong shape, not a per-character "unknown font" warning.
     warnUnknownBundledSelection({ include: 'Calibri' as unknown as string[] });
     expect(warn).toHaveBeenCalledTimes(1);
     expect(warn.mock.calls[0][0]).toMatch(/fonts\.bundled\.include must be an array/);
@@ -359,7 +318,6 @@ describe('sanitizeBundledSelection / deriveBundledActivationForConfig (raw curat
   it('drops unknown names but preserves the include / exclude keys', () => {
     expect(sanitizeBundledSelection({ include: ['Calibri', 'Xyzzy'] })).toEqual({ include: ['Calibri'] });
     expect(sanitizeBundledSelection({ exclude: ['Cooper Black', 'Nope'] })).toEqual({ exclude: ['Cooper Black'] });
-    // An all-unknown include keeps the (now empty) key, so include-wins precedence still applies downstream.
     expect(sanitizeBundledSelection({ include: ['Xyzzy'] })).toEqual({ include: [] });
     expect(sanitizeBundledSelection(undefined)).toBeUndefined();
   });

@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vite-plus/test';
+import { ENGLISH_I18N } from './i18n/create-i18n.js';
 
 const createAppMock = vi.fn();
 const createPiniaMock = vi.fn();
@@ -72,7 +73,7 @@ describe('createSuperdocVueApp', () => {
     const { app, originalUnmount } = setupAppMocks();
     const { createSuperdocVueApp } = await import('./create-app.js');
 
-    createSuperdocVueApp({ disablePiniaDevtools: true, highContrastMode });
+    createSuperdocVueApp({ disablePiniaDevtools: true, highContrastMode, i18n: ENGLISH_I18N });
 
     const hook = globalThis.__VUE_DEVTOOLS_GLOBAL_HOOK__;
     expect(hook.emit('devtools-plugin:setup', { id: 'dev.esm.pinia', app }, vi.fn())).toBeUndefined();
@@ -94,7 +95,7 @@ describe('createSuperdocVueApp', () => {
     const { app, originalUnmount } = setupAppMocks();
     const { createSuperdocVueApp } = await import('./create-app.js');
 
-    createSuperdocVueApp({ disablePiniaDevtools: false, highContrastMode });
+    createSuperdocVueApp({ disablePiniaDevtools: false, highContrastMode, i18n: ENGLISH_I18N });
 
     const hook = globalThis.__VUE_DEVTOOLS_GLOBAL_HOOK__;
     expect(hook.emit('devtools-plugin:setup', { id: 'dev.esm.pinia', app }, vi.fn())).toBe('emitted');
@@ -113,7 +114,7 @@ describe('createSuperdocVueApp', () => {
     });
 
     const { createSuperdocVueApp } = await import('./create-app.js');
-    createSuperdocVueApp({ disablePiniaDevtools: true, highContrastMode });
+    createSuperdocVueApp({ disablePiniaDevtools: true, highContrastMode, i18n: ENGLISH_I18N });
 
     expect(globalThis.__VUE_DEVTOOLS_PLUGINS__).toHaveLength(0);
   });
@@ -131,7 +132,7 @@ describe('createSuperdocVueApp', () => {
     });
 
     const { createSuperdocVueApp } = await import('./create-app.js');
-    createSuperdocVueApp({ disablePiniaDevtools: true, highContrastMode });
+    createSuperdocVueApp({ disablePiniaDevtools: true, highContrastMode, i18n: ENGLISH_I18N });
 
     expect(globalThis.__VUE_DEVTOOLS_PLUGINS__).toHaveLength(1);
     expect(globalThis.__VUE_DEVTOOLS_PLUGINS__[0][0].app).toBe(otherApp);
@@ -146,7 +147,7 @@ describe('createSuperdocVueApp', () => {
     });
 
     const { createSuperdocVueApp } = await import('./create-app.js');
-    createSuperdocVueApp({ disablePiniaDevtools: false, highContrastMode });
+    createSuperdocVueApp({ disablePiniaDevtools: false, highContrastMode, i18n: ENGLISH_I18N });
 
     expect(globalThis.__VUE_DEVTOOLS_PLUGINS__).toHaveLength(1);
   });
@@ -155,7 +156,7 @@ describe('createSuperdocVueApp', () => {
     const { app } = setupAppMocks();
     const { createSuperdocVueApp } = await import('./create-app.js');
 
-    createSuperdocVueApp({ disablePiniaDevtools: true, highContrastMode });
+    createSuperdocVueApp({ disablePiniaDevtools: true, highContrastMode, i18n: ENGLISH_I18N });
 
     const queue = globalThis.__VUE_DEVTOOLS_PLUGINS__;
     expect(queue).toBeInstanceOf(Array);
@@ -174,7 +175,7 @@ describe('createSuperdocVueApp', () => {
     const { app } = setupAppMocks();
     const { createSuperdocVueApp } = await import('./create-app.js');
 
-    createSuperdocVueApp({ disablePiniaDevtools: true, highContrastMode });
+    createSuperdocVueApp({ disablePiniaDevtools: true, highContrastMode, i18n: ENGLISH_I18N });
 
     const replacementQueue = [];
     globalThis.__VUE_DEVTOOLS_PLUGINS__ = replacementQueue;
@@ -192,7 +193,7 @@ describe('createSuperdocVueApp', () => {
     const { app } = setupAppMocks();
     const { createSuperdocVueApp } = await import('./create-app.js');
 
-    createSuperdocVueApp({ disablePiniaDevtools: true, highContrastMode });
+    createSuperdocVueApp({ disablePiniaDevtools: true, highContrastMode, i18n: ENGLISH_I18N });
 
     const emitSpy = vi.fn(() => 'emitted');
     globalThis.__VUE_DEVTOOLS_GLOBAL_HOOK__ = { emit: emitSpy };
@@ -214,7 +215,7 @@ describe('createSuperdocVueApp', () => {
     const { app } = setupAppMocks();
     const { createSuperdocVueApp } = await import('./create-app.js');
 
-    createSuperdocVueApp({ disablePiniaDevtools: true, highContrastMode });
+    createSuperdocVueApp({ disablePiniaDevtools: true, highContrastMode, i18n: ENGLISH_I18N });
 
     const descriptorDuringSuppression = Object.getOwnPropertyDescriptor(globalThis, '__VUE_DEVTOOLS_PLUGINS__');
     expect(typeof descriptorDuringSuppression?.get).toBe('function');
@@ -236,7 +237,9 @@ describe('createSuperdocVueApp', () => {
     });
     const { createSuperdocVueApp } = await import('./create-app.js');
 
-    expect(() => createSuperdocVueApp({ disablePiniaDevtools: true, highContrastMode })).toThrow('app init failed');
+    expect(() => createSuperdocVueApp({ disablePiniaDevtools: true, highContrastMode, i18n: ENGLISH_I18N })).toThrow(
+      'app init failed',
+    );
 
     const hook = globalThis.__VUE_DEVTOOLS_GLOBAL_HOOK__;
     expect(hook.emit('devtools-plugin:setup', { id: 'dev.esm.pinia', app }, vi.fn())).toBe('emitted');

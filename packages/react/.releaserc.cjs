@@ -1,18 +1,9 @@
 const {
   createCommitAnalyzer,
   createReleaseNotesGenerator,
-} = require('../../scripts/semantic-release/strict-breaking-parser.cjs');
+} = require('../../scripts/semantic-release/strict-breaking-parser.mts');
 
-/*
- * Commit filter: react declares `superdoc` in dependencies (not
- * peerDependencies), so existing consumers with lockfiles won't pick up a
- * new core version until react republishes. Expand commit analysis into
- * core paths so semantic-release triggers a react release on core changes.
- *
- * When react migrates `superdoc` to peerDependencies, narrow this to
- * packages/react only. See .github/package-impact-map.md.
- */
-require('../../scripts/semantic-release/patch-commit-filter.cjs')([
+require('../../scripts/semantic-release/patch-commit-filter.mts').patchCommitFilter([
   'packages/react',
   'packages/superdoc',
   'packages/layout-engine',
@@ -31,15 +22,9 @@ const branches = [
 
 const isPrerelease = branches.some((b) => typeof b === 'object' && b.name === branch && b.prerelease);
 
-// stable -> main syncs (real merges) re-attribute prereleases to PRs already shipped on @latest.
-// Gate per-PR/issue success comments off on prereleases to avoid duplicate "shipped" comments.
 const shouldCommentOnRelease = !isPrerelease;
-// Linear release comments are the shipped-version breadcrumb inside Linear
-// itself, so keep them on for prereleases even while GitHub PR comments stay
-// gated separately.
 const shouldCommentOnLinearRelease = true;
 
-// Use AI-powered notes for stable releases, conventional generator for prereleases
 const notesPlugin = isPrerelease ? createReleaseNotesGenerator() : ['semantic-release-ai-notes', { style: 'concise' }];
 
 const config = {
@@ -47,9 +32,6 @@ const config = {
   tagFormat: 'react-v${version}',
   plugins: [
     createCommitAnalyzer({
-      // Cap at minor — react declares superdoc in dependencies, so
-      // upstream breaking changes don't break react's own public API.
-      // Prevents accidental major bumps from superdoc feat!/BREAKING CHANGE commits.
       releaseRules: [
         { breaking: true, release: 'minor' },
         { type: 'feat', release: 'minor' },
@@ -60,7 +42,7 @@ const config = {
     }),
     notesPlugin,
     ['semantic-release-pnpm', { npmPublish: false }],
-    '../../scripts/publish-react.cjs',
+    '../../scripts/publish-react.mts',
   ],
 };
 
@@ -74,9 +56,8 @@ if (!isPrerelease) {
   ]);
 }
 
-// Linear integration - labels issues with version on release
 config.plugins.push([
-  '../../scripts/semantic-release/linear-commit-sync.cjs',
+  '../../scripts/semantic-release/linear-commit-sync.mts',
   { teamKeys: ['SD'], addComment: shouldCommentOnLinearRelease, packageName: 'react' },
 ]);
 

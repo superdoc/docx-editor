@@ -455,7 +455,6 @@ describe('incrementalLayout progressive execution', () => {
       } else expect(result.layoutReuse?.tailDisposition).toBe('relaid-to-document-end');
 
       if (restamp && !foreignSource) {
-        // A fresh terminal plane has no pending debt: the next edit can adopt its exact tail.
         const completed = result;
         const completedLayout = { ...completed.layout, layoutEpoch: 2 };
         const next = after.map((block, index) =>

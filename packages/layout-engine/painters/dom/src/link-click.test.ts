@@ -2,12 +2,6 @@ import { describe, expect, it, beforeEach, afterEach } from 'vite-plus/test';
 import { createTestPainter as createDomPainter } from './_test-utils.js';
 import type { FlowBlock, Measure, Layout } from '@superdoc/contracts';
 
-/**
- * Tests for link rendering in DomPainter.
- *
- * Note: Click event handling has been moved to EditorInputManager via event delegation.
- * These tests verify that links are rendered with correct attributes for delegation to work.
- */
 describe('DomPainter - Link Rendering', () => {
   let container: HTMLDivElement;
 
@@ -88,7 +82,6 @@ describe('DomPainter - Link Rendering', () => {
     expect(linkElement.href).toBe('https://example.com/');
     expect(linkElement.target).toBe('_blank');
     expect(linkElement.textContent).toBe('Click here');
-    // Verify accessibility attributes for event delegation
     expect(linkElement.getAttribute('role')).toBe('link');
     expect(linkElement.getAttribute('tabindex')).toBe('0');
   });
@@ -228,7 +221,6 @@ describe('DomPainter - Link Rendering', () => {
     const linkElement = container.querySelector('a.superdoc-link') as HTMLAnchorElement;
     expect(linkElement).toBeTruthy();
     expect(linkElement.href).toBe('https://simple.com/');
-    // External links automatically get target and rel for security
     expect(linkElement.target).toBe('_blank');
     expect(linkElement.rel).toBe('noopener noreferrer');
   });
@@ -387,7 +379,6 @@ describe('DomPainter - Link Rendering', () => {
     const painter = createDomPainter({ blocks: [mixedBlock], measures: [measure] });
     painter.paint(layout, container);
 
-    // Should have one link and spans for regular text
     const linkElements = container.querySelectorAll('a.superdoc-link');
     expect(linkElements.length).toBe(1);
 

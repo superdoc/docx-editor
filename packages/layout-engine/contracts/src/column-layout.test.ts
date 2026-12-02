@@ -104,8 +104,6 @@ describe('normalizeColumnLayout', () => {
   });
 
   it('does not scale explicit widths; authored widths are preserved (SD-2629 step 4)', () => {
-    // Word renders authored column widths as-is and leaves trailing space when they underfill, so
-    // [100, 200] in a 600px content area stays [100, 200] rather than stretching to [200, 400].
     expect(normalizeColumnLayout({ count: 2, gap: 24, widths: [100, 200], equalWidth: false }, 624)).toEqual({
       count: 2,
       gap: 24,
@@ -117,10 +115,6 @@ describe('normalizeColumnLayout', () => {
   });
 
   it('does not scale DOWN overfull explicit widths either; authored widths overflow (SD-2629, Word-verified)', () => {
-    // Word keeps authored explicit widths even when they EXCEED the content area: a Word probe of two
-    // 360pt columns + 36pt gap in a 468pt content box renders both at 360pt, with column 2 overflowing
-    // off the page edge (Word re-saves the w:cols unchanged). So normalize must not scale down either -
-    // [200, 400] in a 300px content box stays [200, 400] (overfull), matching Word's overflow.
     expect(normalizeColumnLayout({ count: 2, gap: 24, widths: [200, 400], equalWidth: false }, 300)).toEqual({
       count: 2,
       gap: 24,
@@ -132,7 +126,6 @@ describe('normalizeColumnLayout', () => {
   });
 
   it('ignores widths when equalWidth is omitted and divides evenly (SD-2324: omitted = equal mode)', () => {
-    // Omitted equalWidth is equal mode in Word; any widths present are not authoritative.
     expect(normalizeColumnLayout({ count: 2, gap: 24, widths: [100, 200] }, 624)).toEqual({
       count: 2,
       gap: 24,
@@ -154,8 +147,6 @@ describe('normalizeColumnLayout', () => {
   });
 
   it('clamps count to the explicit-widths length when w:num exceeds it (SD-2324 F8)', () => {
-    // w:num="4" with only two explicit widths: the surplus columns have no width and must not
-    // be synthesized as ~0px slivers (the F8 phantom-column bug). Clamp to the two real columns.
     expect(normalizeColumnLayout({ count: 4, gap: 48, widths: [192, 384], equalWidth: false }, 624)).toEqual({
       count: 2,
       gap: 48,
@@ -221,16 +212,12 @@ describe('getColumnGeometry + geometry helpers (SD-2629)', () => {
   });
 
   it('lets per-column gaps drive geometry (SD-2629 step 4)', () => {
-    // gaps[i] is the gap after column i; geometry uses it instead of the uniform scalar gap.
     const geom = getColumnGeometry({ count: 2, gap: 24, widths: [300, 300], gaps: [999], width: 300 });
     expect(geom[0].gapAfter).toBe(999);
     expect(geom[1].x).toBe(300 + 999);
   });
 
   it('expands an equal-mode layout with no widths array to `count` columns (SD-2629 regression)', () => {
-    // A hand-built equal-mode layout (column-balancing) carries only the scalar `width`, no widths
-    // array. Geometry must still yield `count` columns; collapsing to a single column mapped every
-    // index past 0 onto column 0's x, stacking balanced multi-column content on the left margin.
     const geom = getColumnGeometry({ count: 2, gap: 48, width: 288 });
     expect(geom).toEqual([
       { index: 0, x: 0, width: 288, gapAfter: 48 },
@@ -335,23 +322,16 @@ describe('resolveColumnLayout (SD-2629)', () => {
       gap: 20,
       equalWidth: true,
     });
-    // Omitted equalWidth is equal mode too.
     expect(resolveColumnLayout({ count: 2, gap: 20, widths: [100, 200] })).toEqual({ count: 2, gap: 20 });
   });
 
   it('drops unusable widths by record, not by position, and stays idempotent (SD-2629)', () => {
-    // resolveColumnCount counts usable widths ([192, 384] -> 2). A positional slice would keep the
-    // leading 0 and drop the valid 384 ([0, 192]); that metadata re-resolves to count 1, so the
-    // fill (count 2) and the render metadata disagree. Record-filtering keeps [192, 384].
     const resolved = resolveColumnLayout({ count: 3, gap: 20, widths: [0, 192, 384], equalWidth: false });
     expect(resolved).toEqual({ count: 2, gap: 20, widths: [192, 384], equalWidth: false });
-    // Resolving the resolved metadata is a no-op (idempotent), which the positional slice was not.
     expect(resolveColumnLayout(resolved)).toEqual(resolved);
   });
 
   it('keeps the gap following each surviving column when an unusable width is dropped (SD-2629)', () => {
-    // gaps[i] is the gap after column i. Dropping the leading 0-width column must keep the gap that
-    // sits between the surviving columns (after col 1 = 30), not the dropped column's gap (10).
     expect(
       resolveColumnLayout({ count: 3, gap: 20, widths: [0, 192, 384], gaps: [10, 30], equalWidth: false }),
     ).toEqual({ count: 2, gap: 20, widths: [192, 384], gaps: [30], equalWidth: false });
@@ -410,7 +390,6 @@ describe('columnRenderLayoutsEqual (SD-2629)', () => {
 });
 
 describe('RTL section column order', () => {
-  /** A4 body: 602px of content, two equal columns, 48px gutter (720tw). */
   const twoEqual = (direction?: 'ltr' | 'rtl'): ColumnLayout => ({
     count: 2,
     gap: 48,
@@ -421,18 +400,15 @@ describe('RTL section column order', () => {
     const ltr = getColumnGeometry(normalizeColumnLayout(twoEqual(), 602));
     const rtl = getColumnGeometry(normalizeColumnLayout(twoEqual('rtl'), 602));
 
-    // Fill order is the index; only the painted x moves.
     expect(ltr.map((col) => col.index)).toEqual([0, 1]);
     expect(rtl.map((col) => col.index)).toEqual([0, 1]);
     expect(ltr.map((col) => col.x)).toEqual([0, 325]);
     expect(rtl.map((col) => col.x)).toEqual([325, 0]);
-    // Widths and the strip's total span are untouched by the mirror.
     expect(rtl.map((col) => col.width)).toEqual(ltr.map((col) => col.width));
     expect(Math.max(...rtl.map((col) => col.x + col.width))).toBe(602);
   });
 
   it('leaves an LTR layout exactly where it was', () => {
-    // The regression that matters most: every existing producer omits `direction`.
     expect(getColumnGeometry(normalizeColumnLayout(twoEqual(), 602))).toEqual(
       getColumnGeometry(normalizeColumnLayout({ count: 2, gap: 48 }, 602)),
     );
@@ -444,15 +420,11 @@ describe('RTL section column order', () => {
   });
 
   it('pins a single underfilling explicit column to the RIGHT margin', () => {
-    // One column has no order to flip, but it still has a side. `<w:cols w:num="1" w:equalWidth="0">`
-    // with an authored width narrower than the body leaves slack, and in an RTL section that slack
-    // belongs on the left — the same axis rule the multi-column strip follows.
     const rtl = getColumnGeometry(
       normalizeColumnLayout({ count: 1, gap: 0, equalWidth: false, widths: [200], direction: 'rtl' }, 602),
     );
     expect(rtl).toEqual([{ index: 0, x: 402, width: 200, gapAfter: 0 }]);
 
-    // LTR keeps the slack on the right, as before.
     const ltr = getColumnGeometry(normalizeColumnLayout({ count: 1, gap: 0, equalWidth: false, widths: [200] }, 602));
     expect(ltr).toEqual([{ index: 0, x: 0, width: 200, gapAfter: 0 }]);
   });
@@ -469,24 +441,16 @@ describe('RTL section column order', () => {
     };
     const rtl = getColumnGeometry(normalizeColumnLayout(columns, 602));
 
-    // Fill order still runs 0,1,2; the strip is laid out right to left from the right margin.
     expect(rtl.map((col) => col.index)).toEqual([0, 1, 2]);
     expect(rtl.map((col) => col.x)).toEqual([502, 332, 92]);
-    // Column 0's right edge is the right margin, and each separator is the midpoint of the gutter
-    // between the columns it actually separates.
     expect(rtl[0].x + rtl[0].width).toBe(602);
     expect(getColumnSeparatorPositions(rtl, 0)).toEqual([492, 312]);
-    // Hit testing descends with the index and every column claims its own span.
     expect(getColumnAtX(rtl, 550)).toBe(0);
     expect(getColumnAtX(rtl, 400)).toBe(1);
     expect(getColumnAtX(rtl, 150)).toBe(2);
   });
 
   it('clamps a negative per-column gap so an LTR layout cannot read as mirrored', () => {
-    // OOXML cannot express a negative gutter (`w:space` is unsigned), but a host-built layout can.
-    // Left unclamped, `gaps: [-100]` pulls column 1 back behind column 0 and the direction-aware
-    // consumers — which infer the axis from x monotonicity — would answer hit tests as if the
-    // upright layout were mirrored.
     const ltr = getColumnGeometry(
       normalizeColumnLayout({ count: 2, gap: 0, equalWidth: false, widths: [50, 50], gaps: [-100] }, 602),
     );
@@ -496,11 +460,6 @@ describe('RTL section column order', () => {
   });
 
   it('pins an underfilling explicit strip to the RIGHT margin, not the left', () => {
-    // Word does not scale authored widths to fill the content area, so two 192px columns in a 602px
-    // body leave 170px of slack. In LTR the slack falls on the right; mirrored, it must fall on the
-    // left. Mirroring about the strip's own span instead of the content area would leave the whole
-    // strip pinned left and merely swap the columns inside it — the document would still read as
-    // left-aligned, which is the bug this whole change exists to fix.
     const columns: ColumnLayout = {
       count: 2,
       gap: 48,
@@ -511,14 +470,11 @@ describe('RTL section column order', () => {
     const rtl = getColumnGeometry(normalizeColumnLayout(columns, 602));
 
     expect(rtl.map((col) => col.x)).toEqual([410, 170]);
-    // Column 0's right edge is the right margin; the slack is on the left.
     expect(rtl[0].x + rtl[0].width).toBe(602);
     expect(Math.min(...rtl.map((col) => col.x))).toBe(170);
   });
 
   it('lets an overfull explicit strip run past the LEFT margin', () => {
-    // The mirror image of the documented LTR overflow: authored widths are not scaled down either,
-    // so the strip runs off the far margin — which in RTL is the left one.
     const columns: ColumnLayout = {
       count: 2,
       gap: 24,
@@ -543,8 +499,6 @@ describe('RTL section column order', () => {
     };
     const rtl = getColumnGeometry(normalizeColumnLayout(columns, 602));
 
-    // Column 1 (left) spans [0,352], column 0 (right) spans [402,602]; the gutter is 352..402
-    // and the separator sits at its midpoint.
     expect(rtl[0]).toEqual({ index: 0, x: 402, width: 200, gapAfter: 50, separatorX: 377 });
     expect(rtl[1]).toEqual({ index: 1, x: 0, width: 352, gapAfter: 0 });
     expect(getColumnSeparatorPositions(rtl, 96)).toEqual([473]);
@@ -553,37 +507,22 @@ describe('RTL section column order', () => {
   it('resolves a point to the column that visually contains it', () => {
     const rtl = getColumnGeometry(normalizeColumnLayout(twoEqual('rtl'), 602));
 
-    // Right half is the FIRST column now; left half is the second.
     expect(getColumnAtX(rtl, 400)).toBe(0);
     expect(getColumnAtX(rtl, 100)).toBe(1);
-    // Edges stay inside their own column.
     expect(getColumnAtX(rtl, 602)).toBe(0);
     expect(getColumnAtX(rtl, 0)).toBe(1);
-    // A point in the gutter belongs to the column preceding it in fill order — the same rule the
-    // LTR branch applies, mirrored. This is what keeps a drag crossing the gutter from jumping.
     expect(getColumnAtX(rtl, 300)).toBe(0);
   });
 
   it('resolves an RTL column boundary the same way containment does', () => {
-    // `w:space="0"` (ECMA-376 §17.6.3) makes adjacent columns share an edge, which is the one point
-    // hit testing and containment can be made to disagree about. Two columns over 602px mirror to
-    // column 0 at [301,602) and column 1 at [0,301), so 301 is column 0's leading edge and column
-    // 1's trailing one at the same time.
     const flush = getColumnGeometry(normalizeColumnLayout({ count: 2, gap: 0, direction: 'rtl' }, 602));
     expect(flush.map((col) => col.x)).toEqual([301, 0]);
 
-    // Half-open spans put a shared edge in the column that STARTS there, which in RTL is the earlier
-    // column in fill order. An inclusive mirrored bound handed it to column 1 instead, so every
-    // column boundary in a zero-gutter RTL section resolved one column too far — and disagreed with
-    // the containment the geometry places content by.
     expect(findColumnContaining(flush, 301)).toBe(0);
     expect(getColumnAtX(flush, 301)).toBe(0);
-    // A hair to the left is genuinely column 1's, in both resolvers.
     expect(findColumnContaining(flush, 300.99)).toBe(1);
     expect(getColumnAtX(flush, 300.99)).toBe(1);
 
-    // With a gutter the same bound over-claimed the point on a column's TRAILING edge, which is
-    // gutter and belongs to the column preceding it in fill order.
     const gutter = getColumnGeometry(normalizeColumnLayout(twoEqual('rtl'), 602));
     expect(gutter[1]).toEqual({ index: 1, x: 0, width: 277, gapAfter: 0 });
     expect(findColumnContaining(gutter, 277)).toBeNull();
@@ -614,18 +553,14 @@ describe('RTL section column order', () => {
   });
 
   it('treats direction as paint-significant in both equality checks', () => {
-    // A section that only flips direction must split regions and invalidate the cache; treating it
-    // as equal would leave the previous geometry painted.
     expect(columnLayoutsEqual(twoEqual('rtl'), twoEqual('ltr'))).toBe(false);
     expect(columnRenderLayoutsEqual(twoEqual('rtl'), twoEqual('ltr'))).toBe(false);
-    // Absent means ltr, so omitting it must not read as a change.
     expect(columnLayoutsEqual(twoEqual(), twoEqual('ltr'))).toBe(true);
     expect(columnRenderLayoutsEqual(twoEqual(), twoEqual('ltr'))).toBe(true);
   });
 });
 
 describe('findColumnContaining', () => {
-  // 3 equal columns over 624px with a 24px gap: 192px columns at 0, 216, 432.
   const ltr = getColumnGeometry(normalizeColumnLayout({ count: 3, gap: 24 }, 624));
   const rtl = getColumnGeometry(normalizeColumnLayout({ count: 3, gap: 24, direction: 'rtl' }, 624));
 
@@ -633,16 +568,13 @@ describe('findColumnContaining', () => {
     expect(findColumnContaining(ltr, 10)).toBe(0);
     expect(findColumnContaining(ltr, 300)).toBe(1);
     expect(findColumnContaining(ltr, 500)).toBe(2);
-    // Mirrored: column 0 is the rightmost, so the same points answer in reverse.
     expect(findColumnContaining(rtl, 10)).toBe(2);
     expect(findColumnContaining(rtl, 300)).toBe(1);
     expect(findColumnContaining(rtl, 500)).toBe(0);
   });
 
   it('answers null in a gutter instead of clamping to a neighbour', () => {
-    // The gap between column 0 and 1 runs 192..216 in LTR.
     expect(findColumnContaining(ltr, 200)).toBeNull();
-    // getColumnAtX, which exists for hit testing, must still clamp there.
     expect(getColumnAtX(ltr, 200)).toBe(0);
   });
 
@@ -654,26 +586,17 @@ describe('findColumnContaining', () => {
   });
 
   it('identifies a fragment WIDER than its column by its origin', () => {
-    // An over-wide table is placed at its column's left edge and overflows rightward in BOTH
-    // directions. Its origin still names its column; its trailing edge does not, which is exactly
-    // why an edge comparison cannot answer this question.
     const originOfLastColumn = rtl[2].x;
     expect(findColumnContaining(rtl, originOfLastColumn)).toBe(2);
-    // The same fragment's right edge, 500px later, has left the column and reads as another one.
     expect(findColumnContaining(rtl, originOfLastColumn + 500)).not.toBe(2);
   });
 
   it('gives a shared zero-gap boundary to the column that STARTS there', () => {
-    // `w:space="0"` makes adjacent columns share an endpoint, and that endpoint is exactly where
-    // the later column's content is placed. Inclusive spans would hand it to the column that ends
-    // there instead, and — because the scan runs in fill order — would do so in LTR but not in RTL,
-    // making the two directions disagree.
     const zeroGap = getColumnGeometry(normalizeColumnLayout({ count: 2, gap: 0 }, 624));
     expect(zeroGap.map((col) => col.x)).toEqual([0, 312]);
     expect(findColumnContaining(zeroGap, 311.9)).toBe(0);
     expect(findColumnContaining(zeroGap, 312)).toBe(1);
 
-    // The mirrored strip has to answer the same way about its own shared boundary.
     const zeroGapRtl = getColumnGeometry(normalizeColumnLayout({ count: 2, gap: 0, direction: 'rtl' }, 624));
     expect(zeroGapRtl.map((col) => col.x)).toEqual([312, 0]);
     expect(findColumnContaining(zeroGapRtl, 312)).toBe(0);

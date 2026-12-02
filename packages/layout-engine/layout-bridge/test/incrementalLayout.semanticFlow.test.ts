@@ -113,8 +113,6 @@ describe('incrementalLayout semantic flow', () => {
       id: 'sb-1',
       type: 'continuous',
       attrs: { isFirstSection: true, source: 'sectPr' },
-      // Intentionally narrow + multi-column: would reduce paragraph fragment width
-      // without semantic rewrite in incrementalLayout.
       pageSize: { w: 320, h: 900 },
       margins: { top: 12, right: 12, bottom: 12, left: 12 },
       columns: { count: 2, gap: 24 },

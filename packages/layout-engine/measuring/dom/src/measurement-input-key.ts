@@ -1,13 +1,3 @@
-/**
- * Deterministically serializes authored measurement inputs while excluding
- * positional/provenance fields that measuring/dom does not read for geometry.
- *
- * Absolute PM/source positions shift after edits earlier in a document. They
- * must not invalidate a geometry cache. A tab run's `width` is also excluded:
- * paragraph measurement stamps it as an output and reconstructs it from the
- * authored tab stops on a cache miss. Inline-box ids remain included because
- * they are copied into measured output and used as painter identity.
- */
 const serializeMeasurementInputValue = (
   value: unknown,
   options: { omitObjectIds?: boolean },
@@ -43,10 +33,6 @@ export function serializeMeasurementInput(value: unknown, options: { omitObjectI
   return serializeMeasurementInputValue(value, options, false);
 }
 
-// Authored measurement inputs are deep-frozen plain data in the exact owner's
-// projection planes, and unchanged cells keep one object across edits. Their
-// serialized keys therefore only need to be computed once per object.
-
 const certifiedImmutableInputs = new WeakSet<object>();
 const memoizedKeys = new WeakMap<object, Map<string, string>>();
 const memoStats = { hits: 0, misses: 0, uncertified: 0 };
@@ -56,12 +42,6 @@ function isPlainData(value: object): boolean {
   return Array.isArray(value) ? prototype === Array.prototype : prototype === Object.prototype || prototype === null;
 }
 
-/**
- * True when everything `serializeMeasurementInput` would read from `value`
- * (string-keyed enumerable own properties, recursively) is frozen plain data.
- * Certification is cached per object; a certified object can never serialize
- * differently later.
- */
 export function isImmutableMeasurementInput(value: unknown, visiting = new Set<object>()): boolean {
   if (typeof value === 'function') return false;
   if (value === null || typeof value !== 'object') return true;
@@ -73,8 +53,6 @@ export function isImmutableMeasurementInput(value: unknown, visiting = new Set<o
   )
     return false;
   visiting.add(value);
-  // Freezing an accessor does not freeze its result. Inspect descriptors without
-  // invoking user code, including non-enumerable array indices read by map().
   const descriptors = Object.getOwnPropertyDescriptors(value);
   for (const descriptor of Object.values(descriptors)) {
     if (!('value' in descriptor) || !isImmutableMeasurementInput(descriptor.value, visiting)) {
@@ -95,11 +73,6 @@ export function isImmutableMeasurementInput(value: unknown, visiting = new Set<o
   return true;
 }
 
-/**
- * Memoize a serialized key derived only from `owner`'s authored content and
- * `variant` (the non-content inputs folded into the key). Mutable owners are
- * serialized on every call.
- */
 export function memoizedMeasurementInputKey(owner: object, variant: string, build: () => string): string {
   if (!isImmutableMeasurementInput(owner)) {
     memoStats.uncertified += 1;

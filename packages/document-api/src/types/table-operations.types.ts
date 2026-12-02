@@ -10,10 +10,6 @@ import type {
 } from './base.js';
 import type { ReceiptFailure, ReceiptInsert } from './receipt.js';
 
-// ---------------------------------------------------------------------------
-// Shared locator types
-// ---------------------------------------------------------------------------
-
 /**
  * Locates a table by either a resolved block address or a raw node ID.
  * Used as the base locator for table-scoped operations.
@@ -97,10 +93,6 @@ export interface MergeRangeLocator extends TableLocator {
   end: { rowIndex: number; columnIndex: number };
 }
 
-// ---------------------------------------------------------------------------
-// Shared location / result types
-// ---------------------------------------------------------------------------
-
 /**
  * Where to place a table relative to an existing block in the document.
  * Shared by `tables.move`'s `destination` and `create.table`'s `at` (see
@@ -165,10 +157,6 @@ export interface TableMutationFailure {
  */
 export type TableMutationResult = TableMutationSuccess | TableMutationFailure;
 
-// ---------------------------------------------------------------------------
-// create.table
-// ---------------------------------------------------------------------------
-
 export interface CreateTableInput {
   rows: number;
   columns: number;
@@ -184,10 +172,6 @@ export interface CreateTableSuccessResult {
 
 export type CreateTableResult = CreateTableSuccessResult | TableMutationFailure;
 
-// ---------------------------------------------------------------------------
-// tables.convertFromText
-// ---------------------------------------------------------------------------
-
 export type ConvertFromTextDelimiter = 'tab' | 'comma' | 'paragraph' | { custom: string };
 
 export interface TablesConvertFromTextInput {
@@ -198,38 +182,15 @@ export interface TablesConvertFromTextInput {
   inferColumns?: boolean;
 }
 
-// ---------------------------------------------------------------------------
-// tables.delete  (input: TableLocator)
-// tables.clearContents  (input: TableLocator)
-// ---------------------------------------------------------------------------
-
-// These operations use `TableLocator` directly as their input type.
-
-// ---------------------------------------------------------------------------
-// tables.move
-// ---------------------------------------------------------------------------
-
 export interface TablesMoveInput extends TableLocator {
   destination: TableAnchorLocation;
 }
 
-// ---------------------------------------------------------------------------
-// tables.split
-// ---------------------------------------------------------------------------
-
 export type TablesSplitInput = TableScopedRowLocator;
-
-// ---------------------------------------------------------------------------
-// tables.convertToText
-// ---------------------------------------------------------------------------
 
 export interface TablesConvertToTextInput extends TableLocator {
   delimiter?: 'tab' | 'comma' | 'paragraph';
 }
-
-// ---------------------------------------------------------------------------
-// tables.setLayout
-// ---------------------------------------------------------------------------
 
 export type TableAutoFitMode = 'fixedWidth' | 'fitContents' | 'fitWindow';
 export type TableAlignment = 'left' | 'center' | 'right';
@@ -244,18 +205,18 @@ export interface TableRowWidthSpec {
 
 export interface TablesSetLayoutInput extends TableLocator {
   /**
-   * Table preferred width in twips (1/1440 of an inch, 1/20 of a point).
-   * Only applies to `fixedWidth` mode. Ignored when `autoFitMode` is `fitWindow`.
+   * Preferred table width, in the unit set by `preferredWidthType`: `dxa` counts twentieths of a point
+   * (1440 is 1 inch), `pct` counts fiftieths of 1% (5000 is 100%). Ignored when `autoFitMode` is `fitWindow`.
    */
   preferredWidth?: number;
   /**
-   * Preferred width encoding for `fixedWidth` tables.
+   * Unit of `preferredWidth`. Defaults to `dxa`.
    *
-   * - `auto` writes `<w:tblW w:w="0" w:type="auto"/>`, allowing fixed-layout
-   *   tables whose overall width remains automatic while column widths are
-   *   authored separately.
-   * - `dxa` writes a twips-based width.
-   * - `pct` writes a percentage-based width.
+   * - `auto` writes `<w:tblW w:w="0" w:type="auto"/>` and takes no
+   *   `preferredWidth`, allowing fixed-layout tables whose overall width
+   *   remains automatic while column widths are authored separately.
+   * - `dxa` writes a width in twentieths of a point.
+   * - `pct` writes a width in fiftieths of 1% (5000 is 100%).
    *
    * When omitted, existing adapter behavior determines the fallback width encoding.
    */
@@ -266,10 +227,6 @@ export interface TablesSetLayoutInput extends TableLocator {
   tableDirection?: TableDirection;
 }
 
-// ---------------------------------------------------------------------------
-// Row operations
-// ---------------------------------------------------------------------------
-
 export type RowInsertPosition = 'above' | 'below';
 
 type DirectRowTargetLocator = { target: TableRowAddress; nodeId?: never };
@@ -277,8 +234,6 @@ type DirectRowTargetLocator = { target: TableRowAddress; nodeId?: never };
 export type TablesInsertRowInput =
   | (TableScopedRowLocator & { position: RowInsertPosition; count?: number })
   | (DirectRowTargetLocator & { position: RowInsertPosition; count?: number })
-  // Table-level locator with no rowIndex/position: appends `count` rows at the
-  // end of the table (equivalent to `rowIndex: lastIndex, position: 'below'`).
   | (TableLocator & { rowIndex?: never; position?: never; count?: number });
 
 export type TablesDeleteRowInput = DirectRowTargetLocator | TableScopedRowLocator;
@@ -322,10 +277,6 @@ export type TablesSetRowOptionsInput =
       wAfter?: TableRowWidthSpec;
     });
 
-// ---------------------------------------------------------------------------
-// Column operations
-// ---------------------------------------------------------------------------
-
 /**
  * Column insertion position.
  * - `left` / `right` insert relative to `columnIndex`.
@@ -338,7 +289,6 @@ export type ColumnInsertPosition = 'left' | 'right' | 'first' | 'last';
 
 export type TablesInsertColumnInput =
   | (TableScopedColumnLocator & { position: 'left' | 'right'; count?: number })
-  // Shorthand: any position with table-level locator and no columnIndex.
   | (TableLocator & { position: ColumnInsertPosition; columnIndex?: never; count?: number });
 
 export type TablesDeleteColumnInput = TableScopedColumnLocator;
@@ -367,10 +317,6 @@ export type TablesMoveColumnInput = TableScopedColumnLocator & {
   destination: TableColumnMoveDestination;
 };
 
-// ---------------------------------------------------------------------------
-// Cell operations
-// ---------------------------------------------------------------------------
-
 export type CellInsertMode = 'shiftRight' | 'shiftDown';
 export type CellDeleteMode = 'shiftLeft' | 'shiftUp';
 
@@ -382,7 +328,7 @@ export interface TablesDeleteCellInput extends CellLocator {
   mode: CellDeleteMode;
 }
 
-export type TablesMergeCellsInput = MergeRangeLocator;
+export type TablesMergeCellsInput = MergeRangeLocator & { keepAllContent?: boolean };
 
 export type TablesUnmergeCellsInput = CellLocator | TableScopedCellLocator;
 
@@ -407,10 +353,6 @@ export interface TablesSetCellPropertiesInput extends CellLocator {
  */
 export type TablesSetCellTextInput = (CellLocator & { text: string }) | (TableScopedCellLocator & { text: string });
 
-// ---------------------------------------------------------------------------
-// Data & accessibility
-// ---------------------------------------------------------------------------
-
 export type SortDirection = 'ascending' | 'descending';
 export type SortType = 'text' | 'number' | 'date';
 
@@ -430,10 +372,6 @@ export interface TablesSetAltTextInput extends TableLocator {
   description?: string;
 }
 
-// ---------------------------------------------------------------------------
-// Styling: table style
-// ---------------------------------------------------------------------------
-
 export interface TablesSetStyleInput extends TableLocator {
   styleId?: string;
 }
@@ -443,7 +381,7 @@ export type TablesClearStyleInput = TableLocator;
 export type TableStyleOptionFlag =
   | 'headerRow'
   | 'lastRow'
-  | 'totalRow' // deprecated alias for 'lastRow': will be removed in a future release
+  | 'totalRow'
   | 'firstColumn'
   | 'lastColumn'
   | 'bandedRows'
@@ -454,10 +392,6 @@ export interface TablesSetStyleOptionInput extends TableLocator {
   enabled: boolean;
 }
 
-// ---------------------------------------------------------------------------
-// Shared table-formatting types (used by both reads and writes)
-// ---------------------------------------------------------------------------
-
 /** Border spec for a single edge. Values are raw OOXML (line style, color). */
 export interface TableBorderSpec {
   /** Raw OOXML `ST_Border` value (e.g., `single`, `double`, `dotted`). */
@@ -467,10 +401,6 @@ export interface TableBorderSpec {
   /** Uppercase hex without `#` (e.g., `000000`), or `auto`. */
   color: string;
 }
-
-// ---------------------------------------------------------------------------
-// Write-only patch types (used by mutation inputs)
-// ---------------------------------------------------------------------------
 
 export interface TableMargins {
   topPt: number;
@@ -505,10 +435,6 @@ export interface TableBorderPatch {
   insideV?: TableBorderSpec | null;
 }
 
-// ---------------------------------------------------------------------------
-// Read-only state types (used by getProperties output)
-// ---------------------------------------------------------------------------
-
 /** Absent key = no direct formatting for this flag. */
 export interface TableStyleOptionsState {
   headerRow?: boolean;
@@ -541,10 +467,6 @@ export interface TableMarginsState {
   bottomPt?: number;
   leftPt?: number;
 }
-
-// ---------------------------------------------------------------------------
-// Convenience operation inputs
-// ---------------------------------------------------------------------------
 
 /**
  * Apply a table style and/or style options in one call.
@@ -604,10 +526,6 @@ export interface TablesApplyPresetInput extends TableLocator {
   styleOptions?: TableStyleOptionsPatch;
 }
 
-// ---------------------------------------------------------------------------
-// Styling: borders
-// ---------------------------------------------------------------------------
-
 export type BorderEdge = 'top' | 'bottom' | 'left' | 'right' | 'insideH' | 'insideV' | 'diagonalDown' | 'diagonalUp';
 
 export interface TablesSetBorderInput {
@@ -631,10 +549,6 @@ export interface TablesApplyBorderPresetInput extends TableLocator {
   preset: BorderPreset;
 }
 
-// ---------------------------------------------------------------------------
-// Styling: shading
-// ---------------------------------------------------------------------------
-
 export interface TablesSetShadingInput {
   target?: TableOrCellAddress;
   nodeId?: string;
@@ -646,10 +560,6 @@ export interface TablesClearShadingInput {
   target?: TableOrCellAddress;
   nodeId?: string;
 }
-
-// ---------------------------------------------------------------------------
-// Styling: padding & spacing
-// ---------------------------------------------------------------------------
 
 export interface TablesSetTablePaddingInput extends TableLocator {
   topPt: number;
@@ -670,10 +580,6 @@ export interface TablesSetCellSpacingInput extends TableLocator {
 }
 
 export type TablesClearCellSpacingInput = TableLocator;
-
-// ---------------------------------------------------------------------------
-// Document-level style queries & mutations
-// ---------------------------------------------------------------------------
 
 /** Input for `tables.getStyles`: document-level query, no locator needed. */
 export type TablesGetStylesInput = Record<string, never>;
@@ -706,10 +612,6 @@ export interface TablesSetDefaultStyleInput {
 
 /** Input for `tables.clearDefaultStyle`. */
 export type TablesClearDefaultStyleInput = Record<string, never>;
-
-// ---------------------------------------------------------------------------
-// Read operations (B4: ref handoff)
-// ---------------------------------------------------------------------------
 
 /** Input for `tables.get`: locates a single table. */
 export type TablesGetInput = TableLocator;

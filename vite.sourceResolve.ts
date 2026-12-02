@@ -3,9 +3,6 @@ import path from 'path';
 const sourceResolve = {
   conditions: ['source'],
   alias: [
-    // Local workspace aliases for private source-first packages used by public
-    // builds and tests. The published `superdoc` package rewrites these to its
-    // own emitted dist surface during postbuild.
     { find: '@superdoc/document-api', replacement: path.resolve(__dirname, 'packages/document-api/src/index.ts') },
     {
       find: '@superdoc/layout-resolved',

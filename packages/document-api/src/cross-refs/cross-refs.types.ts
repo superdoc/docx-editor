@@ -3,20 +3,11 @@ import type { TextTarget } from '../types/address.js';
 import type { AdapterMutationFailure } from '../types/adapter-result.js';
 import type { DiscoveryOutput } from '../types/discovery.js';
 
-// ---------------------------------------------------------------------------
-// Address
-// ---------------------------------------------------------------------------
-
 export interface CrossRefAddress {
   kind: 'inline';
   nodeType: 'crossRef';
   anchor: InlineAnchor;
 }
-
-// ---------------------------------------------------------------------------
-// Target types (deterministic: all fields required)
-// Amendments 4 & 5: includes numberedItem and styledParagraph
-// ---------------------------------------------------------------------------
 
 export type CrossRefTarget =
   | { kind: 'bookmark'; name: string }
@@ -26,24 +17,16 @@ export type CrossRefTarget =
   | { kind: 'numberedItem'; nodeId: string }
   | { kind: 'styledParagraph'; styleName: string; direction?: 'before' | 'after' };
 
-// ---------------------------------------------------------------------------
-// Display options (expanded per Amendments 4 & 5)
-// ---------------------------------------------------------------------------
-
 export type CrossRefDisplay =
   | 'content'
   | 'pageNumber'
   | 'noteNumber'
   | 'labelAndNumber'
   | 'aboveBelow'
-  | 'numberOnly' // Amendment 4: just the number "3" or "a"
-  | 'numberFullContext' // Amendment 4: full context "2.1.a"
-  | 'styledContent' // Amendment 5: text content of styled paragraph
-  | 'styledPageNumber'; // Amendment 5: page number of styled paragraph
-
-// ---------------------------------------------------------------------------
-// Input types
-// ---------------------------------------------------------------------------
+  | 'numberOnly'
+  | 'numberFullContext'
+  | 'styledContent'
+  | 'styledPageNumber';
 
 export interface CrossRefListInput {
   limit?: number;
@@ -68,10 +51,6 @@ export interface CrossRefInsertInput {
   display: CrossRefDisplay;
 }
 
-// ---------------------------------------------------------------------------
-// Info / Domain
-// ---------------------------------------------------------------------------
-
 export interface CrossRefInfo {
   address: CrossRefAddress;
   target: CrossRefTarget;
@@ -87,10 +66,6 @@ export interface CrossRefDomain {
   resolvedText: string;
   instruction: string;
 }
-
-// ---------------------------------------------------------------------------
-// Mutation results
-// ---------------------------------------------------------------------------
 
 export interface CrossRefMutationSuccess {
   success: true;

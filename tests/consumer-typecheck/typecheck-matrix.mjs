@@ -1,14 +1,3 @@
-/**
- * TypeScript compatibility matrix for the v2 public package contract.
- *
- * The fixture installs SuperDoc and its optional font bundle from packed tarballs, so the matrix
- * tests the customer-visible package surfaces rather than workspace symlinks.
- *
- * Run: npm run typecheck:matrix
- *
- * Pass --use-existing-tarball to freshly install an already-built
- * superdoc.tgz, or --skip-pack to reuse the already-installed fixture.
- */
 import { execFile, execFileSync, execSync } from 'child_process';
 import { promisify } from 'node:util';
 import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'fs';
@@ -16,7 +5,7 @@ import { tmpdir } from 'os';
 import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
 
-import { installPackedSuperdocFixture } from './packed-fixture.mjs';
+import { consumerEngineTarball, installPackedSuperdocFixture } from './packed-fixture.mjs';
 import { syncDocsSnippets } from './sync-docs-snippets.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -75,11 +64,11 @@ if (!skipPack) {
     installPackedSuperdocFixture({
       fixtureRoot: __dirname,
       superdocTarball: tarballPath,
-      engineTarball: process.env.SUPERDOC_DOCX_ENGINE_TARBALL,
+      engineTarball: consumerEngineTarball(),
       fontsTarball: fontsTarballPath,
     });
-  } catch {
-    console.error('Failed to install fixture from packed SuperDoc packages.');
+  } catch (error) {
+    console.error('Failed to install fixture from packed SuperDoc packages.', error instanceof Error ? error.message : error);
     process.exit(1);
   } finally {
     rmSync(fontsPackRoot, { recursive: true, force: true });
@@ -196,6 +185,7 @@ async function worker() {
         skipLibCheck: scenario.skipLibCheck,
         noEmit: true,
         esModuleInterop: true,
+        resolveJsonModule: true,
         types: ['node'],
         ...(scenario.noPropertyAccessFromIndexSignature
           ? { noPropertyAccessFromIndexSignature: true }

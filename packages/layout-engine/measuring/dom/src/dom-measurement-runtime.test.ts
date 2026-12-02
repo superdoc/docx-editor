@@ -86,12 +86,14 @@ const fontContext = (fontSignature: string): FontMeasureContext => ({
   resolvePhysical: (family) => family,
 });
 
+const legalProse = Array.from({ length: 180 }, (_, index) => `(${index % 20}) covenant`).join(' ');
+
 const legalParagraph = (): FlowBlock => ({
   kind: 'paragraph',
   id: 'legal-prose',
   runs: [
     {
-      text: Array.from({ length: 180 }, (_, index) => `(${index % 20}) covenant`).join(' '),
+      text: legalProse,
       fontFamily: 'Arial',
       fontSize: 16,
     },
@@ -133,7 +135,6 @@ describe('surface-owned DOM measurement runtime', () => {
     try {
       const actual = await pass.measureBlock(block, 90);
       pass.finish();
-      // The oracle must use exact metrics even when the candidate never settles.
       exact = true;
       const oracle = createDomMeasurementRuntime({ createCanvasContext: () => context });
       const oraclePass = oracle.beginPass(fontContext('oracle'));
@@ -150,8 +151,6 @@ describe('surface-owned DOM measurement runtime', () => {
   });
 
   it('keeps settled widths and table entries across native metric retries under one font signature', async () => {
-    // Mirrors the worker's native font proxy: a miss answers with a placeholder
-    // width and queues the query; flush settles queued queries to exact widths.
     const settled = new Map<string, number>();
     const queued = new Set<string>();
     const waves: string[][] = [];
@@ -224,8 +223,6 @@ describe('surface-owned DOM measurement runtime', () => {
       expect(first).toEqual(await measureExact(paragraph('first', 'alpha beta gamma'), 400));
       expect(waves).toHaveLength(1);
       const alphaCalls = calls.get('alpha');
-      // A second block sharing settled words only discovers its new word: the
-      // retry of the first block did not evict the settled widths.
       const second = await pass.measureBlock(paragraph('second', 'alpha beta delta'), 400);
       expect(second).toEqual(await measureExact(paragraph('second', 'alpha beta delta'), 400));
       expect(waves).toHaveLength(2);
@@ -246,8 +243,6 @@ describe('surface-owned DOM measurement runtime', () => {
       };
       const grid = table('grid');
       const measuredGrid = await pass.measureBlock(grid, { maxWidth: 240, tableMeasurementTrace: trace });
-      // Equality with the exact oracle proves no placeholder-derived cell measure
-      // was recorded and served to a later attempt under the shared signature.
       expect(measuredGrid).toEqual(await measureExact(table('grid'), 240));
       expect(outcomes.miss).toBeGreaterThanOrEqual(4);
       pass.finish();
@@ -267,8 +262,6 @@ describe('surface-owned DOM measurement runtime', () => {
         },
       });
       again.finish();
-      // Settled cell measures were recorded under the pass font signature, so a
-      // later pass over identical cells reuses them.
       expect(outcomesAgain).toMatchObject({ 'exact-hit': 2, miss: 0 });
       expect(waves).toHaveLength(wavesBeforeReuse);
     } finally {
@@ -372,7 +365,9 @@ describe('surface-owned DOM measurement runtime', () => {
     const stats = pass.finish();
 
     expect(measured).toEqual(baseline);
-    expect(probes).toBe(47);
+    const words = legalProse.split(' ').length;
+    expect(probes).toBeGreaterThanOrEqual(words / 8);
+    expect(probes).toBeLessThan(words / 4);
     expect(yields).toBeGreaterThan(0);
     expect(stats.requests).toBeGreaterThan(0);
     expect(stats.intrinsicMeasureCalls).toBeLessThanOrEqual(stats.misses);

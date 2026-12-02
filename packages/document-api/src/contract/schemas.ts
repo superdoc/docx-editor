@@ -3,7 +3,11 @@ import { COMMAND_CATALOG } from './command-catalog.js';
 import { CONTRACT_VERSION, JSON_SCHEMA_DIALECT, OPERATION_IDS, type OperationId } from './types.js';
 import { NODE_TYPES, BLOCK_NODE_TYPES, DELETABLE_BLOCK_NODE_TYPES, INLINE_NODE_TYPES } from '../types/base.js';
 import { SELECTION_EDGE_NODE_TYPES } from '../types/address.js';
-import { INLINE_PROPERTY_REGISTRY, buildInlineRunPatchSchema } from '../format/inline-run-patch.js';
+import {
+  INLINE_PROPERTY_REGISTRY,
+  buildInlineRunPatchSchema,
+  buildInlineRunReadSchema,
+} from '../format/inline-run-patch.js';
 import { CONTENT_CONTROL_INLINE_FORMAT_KEYS } from '../content-controls/content-controls.types.js';
 import { TABLE_COLOR_PATTERN_SOURCE } from '../tables/color-formats.js';
 import { TABLE_PRESET_IDS, TABLE_PRESET_LIST_MAX_LIMIT } from '../tables/table-style-presets.js';
@@ -147,7 +151,6 @@ function arraySchema(items: JsonSchema): JsonSchema {
     items,
   };
 }
-/** Returns a `{ $ref: '#/$defs/<name>' }` pointer for use in operation schemas. */
 function ref(name: string): JsonSchema {
   return { $ref: `#/$defs/${name}` };
 }
@@ -182,7 +185,6 @@ const diagnosticProperties: Record<string, JsonSchema> = {
   source: conversionSourceSchema,
 };
 const sdDiagnosticSchema = objectSchema(diagnosticProperties, ['code', 'severity', 'message']);
-/** `SDTheme`, shared by `get` and `styles.getTheme`. */
 const sdThemeProperties: Record<string, JsonSchema> = {
   source: { enum: ['document', 'fallback'] },
   colorScheme: { type: 'object' },
@@ -319,11 +321,6 @@ const clipboardInsertSuccessSchema = mutationSuccessSchema(
   },
   ['success', 'plan', 'diagnostics'],
 );
-/**
- * Builds a `oneOf` schema that merges each TargetLocator branch with additional
- * payload properties. This avoids the `allOf` + `additionalProperties: false`
- * conflict where each branch would reject keys defined in the other schema.
- */
 function targetLocatorWithPayload(
   payloadProperties: Record<string, JsonSchema>,
   payloadRequired: readonly string[] = [],
@@ -355,10 +352,6 @@ function targetLocatorWithPayload(
     ],
   };
 }
-/**
- * Like {@link targetLocatorWithPayload}, but also allows an untargeted branch
- * where neither `target` nor `ref` is present.
- */
 function optionalTargetLocatorWithPayload(
   payloadProperties: Record<string, JsonSchema>,
   payloadRequired: readonly string[] = [],
@@ -391,7 +384,6 @@ function optionalTargetLocatorWithPayload(
     ],
   };
 }
-/** Shared output/success/failure shape for ImagesMutationResult operations. */
 function imagesMutationSchemaSet(inputSchema: JsonSchema): OperationSchemaSet {
   return {
     input: inputSchema,
@@ -415,9 +407,6 @@ const nodeTypeValues = NODE_TYPES;
 const blockNodeTypeValues = BLOCK_NODE_TYPES;
 const deletableBlockNodeTypeValues = DELETABLE_BLOCK_NODE_TYPES;
 const inlineNodeTypeValues = INLINE_NODE_TYPES;
-// ---------------------------------------------------------------------------
-// Shared $defs: canonical schema definitions referenced via ref()
-// ---------------------------------------------------------------------------
 const knownTargetKindValues = [
   'text',
   'node',
@@ -431,8 +420,6 @@ const knownTargetKindValues = [
   'sdt',
   'field',
 ] as const;
-// Origin of a resolved font or color: a literal value or a theme reference.
-// Shared by styles.getCatalog previews and query.match effective styles.
 const themeValueSourcesSchema = objectSchema({
   fontFamily: objectSchema(
     {
@@ -480,15 +467,8 @@ const themeValueSourcesSchema = objectSchema({
   ),
 });
 
-/**
- * Shared schema definitions referenced by `$ref` in operation schemas.
- *
- * Within entries, cross-references use `ref()` so that the entire $defs
- * graph is self-consistent.
- */
 const SHARED_DEFS: Record<string, JsonSchema> = {
   ...SD_CONVERSION_FRAGMENT_SCHEMA_DEFS,
-  // -- Primitives --
   Range: objectSchema(
     {
       start: { type: 'integer' },
@@ -514,7 +494,6 @@ const SHARED_DEFS: Record<string, JsonSchema> = {
   TargetKind: {
     anyOf: [{ enum: [...knownTargetKindValues] }, { type: 'string', pattern: '^ext:.+$' }],
   },
-  // -- Address types --
   TextAddress: objectSchema(
     {
       captureState: {
@@ -569,6 +548,7 @@ const SHARED_DEFS: Record<string, JsonSchema> = {
     oneOf: [
       objectSchema(
         {
+          story: ref('StoryLocator'),
           nodeType: { enum: [...BLOCK_NODE_TYPES] },
           output: ref('Range'),
           parentBlockId: { type: 'string' },
@@ -581,6 +561,7 @@ const SHARED_DEFS: Record<string, JsonSchema> = {
       ),
       objectSchema(
         {
+          story: ref('StoryLocator'),
           nodeType: { enum: [...BLOCK_NODE_TYPES] },
           output: ref('Range'),
           parentBlockId: { type: 'string' },
@@ -632,6 +613,7 @@ const SHARED_DEFS: Record<string, JsonSchema> = {
     oneOf: [
       objectSchema(
         {
+          story: ref('StoryLocator'),
           kind: { const: 'synthetic' },
           output: ref('Range'),
           role: { enum: ['listLabel', 'placeholder'] },
@@ -644,6 +626,7 @@ const SHARED_DEFS: Record<string, JsonSchema> = {
       ),
       objectSchema(
         {
+          story: ref('StoryLocator'),
           kind: { const: 'synthetic' },
           output: ref('Range'),
           role: { enum: ['listLabel', 'placeholder'] },
@@ -669,6 +652,7 @@ const SHARED_DEFS: Record<string, JsonSchema> = {
   ),
   SDProjectionAnnotation: objectSchema(
     {
+      story: ref('StoryLocator'),
       kind: { enum: ['trackedChange', 'comment'] },
       id: { type: 'string' },
       blockIds: arraySchema({ type: 'string' }),
@@ -711,7 +695,6 @@ const SHARED_DEFS: Record<string, JsonSchema> = {
       'annotations',
     ],
   ),
-  // -- Selection-based targeting --
   SelectionEdgeNodeAddress: objectSchema(
     {
       kind: { const: 'block' },
@@ -954,7 +937,6 @@ const SHARED_DEFS: Record<string, JsonSchema> = {
     },
     ['from', 'to'],
   ),
-  // -- Discovery components --
   ResolvedHandle: objectSchema(
     {
       ref: { type: 'string' },
@@ -971,7 +953,6 @@ const SHARED_DEFS: Record<string, JsonSchema> = {
     },
     ['limit', 'offset', 'returned'],
   ),
-  // -- Receipt scaffolds --
   TextRangeShift: objectSchema(
     {
       story: ref('StoryLocator'),
@@ -1073,9 +1054,6 @@ const SHARED_DEFS: Record<string, JsonSchema> = {
     },
     ['success', 'resolution'],
   ),
-  // Created-content effects. `resolution.target` is the resolved mutation
-  // target / insertion point; `effects` reports the post-mutation created
-  // spans (inserted visible text / blocks) so callers can anchor to them.
   TextMutationEffect: objectSchema(
     {
       kind: { const: 'insertedText' },
@@ -1103,7 +1081,6 @@ const SHARED_DEFS: Record<string, JsonSchema> = {
     },
     [],
   ),
-  // -- Match fragments (query.match) --
   MatchRun: objectSchema(
     {
       range: ref('Range'),
@@ -1163,7 +1140,6 @@ const SHARED_DEFS: Record<string, JsonSchema> = {
     },
     ['blockId', 'nodeType', 'range', 'text', 'ref', 'runs'],
   ),
-  // -- Block-level address types (lists) --
   BlockAddress: objectSchema(
     {
       kind: { const: 'block' },
@@ -1182,7 +1158,6 @@ const SHARED_DEFS: Record<string, JsonSchema> = {
   BlockAddressOrRange: {
     oneOf: [ref('BlockAddress'), ref('BlockRange')],
   },
-  // -- Story locator (discriminated union on storyType) --
   StoryLocator: {
     description:
       "Story scope. Defaults to document body when omitted. Use {kind:'story', storyType:'body'} for body, or other storyType values for headers, footers, footnotes, endnotes.",
@@ -1235,9 +1210,6 @@ const SHARED_DEFS: Record<string, JsonSchema> = {
     ],
   } satisfies JsonSchema,
 };
-// ---------------------------------------------------------------------------
-// Module-level aliases using $ref pointers
-// ---------------------------------------------------------------------------
 const rangeSchema = ref('Range');
 const positionSchema = ref('Position');
 const inlineAnchorSchema = ref('InlineAnchor');
@@ -1264,8 +1236,6 @@ const tableOrCellAddressSchema = ref('TableOrCellAddress');
 const paragraphAddressSchema = ref('ParagraphAddress');
 const headingAddressSchema = ref('HeadingAddress');
 const listItemAddressSchema = ref('ListItemAddress');
-// v2 list ops accept paragraph blocks or list-item blocks
-// (the substrate identifies the paragraph by w14:paraId regardless).
 const listsV2BlockTargetSchema: JsonSchema = {
   oneOf: [
     objectSchema(
@@ -1467,7 +1437,6 @@ const bodyStoryLocatorSchema = objectSchema({ kind: { const: 'story' }, storyTyp
   'kind',
   'storyType',
 ]);
-// Keep these aliases for internal readability
 void positionSchema;
 void inlineAnchorSchema;
 void targetKindSchema;
@@ -1588,13 +1557,6 @@ const markRunPropsSchema: JsonSchema = {
   }),
   minProperties: 1,
 };
-// ---------------------------------------------------------------------------
-// Discovery envelope schemas (C0)
-// ---------------------------------------------------------------------------
-/**
- * Builds a DiscoveryResult schema wrapping the given item schema.
- * When `metaSchema` is provided, a required `meta` field is added to the envelope.
- */
 function discoveryResultSchema(itemSchema: JsonSchema, metaSchema?: JsonSchema): JsonSchema {
   const properties: Record<string, JsonSchema> = {
     evaluatedRevision: { type: 'string' },
@@ -1609,10 +1571,6 @@ function discoveryResultSchema(itemSchema: JsonSchema, metaSchema?: JsonSchema):
   }
   return objectSchema(properties, required);
 }
-/**
- * Wraps domain-specific properties into a DiscoveryItem schema
- * (adds `id` and `handle` fields).
- */
 function discoveryItemSchema(
   domainProperties: Record<string, JsonSchema>,
   domainRequired: readonly string[] = [],
@@ -1790,9 +1748,6 @@ const listsMutateItemSuccessSchema = mutationSuccessSchema(
     textRangeShifts: arraySchema(ref('TextRangeShift')),
     txId: { type: 'string' },
     changed: { type: 'boolean' },
-    // Tracked-mode lists.attach returns tracked-change refs (pPrChange-backed
-    // numPr revision); the success schema must allow them since it is
-    // additionalProperties:false.
     trackedChangeRefs: arraySchema(trackChangeRefSchema),
   },
   ['success', 'item'],
@@ -1863,7 +1818,6 @@ const nodeSelectorSchema = objectSchema(
   },
   ['type'],
 );
-// -- SDFindInput / SDFindResult schemas (SDM/1) --
 const sdTextSelectorSchema = objectSchema(
   {
     type: { const: 'text' },
@@ -1919,9 +1873,6 @@ const sdFindResultSchema = objectSchema(
   },
   ['total', 'limit', 'offset', 'items'],
 );
-// ---------------------------------------------------------------------------
-// SDMutationReceipt schemas (for insert/replace in SDM/1 format)
-// ---------------------------------------------------------------------------
 const sdMutationResolutionSchema = objectSchema(
   {
     target: { oneOf: [textAddressSchema, blockNodeAddressSchema, bodyStoryLocatorSchema] },
@@ -2276,9 +2227,6 @@ function documentMutationResultSchemaFor(operationId: OperationId): JsonSchema {
     oneOf: [documentMutationSuccessSchema, sectionMutationFailureSchemaFor(operationId)],
   };
 }
-// ---------------------------------------------------------------------------
-// Paragraph mutation result schemas
-// ---------------------------------------------------------------------------
 const paragraphMutationTargetSchema = objectSchema({ target: paragraphTargetSchema }, ['target']);
 const paragraphMutationSuccessSchema = objectSchema(
   {
@@ -2343,12 +2291,28 @@ const commentMetadataSchema: JsonSchema = {
   additionalProperties: true,
   description: 'Caller-owned JSON metadata persisted with the comment.',
 };
+const commentResolutionProperties: Record<string, JsonSchema> = {
+  resolvedTime: { type: 'number' },
+  resolvedById: { type: 'string' },
+  resolvedByEmail: { type: 'string' },
+  resolvedByName: { type: 'string' },
+};
 const commentReadMetadataProperties: Record<string, JsonSchema> = {
+  ...commentResolutionProperties,
   rootCommentId: { type: 'string' },
   replyCount: { type: 'number' },
   origin: { enum: ['word', 'google-docs', 'superdoc', 'custom', 'unknown'] },
   imported: { type: 'boolean' },
 };
+const commentsPatchSuccessSchema = objectSchema(
+  {
+    success: { const: true },
+    ...receiptSuccessMetadataProperties,
+    history: ref('HistoryReplay'),
+    ...commentResolutionProperties,
+  },
+  ['success'],
+);
 const commentInfoSchema = objectSchema(
   {
     paraId: { type: 'string', description: 'Source Word comment-body paragraph identity for threading.' },
@@ -2829,8 +2793,6 @@ const trackChangeRewriteReviewGroupSchema = objectSchema(
   },
   ['kind', 'groupOrigin', 'role', 'childChangeIds', 'members'],
 );
-// SD-4953/SD-5189 CASE-2/CASE-3: distinct kind/groupOrigin from the rewrite
-// schema above — a comparison hunk is not a rewrite. Same member shape.
 const trackChangeComparisonHunkReviewGroupSchema = objectSchema(
   {
     kind: { const: 'comparison-hunk' },
@@ -2853,8 +2815,20 @@ const trackChangeComparisonHunkReviewGroupSchema = objectSchema(
   },
   ['kind', 'groupOrigin', 'role', 'childChangeIds', 'members'],
 );
+const trackChangeSectionTopologyReviewGroupSchema = objectSchema(
+  {
+    ...trackChangeRewriteReviewGroupSchema.properties,
+    kind: { const: 'section-topology' },
+    decisionPolicy: { const: 'atomic' },
+  },
+  [...(trackChangeRewriteReviewGroupSchema.required ?? []), 'decisionPolicy'],
+);
 const trackChangeReviewGroupSchema: JsonSchema = {
-  oneOf: [trackChangeRewriteReviewGroupSchema, trackChangeComparisonHunkReviewGroupSchema],
+  oneOf: [
+    trackChangeRewriteReviewGroupSchema,
+    trackChangeComparisonHunkReviewGroupSchema,
+    trackChangeSectionTopologyReviewGroupSchema,
+  ],
 };
 const trackChangeInfoSchema = objectSchema(
   {
@@ -2865,6 +2839,7 @@ const trackChangeInfoSchema = objectSchema(
     state: { enum: ['open', 'accepted', 'rejected'] },
     ...trackChangeReadMetadataProperties,
     target: trackChangeTargetSchema,
+    navigationTarget: trackChangeNavigationTargetSchema,
     before: trackChangeSnapshotSchema,
     after: trackChangeSnapshotSchema,
     sourceIds: trackChangeSourceIdsSchema,
@@ -2921,6 +2896,7 @@ const trackChangeInfoSchema = objectSchema(
 const trackChangeDomainItemSchema = discoveryItemSchema(
   {
     address: trackedChangeAddressSchema,
+    temporary: objectSchema({ id: { type: 'string' }, tag: { type: 'string' } }, ['id', 'tag']),
     target: trackChangeTargetSchema,
     splitFromId: { oneOf: [{ type: 'string' }, { type: 'null' }] },
     type: { enum: [...trackChangeBroadTypeEnum] },
@@ -3120,9 +3096,6 @@ const capabilitiesOutputSchema = objectSchema(
   ['global', 'format', 'operations', 'planEngine'],
 );
 const strictEmptyObjectSchema = objectSchema({});
-// Single source of truth at ../tables/color-formats. Aliased locally so the
-// rest of the schemas file reads naturally; the runtime validator imports
-// the same constant — pattern can never drift.
 const tableBorderColorPattern = TABLE_COLOR_PATTERN_SOURCE;
 const tableBorderSpecSchema = objectSchema(
   {
@@ -3132,6 +3105,25 @@ const tableBorderSpecSchema = objectSchema(
   },
   ['lineStyle', 'lineWeightPt', 'color'],
 );
+const documentPropertiesFields: Record<string, JsonSchema> = {
+  title: { type: ['string', 'null'] },
+  subject: { type: ['string', 'null'] },
+  author: { type: ['string', 'null'] },
+  keywords: { type: ['string', 'null'] },
+  description: { type: ['string', 'null'] },
+};
+const documentPropertiesSchema = objectSchema(documentPropertiesFields, [
+  'title',
+  'subject',
+  'author',
+  'keywords',
+  'description',
+]);
+const documentPropertiesUpdateSuccessSchema = objectSchema(
+  { success: { const: true }, properties: documentPropertiesSchema },
+  ['success', 'properties'],
+);
+
 const nullableTableBorderSpecSchema: JsonSchema = {
   oneOf: [tableBorderSpecSchema, { type: 'null' }],
 };
@@ -3253,6 +3245,11 @@ const selectionOoxmlCaptureSchema: JsonSchema = objectSchema(
   ['formatVersion', 'at', 'evaluatedRevision', 'fragment', 'source', 'context', 'dependencies', 'diagnostics'],
 );
 const nativeOoxmlProperties: Record<string, JsonSchema> = {
+  preserveRevisionIds: {
+    type: 'boolean',
+    description:
+      'Preserve supplied Word revision IDs instead of minting copy identities. Requires document-unique source IDs.',
+  },
   value: { type: 'string' },
   type: { const: 'ooxml' },
   namespaces: { type: 'object', additionalProperties: { type: 'string' } },
@@ -3416,6 +3413,7 @@ const supportCheckProjectionInputSchema = objectSchema({
   reviewMode: ref('SDProjectionReviewMode'),
   scope: ref('SDProjectionScope'),
   includeSourceMap: { type: 'boolean' },
+  includeTextboxes: { type: 'boolean' },
 });
 const supportCheckInputSchema: JsonSchema = {
   oneOf: [
@@ -3501,6 +3499,7 @@ const supportCheckOutputSchema: JsonSchema = {
             story: storyLocatorSchema,
             scope: ref('SDResolvedProjectionScope'),
             includeSourceMap: { type: 'boolean' },
+            includeTextboxes: { type: 'boolean' },
           },
           ['reviewMode', 'story', 'scope', 'includeSourceMap'],
         ),
@@ -3510,9 +3509,6 @@ const supportCheckOutputSchema: JsonSchema = {
     ),
   ],
 };
-// ---------------------------------------------------------------------------
-// Table operation shared schemas
-// ---------------------------------------------------------------------------
 const tableLocatorSchema: JsonSchema = {
   ...objectSchema({
     target: tableAddressSchema,
@@ -3527,10 +3523,6 @@ const cellLocatorSchema: JsonSchema = {
   }),
   oneOf: [{ required: ['target'] }, { required: ['nodeId'] }],
 };
-/**
- * Accepts either a direct cell locator (target/nodeId pointing at a cell)
- * or a table-scoped cell locator (target/nodeId pointing at a table + rowIndex + columnIndex).
- */
 const cellOrTableScopedCellLocatorSchema: JsonSchema = {
   oneOf: [
     cellLocatorSchema,
@@ -3598,14 +3590,16 @@ const mergeRangeLocatorSchema: JsonSchema = {
         'rowIndex',
         'columnIndex',
       ]),
+      keepAllContent: {
+        type: 'boolean',
+        description:
+          'Set true to keep the content of every cell even when all cells hold the same text, as Word does. Defaults to false.',
+      },
     },
     ['start', 'end'],
   ),
   oneOf: [{ required: ['target'] }, { required: ['nodeId'] }],
 };
-// Shared by `tables.move`'s `destination` and `create.table`'s `at`
-// (`tableCreateLocationSchema` below extends this with a create-only
-// `inParagraph` member — moving an existing table doesn't support it).
 const tableAnchorLocationMembers: JsonSchema[] = [
   objectSchema({ kind: { const: 'documentStart' } }, ['kind']),
   objectSchema({ kind: { const: 'documentEnd' } }, ['kind']),
@@ -3638,7 +3632,6 @@ const tableMutationSuccessSchema: JsonSchema = objectSchema(
   },
   ['success'],
 );
-/** Stricter variant for create.table: the table address is required on success. */
 const createTableSuccessSchema: JsonSchema = objectSchema(
   {
     success: { const: true },
@@ -3787,6 +3780,92 @@ const blockChangeSchema: JsonSchema = {
     ),
   ],
 };
+const reviewActionTimeSchema: JsonSchema = objectSchema(
+  {
+    declared: {
+      oneOf: [
+        { type: 'string', format: 'date-time', pattern: '^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$' },
+        { type: 'null' },
+      ],
+    },
+    observed: { type: 'string', format: 'date-time', pattern: '^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$' },
+  },
+  ['declared', 'observed'],
+);
+const reviewActionSchema: JsonSchema = {
+  oneOf: [
+    objectSchema(
+      {
+        kind: { const: 'comment' },
+        action: { enum: ['resolve', 'reopen'] },
+        before: commentInfoSchema,
+        targetId: changesNonEmptyStringSchema,
+        actor: { oneOf: [changeActorSchema, { type: 'null' }] },
+        at: reviewActionTimeSchema,
+        changeTag: { type: 'string' },
+      },
+      ['kind', 'action', 'targetId', 'actor', 'at'],
+    ),
+    objectSchema(
+      {
+        kind: { const: 'trackedChange' },
+        action: { enum: ['accept', 'reject'] },
+        targetId: changesNonEmptyStringSchema,
+        changeType: { enum: ['insertion', 'deletion', 'replacement', 'formatting', 'structural', 'move'] },
+        before: trackChangeInfoSchema,
+        scope: objectSchema(
+          {
+            target: objectSchema(
+              {
+                kind: { const: 'text' },
+                story: storyLocatorSchema,
+                coordinateSpace: { const: 'tracked' },
+                segments: {
+                  type: 'array',
+                  minItems: 1,
+                  items: objectSchema({ blockId: { type: 'string' }, range: rangeSchema }, ['blockId', 'range']),
+                },
+              },
+              ['kind', 'story', 'coordinateSpace', 'segments'],
+            ),
+            side: { enum: ['inserted', 'deleted'] },
+          },
+          ['target'],
+        ),
+        actor: { oneOf: [changeActorSchema, { type: 'null' }] },
+        at: reviewActionTimeSchema,
+        changeTag: { type: 'string' },
+      },
+      ['kind', 'action', 'targetId', 'changeType', 'actor', 'at'],
+    ),
+  ],
+};
+const reviewHistoryEventProperties: Record<string, JsonSchema> = {
+  action: { enum: ['removed', 'restored'] },
+  reason: { enum: ['text', 'review-decision'] },
+  actor: { oneOf: [changeActorSchema, { type: 'null' }] },
+  at: reviewActionTimeSchema,
+};
+const reviewHistoryEventSchema: JsonSchema = {
+  oneOf: [
+    objectSchema(
+      {
+        kind: { const: 'commentThread' },
+        ...reviewHistoryEventProperties,
+        thread: objectSchema({ root: commentInfoSchema, replies: arraySchema(commentInfoSchema) }, ['root', 'replies']),
+      },
+      ['kind', 'action', 'reason', 'actor', 'at', 'thread'],
+    ),
+    objectSchema({ kind: { const: 'trackedChange' }, ...reviewHistoryEventProperties, change: trackChangeInfoSchema }, [
+      'kind',
+      'action',
+      'reason',
+      'actor',
+      'at',
+      'change',
+    ]),
+  ],
+};
 const changeRecordSchema: JsonSchema = objectSchema(
   {
     id: {
@@ -3811,6 +3890,19 @@ const changeRecordSchema: JsonSchema = objectSchema(
     ]),
     changeTag: { type: 'string' },
     changes: arraySchema(blockChangeSchema),
+    actions: arraySchema(reviewActionSchema),
+    omittedActions: {
+      type: 'integer',
+      minimum: 1,
+      description: 'Number of known review actions omitted from this record.',
+    },
+    actionsIncomplete: {
+      type: 'boolean',
+      description: 'Some review action data was unavailable and its count is unknown.',
+    },
+    reviewHistory: arraySchema(reviewHistoryEventSchema),
+    omittedReviewHistory: { type: 'integer', minimum: 1 },
+    reviewHistoryIncomplete: { type: 'boolean' },
     update: { type: 'string', description: 'Base64 Yjs v1 update for exactly this transaction.' },
   },
   ['id', 'seq', 'revision', 'origin', 'actor', 'actorType', 'cause', 'provenance', 'at', 'session', 'changes'],
@@ -3888,9 +3980,6 @@ const formatInlineAliasOperationSchemas: Record<FormatInlineAliasOperationId, Op
     return [operationId, schema];
   }),
 ) as Record<FormatInlineAliasOperationId, OperationSchemaSet>;
-// ---------------------------------------------------------------------------
-// TOC schema helpers
-// ---------------------------------------------------------------------------
 function tocAddressSchema(): JsonSchema {
   return objectSchema(
     {
@@ -3932,7 +4021,6 @@ function tocMutationResultSchema(): JsonSchema {
     oneOf: [tocMutationSuccessSchema, tocMutationFailureSchema],
   };
 }
-// --- TC entry schemas ---
 function tocEntryAddressSchema(): JsonSchema {
   return objectSchema(
     {
@@ -3990,9 +4078,6 @@ function tocEntryMutationResultSchema(): JsonSchema {
     oneOf: [tocEntryMutationSuccessSchema, tocEntryMutationFailureSchema],
   };
 }
-// ---------------------------------------------------------------------------
-// Hyperlink schema helpers
-// ---------------------------------------------------------------------------
 const hyperlinkTargetSchema: JsonSchema = objectSchema(
   {
     kind: { const: 'inline' },
@@ -4093,9 +4178,6 @@ const hyperlinkInfoSchema: JsonSchema = objectSchema(
   },
   ['address', 'properties'],
 );
-// ---------------------------------------------------------------------------
-// Content Controls shared schemas
-// ---------------------------------------------------------------------------
 const contentControlTargetSchema = objectSchema(
   {
     kind: { enum: ['block', 'inline'] },
@@ -4171,7 +4253,6 @@ const ccListResultSchema = objectSchema({ items: { type: 'array', items: ccInfoS
 function ccTargetInput(): JsonSchema {
   return objectSchema({ target: contentControlTargetSchema }, ['target']);
 }
-/** Generates all contentControls.* schemas in one helper to keep the main map DRY. */
 type ContentControlOperationId = Extract<OperationId, 'create.contentControl' | `contentControls.${string}`>;
 function buildContentControlSchemas(): Record<ContentControlOperationId, OperationSchemaSet> {
   const targetOnlyMutation: OperationSchemaSet = {
@@ -4383,8 +4464,66 @@ function buildContentControlSchemas(): Record<ContentControlOperationId, Operati
       failure: contentControlMutationFailureSchema,
     },
     'contentControls.getContent': {
-      input: ccTargetInput(),
-      output: objectSchema({ content: { type: 'string' }, format: { enum: ['text', 'html'] } }, ['content', 'format']),
+      input: objectSchema(
+        {
+          target: contentControlTargetSchema,
+          includeRuns: {
+            type: 'boolean',
+            description:
+              'Include current WordprocessingML runs in source order, including empty runs. Defaults to false.',
+          },
+        },
+        ['target'],
+      ),
+      output: objectSchema(
+        {
+          content: { type: 'string' },
+          format: { enum: ['text', 'html'] },
+          runs: {
+            type: 'array',
+            items: objectSchema(
+              {
+                text: { type: 'string', description: 'Run text, tabs, and breaks. For other run content, use source.' },
+                direct: {
+                  ...buildInlineRunReadSchema(),
+                  description:
+                    'Recognized authored run properties. Absent properties are omitted, and explicit off is false. Inherited formatting is excluded.',
+                },
+                paragraphIndex: {
+                  type: 'integer',
+                  minimum: 0,
+                  description: 'Zero-based paragraph position within the control. Inline controls use index zero.',
+                },
+                nestedControlIds: {
+                  type: 'array',
+                  items: { type: 'string' },
+                  description:
+                    'Source IDs of enclosing nested controls in outer-to-inner order. Controls without a source ID are omitted.',
+                },
+                nestedControlPath: {
+                  type: 'array',
+                  items: { oneOf: [{ type: 'string' }, { type: 'integer', minimum: 0 }] },
+                  description:
+                    'Outer-to-inner path when an enclosing nested control lacks a source ID. A string is a source ID. A number is the zero-based ordinal among visible nested controls in source order within the requested control.',
+                },
+                source: objectSchema(
+                  {
+                    xml: { type: 'string', description: 'Source run XML, including properties and non-text content.' },
+                    namespaces: {
+                      type: 'object',
+                      additionalProperties: { type: 'string' },
+                      description: 'In-scope prefix-to-namespace mappings for the source run.',
+                    },
+                  },
+                  ['xml', 'namespaces'],
+                ),
+              },
+              ['text', 'direct', 'paragraphIndex', 'nestedControlIds', 'source'],
+            ),
+          },
+        },
+        ['content', 'format'],
+      ),
     },
     'contentControls.replaceContent': {
       ...ccContentMutation,
@@ -4407,7 +4546,6 @@ function buildContentControlSchemas(): Record<ContentControlOperationId, Operati
     'contentControls.prependContent': ccContentMutation,
     'contentControls.insertBefore': ccContentMutation,
     'contentControls.insertAfter': ccContentMutation,
-    // Binding
     'contentControls.getBinding': {
       input: ccTargetInput(),
       output: {
@@ -4457,7 +4595,6 @@ function buildContentControlSchemas(): Record<ContentControlOperationId, Operati
     },
     'contentControls.normalizeWordCompatibility': targetOnlyMutation,
     'contentControls.normalizeTagPayload': targetOnlyMutation,
-    // Text
     'contentControls.text.setMultiline': {
       input: objectSchema({ target: contentControlTargetSchema, multiline: { type: 'boolean' } }, [
         'target',
@@ -4474,7 +4611,6 @@ function buildContentControlSchemas(): Record<ContentControlOperationId, Operati
       failure: contentControlMutationFailureSchema,
     },
     'contentControls.text.clearValue': targetOnlyMutation,
-    // Date
     'contentControls.date.setValue': {
       input: objectSchema({ target: contentControlTargetSchema, value: { type: 'string' } }, ['target', 'value']),
       output: ccMutationResultSchema(),
@@ -4506,7 +4642,6 @@ function buildContentControlSchemas(): Record<ContentControlOperationId, Operati
       success: contentControlMutationSuccessSchema,
       failure: contentControlMutationFailureSchema,
     },
-    // Checkbox
     'contentControls.checkbox.getState': {
       input: ccTargetInput(),
       output: objectSchema({ checked: { type: 'boolean' } }, ['checked']),
@@ -4527,7 +4662,6 @@ function buildContentControlSchemas(): Record<ContentControlOperationId, Operati
       success: contentControlMutationSuccessSchema,
       failure: contentControlMutationFailureSchema,
     },
-    // Choice list
     'contentControls.choiceList.getItems': {
       input: ccTargetInput(),
       output: objectSchema({ items: { type: 'array', items: { type: 'object' } }, selectedValue: { type: 'string' } }, [
@@ -4549,7 +4683,6 @@ function buildContentControlSchemas(): Record<ContentControlOperationId, Operati
       success: contentControlMutationSuccessSchema,
       failure: contentControlMutationFailureSchema,
     },
-    // Repeating section
     'contentControls.repeatingSection.listItems': { input: ccTargetInput(), output: ccListResultSchema },
     'contentControls.repeatingSection.insertItemBefore': {
       input: objectSchema({ target: contentControlTargetSchema, index: { type: 'integer' } }, ['target', 'index']),
@@ -4581,14 +4714,10 @@ function buildContentControlSchemas(): Record<ContentControlOperationId, Operati
       success: contentControlMutationSuccessSchema,
       failure: contentControlMutationFailureSchema,
     },
-    // Group
     'contentControls.group.wrap': targetOnlyMutation,
     'contentControls.group.ungroup': targetOnlyMutation,
   };
 }
-// Reference namespace schema helpers
-// ---------------------------------------------------------------------------
-// --- Shared patterns ---
 const refListQueryProperties = {
   limit: { type: 'integer', minimum: 1 },
   offset: { type: 'integer', minimum: 0 },
@@ -4603,12 +4732,10 @@ const receiptFailureSchema: JsonSchema = objectSchema(
   },
   ['code', 'message'],
 );
-/** Failure branch shared by all reference-namespace mutation results. */
 const refFailureSchema: JsonSchema = objectSchema({ success: { const: false }, failure: receiptFailureSchema }, [
   'success',
   'failure',
 ]);
-/** Creates output, success, and failure schemas for a reference-namespace mutation. */
 function refMutationSchemas(
   successProperties: Record<string, JsonSchema>,
   requiredSuccess: string[],
@@ -4628,7 +4755,6 @@ function refMutationSchemas(
     failure: refFailureSchema,
   };
 }
-/** Creates output, success, and failure schemas for a config-style mutation (no address in success). */
 function refConfigSchemas(reviewAware = false): { output: JsonSchema; success: JsonSchema; failure: JsonSchema } {
   const success = objectSchema(
     { success: { const: true }, ...(reviewAware ? { appliedChangeMode: { enum: ['direct', 'tracked'] } } : {}) },
@@ -4640,7 +4766,6 @@ function refConfigSchemas(reviewAware = false): { output: JsonSchema; success: J
     failure: refFailureSchema,
   };
 }
-// --- Bookmark schemas ---
 const bookmarkAddressSchema: JsonSchema = objectSchema(
   {
     kind: { const: 'entity' },
@@ -4651,12 +4776,8 @@ const bookmarkAddressSchema: JsonSchema = objectSchema(
   ['kind', 'entityType', 'name'],
 );
 const bookmarkMutation = refMutationSchemas({ bookmark: bookmarkAddressSchema }, ['bookmark'], true);
-// --- Custom XML part schemas ---
 const customXmlPartTargetSchema: JsonSchema = {
   oneOf: [
-    // Empty strings are runtime-rejected (target validator requires
-    // non-zero length); reflect that in the contract so generated SDKs
-    // and tool callers see the same constraint.
     objectSchema({ id: { type: 'string', minLength: 1 } }, ['id']),
     objectSchema({ partName: { type: 'string', minLength: 1 } }, ['partName']),
   ],
@@ -4664,8 +4785,6 @@ const customXmlPartTargetSchema: JsonSchema = {
 const customXmlPartMutation = refMutationSchemas(
   {
     target: customXmlPartTargetSchema,
-    // Optional: surfaced when patch resolves or mints an itemID. See
-    // CustomXmlPartsMutationSuccess JSDoc for the patch-foreign-part case.
     id: { type: 'string', minLength: 1 },
   },
   ['target'],
@@ -4678,7 +4797,6 @@ const customXmlPartCreateMutation = refMutationSchemas(
   },
   ['id', 'partName', 'propsPartName'],
 );
-// --- Anchored-metadata schemas (metadata.*) ---
 const anchoredMetadataAttachMutation = refMutationSchemas(
   {
     id: { type: 'string', minLength: 1 },
@@ -4688,7 +4806,27 @@ const anchoredMetadataAttachMutation = refMutationSchemas(
   ['id', 'namespace', 'partName'],
 );
 const anchoredMetadataMutation = refMutationSchemas({ id: { type: 'string', minLength: 1 } }, ['id']);
-// --- Footnote schemas ---
+const anchoredMetadataLookupInputSchema: JsonSchema = {
+  ...objectSchema(
+    {
+      id: { type: 'string', minLength: 1 },
+      contentControlId: {
+        type: 'string',
+        minLength: 1,
+        description: 'Physical content control ID the record must be anchored to. Pass together with story.',
+      },
+      story: {
+        ...ref('StoryLocator'),
+        description: 'Story holding that content control. Pass together with contentControlId.',
+      },
+    },
+    ['id'],
+  ),
+  allOf: [
+    { if: { required: ['contentControlId'] }, then: { required: ['story'] } },
+    { if: { required: ['story'] }, then: { required: ['contentControlId'] } },
+  ],
+};
 const footnoteAddressSchema: JsonSchema = objectSchema(
   {
     kind: { const: 'entity' },
@@ -4712,7 +4850,6 @@ const footnoteNumberingSchema: JsonSchema = objectSchema({
 });
 const footnoteMutation = refMutationSchemas({ footnote: footnoteAddressSchema }, ['footnote'], true);
 const footnoteConfig = refConfigSchemas(true);
-// --- CrossRef schemas ---
 const crossRefAddressSchema: JsonSchema = objectSchema(
   { kind: { const: 'inline' }, nodeType: { const: 'crossRef' }, anchor: ref('InlineAnchor') },
   ['kind', 'nodeType', 'anchor'],
@@ -4744,7 +4881,6 @@ const crossRefDisplaySchema: JsonSchema = {
   ],
 };
 const crossRefMutation = refMutationSchemas({ crossRef: crossRefAddressSchema }, ['crossRef'], true);
-// --- Index schemas ---
 const indexAddressSchema: JsonSchema = objectSchema(
   { kind: { const: 'block' }, nodeType: { const: 'index' }, nodeId: { type: 'string' } },
   ['kind', 'nodeType', 'nodeId'],
@@ -4790,17 +4926,12 @@ const indexEntryPatchSchema: JsonSchema = objectSchema({
 });
 const indexMutation = refMutationSchemas({ index: indexAddressSchema }, ['index'], true);
 const indexEntryMutation = refMutationSchemas({ entry: indexEntryAddressSchema }, ['entry'], true);
-// --- Caption schemas ---
 const captionAddressSchema: JsonSchema = objectSchema(
   { kind: { const: 'block' }, nodeType: { const: 'paragraph' }, nodeId: { type: 'string' } },
   ['kind', 'nodeType', 'nodeId'],
 );
 const captionMutation = refMutationSchemas({ caption: captionAddressSchema }, ['caption'], true);
 const captionConfig = refConfigSchemas();
-// --- Field schemas ---
-// Issue 7: `storyId` and `fieldId` are optional session-stable identity
-// fields used by the v2 runtime. The legacy required fields stay required
-// so v1 callers and the shared contract keep their existing shape.
 const fieldAddressSchema: JsonSchema = objectSchema(
   {
     kind: { const: 'field' },
@@ -4813,7 +4944,6 @@ const fieldAddressSchema: JsonSchema = objectSchema(
   ['kind', 'blockId', 'occurrenceIndex'],
 );
 const fieldMutation = refMutationSchemas({ field: fieldAddressSchema }, ['field'], true);
-// --- Citation schemas ---
 const citationAddressSchema: JsonSchema = objectSchema(
   {
     kind: { const: 'inline' },
@@ -4872,7 +5002,6 @@ const tocCreateLocationSchema: JsonSchema = {
     objectSchema({ kind: { const: 'after' }, target: blockNodeAddressSchema }, ['kind', 'target']),
   ],
 };
-// --- Authorities schemas ---
 const authoritiesAddressSchema: JsonSchema = objectSchema(
   { kind: { const: 'block' }, nodeType: { const: 'tableOfAuthorities' }, nodeId: { type: 'string' } },
   ['kind', 'nodeType', 'nodeId'],
@@ -4908,7 +5037,6 @@ const authorityEntryPatchSchema: JsonSchema = objectSchema({
 });
 const authoritiesMutation = refMutationSchemas({ authorities: authoritiesAddressSchema }, ['authorities'], true);
 const authorityEntryMutation = refMutationSchemas({ entry: authorityEntryAddressSchema }, ['entry'], true);
-// --- Diff schemas ---
 const diffCoverageSchema: JsonSchema = objectSchema(
   {
     body: { type: 'boolean', const: true },
@@ -5029,6 +5157,15 @@ const diffPayloadSchema: JsonSchema = objectSchema(
   },
   ['version', 'engine', 'baseFingerprint', 'targetFingerprint', 'coverage', 'summary', 'payload'],
 );
+const diffDirectDefinitionChangeSchema = objectSchema(
+  { changeMode: { const: 'direct' }, partUris: arraySchema({ type: 'string' }) },
+  ['changeMode', 'partUris'],
+);
+const diffDefinitionPolicyInputs = {
+  styleChangeMode: { enum: ['direct', 'tracked'] },
+  settingsChangeMode: { enum: ['direct'] },
+  numberingChangeMode: { enum: ['direct'] },
+};
 const diffApplyResultSchema: JsonSchema = objectSchema(
   {
     appliedOperations: { type: 'integer' },
@@ -5036,6 +5173,8 @@ const diffApplyResultSchema: JsonSchema = objectSchema(
       { changeMode: { enum: ['direct', 'tracked'] }, partUris: arraySchema({ type: 'string' }) },
       ['changeMode', 'partUris'],
     ),
+    settingsChanges: diffDirectDefinitionChangeSchema,
+    numberingChanges: diffDirectDefinitionChangeSchema,
     operationReceipts: {
       type: 'array',
       items: {
@@ -5253,6 +5392,7 @@ const operationSchemas: Record<OperationId, OperationSchemaSet> = {
   },
   getHtml: {
     input: objectSchema({
+      styling: { type: 'string', enum: ['inline'] },
       in: storyLocatorSchema,
       reviewMode: ref('SDProjectionReviewMode'),
       scope: ref('SDProjectionScope'),
@@ -5269,6 +5409,7 @@ const operationSchemas: Record<OperationId, OperationSchemaSet> = {
       reviewMode: ref('SDProjectionReviewMode'),
       scope: ref('SDProjectionScope'),
       includeSourceMap: { type: 'boolean' },
+      includeTextboxes: { type: 'boolean' },
     }),
     output: {
       allOf: [ref('SDContentProjectionResult'), { type: 'object', properties: { format: { const: 'markdown' } } }],
@@ -5276,10 +5417,12 @@ const operationSchemas: Record<OperationId, OperationSchemaSet> = {
   },
   projectHtml: {
     input: objectSchema({
+      styling: { type: 'string', enum: ['inline'] },
       in: storyLocatorSchema,
       reviewMode: ref('SDProjectionReviewMode'),
       scope: ref('SDProjectionScope'),
       includeSourceMap: { type: 'boolean' },
+      includeTextboxes: { type: 'boolean' },
     }),
     output: {
       allOf: [ref('SDContentProjectionResult'), { type: 'object', properties: { format: { const: 'html' } } }],
@@ -5484,7 +5627,6 @@ const operationSchemas: Record<OperationId, OperationSchemaSet> = {
           },
           ['target', 'capture'],
         ),
-        // Text replacement: explicit selection with optional guard, or a ref.
         {
           oneOf: [
             objectSchema(
@@ -5522,7 +5664,6 @@ const operationSchemas: Record<OperationId, OperationSchemaSet> = {
           },
           ['target', 'text'],
         ),
-        // Structural replacement: exactly one of (target | ref) + content
         {
           oneOf: [
             objectSchema(
@@ -6040,7 +6181,6 @@ const operationSchemas: Record<OperationId, OperationSchemaSet> = {
     ),
     failure: preApplyFailureResultSchemaFor('blocks.move'),
   },
-  // --- styles.paragraph.* ---
   'styles.paragraph.setStyle': {
     input: {
       ...objectSchema(
@@ -6097,7 +6237,6 @@ const operationSchemas: Record<OperationId, OperationSchemaSet> = {
     success: paragraphMutationSuccessSchema,
     failure: paragraphMutationFailureSchemaFor('styles.paragraph.clearStyle'),
   },
-  // --- format.paragraph.* ---
   'format.paragraph.resetDirectFormatting': {
     input: objectSchema({ target: paragraphTargetSchema }, ['target']),
     output: paragraphMutationResultSchemaFor('format.paragraph.resetDirectFormatting'),
@@ -6381,7 +6520,6 @@ const operationSchemas: Record<OperationId, OperationSchemaSet> = {
     failure: paragraphMutationFailureSchemaFor('format.paragraph.setNumbering'),
   },
   'styles.apply': (() => {
-    // Derived from PROPERTY_REGISTRY: no hardcoded property lists
     const runInputSchema = objectSchema(
       {
         target: objectSchema({ scope: { const: 'docDefaults' }, channel: { const: 'run' } }, ['scope', 'channel']),
@@ -6466,15 +6604,10 @@ const operationSchemas: Record<OperationId, OperationSchemaSet> = {
     };
   })(),
   'styles.create': (() => {
-    // Derived from PROPERTY_REGISTRY under the `style` scope: the run channel
-    // carries four properties Word allows on a named style and forbids in
-    // docDefaults, so this schema is deliberately wider than styles.apply's.
     const commonProperties = {
       id: { type: 'string', minLength: 1 },
       name: { type: 'string', minLength: 1 },
       basedOn: { type: ['string', 'null'], minLength: 1 },
-      // `pattern` mirrors the validator: w:aliases is one comma-delimited
-      // value, so an alias with a comma reads back as two.
       aliases: { ...arraySchema({ type: 'string', minLength: 1, pattern: '^[^,]+$' }), uniqueItems: true },
       priority: { type: ['integer', 'null'] },
       qFormat: { type: 'boolean' },
@@ -6513,8 +6646,6 @@ const operationSchemas: Record<OperationId, OperationSchemaSet> = {
       },
       ['scope', 'id', 'type', 'xmlPart', 'xmlPath'],
     );
-    // Per channel, unlike styles.apply: one w:style carries both, and
-    // `borders` means a different shape on each.
     const channelStateSchema = objectSchema(
       {
         paragraph: { oneOf: [buildStateSchema('style', 'paragraph'), { type: 'null' }] },
@@ -6963,7 +7094,7 @@ const operationSchemas: Record<OperationId, OperationSchemaSet> = {
         },
         ['target'],
       ),
-      oneOf: [
+      anyOf: [
         { required: ['target', 'top'] },
         { required: ['target', 'right'] },
         { required: ['target', 'bottom'] },
@@ -7301,13 +7432,11 @@ const operationSchemas: Record<OperationId, OperationSchemaSet> = {
       required: ['mode'],
       additionalProperties: false,
       allOf: [
-        // mode-conditional: 'empty' requires 'at', 'fromParagraphs' requires 'target'
         {
           if: { properties: { mode: { const: 'empty' } } },
           then: { required: ['mode', 'at'] },
           else: { required: ['mode', 'target'] },
         },
-        // continuePrevious is incompatible with preset/style
         {
           if: {
             properties: { sequence: { properties: { mode: { const: 'continuePrevious' } }, required: ['mode'] } },
@@ -8040,7 +8169,6 @@ const operationSchemas: Record<OperationId, OperationSchemaSet> = {
     success: listsMutateItemSuccessSchema,
     failure: listsFailureSchemaFor('lists.setLevelLayout'),
   },
-  // v2 numbering-aware list operations.
   'lists.getState': {
     input: objectSchema(
       {
@@ -8224,8 +8352,8 @@ const operationSchemas: Record<OperationId, OperationSchemaSet> = {
       },
       ['commentId'],
     ),
-    output: receiptResultSchemaFor('comments.patch'),
-    success: receiptSuccessSchema,
+    output: { oneOf: [commentsPatchSuccessSchema, receiptFailureResultSchemaFor('comments.patch')] },
+    success: commentsPatchSuccessSchema,
     failure: receiptFailureResultSchemaFor('comments.patch'),
   },
   'comments.delete': {
@@ -8449,10 +8577,6 @@ const operationSchemas: Record<OperationId, OperationSchemaSet> = {
       then: { not: { anyOf: [{ required: ['limit'] }, { required: ['offset'] }] } },
     },
     output: (() => {
-      // D18: discriminated union schema for TextMatchDomain vs NodeMatchDomain.
-      // Text matches require snippet + highlightRange + non-empty blocks.
-      // Node matches forbid snippet + highlightRange and have empty blocks.
-      // Text match item: id + handle + address + snippet + highlightRange + non-empty blocks
       const textMatchItemSchema = discoveryItemSchema(
         {
           matchKind: { const: 'text' },
@@ -8471,7 +8595,6 @@ const operationSchemas: Record<OperationId, OperationSchemaSet> = {
         },
         ['matchKind', 'address', 'target', 'snippet', 'highlightRange', 'blocks'],
       );
-      // Node match item: id + handle + address + empty blocks
       const nodeMatchItemSchema = discoveryItemSchema(
         {
           matchKind: { const: 'node' },
@@ -8480,7 +8603,6 @@ const operationSchemas: Record<OperationId, OperationSchemaSet> = {
         },
         ['matchKind', 'address', 'blocks'],
       );
-      // query.match meta schema: effectiveResolved is required; diagnostics explain an unresolved result.
       const queryMatchMetaSchema = objectSchema(
         {
           effectiveResolved: { type: 'boolean' },
@@ -8506,11 +8628,7 @@ const operationSchemas: Record<OperationId, OperationSchemaSet> = {
       return discoveryResultSchema({ oneOf: [textMatchItemSchema, nodeMatchItemSchema] }, queryMatchMetaSchema);
     })(),
   },
-  // ---------------------------------------------------------------------------
-  // Mutation step schema: discriminated union by `op`
-  // ---------------------------------------------------------------------------
   ...(() => {
-    // Targeting: SelectWhere | RefWhere
     const selectWhereSchema = objectSchema(
       {
         by: { const: 'select', type: 'string' },
@@ -8546,7 +8664,6 @@ const operationSchemas: Record<OperationId, OperationSchemaSet> = {
     const stepWhereSchema: JsonSchema = {
       oneOf: [selectWhereSchema, refWhereSchema, targetWhereSchema, blockWhereSchema],
     };
-    // Insert-only where (no 'all' require, no ref)
     const insertWhereSchema: JsonSchema = {
       oneOf: [
         objectSchema(
@@ -8563,7 +8680,6 @@ const operationSchemas: Record<OperationId, OperationSchemaSet> = {
         blockWhereSchema,
       ],
     };
-    // Assert where (select only, no require)
     const assertWhereSchema = objectSchema(
       {
         by: { const: 'select', type: 'string' },
@@ -8572,7 +8688,6 @@ const operationSchemas: Record<OperationId, OperationSchemaSet> = {
       },
       ['by', 'select'],
     );
-    // Replacement payload
     const replacementBlockSchema = objectSchema({ text: { type: 'string' } }, ['text']);
     const replacementPayloadSchema: JsonSchema = {
       oneOf: [
@@ -8580,7 +8695,6 @@ const operationSchemas: Record<OperationId, OperationSchemaSet> = {
         objectSchema({ blocks: arraySchema(replacementBlockSchema) }, ['blocks']),
       ],
     };
-    // Style policies
     const inlineDirectiveSchema: JsonSchema = { enum: [...INLINE_DIRECTIVES] };
     const setMarksSchema = objectSchema({
       bold: inlineDirectiveSchema,
@@ -8622,7 +8736,6 @@ const operationSchemas: Record<OperationId, OperationSchemaSet> = {
       },
       ['inline'],
     );
-    // Step variants
     const textRewriteStepSchema = objectSchema(
       {
         id: { type: 'string' },
@@ -8723,6 +8836,35 @@ const operationSchemas: Record<OperationId, OperationSchemaSet> = {
       },
       ['id', 'op', 'where', 'args'],
     );
+    const fieldsFillStepSchema = objectSchema(
+      {
+        id: { type: 'string', minLength: 1 },
+        op: { const: 'fields.fill', type: 'string' },
+        args: objectSchema(
+          {
+            fields: {
+              ...arraySchema(
+                objectSchema(
+                  {
+                    label: {
+                      type: 'string',
+                      minLength: 1,
+                      description:
+                        'Exact, case-sensitive merge-field label or operand in a vendor MERGEFIELD conditional.',
+                    },
+                    value: { type: 'string' },
+                  },
+                  ['label', 'value'],
+                ),
+              ),
+              minItems: 1,
+            },
+          },
+          ['fields'],
+        ),
+      },
+      ['id', 'op', 'args'],
+    );
     const commentRelocateStepSchema = objectSchema(
       {
         id: { type: 'string', minLength: 1 },
@@ -8773,6 +8915,7 @@ const operationSchemas: Record<OperationId, OperationSchemaSet> = {
         textDeleteStepSchema,
         formatApplyStepSchema,
         structuralReplaceStepSchema,
+        fieldsFillStepSchema,
         assertStepSchema,
         commentRelocateStepSchema,
         revisionDecisionStepSchema,
@@ -8803,7 +8946,7 @@ const operationSchemas: Record<OperationId, OperationSchemaSet> = {
       steps: {
         ...arraySchema(mutationStepSchema),
         description:
-          "Ordered array of mutation steps. Each step needs 'op' (text.rewrite, text.insert, text.delete, format.apply, structural.replace, assert, comments.patch, or trackChanges.decide). Core steps use 'where'; review steps use explicit native args and require direct body-only plans with relocations before decisions. Check runtime capabilities for operation-specific content and targeting restrictions.",
+          "Ordered array of mutation steps. Each step needs 'op' (text.rewrite, text.insert, text.delete, format.apply, structural.replace, fields.fill, assert, comments.patch, or trackChanges.decide). Core steps use 'where'; fields.fill must be the only step in a direct body plan with expectedRevision; review steps use explicit native args and require direct body-only plans with relocations before decisions. Check runtime capabilities for operation-specific content and targeting restrictions.",
       },
     };
     const mutationsInputSchema = objectSchema(mutationsInputProperties, ['atomic', 'changeMode', 'steps']);
@@ -8820,9 +8963,6 @@ const operationSchemas: Record<OperationId, OperationSchemaSet> = {
       },
       ['atomic', 'changeMode', 'steps'],
     );
-    // ---------------------------------------------------------------
-    // ranges.resolve schema
-    // ---------------------------------------------------------------
     const documentEdgeAnchorSchema = objectSchema(
       {
         kind: { const: 'document' },
@@ -8897,6 +9037,11 @@ const operationSchemas: Record<OperationId, OperationSchemaSet> = {
         input: objectSchema(
           {
             includeText: { type: 'boolean' },
+            includeLogicalChanges: {
+              type: 'boolean',
+              description:
+                'Include logicalChangeIds for all overlapping inline, structural and property revisions. Omitted by default.',
+            },
           },
           [],
         ),
@@ -8944,6 +9089,11 @@ const operationSchemas: Record<OperationId, OperationSchemaSet> = {
             activeMarks: arraySchema({ type: 'string' }),
             activeCommentIds: arraySchema({ type: 'string' }),
             activeChangeIds: arraySchema({ type: 'string' }),
+            logicalChangeIds: {
+              ...arraySchema({ type: 'string' }),
+              description:
+                'Canonical logical tracked-change IDs intersecting the current selection, with aliases deduplicated. Present only when includeLogicalChanges is true.',
+            },
             text: { type: 'string' },
           },
           ['empty', 'target', 'activeMarks', 'activeCommentIds', 'activeChangeIds'],
@@ -9040,9 +9190,6 @@ const operationSchemas: Record<OperationId, OperationSchemaSet> = {
           },
           ['success', 'revision', 'steps', 'timing'],
         ),
-        // `mutations.apply` throws pre-apply plan-engine errors rather than returning
-        // receipt-style non-applied failures, but SDK contract consumers still require
-        // an explicit failure schema descriptor for mutation operations.
         failure: preApplyFailureResultSchemaFor('mutations.apply'),
       },
       'plan.execute': {
@@ -9160,7 +9307,6 @@ const operationSchemas: Record<OperationId, OperationSchemaSet> = {
       ['operationId', 'available', 'tracked', 'dryRun'],
     ),
   },
-  // --- create.table ---
   'create.table': {
     input: objectSchema(
       {
@@ -9174,7 +9320,6 @@ const operationSchemas: Record<OperationId, OperationSchemaSet> = {
     success: createTableSuccessSchema,
     failure: tableMutationFailureSchema,
   },
-  // --- tables: lifecycle ---
   'tables.convertFromText': {
     input: {
       ...objectSchema({
@@ -9252,17 +9397,27 @@ const operationSchemas: Record<OperationId, OperationSchemaSet> = {
     success: tableMutationSuccessSchema,
     failure: tableMutationFailureSchema,
   },
-  // --- tables: layout ---
   'tables.setLayout': {
     input: {
       ...objectSchema({
         target: tableAddressSchema,
         nodeId: { type: 'string' },
-        preferredWidth: { type: 'number' },
-        preferredWidthType: { enum: ['dxa', 'auto', 'pct'] },
+        preferredWidth: {
+          type: 'number',
+          description:
+            'Preferred table width, in the unit set by preferredWidthType: "dxa" counts twentieths of a point (1440 is 1 inch), "pct" counts fiftieths of 1% (5000 is 100%). Ignored when autoFitMode is "fitWindow".',
+        },
+        preferredWidthType: {
+          enum: ['dxa', 'auto', 'pct'],
+          description: 'Unit of preferredWidth. Defaults to "dxa". "auto" takes no preferredWidth.',
+        },
         alignment: { enum: ['left', 'center', 'right'] },
         leftIndentPt: { type: 'number' },
-        autoFitMode: { enum: ['fixedWidth', 'fitContents', 'fitWindow'] },
+        autoFitMode: {
+          enum: ['fixedWidth', 'fitContents', 'fitWindow'],
+          description:
+            '"fitWindow" makes the table fill the available page width and needs no preferredWidth. "fixedWidth" keeps the authored column widths. "fitContents" sizes columns to their content.',
+        },
         tableDirection: { enum: ['ltr', 'rtl'] },
       }),
       oneOf: [{ required: ['target'] }, { required: ['nodeId'] }],
@@ -9271,11 +9426,8 @@ const operationSchemas: Record<OperationId, OperationSchemaSet> = {
     success: tableMutationSuccessSchema,
     failure: tableMutationFailureSchema,
   },
-  // --- tables: row structure ---
   'tables.insertRow': {
     input: {
-      // 1–3: scoped variants (table or row target with explicit position).
-      // 4: table-level target only (no rowIndex/position) — appends at end.
       oneOf: [
         objectSchema(
           {
@@ -9303,7 +9455,6 @@ const operationSchemas: Record<OperationId, OperationSchemaSet> = {
           },
           ['nodeId', 'rowIndex', 'position'],
         ),
-        // Append-at-end shorthand: table-level target with no rowIndex/position.
         {
           ...objectSchema(
             {
@@ -9396,13 +9547,8 @@ const operationSchemas: Record<OperationId, OperationSchemaSet> = {
     success: tableMutationSuccessSchema,
     failure: tableMutationFailureSchema,
   },
-  // --- tables: column structure ---
   'tables.insertColumn': {
     input: {
-      // `position` is always required; `columnIndex` is optional.
-      // - `first` / `last`: shorthand, columnIndex ignored.
-      // - `left` / `right` with columnIndex: insert relative to that column.
-      // - `left` / `right` WITHOUT columnIndex: behaves like `first` / `last`.
       ...objectSchema(
         {
           target: tableAddressSchema,
@@ -9498,7 +9644,6 @@ const operationSchemas: Record<OperationId, OperationSchemaSet> = {
     success: tableMutationSuccessSchema,
     failure: tableMutationFailureSchema,
   },
-  // --- tables: cell structure ---
   'tables.insertCell': {
     input: {
       ...objectSchema(
@@ -9579,8 +9724,6 @@ const operationSchemas: Record<OperationId, OperationSchemaSet> = {
   },
   'tables.setCellText': {
     input: {
-      // Direct cell locator OR table-scoped (target/nodeId + rowIndex + columnIndex).
-      // `text` is always required.
       oneOf: [
         objectSchema(
           {
@@ -9620,7 +9763,6 @@ const operationSchemas: Record<OperationId, OperationSchemaSet> = {
     success: tableMutationSuccessSchema,
     failure: tableMutationFailureSchema,
   },
-  // --- tables: data + accessibility ---
   'tables.sort': {
     input: {
       ...objectSchema(
@@ -9670,7 +9812,6 @@ const operationSchemas: Record<OperationId, OperationSchemaSet> = {
     success: tableMutationSuccessSchema,
     failure: tableMutationFailureSchema,
   },
-  // --- tables: style ---
   'tables.setStyle': {
     input: {
       ...objectSchema({
@@ -9814,9 +9955,6 @@ const operationSchemas: Record<OperationId, OperationSchemaSet> = {
         leftPt: { type: 'number', minimum: 0 },
       }),
       oneOf: [{ required: ['target'] }, { required: ['nodeId'] }],
-      // Partial side updates are allowed and preserve omitted sides, but at
-      // least one padding side must be present — an all-omitted call would
-      // create a meaningless empty `w:tcMar`.
       anyOf: [{ required: ['topPt'] }, { required: ['rightPt'] }, { required: ['bottomPt'] }, { required: ['leftPt'] }],
     },
     output: tableMutationResultSchema,
@@ -9845,7 +9983,6 @@ const operationSchemas: Record<OperationId, OperationSchemaSet> = {
     success: tableMutationSuccessSchema,
     failure: tableMutationFailureSchema,
   },
-  // --- tables.* convenience operations (SD-2129) ---
   'tables.applyStyle': {
     input: {
       ...objectSchema({
@@ -9993,7 +10130,6 @@ const operationSchemas: Record<OperationId, OperationSchemaSet> = {
       ['items', 'total', 'offset', 'nextOffset'],
     ),
   },
-  // --- tables.* reads (B4 ref handoff) ---
   'tables.get': {
     input: tableLocatorSchema,
     output: objectSchema(
@@ -10167,7 +10303,6 @@ const operationSchemas: Record<OperationId, OperationSchemaSet> = {
     success: documentMutationSuccessSchema,
     failure: sectionMutationFailureSchemaFor('tables.clearDefaultStyle'),
   },
-  // --- history.* ---
   'history.beginGroup': {
     input: strictEmptyObjectSchema,
     output: objectSchema({ groupId: { type: 'string', minLength: 1 } }, ['groupId']),
@@ -10295,9 +10430,6 @@ const operationSchemas: Record<OperationId, OperationSchemaSet> = {
       ['revision', 'cursor', 'lastChangeId', 'stateVector', 'at'],
     ),
   },
-  // -------------------------------------------------------------------------
-  // TOC schemas
-  // -------------------------------------------------------------------------
   'create.tableOfContents': {
     input: objectSchema({
       at: {
@@ -10508,9 +10640,6 @@ const operationSchemas: Record<OperationId, OperationSchemaSet> = {
     success: tocEntryMutationSuccessSchema,
     failure: tocEntryMutationFailureSchema,
   },
-  // --- images ---
-  // Shared image location schema: discriminated union on `kind`.
-  // Used by create.image (at) and images.move (to).
   'create.image': {
     input: objectSchema(
       {
@@ -10839,7 +10968,6 @@ const operationSchemas: Record<OperationId, OperationSchemaSet> = {
       ['imageId', 'zOrder'],
     ),
   ),
-  // --- SD-2100: Geometry ---
   'images.scale': imagesMutationSchemaSet(
     objectSchema({ imageId: { type: 'string' }, factor: { type: 'number', exclusiveMinimum: 0 } }, [
       'imageId',
@@ -10871,21 +10999,19 @@ const operationSchemas: Record<OperationId, OperationSchemaSet> = {
             right: { type: 'number', minimum: 0, maximum: 100 },
             bottom: { type: 'number', minimum: 0, maximum: 100 },
           },
-          [], // All fields optional; omitted edges default to 0 at runtime
+          [],
         ),
       },
       ['imageId', 'crop'],
     ),
   ),
   'images.resetCrop': imagesMutationSchemaSet(objectSchema({ imageId: { type: 'string' } }, ['imageId'])),
-  // --- SD-2100: Content replacement ---
   'images.replaceSource': imagesMutationSchemaSet(
     objectSchema({ imageId: { type: 'string' }, src: { type: 'string' }, resetSize: { type: 'boolean' } }, [
       'imageId',
       'src',
     ]),
   ),
-  // --- SD-2100: Semantic metadata ---
   'images.setAltText': imagesMutationSchemaSet(
     objectSchema({ imageId: { type: 'string' }, description: { type: 'string' } }, ['imageId', 'description']),
   ),
@@ -10905,7 +11031,6 @@ const operationSchemas: Record<OperationId, OperationSchemaSet> = {
       ['imageId', 'url'],
     ),
   ),
-  // --- SD-2100: Caption lifecycle ---
   'images.insertCaption': imagesMutationSchemaSet(
     objectSchema({ imageId: { type: 'string' }, text: { type: 'string' } }, ['imageId', 'text']),
   ),
@@ -10913,7 +11038,6 @@ const operationSchemas: Record<OperationId, OperationSchemaSet> = {
     objectSchema({ imageId: { type: 'string' }, text: { type: 'string' } }, ['imageId', 'text']),
   ),
   'images.removeCaption': imagesMutationSchemaSet(objectSchema({ imageId: { type: 'string' } }, ['imageId'])),
-  // --- hyperlinks.* ---
   'hyperlinks.list': {
     input: objectSchema({
       in: storyLocatorSchema,
@@ -10962,9 +11086,6 @@ const operationSchemas: Record<OperationId, OperationSchemaSet> = {
     success: hyperlinkMutationSuccessSchema,
     failure: hyperlinkMutationFailureSchema,
   },
-  // =========================================================================
-  // headerFooters.*
-  // =========================================================================
   'headerFooters.list': {
     input: objectSchema({
       kind: { enum: ['header', 'footer'] },
@@ -11303,9 +11424,6 @@ const operationSchemas: Record<OperationId, OperationSchemaSet> = {
       },
     };
   })(),
-  // =========================================================================
-  // watermarks.*
-  // =========================================================================
   'watermarks.apply': {
     input: {
       oneOf: [
@@ -11418,13 +11536,7 @@ const operationSchemas: Record<OperationId, OperationSchemaSet> = {
       'failure',
     ]),
   },
-  // =========================================================================
-  // Content Controls (SD-2070): schemas
-  // =========================================================================
   ...buildContentControlSchemas(),
-  // -------------------------------------------------------------------------
-  // Bookmarks
-  // -------------------------------------------------------------------------
   'bookmarks.list': {
     input: objectSchema({
       ...refListQueryProperties,
@@ -11433,7 +11545,7 @@ const operationSchemas: Record<OperationId, OperationSchemaSet> = {
     output: discoveryOutputSchema,
   },
   'bookmarks.get': {
-    input: objectSchema({ target: bookmarkAddressSchema }, ['target']),
+    input: objectSchema({ target: bookmarkAddressSchema, includeLogicalChanges: { type: 'boolean' } }, ['target']),
     output: { type: 'object' },
   },
   'bookmarks.insert': {
@@ -11462,9 +11574,6 @@ const operationSchemas: Record<OperationId, OperationSchemaSet> = {
     input: objectSchema({ target: bookmarkAddressSchema }, ['target']),
     ...bookmarkMutation,
   },
-  // -------------------------------------------------------------------------
-  // Footnotes
-  // -------------------------------------------------------------------------
   'footnotes.list': {
     input: objectSchema({
       type: { enum: ['footnote', 'endnote'] },
@@ -11527,9 +11636,6 @@ const operationSchemas: Record<OperationId, OperationSchemaSet> = {
     ),
     ...footnoteConfig,
   },
-  // -------------------------------------------------------------------------
-  // Cross-References
-  // -------------------------------------------------------------------------
   'crossRefs.list': {
     input: refListQuerySchema,
     output: discoveryOutputSchema,
@@ -11554,9 +11660,6 @@ const operationSchemas: Record<OperationId, OperationSchemaSet> = {
     input: objectSchema({ target: crossRefAddressSchema }, ['target']),
     ...crossRefMutation,
   },
-  // -------------------------------------------------------------------------
-  // Index
-  // -------------------------------------------------------------------------
   'index.list': {
     input: refListQuerySchema,
     output: discoveryOutputSchema,
@@ -11581,7 +11684,6 @@ const operationSchemas: Record<OperationId, OperationSchemaSet> = {
     input: objectSchema({ target: indexAddressSchema }, ['target']),
     ...indexMutation,
   },
-  // --- Index entries ---
   'index.entries.list': {
     input: objectSchema({ entryType: { type: 'string' }, limit: { type: 'integer' }, offset: { type: 'integer' } }),
     output: discoveryOutputSchema,
@@ -11602,9 +11704,6 @@ const operationSchemas: Record<OperationId, OperationSchemaSet> = {
     input: objectSchema({ target: indexEntryAddressSchema }, ['target']),
     ...indexEntryMutation,
   },
-  // -------------------------------------------------------------------------
-  // Captions
-  // -------------------------------------------------------------------------
   'captions.list': {
     input: objectSchema({ label: { type: 'string' }, limit: { type: 'integer' }, offset: { type: 'integer' } }),
     output: discoveryOutputSchema,
@@ -11648,9 +11747,6 @@ const operationSchemas: Record<OperationId, OperationSchemaSet> = {
     ),
     ...captionConfig,
   },
-  // -------------------------------------------------------------------------
-  // Fields
-  // -------------------------------------------------------------------------
   'fields.list': {
     input: refListQuerySchema,
     output: discoveryOutputSchema,
@@ -11680,9 +11776,6 @@ const operationSchemas: Record<OperationId, OperationSchemaSet> = {
     input: objectSchema({ mode: { const: 'raw' }, target: fieldAddressSchema }, ['mode', 'target']),
     ...fieldMutation,
   },
-  // -------------------------------------------------------------------------
-  // Citations
-  // -------------------------------------------------------------------------
   'citations.list': {
     input: refListQuerySchema,
     output: discoveryOutputSchema,
@@ -11712,7 +11805,6 @@ const operationSchemas: Record<OperationId, OperationSchemaSet> = {
     input: objectSchema({ target: citationAddressSchema }, ['target']),
     ...citationMutation,
   },
-  // --- Citations: sources ---
   'citations.sources.list': {
     input: objectSchema({ type: { type: 'string' }, limit: { type: 'integer' }, offset: { type: 'integer' } }),
     output: discoveryOutputSchema,
@@ -11757,7 +11849,6 @@ const operationSchemas: Record<OperationId, OperationSchemaSet> = {
     input: objectSchema({ target: citationSourceAddressSchema }, ['target']),
     ...citationSourceMutation,
   },
-  // --- Citations: bibliography ---
   'citations.bibliography.get': {
     input: objectSchema({ target: bibliographyAddressSchema }, ['target']),
     output: { type: 'object' },
@@ -11778,9 +11869,6 @@ const operationSchemas: Record<OperationId, OperationSchemaSet> = {
     input: objectSchema({ target: bibliographyAddressSchema }, ['target']),
     ...bibliographyMutation,
   },
-  // -------------------------------------------------------------------------
-  // Authorities
-  // -------------------------------------------------------------------------
   'authorities.list': {
     input: refListQuerySchema,
     output: discoveryOutputSchema,
@@ -11805,7 +11893,6 @@ const operationSchemas: Record<OperationId, OperationSchemaSet> = {
     input: objectSchema({ target: authoritiesAddressSchema }, ['target']),
     ...authoritiesMutation,
   },
-  // --- Authorities: entries ---
   'authorities.entries.list': {
     input: objectSchema({
       category: { oneOf: [{ type: 'string' }, { type: 'integer' }] },
@@ -11830,7 +11917,6 @@ const operationSchemas: Record<OperationId, OperationSchemaSet> = {
     input: objectSchema({ target: authorityEntryAddressSchema }, ['target']),
     ...authorityEntryMutation,
   },
-  // --- diff.* ---
   'diff.capture': {
     input: objectSchema({}),
     output: diffSnapshotSchema,
@@ -11840,19 +11926,18 @@ const operationSchemas: Record<OperationId, OperationSchemaSet> = {
       {
         targetSnapshot: diffSnapshotSchema,
         includeDisplay: { type: 'boolean' },
-        styleChangeMode: { enum: ['direct', 'tracked'] },
+        ...diffDefinitionPolicyInputs,
       },
       ['targetSnapshot'],
     ),
     output: diffPayloadSchema,
   },
   'diff.apply': {
-    input: objectSchema({ diff: diffPayloadSchema, styleChangeMode: { enum: ['direct', 'tracked'] } }, ['diff']),
+    input: objectSchema({ diff: diffPayloadSchema, ...diffDefinitionPolicyInputs }, ['diff']),
     output: diffApplyResultSchema,
     success: diffApplyResultSchema,
     failure: { type: 'object' },
   },
-  // --- export.* ---
   'export.toDocx': {
     input: objectSchema({
       mode: { enum: [...SD_EXPORT_MODES] },
@@ -11869,6 +11954,7 @@ const operationSchemas: Record<OperationId, OperationSchemaSet> = {
         contentBase64: { type: 'string' },
         report: objectSchema(
           {
+            temporaryPreview: objectSchema({ safeToPersist: { type: 'boolean' } }, ['safeToPersist']),
             warnings: arraySchema(
               objectSchema(
                 {
@@ -11890,7 +11976,20 @@ const operationSchemas: Record<OperationId, OperationSchemaSet> = {
       ['mode', 'byteLength', 'contentBase64', 'report'],
     ),
   },
-  // --- protection.* ---
+  'documentProperties.get': {
+    input: objectSchema({}),
+    output: documentPropertiesSchema,
+  },
+  'documentProperties.update': {
+    input: objectSchema({ properties: { ...objectSchema(documentPropertiesFields), minProperties: 1 } }, [
+      'properties',
+    ]),
+    output: {
+      oneOf: [documentPropertiesUpdateSuccessSchema, receiptFailureResultSchemaFor('documentProperties.update')],
+    },
+    success: documentPropertiesUpdateSuccessSchema,
+    failure: receiptFailureResultSchemaFor('documentProperties.update'),
+  },
   'protection.get': {
     input: objectSchema({}),
     output: objectSchema(
@@ -11935,7 +12034,6 @@ const operationSchemas: Record<OperationId, OperationSchemaSet> = {
     success: { type: 'object' },
     failure: { type: 'object' },
   },
-  // --- permissionRanges.* ---
   'permissionRanges.list': {
     input: refListQuerySchema,
     output: discoveryOutputSchema,
@@ -11987,7 +12085,6 @@ const operationSchemas: Record<OperationId, OperationSchemaSet> = {
     success: { type: 'object' },
     failure: { type: 'object' },
   },
-  // --- customXml.parts.* ---
   'customXml.parts.list': {
     input: objectSchema({
       ...refListQueryProperties,
@@ -12011,8 +12108,6 @@ const operationSchemas: Record<OperationId, OperationSchemaSet> = {
     ...customXmlPartCreateMutation,
   },
   'customXml.parts.patch': {
-    // `target` is required; `content` and `schemaRefs` are both optional
-    // but at least one MUST be present. Encoded via JSON Schema's `anyOf`.
     input: {
       type: 'object',
       properties: {
@@ -12030,7 +12125,6 @@ const operationSchemas: Record<OperationId, OperationSchemaSet> = {
     input: objectSchema({ target: customXmlPartTargetSchema }, ['target']),
     ...customXmlPartMutation,
   },
-  // --- metadata.* (anchored metadata) ---
   'metadata.attach': {
     input: objectSchema(
       {
@@ -12052,7 +12146,7 @@ const operationSchemas: Record<OperationId, OperationSchemaSet> = {
     output: discoveryOutputSchema,
   },
   'metadata.get': {
-    input: objectSchema({ id: { type: 'string', minLength: 1 } }, ['id']),
+    input: anchoredMetadataLookupInputSchema,
     output: { oneOf: [{ type: 'object' }, { type: 'null' }] },
   },
   'metadata.update': {
@@ -12064,7 +12158,7 @@ const operationSchemas: Record<OperationId, OperationSchemaSet> = {
     ...anchoredMetadataMutation,
   },
   'metadata.resolve': {
-    input: objectSchema({ id: { type: 'string', minLength: 1 } }, ['id']),
+    input: anchoredMetadataLookupInputSchema,
     output: { oneOf: [{ type: 'object' }, { type: 'null' }] },
   },
   'clipboard.parse': {
@@ -12130,7 +12224,6 @@ const operationSchemas: Record<OperationId, OperationSchemaSet> = {
  * @throws {Error} If any operation is missing a schema or an unknown operation is found.
  */
 export function buildInternalContractSchemas(): InternalContractSchemas {
-  // Cast is safe: the runtime loops below verify completeness against OPERATION_IDS.
   const operations = { ...operationSchemas } as unknown as Record<OperationId, OperationSchemaSet>;
   operations['format.paragraph.applyBatch'].input = objectSchema(
     {

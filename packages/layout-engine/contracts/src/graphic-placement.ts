@@ -101,15 +101,8 @@ export type ColumnLayoutForAnchor = {
   width: number;
   gap: number;
   count: number;
-  // Per-column widths/gaps from the resolved (normalized) columns. When present, column-relative
-  // anchor x honors them via getColumnGeometry instead of a uniform columnIndex * (width + gap)
-  // stride; equal columns reduce to the old stride. (SD-2629)
   widths?: number[];
   gaps?: number[];
-  // Section page direction and the content width it was normalized against, both read by
-  // getColumnGeometry. Declared rather than left to structural pass-through: a column-relative
-  // anchor in an RTL section must resolve against the mirrored geometry, and silently dropping
-  // these would place it against the wrong margin with no type error to catch it.
   direction?: BaseDirection;
   contentWidth?: number;
 };
@@ -265,9 +258,6 @@ export function resolveAnchoredGraphicX(
   const contentWidth = pageWidth != null ? Math.max(1, pageWidth - (marginLeft + marginRight)) : columns.width;
 
   const contentLeft = marginLeft;
-  // Column ORIGIN from the resolved geometry so column-relative anchors honor per-column widths and
-  // gaps (SD-2629) rather than a uniform columnIndex * (width + gap) stride. Equal columns reduce to
-  // the old stride. Page/margin semantics are unchanged. (Available width stays scalar; see below.)
   const geometry = getColumnGeometry({ ...columns, contentWidth: columns.contentWidth ?? contentWidth });
   const columnX = getColumnX(geometry, columnIndex, contentLeft);
   const resolvedPageWidth = pageWidth != null ? pageWidth : contentWidth + marginLeft + marginRight;
@@ -288,9 +278,6 @@ export function resolveAnchoredGraphicX(
       break;
     case 'column':
       baseX = columnX;
-      // Available width is the scalar (max) column width, matching anchored-object MEASUREMENT,
-      // which clamps width to columns.width (layout-image / layout-drawing), not the per-column
-      // width. The column origin itself still honors authored unequal columns. (SD-2629)
       availableWidth = columns.width;
       break;
     case 'character':

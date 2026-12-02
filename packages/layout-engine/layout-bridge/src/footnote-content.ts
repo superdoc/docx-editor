@@ -213,13 +213,6 @@ const splitRangeAtHeight = (
   };
 
   if (splitLine >= range.toLine) {
-    // SD-2656: when all lines fit, return the fitted range regardless of
-    // spacingAfter. spacingAfter is the gap to the *next* paragraph; for
-    // the last item placed in a band slice it shouldn't be charged against
-    // the available height. Without this, a single-fn band whose body lines
-    // fit exactly but whose post-paragraph spacing pushes the total over
-    // the limit gets force-split (1 line placed + 3 lines continuation),
-    // which is what caused the reference fixture's last fn to drip across 2 pages.
     if (fitted.height <= availableHeight) {
       return { fitted, remaining: null };
     }
@@ -296,10 +289,6 @@ export const fitFootnoteContent = (
     if (range.kind === 'paragraph') {
       const split = splitRangeAtHeight(range, remainingSpace, measuresById);
       if (split.fitted) {
-        // SD-2656: charge only the fitted *body* height (no spacingAfter)
-        // when the fitted range completes the input — it's the last item in
-        // this band slice, so trailing paragraph spacing is wasted. This
-        // matches the relaxed check inside splitRangeAtHeight above.
         const fittedBodyHeight = split.fitted.height;
         const fittedFullHeight = getRangeRenderHeight(split.fitted);
         const charged = !split.remaining ? fittedBodyHeight : fittedFullHeight;

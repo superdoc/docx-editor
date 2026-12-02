@@ -1,8 +1,3 @@
-/**
- * Tests for layout-utils.ts
- * Tests empty paragraph detection and spacing suppression utilities.
- */
-
 import { describe, it, expect } from 'bun:test';
 import type { ParagraphBlock, TextRun, ImageRun } from '@superdoc/contracts';
 import {
@@ -14,10 +9,6 @@ import {
   computeParagraphContentStartY,
   computeParagraphLayoutStartY,
 } from './layout-utils.js';
-
-// ============================================================================
-// Empty Paragraph Detection Tests
-// ============================================================================
 
 describe('isEmptyTextParagraph', () => {
   it('returns true for paragraph with no runs', () => {
@@ -83,10 +74,6 @@ describe('isEmptyTextParagraph', () => {
     expect(isEmptyTextParagraph(block)).toBe(false);
   });
 });
-
-// ============================================================================
-// Spacing Suppression Tests
-// ============================================================================
 
 describe('shouldSuppressSpacingForEmpty', () => {
   it('returns false for non-empty paragraph', () => {
@@ -160,10 +147,6 @@ describe('shouldSuppressSpacingForEmpty', () => {
   });
 });
 
-// ============================================================================
-// Per-Paragraph Contextual Spacing Tests
-// ============================================================================
-
 describe('shouldSuppressOwnSpacing', () => {
   it('returns true when paragraph has contextualSpacing and adjacent has same styleId', () => {
     expect(shouldSuppressOwnSpacing('Normal', true, 'Normal')).toBe(true);
@@ -190,8 +173,6 @@ describe('shouldSuppressOwnSpacing', () => {
   });
 
   it('does not consult the adjacent paragraph contextualSpacing flag', () => {
-    // The adjacent paragraph's contextualSpacing is irrelevant — each paragraph
-    // independently decides whether to suppress its own spacing.
     expect(shouldSuppressOwnSpacing('Normal', true, 'Normal')).toBe(true);
   });
 });

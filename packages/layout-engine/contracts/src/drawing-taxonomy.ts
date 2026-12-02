@@ -1,33 +1,4 @@
-/**
- * Frozen drawing support taxonomy and contract map.
- *
- * This file is the canonical, machine-checkable home for the drawing support
- * taxonomy: the authoritative supported / fail-closed / deferred
- * classification, the layout-contract target for every supported family, and
- * the canonical diagnostic codes for every fail-closed family.
- *
- * Boundary rules (binding), mirroring `placeholder.ts`:
- *
- * - Layout-engine packages only. This file MUST NOT import any v2 runtime
- *   package (or v1 editor/ProseMirror runtime). It is consumed by the
- *   neutral OOXML drawing extractor, the v2 layout adapter projection, the
- *   host media resolver, and the Labs proof oracles. The
- *   architecture-boundaries test enforces the import direction; see
- *   `tests/src/architecture-boundaries.test.ts`.
- * - Data-and-types only. This file describes WHAT is supported and HOW it maps
- *   to existing contracts. It performs no OOXML parsing, no projection, and no
- *   rendering. Behavioral wiring lives in the extractor/projection/painter
- *   layers.
- * - Frozen. Adding a family, changing a classification, or adding a
- *   diagnostic code requires a deliberate, documented decision that cites
- *   the proof it unlocks.
- */
-
 import type { DrawingKind } from './index.js';
-
-// ---------------------------------------------------------------------------
-// Support classification
-// ---------------------------------------------------------------------------
 
 /**
  * How a visual-object family is treated by drawing rendering.
@@ -62,10 +33,6 @@ export type DrawingContractTarget =
  * union so the taxonomy cannot drift from the painter's accepted kinds.
  */
 export type DrawingTaxonomyDrawingKind = Extract<DrawingKind, 'vectorShape' | 'shapeGroup' | 'image' | 'chart'>;
-
-// ---------------------------------------------------------------------------
-// Canonical diagnostic codes (plan §4)
-// ---------------------------------------------------------------------------
 
 /**
  * Frozen canonical diagnostic codes for drawing rendering.
@@ -124,23 +91,14 @@ export type DrawingDiagnosticCode = (typeof DRAWING_DIAGNOSTIC_CODES)[keyof type
  * the canonical codes, but the aliases must keep resolving here until then.
  */
 export const DRAWING_DIAGNOSTIC_CODE_ALIASES: Readonly<Record<string, DrawingDiagnosticCode>> = {
-  // Host resolver (create-v2-render-context.ts) — owner-scoped media resolution.
   'render.media.missing-relationship': DRAWING_DIAGNOSTIC_CODES.missingRelationship,
   'render.media.wrong-relationship-type': DRAWING_DIAGNOSTIC_CODES.unsupportedRelationshipType,
   'render.media.unsupported-target': DRAWING_DIAGNOSTIC_CODES.unsupportedRelationshipType,
   'render.media.invalid-image-size': DRAWING_DIAGNOSTIC_CODES.imageTooLarge,
-  // Generic adapter fallbacks (project-blocks.ts) for inline drawings without a
-  // resolved media source or a recognized object family.
   'render.media-resolver-unavailable': DRAWING_DIAGNOSTIC_CODES.missingMediaPart,
-  // Historical chart fail-closed diagnostic from before chart support landed.
   'render.chart-not-supported': DRAWING_DIAGNOSTIC_CODES.unsupportedObject,
-  // Existing textbox VML probe — narrower than the drawing-family VML code.
   'render.textbox.vml-unsupported': DRAWING_DIAGNOSTIC_CODES.vmlUnsupported,
 } as const;
-
-// ---------------------------------------------------------------------------
-// Family taxonomy
-// ---------------------------------------------------------------------------
 
 /**
  * Every visual-object family the taxonomy classifies. Names are stable identifiers
@@ -148,7 +106,6 @@ export const DRAWING_DIAGNOSTIC_CODE_ALIASES: Readonly<Record<string, DrawingDia
  * support matrix.
  */
 export type DrawingFamily =
-  // Supported by close (plan §3).
   | 'inlineBitmap'
   | 'anchoredBitmap'
   | 'imageChildInGroup'
@@ -156,7 +113,6 @@ export type DrawingFamily =
   | 'shapeGroup'
   | 'chart'
   | 'alternateContent'
-  // Fail-closed families (plan §4).
   | 'externalImage'
   | 'missingRelationship'
   | 'missingMediaPart'
@@ -174,7 +130,6 @@ export type DrawingFamily =
   | 'unsupportedWrapFields'
   | 'alternateContentNoSupportedChoice'
   | 'groupChildUnsupported'
-  // Deferred families (overview §5, plan acceptance §9).
   | 'objectEditing'
   | 'customWrapPolygon'
   | 'chartFidelity'
@@ -208,7 +163,6 @@ export interface DrawingFamilySpec {
  *   diagnostic).
  */
 export const DRAWING_SUPPORT_TAXONOMY: Readonly<Record<DrawingFamily, DrawingFamilySpec>> = {
-  // -- Supported (plan §3) --------------------------------------------------
   inlineBitmap: {
     family: 'inlineBitmap',
     support: 'supported',
@@ -260,7 +214,6 @@ export const DRAWING_SUPPORT_TAXONOMY: Readonly<Record<DrawingFamily, DrawingFam
     contract: 'selected-choice',
   },
 
-  // -- Fail-closed (plan §4) ------------------------------------------------
   externalImage: {
     family: 'externalImage',
     support: 'fail-closed',
@@ -383,7 +336,6 @@ export const DRAWING_SUPPORT_TAXONOMY: Readonly<Record<DrawingFamily, DrawingFam
     diagnostic: DRAWING_DIAGNOSTIC_CODES.groupChildUnsupported,
   },
 
-  // -- Deferred (overview §5) ----------------------------------------------
   objectEditing: {
     family: 'objectEditing',
     support: 'deferred',
@@ -415,10 +367,6 @@ export const DRAWING_SUPPORT_TAXONOMY: Readonly<Record<DrawingFamily, DrawingFam
     contract: 'none',
   },
 } as const;
-
-// ---------------------------------------------------------------------------
-// Helpers (pure lookups)
-// ---------------------------------------------------------------------------
 
 /** Every classified family, in declaration order. */
 export const DRAWING_FAMILIES = Object.keys(DRAWING_SUPPORT_TAXONOMY) as readonly DrawingFamily[];

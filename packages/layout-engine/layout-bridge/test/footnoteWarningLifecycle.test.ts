@@ -98,7 +98,6 @@ describe('issue #4051: footnote warning lifecycle', () => {
       { footnoteReserveSeed: first.footnoteReserveSeed },
     );
 
-    // Expected document-lifetime behavior: the same stable condition warns once.
     expect(reserveWarningKeys(warn)).toEqual(['reserve-capped:0']);
   });
 });

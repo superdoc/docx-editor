@@ -75,10 +75,6 @@ function projectBridgeContext(context: MutationReceiptBridgeContext): Partial<SD
   };
 }
 
-/**
- * Builds the public receipt resolution from a TextMutationResolution.
- * Passes through `target` (TextAddress) and optional `selectionTarget` directly.
- */
 function buildResolution(resolution: TextMutationResolution): SDMutationReceipt['resolution'] {
   return {
     target: resolution.target,
@@ -107,14 +103,12 @@ export function textReceiptToSDReceipt(
     };
   }
 
-  // Failure path
   const failure: SDError = {
     code: 'INTERNAL_ERROR',
     message: receipt.failure.message,
     ...(receipt.failure.details != null ? { details: receipt.failure.details as Record<string, unknown> } : {}),
   };
 
-  // Map known receipt failure codes to SDErrorCode
   const CODE_MAP: Record<string, SDError['code']> = {
     INVALID_INPUT: 'INVALID_INPUT',
     INVALID_TARGET: 'INVALID_TARGET',
@@ -145,10 +139,6 @@ export function textReceiptToSDReceipt(
     ...projectBridgeContext(context),
   };
 }
-
-// ---------------------------------------------------------------------------
-// Structural receipt builder
-// ---------------------------------------------------------------------------
 
 /** Parameters for building a structural mutation receipt. */
 export interface StructuralReceiptParams extends CanonicalSuccessMetadata, MutationReceiptBridgeContext {

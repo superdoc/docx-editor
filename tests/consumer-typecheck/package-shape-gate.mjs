@@ -1,12 +1,5 @@
 #!/usr/bin/env node
 
-/**
- * Validates the packed SuperDoc package shape with external npm-package
- * linters. This runs against the tarball produced by `pack:es`, not the source
- * workspace manifest, because the source manifest intentionally keeps the
- * `source` condition for local development while the packed manifest strips it.
- */
-
 import { execFileSync, execSync, spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';

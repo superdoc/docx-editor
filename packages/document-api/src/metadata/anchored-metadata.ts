@@ -18,10 +18,6 @@ import type {
   AnchoredMetadataUpdateInput,
 } from './anchored-metadata.types.js';
 
-// ---------------------------------------------------------------------------
-// Adapter / API interface
-// ---------------------------------------------------------------------------
-
 /**
  * Anchored-metadata operations. Composition over `customXml.parts.*` and
  * `contentControls.*`.
@@ -49,10 +45,6 @@ export interface AnchoredMetadataApi {
 
 export type AnchoredMetadataAdapter = AnchoredMetadataApi;
 
-// ---------------------------------------------------------------------------
-// Validation
-// ---------------------------------------------------------------------------
-
 function validateId(id: unknown, operationName: string): asserts id is string {
   if (typeof id !== 'string' || id.length === 0) {
     throw new DocumentApiValidationError('INVALID_INPUT', `${operationName} requires a non-empty 'id' string.`, {
@@ -78,14 +70,6 @@ function validateNamespace(namespace: unknown, operationName: string): asserts n
   }
 }
 
-/**
- * Payload must be JSON-serializable. We probe via `JSON.stringify`: if it
- * throws (cycle) or returns `undefined` (raw `undefined` or a function /
- * symbol at the top), the payload is rejected. Nested `undefined` /
- * function / symbol values become `null` per `JSON.stringify` rules and
- * are accepted — same semantics customers get when they serialize
- * themselves.
- */
 function validatePayload(payload: unknown, operationName: string): void {
   let serialized: string | undefined;
   try {
@@ -105,14 +89,6 @@ function validatePayload(payload: unknown, operationName: string): void {
   }
 }
 
-/**
- * Anchor target: either a same-paragraph `SelectionTarget` (both endpoints
- * `kind: 'text'`, same `blockId` — the original v1 shape) or a multi-segment
- * `TextTarget` (one segment per paragraph, in document order) for a range
- * that spans multiple paragraphs. Rejects nodeEdge endpoints. Deeper
- * structural checks (contiguity, table-cell/section boundaries) happen in
- * the adapter, which has access to the document structure.
- */
 function validateAnchorTarget(target: unknown, operationName: string): void {
   if (isTextTarget(target)) return;
   if (!isSelectionTarget(target)) {
@@ -139,11 +115,6 @@ function validateAnchorTarget(target: unknown, operationName: string): void {
   }
 }
 
-/**
- * `within` shares the same target shapes as the anchor target: a
- * same-paragraph `SelectionTarget`, or a multi-segment `TextTarget` for a
- * multi-paragraph filter range. nodeEdge endpoints are rejected.
- */
 function validateWithin(within: unknown, operationName: string): void {
   if (isTextTarget(within)) return;
   if (!isSelectionTarget(within)) {
@@ -169,10 +140,6 @@ function validateWithin(within: unknown, operationName: string): void {
     );
   }
 }
-
-// ---------------------------------------------------------------------------
-// Execute wrappers
-// ---------------------------------------------------------------------------
 
 export function executeAnchoredMetadataAttach(
   adapter: AnchoredMetadataAdapter,

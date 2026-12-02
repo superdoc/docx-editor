@@ -1,22 +1,3 @@
-/**
- * Per-author tracked-change color resolution.
- *
- * Hosts configure per-author colors through `trackChanges.authorColors`
- * on the `superdoc` package. SuperDoc composes those knobs into a single
- * resolver and threads it down into `toFlowBlocks` (see the pm-adapter
- * `AdapterOptions.resolveTrackedChangeColor` field). The pm-adapter calls the
- * composed resolver while preparing FlowBlock data so every tracked-change
- * layer carries a paint-ready `color`; DomPainter then only reads `meta.color`
- * and stamps element-scoped CSS variables.
- *
- * This lives in `@superdoc/contracts` (the shared, publishable foundation) so
- * document adapters and the superdoc package can all import the
- * resolver/types without leaking a private workspace specifier into the
- * published `.d.ts` surface. The painter must never invoke app callbacks or
- * import upstream SuperDoc packages — resolving on the data-preparation side
- * keeps that boundary intact.
- */
-
 import type { FlowBlock, Run, TrackChangeAuthor, TrackedChangeMeta } from './index.js';
 
 /**
@@ -46,11 +27,6 @@ export interface AuthorColorsConfig {
   resolve?: (author: TrackChangeAuthor) => string | undefined | null;
 }
 
-/**
- * Curated, high-contrast fallback palette. Used when neither `overrides` nor
- * `resolve` produces a color so imported/discovered authors the host did not
- * configure ahead of time still get a stable, distinct color.
- */
 const FALLBACK_PALETTE = [
   '#1f6feb',
   '#d1242f',
@@ -74,7 +50,6 @@ export const authorIdentityKey = (author: TrackChangeAuthor | undefined): string
   return `${name} ${email}`;
 };
 
-/** Deterministic 32-bit FNV-1a hash of a string. */
 const hashString = (value: string): number => {
   let hash = 0x811c9dc5;
   for (let i = 0; i < value.length; i += 1) {
@@ -130,9 +105,7 @@ export const composeAuthorColorResolver = (
       try {
         const resolved = resolve(safeAuthor);
         if (isNonEmptyString(resolved)) return resolved;
-      } catch {
-        // A throwing host resolver must not break rendering; fall through.
-      }
+      } catch {}
     }
     return fallbackAuthorColor(safeAuthor);
   };
@@ -185,8 +158,6 @@ const stampBlockTrackedChangeColors = (
     }
     case 'table': {
       for (const row of block.rows) {
-        // Structural row-level tracked change (inserted/deleted row) reuses the
-        // same per-author color stamping as inline runs.
         if (row.attrs?.trackedChange) {
           applyColorToLayer(row.attrs.trackedChange, resolve);
         }

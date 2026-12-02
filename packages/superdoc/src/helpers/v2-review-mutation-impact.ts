@@ -41,13 +41,6 @@ export function mutationCommittedEventChangedDocument(event: Record<string, unkn
   return event.cause !== 'preview' && mutationCommittedEventChangedVisibleContent(event);
 }
 
-/**
- * Classify the tracked-change identities carried by a v2 mutation event.
- *
- * Receipt entities are the durable invalidation contract between the document
- * kernel and derived review UI. Direct receipts carry entity refs; mutation
- * plans carry the same identities through `trackedChanges` and per-step ids.
- */
 export function getV2TrackedChangeMutationImpact(event: unknown): V2TrackedChangeMutationImpact | null {
   if (!isPlainObject(event) || event.type !== 'mutation:committed') return null;
   const payload = event.origin === 'history' ? event.result : event.receipt;
@@ -67,11 +60,6 @@ export function getV2TrackedChangeMutationImpact(event: unknown): V2TrackedChang
 
   if (Array.isArray(payload.inserted)) payload.inserted.forEach((entry: unknown) => collectEntity(entry, upsertIds));
   if (Array.isArray(payload.updated)) payload.updated.forEach((entry: unknown) => collectEntity(entry, upsertIds));
-  // Structural host receipts keep their block delta in the legacy top-level
-  // `inserted`/`removed` slots for narrow projection invalidation. Preserve the
-  // Document API's explicit tracked-change refs alongside that shape so review
-  // rows can still reconcile narrowly instead of waiting for a full-list idle
-  // refresh.
   if (Array.isArray(payload.trackedChangeRefs)) {
     payload.trackedChangeRefs.forEach((entry: unknown) => collectEntity(entry, upsertIds));
   }
@@ -115,9 +103,6 @@ export function getV2TrackedChangeMutationImpact(event: unknown): V2TrackedChang
   };
 }
 
-/**
- * Comment ids retired by a committed v2 mutation.
- */
 export function collectV2InvalidatedCommentIds(event: unknown): Set<string> {
   const removedIds = new Set<string>();
   if (!isPlainObject(event) || event.type !== 'mutation:committed') return removedIds;

@@ -19,10 +19,6 @@ import type {
   HyperlinkSpec,
 } from './hyperlinks.types.js';
 
-// ---------------------------------------------------------------------------
-// Adapter / API interfaces
-// ---------------------------------------------------------------------------
-
 export interface HyperlinksApi {
   list(query?: HyperlinksListQuery): HyperlinksListResult;
   get(input: HyperlinksGetInput): HyperlinkInfo;
@@ -33,10 +29,6 @@ export interface HyperlinksApi {
 }
 
 export type HyperlinksAdapter = HyperlinksApi;
-
-// ---------------------------------------------------------------------------
-// Target validation helpers
-// ---------------------------------------------------------------------------
 
 function isHyperlinkTarget(value: unknown): value is HyperlinkTarget {
   if (!isRecord(value)) return false;
@@ -67,10 +59,6 @@ function validateHyperlinkTarget(target: unknown, operationName: string): assert
   }
 }
 
-// ---------------------------------------------------------------------------
-// Destination validation
-// ---------------------------------------------------------------------------
-
 function validateDestination(
   destination: unknown,
   operationName: string,
@@ -95,17 +83,12 @@ function validateHyperlinkSpec(link: unknown, operationName: string): asserts li
   validateDestination(link.destination, operationName);
 }
 
-// ---------------------------------------------------------------------------
-// Patch validation
-// ---------------------------------------------------------------------------
-
 const PATCH_FIELDS = new Set(['href', 'anchor', 'docLocation', 'tooltip', 'target', 'rel']);
 
 function validatePatch(patch: unknown, operationName: string): asserts patch is HyperlinkPatch {
   if (!isRecord(patch)) {
     throw new DocumentApiValidationError('INVALID_INPUT', `${operationName} requires a patch object.`);
   }
-  // Check for unknown fields
   for (const key of Object.keys(patch)) {
     if (!PATCH_FIELDS.has(key)) {
       throw new DocumentApiValidationError(
@@ -115,12 +98,10 @@ function validatePatch(patch: unknown, operationName: string): asserts patch is 
       );
     }
   }
-  // Ensure at least one field is set (not undefined)
   const hasField = Object.keys(patch).some((k) => patch[k] !== undefined);
   if (!hasField) {
     throw new DocumentApiValidationError('INVALID_INPUT', `${operationName} patch must set at least one field.`);
   }
-  // Validate field types: each must be string, null, or undefined
   for (const key of PATCH_FIELDS) {
     const val = patch[key];
     if (val !== undefined && val !== null && typeof val !== 'string') {
@@ -132,16 +113,11 @@ function validatePatch(patch: unknown, operationName: string): asserts patch is 
   }
 }
 
-// ---------------------------------------------------------------------------
-// Execute wrappers
-// ---------------------------------------------------------------------------
-
 export function executeHyperlinksList(adapter: HyperlinksAdapter, query?: HyperlinksListQuery): HyperlinksListResult {
   if (query?.in !== undefined) {
     validateStoryLocator(query.in, 'hyperlinks.list.in');
   }
   const result = { ...adapter.list(query) } as HyperlinksListResult & { stories?: unknown };
-  // Adapter-only story catalogs belong to the host surface, outside discovery.
   delete result.stories;
   return result;
 }

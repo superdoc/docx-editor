@@ -7,7 +7,6 @@ import { getSurfaceMeasurementRuntime, type SurfaceMeasurementRuntimeState } fro
 export type RetainedTableMeasurement = {
   block: TableBlock;
   measure: TableMeasure;
-  /** Trusted canonical projection producer's exact single-paragraph replacement. */
   paragraphReplacement?: {
     readonly current: TableBlock;
     readonly currentLayoutBlock?: TableBlock;
@@ -75,8 +74,6 @@ export function clearRetainedTableMeasurements(): void {
   measurementOwners = new WeakMap();
 }
 
-// A frozen container can still expose changing getters or mutable descendants.
-// Only memoize complete plain-data subtrees, without changing caller objects.
 type ImmutableDataState = 'mutable' | 'immutable' | 'pending-table';
 
 function inspectImmutableData(
@@ -91,7 +88,6 @@ function inspectImmutableData(
   if (visiting.has(value) || !Object.isFrozen(value)) return 'mutable';
   const prototype = Object.getPrototypeOf(value);
   if (prototype !== Object.prototype && prototype !== Array.prototype && prototype !== null) return 'mutable';
-  // Nested tables are certified by their own cooperative measurement walk.
   if (Object.getOwnPropertyDescriptor(value, 'kind')?.value === 'table') {
     return allowPendingTables ? 'pending-table' : 'mutable';
   }
@@ -147,8 +143,6 @@ export function createTableMeasurementOwner(
   return {
     block,
     runtime,
-    // Native discovery changes the speculative cache namespace, not the
-    // settled browser font generation of already acknowledged row geometry.
     fontSignature: runtime.fontSignature ?? fontContext.fontSignature,
     measurementRuntimeSignature,
     attempt: runtime.measurementAttempt,
@@ -216,8 +210,6 @@ export function finishTableRowMeasurementOwner(
   owner.rowsCertified += 1;
 }
 
-// Only a changed row's topology is needed before assembly. Content immutability
-// is still certified by the normal cooperative cell measurement walk.
 function hasFrozenPlainPrototype(value: object): boolean {
   const prototype = Object.getPrototypeOf(value);
   return Object.isFrozen(value) && (prototype === Object.prototype || prototype === null);
@@ -279,7 +271,6 @@ export function prepareRetainedTableRows(
   maxWidth: number,
   columnWidths: readonly number[],
 ): RetainedTableMeasurement | undefined {
-  // Frozen source objects can still inherit mutable geometry from a polluted prototype.
   if (!retained || !owner?.immutable || !hasStandardObjectPrototype()) return undefined;
   const previous = measurementOwners.get(retained.measure);
   const block = owner.block;
@@ -306,7 +297,6 @@ export function prepareRetainedTableRows(
   return retained;
 }
 
-/** Consume the canonical splice proof; row content certification still happens during measurement. */
 export function prepareBoundedTableRows(
   retained: RetainedTableMeasurement | undefined,
   owner: TableMeasurementOwner | null,
@@ -354,8 +344,6 @@ export function prepareBoundedTableRows(
     cell.blocks.some((value, index) => index !== blockIndex && value !== oldCell.blocks![index])
   )
     return undefined;
-  // The successor owns a collapsed-border dependency on this row. Height
-  // changes are permitted; pagination consumes the newly measured heights.
   const dirty = rowIndex + 1 < block.rows.length ? [rowIndex, rowIndex + 1] : [rowIndex];
   owner.rowsCertified = block.rows.length - dirty.length;
   return dirty;
@@ -421,8 +409,6 @@ export function recordTableMeasurementOwner(
   if (owner?.immutable && owner.rowsCertified === owner.block.rows.length) {
     immutableData.add(owner.block.rows);
     immutableData.add(owner.block);
-    // Global measurement caches may outlive the surface. Identity tokens prove
-    // ownership without keeping the source table or disposed runtime alive.
     measurementOwners.set(measure, {
       blockIdentity: measurementIdentity(owner.block),
       runtimeIdentity: measurementIdentity(owner.runtime),
@@ -460,7 +446,6 @@ export function recordTableMeasurementClosure(
   });
 }
 
-/** Exact identities join the measured row closure to canonical pagination. */
 export function readTableMeasurementClosure(input: {
   previousBlock: TableBlock;
   currentBlock: TableBlock;

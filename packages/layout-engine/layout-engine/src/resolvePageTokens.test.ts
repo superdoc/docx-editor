@@ -1,9 +1,3 @@
-/**
- * Unit tests for resolvePageTokens module
- *
- * Tests the resolution of page number and total page count tokens in paragraph blocks.
- */
-
 import { describe, it, expect } from 'bun:test';
 import { resolveTokensInBlock } from './resolvePageTokens';
 import type { ParagraphBlock, TextRun } from '@superdoc/contracts';
@@ -137,11 +131,10 @@ describe('resolveTokensInBlock', () => {
       ],
     };
 
-    // Test with invalid page number (0)
     const wasModified = resolveTokensInBlock(block, 0, 10);
 
     expect(wasModified).toBe(true);
-    expect((block.runs[0] as { text?: string }).text).toBe('1'); // Should fallback to 1
+    expect((block.runs[0] as { text?: string }).text).toBe('1');
   });
 
   it('should handle invalid total pages (use fallback)', () => {
@@ -158,11 +151,10 @@ describe('resolveTokensInBlock', () => {
       ],
     };
 
-    // Test with invalid total pages (negative)
     const wasModified = resolveTokensInBlock(block, 1, -5);
 
     expect(wasModified).toBe(true);
-    expect((block.runs[0] as { text?: string }).text).toBe('1'); // Should fallback to 1
+    expect((block.runs[0] as { text?: string }).text).toBe('1');
   });
 
   it('should handle tab runs mixed with text runs', () => {
@@ -217,7 +209,6 @@ describe('resolveTokensInBlock', () => {
 
     const wasModified = resolveTokensInBlock(block, 5, 10);
 
-    // pageReference tokens should not be touched by this function
     expect(wasModified).toBe(false);
     expect((block.runs[0] as { text?: string }).text).toBe('0');
     expect((block.runs[0] as { token?: string }).token).toBe('pageReference');
@@ -267,7 +258,6 @@ describe('resolveTokensInBlock', () => {
     expect(wasModified).toBe(true);
     expect((block.runs[0] as { text?: string }).text).toBe('2');
     expect((block.runs[0] as { token?: string }).token).toBeUndefined();
-    // Verify other properties are preserved
     expect((block.runs[0] as { fontFamily?: string }).fontFamily).toBe('Times New Roman');
     expect((block.runs[0] as { fontSize?: number }).fontSize).toBe(14);
     expect((block.runs[0] as { bold?: boolean }).bold).toBe(true);

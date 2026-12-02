@@ -1,9 +1,3 @@
-/**
- * Tests for text style CSS rendering in DomPainter
- *
- * Tests CSS rendering of text styles including textTransform
- */
-
 import { describe, it, expect, beforeEach } from 'vite-plus/test';
 import { createTestPainter as createDomPainter } from './_test-utils.js';
 import type { FlowBlock, Measure, Layout } from '@superdoc/contracts';
@@ -32,9 +26,6 @@ describe('DomPainter text style CSS rendering', () => {
     document.body.appendChild(container);
   });
 
-  /**
-   * Helper to create a paragraph block with text runs
-   */
   function createParagraphBlock(blockId: string, runs: FlowBlock['runs']): FlowBlock {
     return {
       kind: 'paragraph',
@@ -44,9 +35,6 @@ describe('DomPainter text style CSS rendering', () => {
     };
   }
 
-  /**
-   * Helper to create measure for a paragraph
-   */
   function createParagraphMeasure(lineCount: number = 1): Measure {
     return {
       kind: 'paragraph',
@@ -64,9 +52,6 @@ describe('DomPainter text style CSS rendering', () => {
     };
   }
 
-  /**
-   * Helper to create layout for a paragraph
-   */
   function createParagraphLayout(blockId: string): Layout {
     return {
       pageSize: { w: 400, h: 500 },
@@ -280,11 +265,9 @@ describe('DomPainter text style CSS rendering', () => {
       const spans = container.querySelectorAll('span');
       expect(spans.length).toBeGreaterThanOrEqual(2);
 
-      // First run should have uppercase
       const firstSpan = Array.from(spans).find((s) => s.textContent === 'hello');
       expect(firstSpan?.style.textTransform).toBe('uppercase');
 
-      // Third run should have lowercase
       const thirdSpan = Array.from(spans).find((s) => s.textContent === 'WORLD');
       expect(thirdSpan?.style.textTransform).toBe('lowercase');
     });
@@ -346,7 +329,6 @@ describe('DomPainter text style CSS rendering', () => {
 
       const span = container.querySelector('span');
       expect(span).toBeTruthy();
-      // Computed pixel offset: baseFontSize (10.4 / 0.65 = 16) * 0.33 = 5.28
       expect(span?.style.lineHeight).toBe('1');
       expect(span?.style.verticalAlign).toBe('5.28px');
     });
@@ -375,7 +357,6 @@ describe('DomPainter text style CSS rendering', () => {
 
       const span = container.querySelector('span');
       expect(span).toBeTruthy();
-      // Computed pixel offset: -(baseFontSize (10.4 / 0.65 = 16) * 0.14) = -2.24
       expect(span?.style.lineHeight).toBe('1');
       expect(span?.style.verticalAlign).toBe('-2.24px');
     });
@@ -460,7 +441,6 @@ describe('DomPainter text style CSS rendering', () => {
 
       const span = container.querySelector('span');
       expect(span).toBeTruthy();
-      // baselineShift takes precedence — should be "4pt", not "super"
       expect(span?.style.verticalAlign).toBe('4pt');
     });
 
@@ -558,7 +538,6 @@ describe('DomPainter text style CSS rendering', () => {
 
       painter.paint(layout, container);
 
-      // Should render without errors
       expect(container.children.length).toBeGreaterThan(0);
     });
   });

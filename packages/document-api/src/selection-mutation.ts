@@ -16,10 +16,6 @@ import type { InlineRunPatch } from './format/inline-run-patch.js';
 import type { StoryLocator } from './types/story.types.js';
 import type { FormatReadSelectionRequest, FormatReadSelectionResult } from './format/read-selection.js';
 
-// ---------------------------------------------------------------------------
-// Adapter request types
-// ---------------------------------------------------------------------------
-
 export type SelectionDeleteRequest = TargetLocator & {
   kind: 'delete';
   target?: SelectionTarget;
@@ -64,10 +60,6 @@ export type SelectionMutationRequest =
   | SelectionReplaceRequest
   | SelectionInsertRequest
   | SelectionFormatRequest;
-
-// ---------------------------------------------------------------------------
-// Adapter interface
-// ---------------------------------------------------------------------------
 
 /**
  * Adapter that the plan engine implements for selection-based mutations.

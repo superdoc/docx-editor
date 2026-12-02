@@ -8,10 +8,6 @@
 
 import { ST_HIGHLIGHT_VALUES, ST_UNDERLINE_VALUES } from '../inline-semantics/token-sets.js';
 
-// ---------------------------------------------------------------------------
-// OOXML Token Constants
-// ---------------------------------------------------------------------------
-
 export const ST_VERTICAL_ALIGN_RUN = ['superscript', 'subscript', 'baseline'] as const;
 export const ST_EM = ['none', 'dot', 'comma', 'circle', 'sesame'] as const;
 export const ST_TEXT_ALIGNMENT = ['top', 'center', 'baseline', 'bottom', 'auto'] as const;
@@ -21,10 +17,6 @@ export const ST_TEXT_TRANSFORM = ['uppercase', 'none'] as const;
 export const ST_JUSTIFICATION = ['left', 'center', 'right', 'justify', 'distribute'] as const;
 export { ST_HIGHLIGHT_VALUES, ST_UNDERLINE_VALUES };
 
-// ---------------------------------------------------------------------------
-// Value Schema AST
-// ---------------------------------------------------------------------------
-
 /** Recursive schema AST describing the shape of a property value. */
 export type ValueSchema =
   | { kind: 'boolean' }
@@ -33,10 +25,6 @@ export type ValueSchema =
   | { kind: 'string' }
   | { kind: 'object'; children: Record<string, ValueSchema> }
   | { kind: 'array'; item: ValueSchema };
-
-// ---------------------------------------------------------------------------
-// Property Definition
-// ---------------------------------------------------------------------------
 
 export type StylesChannel = 'run' | 'paragraph';
 
@@ -48,10 +36,6 @@ export interface PropertyDefinition {
   schema: ValueSchema;
   mergeStrategy: MergeStrategy;
 }
-
-// ---------------------------------------------------------------------------
-// Reusable Schema Fragments
-// ---------------------------------------------------------------------------
 
 const FONT_FAMILY_SCHEMA: ValueSchema = {
   kind: 'object',
@@ -238,16 +222,7 @@ const TAB_STOP_SCHEMA: ValueSchema = {
   },
 };
 
-// ---------------------------------------------------------------------------
-// Property Registry: single source of truth for styles.apply properties
-// ---------------------------------------------------------------------------
-
 export const PROPERTY_REGISTRY: PropertyDefinition[] = [
-  // -------------------------------------------------------------------------
-  // Run channel
-  // -------------------------------------------------------------------------
-
-  // Booleans
   { key: 'bold', channel: 'run', schema: { kind: 'boolean' }, mergeStrategy: 'replace' },
   { key: 'boldCs', channel: 'run', schema: { kind: 'boolean' }, mergeStrategy: 'replace' },
   { key: 'italic', channel: 'run', schema: { kind: 'boolean' }, mergeStrategy: 'replace' },
@@ -265,7 +240,6 @@ export const PROPERTY_REGISTRY: PropertyDefinition[] = [
   { key: 'snapToGrid', channel: 'run', schema: { kind: 'boolean' }, mergeStrategy: 'replace' },
   { key: 'noProof', channel: 'run', schema: { kind: 'boolean' }, mergeStrategy: 'replace' },
 
-  // Integers
   { key: 'fontSize', channel: 'run', schema: { kind: 'integer' }, mergeStrategy: 'replace' },
   { key: 'fontSizeCs', channel: 'run', schema: { kind: 'integer' }, mergeStrategy: 'replace' },
   { key: 'letterSpacing', channel: 'run', schema: { kind: 'integer' }, mergeStrategy: 'replace' },
@@ -273,7 +247,6 @@ export const PROPERTY_REGISTRY: PropertyDefinition[] = [
   { key: 'position', channel: 'run', schema: { kind: 'integer' }, mergeStrategy: 'replace' },
   { key: 'w', channel: 'run', schema: { kind: 'integer', min: 1, max: 600 }, mergeStrategy: 'replace' },
 
-  // Enums
   {
     key: 'textTransform',
     channel: 'run',
@@ -288,10 +261,8 @@ export const PROPERTY_REGISTRY: PropertyDefinition[] = [
   },
   { key: 'em', channel: 'run', schema: { kind: 'enum', values: [...ST_EM] }, mergeStrategy: 'replace' },
 
-  // Strings (deprecated/unconstrained)
   { key: 'effect', channel: 'run', schema: { kind: 'string' }, mergeStrategy: 'replace' },
 
-  // Objects (shallow merge)
   { key: 'fontFamily', channel: 'run', schema: FONT_FAMILY_SCHEMA, mergeStrategy: 'shallowMerge' },
   { key: 'color', channel: 'run', schema: COLOR_SCHEMA, mergeStrategy: 'shallowMerge' },
   { key: 'underline', channel: 'run', schema: UNDERLINE_SCHEMA, mergeStrategy: 'shallowMerge' },
@@ -301,23 +272,11 @@ export const PROPERTY_REGISTRY: PropertyDefinition[] = [
   { key: 'eastAsianLayout', channel: 'run', schema: EAST_ASIAN_LAYOUT_SCHEMA, mergeStrategy: 'shallowMerge' },
   { key: 'fitText', channel: 'run', schema: FIT_TEXT_SCHEMA, mergeStrategy: 'shallowMerge' },
 
-  // Authored on named styles, not on docDefaults. `EXCLUDED_KEYS.run` keeps
-  // all four out of the `docDefaults` scope, so `styles.apply` is unchanged;
-  // they are reachable only through `EXCLUDED_KEYS_BY_SCOPE.style`. Each one
-  // is a property the style model already reads back off a `w:style`
-  // (`StyleDefinition.runProperties` → `RunProperties.cs | highlight | oMath
-  // | rtl` in @superdoc/style-engine), so a style the engine can load was
-  // until now a style this API could not express.
   { key: 'cs', channel: 'run', schema: { kind: 'boolean' }, mergeStrategy: 'replace' },
   { key: 'oMath', channel: 'run', schema: { kind: 'boolean' }, mergeStrategy: 'replace' },
   { key: 'rtl', channel: 'run', schema: { kind: 'boolean' }, mergeStrategy: 'replace' },
   { key: 'highlight', channel: 'run', schema: { kind: 'enum', values: ST_HIGHLIGHT_VALUES }, mergeStrategy: 'replace' },
 
-  // -------------------------------------------------------------------------
-  // Paragraph channel
-  // -------------------------------------------------------------------------
-
-  // Booleans
   { key: 'keepLines', channel: 'paragraph', schema: { kind: 'boolean' }, mergeStrategy: 'replace' },
   { key: 'keepNext', channel: 'paragraph', schema: { kind: 'boolean' }, mergeStrategy: 'replace' },
   { key: 'widowControl', channel: 'paragraph', schema: { kind: 'boolean' }, mergeStrategy: 'replace' },
@@ -337,10 +296,8 @@ export const PROPERTY_REGISTRY: PropertyDefinition[] = [
   { key: 'rightToLeft', channel: 'paragraph', schema: { kind: 'boolean' }, mergeStrategy: 'replace' },
   { key: 'snapToGrid', channel: 'paragraph', schema: { kind: 'boolean' }, mergeStrategy: 'replace' },
 
-  // Integers
   { key: 'outlineLvl', channel: 'paragraph', schema: { kind: 'integer', min: 0, max: 9 }, mergeStrategy: 'replace' },
 
-  // Enums
   {
     key: 'justification',
     channel: 'paragraph',
@@ -366,7 +323,6 @@ export const PROPERTY_REGISTRY: PropertyDefinition[] = [
     mergeStrategy: 'replace',
   },
 
-  // Objects (shallow merge)
   { key: 'spacing', channel: 'paragraph', schema: SPACING_SCHEMA, mergeStrategy: 'shallowMerge' },
   { key: 'indent', channel: 'paragraph', schema: INDENT_SCHEMA, mergeStrategy: 'shallowMerge' },
   { key: 'shading', channel: 'paragraph', schema: SHADING_SCHEMA, mergeStrategy: 'shallowMerge' },
@@ -378,16 +334,10 @@ export const PROPERTY_REGISTRY: PropertyDefinition[] = [
   },
   { key: 'framePr', channel: 'paragraph', schema: FRAME_PR_SCHEMA, mergeStrategy: 'shallowMerge' },
 
-  // Nested objects (edge merge)
   { key: 'borders', channel: 'paragraph', schema: PARAGRAPH_BORDERS_SCHEMA, mergeStrategy: 'edgeMerge' },
 
-  // Arrays (full replace)
   { key: 'tabStops', channel: 'paragraph', schema: TAB_STOP_SCHEMA, mergeStrategy: 'replace' },
 ];
-
-// ---------------------------------------------------------------------------
-// Derived Lookup Maps
-// ---------------------------------------------------------------------------
 
 /** Allowed patch keys per channel, derived from the registry. */
 export const ALLOWED_KEYS_BY_CHANNEL: Record<StylesChannel, Set<string>> = {
@@ -395,17 +345,12 @@ export const ALLOWED_KEYS_BY_CHANNEL: Record<StylesChannel, Set<string>> = {
   paragraph: new Set(PROPERTY_REGISTRY.filter((d) => d.channel === 'paragraph').map((d) => d.key)),
 };
 
-/** Index for O(1) property definition lookup. */
 const PROPERTY_INDEX = new Map<string, PropertyDefinition>(PROPERTY_REGISTRY.map((d) => [`${d.channel}:${d.key}`, d]));
 
 /** Lookup a property definition by key and channel. */
 export function getPropertyDefinition(key: string, channel: StylesChannel): PropertyDefinition | undefined {
   return PROPERTY_INDEX.get(`${channel}:${key}`);
 }
-
-// ---------------------------------------------------------------------------
-// Excluded Keys: intentionally disallowed in Word docDefaults
-// ---------------------------------------------------------------------------
 
 export const EXCLUDED_KEYS: Record<StylesChannel, Map<string, string>> = {
   run: new Map([
@@ -426,18 +371,10 @@ export const EXCLUDED_KEYS: Record<StylesChannel, Map<string, string>> = {
   ]),
 };
 
-// ---------------------------------------------------------------------------
-// Target Resolution
-// ---------------------------------------------------------------------------
-
 export const XML_PATH_BY_CHANNEL: Record<StylesChannel, string> = {
   run: 'w:styles/w:docDefaults/w:rPrDefault/w:rPr',
   paragraph: 'w:styles/w:docDefaults/w:pPrDefault/w:pPr',
 };
-
-// ---------------------------------------------------------------------------
-// Scopes
-// ---------------------------------------------------------------------------
 
 /**
  * Where in `word/styles.xml` a patch is being written.

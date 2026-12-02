@@ -2,14 +2,6 @@ import { describe, expect, it, vi } from 'vite-plus/test';
 
 import { EventEmitter, type DefaultEventMap } from './EventEmitter';
 
-/**
- * Focused tests for the SD-3213 EventEmitter drain. Both `on()` branches
- * need coverage because the SD-3213 internal cast `as EventCallback` was
- * added there (the storage `Map<keyof EventMap, EventCallback[]>`
- * default-erases the per-event tuple). Whiteboard only subscribes one
- * listener per event in practice, so the multi-listener path was
- * previously uncovered.
- */
 interface TestEventMap extends DefaultEventMap {
   ping: [{ id: string }];
   empty: [];
@@ -33,9 +25,6 @@ describe('EventEmitter (SD-3213 drain)', () => {
       const second = vi.fn();
       const third = vi.fn();
 
-      // Same event name three times — first goes through the `set` branch,
-      // second and third go through the `if (callbacks) callbacks.push(...)`
-      // branch where the SD-3213 internal cast lives.
       emitter.on('ping', first);
       emitter.on('ping', second);
       emitter.on('ping', third);

@@ -65,9 +65,6 @@ export type SelectionPosition = {
   source: string | null;
 };
 
-// Default measurement unit for rulers and measurement fields (Word's en-US
-// default). Shared by init() and reset() so a fresh load always starts at
-// inches, even after a prior document switched to cm.
 const DEFAULT_MEASUREMENT_UNIT = 'in';
 
 export const useSuperdocStore = defineStore('superdoc', () => {
@@ -80,11 +77,7 @@ export const useSuperdocStore = defineStore('superdoc', () => {
   const documentUsers: Ref<User[]> = ref([]);
   const activeZoom = ref(100);
   const zoomMode: Ref<SuperDocZoomMode> = ref('manual');
-  // Document-wide measurement unit for rulers and measurement fields (Word's
-  // "measurement units" preference). Defaults to inches (Word's en-US default).
   const measurementUnit: Ref<SuperDocMeasurementUnit> = ref(DEFAULT_MEASUREMENT_UNIT);
-  // Latest viewport measurements (availableWidth / documentWidth / fitZoom),
-  // written by the viewport-fit composable; null until editors mount.
   const viewportMetrics: Ref<SuperDocViewportMetrics | null> = ref(null);
   const isReady = ref(false);
   const isInternal = ref(false);
@@ -117,12 +110,16 @@ export const useSuperdocStore = defineStore('superdoc', () => {
     user.email = null;
     Object.assign(modules, {});
     activeSelection.value = null;
-    // Restore the measurement unit to its default so a prior 'cm' does not
-    // survive into a later default document. init() re-applies any explicit
-    // config.measurementUnit after this reset. This intentionally diverges
-    // from zoom (which persists) to honor the documented reset-to-inches
-    // behavior for measurement units.
     measurementUnit.value = DEFAULT_MEASUREMENT_UNIT;
+  };
+
+  const release = () => {
+    // SD-8234: computed values that returned this list keep the array itself, so empty it before replacing it.
+    documents.value.splice(0);
+    reset();
+    for (const key of Object.keys(modules)) Reflect.deleteProperty(modules, key);
+    currentConfig.value = null;
+    exceptionHandler = null;
   };
 
   const documentScroll = reactive({
@@ -143,9 +140,6 @@ export const useSuperdocStore = defineStore('superdoc', () => {
     reset();
     currentConfig.value = config;
 
-    // Seed the initial zoom before documents initialize so editor creation
-    // reads it (SuperDoc.vue passes activeZoom into layoutEngineOptions) and
-    // the first paint renders directly at the configured zoom.
     if (config.zoom?.initial !== undefined) {
       const initialZoom = config.zoom.initial;
       if (isFiniteNumber(initialZoom) && initialZoom > 0) {
@@ -177,16 +171,13 @@ export const useSuperdocStore = defineStore('superdoc', () => {
 
     documentUsers.value = configUsers || [];
 
-    // Init current user
     Object.assign(user, configUser);
 
-    // Set up module config
     Object.assign(modules, configModules);
     if (!Object.prototype.hasOwnProperty.call(modules, 'comments')) {
       modules.comments = {};
     }
 
-    // For shorthand 'format' key, we can initialize a blank docx
     if (!configDocs?.length && !config.modules.collaboration) {
       const newDoc = await getFileObject(BlankDOCX, 'blank.docx', DOCX);
       const newDocConfig: StoreDocumentSource = {
@@ -202,7 +193,6 @@ export const useSuperdocStore = defineStore('superdoc', () => {
       configDocs.push(newDocConfig);
     }
 
-    // Initialize documents
     const initialDocs =
       configDocs?.length === 1 && configDocs[0] && configDocs[0].fieldContext === undefined
         ? [{ ...configDocs[0], fieldContext: config.fieldContext }]
@@ -211,9 +201,6 @@ export const useSuperdocStore = defineStore('superdoc', () => {
     isReady.value = true;
   };
 
-  /**
-   * Initialize the documents for this SuperDoc. Changes the store's documents array ref directly.
-   */
   const initializeDocuments = async (docsToProcess: Array<StoreDocumentSource | null | undefined> = []) => {
     if (!docsToProcess) return [];
 
@@ -240,12 +227,12 @@ export const useSuperdocStore = defineStore('superdoc', () => {
           activeScope.onFailure((error) => {
             loadFailureReported = true;
             pendingLoads.delete(activeScope);
-            documents.value = documents.value.filter((entry) => entry.loadScope !== activeScope);
+            const documentIndex = documents.value.findIndex((entry) => entry.loadScope === activeScope);
+            if (documentIndex !== -1) documents.value.splice(documentIndex, 1);
             emitException({ error, code: error.code, stage: 'document-init', document: doc, documentId: doc.id });
           });
           activeScope.assertActive();
         }
-        // Ensure the document object has data (ie: if loading from URL)
         const dataTask = _initializeDocumentData(doc, loadScope);
         let docWithData = await (loadScope ? loadScope.wait(dataTask) : dataTask);
         loadScope?.assertActive();
@@ -261,7 +248,6 @@ export const useSuperdocStore = defineStore('superdoc', () => {
           continue;
         }
 
-        // Create composable and append to our documents
         const smartDoc = useDocument({ ...docWithData, loadScope }, currentConfig.value);
         documents.value.push(reactive(smartDoc));
       } catch (e) {
@@ -273,18 +259,11 @@ export const useSuperdocStore = defineStore('superdoc', () => {
     }
   };
 
-  /**
-   * Convert a Blob to a File object when a filename is required
-   */
   const _blobToFile = (blob: Blob, name: string, type: string): File => {
     return new File([blob], name, { type });
   };
 
-  /**
-   * Initialize the document data by fetching the file if necessary
-   */
   const _initializeDocumentData = async (doc: StoreDocumentSource, loadScope: DocumentLoadScope | undefined) => {
-    // Normalize any uploader-specific wrapper to a native File/Blob upfront
     doc = normalizeDocumentEntry(doc);
     const documentType = doc.data?.type || doc.type;
     if (typeof documentType === 'string') {
@@ -295,15 +274,12 @@ export const useSuperdocStore = defineStore('superdoc', () => {
     }
     if (currentConfig.value?.html) doc.html = currentConfig.value.html;
 
-    // Use docx as default if no type provided
     if (!doc.data && doc.url && !doc.type) doc.type = DOCX;
 
-    // If in collaboration mode, return the document as is
     if (currentConfig.value?.modules.collaboration && !doc.isNewFile) {
       return { ...doc, data: null, url: null };
     }
 
-    // If we already have data (File/Blob), ensure it has the expected metadata
     if (doc.data instanceof File) {
       let fileName = doc.name;
       const extension = doc.type === DOCX ? '.docx' : doc.type === PDF ? '.pdf' : '.bin';
@@ -321,10 +297,7 @@ export const useSuperdocStore = defineStore('superdoc', () => {
       if (!doc.name) return { ...doc, name: fileName };
 
       return doc;
-    }
-    // If we have a Blob object, convert it to a File with appropriate name
-    else if (doc.data instanceof Blob) {
-      // Use provided name or generate a default name based on type
+    } else if (doc.data instanceof Blob) {
       let fileName = doc.name;
       if (!fileName) {
         const extension = doc.type === DOCX ? '.docx' : doc.type === PDF ? '.pdf' : '.bin';
@@ -332,10 +305,7 @@ export const useSuperdocStore = defineStore('superdoc', () => {
       }
       const fileObject = _blobToFile(doc.data, fileName, doc.data.type || doc.type);
       return { ...doc, data: fileObject };
-    }
-    // If we have any other data object, return it as is (for backward compatibility)
-    else if (doc.data) return doc;
-    // If we have a URL, fetch the file and return it
+    } else if (doc.data) return doc;
     else if (doc.url && doc.type) {
       if (doc.type.toLowerCase() === 'docx') doc.type = DOCX;
       else if (doc.type.toLowerCase() === 'pdf') doc.type = PDF;
@@ -353,7 +323,6 @@ export const useSuperdocStore = defineStore('superdoc', () => {
         throw err;
       }
     }
-    // Invalid configuration
     return null;
   };
 
@@ -366,9 +335,6 @@ export const useSuperdocStore = defineStore('superdoc', () => {
 
   const getDocument = (documentId: string) => documents.value.find((doc) => doc.id === documentId);
 
-  /**
-   * Remove one mounted document by id and prune shell-owned state tied to it.
-   */
   const removeDocument = (documentId: string): RuntimeDocument | null => {
     const normalizedDocumentId = documentId != null ? String(documentId) : null;
     if (!normalizedDocumentId) return null;
@@ -454,13 +420,12 @@ export const useSuperdocStore = defineStore('superdoc', () => {
     user,
     modules,
 
-    // Getters
     areDocumentsReady,
 
-    // Actions
     init,
     setExceptionHandler,
     reset,
+    release,
     handlePageReady,
     getDocument,
     removeDocument,

@@ -44,9 +44,6 @@ function cssGradient(fill: GradientFill): string | null {
     )
     .join(', ');
   if (fill.gradientType === 'radial') return `radial-gradient(circle, ${stops})`;
-  // DrawingML measures clockwise from left-to-right; CSS measures clockwise
-  // from bottom-to-top. Therefore 0deg maps to CSS 90deg and DrawingML 90deg
-  // (top-to-bottom) maps to CSS 180deg.
   return `linear-gradient(${90 + fill.angle}deg, ${stops})`;
 }
 
@@ -84,15 +81,6 @@ function parseCssPixels(value: string): number | null {
   return Number.isFinite(parsed) ? parsed : null;
 }
 
-/**
- * Measure the visible glyph ink independently from the CSS line box.
- *
- * CSS reflections mirror an element's full line box, including font descent
- * and leading. DrawingML reflection geometry is aligned to the text object,
- * so mirroring that extra space creates a visible gap twice its size. Canvas
- * exposes both bounds and lets paint stay metric-neutral while positioning the
- * generated reflection from the actual ink edge.
- */
 function measureTextInk(element: HTMLElement): TextInkMetrics | null {
   const text = element.textContent ?? '';
   if (text.length === 0) return null;
@@ -126,16 +114,10 @@ function measureTextInk(element: HTMLElement): TextInkMetrics | null {
       top: baseline - actualAscent,
       right: metrics.actualBoundingBoxRight,
       bottom: baseline + actualDescent,
-      // Keep reflection geometry independent from the painted DOM. Canvas
-      // advance width and the resolved line height describe the same source
-      // box without triggering a layout read during paint.
       boxWidth: metrics.width,
       boxHeight: lineHeight,
     };
   } catch {
-    // Some non-browser test DOMs expose canvas without a 2D implementation.
-    // Failing closed leaves the authored text visible without inventing
-    // reflection geometry.
     return null;
   }
 }
@@ -151,11 +133,6 @@ export function resolveTextReflectionTransform(
   };
 }
 
-/**
- * Resolve reflection geometry without choosing a DOM or SVG transform syntax.
- * Both ordinary HTML runs and SVG WordArt use the same DrawingML direction,
- * distance, scale, and ink-edge anchoring contract.
- */
 export function resolveTextReflectionPlacement(
   reflection: NonNullable<TextEffects['reflection']>,
   ink: TextInkBounds,
@@ -193,7 +170,6 @@ function cssPixel(value: number): string {
   return `${Math.round(value * 10_000) / 10_000}px`;
 }
 
-/** Resolve authored reflection opacity stops against visible glyph ink, not CSS leading. */
 export function resolveTextReflectionMask(
   reflection: NonNullable<TextEffects['reflection']>,
   ink: TextInkBounds,
@@ -245,7 +221,6 @@ function applyReflection(element: HTMLElement, reflection: NonNullable<TextEffec
   element.style.setProperty('--sd-text-reflection-blur', `${Math.max(0, reflection.blurRadius)}px`);
 }
 
-/** Apply paint-only Word text effects without changing glyph metrics. */
 export function applyTextEffects(element: HTMLElement, effects: TextEffects | undefined): void {
   if (!effects) return;
 
@@ -260,8 +235,6 @@ export function applyTextEffects(element: HTMLElement, effects: TextEffects | un
   if (effects.glow && effects.glow.radius > 0) {
     const color = cssColor(effects.glow.color);
     const radius = Math.max(0, effects.glow.radius);
-    // Multiple concentric zero-offset shadows approximate Word's radial glow
-    // while remaining paint-only and composable with an authored outer shadow.
     textShadows.push(`0px 0px ${radius}px ${color}`, `0px 0px ${radius / 2}px ${color}`);
   }
 

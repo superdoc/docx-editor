@@ -46,7 +46,6 @@ onMounted(() => {
   const isMatrix = props.icons.every((row) => Array.isArray(row));
   if (!isMatrix) throw new Error('icon props must be 2d array');
 
-  // Focus on the first icon
   const firstIcon = iconRefs.value[0];
   if (firstIcon) {
     firstIcon.setAttribute('tabindex', '0');

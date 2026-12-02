@@ -1,12 +1,3 @@
-/**
- * Consumer typecheck: Plan A controller workflow handles (Workstreams 3-8).
- *
- * Proves the new public custom-UI handle methods resolve from `superdoc/ui`
- * with their documented signatures, and that the fail-closed result type
- * (`WorkflowActionResult`) carries a stable `SuperDocUIReason` — not free-form
- * `string`, not `any`. A future migration that narrows or drops one of these
- * contracts fails CI here rather than slipping into a release.
- */
 import type {
   SuperDocUI,
   CommentsHandle,
@@ -48,11 +39,14 @@ type AssertEqual<A, B> = Equal<A, B> extends true ? true : never;
 
 declare const ui: SuperDocUI;
 
-// ─── Comments (row 737) ─────────────────────────────────────────────
 const comments: CommentsHandle = ui.comments;
 const _commentsList: AssertEqual<ReturnType<CommentsHandle['list']>, readonly CommentInfo[]> = true;
 const _commentGetById: AssertEqual<ReturnType<CommentsHandle['getById']>, CommentInfo | null> = true;
 const _createFromSelection: AssertEqual<ReturnType<CommentsHandle['createFromSelection']>, WorkflowReceipt> = true;
+const _openComposerParams: AssertEqual<Parameters<CommentsHandle['openComposer']>, []> = true;
+const _openComposer: AssertEqual<ReturnType<CommentsHandle['openComposer']>, Promise<WorkflowActionResult>> = true;
+const _closeComposerParams: AssertEqual<Parameters<CommentsHandle['closeComposer']>, []> = true;
+const _closeComposer: AssertEqual<ReturnType<CommentsHandle['closeComposer']>, void> = true;
 const _commentEdit: AssertEqual<
   Parameters<CommentsHandle['edit']>,
   [commentId: string, input: { text: string }]
@@ -67,6 +61,11 @@ void comments.list();
 void comments.getById('c-1');
 void comments.createFromCapture(minimalCapture, { text: 'note' });
 void comments.createFromSelection({ text: 'note' });
+void comments.openComposer().then((r) => {
+  r.ok satisfies boolean;
+  r.reason satisfies SuperDocUIReason | undefined;
+});
+comments.closeComposer();
 void comments.edit('c-1', { text: 'corrected note' });
 void comments.delete('c-1');
 const _commentsSetActiveAccepted: boolean = comments.setActive('c-1');
@@ -75,13 +74,12 @@ const _commentScrollAsV1: Promise<ScrollIntoViewOutput> = comments.scrollTo('c-1
 void comments.scrollTo('c-1').then((r) => {
   r.success satisfies boolean;
   r.ok satisfies boolean;
-  // Workflow reasons admit verbatim host strings alongside the taxonomy.
   r.reason satisfies SuperDocUIReason | (string & {}) | undefined;
 });
 
-// ─── Track changes (row 748) ────────────────────────────────────────
 const trackChanges: TrackChangesHandle = ui.trackChanges;
 const _trackChangesList: AssertEqual<ReturnType<TrackChangesHandle['list']>, readonly TrackChangesItem[]> = true;
+const _trackChangesListLabel: AssertEqual<TrackChangesItem['listLabel'], string | undefined> = true;
 const _accept: AssertEqual<ReturnType<TrackChangesHandle['accept']>, CommandExecutionResult> = true;
 const _acceptAsync: AssertEqual<ReturnType<TrackChangesHandle['acceptAsync']>, Promise<CommandExecutionResult>> = true;
 const _reject: AssertEqual<ReturnType<TrackChangesHandle['reject']>, CommandExecutionResult> = true;
@@ -121,13 +119,11 @@ void trackChanges.navigateNext();
 void trackChanges.navigatePrevious();
 const _tcSetActiveAccepted: boolean = trackChanges.setActive('tc-1');
 const _tcScrollAsV1: Promise<ScrollIntoViewOutput> = trackChanges.scrollTo('tc-1');
-// A row's `{ id, story }` pins the occurrence for both activation and reveal.
 const _tcSetActiveStory: boolean = trackChanges.setActive({ id: 'tc-1', story: { kind: 'story' } });
 void trackChanges.scrollTo({ id: 'tc-1', story: { kind: 'story' } });
 void _tcSetActiveStory;
 void _tcSetActiveAccepted;
 
-// ─── Content controls (row 738) ─────────────────────────────────────
 const contentControls: ContentControlsHandle = ui.contentControls;
 const _ccList: AssertEqual<ReturnType<ContentControlsHandle['list']>, readonly ContentControlInfo[]> = true;
 const _ccGetById: AssertEqual<ReturnType<ContentControlsHandle['getById']>, ContentControlInfo | null> = true;
@@ -161,8 +157,6 @@ void contentControls.getById('cc-1');
 void contentControls.getRect({ id: 'cc-1' });
 void contentControls.scrollIntoView({ id: 'cc-1' });
 void contentControls.focus({ id: 'cc-1' });
-// The passive active-path subscription has the same listener shape and
-// disposer return as observe.
 const _ccObserveActivePath: AssertEqual<
   Parameters<ContentControlsHandle['observeActivePath']>,
   Parameters<ContentControlsHandle['observe']>
@@ -191,11 +185,9 @@ stopClicks();
 // @ts-expect-error A click listener is required; the handle never raises clicks.
 void contentControls.onClick();
 void [_ccOnClick, _ccOnClickReturn, _ccClickTarget];
-// Reactive reads come from the snapshot; `doc` owns fresh live reads.
 const _ccItems: AssertEqual<ReturnType<ContentControlsHandle['getSnapshot']>['items'], readonly ContentControlInfo[]> =
   true;
 
-// ─── Metadata geometry ────────────────────────────────────────────
 const metadata: MetadataHandle = ui.metadata;
 const _metaScrollIntoView: AssertEqual<
   ReturnType<MetadataHandle['scrollIntoView']>,
@@ -204,7 +196,6 @@ const _metaScrollIntoView: AssertEqual<
 void metadata.getRect({ id: 'cite-001' });
 void metadata.scrollIntoView({ id: 'cite-001' });
 
-// ─── Selection geometry (row 746) ───────────────────────────────────
 const selection: SelectionHandle = ui.selection;
 const _selectionCurrent: AssertEqual<ReturnType<SelectionHandle['current']>, SelectionInfo | null> = true;
 const _selectionApplyAndWaitInput: AssertEqual<
@@ -247,7 +238,6 @@ void selection.current();
 void selection.getRects();
 void selection.getRects({ relativeTo: undefined as unknown as HTMLElement });
 
-// ─── Styles (WS4): read-only catalogue + active paragraph style ─────
 const styles: StylesHandle = ui.styles;
 const _stylesCatalog: AssertEqual<ReturnType<StylesHandle['getCatalog']>, StylesGetCatalogResult | null> = true;
 const _stylesQuickGallery: AssertEqual<ReturnType<StylesHandle['getQuickGallery']>, readonly StyleCatalogItem[]> = true;
@@ -268,7 +258,6 @@ void styles.updateToMatchSelection({ styleId: 'Heading1' });
 // @ts-expect-error styleId is a string
 void styles.updateToMatchSelection({ styleId: 1 });
 
-// ─── Document (compat) ──────────────────────────────────────────────
 const document: DocumentHandle = ui.document;
 const _documentGetText: AssertEqual<ReturnType<DocumentHandle['getText']>, string | null> = true;
 const _documentExportParams: AssertEqual<Parameters<DocumentHandle['export']>, [input?: ExportParams]> = true;
@@ -276,11 +265,14 @@ const _documentExportResult: AssertEqual<ReturnType<DocumentHandle['export']>, P
 void document.getText();
 void document.export({ exportType: ['docx'], triggerDownload: false });
 
-// ─── Fail-closed result reason is the stable union, not string/any ──
 const _wfReason: WorkflowActionResult['reason'] = 'host-capability-unavailable';
 
 void [
   _createFromSelection,
+  _openComposerParams,
+  _openComposer,
+  _closeComposerParams,
+  _closeComposer,
   _commentEdit,
   _commentEditReturn,
   _delete,
@@ -291,6 +283,7 @@ void [
   _commentScrollAsV1,
   _commentActiveId,
   _trackChangesList,
+  _trackChangesListLabel,
   _acceptAll,
   _rejectAll,
   _next,

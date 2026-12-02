@@ -26,7 +26,6 @@
 
 import { DOM_CLASS_NAMES, STRUCTURED_CONTENT_CHROME_LABEL_CLASS_NAMES } from '@superdoc/dom-contract';
 
-// Debug logging for click-to-position pipeline (disabled - enable for debugging)
 const DEBUG_CLICK_MAPPING = false;
 const log = (...args: unknown[]) => {
   if (DEBUG_CLICK_MAPPING) {
@@ -34,10 +33,6 @@ const log = (...args: unknown[]) => {
   }
 };
 
-/**
- * Class names used by the DOM painter for layout elements.
- * These must match the painter's output structure.
- */
 const CLASS_NAMES = {
   page: DOM_CLASS_NAMES.PAGE,
   fragment: DOM_CLASS_NAMES.FRAGMENT,
@@ -143,7 +138,6 @@ export function clickToPositionDom(domContainer: HTMLElement, clientX: number, c
   log('=== clickToPositionDom START ===');
   log('Input coords:', { clientX, clientY });
 
-  // Find the page element that contains the click point
   const pageEl = findPageElement(domContainer, clientX, clientY);
   if (!pageEl) {
     log('No page element found');
@@ -193,7 +187,6 @@ export function clickToPositionDom(domContainer: HTMLElement, clientX: number, c
   });
   log('Hit chain elements:', JSON.stringify(hitChainData, null, 2));
 
-  // Log all fragments on the page to see overlap
   const allFragments = Array.from(pageEl.querySelectorAll(`.${CLASS_NAMES.fragment}`)) as HTMLElement[];
   const fragmentData = allFragments.map((el) => {
     const rect = el.getBoundingClientRect();
@@ -212,7 +205,6 @@ export function clickToPositionDom(domContainer: HTMLElement, clientX: number, c
   });
   log('All fragments on page:', JSON.stringify(fragmentData, null, 2));
 
-  // Find the fragment element under the click
   const fragmentEl = hitChain.find((el) => el.classList?.contains?.(CLASS_NAMES.fragment)) as HTMLElement | null;
 
   if (!fragmentEl) {
@@ -221,7 +213,6 @@ export function clickToPositionDom(domContainer: HTMLElement, clientX: number, c
       return null;
     }
 
-    // Fallback for environments without elementsFromPoint (e.g., JSDOM tests)
     const fallbackFragment = pageEl.querySelector(`.${CLASS_NAMES.fragment}`) as HTMLElement | null;
     if (!fallbackFragment) {
       log('No fragment found in hit chain or fallback');
@@ -244,9 +235,6 @@ export function clickToPositionDom(domContainer: HTMLElement, clientX: number, c
     pmEnd: fragmentEl.dataset.pmEnd,
   });
 
-  // For table fragments (or any fragment without direct PM positions), check if the hit chain
-  // contains a line element with valid PM positions. This handles the case where table cells
-  // contain lines that have PM positions but the table fragment itself doesn't.
   const hitChainLine = hitChain.find(
     (el) =>
       el.classList?.contains?.(CLASS_NAMES.line) &&
@@ -264,11 +252,6 @@ export function clickToPositionDom(domContainer: HTMLElement, clientX: number, c
     return result;
   }
 
-  // For table fragments without a direct line hit, return null so the caller
-  // (clickToPosition in index.ts) falls back to geometry-based hit testing via
-  // hitTestTableFragment, which correctly resolves the cell by column. processFragment
-  // would search all lines across all cells using only Y matching, picking the wrong
-  // column when multiple cells share the same row height.
   if (fragmentEl.classList.contains(CLASS_NAMES.tableFragment)) {
     log('Table fragment without line in hit chain, deferring to geometry fallback');
     return null;
@@ -288,12 +271,10 @@ export function clickToPositionDom(domContainer: HTMLElement, clientX: number, c
  * @returns The page element, or null if not found
  */
 export function findPageElement(domContainer: HTMLElement, clientX: number, clientY: number): HTMLElement | null {
-  // Check if the container itself is a page element
   if (domContainer.classList?.contains?.(CLASS_NAMES.page)) {
     return domContainer;
   }
 
-  // First try elementsFromPoint to find the page directly
   const doc = getContainerDocument(domContainer);
   if (doc) {
     const hitChain = safeElementsFromPoint(doc, clientX, clientY);
@@ -303,7 +284,6 @@ export function findPageElement(domContainer: HTMLElement, clientX: number, clie
     }
   }
 
-  // Fallback: find the closest page element in the container
   const pages = Array.from(domContainer.querySelectorAll(`.${CLASS_NAMES.page}`)) as HTMLElement[];
 
   for (const page of pages) {
@@ -313,7 +293,6 @@ export function findPageElement(domContainer: HTMLElement, clientX: number, clie
     }
   }
 
-  // Last resort: return first page if one exists
   if (pages.length > 0) {
     return pages[0];
   }
@@ -337,7 +316,6 @@ export function findPageElement(domContainer: HTMLElement, clientX: number, clie
 function processFragment(fragmentEl: HTMLElement, viewX: number, viewY: number): number | null {
   log('processFragment:', { viewX, viewY, blockId: fragmentEl.dataset.blockId });
 
-  // Find the line element at the Y position
   const lineEls = Array.from(fragmentEl.querySelectorAll(`.${CLASS_NAMES.line}`)) as HTMLElement[];
 
   log(
@@ -379,11 +357,6 @@ function processFragment(fragmentEl: HTMLElement, viewX: number, viewY: number):
     return null;
   }
 
-  // Find the span or anchor (run slice) at the X position
-  // Include both <span> and <a> elements since links are rendered as <a> tags with PM position data
-  // Filter to only elements with PM position data (excludes nested content spans like annotation-content)
-  // Exclude inline SDT wrapper elements - they have PM positions for selection highlighting but their
-  // child spans should be the click targets for accurate character-level positioning
   const spanEls = (Array.from(lineEl.querySelectorAll('span, a')) as HTMLElement[]).filter(
     (el) =>
       el.dataset.pmStart !== undefined &&
@@ -459,10 +432,6 @@ function processLineElement(lineEl: HTMLElement, viewX: number): number | null {
     return null;
   }
 
-  // Find the span or anchor (run slice) at the X position
-  // Filter to only elements with PM position data (excludes nested content spans)
-  // Exclude inline SDT wrapper elements - they have PM positions for selection highlighting but their
-  // child spans should be the click targets for accurate character-level positioning
   const spanEls = (Array.from(lineEl.querySelectorAll('span, a')) as HTMLElement[]).filter(
     (el) =>
       el.dataset.pmStart !== undefined &&
@@ -514,10 +483,6 @@ function resolveLinePosition(
 
   const rtl = isRtlLine(lineEl);
 
-  // Filter out non-rendered spans (display:none field annotations, hidden tracked
-  // changes, etc.) whose zero-sized rects would collapse the bounds to 0.
-  // When every rect is zero-sized (e.g. JSDOM) fall back to the unfiltered set
-  // so the downstream logic still runs.
   const allRects = spanEls.map((el) => el.getBoundingClientRect());
   const visibleRects = allRects.filter(isVisibleRect);
   const boundsRects = visibleRects.length > 0 ? visibleRects : allRects;
@@ -609,7 +574,6 @@ function findLineAtY(lineEls: HTMLElement[], viewY: number): HTMLElement | null 
     }
   }
 
-  // If Y is beyond all lines, return the last line
   const lastLine = lineEls[lineEls.length - 1];
   log('findLineAtY: Y beyond all lines, using last line:', {
     pmStart: lastLine.dataset.pmStart,
@@ -670,20 +634,6 @@ function findSpanAtX(spanEls: HTMLElement[], viewX: number): HTMLElement | null 
   return targetSpan;
 }
 
-/**
- * Finds the character index in a text node closest to a given X coordinate.
- *
- * Uses `document.caretPositionFromPoint` / `document.caretRangeFromPoint` as
- * the primary strategy, which correctly handles RTL, bidi, and contextual
- * shaping (Arabic ligatures, etc.). Falls back to a binary search with
- * per-character Range rects when the caret API is unavailable or returns a
- * result outside the target text node.
- *
- * @param textNode - The Text node containing the characters
- * @param targetX - The target X coordinate in viewport space
- * @param rtl - Whether the containing line has RTL direction
- * @returns Character index (0-based) within the text node
- */
 function findCharIndexAtX(textNode: Text, targetX: number, rtl: boolean): number {
   const text = textNode.textContent ?? '';
   if (text.length === 0) return 0;
@@ -693,16 +643,12 @@ function findCharIndexAtX(textNode: Text, targetX: number, rtl: boolean): number
   const containerRect = container.getBoundingClientRect();
   const targetY = containerRect.top + containerRect.height / 2;
 
-  // Strategy 1: Browser caret API — handles bidi / shaping natively.
   const caretIndex = caretOffsetFromPoint(targetX, targetY, textNode);
   if (caretIndex != null) {
     log('findCharIndexAtX: caret API returned', caretIndex);
     return caretIndex;
   }
 
-  // Strategy 2: Binary search using cumulative range rects.
-  // For LTR the boundary edge is the right side of Range(0, i); for RTL it is the left side.
-  // Using the actual rect edges avoids subpixel alignment issues with the container.
   log('findCharIndexAtX: falling back to range binary search, rtl =', rtl);
   const range = createRangeForNode(textNode);
   if (!range) {
@@ -747,18 +693,12 @@ function findCharIndexAtX(textNode: Text, targetX: number, rtl: boolean): number
   return index;
 }
 
-/**
- * Uses the browser's native caret-from-point API to find a character offset
- * within a specific text node. Returns null when the API is unavailable or
- * reports a node other than the expected text node.
- */
 function caretOffsetFromPoint(x: number, y: number, expectedNode: Text): number | null {
   const doc = getNodeDocument(expectedNode);
   if (!doc) {
     return null;
   }
 
-  // Firefox / spec-track: caretPositionFromPoint
   if (typeof doc.caretPositionFromPoint === 'function') {
     const cp = doc.caretPositionFromPoint(x, y);
     if (cp && cp.offsetNode === expectedNode) {
@@ -766,7 +706,6 @@ function caretOffsetFromPoint(x: number, y: number, expectedNode: Text): number 
     }
   }
 
-  // WebKit / Blink: caretRangeFromPoint
   if (typeof doc.caretRangeFromPoint === 'function') {
     const r = doc.caretRangeFromPoint(x, y);
     if (r && r.startContainer === expectedNode) {

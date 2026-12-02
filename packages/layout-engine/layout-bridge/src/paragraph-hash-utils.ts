@@ -43,24 +43,10 @@ export const hashParagraphBorders = (borders: ParagraphBorders): string => {
   return parts.join(';');
 };
 
-/**
- * Type guard for TableBorderValue 'none' variant.
- * Checks if a value is the explicit "no border" variant { none: true }.
- *
- * @param value - The table border value to check
- * @returns True if the value is { none: true }
- */
 function isNoneBorder(value: TableBorderValue): value is { none: true } {
   return typeof value === 'object' && value !== null && 'none' in value && (value as { none: true }).none === true;
 }
 
-/**
- * Type guard for BorderSpec.
- * Checks if a value is a BorderSpec object (style, width, color, space properties).
- *
- * @param value - The value to check
- * @returns True if the value is a BorderSpec
- */
 function isBorderSpec(value: unknown): value is BorderSpec {
   return typeof value === 'object' && value !== null && !('none' in value);
 }
@@ -101,11 +87,9 @@ export const hashTableBorderValue = (borderValue: TableBorderValue | undefined):
   if (borderValue === undefined) return '';
   if (borderValue === null) return 'null';
   if (isNoneBorder(borderValue)) return 'none';
-  // At this point, borderValue is a BorderSpec (style, width, color, space)
   if (isBorderSpec(borderValue)) {
     return hashBorderSpec(borderValue);
   }
-  // Fallback for unexpected types (should never happen with proper types)
   return '';
 };
 
@@ -171,10 +155,8 @@ export const hashParagraphAttrs = (attrs: ParagraphAttrs | undefined): string =>
 
   const parts: string[] = [];
 
-  // Alignment
   if (attrs.alignment) parts.push(`al:${attrs.alignment}`);
 
-  // Spacing (includes line height)
   if (attrs.spacing) {
     const s = attrs.spacing;
     if (s.before !== undefined) parts.push(`sb:${s.before}`);
@@ -183,7 +165,6 @@ export const hashParagraphAttrs = (attrs: ParagraphAttrs | undefined): string =>
     if (s.lineRule) parts.push(`sr:${s.lineRule}`);
   }
 
-  // Indentation
   if (attrs.indent) {
     const ind = attrs.indent;
     if (ind.left !== undefined) parts.push(`il:${ind.left}`);
@@ -192,19 +173,16 @@ export const hashParagraphAttrs = (attrs: ParagraphAttrs | undefined): string =>
     if (ind.hanging !== undefined) parts.push(`ih:${ind.hanging}`);
   }
 
-  // Borders
   if (attrs.borders) {
     parts.push(`br:${hashParagraphBorders(attrs.borders)}`);
   }
 
-  // Shading
   if (attrs.shading) {
     const sh = attrs.shading;
     if (sh.fill) parts.push(`shf:${sh.fill}`);
     if (sh.color) parts.push(`shc:${sh.color}`);
   }
 
-  // Direction
   const dir = getParagraphInlineDirection(attrs);
   if (dir) parts.push(`dir:${dir}`);
 

@@ -6,10 +6,6 @@ import {
   resolveAnchoredGraphicY,
   resolveFooterPageFrameOriginY,
 } from '@superdoc/contracts';
-/**
- * Subset of HeaderFooterConstraints needed for fragment normalization.
- * Defined locally to avoid circular imports with index.ts.
- */
 export type RegionConstraints = {
   width?: number;
   pageWidth?: number;
@@ -24,21 +20,9 @@ export type RegionConstraints = {
   };
 };
 
-// Word-authored header backgrounds can carry a small positive edge offset even
-// when their extent is the full physical page. Word paints those shapes as a
-// page cover. Keep this tolerance narrower than ordinary shape placement: the
-// two known Word encodings are 1 pt and 1.2 pt (1.333 px and 1.6 px).
 const PAGE_COVER_EDGE_TOLERANCE_PX = 2;
 const PAGE_COVER_SIZE_TOLERANCE_PX = 0.5;
 
-/**
- * Compute the physical-page Y coordinate for a page-relative anchored drawing,
- * using the real page geometry from constraints.
- *
- * The inner header/footer layout uses body content height as its "page height",
- * which gives wrong positions for page-relative anchors that use bottom/center
- * alignment. This function computes the CORRECT Y using the real page dimensions.
- */
 function computePhysicalAnchorY(block: ImageBlock | DrawingBlock, fragmentHeight: number, pageHeight: number): number {
   const alignV = block.anchor?.alignV ?? 'top';
   const offsetV = block.anchor?.offsetV ?? 0;
@@ -49,14 +33,9 @@ function computePhysicalAnchorY(block: ImageBlock | DrawingBlock, fragmentHeight
   if (alignV === 'center') {
     return (pageHeight - fragmentHeight) / 2 + offsetV;
   }
-  // 'top' or unrecognized
   return offsetV;
 }
 
-/**
- * Compute the footer band origin: the physical-page Y that corresponds to
- * footer-local y=0. This is the top of the bottom margin area.
- */
 function computeFooterBandOrigin(constraints: RegionConstraints): number {
   const pageHeight = constraints.pageHeight ?? 0;
   const footerDistance = constraints.margins?.footer;
@@ -219,27 +198,6 @@ function normalizePageCoveringHeaderOverlay(
   }
 }
 
-/**
- * Post-normalize anchored fragment Y positions in header/footer layout.
- *
- * Problem: The inner `layoutDocument()` uses body content height as its page
- * height. For page-relative footer anchors and margin-relative header anchors,
- * this can produce incorrect Y positions because the real physical page/header
- * band geometry is different.
- *
- * Solution: After layout, rewrite affected anchored fragments into the region's
- * local coordinate system. Footer page-relative anchors use the real physical
- * page height and footer-band origin. Header page-relative anchors use their
- * physical page offset directly because header story coordinates are page-top
- * local. Header margin-relative content anchors reset to the header-local
- * offset so they do not inflate the reserved header height by carrying
- * body-canvas coordinates. No-wrap foreground overlays instead resolve against
- * the physical body margins, then subtract the header decoration origin.
- *
- * Page-anchored paragraph frames and floating footer tables are likewise
- * converted from physical-page coordinates; other paragraphs, inline images,
- * and absolute overlays pass through unchanged.
- */
 export function normalizeFragmentsForRegion(
   pages: Array<{ number: number; fragments: Fragment[] }>,
   blocks: FlowBlock[],
@@ -288,9 +246,6 @@ export function normalizeFragmentsForRegion(
 
         const physicalY = paragraphFrame.y;
 
-        // Paragraph frames use the header/footer decoration container as their
-        // local coordinate space. Footer decorations start at the top of the
-        // bottom margin, unlike drawing anchors whose origin follows footerDistance.
         const regionOrigin =
           kind === 'footer' ? resolveFooterPageFrameOriginY(pageHeight, constraints.margins.bottom) : 0;
         fragment.y = physicalY - regionOrigin;

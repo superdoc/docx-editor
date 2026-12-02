@@ -6,8 +6,15 @@ import type { TrackedChangeDecisionOutcome } from './tracked-change-decision.js'
 
 export type V2CommentMention = { id?: string | null; name?: string | null; email?: string | null };
 
+type CommentActionNoticeKey =
+  | 'comments.actionCancelled'
+  | 'comments.actionSelectionStale'
+  | 'comments.actionSyncing'
+  | 'comments.actionEditUnconfirmed';
+
 export type V2CommentMutationOutcome = {
   ok: boolean;
+  noticeKey?: CommentActionNoticeKey;
   items?: unknown[];
   reason?: string;
   code?: string;
@@ -15,7 +22,11 @@ export type V2CommentMutationOutcome = {
   committed?: boolean;
   complete?: boolean;
   visibleWindowSource?: string;
-  threadLifecycle?: { commentId: string; status: 'open' | 'resolved' };
+  threadLifecycle?: {
+    commentId: string;
+    status: 'open' | 'resolved';
+    resolution?: Pick<CommentInputParams, 'resolvedTime' | 'resolvedById' | 'resolvedByEmail' | 'resolvedByName'>;
+  };
   removedCommentIds?: string[];
   createdCommentId?: string;
   mutationPath?: string;
@@ -39,6 +50,7 @@ export interface V2CommentsAdapter {
   commitPendingComment(input: {
     text: string;
     target?: unknown;
+    expectedText?: string;
     mentions?: readonly V2CommentMention[];
   }): Promise<V2CommentMutationOutcome>;
   reply(input: {
@@ -54,13 +66,16 @@ export interface V2CommentsAdapter {
   getCapabilityState?(command?: string | null): V2CommentsCapabilityState | null | undefined;
   captureCurrentSelection?(options?: {
     beforeReady?: (snapshot: SelectionInfo) => void | Promise<void>;
+    includeText?: boolean;
   }): Promise<V2CommentSelectionCapture>;
   isPendingCommentCreation?(commentId: string | undefined): boolean;
   seedReviewCatalog?(
     items: unknown[],
     metadata?: { sourceCoverageRevision?: string; evaluatedRevision?: string },
   ): V2ReviewCatalogSeedResult;
-  selectVisibleReviewComments?(): V2VisibleReviewComments | PromiseLike<V2VisibleReviewComments>;
+  selectVisibleReviewComments?(options?: {
+    targetIds?: string[];
+  }): V2VisibleReviewComments | PromiseLike<V2VisibleReviewComments>;
 }
 
 export type V2TrackedChangeDecisionResult = TrackedChangeDecisionOutcome & {
@@ -81,6 +96,7 @@ export type V2TrackedChangeCommentParams = {
   semanticColor?: string | null;
   deletedText?: string | null;
   trackedChangeLabel?: string | null;
+  trackedChangeLabelMessage?: unknown;
   trackedChangeDetailLines?: unknown;
   trackedChangeImagePreview?: unknown;
   customAttributes?: unknown;

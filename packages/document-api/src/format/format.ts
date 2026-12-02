@@ -20,10 +20,6 @@ import type { InlineRunPatch, InlineRunPatchKey } from './inline-run-patch.js';
 import { INLINE_PROPERTY_BY_KEY, validateInlineRunPatch } from './inline-run-patch.js';
 import type { FormatReadSelectionInput, FormatReadSelectionResult } from './read-selection.js';
 
-// ---------------------------------------------------------------------------
-// Input types
-// ---------------------------------------------------------------------------
-
 /** Input payload for `format.bold`. */
 export type FormatBoldInput = FormatInlineAliasInput<'bold'>;
 
@@ -94,10 +90,6 @@ export type FormatRangeInput = TargetLocator & {
  */
 export type StyleApplyOptions = TextMutationOptions;
 
-// ---------------------------------------------------------------------------
-// Public API surface
-// ---------------------------------------------------------------------------
-
 /** Direct alias methods (`format.<inlineKey>`) that route to `format.apply`. */
 export type FormatInlineAliasApi = {
   [K in InlineRunPatchKey]: (input: FormatInlineAliasInput<K>, options?: TextMutationOptions) => TextMutationReceipt;
@@ -110,10 +102,6 @@ export interface FormatApi extends FormatInlineAliasApi {
   /** Read inline formatting across a selection in `format.apply`-compatible values. */
   readSelection(input: FormatReadSelectionInput): Promise<FormatReadSelectionResult>;
 }
-
-// ---------------------------------------------------------------------------
-// Shared target validation
-// ---------------------------------------------------------------------------
 
 function validateTargetLocator(input: Record<string, unknown>, operation: string): void {
   const hasTarget = input.target !== undefined;
@@ -148,10 +136,6 @@ function validateTargetLocator(input: Record<string, unknown>, operation: string
   }
 }
 
-// ---------------------------------------------------------------------------
-// format.apply: validation and execution
-// ---------------------------------------------------------------------------
-
 const STYLE_APPLY_INPUT_ALLOWED_KEYS = new Set(['target', 'ref', 'inline', 'in']);
 
 function validateStyleApplyInput(input: unknown): asserts input is StyleApplyInput {
@@ -185,10 +169,6 @@ export function executeStyleApply(
 
   return adapter.execute(request, normalizeTextMutationOptions(options));
 }
-
-// ---------------------------------------------------------------------------
-// format.<inlineKey> aliases: normalize to format.apply payloads
-// ---------------------------------------------------------------------------
 
 const INLINE_ALIAS_INPUT_ALLOWED_KEYS = new Set(['target', 'ref', 'value', 'in']);
 

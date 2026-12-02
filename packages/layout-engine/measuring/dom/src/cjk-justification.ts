@@ -39,10 +39,6 @@ const classifyCjkJustificationGrapheme = (grapheme: string): CjkJustificationGra
   return undefined;
 };
 
-/**
- * Collects paintable inter-character opportunities for a CJK-script line with optional punctuation.
- * These offsets are independent of the kinsoku boundaries used for wrapping.
- */
 export const collectCjkJustificationBoundaries = (runs: readonly Run[]): number[] | undefined => {
   if (!GRAPHEME_SEGMENTER) return undefined;
   const textParts: string[] = [];

@@ -24,7 +24,7 @@ jobs:
     outputs:
       examples: ${{ github.event_name != 'pull_request' || steps.filter.outputs.examples == 'true' }}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
 
       - uses: dorny/paths-filter@fbd0ab8f3e69293af611ebaee6363fc25e6d187d # v4.0.1
         id: filter
@@ -70,27 +70,27 @@ jobs:
           rust_sdk_install 1.96.1 --profile minimal --component rustfmt --component clippy
           rust_sdk_install 1.85.0 --profile minimal
 
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           fetch-depth: 0
 
       - name: Check detection
         run: test '${{ needs.detect.result }}' = success
 
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
         if: needs.detect.outputs.examples == 'true'
         with:
           package_json_file: package.json
 
       - name: Setup Node.js
         if: needs.detect.outputs.examples == 'true'
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version-file: .nvmrc
           cache: 'pnpm'
           cache-dependency-path: pnpm-lock.yaml
 
-      - uses: oven-sh/setup-bun@v2
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         if: needs.detect.outputs.examples == 'true'
         with:
           bun-version: 1.3.11
@@ -137,7 +137,7 @@ jobs:
 
       - name: Upload browser traces
         if: failure() && needs.detect.outputs.examples == 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: examples-browser-traces
           path: examples/*/test-results

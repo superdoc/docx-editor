@@ -105,7 +105,16 @@ import {
   fragmentStyles,
   type PageStyles,
 } from './styles.js';
-import { applyAlphaToSVG, applyGradientToSVG, createGradient, validateHexColor } from './svg-utils.js';
+import {
+  applyAlphaToSVG,
+  applyGradientToSVG,
+  createGradient,
+  escapeXmlAttribute,
+  finiteSvgNumber,
+  sanitizeSvgMarkupTree,
+  validateHexColor,
+  validateSvgPaint,
+} from './svg-utils.js';
 import {
   applyTableFragmentPatchWork,
   planTableFragmentPatch,
@@ -2903,7 +2912,8 @@ export class DomPainter {
 
   private applyPhysicalStrokeSemantics(svgElement: SVGElement, block: ShapeTextDrawingWithEffects): void {
     if (typeof block.strokeColor !== 'string' || !(Number(block.strokeWidth) > 0)) return;
-    svgElement.style.setProperty('--superdoc-authored-stroke-color', block.strokeColor);
+    const authoredStrokeColor = validateSvgPaint(block.strokeColor);
+    if (authoredStrokeColor) svgElement.style.setProperty('--superdoc-authored-stroke-color', authoredStrokeColor);
     const inactiveStrokeColor = this.mixResolvedHexColorWithWhite(block.strokeColor, 0.5);
     if (inactiveStrokeColor) {
       svgElement.style.setProperty('--superdoc-inactive-stroke-color', inactiveStrokeColor);
@@ -4428,22 +4438,21 @@ export class DomPainter {
       if (block.fillColor === null || (block.fillColor === undefined && !block.imageFill)) {
         fillColor = 'none';
       } else if (typeof block.fillColor === 'string') {
-        fillColor = block.fillColor;
+        fillColor = validateSvgPaint(block.fillColor);
       }
       const strokeColor =
         block.strokeColor === null || (isTextboxShape && block.strokeColor === undefined)
           ? 'none'
-          : typeof block.strokeColor === 'string'
-            ? block.strokeColor
-            : undefined;
+          : validateSvgPaint(block.strokeColor);
 
       if (block.shapeKind === 'line' || block.shapeKind === 'straightConnector1') {
-        const width = widthOverride ?? block.geometry.width;
-        const height = heightOverride ?? block.geometry.height;
+        const width = finiteSvgNumber(widthOverride ?? block.geometry.width) ?? 0;
+        const height = finiteSvgNumber(heightOverride ?? block.geometry.height) ?? 0;
         const stroke = strokeColor ?? '#000000';
         const isHorizontal = height <= 1 && width > 1;
         const isVertical = width <= 1 && height > 1;
-        const strokeWidth = isHorizontal || isVertical ? Math.max(block.strokeWidth ?? 1, 1) : (block.strokeWidth ?? 1);
+        const baseStrokeWidth = finiteSvgNumber(block.strokeWidth) ?? 1;
+        const strokeWidth = isHorizontal || isVertical ? Math.max(baseStrokeWidth, 1) : baseStrokeWidth;
         const x1 = isVertical ? width / 2 : 0;
         const y1 = isHorizontal ? height / 2 : 0;
         const x2 = isVertical ? width / 2 : width;
@@ -4467,8 +4476,8 @@ export class DomPainter {
           stroke: strokeColor,
           strokeWidth: block.strokeWidth ?? undefined,
         }),
-        width: widthOverride ?? block.geometry.width,
-        height: heightOverride ?? block.geometry.height,
+        width: finiteSvgNumber(widthOverride ?? block.geometry.width),
+        height: finiteSvgNumber(heightOverride ?? block.geometry.height),
       });
     } catch (error) {
       console.warn(`[DomPainter] Unable to render preset shape "${block.shapeKind}":`, error);
@@ -4483,22 +4492,20 @@ export class DomPainter {
     let fillColor: string;
     if (block.fillColor === null || (block.fillColor === undefined && !block.imageFill)) {
       fillColor = 'none';
-    } else if (typeof block.fillColor === 'string') {
-      fillColor = block.fillColor;
     } else {
-      fillColor = '#000000';
+      fillColor = validateSvgPaint(block.fillColor) ?? '#000000';
     }
     const strokeColor =
       block.strokeColor === null || (block.drawingKind === 'textboxShape' && block.strokeColor === undefined)
         ? 'none'
-        : typeof block.strokeColor === 'string'
-          ? block.strokeColor
-          : 'none';
-    const strokeWidth = strokeColor === 'none' ? 0 : (block.strokeWidth ?? 0);
+        : (validateSvgPaint(block.strokeColor) ?? 'none');
+    const strokeWidth = strokeColor === 'none' ? 0 : (finiteSvgNumber(block.strokeWidth) ?? 0);
+    const svgWidth = finiteSvgNumber(width) ?? 0;
+    const svgHeight = finiteSvgNumber(height) ?? 0;
 
     const firstPath = custGeom.paths[0];
-    const viewW = firstPath.w || width;
-    const viewH = firstPath.h || height;
+    const viewW = finiteSvgNumber(firstPath.w) || svgWidth;
+    const viewH = finiteSvgNumber(firstPath.h) || svgHeight;
 
     if (viewW === 0 || viewH === 0) return null;
 
@@ -4509,8 +4516,8 @@ export class DomPainter {
 
     const pathElements = custGeom.paths
       .map((p) => {
-        const pathW = p.w || viewW;
-        const pathH = p.h || viewH;
+        const pathW = finiteSvgNumber(p.w) || viewW;
+        const pathH = finiteSvgNumber(p.h) || viewH;
         const needsTransform = pathW !== viewW || pathH !== viewH;
         const scaleX = viewW / pathW;
         const scaleY = viewH / pathH;
@@ -4519,11 +4526,11 @@ export class DomPainter {
           strokeColor !== 'none'
             ? ` stroke="${strokeColor}" stroke-width="${strokeWidth}" vector-effect="non-scaling-stroke"`
             : edgeStroke;
-        return `<path d="${p.d}" fill="${fillColor}" fill-rule="evenodd"${strokeAttr}${transform} />`;
+        return `<path d="${escapeXmlAttribute(p.d)}" fill="${fillColor}" fill-rule="evenodd"${strokeAttr}${transform} />`;
       })
       .join('\n  ');
 
-    return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${viewW} ${viewH}" preserveAspectRatio="none">
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="${svgWidth}" height="${svgHeight}" viewBox="0 0 ${viewW} ${viewH}" preserveAspectRatio="none">
   ${pathElements}
 </svg>`;
   }
@@ -4539,25 +4546,9 @@ export class DomPainter {
       return null;
     }
     const svgElement = parsed.documentElement as unknown as SVGElement | null;
-    if (!svgElement) return null;
-    this.stripUnsafeSvgContent(svgElement);
+    if (!svgElement || !sanitizeSvgMarkupTree(svgElement)) return null;
     const imported = this.doc?.importNode(svgElement, true);
     return imported ? (imported as unknown as SVGElement) : null;
-  }
-
-  private stripUnsafeSvgContent(element: Element): void {
-    element.querySelectorAll('script').forEach((script) => script.remove());
-    const sanitize = (node: Element) => {
-      Array.from(node.attributes).forEach((attr) => {
-        if (attr.name.toLowerCase().startsWith('on')) {
-          node.removeAttribute(attr.name);
-        }
-      });
-      Array.from(node.children).forEach((child) => {
-        sanitize(child as Element);
-      });
-    };
-    sanitize(element);
   }
 
   private getEffectExtentMetrics(
@@ -4585,7 +4576,7 @@ export class DomPainter {
     const lineEnds = block.lineEnds;
     if (!lineEnds) return;
     if (block.strokeColor === null) return;
-    const strokeColor = typeof block.strokeColor === 'string' ? block.strokeColor : '#000000';
+    const strokeColor = validateSvgPaint(block.strokeColor) ?? '#000000';
     const strokeWidth = block.strokeWidth ?? 1;
     if (strokeWidth <= 0) return;
 

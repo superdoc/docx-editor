@@ -16,6 +16,62 @@ export function validateHexColor(color: string): string | undefined {
   return `#${withoutHash}`;
 }
 
+const SVG_PAINT_PATTERN = /^(?:#(?:[0-9A-Fa-f]{3,4}|[0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})|[A-Za-z]+)$/;
+
+export function validateSvgPaint(paint: unknown): string | undefined {
+  if (typeof paint !== 'string') return undefined;
+  const trimmed = paint.trim();
+  return SVG_PAINT_PATTERN.test(trimmed) ? trimmed : undefined;
+}
+
+export function finiteSvgNumber(value: unknown): number | undefined {
+  return typeof value === 'number' && Number.isFinite(value) ? value : undefined;
+}
+
+const XML_ATTRIBUTE_ESCAPES: Record<string, string> = {
+  '&': '&amp;',
+  '<': '&lt;',
+  '>': '&gt;',
+  '"': '&quot;',
+  "'": '&apos;',
+};
+
+export function escapeXmlAttribute(value: unknown): string {
+  return String(value).replace(/[&<>"']/g, (character) => XML_ATTRIBUTE_ESCAPES[character]);
+}
+
+const SVG_NAMESPACE = 'http://www.w3.org/2000/svg';
+const ELEMENT_NODE = 1;
+const TEXT_NODE = 3;
+
+const SVG_MARKUP_ATTRIBUTES: ReadonlyMap<string, ReadonlySet<string>> = new Map([
+  ['svg', new Set(['xmlns', 'width', 'height', 'viewBox', 'preserveAspectRatio'])],
+  ['path', new Set(['d', 'fill', 'fill-rule', 'clip-rule', 'stroke', 'stroke-width', 'vector-effect', 'transform'])],
+  ['line', new Set(['x1', 'y1', 'x2', 'y2', 'stroke', 'stroke-width', 'shape-rendering'])],
+]);
+
+function isElementNode(node: Node): node is Element {
+  return node.nodeType === ELEMENT_NODE;
+}
+
+export function sanitizeSvgMarkupTree(element: Element): boolean {
+  const allowedAttributes =
+    element.namespaceURI === SVG_NAMESPACE ? SVG_MARKUP_ATTRIBUTES.get(element.localName) : undefined;
+  if (!allowedAttributes) return false;
+  Array.from(element.attributes).forEach((attribute) => {
+    if (!allowedAttributes.has(attribute.name) || /url\s*\(/i.test(attribute.value)) {
+      element.removeAttribute(attribute.name);
+    }
+  });
+  Array.from(element.childNodes).forEach((child) => {
+    if (child.nodeType === TEXT_NODE) return;
+    if (!isElementNode(child) || !sanitizeSvgMarkupTree(child)) {
+      element.removeChild(child);
+    }
+  });
+  return true;
+}
+
 function addValidatedGradientStops(
   gradient: SVGLinearGradientElement | SVGRadialGradientElement,
   stops: GradientStop[],

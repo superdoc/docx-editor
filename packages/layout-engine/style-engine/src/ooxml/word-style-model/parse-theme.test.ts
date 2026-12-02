@@ -84,3 +84,35 @@ describe('compileThemeFromRoot namespace equivalence', () => {
     expect(compileThemeFromRoot(parseOoxml('<a:theme><broken></a:theme>').root)).toEqual({});
   });
 });
+
+describe('compileThemeFromRoot color palette validation', () => {
+  const namespace = 'http://schemas.openxmlformats.org/drawingml/2006/main';
+  const themeWithColors = (colors: string) =>
+    `<a:theme xmlns:a="${namespace}"><a:themeElements><a:clrScheme name="Colors">${colors}</a:clrScheme></a:themeElements></a:theme>`;
+
+  it('skips palette values that are not six-digit hex, including markup', () => {
+    const { root, error } = parseOoxml(
+      themeWithColors(
+        '<a:accent1><a:srgbClr val="FF0000&quot;/&gt;&lt;foreignObject/&gt;&lt;path d=&quot;M0 0"/></a:accent1>' +
+          '<a:accent2><a:srgbClr val="red"/></a:accent2>' +
+          '<a:accent3><a:srgbClr val="237D43"/></a:accent3>',
+      ),
+    );
+
+    expect(error).toBeUndefined();
+    expect(compileThemeFromRoot(root).palette).toEqual({ accent3: '#237D43' });
+  });
+
+  it('uses a hex system color lastClr and skips system colors without one', () => {
+    const { root } = parseOoxml(
+      themeWithColors(
+        '<a:dk1><a:sysClr val="windowText" lastClr="000000"/></a:dk1>' +
+          '<a:lt1><a:sysClr val="window" lastClr="ffffff"/></a:lt1>' +
+          '<a:dk2><a:sysClr val="windowText"/></a:dk2>' +
+          '<a:lt2><a:sysClr val="window" lastClr="FFF&quot;&gt;"/></a:lt2>',
+      ),
+    );
+
+    expect(compileThemeFromRoot(root).palette).toEqual({ dk1: '#000000', lt1: '#FFFFFF' });
+  });
+});

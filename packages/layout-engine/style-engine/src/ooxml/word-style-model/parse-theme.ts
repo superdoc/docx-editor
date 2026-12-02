@@ -98,14 +98,11 @@ function parseColorPalette(
       (el) => reader.name(el) && el.attributes && (el.attributes.val || el.attributes.lastClr),
     );
     if (!valueNode) continue;
-    const valAttr = valueNode.attributes?.val;
-    const lastClr = valueNode.attributes?.lastClr;
-    const looksHex = valAttr ? /^[0-9A-Fa-f]{6}$/.test(String(valAttr).trim()) : false;
-    const colorValue = lastClr ?? (looksHex ? valAttr : undefined) ?? valAttr;
+    const colorValue = [valueNode.attributes?.lastClr, valueNode.attributes?.val]
+      .map((value) => String(value ?? '').trim())
+      .find((value) => /^[0-9A-Fa-f]{6}$/.test(value));
     if (!colorValue) continue;
-    const normalized = String(colorValue).trim();
-    if (!normalized) continue;
-    palette[colorName] = `#${normalized.toUpperCase()}`;
+    palette[colorName] = `#${colorValue.toUpperCase()}`;
   }
   return Object.keys(palette).length ? palette : undefined;
 }

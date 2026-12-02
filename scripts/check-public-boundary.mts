@@ -386,6 +386,13 @@ const EXEMPT_PATHS = new Map([
     },
   ],
   [
+    'packages/sdk/langs/node/src/__tests__/core-agent-receipts.integration.test.ts',
+    {
+      reason: 'integration test against the native engine build the SDK ships; runs only where that build exists',
+      allow: /^(?:\.\.\/){7}v2\/dist-native\/runtime\/native-runtime\.js$/,
+    },
+  ],
+  [
     'packages/sdk/langs/node/src/__tests__/full-preset-tracked-policy.integration.test.ts',
     {
       reason: 'integration test against the private engine build; skipped when absent',

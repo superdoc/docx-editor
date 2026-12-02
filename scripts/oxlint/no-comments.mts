@@ -26,13 +26,10 @@ export const KEPT_TEXT: ReadonlyArray<readonly [string, RegExp]> = [
   ['deprecated', /@deprecated\b/],
   ['internal', /@internal\b/],
 ];
-export const JS_TYPE_TAG =
-  /@(?:type|typedef|template|param|returns?|property|prop|extends|augments|implements|satisfies|import|overload|callback|this|enum)\b/;
 
 const PUBLIC_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const RULE_NAME = 'superdoc/no-comments';
 const LINE_BREAK = /[\n\r]/;
-const JS_FILE = /\.[cm]?jsx?$/;
 const EXPORTS = new Set(['ExportNamedDeclaration', 'ExportDefaultDeclaration']);
 const SCOPE_BOUNDARIES = new Set(['BlockStatement', 'StaticBlock', 'Program']);
 const TYPE_DECLARATIONS = new Set(['TSInterfaceDeclaration', 'TSTypeAliasDeclaration']);
@@ -67,19 +64,14 @@ export interface CommentFacts {
   inPublicTypeSurface: boolean;
   documentsPublicApi?: boolean;
   publicApiJsdoc?: boolean;
-  inJavaScript?: boolean;
 }
 
 export interface NoCommentsOptions {
   publicApiJsdoc?: boolean;
 }
 
-export function keptReason(
-  text: string,
-  { inJavaScript = false }: { inJavaScript?: boolean } = {},
-): string | undefined {
+export function keptReason(text: string): string | undefined {
   for (const [reason, pattern] of KEPT_TEXT) if (pattern.test(text)) return reason;
-  if (inJavaScript && JSDOC.test(text) && JS_TYPE_TAG.test(text)) return 'js-type';
   return undefined;
 }
 
@@ -90,11 +82,10 @@ export function isAllowedComment({
   inPublicTypeSurface,
   documentsPublicApi = false,
   publicApiJsdoc = false,
-  inJavaScript = false,
 }: CommentFacts): boolean {
   if (DIRECTIVE.test(text)) return !text.includes(RULE_NAME);
   if (standalone && TICKET_REFERENCE.test(text)) return true;
-  if (keptReason(text, { inJavaScript }) !== undefined) return true;
+  if (keptReason(text) !== undefined) return true;
   if (!JSDOC.test(text)) return false;
   if (inPublicTypeSurface && documentsDeclaration) return true;
   return publicApiJsdoc && documentsPublicApi;
@@ -102,10 +93,6 @@ export function isAllowedComment({
 
 export function isPublicTypeSurface(filename: string): boolean {
   return PUBLIC_TYPE_SURFACES.has(path.relative(PUBLIC_ROOT, filename).replaceAll('\\', '/'));
-}
-
-export function isJavaScript(filename: string): boolean {
-  return JS_FILE.test(filename);
 }
 
 function isExportOf(
@@ -181,7 +168,6 @@ export const noComments = {
     const { sourceCode } = context;
     const { publicApiJsdoc = false } = readOptions(context.options);
     const inPublicTypeSurface = isPublicTypeSurface(context.filename);
-    const inJavaScript = isJavaScript(context.filename);
     const documenting = new Set<number>();
     const documentingPublicApi = new Set<number>();
     const noteDocComment = (node: ESTree.Node): void => {
@@ -228,7 +214,6 @@ export const noComments = {
             inPublicTypeSurface,
             documentsPublicApi: documentingPublicApi.has(comment.start),
             publicApiJsdoc,
-            inJavaScript,
           };
           if (!isAllowedComment(facts)) {
             context.report({

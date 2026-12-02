@@ -393,11 +393,8 @@ test('isAllowedComment keeps comments that tools read: licenses, deprecations, c
   }
 });
 
-test('isAllowedComment keeps typed JSDoc only in JavaScript', () => {
-  const typed = '/** @param {string} name */';
-  assert.equal(isAllowedComment(facts(typed, { inJavaScript: true })), true);
-  assert.equal(isAllowedComment(facts(typed, { inJavaScript: false })), false);
-  assert.equal(isAllowedComment(facts('/** Prose only. */', { inJavaScript: true })), false);
+test('isAllowedComment does not keep typed JSDoc on private code', () => {
+  assert.equal(isAllowedComment(facts('/** @param {string} name */')), false);
 });
 
 test('isAllowedComment keeps JSDoc on an export only when the option is on', () => {
@@ -439,10 +436,10 @@ test('publicApiJsdoc allows JSDoc on exports, type declarations, and their membe
   countLines([['/** Doc. */\nexport function f() {}\n', 'ts', 1]]);
 });
 
-test('typed JSDoc is free in JavaScript files and counts in TypeScript files', () => {
+test('typed JSDoc counts in JavaScript and TypeScript files alike', () => {
   countLines([
-    ['/** @param {string} a */\nexport function f(a) {}\n', 'mjs', 0],
-    ['/** @type {number} */\nconst n = 1;\nexport default n;\n', 'js', 0],
+    ['/** @param {string} a */\nexport function f(a) {}\n', 'mjs', 1],
+    ['/** @type {number} */\nconst n = 1;\nexport default n;\n', 'js', 1],
     ['/** Prose only. */\nexport function f(a) {}\n', 'mjs', 1],
     ['/** @param a The name. */\nexport function f(a: string) {}\n', 'ts', 1],
     ['<script setup lang="ts">\n/** @type {number} */\nconst n = 1;\n</script>\n', 'vue', 1],

@@ -140,12 +140,37 @@ function sanitizeCommentChildren(parent: ParentNode): void {
   }
 }
 
+function removeFormsWithoutReadingTheirProperties(root: DocumentFragment): void {
+  for (const form of Array.from(root.querySelectorAll('form'))) {
+    Element.prototype.remove.call(form);
+  }
+}
+
+const ADDED_LINK_ATTRIBUTES: ReadonlySet<string> = new Set(['target', 'rel']);
+
+function containsOnlyAllowedMarkup(root: DocumentFragment): boolean {
+  for (const element of Array.from(root.querySelectorAll('*'))) {
+    const allowed = element.namespaceURI === HTML_NAMESPACE ? allowedAttributesFor(element) : null;
+    if (!allowed) return false;
+    for (const attribute of Array.from(element.attributes)) {
+      const addedToLink = element.localName === 'a' && ADDED_LINK_ATTRIBUTES.has(attribute.name);
+      if (!allowed.has(attribute.name) && !addedToLink) return false;
+    }
+  }
+  return true;
+}
+
 export function renderCommentHtml(value: unknown): string {
   if (typeof value !== 'string') return '';
   if (typeof document === 'undefined') return '';
   const template = document.createElement('template');
   template.innerHTML = value;
-  sanitizeCommentChildren(template.content);
+  try {
+    removeFormsWithoutReadingTheirProperties(template.content);
+    sanitizeCommentChildren(template.content);
+  } catch {
+    return '';
+  }
 
   for (const link of Array.from(template.content.querySelectorAll('a'))) {
     const rawHref = link.getAttribute('href');
@@ -182,5 +207,5 @@ export function renderCommentHtml(value: unknown): string {
     fragment.append(document.createTextNode(text.slice(end)));
     node.replaceWith(fragment);
   }
-  return template.innerHTML;
+  return containsOnlyAllowedMarkup(template.content) ? template.innerHTML : '';
 }

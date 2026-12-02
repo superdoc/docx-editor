@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vite-plus/test';
+import { afterEach, describe, expect, it } from 'vite-plus/test';
 import { renderCommentHtml } from './comment-urls.js';
 
 const LINK_ATTRS = 'target="_blank" rel="noopener noreferrer"';
@@ -63,7 +63,7 @@ describe('renderCommentHtml', () => {
     ['an embed element', '<p>a<embed src="x">b</p>', '<p>ab</p>'],
     ['an SVG load handler', '<p>a<svg onload="probe()"><circle r="1"></circle></svg>b</p>', '<p>ab</p>'],
     ['MathML content', '<p>a<math><mi>x</mi></math>b</p>', '<p>ab</p>'],
-    ['a form and a button', '<form action="x"><button formaction="y">go</button></form>', 'go'],
+    ['a form and a button', '<p>a</p><form action="x"><button formaction="y">go</button></form>', '<p>a</p>'],
     ['an unknown element', '<p><marquee>moving</marquee></p>', '<p>moving</p>'],
     ['a style attribute', '<p style="background:url(x)">x</p>', '<p>x</p>'],
     ['a data URL link', '<a href="data:text/html,x">data</a>', 'data'],
@@ -97,5 +97,59 @@ describe('renderCommentHtml', () => {
   it('keeps entity-encoded markup as literal text', () => {
     const input = '<p>&lt;img src="x" onerror="probe()"&gt; a &amp; b</p>';
     expect(renderCommentHtml(input)).toBe(input);
+  });
+
+  describe('form controls that shadow DOM properties', () => {
+    const shadowed: string[] = [];
+
+    function emulateBrowserFormControlProperties(...names: string[]): void {
+      const formPrototype = HTMLFormElement.prototype;
+      const parentPrototype = Object.getPrototypeOf(formPrototype) as object;
+      for (const name of names) {
+        Object.defineProperty(formPrototype, name, {
+          configurable: true,
+          get(this: HTMLFormElement) {
+            const controls = Element.prototype.querySelectorAll.call(this, `[name="${name}"]`);
+            if (controls.length === 0) return Reflect.get(parentPrototype, name, this);
+            return controls.length === 1 ? controls[0] : controls;
+          },
+        });
+        shadowed.push(name);
+      }
+    }
+
+    afterEach(() => {
+      for (const name of shadowed.splice(0)) {
+        Reflect.deleteProperty(HTMLFormElement.prototype, name);
+      }
+    });
+
+    it('removes a form whose controls are named childNodes, with its content', () => {
+      emulateBrowserFormControlProperties('childNodes');
+      const input = '<form><input name=childNodes><input name=childNodes><img src=x onerror="probe()"></form>';
+      const output = renderCommentHtml(input);
+      expect(output).not.toContain('onerror');
+      expect(output).not.toContain('<img');
+      expect(output).toBe('');
+    });
+
+    it('keeps the surrounding paragraph when form controls are named localName, remove, and namespaceURI', () => {
+      emulateBrowserFormControlProperties('localName', 'remove', 'namespaceURI');
+      const input =
+        '<p>a</p><form><input name=localName><input name=remove><input name=namespaceURI>' +
+        '<img src=x onerror="probe()"></form>';
+      let output = '';
+      expect(() => {
+        output = renderCommentHtml(input);
+      }).not.toThrow();
+      expect(output).toBe('<p>a</p>');
+    });
+
+    it('leaves an ordinary comment body unchanged', () => {
+      const input =
+        '<p><b>Note</b> see <a href="https://example.com/a" target="_blank" rel="noopener noreferrer">this</a></p>' +
+        '<ul><li>one</li></ul>';
+      expect(renderCommentHtml(input)).toBe(input);
+    });
   });
 });

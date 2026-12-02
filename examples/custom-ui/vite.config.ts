@@ -8,8 +8,13 @@ const superdocEntry = fileURLToPath(import.meta.resolve('superdoc'));
 const engineEntry = createRequire(superdocEntry).resolve('@superdoc/docx-engine');
 
 export default defineConfig({
+  build: {
+    rollupOptions: {
+      input: ['index.html', 'review-grouping.html'].map((page) => path.join(exampleRoot, page)),
+    },
+  },
   optimizeDeps: {
-    exclude: ['@superdoc/docx-engine'],
+    exclude: ['superdoc', '@superdoc/docx-engine'],
   },
   server: {
     fs: {

@@ -79,6 +79,7 @@ export interface IntentGroupMeta {
 }
 
 export const V1_RUNTIME_UNAVAILABLE_OPERATION_IDS = [
+  'contentControls.refreshBindings',
   'documentProperties.get',
   'documentProperties.update',
   'format.paragraph.applyBatch',
@@ -5576,6 +5577,27 @@ export const OPERATION_DEFINITIONS = {
     requiresDocumentContext: true,
     metadata: readOperation({ throws: T_CC_READ }),
     referenceDocPath: 'content-controls/get-binding.mdx',
+    referenceGroup: 'contentControls',
+  },
+  'contentControls.refreshBindings': {
+    memberPath: 'contentControls.refreshBindings',
+    description: 'Refresh mapped plain-text content controls from their custom XML scalar values on explicit request.',
+    expectedResult: 'Returns refresh counts, affected stories and any failure without clearing unresolved fields.',
+    requiresDocumentContext: true,
+    metadata: mutationOperation({
+      idempotency: 'conditional',
+      supportsDryRun: true,
+      trackedSupport: 'conditional',
+      possibleFailureCodes: [
+        'CAPABILITY_UNAVAILABLE',
+        'TARGET_NOT_FOUND',
+        'INVALID_INPUT',
+        'LOCK_VIOLATION',
+        'REVISION_MISMATCH',
+      ],
+      throws: T_CC_MUTATION,
+    }),
+    referenceDocPath: 'content-controls/refresh-bindings.mdx',
     referenceGroup: 'contentControls',
   },
   'contentControls.setBinding': {

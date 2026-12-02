@@ -1,4 +1,5 @@
 import {
+  validateChangeMode,
   validateContentControlLockHistory,
   validateContentWriteHistoryOptions,
   type MutationOptions,
@@ -47,6 +48,8 @@ import type {
   ContentControlsInsertAfterInput,
   ContentControlsGetBindingInput,
   ContentControlBinding,
+  ContentControlsRefreshBindingsInput,
+  ContentControlBindingRefreshResult,
   ContentControlsSetBindingInput,
   ContentControlsClearBindingInput,
   ContentControlsGetRawPropertiesInput,
@@ -184,6 +187,10 @@ export interface ContentControlsApi {
   insertAfter(input: ContentControlsInsertAfterInput, options?: MutationOptions): ContentControlMutationResult;
 
   getBinding(input: ContentControlsGetBindingInput): ContentControlBinding | null;
+  refreshBindings(
+    input?: ContentControlsRefreshBindingsInput,
+    options?: MutationOptions,
+  ): Promise<ContentControlBindingRefreshResult>;
   setBinding(input: ContentControlsSetBindingInput, options?: MutationOptions): ContentControlMutationResult;
   clearBinding(input: ContentControlsClearBindingInput, options?: MutationOptions): ContentControlMutationResult;
   getRawProperties(input: ContentControlsGetRawPropertiesInput): ContentControlsGetRawPropertiesResult;
@@ -212,7 +219,8 @@ export interface ContentControlsApi {
   group: ContentControlsGroupApi;
 }
 
-export type ContentControlsAdapter = ContentControlsApi;
+export type ContentControlsAdapter = Omit<ContentControlsApi, 'refreshBindings'> &
+  Partial<Pick<ContentControlsApi, 'refreshBindings'>>;
 
 const VALID_NODE_KINDS: ReadonlySet<string> = new Set(NODE_KINDS);
 const VALID_LOCK_MODES: ReadonlySet<string> = new Set(LOCK_MODES);
@@ -656,6 +664,31 @@ export function executeContentControlsGetBinding(
   validateCCInput(input, 'contentControls.getBinding');
   validateCCTarget(input.target, 'contentControls.getBinding');
   return adapter.getBinding(input);
+}
+
+export async function executeContentControlsRefreshBindings(
+  adapter: Pick<ContentControlsAdapter, 'refreshBindings'>,
+  input: ContentControlsRefreshBindingsInput = {},
+  options?: MutationOptions,
+): Promise<ContentControlBindingRefreshResult> {
+  validateCCInput(input, 'contentControls.refreshBindings');
+  if (Object.keys(input).some((key) => key !== 'storeItemId'))
+    throw new DocumentApiValidationError('INVALID_INPUT', 'contentControls.refreshBindings accepts only storeItemId.');
+  if (input.storeItemId !== undefined)
+    requireString(input.storeItemId, 'storeItemId', 'contentControls.refreshBindings');
+  if (options !== undefined && !isRecord(options))
+    throw new DocumentApiValidationError('INVALID_INPUT', 'Binding refresh options must be an object.');
+  validateChangeMode(options?.changeMode);
+  if (options?.dryRun !== undefined && typeof options.dryRun !== 'boolean')
+    throw new DocumentApiValidationError('INVALID_INPUT', 'Binding refresh dryRun must be a boolean.');
+  if (options?.expectedRevision !== undefined && typeof options.expectedRevision !== 'string')
+    throw new DocumentApiValidationError('INVALID_INPUT', 'Binding refresh expectedRevision must be a string.');
+  if (!adapter.refreshBindings)
+    throw new DocumentApiValidationError(
+      'CAPABILITY_UNAVAILABLE',
+      'Native content-control binding refresh is unavailable in this runtime.',
+    );
+  return adapter.refreshBindings(input, options);
 }
 
 export function executeContentControlsSetBinding(

@@ -25,6 +25,7 @@ const contentControlMetadata = new Set([
   'contentControls.setLockMode',
   'contentControls.setType',
   'contentControls.setBinding',
+  'contentControls.refreshBindings',
   'contentControls.clearBinding',
   'contentControls.patchRawProperties',
   'contentControls.normalizeWordCompatibility',

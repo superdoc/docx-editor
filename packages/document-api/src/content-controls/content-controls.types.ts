@@ -84,6 +84,25 @@ export interface ContentControlBinding {
   prefixMappings?: string;
 }
 
+export interface ContentControlsRefreshBindingsInput {
+  storeItemId?: string;
+}
+
+export interface ContentControlBindingRefreshSummary {
+  matchedCount: number;
+  updatedCount: number;
+  unchangedCount: number;
+  affectedStories: StoryLocator[];
+}
+
+export type ContentControlBindingRefreshResult =
+  | (ContentControlBindingRefreshSummary & { success: true; appliedChangeMode: 'direct' | 'tracked' })
+  | (Partial<ContentControlBindingRefreshSummary> & {
+      success: false;
+      failure: ReceiptFailure;
+      failedTarget?: ContentControlTarget;
+    });
+
 export interface TextControlProperties {
   multiline?: boolean;
 }

@@ -1,4 +1,6 @@
 import { describe, expect, it, mock } from 'bun:test';
+import type { ContentControlBindingRefreshResult } from './content-controls.types.js';
+import { OPERATION_DEFINITIONS } from '../contract/operation-definitions.js';
 import { validateContentControlLockHistory } from '../write/write.js';
 import {
   executeContentControlsGet,
@@ -19,6 +21,7 @@ import {
   executeContentControlsGetContent,
   executeContentControlsReplaceContent,
   executeContentControlsSetBinding,
+  executeContentControlsRefreshBindings,
   executeContentControlsPatchRawProperties,
   executeContentControlsTextSetMultiline,
   executeContentControlsTextSetValue,
@@ -185,6 +188,45 @@ describe('input shape guard', () => {
   it('contentControls.get rejects undefined', () => {
     expect(() => executeContentControlsGet(stubAdapter(), undefined as any)).toThrow(/non-null object/);
   });
+});
+
+describe('native binding refresh contract', () => {
+  it('delegates the optional store filter and mutation options to a capable runtime', async () => {
+    expect(OPERATION_DEFINITIONS['contentControls.refreshBindings'].metadata).toMatchObject({
+      trackedSupport: 'conditional',
+      supportsTrackedMode: false,
+    });
+    const result: ContentControlBindingRefreshResult = {
+      success: true,
+      matchedCount: 2,
+      updatedCount: 2,
+      unchangedCount: 0,
+      affectedStories: [],
+      appliedChangeMode: 'tracked',
+    };
+    const refreshBindings = mock(async () => result);
+    const adapter = { refreshBindings };
+    const input = { storeItemId: '{11111111-2222-4333-8444-555555555555}' };
+    const options = { changeMode: 'tracked' } as const;
+    expect(await executeContentControlsRefreshBindings(adapter, input, options)).toBe(result);
+    expect(refreshBindings).toHaveBeenCalledWith(input, options);
+  });
+
+  it('reports an unavailable runtime rather than treating metadata writes as refresh', async () => {
+    await expect(executeContentControlsRefreshBindings({})).rejects.toMatchObject({ code: 'CAPABILITY_UNAVAILABLE' });
+  });
+
+  for (const options of [null, { changeMode: 'other' }, { dryRun: 'true' }, { expectedRevision: 1 }])
+    it(`rejects invalid refresh options before adapter mutation: ${JSON.stringify(options)}`, async () => {
+      const refreshBindings = mock(async () => {
+        throw new Error('Unexpected binding mutation.');
+      });
+      const adapter = { refreshBindings };
+      await expect(
+        Reflect.apply(executeContentControlsRefreshBindings, undefined, [adapter, {}, options]),
+      ).rejects.toMatchObject({ code: 'INVALID_INPUT' });
+      expect(refreshBindings).not.toHaveBeenCalled();
+    });
 });
 
 describe('target validation', () => {

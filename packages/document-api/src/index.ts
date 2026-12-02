@@ -899,6 +899,7 @@ import {
   executeContentControlsInsertBefore,
   executeContentControlsInsertAfter,
   executeContentControlsGetBinding,
+  executeContentControlsRefreshBindings,
   executeContentControlsSetBinding,
   executeContentControlsClearBinding,
   executeContentControlsGetRawProperties,
@@ -1546,6 +1547,7 @@ export {
   executeClipboardSerializeSelection,
 } from './clipboard/clipboard.js';
 export type { CrossRefsApi, CrossRefsAdapter } from './cross-refs/cross-refs.js';
+export { executeContentControlsRefreshBindings } from './content-controls/content-controls.js';
 export type { IndexApi, IndexAdapter } from './index/index.js';
 export type { CaptionsApi, CaptionsAdapter } from './captions/captions.js';
 export type { FieldsApi, FieldsAdapter } from './fields/fields.js';
@@ -1605,6 +1607,9 @@ export type {
   ContentControlType,
   ContentControlProperties,
   ContentControlBinding,
+  ContentControlsRefreshBindingsInput,
+  ContentControlBindingRefreshSummary,
+  ContentControlBindingRefreshResult,
   ContentControlSymbol,
   ContentControlListItem,
   ContentControlAppearance,
@@ -3829,6 +3834,9 @@ export function createDocumentApi(adapters: DocumentApiAdapters): DocumentApi {
       },
       getBinding(input) {
         return executeContentControlsGetBinding(adapters.contentControls, input);
+      },
+      refreshBindings(input, options) {
+        return executeContentControlsRefreshBindings(adapters.contentControls, input, options);
       },
       setBinding(input, options) {
         return executeContentControlsSetBinding(adapters.contentControls, input, options);

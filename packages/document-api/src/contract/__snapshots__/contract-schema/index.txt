@@ -435,6 +435,7 @@
     "contentControls.insertBefore",
     "contentControls.insertAfter",
     "contentControls.getBinding",
+    "contentControls.refreshBindings",
     "contentControls.setBinding",
     "contentControls.clearBinding",
     "contentControls.getRawProperties",

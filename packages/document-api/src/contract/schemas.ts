@@ -4572,6 +4572,36 @@ function buildContentControlSchemas(): Record<ContentControlOperationId, Operati
         ],
       },
     },
+    'contentControls.refreshBindings': {
+      input: objectSchema({ storeItemId: { type: 'string' } }, []),
+      output: {
+        oneOf: [
+          objectSchema(
+            {
+              success: { const: true },
+              matchedCount: { type: 'integer', minimum: 0 },
+              updatedCount: { type: 'integer', minimum: 0 },
+              unchangedCount: { type: 'integer', minimum: 0 },
+              affectedStories: arraySchema(storyLocatorSchema),
+              appliedChangeMode: { enum: ['direct', 'tracked'] },
+            },
+            ['success', 'matchedCount', 'updatedCount', 'unchangedCount', 'affectedStories', 'appliedChangeMode'],
+          ),
+          objectSchema(
+            {
+              success: { const: false },
+              matchedCount: { type: 'integer', minimum: 0 },
+              updatedCount: { type: 'integer', minimum: 0 },
+              unchangedCount: { type: 'integer', minimum: 0 },
+              affectedStories: arraySchema(storyLocatorSchema),
+              failure: ref('ReceiptFailure'),
+              failedTarget: contentControlTargetSchema,
+            },
+            ['success', 'failure'],
+          ),
+        ],
+      },
+    },
     'contentControls.setBinding': {
       input: objectSchema(
         {

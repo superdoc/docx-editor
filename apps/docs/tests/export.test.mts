@@ -1306,7 +1306,8 @@ test('exports the searchable reference experience from contract data', async () 
   assert.match(landing, /blocks\.findText/);
   assert.match(landing, /Search operation names, paths, and descriptions/);
   assert.match(landing, /contentControls/);
-  assert.match(namespaceText, /55 operations/);
+  assert.match(namespaceText, /\b56 operations\b/);
+  assert.match(namespace, /contentControls\.refreshBindings/);
   assert.match(namespace, /contentControls\.move/);
   assert.match(namespace, /contentControls\.replaceContent/);
   assert.match(namespace, /tracked/);

@@ -6713,6 +6713,58 @@
               ],
               "type": "object"
             },
+            "contentControls.refreshBindings": {
+              "additionalProperties": false,
+              "properties": {
+                "available": {
+                  "type": "boolean"
+                },
+                "commentRetention": {
+                  "items": {
+                    "const": "point",
+                    "type": "string"
+                  },
+                  "type": "array",
+                  "uniqueItems": true
+                },
+                "dryRun": {
+                  "type": "boolean"
+                },
+                "reasons": {
+                  "items": {
+                    "enum": [
+                      "COMMAND_UNAVAILABLE",
+                      "HELPER_UNAVAILABLE",
+                      "OPERATION_UNAVAILABLE",
+                      "TRACKED_MODE_UNAVAILABLE",
+                      "DRY_RUN_UNAVAILABLE",
+                      "NAMESPACE_UNAVAILABLE",
+                      "STYLES_PART_MISSING",
+                      "COLLABORATION_ACTIVE",
+                      "TARGET_CONTEXT_REQUIRED",
+                      "TARGET_UNSUPPORTED"
+                    ]
+                  },
+                  "type": "array"
+                },
+                "tracked": {
+                  "type": "boolean"
+                },
+                "trackedSupport": {
+                  "enum": [
+                    "always",
+                    "conditional",
+                    "never"
+                  ]
+                }
+              },
+              "required": [
+                "available",
+                "tracked",
+                "dryRun"
+              ],
+              "type": "object"
+            },
             "contentControls.repeatingSection.cloneItem": {
               "additionalProperties": false,
               "properties": {
@@ -25875,6 +25927,7 @@
             "contentControls.insertBefore",
             "contentControls.insertAfter",
             "contentControls.getBinding",
+            "contentControls.refreshBindings",
             "contentControls.setBinding",
             "contentControls.clearBinding",
             "contentControls.getRawProperties",

@@ -912,6 +912,26 @@ describe('public facade (ui)', () => {
     return { ui, decide, story };
   }
 
+  it('sends the selected run-format interval when rejecting from the toolbar', async () => {
+    const story = { kind: 'story', storyType: 'body' } as const;
+    const range = { kind: 'text', story, segments: [{ blockId: '57130001', range: { start: 0, end: 4 } }] };
+    const { ui, decide } = reviewSelectionUi(
+      {
+        trackedTarget: range,
+        activeChangeIds: ['tc-1'],
+        trackedChangesWhollySelected: false,
+        trackedChangeRangeDecisionSupported: true,
+        text: 'Lead',
+      },
+      [{ id: 'tc-1', type: 'formatting', subtype: 'run-formatting' }],
+    );
+    expect(await ui.toolbar.execute(BUILT_IN_COMMAND_IDS.rejectChange)).toEqual({ success: true });
+    expect(decide).toHaveBeenCalledExactlyOnceWith({
+      decision: 'reject',
+      target: { kind: 'range', coordinateSpace: 'tracked', range },
+    });
+  });
+
   it.each(
     (['accept', 'reject'] as const).flatMap((decision) =>
       [false, true].map((hasTrackedTarget) => ({ decision, hasTrackedTarget })),

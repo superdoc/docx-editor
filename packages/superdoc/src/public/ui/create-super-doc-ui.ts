@@ -5361,6 +5361,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     const change = trackChangesItemPayload(item);
     const type = change.type;
     const grouping = change.grouping;
+    if (type === 'formatting' && change.subtype === 'run-formatting') return 'range';
     if (selectedTextCoversTrackChangeText(selection, item)) return 'id';
     if (type === 'replacement' && grouping === 'replacement-pair') return 'range';
     return (type === 'insertion' || type === 'deletion' || type === 'insert' || type === 'delete') &&

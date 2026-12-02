@@ -88,6 +88,18 @@
   --sd-ui-dropdown-active-bg: var(--sd-ui-active-bg);
   --sd-ui-dropdown-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
 
+  /* UI: color picker (text color, highlight, shading) */
+  --sd-ui-color-picker-padding: 5px;
+  --sd-ui-color-picker-cell-padding: 3px;
+  --sd-ui-color-picker-swatch-size: 20px;
+  --sd-ui-color-picker-swatch-radius: 50%;
+  --sd-ui-color-picker-swatch-border: none;
+  --sd-ui-color-picker-swatch-shadow: var(--sd-ui-menu-swatch-shadow);
+  --sd-ui-color-picker-hover-bg: var(--sd-ui-dropdown-hover-bg);
+  --sd-ui-color-picker-focus-ring: 2px solid var(--sd-ui-action);
+  --sd-ui-color-picker-selected-ring: none;
+  --sd-ui-color-picker-none-slash: #dd3333;
+
   /* UI: tooltip — intentionally inverted palette (dark bg, light text) */
   --sd-ui-tooltip-bg: #262626;
   --sd-ui-tooltip-text: #ffffff;

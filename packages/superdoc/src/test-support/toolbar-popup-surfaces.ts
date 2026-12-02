@@ -3,7 +3,8 @@ import type { Component } from 'vue';
 import type { SuperDocI18n } from '../core/i18n/create-i18n.js';
 import ToolbarLinkPopover from '../internal/toolbar/built-in/ToolbarLinkPopover.vue';
 import PageNumberMenu from '../internal/toolbar/built-in/PageNumberMenu.vue';
-import IconGrid from '../internal/toolbar/built-in/IconGrid.vue';
+import ColorPicker from '@superdoc/common/components/ColorPicker.vue';
+import { colorPickerProps } from '../internal/toolbar/built-in/color-dropdown-helpers.js';
 import AlignmentButtons from '../internal/toolbar/built-in/AlignmentButtons.vue';
 import LinkedStyle from '../internal/toolbar/built-in/LinkedStyle.vue';
 import AIWriter from '../internal/toolbar/built-in/AIWriter.vue';
@@ -15,10 +16,6 @@ const pageNumberProps = {
   insertAtCursor: vi.fn(async () => true),
   close: vi.fn(),
 };
-
-function black(i18n: SuperDocI18n) {
-  return { label: i18n.t('colors.black'), icon: '', value: '#111111', style: {} };
-}
 
 export const LINKED_STYLES = [
   { id: 'Normal', name: 'Normal' },
@@ -44,11 +41,7 @@ export const TOOLBAR_POPUP_SURFACES: readonly ToolbarPopupSurface[] = [
   { name: 'link-input-edit', component: ToolbarLinkPopover, props: { href: 'https://superdoc.dev' } },
   { name: 'link-input-anchor', component: ToolbarLinkPopover, props: { href: '#_Toc1' } },
   { name: 'page-number-menu', component: PageNumberMenu, props: pageNumberProps },
-  {
-    name: 'color-grid',
-    component: IconGrid,
-    props: (i18n) => ({ icons: [[black(i18n)]], customIcons: [[black(i18n)]], hasNoneIcon: true }),
-  },
+  { name: 'color-grid', component: ColorPicker, props: (i18n) => colorPickerProps(i18n.t, true) },
   { name: 'alignment', component: AlignmentButtons },
   {
     name: 'linked-style',

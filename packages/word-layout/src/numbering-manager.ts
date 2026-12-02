@@ -176,7 +176,15 @@ const validateCounterValue = (value: number): void => {
   }
 };
 
-const toKey = (id: NumId | string | number | undefined): string => String(id);
+const RESERVED_ID_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
+const toKey = (id: NumId | string | number | undefined): string => {
+  const key = String(id);
+  if (RESERVED_ID_KEYS.has(key) || key in Object.prototype) {
+    throw new Error(`Invalid numbering id: ${key}. Reserved object keys cannot be used as numbering ids.`);
+  }
+  return key;
+};
 
 const safeIncrement = (value: number): number => {
   const next = value + 1;

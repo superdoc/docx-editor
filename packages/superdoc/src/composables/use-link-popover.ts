@@ -3,6 +3,7 @@ import type { HyperlinkTarget, TextAddress } from '@superdoc/document-api';
 import ToolbarLinkPopover from '../internal/toolbar/built-in/ToolbarLinkPopover.vue';
 import { scrollToElement } from '../internal/toolbar/built-in/scroll-helpers.js';
 import { isPlainObject, isThenable } from '../helpers/object-guards.js';
+import { escapeCssAttributeValue } from '../helpers/css-escape.js';
 import type { SurfaceManager } from '../core/surface-manager.js';
 import type {
   DirectSurfaceRequest,
@@ -232,11 +233,6 @@ function linkOpenFeaturesForTarget(rel: string | null | undefined, target: strin
   const tokens = features ? features.split(',') : [];
   if (!tokens.includes('noopener')) tokens.unshift('noopener');
   return tokens.join(',');
-}
-
-function cssEscape(value: string): string {
-  if (typeof CSS !== 'undefined' && typeof CSS.escape === 'function') return CSS.escape(value);
-  return String(value).replace(/['"\\]/g, '\\$&');
 }
 
 function decodeAnchorFragment(value: string): string {
@@ -553,7 +549,10 @@ export function useLinkPopover({
     const doc = linkPopoverDocumentApi(editor);
     const bookmarkGet = doc?.bookmarks?.get;
     if (typeof bookmarkGet !== 'function') {
-      const mountedAnchor = findMountedAnchor(getUi()?.viewport?.getHost?.() ?? null, cssEscape(anchorName));
+      const mountedAnchor = findMountedAnchor(
+        getUi()?.viewport?.getHost?.() ?? null,
+        escapeCssAttributeValue(anchorName),
+      );
       if (!mountedAnchor) return false;
       scrollToElement(mountedAnchor, { block: 'start', behavior: 'instant' });
       return true;

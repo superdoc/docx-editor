@@ -954,3 +954,63 @@ describe('NumberingManager - clearAllState', () => {
     });
   });
 });
+
+describe('NumberingManager reserved id keys', () => {
+  const reservedKeys = ['__proto__', 'constructor', 'prototype', 'toString', 'hasOwnProperty', 'valueOf'];
+  const modes = [
+    { name: 'map mode', create: () => createNumberingManager() },
+    {
+      name: 'compact mode',
+      create: () => {
+        const manager = createNumberingManager();
+        manager.enableCompactMode();
+        return manager;
+      },
+    },
+  ];
+
+  const expectPrototypesUntouched = () => {
+    expect(Reflect.get({}, 0)).toBeUndefined();
+    expect(Reflect.get(Object.prototype, 0)).toBeUndefined();
+    expect(Reflect.get(Object, 0)).toBeUndefined();
+    expect(Reflect.get(Function.prototype, 0)).toBeUndefined();
+  };
+
+  for (const { name, create } of modes) {
+    for (const reserved of reservedKeys) {
+      it(`rejects ${reserved} as a numId in ${name}`, () => {
+        const manager = create();
+        expect(() => manager.setStartSettings(reserved, 0, 1)).toThrow('Invalid numbering id');
+        expect(() => manager.ensureStartSettings(reserved, 0, 1)).toThrow('Invalid numbering id');
+        expect(() => manager.setCounter(reserved, 0, 0, 1, 'abs')).toThrow('Invalid numbering id');
+        expect(() => manager.getCounter(reserved, 0, 0)).toThrow('Invalid numbering id');
+        expect(() => manager.calculateCounter(reserved, 0, 0, 'abs')).toThrow('Invalid numbering id');
+        expect(() => manager.getAncestorsPath(reserved, 1, 0)).toThrow('Invalid numbering id');
+        expect(() => manager.calculatePath(reserved, 1, 0)).toThrow('Invalid numbering id');
+        expectPrototypesUntouched();
+      });
+
+      it(`rejects ${reserved} as an abstractId in ${name}`, () => {
+        const manager = create();
+        manager.setStartSettings('1', 0, 1);
+        expect(() => manager.setCounter('1', 0, 0, 1, reserved)).toThrow('Invalid numbering id');
+        expect(() => manager.calculateCounter('1', 0, 0, reserved)).toThrow('Invalid numbering id');
+        expectPrototypesUntouched();
+      });
+    }
+
+    it(`keeps numbering numeric ids in ${name}`, () => {
+      const manager = create();
+      manager.setStartSettings(3, 0, 1);
+      const first = manager.calculateCounter(3, 0, 5, 7);
+      manager.setCounter(3, 0, 5, first, 7);
+      const second = manager.calculateCounter('3', 0, 10, '7');
+      manager.setCounter('3', 0, 10, second, '7');
+
+      expect([first, second]).toEqual([1, 2]);
+      expect(manager.getCounter(3, 0, 10)).toBe(2);
+      expect(manager.calculatePath(3, 0, 10)).toEqual([2]);
+      expectPrototypesUntouched();
+    });
+  }
+});

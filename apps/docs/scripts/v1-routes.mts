@@ -246,7 +246,7 @@ export function validateDispositions({
 }
 
 export function toCloudflarePattern({ source, destination }: V1Redirect): V1Redirect {
-  const from = source.replace(/\/:[A-Za-z]+\*?$/u, '/*').replace(/\/\*$/u, '/*');
+  const from = source.replace(/\/:[A-Za-z]+\*?$/u, '/*');
   const to = destination.replace(/\/:[A-Za-z]+\*?$/u, '/:splat').replace(/\/\*$/u, '/:splat');
   return { source: from, destination: to };
 }

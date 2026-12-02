@@ -69,6 +69,7 @@ import { useCommentSidebar } from './composables/use-comment-sidebar.js';
 import { useCompactCommentPopover } from './composables/use-compact-comment-popover.js';
 import { getVisibleThreadAnchorClientY } from './helpers/comment-focus.js';
 import { isPlainObject, isThenable } from './helpers/object-guards.js';
+import { escapeCssAttributeValue } from './helpers/css-escape.js';
 import { mergeCommentsConfig } from './core/config/merge-comments-config.js';
 import { normalizeHyperlinksConfig } from './core/config/normalize-hyperlinks-config.js';
 import {
@@ -1899,12 +1900,6 @@ const getActiveV2MountContainer = (): HTMLElement | null => {
   );
 };
 
-const escapeCssIdent = (value: unknown) => {
-  const raw = String(value);
-  if (globalThis.CSS?.escape) return globalThis.CSS.escape(raw);
-  return raw.replace(/["\\]/g, '\\$&');
-};
-
 const findV2SelectionAnchorElement = () => {
   const snapshot = v2SelectionSnapshot.value;
   const root = getActiveV2MountContainer();
@@ -1915,7 +1910,7 @@ const findV2SelectionAnchorElement = () => {
   );
 
   for (const id of ids) {
-    const escaped = escapeCssIdent(id);
+    const escaped = escapeCssAttributeValue(String(id));
     const match =
       root.querySelector(`[data-source-node-id="${escaped}"]`) ??
       root.querySelector(`[data-layout-block-ref="${escaped}"]`) ??

@@ -65,6 +65,7 @@ import {
 } from '../helpers/comment-small-screen.js';
 import type { CommentsLayout, CommentsLayoutState, EffectiveCommentsLayout } from './types/index.js';
 import { isFiniteNumber } from '../helpers/is-finite-number.js';
+import { escapeCssAttributeValue } from '../helpers/css-escape.js';
 import { EditorRuntimeRegistry } from './editor-runtime/editor-runtime-registry.js';
 import type { EditorRuntimeFocusOptions } from './editor-runtime/types.js';
 import { createBuiltInToolbar } from '../internal/toolbar/built-in-toolbar.js';
@@ -3210,7 +3211,7 @@ export class SuperDoc extends EventEmitter<SuperDocEventMap> {
     if (!commentId || typeof commentId !== 'string') return false;
 
     const root = this.element || document;
-    const escaped = globalThis.CSS?.escape ? globalThis.CSS.escape(commentId) : commentId.replace(/"/g, '\\"');
+    const escaped = escapeCssAttributeValue(commentId);
     const element = root.querySelector(`[data-comment-ids*="${escaped}"]`);
     if (!element) return false;
 

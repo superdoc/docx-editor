@@ -101,6 +101,25 @@ describe('page number formatting', () => {
     expect(formatIntegerWithNumericPicture(5, '0.00')).toBe('5.00');
   });
 
+  it('groups thousands around literal text in numeric pictures', () => {
+    expect(formatIntegerWithNumericPicture(123, '#,##0')).toBe('123');
+    expect(formatIntegerWithNumericPicture(1234567, '#,##0')).toBe('1,234,567');
+    expect(formatIntegerWithNumericPicture(1234567, "'Page '#,###,##0' of'")).toBe('Page 1,234,567 of');
+    expect(formatIntegerWithNumericPicture(12345, '#,##0\nend')).toBe('12345\nend');
+  });
+
+  it('groups thousands in a 150,000-digit numeric picture', () => {
+    const picture = `${'0'.repeat(150_000)},`;
+
+    expect(formatIntegerWithNumericPicture(1234567, picture)).toBe(`${'000,'.repeat(49_997)}001,234,567`);
+  });
+
+  it('leaves a 150,000-digit multi-line numeric picture ungrouped', () => {
+    const picture = `${'0'.repeat(150_000)},\nend`;
+
+    expect(formatIntegerWithNumericPicture(5, picture)).toBe(`${'0'.repeat(149_999)}5\nend`);
+  });
+
   it('selects numeric picture sections for positive, negative, and zero values', () => {
     expect(formatIntegerWithNumericPicture(5, '0;minus 0;zero')).toBe('5');
     expect(formatIntegerWithNumericPicture(-5, '0;minus 0;zero')).toBe('minus 5');

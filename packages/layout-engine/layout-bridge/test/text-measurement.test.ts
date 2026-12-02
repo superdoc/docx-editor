@@ -907,6 +907,30 @@ describe('text measurement utility', () => {
       expect([5, 6, 7].map((offset) => measureCharacterX(block, line, offset))).toEqual([100, 100, 100]);
     });
 
+    it('suppresses trailing wrap spaces after a run with a long interior space run', () => {
+      const interiorSpaces = 200_000;
+      const block = createBlock([
+        { text: `A${' '.repeat(interiorSpaces)}B`, fontFamily: 'Arial', fontSize: 16 },
+        { text: ' ', fontFamily: 'Arial', fontSize: 16, italic: true },
+        { text: 'Tail', fontFamily: 'Arial', fontSize: 16 },
+      ]);
+      if (block.kind !== 'paragraph') throw new Error('Expected paragraph');
+      block.attrs = { alignment: 'justify' };
+      const textWidth = (interiorSpaces + 2) * CHAR_WIDTH;
+      const line = baseLine({
+        toRun: 1,
+        toChar: 1,
+        width: textWidth,
+        maxWidth: textWidth + 100,
+        spaceCount: interiorSpaces,
+      });
+
+      expect([interiorSpaces + 2, interiorSpaces + 3].map((offset) => measureCharacterX(block, line, offset))).toEqual([
+        textWidth + 100,
+        textWidth + 100,
+      ]);
+    });
+
     it.each(['left', 'justify'])('preserves trailing spaces on a true last %s line', (alignment) => {
       const block = createBlock([{ text: 'A B C ', fontFamily: 'Arial', fontSize: 16 }]);
       if (block.kind !== 'paragraph') throw new Error('Expected paragraph');

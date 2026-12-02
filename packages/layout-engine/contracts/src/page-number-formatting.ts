@@ -325,7 +325,16 @@ function formatFractionalPictureTokens(tokens: PictureToken[]): string {
 }
 
 function applyGrouping(value: string): string {
-  const match = value.match(/^([^0-9]*)([0-9]+)(.*)$/);
+  const match = value.match(/^([^0-9]*)([0-9]+)(?![0-9])(.*)$/);
   if (!match) return value;
-  return `${match[1]}${match[2].replace(/\B(?=(\d{3})+(?!\d))/g, ',')}${match[3]}`;
+  return `${match[1]}${groupThousands(match[2])}${match[3]}`;
+}
+
+function groupThousands(digits: string): string {
+  const headLength = digits.length % 3 || 3;
+  let output = digits.slice(0, headLength);
+  for (let index = headLength; index < digits.length; index += 3) {
+    output += `,${digits.slice(index, index + 3)}`;
+  }
+  return output;
 }

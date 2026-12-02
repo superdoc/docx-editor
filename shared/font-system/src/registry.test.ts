@@ -126,6 +126,27 @@ describe('FontRegistry skeleton contract', () => {
     expect(fontSet.added.filter((f) => f.family === 'Carlito')).toHaveLength(1);
   });
 
+  it('treats whitespace inside url() as part of the source syntax, not the file name', () => {
+    const { registry } = makeRegistry(fontSet);
+    registry.register({ family: 'Carlito', source: ' url(\t "/fonts/Carlito.woff2" \n) ' });
+    const again = registry.register({ family: 'Carlito', source: 'URL(/fonts/Carlito.woff2)' });
+
+    expect(again.changed).toBe(false);
+    expect(() => registry.register({ family: 'Carlito', source: 'url(other.woff2)' })).toThrow(
+      '("url("/fonts/Carlito.woff2")")',
+    );
+  });
+
+  it('identifies sources padded with 100,000 tabs', () => {
+    const { registry } = makeRegistry(fontSet);
+    const tabs = '\t'.repeat(100_000);
+    registry.register({ family: 'Padded', source: `url(${tabs}/fonts/padded.woff2${tabs})` });
+    registry.register({ family: 'Unclosed', source: `url(${tabs})x` });
+
+    expect(registry.register({ family: 'Padded', source: 'url("/fonts/padded.woff2")' }).changed).toBe(false);
+    expect(registry.register({ family: 'Unclosed', source: `url(${tabs})x` }).changed).toBe(false);
+  });
+
   it('re-registering the same face with a DIFFERENT source throws (no silent overwrite)', () => {
     const { registry } = makeRegistry(fontSet);
     registry.register({ family: 'Carlito', source: 'url(carlito.woff2)' });

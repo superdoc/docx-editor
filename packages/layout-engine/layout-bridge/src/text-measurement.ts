@@ -260,7 +260,8 @@ const normalizeJustifiedCaretLine = (
     const run = runs[i];
     if ((run.kind !== 'text' && run.kind !== undefined) || !('text' in run)) break;
     const text = run.text ?? '';
-    const count = / +$/.exec(text)?.[0].length ?? 0;
+    let count = 0;
+    while (count < text.length && text[text.length - 1 - count] === ' ') count += 1;
     trailingSpaces += count;
     if (count < text.length) break;
   }

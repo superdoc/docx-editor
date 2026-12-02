@@ -58,7 +58,7 @@ function quoteFamily(family: string): string {
 }
 
 function canonicalizeFontSource(source: string): string {
-  const match = /^\s*url\(\s*([\s\S]*?)\s*\)\s*$/i.exec(source);
+  const match = /^\s*url\(([\s\S]*)\)\s*$/i.exec(source);
   if (!match) return source;
   let inner = match[1].trim();
   if ((inner.startsWith('"') && inner.endsWith('"')) || (inner.startsWith("'") && inner.endsWith("'"))) {

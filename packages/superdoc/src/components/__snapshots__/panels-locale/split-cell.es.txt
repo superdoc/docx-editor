@@ -1,0 +1,5 @@
+form.sd-popover-content aria-label="Dividir celdas"
+  span "Número de columnas"
+  span "Número de filas"
+  button.sd-form-button "Cancelar"
+  button.sd-form-button "Dividir"

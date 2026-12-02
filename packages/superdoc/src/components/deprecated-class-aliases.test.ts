@@ -1,0 +1,171 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { afterEach, describe, expect, it } from 'vite-plus/test';
+import { mount, type VueWrapper } from '@vue/test-utils';
+import BookmarkDialog from '@superdoc/common/components/dialogs/BookmarkDialog.vue';
+import CommentPopover from '@superdoc/common/components/popovers/CommentPopover.vue';
+import ContextMenuLinkPopover from '@superdoc/common/components/popovers/ContextMenuLinkPopover.vue';
+import CrossReferenceDialog from '@superdoc/common/components/dialogs/CrossReferenceDialog.vue';
+import InsertTableGrid from '@superdoc/common/components/pickers/InsertTableGrid.vue';
+import ShadingPicker from '@superdoc/common/components/pickers/ShadingPicker.vue';
+import SplitCellPopover from '@superdoc/common/components/popovers/SplitCellPopover.vue';
+import TablePropertiesDialog from '@superdoc/common/components/dialogs/TablePropertiesDialog.vue';
+import UntrackedTableChangeDialog from '@superdoc/common/components/dialogs/UntrackedTableChangeDialog.vue';
+import ToolbarTableActions from '../internal/toolbar/built-in/TableActions.vue';
+import ToolbarLinkPopover from '../internal/toolbar/built-in/ToolbarLinkPopover.vue';
+import type { SuperDocUI } from '../public/ui/types.js';
+import { DEPRECATED_CLASS_ALIASES as ALIASES } from './deprecated-class-aliases.js';
+
+const PUBLIC_ROOT = resolve(__dirname, '../../../..');
+
+const escapeRegExp = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+function sourceKeepsAlias(source: string, oldClass: string): boolean {
+  if (oldClass.endsWith('--*')) return source.includes(`${oldClass.slice(0, -1)}\${`);
+  return new RegExp(`(?<![\\w-])${escapeRegExp(oldClass)}(?![\\w-])`).test(source);
+}
+
+function expectRenderedAliases(root: Element, file: string): number {
+  let checked = 0;
+  for (const [oldClass, selector] of ALIASES[file]) {
+    if (oldClass.endsWith('--*')) continue;
+    const matches = [...(root.matches(selector) ? [root] : []), ...root.querySelectorAll(selector)];
+    for (const element of matches) {
+      expect(element.classList, `${selector} keeps ${oldClass}`).toContain(oldClass);
+      checked += 1;
+    }
+  }
+  return checked;
+}
+
+const mounted: VueWrapper[] = [];
+function track<T extends VueWrapper>(wrapper: T): T {
+  mounted.push(wrapper);
+  return wrapper;
+}
+
+afterEach(() => {
+  while (mounted.length) mounted.pop()?.unmount();
+});
+
+describe('deprecated class aliases', () => {
+  it.each(Object.keys(ALIASES))('%s keeps every deprecated class', (file) => {
+    const source = readFileSync(resolve(PUBLIC_ROOT, file), 'utf8');
+    const missing = ALIASES[file]
+      .filter(([oldClass]) => !sourceKeepsAlias(source, oldClass))
+      .map(([oldClass]) => oldClass);
+    expect(missing).toEqual([]);
+  });
+
+  it('puts the popover and dialog aliases on the same elements as the new classes', async () => {
+    const fixtures: Array<[string, VueWrapper]> = [
+      [
+        'shared/common/components/popovers/ContextMenuLinkPopover.vue',
+        mount(ContextMenuLinkPopover, { props: { editLink: { href: '', text: 'Docs' } } }),
+      ],
+      [
+        'shared/common/components/popovers/ContextMenuLinkPopover.vue',
+        mount(ContextMenuLinkPopover, { props: { multiBlockDisabled: true } }),
+      ],
+      ['shared/common/components/popovers/CommentPopover.vue', mount(CommentPopover)],
+      ['shared/common/components/popovers/SplitCellPopover.vue', mount(SplitCellPopover)],
+      ['shared/common/components/pickers/ShadingPicker.vue', mount(ShadingPicker)],
+      ['shared/common/components/pickers/InsertTableGrid.vue', mount(InsertTableGrid)],
+      [
+        'shared/common/components/dialogs/BookmarkDialog.vue',
+        mount(BookmarkDialog, { props: { state: { loading: false, busy: false, error: 'Failed', blocked: false } } }),
+      ],
+      [
+        'shared/common/components/dialogs/CrossReferenceDialog.vue',
+        mount(CrossReferenceDialog, {
+          props: { state: { candidates: [], loading: false, busy: false, error: 'Failed' } },
+        }),
+      ],
+      [
+        'shared/common/components/dialogs/UntrackedTableChangeDialog.vue',
+        mount(UntrackedTableChangeDialog, { props: { action: 'merge' } }),
+      ],
+    ];
+    for (const [file, wrapper] of fixtures) {
+      track(wrapper);
+      expect(expectRenderedAliases(wrapper.element, file), file).toBeGreaterThan(0);
+    }
+    const grid = fixtures.find(([file]) => file.endsWith('InsertTableGrid.vue'))![1];
+    await grid.get('.sd-insert-table-grid__cell').trigger('mouseenter');
+    expectRenderedAliases(grid.element, 'shared/common/components/pickers/InsertTableGrid.vue');
+  });
+  it('puts the Table Properties aliases on the same elements and keeps the swatch hooks', async () => {
+    const dialog = track(mount(TablePropertiesDialog, { attachTo: document.body }));
+    const file = 'shared/common/components/dialogs/TablePropertiesDialog.vue';
+    expect(dialog.find('#sd-table-properties-title').exists()).toBe(true);
+    expect(expectRenderedAliases(dialog.element, file)).toBeGreaterThan(25);
+    await dialog.get('[data-sd-table-properties-border-color-trigger]').trigger('click');
+    expectRenderedAliases(dialog.element, file);
+    expect(dialog.find('[data-sd-table-properties-color-swatch="#111111"]').exists()).toBe(true);
+    await dialog.get('[data-sd-table-properties-border-target-trigger]').trigger('click');
+    expectRenderedAliases(dialog.element, file);
+  });
+  it('puts the toolbar Edit table menu aliases only on the matching items', () => {
+    const option = (command: string, bottomBorder = false) => ({
+      label: command,
+      command,
+      icon: '<svg></svg>',
+      bottomBorder,
+    });
+    const menu = track(
+      mount(ToolbarTableActions, {
+        props: {
+          options: [
+            option('insertRowBefore'),
+            option('insertRowAfter', true),
+            option('deleteRow'),
+            option('deleteTable', true),
+          ],
+        },
+      }),
+    );
+    const file = 'packages/superdoc/src/internal/toolbar/built-in/TableActions.vue';
+    expect(expectRenderedAliases(menu.element, file)).toBe(5);
+    const bordered = menu.findAll('.toolbar-table-actions__item--border').map((item) => item.attributes('data-item'));
+    expect(bordered).toHaveLength(2);
+    expect(menu.findAll('.toolbar-table-actions__item')).toHaveLength(4);
+  });
+  it('puts the toolbar link aliases on the same elements in add, edit and anchor modes', async () => {
+    const file = 'packages/superdoc/src/internal/toolbar/built-in/ToolbarLinkPopover.vue';
+    const ui = {
+      selection: { getSnapshot: () => ({ quotedText: '' }) },
+      document: { getSnapshot: () => ({ mode: 'editing' }) },
+    } as unknown as SuperDocUI;
+    const link = (href: string) => {
+      const element = document.createElement('a');
+      element.href = href;
+      element.textContent = 'Docs';
+      return element;
+    };
+    const add = track(mount(ToolbarLinkPopover, { props: { ui } }));
+    await add.vm.$nextTick();
+    expect(expectRenderedAliases(add.element, file)).toBeGreaterThan(8);
+    expect(add.find('.disable-btn').exists()).toBe(true);
+    await add.get('input[name="link"]').setValue('not a url');
+    expectRenderedAliases(add.element, file);
+    const edit = track(
+      mount(ToolbarLinkPopover, {
+        props: { ui, href: 'https://example.com/', clickedElement: link('https://example.com/') },
+      }),
+    );
+    await edit.vm.$nextTick();
+    expectRenderedAliases(edit.element, file);
+    expect(edit.find('.remove-btn').exists()).toBe(true);
+    expect(edit.find('.sd-submit-btn').exists()).toBe(true);
+    const anchor = track(
+      mount(ToolbarLinkPopover, { props: { ui, href: '#section', clickedElement: link('#section') } }),
+    );
+    await anchor.vm.$nextTick();
+    expect(expectRenderedAliases(anchor.element, file)).toBeGreaterThan(0);
+  });
+  it('keeps the cell background swatch hooks', () => {
+    const picker = track(mount(ShadingPicker));
+    expect(picker.find('[data-sd-cell-bg="none"]').exists()).toBe(true);
+    expect(picker.find('[data-sd-cell-bg="111111"]').exists()).toBe(true);
+  });
+});

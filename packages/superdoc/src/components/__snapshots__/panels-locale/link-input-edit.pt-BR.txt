@@ -1,0 +1,7 @@
+div.sd-popover-title "Editar Link"
+span.sd-link-popover__text-icon "T"
+input.sd-form-field__input placeholder="Texto"
+input.sd-form-field__input placeholder="Digite ou cole um link"
+button.sd-link-popover__open aria-label="Abrir Link" title="Abrir Link"
+button.sd-form-button "Remover"
+button.sd-form-button "Aplicar"

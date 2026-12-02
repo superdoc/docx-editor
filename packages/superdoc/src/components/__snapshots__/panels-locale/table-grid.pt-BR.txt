@@ -1,0 +1,2 @@
+div.sd-insert-table-grid role="grid" aria-label="Tamanho da nova tabela"
+  div.sd-insert-table-grid__label "1 × 1"

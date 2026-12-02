@@ -1,0 +1,7 @@
+div.sd-popover-title "Editar vínculo"
+span.sd-link-popover__text-icon "T"
+input.sd-form-field__input placeholder="Texto"
+input.sd-form-field__input placeholder="Escriba o pegue un vínculo"
+button.sd-link-popover__open aria-label="Abrir vínculo" title="Abrir vínculo"
+button.sd-form-button "Quitar"
+button.sd-form-button "Aplicar"

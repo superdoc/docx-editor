@@ -1,0 +1,5 @@
+section.sd-dialog-content lang="es"
+  h2.sd-dialog-title "Dividir celdas"
+  p.sd-untracked-table-change__message "No se realizará el seguimiento de este cambio. No se podrá aceptar ni rechazar como sugerencia. ¿Desea continuar?"
+  button.sd-form-button "Cancelar"
+  button.sd-form-button "Continuar"

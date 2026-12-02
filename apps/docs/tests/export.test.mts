@@ -354,6 +354,12 @@ test('exports a robots policy that allows indexing and finds the sitemap', async
   assert.doesNotMatch(robots, /Disallow: \/\s*$/mu);
 });
 
+test('exports the search index as a JSON file the host compresses', async () => {
+  const index = await stat(new URL('../out/api/search.json', import.meta.url));
+  assert.ok(index.isFile());
+  await assert.rejects(stat(new URL('../out/api/search', import.meta.url)), { code: 'ENOENT' });
+});
+
 test('exports the tracked-changes fixture', async () => {
   const fixture = await stat(new URL('../out/fixtures/tracked-changes.docx', import.meta.url));
   assert.ok(fixture.size > 0);

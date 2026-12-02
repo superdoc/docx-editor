@@ -46,11 +46,25 @@ for (const path of unknownPaths) {
   if (!/_next\/static/u.test(body)) failures.push(`${path}: no client bundle, so search cannot run`);
 }
 
-const searchIndex = await fetch(`${origin}/api/search`, { signal: AbortSignal.timeout(30_000) });
+const searchIndexPath = '/api/search.json';
+const searchIndex = await fetch(`${origin}${searchIndexPath}`, {
+  headers: { 'Accept-Encoding': 'br, gzip' },
+  signal: AbortSignal.timeout(30_000),
+});
 if (!searchIndex.ok) {
-  failures.push(`/api/search: expected 200, got ${searchIndex.status}`);
-} else if ((await searchIndex.text()).length < 1000) {
-  failures.push('/api/search: the index is too small to contain the documentation');
+  failures.push(`${searchIndexPath}: expected 200, got ${searchIndex.status}`);
+} else {
+  const contentType = searchIndex.headers.get('content-type') ?? '';
+  const contentEncoding = searchIndex.headers.get('content-encoding') ?? '';
+  if (!contentType.startsWith('application/json')) {
+    failures.push(`${searchIndexPath}: expected application/json, got ${contentType || 'no content type'}`);
+  }
+  if (!/^(br|gzip)$/u.test(contentEncoding)) {
+    failures.push(`${searchIndexPath}: expected a compressed response, got ${contentEncoding || 'no content encoding'}`);
+  }
+  if ((await searchIndex.text()).length < 1000) {
+    failures.push(`${searchIndexPath}: the index is too small to contain the documentation`);
+  }
 }
 
 for (const failure of failures) process.stdout.write(`  ${failure}\n`);

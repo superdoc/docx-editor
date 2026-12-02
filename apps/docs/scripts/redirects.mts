@@ -77,8 +77,6 @@ const reservedRootSegments = new Set([
   'sitemap.xml',
 ]);
 
-const machineReadableRoutes = new Set(['/api/search/']);
-
 const generatedRootRoutes = new Set(['/404/', '/_not-found/']);
 
 function validateDocumentationPageRoute(
@@ -439,7 +437,7 @@ export async function collectDocumentationRoutes(
       const routeSuffix = relative(rootDirectory, dirname(file)).split(sep).join('/');
       return routeSuffix.length === 0 ? `${routePrefix}/` : `${routePrefix}/${routeSuffix}/`;
     })
-    .filter((route) => !generatedRootRoutes.has(route) && !machineReadableRoutes.has(route));
+    .filter((route) => !generatedRootRoutes.has(route));
 
   const colliding = routes.filter((route) => reservedRootSegments.has(route.slice(1).split('/')[0])).sort();
   if (colliding.length > 0) {

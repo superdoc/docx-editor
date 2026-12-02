@@ -2,11 +2,10 @@
 
 import { useEffect, useState } from 'react';
 import { useDocsSearch } from 'fumadocs-core/search/client';
-import { oramaStaticClient } from 'fumadocs-core/search/client/orama-static';
+import { searchClient } from '@/lib/search-index';
 import { archiveOrigin, repositoryUrl, searchTermsFromPath } from '@/lib/site-url';
 import styles from './not-found-recovery.module.css';
 
-const searchClient = oramaStaticClient();
 const resultLimit = 3;
 
 export function NotFoundRecovery() {

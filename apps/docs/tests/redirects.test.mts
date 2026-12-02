@@ -462,7 +462,7 @@ test('keeps reserved root namespaces out of the page routes', async (t) => {
     redirects: { redirects: [], ...emptyConfigSections },
     routes: ['/editor/quickstart/'],
     pages: ['/editor/quickstart/'],
-    files: ['/md/editor/quickstart.md', '/llms.txt', '/api/search/index.html'],
+    files: ['/md/editor/quickstart.md', '/llms.txt', '/api/search.json'],
   });
 
   await generateRedirects(fixture);
@@ -673,19 +673,6 @@ test('reports authored pages that collide with a reserved root namespace', async
   });
 
   await assert.rejects(generateRedirects(fixture), /reserved root namespace[\s\S]*\/md\/guide\//u);
-});
-
-test('keeps the machine-readable export out of the page routes', async (t) => {
-  const fixture = await createFixture(t, {
-    documentationRoot: '.',
-    redirects: { redirects: [], ...emptyConfigSections },
-    routes: ['/editor/quickstart/'],
-    pages: ['/editor/quickstart/', '/api/search/'],
-    files: ['/md/editor/quickstart.md', '/llms.txt'],
-  });
-
-  await generateRedirects(fixture);
-  await assert.doesNotReject(checkRedirects(fixture));
 });
 
 test('spends the launch epoch on exactly one transition', () => {

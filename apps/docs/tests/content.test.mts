@@ -422,6 +422,8 @@ const customDocumentControlsPageUrl = new URL(
 const surfaceLifecyclePageUrl = new URL('../content/docs/editor/dialogs-and-surfaces.mdx', import.meta.url);
 const surfaceLifecycleDemoUrl = new URL('../components/embeds/surface-lifecycle-demo.tsx', import.meta.url);
 const externalSurfaceExampleUrl = new URL('../snippets/editor/external-surface.ts', import.meta.url);
+const localizationPageUrl = new URL('../content/docs/editor/localization/index.mdx', import.meta.url);
+const localizationPlaygroundUrl = new URL('../components/embeds/localization-playground.tsx', import.meta.url);
 const themingPageUrl = new URL('../content/docs/editor/theming.mdx', import.meta.url);
 const themePlaygroundUrl = new URL('../components/embeds/theme-playground.tsx', import.meta.url);
 const themeExampleUrl = new URL('../snippets/editor/theme.ts', import.meta.url);
@@ -587,6 +589,7 @@ const registeredComponents = new Set([
   'InterfaceOwnership',
   'LifecycleJourney',
   'LoadingConfigReference',
+  'LocalizationPlayground',
   'MigrationAgentPrompt',
   'MigrationExplorer',
   'MigrationExample',
@@ -1787,6 +1790,37 @@ test('the theming guide moves from semantic tokens to one component override', a
   assert.doesNotMatch(example, /fonts|uiDisplayFallbackFont/iu);
 
   assert.match(styles, /\.sd-theme-playground\[data-fullscreen='true'\]/u);
+});
+
+test('the localization guide opens with a live language playground', async () => {
+  const [page, demo, styles] = await Promise.all(
+    [localizationPageUrl, localizationPlaygroundUrl, docsComponentsCssUrl].map((url) => readFile(url, 'utf8')),
+  );
+
+  assert.match(page, /<LocalizationPlayground \/>/u);
+  assert.ok(
+    page.indexOf('<LocalizationPlayground />') < page.indexOf("## Show the reader's language"),
+    'the playground comes before the first configuration step',
+  );
+  assert.doesNotMatch(page, /_media\/localization\/editor-(?:en|pt-br)\.webp/u);
+
+  assert.match(demo, /data-localization-playground/u);
+  assert.match(demo, /\/fixtures\/localization-sample\.docx/u);
+  assert.match(demo, /\{ id: 'en', label: 'English' \}/u);
+  assert.match(demo, /\{ id: 'pt-BR', label: 'Português' \}/u);
+  assert.match(demo, /\{ id: 'es', label: 'Español' \}/u);
+  assert.match(demo, /locale: language,/u);
+  assert.match(demo, /aria-pressed=\{locale === language\.id\}/u);
+  assert.match(demo, /onClick=\{\(\) => void start\(language\.id\)\}/u);
+  assert.match(demo, /instanceRef\.current\?\.destroy\(\);/u);
+  assert.match(demo, /comments: \{ displayMode: roomForSidebar \? 'sidebar' : 'auto' \}/u);
+  assert.match(styles, /\.sd-localization-playground-languages button\[aria-pressed='true'\]/u);
+
+  const fallback = await readFile(new URL('../lib/llm-markdown.ts', import.meta.url), 'utf8');
+  assert.match(fallback, /'LocalizationPlayground',/u);
+  assert.match(fallback, /LocalizationPlayground\(\) \{/u);
+  assert.match(fallback, /Replaced "30" with "60"/u);
+  assert.match(fallback, /Substituído: "30" por "60"/u);
 });
 
 test('docs dark tokens outrank runtime root aliases loaded by embeds', async () => {

@@ -25,6 +25,7 @@ import { EditorDemo } from '@/components/embeds/editor-demo';
 import { FontResolutionExplorer } from '@/components/embeds/font-resolution-explorer';
 import { WordCompatibilityTable } from '@/components/embeds/word-compatibility-table';
 import { InterfaceOwnership } from '@/components/embeds/interface-ownership';
+import { LocalizationPlayground } from '@/components/embeds/localization-playground';
 import { SurfaceLifecycleDemo } from '@/components/embeds/surface-lifecycle-demo';
 import { ThemePlayground } from '@/components/embeds/theme-playground';
 import { DocsHome } from '@/components/docs-home';
@@ -111,6 +112,7 @@ export function getMDXComponents(components?: MDXComponents): MDXComponents {
     InterfaceOwnership,
     LifecycleJourney,
     LoadingConfigReference,
+    LocalizationPlayground,
     MigrationAgentPrompt,
     MigrationExplorer,
     MigrationExample,

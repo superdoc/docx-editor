@@ -6911,6 +6911,129 @@ figure.shiki pre span {
   }
 }
 
+.sd-localization-playground {
+  margin-block: 1.5rem;
+  overflow: hidden;
+  border: 1px solid var(--sd-border);
+  border-radius: var(--sd-radius-lg);
+  background: var(--sd-canvas);
+  box-shadow: var(--sd-shadow-sm);
+}
+
+.sd-localization-playground-workspace {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+}
+
+.sd-localization-playground-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.625rem;
+  align-items: center;
+  padding: 0.875rem 1rem;
+  border-bottom: 1px solid var(--sd-border-soft);
+  background: var(--sd-surface);
+}
+
+.sd-localization-playground-languages {
+  display: inline-flex;
+  width: fit-content;
+  gap: 0.125rem;
+  padding: 0.125rem;
+  border: 1px solid var(--sd-border);
+  border-radius: var(--sd-radius-md);
+  background: var(--sd-canvas);
+}
+
+.sd-localization-playground-languages button,
+.sd-localization-playground-error button {
+  min-height: 2rem;
+  padding: 0.4rem 0.7rem;
+  border: 1px solid var(--sd-border);
+  border-radius: var(--sd-radius-sm);
+  background: var(--sd-surface);
+  color: var(--sd-text-primary);
+  cursor: pointer;
+  font: 600 0.75rem/1.2 var(--font-sans);
+}
+
+.sd-localization-playground-languages button {
+  border-color: transparent;
+  background: transparent;
+}
+
+.sd-localization-playground-languages button[aria-pressed='true'] {
+  background: var(--sd-blue);
+  color: #ffffff;
+}
+
+.sd-localization-playground-languages button:hover:not([aria-pressed='true']),
+.sd-localization-playground-error button:hover {
+  border-color: var(--sd-blue-300);
+  background: var(--sd-blue-50);
+}
+
+.dark .sd-localization-playground-languages button:hover:not([aria-pressed='true']),
+.dark .sd-localization-playground-error button:hover {
+  background: var(--color-fd-accent);
+}
+
+.sd-localization-playground-languages button:focus-visible,
+.sd-localization-playground-error button:focus-visible {
+  outline: 3px solid var(--color-fd-ring);
+  outline-offset: 2px;
+}
+
+.sd-localization-playground-controls output {
+  flex: 1 1 16rem;
+  color: var(--sd-text-secondary);
+  font-size: 0.75rem;
+}
+
+.sd-localization-playground-error {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid color-mix(in srgb, var(--sd-error) 25%, transparent);
+  background: var(--sd-error-surface);
+  color: var(--sd-error);
+  font-size: 0.8125rem;
+}
+
+.sd-localization-playground-error p {
+  margin: 0;
+}
+
+.sd-localization-playground-toolbar {
+  min-height: 3rem;
+  overflow: visible;
+  border-bottom: 1px solid var(--sd-ui-border);
+  background: var(--sd-ui-toolbar-bg, var(--sd-ui-bg));
+}
+
+.sd-localization-playground-canvas {
+  height: min(21rem, 60vh);
+  min-height: 16rem;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+}
+
+.sd-localization-playground-canvas .superdoc__layers {
+  min-width: 0;
+  width: 100%;
+}
+
+@media (max-width: 42rem) {
+  .sd-localization-playground-canvas {
+    height: 22rem;
+    min-height: 18rem;
+  }
+}
+
 @font-face {
   font-family: 'Newsreader';
   font-style: normal;

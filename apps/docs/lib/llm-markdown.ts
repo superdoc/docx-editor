@@ -67,6 +67,7 @@ export const llmPlaceholderComponents = [
   'InterfaceOwnership',
   'LifecycleJourney',
   'LoadingConfigReference',
+  'LocalizationPlayground',
   'MigrationAgentPrompt',
   'MigrationExplorer',
   'ProofingConfigReference',
@@ -382,6 +383,18 @@ export function renderLLMMarkdown(markdown: string) {
     },
     LifecycleJourney() {
       return renderLifecycleJourneyMarkdown();
+    },
+    LocalizationPlayground() {
+      return [
+        '> **Live example: one document in three interface languages**',
+        '>',
+        '> English, Português, and Español buttons open the same sample DOCX with that `locale`. SuperDoc reads `locale` when the Editor is created, so each choice destroys the Editor and creates a new one. Only the built-in interface follows the choice — the toolbar, the context menu, the comment card, the review card, and the comment timestamp. The document text, the comment text, and the author names stay as written.',
+        '>',
+        '> **With `locale: \'en\'`:** The Editor in English: a context menu with Cut, Copy, and Insert link, a comment, and a review card that reads Replaced "30" with "60".',
+        '>',
+        '> **With `locale: \'pt-BR\'`:** The same Editor in Brazilian Portuguese: the context menu reads Recortar, Copiar, and Inserir Link, the comment timestamp reads 24 de nov., and the review card reads Substituído: "30" por "60". The document text and the comment stay as written.',
+        '',
+      ].join('\n');
     },
     MigrationAgentPrompt() {
       return [

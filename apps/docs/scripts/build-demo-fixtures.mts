@@ -91,6 +91,24 @@ const TRACKED_REVIEW_DOCUMENT = `<?xml version="1.0" encoding="UTF-8" standalone
   'The confidentiality obligations continue after this agreement ends.',
 )}<w:sectPr><w:pgSz w:w="12240" w:h="6480"/><w:pgMar w:top="720" w:right="1080" w:bottom="720" w:left="1080" w:header="360" w:footer="360" w:gutter="0"/></w:sectPr></w:body></w:document>`;
 
+const LOCALIZATION_DOCUMENT = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${heading(
+  'Service agreement',
+)}<w:p><w:r><w:t xml:space="preserve">Either party may end this agreement by giving </w:t></w:r>${trackedDeletion(
+  '30',
+  1,
+  'Alex Rivera',
+  '2026-08-15T12:00:00Z',
+)}${trackedInsertion(2, 'Alex Rivera', '2026-08-15T12:00:00Z', '60')}<w:r><w:t xml:space="preserve"> days’ written notice.</w:t></w:r></w:p>${commentParagraph(
+  0,
+  'The ',
+  'confidentiality obligations',
+  ' continue after this agreement ends.',
+)}<w:sectPr><w:pgSz w:w="5760" w:h="4320"/><w:pgMar w:top="540" w:right="540" w:bottom="540" w:left="540" w:header="360" w:footer="360" w:gutter="0"/></w:sectPr></w:body></w:document>`;
+
+const LOCALIZATION_COMMENTS_XML = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:comments xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml"><w:comment w:id="0" w:author="Jamie Chen" w:initials="JC" w:date="2026-11-24T14:02:00Z"><w:p w14:paraId="00000002"><w:r><w:t>Should this survive for five years?</w:t></w:r></w:p></w:comment></w:comments>`;
+
 const documentXml = (paragraphs: readonly string[]): string => `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${paragraphs
   .map(paragraph)
@@ -254,6 +272,17 @@ await writeDocx('tracked-review.docx', [
   ['word/document.xml', TRACKED_REVIEW_DOCUMENT],
   ['word/_rels/document.xml.rels', DOCUMENT_RELS],
   ['word/styles.xml', STYLES],
+  ['docProps/core.xml', CORE_PROPERTIES],
+  ['docProps/app.xml', appProperties(3)],
+]);
+
+await writeDocx('localization-sample.docx', [
+  ['[Content_Types].xml', COMMENT_CONTENT_TYPES],
+  ['_rels/.rels', ROOT_RELS],
+  ['word/document.xml', LOCALIZATION_DOCUMENT],
+  ['word/_rels/document.xml.rels', COMMENT_DOCUMENT_RELS],
+  ['word/styles.xml', COMPACT_WORKFLOW_STYLES],
+  ['word/comments.xml', LOCALIZATION_COMMENTS_XML],
   ['docProps/core.xml', CORE_PROPERTIES],
   ['docProps/app.xml', appProperties(3)],
 ]);

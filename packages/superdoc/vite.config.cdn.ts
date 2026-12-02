@@ -8,6 +8,7 @@ import { resolveExactEngineVersion } from './cdn-engine-version.ts';
 import { getAliases, getV2Resolution, postcssConfig } from './vite.config.ts';
 import { headlessImportGuardPlugin } from './vite.v2-runtime-mode.mts';
 import layeredCssPlugin from './vite-plugin-layered-css.mts';
+import { bundleInventoryPlugin } from './vite-plugin-bundle-inventory.mts';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const ENGINE_PACKAGE_NAME = '@superdoc/docx-engine';
@@ -27,7 +28,12 @@ const fontSystemAliases = [
 
 export default defineConfig(({ command }) => {
   const v2Resolution = getV2Resolution(command);
-  const plugins = [headlessImportGuardPlugin(v2Resolution.mode), vue(), layeredCssPlugin()].filter(Boolean);
+  const plugins = [
+    headlessImportGuardPlugin(v2Resolution.mode),
+    vue(),
+    layeredCssPlugin(),
+    bundleInventoryPlugin('cdn'),
+  ].filter(Boolean);
   const engineVersion = readExactEngineVersion();
   const engineCdnBaseUrl = process.env.SUPERDOC_ENGINE_CDN_BASE_URL?.trim() || '';
   const cdnOutDir = process.env.SUPERDOC_PUBLIC_CDN_OUT_DIR

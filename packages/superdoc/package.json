@@ -147,6 +147,7 @@
     "build:collaboration-validation": "vp build --config vite.config.collaboration-validation.ts",
     "verify:npm": "node ./scripts/verify-public-npm.mts",
     "audit:publish": "node ./scripts/audit-public-output.mts",
+    "audit:sbom": "node ./scripts/scan-bundle-sbom.mts",
     "audit:declarations": "node ./scripts/audit-declarations.mts",
     "audit:declarations:informational": "node ./scripts/audit-declarations.mts --informational",
     "check:v2-only": "node ./scripts/check-private-core.mts",

@@ -4,6 +4,7 @@ import { defineConfig } from 'vite';
 
 import { version } from './package.json';
 import { headlessImportGuardPlugin, resolveSuperDocV2RuntimeMode } from './vite.v2-runtime-mode.mts';
+import { bundleInventoryPlugin } from './vite-plugin-bundle-inventory.mts';
 
 const PACKAGE_ROOT = path.dirname(fileURLToPath(import.meta.url));
 const V2_ROOT = path.resolve(PACKAGE_ROOT, '../../../v2');
@@ -79,7 +80,11 @@ export default defineConfig(({ command }) => {
     define: {
       __APP_VERSION__: JSON.stringify(version),
     },
-    plugins: [headlessImportGuardPlugin(v2Resolution.mode), assertUpgradeEngineModuleBoundary()].filter(Boolean),
+    plugins: [
+      headlessImportGuardPlugin(v2Resolution.mode),
+      assertUpgradeEngineModuleBoundary(),
+      bundleInventoryPlugin('npm-collaboration-upgrade-engine'),
+    ].filter(Boolean),
     resolve: {
       alias: v2Resolution.aliases,
       conditions: v2Resolution.conditions,

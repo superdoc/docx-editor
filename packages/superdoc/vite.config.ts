@@ -11,6 +11,7 @@ import postcssNested from 'postcss-nested';
 import type { PluginOption, UserConfig, ViteDevServer } from 'vite-plus';
 import layeredCssPlugin from './vite-plugin-layered-css.mts';
 import { preserveV2WorkerAssetPlugin } from './vite-plugin-v2-worker-asset.mts';
+import { bundleInventoryPlugin } from './vite-plugin-bundle-inventory.mts';
 import { englishCatalogPlugin } from './scripts/english-catalog.ts';
 import { uiStrings } from '../../shared/common/ui-strings/index.ts';
 import { devNodeGlobalsPlugin } from './vite-plugin-node-polyfills-dev.mts';
@@ -176,6 +177,7 @@ export default defineConfig(({ mode, command }): UserConfig => {
     layeredCssPlugin(),
     preserveV2WorkerAssetPlugin(),
     englishCatalogPlugin(uiStrings),
+    bundleInventoryPlugin('npm'),
     !skipDts &&
       dts({
         include: ['src/**/*', '../document-api/src/**/*', ...typeSurface.relocations.flatMap((r) => r.viteIncludes)],

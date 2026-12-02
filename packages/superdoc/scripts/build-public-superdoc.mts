@@ -20,6 +20,7 @@ import {
   observePublicEngineInput,
   writePublicOutputReceipt,
 } from './public-output-receipt.mts';
+import { BUNDLE_SBOM_DIR_ENV } from '../vite-plugin-bundle-inventory.mts';
 import type { PublicEngineInput, PublicSurface } from './public-output-receipt.mts';
 
 const PACKAGE_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -192,10 +193,12 @@ async function main() {
       );
     }
     const publicSourceIdentity = observePublicSourceIdentity({ packageRoot: PACKAGE_ROOT });
+    const receiptPath = path.join(artifactRun.stagingRoot, 'build-receipts', 'public-producer-receipt.json');
     const buildEnv = {
       ...process.env,
       SUPERDOC_PUBLIC_NPM_OUT_DIR: surfaceRoots.npm,
       SUPERDOC_PUBLIC_CDN_OUT_DIR: surfaceRoots.cdn,
+      [BUNDLE_SBOM_DIR_ENV]: path.join(path.dirname(receiptPath), 'sbom'),
       ...(engineInput.contract === 'prepared'
         ? { [ENGINE_EXPECTED_RECEIPT_DIGEST_ENV]: engineInput.verified.receipt.digest }
         : {}),
@@ -257,7 +260,6 @@ async function main() {
     await settleSurfaceBuilds(surfaceTasks);
 
     await injectedCheckpoint('after-surfaces');
-    const receiptPath = path.join(artifactRun.stagingRoot, 'build-receipts', 'public-producer-receipt.json');
     const sealed = await timing.stage('seal-public-receipt', async () =>
       writePublicOutputReceipt({
         packageRoot: PACKAGE_ROOT,

@@ -1,7 +1,7 @@
 {
   "definition": {
     "description": "Distribute row heights evenly across the target table.",
-    "expectedResult": "Returns a TableMutationResult receipt; reports NO_OP if row heights are already equal.",
+    "expectedResult": "Returns a TablePropertyMutationResult receipt; reports NO_OP if row heights are already equal.",
     "memberPath": "tables.distributeRows",
     "metadata": {
       "deterministicTargetResolution": true,
@@ -99,6 +99,12 @@
                 "tracked"
               ]
             },
+            "remappedRefs": {
+              "items": {
+                "$ref": "#/$defs/AffectedRefRemapping"
+              },
+              "type": "array"
+            },
             "success": {
               "const": true
             },
@@ -106,6 +112,12 @@
               "$ref": "#/$defs/TableAddress"
             },
             "trackedChangeRefs": {
+              "items": {
+                "$ref": "#/$defs/EntityAddress"
+              },
+              "type": "array"
+            },
+            "updated": {
               "items": {
                 "$ref": "#/$defs/EntityAddress"
               },
@@ -163,6 +175,12 @@
             "tracked"
           ]
         },
+        "remappedRefs": {
+          "items": {
+            "$ref": "#/$defs/AffectedRefRemapping"
+          },
+          "type": "array"
+        },
         "success": {
           "const": true
         },
@@ -170,6 +188,12 @@
           "$ref": "#/$defs/TableAddress"
         },
         "trackedChangeRefs": {
+          "items": {
+            "$ref": "#/$defs/EntityAddress"
+          },
+          "type": "array"
+        },
+        "updated": {
           "items": {
             "$ref": "#/$defs/EntityAddress"
           },

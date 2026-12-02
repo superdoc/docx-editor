@@ -3632,6 +3632,17 @@ const tableMutationSuccessSchema: JsonSchema = objectSchema(
   },
   ['success'],
 );
+const tablePropertyMutationSuccessSchema: JsonSchema = objectSchema(
+  {
+    success: { const: true },
+    appliedChangeMode: { enum: ['direct', 'tracked'] },
+    table: tableAddressSchema,
+    trackedChangeRefs: arraySchema(entityAddressSchema),
+    updated: arraySchema(ref('EntityAddress')),
+    remappedRefs: arraySchema(ref('AffectedRefRemapping')),
+  },
+  ['success'],
+);
 const createTableSuccessSchema: JsonSchema = objectSchema(
   {
     success: { const: true },
@@ -3658,6 +3669,9 @@ const tableMutationFailureSchema: JsonSchema = objectSchema(
 );
 const tableMutationResultSchema: JsonSchema = {
   oneOf: [tableMutationSuccessSchema, tableMutationFailureSchema],
+};
+const tablePropertyMutationResultSchema: JsonSchema = {
+  oneOf: [tablePropertyMutationSuccessSchema, tableMutationFailureSchema],
 };
 const createTableResultSchema: JsonSchema = {
   oneOf: [createTableSuccessSchema, tableMutationFailureSchema],
@@ -9519,8 +9533,8 @@ const operationSchemas: Record<OperationId, OperationSchemaSet> = {
   },
   'tables.distributeRows': {
     input: tableLocatorSchema,
-    output: tableMutationResultSchema,
-    success: tableMutationSuccessSchema,
+    output: tablePropertyMutationResultSchema,
+    success: tablePropertyMutationSuccessSchema,
     failure: tableMutationFailureSchema,
   },
   'tables.setRowOptions': {
@@ -9544,8 +9558,8 @@ const operationSchemas: Record<OperationId, OperationSchemaSet> = {
         ['value', 'type'],
       ),
     }),
-    output: tableMutationResultSchema,
-    success: tableMutationSuccessSchema,
+    output: tablePropertyMutationResultSchema,
+    success: tablePropertyMutationSuccessSchema,
     failure: tableMutationFailureSchema,
   },
   'tables.insertColumn': {
@@ -9719,8 +9733,8 @@ const operationSchemas: Record<OperationId, OperationSchemaSet> = {
       }),
       oneOf: [{ required: ['target'] }, { required: ['nodeId'] }],
     },
-    output: tableMutationResultSchema,
-    success: tableMutationSuccessSchema,
+    output: tablePropertyMutationResultSchema,
+    success: tablePropertyMutationSuccessSchema,
     failure: tableMutationFailureSchema,
   },
   'tables.setCellText': {

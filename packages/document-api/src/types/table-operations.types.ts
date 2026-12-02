@@ -8,7 +8,7 @@ import type {
   TableOrRowAddress,
   TableRowAddress,
 } from './base.js';
-import type { ReceiptFailure, ReceiptInsert } from './receipt.js';
+import type { ReceiptFailure, ReceiptInsert, ReceiptSuccess } from './receipt.js';
 
 /**
  * Locates a table by either a resolved block address or a raw node ID.
@@ -149,6 +149,13 @@ export interface TableMutationFailure {
  * Discriminated union returned by most table mutation operations.
  */
 export type TableMutationResult = TableMutationSuccess | TableMutationFailure;
+
+export interface TablePropertyMutationSuccess extends TableMutationSuccess {
+  updated?: ReceiptSuccess['updated'];
+  remappedRefs?: ReceiptSuccess['remappedRefs'];
+}
+
+export type TablePropertyMutationResult = TablePropertyMutationSuccess | TableMutationFailure;
 
 export interface CreateTableInput {
   rows: number;

@@ -124,6 +124,12 @@
                 "tracked"
               ]
             },
+            "remappedRefs": {
+              "items": {
+                "$ref": "#/$defs/AffectedRefRemapping"
+              },
+              "type": "array"
+            },
             "success": {
               "const": true
             },
@@ -131,6 +137,12 @@
               "$ref": "#/$defs/TableAddress"
             },
             "trackedChangeRefs": {
+              "items": {
+                "$ref": "#/$defs/EntityAddress"
+              },
+              "type": "array"
+            },
+            "updated": {
               "items": {
                 "$ref": "#/$defs/EntityAddress"
               },
@@ -188,6 +200,12 @@
             "tracked"
           ]
         },
+        "remappedRefs": {
+          "items": {
+            "$ref": "#/$defs/AffectedRefRemapping"
+          },
+          "type": "array"
+        },
         "success": {
           "const": true
         },
@@ -195,6 +213,12 @@
           "$ref": "#/$defs/TableAddress"
         },
         "trackedChangeRefs": {
+          "items": {
+            "$ref": "#/$defs/EntityAddress"
+          },
+          "type": "array"
+        },
+        "updated": {
           "items": {
             "$ref": "#/$defs/EntityAddress"
           },

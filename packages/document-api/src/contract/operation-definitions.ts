@@ -3522,7 +3522,7 @@ export const OPERATION_DEFINITIONS = {
   'tables.distributeRows': {
     memberPath: 'tables.distributeRows',
     description: 'Distribute row heights evenly across the target table.',
-    expectedResult: 'Returns a TableMutationResult receipt; reports NO_OP if row heights are already equal.',
+    expectedResult: 'Returns a TablePropertyMutationResult receipt; reports NO_OP if row heights are already equal.',
     requiresDocumentContext: true,
     metadata: mutationOperation({
       idempotency: 'conditional',

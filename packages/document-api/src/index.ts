@@ -396,6 +396,7 @@ import type {
   CreateTableResult,
   TableLocator,
   TableMutationResult,
+  TablePropertyMutationResult,
   TablesConvertFromTextInput,
   TablesMoveInput,
   TablesSplitInput,
@@ -2044,8 +2045,8 @@ export interface TablesApi {
   deleteRow(input: TablesDeleteRowInput, options?: MutationOptions): TableMutationResult;
   moveRow(input: TablesMoveRowInput, options?: MutationOptions): TableMutationResult;
   setRowHeight(input: TablesSetRowHeightInput, options?: MutationOptions): TableMutationResult;
-  distributeRows(input: TablesDistributeRowsInput, options?: MutationOptions): TableMutationResult;
-  setRowOptions(input: TablesSetRowOptionsInput, options?: MutationOptions): TableMutationResult;
+  distributeRows(input: TablesDistributeRowsInput, options?: MutationOptions): TablePropertyMutationResult;
+  setRowOptions(input: TablesSetRowOptionsInput, options?: MutationOptions): TablePropertyMutationResult;
   insertColumn(input: TablesInsertColumnInput, options?: MutationOptions): TableMutationResult;
   deleteColumn(input: TablesDeleteColumnInput, options?: MutationOptions): TableMutationResult;
   moveColumn(input: TablesMoveColumnInput, options?: MutationOptions): TableMutationResult;
@@ -2056,7 +2057,7 @@ export interface TablesApi {
   mergeCells(input: TablesMergeCellsInput, options?: MutationOptions): TableMutationResult;
   unmergeCells(input: TablesUnmergeCellsInput, options?: MutationOptions): TableMutationResult;
   splitCell(input: TablesSplitCellInput, options?: MutationOptions): TableMutationResult;
-  setCellProperties(input: TablesSetCellPropertiesInput, options?: MutationOptions): TableMutationResult;
+  setCellProperties(input: TablesSetCellPropertiesInput, options?: MutationOptions): TablePropertyMutationResult;
   setCellText(input: TablesSetCellTextInput, options?: MutationOptions): TableMutationResult;
   sort(input: TablesSortInput, options?: MutationOptions): TableMutationResult;
   setAltText(input: TablesSetAltTextInput, options?: MutationOptions): TableMutationResult;

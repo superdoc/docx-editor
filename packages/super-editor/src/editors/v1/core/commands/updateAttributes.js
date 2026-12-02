@@ -64,6 +64,8 @@ export const updateAttributes = (typeOrName, attrs = {}) => ({ tr, state, dispat
  */
 const isPlainObject = (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 
+const UNSAFE_PATH_SEGMENTS = new Set(['__proto__', 'constructor', 'prototype']);
+
 /**
  * Assigns a value to a dot-notation path within an object.
  * @param {Record<string, any>} target
@@ -71,12 +73,9 @@ const isPlainObject = (value) => Boolean(value) && typeof value === 'object' && 
  * @param {any} value
  */
 const assignNestedValue = (target, path, value) => {
-  if (!path.includes('.')) {
-    target[path] = value;
-    return;
-  }
-
   const parts = path.split('.');
+  if (parts.some((part) => UNSAFE_PATH_SEGMENTS.has(part))) return;
+
   let current = target;
 
   for (let i = 0; i < parts.length; i += 1) {
@@ -85,7 +84,7 @@ const assignNestedValue = (target, path, value) => {
     if (isLast) {
       current[part] = value;
     } else {
-      if (!isPlainObject(current[part])) {
+      if (!Object.hasOwn(current, part) || !isPlainObject(current[part])) {
         current[part] = {};
       }
       current = current[part];

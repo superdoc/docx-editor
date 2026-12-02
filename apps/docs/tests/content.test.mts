@@ -5188,7 +5188,7 @@ test('included Markdown is committed generator output', async () => {
 });
 
 test('interface string version comparison lists added, changed, and removed keys and stops on a missing catalog', async (context) => {
-  const page = await readFile(new URL('editor/interface-strings.mdx', contentRoot), 'utf8');
+  const page = await readFile(new URL('editor/localization/interface-strings.mdx', contentRoot), 'utf8');
   const script = collectFencedCodeBlocks(page).find((block) => block.code.includes('englishCatalog'));
   assert.ok(script, 'interface-strings.mdx no longer shows the version comparison script');
 

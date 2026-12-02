@@ -9,7 +9,7 @@ individual labels.
 
 - **Placeholders** lists the `{placeholders}` a value can use. Keep them as written; SuperDoc fills them in.
 - **Plural** marks values in ICU plural syntax. Write every plural form your language uses; see
-  [Labels with a count](/editor/localization#labels-with-a-count).
+  [Labels with a count](/editor/localization/reference#labels-with-a-count).
 
 ## Use a translation tool
 
@@ -41,7 +41,7 @@ const untranslatedKeys = Object.keys(english).filter((key) => !Object.hasOwn(fre
 
 ## Find keys a new version added
 
-Within a major version, SuperDoc only adds keys; see [When keys change](/editor/localization#when-keys-change). To find
+Within a major version, SuperDoc only adds keys; see [When keys change](/editor/localization/reference#when-keys-change). To find
 the keys a new version added, compare its `en.json` with the one from the version you use. Save this script as
 `compare-en.mjs`:
 
@@ -73,4 +73,4 @@ Translate the `added` and `changed` keys before you upgrade, or the readers of y
 
 ## All keys
 
-<include>../../../generated/interface-strings.md</include>
+<include>../../../../generated/interface-strings.md</include>

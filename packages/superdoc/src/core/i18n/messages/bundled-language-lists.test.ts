@@ -24,7 +24,7 @@ function sentenceAfter(text: string, lead: string): string | undefined {
 }
 
 function supportedLanguagePacks(page: string): string[] {
-  const section = page.split('\n## Supported languages\n\n')[1] ?? '';
+  const section = page.split('\n### Supported languages\n\n')[1] ?? '';
   const lines = section.split('\n');
   const tableEnd = lines.findIndex((line) => !line.startsWith('|'));
   return lines
@@ -41,7 +41,7 @@ describe('hand-written lists of bundled languages', () => {
   });
 
   describe('in the localization guide', () => {
-    const page = readRelative('../../../../../../apps/docs/content/docs/editor/localization.mdx');
+    const page = readRelative('../../../../../../apps/docs/content/docs/editor/localization/index.mdx');
 
     it('match the registry in the translations sentence', () => {
       expect(sentenceAfter(page, 'The outer keys are the languages SuperDoc ships: ')).toBe(expected);

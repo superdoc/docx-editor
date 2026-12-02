@@ -129,6 +129,11 @@
       "source": "/editor/content-controls/build-a-clause-library/",
       "destination": "/editor/content-controls/replace-clauses-from-your-application/",
       "reason": "The guide now names the document operation instead of implying that SuperDoc owns the clause library."
+    },
+    {
+      "source": "/editor/interface-strings/",
+      "destination": "/editor/localization/interface-strings/",
+      "reason": "Interface strings now sits with the localization guide, recipes and reference."
     }
   ],
   "redirects": [

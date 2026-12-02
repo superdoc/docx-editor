@@ -95,6 +95,22 @@ properties and the style engine resolves them at render time. Resolving styles
 during import bakes them into node attributes and loses the original document
 intent on export.
 
+## Add a language
+
+Each language is a set of message files, one per area. English, the source for every language, lives in
+`shared/common/ui-strings/<area>.ts`. A translation lives in
+`packages/superdoc/src/core/i18n/messages/<language>/<area>.ts`. To add a language:
+
+1. Copy the `pt-BR` folder and name it after the language tag, such as `fr` or `es-MX`.
+2. Translate each value with the terms Microsoft Word uses in that language. Keep `{placeholders}` such as `{name}`
+   unchanged. For a `{count, plural, ...}` value, write a form for every plural category the language uses for whole
+   numbers, such as `one`, `few`, and `many` in Russian. List the Word terms you used, and where Word shows them, in
+   the folder's `GLOSSARY.md`.
+3. Register the folder in `packages/superdoc/src/core/i18n/messages/index.ts`.
+4. Run the package tests. They check that the folder and its `index.ts` cover every English area, that every key is
+   translated, that placeholders match, and that each plural has the language's forms. The string inventory records
+   every key in each language for review.
+
 ## Test your change
 
 Unit tests sit next to the source they cover. Test placement, fixture rules, and

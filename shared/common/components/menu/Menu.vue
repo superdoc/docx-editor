@@ -18,9 +18,15 @@ export interface MenuSection {
 }
 
 export interface MenuClasses {
+  section?: string;
+  separator?: string;
   item?: string;
+  itemDisabled?: string;
+  itemHighlighted?: string;
   icon?: string;
+  filledIcon?: string;
   label?: string;
+  shortcut?: string;
 }
 
 let menuCount = 0;
@@ -146,8 +152,8 @@ onMounted(() => {
     @pointerleave="highlighted = -1"
   >
     <template v-for="(section, sectionIndex) in sections" :key="section.id">
-      <div v-if="sectionIndex > 0" class="sd-menu__separator" role="separator"></div>
-      <div class="sd-menu__section" v-bind="section.attrs">
+      <div v-if="sectionIndex > 0" class="sd-menu__separator" :class="classes.separator" role="separator"></div>
+      <div class="sd-menu__section" :class="classes.section" v-bind="section.attrs">
         <button
           v-for="item in section.items"
           :id="itemId(item)"
@@ -159,6 +165,8 @@ onMounted(() => {
             classes.item,
             item.class,
             { 'sd-menu__item--disabled': item.disabled, 'sd-menu__item--highlighted': isHighlighted(item) },
+            item.disabled && classes.itemDisabled,
+            isHighlighted(item) && classes.itemHighlighted,
           ]"
           role="menuitem"
           :lang="item.lang"
@@ -169,11 +177,11 @@ onMounted(() => {
           @pointermove="onPointerMove(item)"
           @click="choose(item, $event)"
         >
-          <span class="sd-menu__icon" :class="classes.icon" aria-hidden="true"
+          <span class="sd-menu__icon" :class="[classes.icon, item.icon && classes.filledIcon]" aria-hidden="true"
             ><slot v-if="item.icon" name="icon" :item="item"></slot
           ></span>
           <span class="sd-menu__label" :class="classes.label">{{ item.label }}</span>
-          <span v-if="item.shortcut" class="sd-menu__shortcut">{{ item.shortcut }}</span>
+          <span v-if="item.shortcut" class="sd-menu__shortcut" :class="classes.shortcut">{{ item.shortcut }}</span>
           <svg v-if="item.submenu" class="sd-menu__chevron" viewBox="0 0 8 8" aria-hidden="true">
             <path d="M2.5 1 5.5 4 2.5 7" fill="none" stroke="currentColor" stroke-width="1.2" />
           </svg>

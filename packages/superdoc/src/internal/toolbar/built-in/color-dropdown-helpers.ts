@@ -14,7 +14,19 @@ type ColorDropdownButton = Pick<
   'name' | 'type' | 'command' | 'isCustomToolbarItem' | 'iconColor' | 'expand'
 >;
 
+const LEGACY_COLOR_GRID_CLASSES = {
+  none: 'none-option',
+  section: 'option-grid-ctn',
+  sectionLabel: 'option-grid-ctn__subtitle',
+  row: 'sd-option-row',
+  swatch: 'sd-option',
+  chip: 'sd-option__icon',
+  check: 'sd-option__check',
+};
+
 export const colorPickerProps = (t: SuperDocTranslate, hasNoneIcon = false) => ({
+  class: 'options-grid-wrap',
+  classes: LEGACY_COLOR_GRID_CLASSES,
   palette: defaultColorPalette((key) => t(`colors.${key}`)),
   itemRole: 'menuitemradio' as const,
   noneLabel: hasNoneIcon ? t('toolbar.colorNone') : undefined,
@@ -43,6 +55,6 @@ export const renderColorOptions = (
       autofocus: true,
       onSelect: handleSelect,
     },
-    { 'none-icon': () => h('span', { innerHTML: DropIcon }) },
+    { 'none-icon': () => h('span', { class: 'none-icon', innerHTML: DropIcon }) },
   );
 };

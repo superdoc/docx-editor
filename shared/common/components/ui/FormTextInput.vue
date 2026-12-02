@@ -10,6 +10,7 @@ withDefaults(
     type?: 'text' | 'search' | 'number' | 'password';
     size?: 'default' | 'compact';
     invalid?: boolean;
+    inputClass?: string;
   }>(),
   { type: 'text', size: 'default', invalid: false },
 );
@@ -42,6 +43,7 @@ defineExpose({
       v-model="model"
       :type="type"
       class="sd-form-field__input"
+      :class="inputClass"
       :aria-invalid="invalid ? 'true' : undefined"
       v-bind="inputAttrs"
     />

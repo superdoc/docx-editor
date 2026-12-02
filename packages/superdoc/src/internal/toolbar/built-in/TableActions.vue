@@ -36,7 +36,7 @@ const sections = computed<MenuSection[]>(() => {
       label: option.label,
       icon: option.icon,
       disabled: option.disabled,
-      class: { 'sd-disabled': option.disabled },
+      class: { 'sd-disabled': option.disabled, 'toolbar-table-actions__item--border': option.bottomBorder },
       attrs: { 'data-item': option.props?.['data-item'] || '', 'aria-label': option.props?.ariaLabel },
     });
     if (option.bottomBorder) {
@@ -54,8 +54,16 @@ const handleSelect = (item: MenuItem) => {
 </script>
 
 <template>
-  <Menu class="toolbar-table-actions" :sections="sections" :surface="false" :classes="ITEM_CLASSES" @select="handleSelect">
-    <template #icon="{ item }"><span class="toolbar-table-actions__glyph" v-html="item.icon"></span></template>
+  <Menu
+    class="toolbar-table-actions"
+    :sections="sections"
+    :surface="false"
+    :classes="ITEM_CLASSES"
+    @select="handleSelect"
+  >
+    <template #icon="{ item }"
+      ><span class="toolbar-table-actions__glyph toolbar-table-actions__icon-wrapper" v-html="item.icon"></span
+    ></template>
   </Menu>
 </template>
 

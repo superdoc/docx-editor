@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, it } from 'vite-plus/test';
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
-import { h, nextTick } from 'vue';
+import { defineComponent, h, nextTick, ref } from 'vue';
 import ColorPicker from '@superdoc/common/components/ColorPicker.vue';
 import ToolbarDropdown from './ToolbarDropdown.vue';
+import { renderColorOptions } from './color-dropdown-helpers';
 import { checkColorFor, defaultColorPalette, type ColorPickerPalette } from '@superdoc/common/helpers/color-palette';
 
 const swatch = (value: string) => ({ value, label: value });
@@ -228,5 +229,39 @@ describe('ColorPicker', () => {
     await press('Escape');
 
     expect(wrapper!.emitted('cancel')).toHaveLength(1);
+  });
+
+  it('keeps the pre-refactor color grid classes on the toolbar picker parts', () => {
+    const button = {
+      name: 'color',
+      type: 'dropdown',
+      command: 'setColor',
+      isCustomToolbarItem: false,
+      iconColor: ref('#111111'),
+      expand: ref(true),
+    };
+    const toolbar = { emitCommand: () => {}, superdoc: null, activeEditor: null };
+    const Host = defineComponent({
+      setup: () => () => renderColorOptions(toolbar as never, button as never, (key: string) => key, true),
+    });
+    wrapper = mount(Host);
+    const legacy = {
+      '.sd-color-picker': 'options-grid-wrap',
+      '.sd-color-picker__section': 'option-grid-ctn',
+      '.sd-color-picker__none': 'none-option',
+      '.sd-color-picker__none-icon > span': 'none-icon',
+      '.sd-color-picker__row': 'sd-option-row',
+      '.sd-color-picker__swatch': 'sd-option',
+      '.sd-color-picker__chip': 'sd-option__icon',
+      '.sd-color-picker__check': 'sd-option__check',
+    };
+    for (const [selector, oldClass] of Object.entries(legacy)) {
+      const parts = [wrapper.element, ...wrapper.element.querySelectorAll(selector)].filter((element) =>
+        element.matches(selector),
+      );
+      expect(parts.length, selector).toBeGreaterThan(0);
+      for (const part of parts) expect(part.classList, selector).toContain(oldClass);
+    }
+    expect(wrapper.findAll('.sd-option__check')).toHaveLength(1);
   });
 });

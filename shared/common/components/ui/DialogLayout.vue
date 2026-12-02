@@ -17,8 +17,17 @@ withDefaults(
     secondaryDisabled?: boolean;
     secondaryAttrs?: Record<string, string>;
     flush?: boolean;
+    classes?: {
+      header?: string;
+      heading?: string;
+      title?: string;
+      headerActions?: string;
+      close?: string;
+      body?: string;
+      footer?: string;
+    };
   }>(),
-  { as: 'section', primaryType: 'button' },
+  { as: 'section', primaryType: 'button', classes: () => ({}) },
 );
 
 const emit = defineEmits<{ close: []; primary: []; secondary: [] }>();
@@ -26,17 +35,22 @@ const emit = defineEmits<{ close: []; primary: []; secondary: [] }>();
 
 <template>
   <component :is="as" class="sd-dialog-content">
-    <header class="sd-dialog-header">
-      <div class="sd-dialog-heading">
-        <h2 :id="titleId" class="sd-dialog-title">{{ title }}</h2>
+    <header class="sd-dialog-header" :class="classes.header">
+      <div class="sd-dialog-heading" :class="classes.heading">
+        <h2 :id="titleId" class="sd-dialog-title" :class="classes.title">{{ title }}</h2>
         <p v-if="subtitle" class="sd-dialog-subtitle">{{ subtitle }}</p>
       </div>
-      <div v-if="$slots['header-actions'] || closeLabel" class="sd-dialog-header-actions">
+      <div
+        v-if="$slots['header-actions'] || closeLabel"
+        class="sd-dialog-header-actions"
+        :class="classes.headerActions"
+      >
         <slot name="header-actions" />
         <button
           v-if="closeLabel"
           type="button"
           class="sd-dialog-close"
+          :class="classes.close"
           :aria-label="closeLabel"
           :disabled="closeDisabled"
           @click="emit('close')"
@@ -45,10 +59,10 @@ const emit = defineEmits<{ close: []; primary: []; secondary: [] }>();
         </button>
       </div>
     </header>
-    <div class="sd-dialog-body" :class="{ 'sd-dialog-body--flush': flush }">
+    <div class="sd-dialog-body" :class="[{ 'sd-dialog-body--flush': flush }, classes.body]">
       <slot />
     </div>
-    <footer v-if="secondaryLabel || primaryLabel" class="sd-dialog-footer">
+    <footer v-if="secondaryLabel || primaryLabel" class="sd-dialog-footer" :class="classes.footer">
       <FormButton
         v-if="secondaryLabel"
         class="sd-dialog-secondary"

@@ -15,6 +15,18 @@ const props = withDefaults(
     noneAriaLabel?: string;
     itemRole?: 'button' | 'menuitemradio';
     autofocus?: boolean;
+    swatchAttrs?: (value: string | null) => Record<string, string>;
+    classes?: {
+      none?: string;
+      noneIcon?: string;
+      noneSwatch?: string;
+      section?: string;
+      sectionLabel?: string;
+      row?: string;
+      swatch?: string;
+      chip?: string;
+      check?: string;
+    };
   }>(),
   { selected: undefined, label: undefined, noneLabel: undefined, noneAriaLabel: undefined, itemRole: 'button' },
 );
@@ -59,8 +71,10 @@ const setItem = (element: unknown, index: number): void => {
 const isSelected = (swatch: ColorPickerSwatch): boolean => sameColor(props.selected, swatch.value);
 
 const selectionAttrs = (swatch: ColorPickerSwatch): Record<string, string | undefined> => {
-  if (props.itemRole === 'menuitemradio') return { role: 'menuitemradio', 'aria-checked': String(isSelected(swatch)) };
-  return { 'aria-pressed': props.selected === undefined ? undefined : String(isSelected(swatch)) };
+  const extra = props.swatchAttrs?.(swatch.value);
+  if (props.itemRole === 'menuitemradio')
+    return { ...extra, role: 'menuitemradio', 'aria-checked': String(isSelected(swatch)) };
+  return { ...extra, 'aria-pressed': props.selected === undefined ? undefined : String(isSelected(swatch)) };
 };
 
 const revealItem = (index: number): void => {
@@ -127,15 +141,17 @@ onMounted(async () => {
       :ref="(element) => setItem(element, 0)"
       type="button"
       class="sd-color-picker__none"
+      :class="classes?.none"
       :role="itemRole === 'menuitemradio' ? 'menuitem' : undefined"
       :aria-label="noneAriaLabel"
       :tabindex="activeIndex === 0 ? 0 : -1"
+      v-bind="swatchAttrs?.(null)"
       @focus="activeIndex = 0"
       @keydown="onKeydown($event, 0)"
       @click.stop.prevent="emit('select', null)"
     >
-      <span class="sd-color-picker__none-icon" aria-hidden="true">
-        <slot name="none-icon"><span class="sd-color-picker__none-swatch"></span></slot>
+      <span class="sd-color-picker__none-icon" :class="classes?.noneIcon" aria-hidden="true">
+        <slot name="none-icon"><span class="sd-color-picker__none-swatch" :class="classes?.noneSwatch"></span></slot>
       </span>
       <span>{{ noneLabel }}</span>
     </button>
@@ -143,20 +159,26 @@ onMounted(async () => {
       v-for="(section, sectionIndex) in layout.sections"
       :key="sectionIndex"
       class="sd-color-picker__section"
+      :class="classes?.section"
       :role="section.label ? 'group' : undefined"
       :aria-labelledby="section.label ? `${idPrefix}-section-${sectionIndex}` : undefined"
     >
-      <span v-if="section.label" :id="`${idPrefix}-section-${sectionIndex}`" class="sd-color-picker__section-label">
+      <span
+        v-if="section.label"
+        :id="`${idPrefix}-section-${sectionIndex}`"
+        class="sd-color-picker__section-label"
+        :class="classes?.sectionLabel"
+      >
         {{ section.label }}
       </span>
-      <div v-for="(row, rowIndex) in section.rows" :key="rowIndex" class="sd-color-picker__row">
+      <div v-for="(row, rowIndex) in section.rows" :key="rowIndex" class="sd-color-picker__row" :class="classes?.row">
         <button
           v-for="{ swatch, index } in row"
           :key="index"
           :ref="(element) => setItem(element, index)"
           type="button"
           class="sd-color-picker__swatch"
-          :class="{ 'sd-color-picker__swatch--selected': isSelected(swatch) }"
+          :class="[{ 'sd-color-picker__swatch--selected': isSelected(swatch) }, classes?.swatch]"
           :aria-label="swatch.label"
           :title="swatch.label"
           :tabindex="activeIndex === index ? 0 : -1"
@@ -165,10 +187,11 @@ onMounted(async () => {
           @keydown="onKeydown($event, index)"
           @click.stop.prevent="emit('select', swatch.value)"
         >
-          <span class="sd-color-picker__chip" :style="{ backgroundColor: swatch.value }"></span>
+          <span class="sd-color-picker__chip" :class="classes?.chip" :style="{ backgroundColor: swatch.value }"></span>
           <svg
             v-if="isSelected(swatch)"
             class="sd-color-picker__check"
+            :class="classes?.check"
             :style="{ color: checkColorFor(swatch.value) }"
             viewBox="0 0 448 512"
             aria-hidden="true"

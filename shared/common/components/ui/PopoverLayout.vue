@@ -4,6 +4,7 @@ const props = withDefaults(
     as?: 'div' | 'form';
     title?: string;
     titleClass?: string;
+    actionsClass?: string;
     ariaLabel?: string;
     density?: 'default' | 'compact';
     trapKeys?: boolean;
@@ -34,7 +35,7 @@ function onKeydown(event: KeyboardEvent): void {
   >
     <div v-if="title" class="sd-popover-title" :class="titleClass">{{ title }}</div>
     <slot />
-    <div v-if="$slots.actions" class="sd-popover-actions"><slot name="actions" /></div>
+    <div v-if="$slots.actions" class="sd-popover-actions" :class="actionsClass"><slot name="actions" /></div>
   </component>
 </template>
 

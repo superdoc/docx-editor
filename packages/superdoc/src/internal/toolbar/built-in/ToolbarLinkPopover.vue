@@ -10,7 +10,8 @@ import { useUiLang } from '../../../composables/use-ui-lang.js';
 import { executeFirstPartyCommandAsync } from '../../../public/ui/create-super-doc-ui.js';
 import type { CommandExecutionResult, SuperDocUI } from '../../../public/ui/types.js';
 
-type ToolbarLinkPopoverUI = Partial<Pick<SuperDocUI, 'selection' | 'toolbar' | 'document'>> & Pick<SuperDocUI, 'commands'>;
+type ToolbarLinkPopoverUI = Partial<Pick<SuperDocUI, 'selection' | 'toolbar' | 'document'>> &
+  Pick<SuperDocUI, 'commands'>;
 
 interface LinkItem {
   attributes?: Ref<{ href?: unknown } | undefined>;
@@ -76,6 +77,22 @@ const props = defineProps({
     default: null,
   },
 });
+const LEGACY_LINK_INPUT_CLASSES = {
+  row: 'input-row',
+  textRow: 'text-input-row',
+  urlRow: 'url-input-row',
+  icon: 'input-icon',
+  textIcon: 'text-input-icon',
+  inputInvalid: 'sd-error',
+  open: 'open-link-icon',
+  openDisabled: 'sd-disabled',
+  actions: 'input-row link-buttons',
+  remove: 'remove-btn',
+  apply: 'sd-submit-btn',
+  applyDisabled: 'disable-btn',
+  message: 'sd-error',
+  anchor: 'input-row clickable',
+};
 const { isHighContrastMode } = useHighContrastMode();
 const { t } = useSuperDocI18n();
 const uiLang = useUiLang();
@@ -221,6 +238,7 @@ const navigateToAnchor = async () => {
     v-model:text="text"
     v-model:url="rawUrl"
     :class="{ 'high-contrast': isHighContrastMode }"
+    :classes="LEGACY_LINK_INPUT_CLASSES"
     :lang="uiLang.surface"
     :mode="mode"
     :translate="translate"

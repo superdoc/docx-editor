@@ -24,8 +24,35 @@ const props = withDefaults(
     autofocus?: 'text' | 'url' | 'none';
     density?: 'default' | 'compact';
     trapKeys?: boolean;
+    classes?: {
+      title?: string;
+      row?: string;
+      textRow?: string;
+      urlRow?: string;
+      icon?: string;
+      textIcon?: string;
+      input?: string;
+      inputInvalid?: string;
+      open?: string;
+      openDisabled?: string;
+      actions?: string;
+      remove?: string;
+      apply?: string;
+      applyDisabled?: string;
+      message?: string;
+      anchor?: string;
+    };
   }>(),
-  { busy: false, urlInvalid: false, error: '', status: '', autofocus: 'text', density: 'default', trapKeys: false },
+  {
+    busy: false,
+    urlInvalid: false,
+    error: '',
+    status: '',
+    autofocus: 'text',
+    density: 'default',
+    trapKeys: false,
+    classes: () => ({}),
+  },
 );
 
 const emit = defineEmits<{
@@ -44,6 +71,7 @@ const TITLE_KEYS = {
 } as const satisfies Record<string, LinkPopoverStringKey>;
 
 const title = computed(() => props.translate(TITLE_KEYS[props.mode]));
+const titleClass = computed(() => ['link-title', props.classes.title].filter(Boolean).join(' '));
 const readonly = computed(() => props.mode === 'view');
 const fieldSize = computed(() => (props.density === 'compact' ? 'compact' : 'default'));
 const anchorName = computed(() => (url.value.startsWith('#_') ? url.value.substring(2) : url.value));
@@ -62,12 +90,13 @@ onMounted(() => {
   <PopoverLayout
     class="sd-link-popover link-input-ctn"
     :title="title"
-    title-class="link-title"
+    :title-class="titleClass"
+    :actions-class="classes.actions"
     :density="density"
     :trap-keys="trapKeys"
     @cancel="emit('cancel')"
   >
-    <div v-if="mode === 'anchor'" class="go-to-anchor">
+    <div v-if="mode === 'anchor'" class="go-to-anchor" :class="classes.anchor">
       <a href="#" @click.stop.prevent="emit('go-to-anchor')">{{ translate('goToAnchor', { anchor: anchorName }) }}</a>
     </div>
 
@@ -76,20 +105,25 @@ onMounted(() => {
         ref="textInput"
         v-model="text"
         name="text"
+        :class="[classes.row, classes.textRow]"
+        :input-class="classes.input"
         :size="fieldSize"
         :readonly="readonly"
         :placeholder="translate('textPlaceholder')"
         data-sd-link-text
         @keydown.enter.stop.prevent="emit('apply')"
       >
-        <template #leading><span class="sd-link-popover__text-icon">T</span></template>
+        <template #leading
+          ><span class="sd-link-popover__text-icon" :class="[classes.icon, classes.textIcon]">T</span></template
+        >
       </FormTextInput>
 
-      <div class="sd-link-popover__url-row">
+      <div class="sd-link-popover__url-row" :class="[classes.row, classes.urlRow]">
         <FormTextInput
           ref="urlInput"
           v-model="url"
           name="link"
+          :input-class="[classes.input, urlInvalid && classes.inputInvalid].filter(Boolean).join(' ')"
           :size="fieldSize"
           :readonly="readonly"
           :invalid="urlInvalid"
@@ -99,7 +133,14 @@ onMounted(() => {
           @keydown.enter.stop.prevent="emit('apply')"
         >
           <template #leading>
-            <svg class="sd-link-popover__link-icon" viewBox="0 0 640 512" width="13" height="13" fill="currentColor">
+            <svg
+              class="sd-link-popover__link-icon"
+              :class="classes.icon"
+              viewBox="0 0 640 512"
+              width="13"
+              height="13"
+              fill="currentColor"
+            >
               <path
                 d="M579.8 267.7c56.5-56.5 56.5-148 0-204.5c-50-50-128.8-56.5-186.3-15.4l-1.6 1.1c-14.4 10.3-17.7 30.3-7.4 44.6s30.3 17.7 44.6 7.4l1.6-1.1c32.1-22.9 76-19.3 103.8 8.6c31.5 31.5 31.5 82.5 0 114L422.3 334.8c-31.5 31.5-82.5 31.5-114 0c-27.9-27.9-31.5-71.8-8.6-103.8l1.1-1.6c10.3-14.4 6.9-34.4-7.4-44.6s-34.4-6.9-44.6 7.4l-1.1 1.6C206.5 251.2 213 330 263 380c56.5 56.5 148 56.5 204.5 0L579.8 267.7zM60.2 244.3c-56.5 56.5-56.5 148 0 204.5c50 50 128.8 56.5 186.3 15.4l1.6-1.1c14.4-10.3 17.7-30.3 7.4-44.6s-30.3-17.7-44.6-7.4l-1.6 1.1c-32.1 22.9-76 19.3-103.8-8.6C81.6 376 81.6 325 113.1 293.5L225.7 180.9c31.5-31.5 82.5-31.5 114 0c27.9 27.9 31.5 71.8 8.6 103.9l-1.1 1.6c-10.3 14.4-6.9 34.4 7.4 44.6s34.4 6.9 44.6-7.4l1.1-1.6C433.5 260.8 427 182 377 132c-56.5-56.5-148-56.5-204.5 0L60.2 244.3z"
               />
@@ -109,6 +150,7 @@ onMounted(() => {
         <button
           type="button"
           class="sd-link-popover__open"
+          :class="[classes.open, openDisabled && classes.openDisabled]"
           :disabled="openDisabled"
           :title="translate('openLink')"
           :aria-label="translate('openLink')"
@@ -124,13 +166,28 @@ onMounted(() => {
       </div>
     </template>
 
-    <p v-if="error" role="alert" class="sd-link-popover__message sd-link-popover__message--error">{{ error }}</p>
-    <p v-if="status" role="status" class="sd-link-popover__message sd-link-popover__message--error">{{ status }}</p>
+    <p
+      v-if="error"
+      role="alert"
+      class="sd-link-popover__message sd-link-popover__message--error"
+      :class="classes.message"
+    >
+      {{ error }}
+    </p>
+    <p
+      v-if="status"
+      role="status"
+      class="sd-link-popover__message sd-link-popover__message--error"
+      :class="classes.message"
+    >
+      {{ status }}
+    </p>
 
     <template v-if="mode === 'add' || mode === 'edit'" #actions>
       <FormButton
         v-if="mode === 'edit'"
         variant="secondary"
+        :class="classes.remove"
         :size="fieldSize"
         :disabled="busy"
         data-item="btn-link-remove"
@@ -141,6 +198,7 @@ onMounted(() => {
       </FormButton>
       <FormButton
         variant="primary"
+        :class="[classes.apply, (!canApply || busy) && classes.applyDisabled]"
         :size="fieldSize"
         :disabled="!canApply || busy"
         :title="applyTitle"

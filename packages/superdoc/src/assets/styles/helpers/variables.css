@@ -105,6 +105,7 @@
   --sd-ui-tooltip-text: #ffffff;
   --sd-ui-tooltip-radius: var(--sd-radius-100);
   --sd-ui-tooltip-shadow: 0 3px 12px rgba(0, 0, 0, 0.28);
+  --sd-ui-tooltip-arrow-display: block;
 
   /* UI: toolbar — cascades from semantic tier */
   --sd-ui-toolbar-height: 32px;

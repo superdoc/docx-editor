@@ -266,6 +266,7 @@ onBeforeUnmount(() => {
 }
 
 .sd-tooltip-arrow {
+  display: var(--sd-ui-tooltip-arrow-display, block);
   position: absolute;
   left: 50%;
   bottom: -5px;

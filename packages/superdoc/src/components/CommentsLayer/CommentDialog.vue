@@ -1,43 +1,11 @@
-<script lang="ts">
-type CommentEditSession = {
-  owner: object | null;
-  submission: symbol | null;
-  applicationPending: { value: boolean };
-  thread: object;
-  canResume: () => boolean;
-  isRecipientCurrent: () => boolean;
-  failure: string;
-  reportFailure: (failure: string) => void;
-};
-type CommentReplySession = {
-  owner: object | null;
-  threadId: string | undefined;
-  fileId: string | null | undefined;
-  canResume: () => boolean;
-  isRecipientCurrent: () => boolean;
-  draftRevision: number;
-  open: boolean;
-  submitting: boolean;
-  failure: string;
-  publish: (session: CommentReplySession, submissionOnly?: boolean) => void;
-};
-
-const commentEditSessions = new WeakMap<object, CommentEditSession>();
-const commentReplySessions = new WeakMap<object, CommentReplySession>();
-</script>
-
 <script setup lang="ts">
 import { computed, ref, shallowRef, onMounted, onBeforeUnmount, nextTick, watch } from 'vue';
 import type { ComponentPublicInstance, PropType, Ref } from 'vue';
 import { storeToRefs } from 'pinia';
 import { useSuperDocInstance } from '../../composables/use-superdoc-instance';
 import { getSuperDocUiOwnerId } from '../../core/superdoc-ui-owner.js';
-import type { SuperDoc } from '../../core/SuperDoc.js';
-import type { Editor, User } from '../../core/types/index.js';
-import { useCommentsStore, type CommentsStoreEditor } from '../../stores/comments-store';
+import { useCommentsStore } from '../../stores/comments-store';
 import { useSuperdocStore } from '../../stores/superdoc-store';
-import type { V2CommentMutationOutcome } from '../../stores/helpers/v2-review-adapters.js';
-import { superdocIcons } from '../../icons.js';
 import {
   getPreferredCommentFocusTargetClientY,
   getVisibleThreadAnchorClientY,
@@ -47,173 +15,57 @@ import {
 import InternalDropdown from './InternalDropdown.vue';
 import CommentHeader from './CommentHeader.vue';
 import CommentInput from './CommentInput.vue';
+import CommentCardBody from './CommentCardBody.vue';
+import CommentCollapsedReplies from './CommentCollapsedReplies.vue';
+import CommentComposer from './CommentComposer.vue';
+import CommentFormActions from './CommentFormActions.vue';
+import CommentResolvedBadge from './CommentResolvedBadge.vue';
 import { COMMENT_RECONCILIATION_TOKEN, type CommentModel } from './use-comment';
-import { isCommentResolved, type TrackedChangeDetailLine } from './comment-params';
+import { isCommentResolved } from './comment-params';
 import { useSuperDocI18n } from '../../composables/use-superdoc-i18n.js';
 import { useUiLang } from '../../composables/use-ui-lang.js';
-import { trackedChangeCardSummary, trackedChangeLabelText } from './tracked-change-review-text.js';
-import Avatar from '../general/Avatar.vue';
+import { trackedChangeLabelText } from './tracked-change-review-text.js';
 import { renderCommentHtml } from './comment-urls.js';
 import { commentBodyAsHtml } from './comment-text-html.js';
 import { isFiniteNumber } from '../../helpers/is-finite-number.js';
 import {
-  trackedChangeRowSideGroup,
-  type TrackedChangeSideGroup,
-} from '../../stores/helpers/tracked-change-thread-index.js';
-
-type PositionBounds = { top?: number; left?: number; right?: number; bottom?: number };
-
-type PositionEntry = {
-  kind?: string;
-  storyKey?: string;
-  pageIndex?: number | null;
-  start?: number;
-  end?: number;
-  bounds?: PositionBounds | null;
-};
-
-type MutationOutcome = {
-  noticeKey?: V2CommentMutationOutcome['noticeKey'];
-  ok?: boolean;
-  success?: boolean;
-  reason?: string | null;
-  code?: string;
-  detail?: unknown;
-};
-
-type CapabilityState = { canWrite?: boolean; canDecide?: boolean; reason?: string | null };
-
-type V2CommentsAdapter = {
-  documentId?: string | null;
-  focusComment(comment: CommentModel): Promise<MutationOutcome | undefined>;
-  getCapabilityState?(command: string | null): CapabilityState | null | undefined;
-};
-
-type V2TrackedChangesAdapter = {
-  focusTrackedChange(
-    target: CommentModel | Record<string, unknown> | string | null | undefined,
-  ): Promise<MutationOutcome | undefined>;
-  getCapabilityState?(): CapabilityState | null | undefined;
-};
-
-type V2Host = NonNullable<CommentsStoreEditor['host']> & {
-  subscribe?(listener: () => void): (() => void) | undefined;
-};
-
-type DialogEditor = Editor & {
-  documentId?: string;
-  host?: V2Host | null;
-};
-
-type V2TrackedChangeCommentTarget = {
-  kind: 'trackedChange';
-  trackedChangeId: string;
-  story?: CommentModel['trackedChangeStory'];
-  side?: TrackedChangeSideGroup;
-};
-
-type CommentsHost = Parameters<CommentModel['setIsInternal']>[0]['superdoc'];
-
-type DialogSuperDoc = Pick<SuperDoc, 'interactionConfig' | 'on' | 'off' | 'focus'> & {
-  emit: CommentsHost['emit'];
-  activeEditor: DialogEditor | null;
-  config: SuperDoc['config'];
-  users: Array<User & { access?: string | { role?: string } | null }>;
-};
-
-type DialogComponentProxy = ComponentPublicInstance & { $superdoc: DialogSuperDoc };
-
-type FocusableInput = { focus?: (options?: FocusOptions) => void };
-
-type ClickOutsideEvent = MouseEvent & { target: Node & Partial<Pick<Element, 'closest'>> };
-
-type TrackedChangeDecision = 'accept' | 'reject';
-
-type TrackedChangeDecisionFailure = { decision: TrackedChangeDecision; reason: string | null };
-
-type DialogCommentsStore = {
-  addComment(params: {
-    superdoc: DialogSuperDoc;
-    comment: CommentModel;
-    builtInAction?: boolean;
-  }): Promise<MutationOutcome> | MutationOutcome;
-  cancelComment(superdoc: DialogSuperDoc): void;
-  deleteComment(params: {
-    superdoc: DialogSuperDoc;
-    commentId: string | undefined;
-    builtInAction?: boolean;
-  }): Promise<MutationOutcome> | MutationOutcome;
-  getCommentAliasIds(commentOrId: CommentModel | string): Array<string | null>;
-  getCommentDocumentId(comment: CommentModel): string | null;
-  removePendingComment(superdoc: DialogSuperDoc): void;
-  requestInstantSidebarAlignment(targetY?: number | null, threadId?: string | null, instanceId?: string | null): void;
-  resolveCommentPositionEntry(commentOrId: CommentModel | string): {
-    key: string | null;
-    entry: PositionEntry | null;
-  };
-  clearInstantSidebarAlignment(): void;
-  setActiveFloatingCommentInstance(instanceId?: string | null): void;
-  getTrackedChangeThread(parentComment: CommentModel): readonly CommentModel[];
-  getComment(id: string): Record<string, unknown> | null | undefined;
-  setActiveComment(superdoc: DialogSuperDoc, id: string | null | undefined): void;
-  beginExplicitCommentActivation(): void;
-  replyingCommentId: string | null;
-  getPendingComment(params: {
-    documentId?: string | null;
-    isInternal?: boolean;
-    parentCommentId?: string | null;
-    selection?: ReturnType<CommentModel['selection']['getValues']>;
-  }): CommentModel;
-  replyCommentV2(params: {
-    superdoc: DialogSuperDoc;
-    parentCommentId: string | null;
-    text: string;
-    mentions?: CommentModel['mentions'];
-    trackedChangeTarget?: V2TrackedChangeCommentTarget;
-    actionIsCurrent?: () => boolean;
-    actionDraft?: object;
-  }): Promise<MutationOutcome>;
-  editCommentV2(params: {
-    superdoc: DialogSuperDoc;
-    commentId: string | undefined;
-    text: string;
-    actionIsCurrent?: () => boolean;
-    actionDraft?: object;
-  }): Promise<MutationOutcome>;
-  resolveCommentV2(params: { superdoc: DialogSuperDoc; commentId: string | undefined }): Promise<MutationOutcome>;
-  reopenCommentV2(params: { superdoc: DialogSuperDoc; commentId: string | undefined }): Promise<MutationOutcome>;
-  decideTrackedChangeFromSidebar(params: {
-    superdoc: DialogSuperDoc;
-    comment: CommentModel;
-    decision: TrackedChangeDecision;
-  }): Promise<MutationOutcome> | MutationOutcome;
-  commentsList: CommentModel[];
-  lastUpdate?: Date;
-  viewingVisibility: { documentMode: string };
-};
-
-type DialogCommentsStoreRefs = {
-  suppressInternalExternal: Ref<boolean>;
-  getConfig: Ref<{ readOnly?: boolean; allowResolve?: boolean }>;
-  activeComment: Ref<string | null | undefined>;
-  isActiveCommentFromCaret: Ref<boolean>;
-  activeFloatingCommentInstanceId: Ref<string | null>;
-  floatingCommentsOffset: Ref<number>;
-  pendingComment: Ref<CommentModel | null>;
-  currentCommentText: Ref<string>;
-  currentCommentMentions: Ref<CommentModel['mentions']>;
-  editingCommentId: Ref<string | null | undefined>;
-  editorCommentPositions: Ref<Record<string, PositionEntry | null | undefined>>;
-  isCommentHighlighted: Ref<boolean>;
-};
+  commentEditSessions,
+  commentReplySessions,
+  type CommentEditSession,
+  type CommentReplySession,
+} from './comment-dialog-sessions';
+import type {
+  ClickOutsideEvent,
+  DialogCommentsStore,
+  DialogCommentsStoreRefs,
+  DialogComponentProxy,
+  DialogEditor,
+  DialogSuperDoc,
+  FocusableInput,
+  MutationOutcome,
+  PositionEntry,
+  TrackedChangeDecision,
+  TrackedChangeDecisionFailure,
+  V2CommentsAdapter,
+  V2TrackedChangesAdapter,
+} from './comment-dialog-types';
+import { CLICK_OUTSIDE_IGNORED_SELECTORS, findIgnoredElementByGeometry } from './comment-dialog-click-outside';
+import {
+  getCommentFocusThreadId,
+  getV2ExistingReplyParentId,
+  getV2TrackedChangeCommentTarget,
+  trackedChangeStoryType,
+} from './comment-thread-targets';
+import { isDialogAlreadyAlignedWithTarget, shouldIncludeThreadAlias } from './comment-thread-geometry';
+import { useCommentV2Capabilities } from './use-comment-v2-capabilities';
 
 const emit = defineEmits<{
-  'click-outside': [];
   ready: [payload: { commentId: string | null | undefined; elementRef: Ref<HTMLElement | null> }];
   'dialog-exit': [];
   resize: [];
 }>();
-const { formatCommentDate, t } = useSuperDocI18n();
+const i18n = useSuperDocI18n();
+const { t } = i18n;
 const uiLang = useUiLang();
 
 const props = defineProps({
@@ -300,44 +152,6 @@ const isInternal = ref(true);
 const commentInput = ref<FocusableInput | null>(null);
 const editCommentInputs = ref(new Map<string, FocusableInput>());
 const trackedChangeDecisionFailure = ref<TrackedChangeDecisionFailure | null>(null);
-const CLICK_OUTSIDE_HIT_TOLERANCE_PX = 3;
-const CLICK_OUTSIDE_HIT_SAMPLE_OFFSETS = [
-  [0, 0],
-  [-CLICK_OUTSIDE_HIT_TOLERANCE_PX, 0],
-  [CLICK_OUTSIDE_HIT_TOLERANCE_PX, 0],
-  [0, -CLICK_OUTSIDE_HIT_TOLERANCE_PX],
-  [0, CLICK_OUTSIDE_HIT_TOLERANCE_PX],
-];
-const TRACKED_CHANGE_PREVIEW_MAX_PX = 90;
-
-const trackedChangeImagePreviewStyle = (preview: CommentModel['trackedChangeImagePreview']) => {
-  const width = isFiniteNumber(preview?.width) ? preview.width : null;
-  const height = isFiniteNumber(preview?.height) ? preview.height : null;
-  if (!width || !height || width <= 0 || height <= 0) return {};
-  const scale = Math.min(TRACKED_CHANGE_PREVIEW_MAX_PX / width, TRACKED_CHANGE_PREVIEW_MAX_PX / height, 1);
-  return {
-    width: `${Math.max(1, Math.round(width * scale))}px`,
-    height: `${Math.max(1, Math.round(height * scale))}px`,
-  };
-};
-const CLICK_OUTSIDE_IGNORED_SELECTORS = [
-  '.superdoc__tools [data-id="is-tool"]',
-  '.comments-dropdown__option-label',
-  '.comments-dropdown__menu',
-  '.comments-dropdown__option',
-  '.comments-dropdown__option-icon',
-  '.comments-dropdown__trigger',
-  '.superdoc-comment-highlight',
-  '.sd-editor-comment-highlight',
-  '.sd-editor-tracked-change-highlight',
-  '[data-track-change-id]',
-  '.track-insert',
-  '.track-insert-dec',
-  '.track-delete',
-  '.track-delete-dec',
-  '.track-format',
-  '.track-format-dec',
-].join(',');
 
 const setEditCommentInputRef = (commentId: string | undefined) => (el: Element | ComponentPublicInstance | null) => {
   if (!commentId) return;
@@ -353,146 +167,11 @@ const setEditCommentInputRef = (commentId: string | undefined) => (el: Element |
   }
 };
 
-const elementContainsClickPoint = (element: HTMLElement, clientX: number, clientY: number) => {
-  const rect = element?.getBoundingClientRect?.();
-  if (
-    !rect ||
-    ![rect.left, rect.top, rect.right, rect.bottom].every(Number.isFinite) ||
-    rect.width <= 0 ||
-    rect.height <= 0
-  ) {
-    return false;
-  }
-
-  return CLICK_OUTSIDE_HIT_SAMPLE_OFFSETS.some(([offsetX, offsetY]) => {
-    const sampleX = clientX + offsetX;
-    const sampleY = clientY + offsetY;
-    return sampleX >= rect.left && sampleX <= rect.right && sampleY >= rect.top && sampleY <= rect.bottom;
-  });
-};
-
-const findIgnoredElementByGeometry = (clientX: number, clientY: number) => {
-  if (!Number.isFinite(clientX) || !Number.isFinite(clientY)) {
-    return null;
-  }
-
-  const ignoredElements = document.querySelectorAll(CLICK_OUTSIDE_IGNORED_SELECTORS);
-  for (const element of Array.from(ignoredElements)) {
-    if (element instanceof HTMLElement && elementContainsClickPoint(element, clientX, clientY)) {
-      return element;
-    }
-  }
-
-  return null;
-};
-
 const focusEditInput = (commentId: string) => {
   const input = editCommentInputs.value.get(commentId);
   input?.focus?.();
 };
 const commentDialogElement = ref<HTMLElement | null>(null);
-
-const trackedChangeStoryType = (story: CommentModel['trackedChangeStory']) =>
-  typeof story === 'object' ? story?.storyType : undefined;
-
-const getCommentFocusThreadId = (comment: CommentModel) => {
-  if (isCommentResolved(comment)) {
-    return comment.commentId;
-  }
-
-  return comment.importedId || comment.commentId;
-};
-
-const getV2ExistingReplyParentId = (comment: CommentModel | null | undefined) => {
-  if (!comment) return null;
-  if (comment.trackedChange && comment.trackedChangeCanonicalId != null) {
-    return String(comment.trackedChangeCanonicalId);
-  }
-  if (comment.commentId != null) return String(comment.commentId);
-  return null;
-};
-
-const getV2TrackedChangeCommentTarget = (comment: CommentModel) => {
-  if (!comment?.trackedChange) return null;
-  const trackedChangeId = getV2ExistingReplyParentId(comment);
-  if (!trackedChangeId) return null;
-
-  const target: V2TrackedChangeCommentTarget = { kind: 'trackedChange', trackedChangeId };
-  if (comment.trackedChangeStory) target.story = comment.trackedChangeStory;
-  const side = trackedChangeRowSideGroup(comment);
-  if (side) target.side = side;
-  return target;
-};
-
-const getEntryBoundsCoordinate = (entry: PositionEntry | null | undefined, coordinate: keyof PositionBounds) => {
-  const value = entry?.bounds?.[coordinate];
-  return isFiniteNumber(value) ? value : null;
-};
-
-const entriesShareLine = (
-  entry: PositionEntry | null | undefined,
-  candidateEntry: PositionEntry | null | undefined,
-) => {
-  if (!entry || !candidateEntry) return false;
-  if (entry.pageIndex !== candidateEntry.pageIndex) return false;
-
-  const entryTop = getEntryBoundsCoordinate(entry, 'top');
-  const candidateTop = getEntryBoundsCoordinate(candidateEntry, 'top');
-
-  return entryTop != null && candidateTop != null && Math.abs(entryTop - candidateTop) < 0.5;
-};
-
-const entriesOverlapHorizontalSpan = (
-  entry: PositionEntry | null | undefined,
-  candidateEntry: PositionEntry | null | undefined,
-) => {
-  const entryLeft = getEntryBoundsCoordinate(entry, 'left');
-  const candidateLeft = getEntryBoundsCoordinate(candidateEntry, 'left');
-  const entryRight = getEntryBoundsCoordinate(entry, 'right');
-  const candidateRight = getEntryBoundsCoordinate(candidateEntry, 'right');
-
-  if (entryLeft == null || candidateLeft == null || entryRight == null || candidateRight == null) {
-    return false;
-  }
-
-  return candidateLeft < entryRight && entryLeft < candidateRight;
-};
-
-const entriesOverlapRange = (
-  entry: PositionEntry | null | undefined,
-  candidateEntry: PositionEntry | null | undefined,
-) => {
-  const entryStart = entry?.start;
-  const entryEnd = entry?.end;
-  const candidateStart = candidateEntry?.start;
-  const candidateEnd = candidateEntry?.end;
-
-  if (
-    !isFiniteNumber(entryStart) ||
-    !isFiniteNumber(entryEnd) ||
-    !isFiniteNumber(candidateStart) ||
-    !isFiniteNumber(candidateEnd)
-  ) {
-    return false;
-  }
-
-  return candidateStart <= entryEnd && entryStart <= candidateEnd;
-};
-
-const shouldIncludeThreadAlias = (
-  entry: PositionEntry | null | undefined,
-  candidateEntry: PositionEntry | null | undefined,
-) => {
-  if (!entry || !candidateEntry) return false;
-  if (entry.kind && candidateEntry.kind && entry.kind !== candidateEntry.kind) return false;
-  if (entry.storyKey && candidateEntry.storyKey && entry.storyKey !== candidateEntry.storyKey) return false;
-  if (candidateEntry.start === entry.start && candidateEntry.end === entry.end) return true;
-  return (
-    entriesShareLine(entry, candidateEntry) &&
-    entriesOverlapHorizontalSpan(entry, candidateEntry) &&
-    entriesOverlapRange(entry, candidateEntry)
-  );
-};
 
 const getThreadHighlightLookupIds = (commentOrId: CommentModel) => {
   const lookupIds = new Set(getCommentAliasIds(commentOrId));
@@ -515,19 +194,6 @@ const getThreadHighlightLookupIds = (commentOrId: CommentModel) => {
   return [...lookupIds];
 };
 
-const isDialogAlreadyAlignedWithTarget = (
-  dialogElement: HTMLElement | null,
-  targetClientY: number | null,
-  tolerancePx = 24,
-) => {
-  if (!isFiniteNumber(targetClientY) || typeof dialogElement?.getBoundingClientRect !== 'function') {
-    return false;
-  }
-
-  const dialogTop = dialogElement.getBoundingClientRect().top;
-  return Number.isFinite(dialogTop) && Math.abs(dialogTop - targetClientY) <= tolerancePx;
-};
-
 const currentFloatingInstanceId = computed(() => {
   return props.floatingInstanceId ?? props.comment.commentId ?? null;
 });
@@ -546,30 +212,6 @@ const isDialogActive = computed(() => {
   }
 
   return activeFloatingCommentInstanceId.value === props.floatingInstanceId;
-});
-
-const resolvedBadgeLabel = computed(() => {
-  if (!isCommentResolved(props.comment)) return null;
-  if (!props.comment.trackedChange) return t('comments.resolved');
-  return props.comment.trackedChangeDecision === 'reject' ? t('comments.rejected') : t('comments.accepted');
-});
-
-const resolutionActor = computed(() => {
-  if (!resolvedBadgeLabel.value || props.comment.trackedChange) return null;
-  return (
-    [props.comment.resolvedByName, props.comment.resolvedByEmail, props.comment.resolvedById]
-      .find((value) => typeof value === 'string' && value.trim())
-      ?.trim() ?? null
-  );
-});
-
-const resolutionTime = computed(() => {
-  if (!resolvedBadgeLabel.value || props.comment.trackedChange) return null;
-  const value = props.comment.resolvedTime;
-  if (typeof value !== 'number' || !Number.isFinite(value)) return null;
-  const date = new Date(value);
-  if (!Number.isFinite(date.getTime())) return null;
-  return { text: formatCommentDate(value), datetime: date.toISOString() };
 });
 
 const isPendingNewComment = computed(() => {
@@ -627,6 +269,30 @@ const hasApplicationAction = () => {
   const ui = proxy.$superdoc.config.ui;
   return Boolean(ui && typeof ui.comments === 'object' && typeof ui.comments?.onAction === 'function');
 };
+const readV2CommentsAdapter = () =>
+  (proxy.$superdoc?.activeEditor?.v2Comments as V2CommentsAdapter | null | undefined) ?? null;
+const readV2TrackedChangesAdapter = () =>
+  (proxy.$superdoc?.activeEditor?.v2TrackedChanges as V2TrackedChangesAdapter | null | undefined) ?? null;
+const {
+  refreshActiveEditor,
+  isV2Mode,
+  v2CommentsAdapter,
+  v2WriteCapability,
+  isV2WriteDisabled,
+  v2ReplyDisabledReason,
+  getDecisionDisabledReason,
+  getReopenDisabledReason,
+  v2OverflowWriteDisabledReason,
+} = useCommentV2Capabilities({
+  proxy,
+  documentMode: () => commentsStore.viewingVisibility.documentMode,
+  isPendingNewComment,
+  isSubmittingReply,
+  isSubmittingApplicationAction,
+  commentsAreReadOnly,
+  readV2CommentsAdapter,
+  readV2TrackedChangesAdapter,
+});
 watch(
   [currentCommentText, currentCommentMentions],
   () => {
@@ -747,11 +413,8 @@ const renderedCommentTexts = computed(
   () => new Map(comments.value.map((comment) => [comment.commentId, renderCommentHtml(commentBodyAsHtml(comment))])),
 );
 
-const i18n = useSuperDocI18n();
 const trackedChangeLabelFor = (comment: CommentModel) =>
   trackedChangeLabelText(i18n, comment.trackedChangeLabelMessage, comment.trackedChangeLabel);
-const detailLineLabelFor = (line: TrackedChangeDetailLine) =>
-  trackedChangeLabelText(i18n, line.labelMessage, line.label);
 
 const handleDialogClick = (event: MouseEvent) => {
   if (event.target instanceof Element && event.target.closest('.comment a[href]')) return;
@@ -775,6 +438,10 @@ const bodyOverflowClass = computed(() => ({
   'is-truncated': shouldTruncate.value,
   'is-scrollable': textExpanded.value && isTextOverflowing.value,
 }));
+const overflowToggle = computed(() => {
+  if (!isTextOverflowing.value) return null;
+  return shouldTruncate.value ? 'more' : 'less';
+});
 const toggleTruncation = () => {
   textExpanded.value = !textExpanded.value;
   nextTick(() => emit('resize'));
@@ -908,8 +575,7 @@ const hasTextContent = computed(() => {
 const setFocus = async () => {
   commentsStore.beginExplicitCommentActivation();
   const editor = proxy.$superdoc.activeEditor;
-  const v2Adapter =
-    editor?.editorVersion === 2 ? ((editor?.v2Comments as V2CommentsAdapter | null | undefined) ?? null) : null;
+  const v2Adapter = editor?.editorVersion === 2 ? readV2CommentsAdapter() : null;
   const isTrackedChange = Boolean(props.comment?.trackedChange);
   const targetClientY = getPreferredCommentFocusTargetClientY();
   const isInstanceScopedDialog = props.floatingInstanceId != null;
@@ -926,7 +592,7 @@ const setFocus = async () => {
         : null;
     const trackedChangeAdapter =
       editor?.editorVersion === 2 && (isTrackedChange || linkedTrackedChangeId != null)
-        ? ((editor?.v2TrackedChanges as V2TrackedChangesAdapter | null | undefined) ?? null)
+        ? readV2TrackedChangesAdapter()
         : null;
     const linkedTrackedChange = linkedTrackedChangeId != null ? commentsStore.getComment(linkedTrackedChangeId) : null;
     const trackedChangeTarget = isTrackedChange
@@ -1197,111 +863,6 @@ const handleAddComment = async () => {
       nextTick(() => emit('resize'));
     });
 };
-
-const activeEditorRevision = ref(0);
-const v2CapabilityRevision = ref(0);
-const refreshActiveEditor = () => {
-  activeEditorRevision.value += 1;
-};
-const isV2Mode = computed(() => {
-  void activeEditorRevision.value;
-  return proxy.$superdoc?.activeEditor?.editorVersion === 2;
-});
-const v2CommentsAdapter = computed(() => {
-  void activeEditorRevision.value;
-  return isV2Mode.value
-    ? ((proxy.$superdoc?.activeEditor?.v2Comments as V2CommentsAdapter | null | undefined) ?? null)
-    : null;
-});
-const v2TrackedChangesAdapter = computed(() => {
-  void activeEditorRevision.value;
-  return isV2Mode.value
-    ? ((proxy.$superdoc?.activeEditor?.v2TrackedChanges as V2TrackedChangesAdapter | null | undefined) ?? null)
-    : null;
-});
-watch(
-  () => {
-    void activeEditorRevision.value;
-    return isV2Mode.value ? (proxy.$superdoc?.activeEditor?.host ?? null) : null;
-  },
-  (host, _previous, onCleanup) => {
-    v2CapabilityRevision.value += 1;
-    const unsubscribe = host?.subscribe?.(() => {
-      v2CapabilityRevision.value += 1;
-    });
-    onCleanup(() => unsubscribe?.());
-  },
-  { immediate: true },
-);
-const v2WriteCapability = computed(() => {
-  void v2CapabilityRevision.value;
-  if (!v2CommentsAdapter.value) return null;
-  const command = isPendingNewComment.value ? 'comments.createFromSelection' : null;
-  return v2CommentsAdapter.value.getCapabilityState?.(command) ?? null;
-});
-const isV2WriteDisabled = computed(() => {
-  if (!isV2Mode.value) return false;
-  const cap = v2WriteCapability.value;
-  if (!cap) return false;
-  return cap.canWrite === false;
-});
-const v2ReplyDisabledReason = computed(() => {
-  if (isSubmittingReply.value) return 'reply-submit-in-flight';
-  if (!isV2WriteDisabled.value) return null;
-  return v2WriteCapability.value?.reason ?? 'v2-write-unavailable';
-});
-const v2TrackedChangeCapability = computed(() => {
-  void v2CapabilityRevision.value;
-  if (!v2TrackedChangesAdapter.value) return null;
-  const documentMode = commentsStore.viewingVisibility.documentMode;
-  const capability = v2TrackedChangesAdapter.value.getCapabilityState?.() ?? null;
-  if (documentMode === 'viewing' && capability?.canDecide !== false) {
-    return { canDecide: false, reason: 'review-surface-read-only' };
-  }
-  return capability;
-});
-
-const getResolveDisabledReason = (comment: CommentModel) => {
-  if (isV2Mode.value && comment?.trackedChange) {
-    if (!v2TrackedChangesAdapter.value) return 'v2-tracked-change-adapter-missing';
-    const cap = v2TrackedChangeCapability.value;
-    if (cap && cap.canDecide === false) return cap.reason ?? 'v2-tracked-change-unavailable';
-    return null;
-  }
-  if (isV2WriteDisabled.value) {
-    return v2WriteCapability.value?.reason ?? 'v2-write-unavailable';
-  }
-  return null;
-};
-const getRejectDisabledReason = (comment: CommentModel) => {
-  if (isV2Mode.value && comment?.trackedChange) {
-    if (!v2TrackedChangesAdapter.value) return 'v2-tracked-change-adapter-missing';
-    const cap = v2TrackedChangeCapability.value;
-    if (cap && cap.canDecide === false) return cap.reason ?? 'v2-tracked-change-unavailable';
-    return null;
-  }
-  if (isV2WriteDisabled.value) {
-    return v2WriteCapability.value?.reason ?? 'v2-write-unavailable';
-  }
-  return null;
-};
-
-const getReopenDisabledReason = () => {
-  if (!isV2Mode.value) return null;
-  if (!v2CommentsAdapter.value) return 'v2-comments-adapter-missing';
-  if (commentsAreReadOnly()) return 'read-only-document';
-  if (isV2WriteDisabled.value) {
-    return v2WriteCapability.value?.reason ?? 'v2-write-unavailable';
-  }
-  return null;
-};
-
-const v2OverflowWriteDisabledReason = computed(() => {
-  if (isSubmittingApplicationAction.value) return 'comment-action-pending';
-  if (!isV2Mode.value) return null;
-  if (!isV2WriteDisabled.value) return null;
-  return v2WriteCapability.value?.reason ?? 'v2-write-unavailable';
-});
 
 const reportTrackedChangeDecisionFailure = (decision: TrackedChangeDecision, outcome: MutationOutcome | undefined) => {
   trackedChangeDecisionFailure.value = {
@@ -1666,11 +1227,6 @@ const getSidebarCommentStyle = computed(() => {
   return style;
 });
 
-const getProcessedDate = (timestamp: string | number) => {
-  const isString = typeof timestamp === 'string';
-  return isString ? new Date(timestamp).getTime() : timestamp;
-};
-
 const handleCancel = () => {
   commentSaveFailure.value = '';
   retireOwnEditSession();
@@ -1865,33 +1421,16 @@ watch(isV2WriteDisabled, (isDisabled) => {
       <p v-if="commentSaveFailure" class="tracked-change-decision-alert" role="alert">
         {{ commentSaveFailure }}
       </p>
-      <div class="reply-actions">
-        <button class="sd-button reply-btn-cancel" @click.stop.prevent="handleCancel">
-          {{ t('comments.cancel') }}
-        </button>
-        <button
-          class="sd-button primary reply-btn-primary"
-          @click.stop.prevent="handleAddComment"
-          :disabled="!hasTextContent || isSubmittingNewComment"
-          :class="{ 'sd-is-disabled': !hasTextContent || isSubmittingNewComment }"
-        >
-          {{ t('comments.addComment') }}
-        </button>
-      </div>
+      <CommentFormActions
+        :submit-label="t('comments.addComment')"
+        :submit-disabled="!hasTextContent || isSubmittingNewComment"
+        @cancel="handleCancel"
+        @submit="handleAddComment"
+      />
     </template>
 
     <template v-else>
-      <div v-if="resolvedBadgeLabel" class="resolved-badge">
-        <span class="resolved-badge__icon" v-html="superdocIcons.markDone"></span>
-        {{ resolvedBadgeLabel }}
-        <template v-if="resolutionActor"
-          >{{ t('comments.resolvedBy') }}
-          <span data-resolution-actor :lang="uiLang.documentText">{{ resolutionActor }}</span></template
-        >
-        <time v-if="resolutionTime" data-resolution-time :datetime="resolutionTime.datetime">{{
-          resolutionTime.text
-        }}</time>
-      </div>
+      <CommentResolvedBadge :comment="props.comment" />
 
       <div v-if="shouldShowInternalExternal" class="existing-internal-input">
         <InternalDropdown
@@ -1910,11 +1449,10 @@ watch(isV2WriteDisabled, (isDisabled) => {
       <div v-for="(comment, index) in visibleComments" :key="comment.commentId" class="conversation-item">
         <CommentHeader
           :config="getConfig"
-          :timestamp="getProcessedDate(comment.createdTime)"
           :comment="comment"
           :is-active="isDialogActive"
-          :resolve-disabled-reason="getResolveDisabledReason(comment) ?? undefined"
-          :reject-disabled-reason="getRejectDisabledReason(comment) ?? undefined"
+          :resolve-disabled-reason="getDecisionDisabledReason(comment) ?? undefined"
+          :reject-disabled-reason="getDecisionDisabledReason(comment) ?? undefined"
           :reopen-supported="isV2Mode && Boolean(v2CommentsAdapter)"
           :reopen-disabled-reason="getReopenDisabledReason() ?? undefined"
           :write-disabled-reason="v2OverflowWriteDisabledReason ?? undefined"
@@ -1924,143 +1462,34 @@ watch(isV2WriteDisabled, (isDisabled) => {
           @overflow-select="handleOverflowSelect($event, comment)"
         />
 
-        <div class="card-section comment-body" v-if="comment.trackedChange">
-          <div
-            class="tracked-change"
-            :class="index === 0 ? bodyOverflowClass : undefined"
-            :data-track-change-semantic-color-key="comment.semanticColorKey ?? undefined"
-            :ref="index === 0 ? setParentBodyRef : undefined"
-          >
-            <div v-if="comment.trackedChangeLabel">
-              <span
-                class="change-type tracked-change-label"
-                :lang="trackedChangeLabelFor(comment)?.documentText ? uiLang.documentText : undefined"
-                >{{ trackedChangeLabelFor(comment)?.text }}</span
-              >
-              <div
-                v-if="comment.trackedChangeDetailLines && comment.trackedChangeDetailLines.length"
-                class="tracked-change-detail-lines"
-              >
-                <div
-                  v-for="(line, lineIndex) in comment.trackedChangeDetailLines"
-                  :key="lineIndex"
-                  class="tracked-change-detail-line"
-                >
-                  <span v-if="line.excerpt" class="tracked-change-text" :lang="uiLang.documentText"
-                    >"{{ line.excerpt }}"</span
-                  ><span v-if="line.excerpt" class="change-type"> — </span
-                  ><span
-                    class="change-type"
-                    :lang="detailLineLabelFor(line)?.documentText ? uiLang.documentText : undefined"
-                    >{{ detailLineLabelFor(line)?.text }}</span
-                  >
-                </div>
-              </div>
-            </div>
-            <div v-else-if="trackedChangeCardSummary(i18n, comment)">
-              <span
-                v-for="(part, partIndex) in trackedChangeCardSummary(i18n, comment)"
-                :key="partIndex"
-                :class="part.className"
-                :lang="part.documentText ? uiLang.documentText : undefined"
-                >{{ part.text }}</span
-              >
-            </div>
-            <div
-              v-if="comment.trackedChangeImagePreview?.src"
-              class="tracked-change-image-preview"
-              :data-track-change-image-preview-role="comment.trackedChangeImagePreview.role ?? undefined"
-            >
-              <img
-                class="tracked-change-image-preview__image"
-                :src="comment.trackedChangeImagePreview.src"
-                :alt="comment.trackedChangeImagePreview.alt || t('trackChanges.imagePreviewAlt')"
-                :lang="comment.trackedChangeImagePreview.alt ? uiLang.documentText : undefined"
-                :style="trackedChangeImagePreviewStyle(comment.trackedChangeImagePreview)"
-                loading="lazy"
-                decoding="async"
-              />
-            </div>
-          </div>
-          <div
-            v-if="shouldTruncate && isTextOverflowing && index === 0"
-            class="show-more-toggle"
-            @click.stop.prevent="toggleTruncation"
-          >
-            {{ t('comments.showMore') }}
-          </div>
-          <div
-            v-if="textExpanded && isTextOverflowing && index === 0"
-            class="show-more-toggle"
-            @click.stop.prevent="toggleTruncation"
-          >
-            {{ t('comments.showLess') }}
-          </div>
-        </div>
-
-        <div class="card-section comment-body" v-if="!comment.trackedChange">
-          <div
-            v-if="!isEditingThisComment(comment)"
-            class="comment"
-            :lang="uiLang.documentText"
-            :class="index === 0 ? bodyOverflowClass : undefined"
-            :ref="index === 0 ? setParentBodyRef : undefined"
-            v-html="renderedCommentTexts.get(comment.commentId)"
-          ></div>
-          <div v-else class="reply-expanded">
-            <div class="reply-input-wrapper">
-              <CommentInput
-                :ref="setEditCommentInputRef(comment.commentId)"
-                :users="[]"
-                :config="getConfig"
-                :include-header="false"
-                :comment="comment"
-              />
-            </div>
-            <div class="reply-actions">
-              <button class="sd-button reply-btn-cancel" @click.stop.prevent="handleCancel">
-                {{ t('comments.cancel') }}
-              </button>
-              <button
-                class="sd-button primary reply-btn-primary"
-                @click.stop.prevent="handleCommentUpdate(comment)"
-                :disabled="!hasTextContent || isV2WriteDisabled || isSubmittingApplicationAction"
-                :class="{ 'sd-is-disabled': !hasTextContent || isV2WriteDisabled || isSubmittingApplicationAction }"
-                :data-disabled-reason="isV2WriteDisabled ? (v2WriteCapability?.reason ?? null) : null"
-              >
-                {{ t('comments.update') }}
-              </button>
-            </div>
-          </div>
-          <div
-            v-if="shouldTruncate && isTextOverflowing && index === 0 && !isEditingThisComment(comment)"
-            class="show-more-toggle"
-            @click.stop.prevent="toggleTruncation"
-          >
-            {{ t('comments.showMore') }}
-          </div>
-          <div
-            v-if="textExpanded && isTextOverflowing && index === 0 && !isEditingThisComment(comment)"
-            class="show-more-toggle"
-            @click.stop.prevent="toggleTruncation"
-          >
-            {{ t('comments.showLess') }}
-          </div>
-        </div>
+        <CommentCardBody
+          :comment="comment"
+          :html="renderedCommentTexts.get(comment.commentId)"
+          :editing="!comment.trackedChange && isEditingThisComment(comment)"
+          :body-class="index === 0 ? bodyOverflowClass : undefined"
+          :body-ref="index === 0 ? setParentBodyRef : undefined"
+          :overflow-toggle="index === 0 ? overflowToggle : null"
+          @toggle-overflow="toggleTruncation"
+        >
+          <CommentComposer
+            :ref="setEditCommentInputRef(comment.commentId)"
+            :config="getConfig"
+            :comment="comment"
+            :submit-label="t('comments.update')"
+            :submit-disabled="!hasTextContent || isV2WriteDisabled || isSubmittingApplicationAction"
+            :submit-disabled-reason="isV2WriteDisabled ? (v2WriteCapability?.reason ?? null) : null"
+            @cancel="handleCancel"
+            @submit="handleCommentUpdate(comment)"
+          />
+        </CommentCardBody>
 
         <template v-if="shouldCollapseThread && index === 0">
           <div class="comment-separator"></div>
-          <div class="collapsed-replies" @click.stop.prevent="expandThread">
-            <div class="collapsed-avatars">
-              <Avatar
-                v-for="author in collapsedReplyAuthors"
-                :key="(author.email || author.name) ?? undefined"
-                :user="author"
-                class="mini-avatar"
-              />
-            </div>
-            <span>{{ t('comments.moreReplies', { count: collapsedReplyCount }) }}</span>
-          </div>
+          <CommentCollapsedReplies
+            :authors="collapsedReplyAuthors"
+            :count="collapsedReplyCount"
+            @expand="expandThread"
+          />
         </template>
 
         <div class="comment-separator" v-if="showSeparator(index)"></div>
@@ -2089,31 +1518,18 @@ watch(isV2WriteDisabled, (isDisabled) => {
         >
           {{ t('comments.replyPrompt') }}
         </button>
-        <div v-else class="reply-expanded">
-          <div class="reply-input-wrapper">
-            <CommentInput
-              ref="commentInput"
-              :users="usersFiltered"
-              :config="getConfig"
-              :comment="props.comment"
-              :include-header="false"
-            />
-          </div>
-          <div class="reply-actions">
-            <button class="sd-button reply-btn-cancel" @click.stop.prevent="handleCancel">
-              {{ t('comments.cancel') }}
-            </button>
-            <button
-              class="sd-button primary reply-btn-primary"
-              @click.stop.prevent="handleAddComment"
-              :disabled="!hasTextContent || isV2WriteDisabled || isSubmittingReply"
-              :class="{ 'sd-is-disabled': !hasTextContent || isV2WriteDisabled || isSubmittingReply }"
-              :data-disabled-reason="v2ReplyDisabledReason"
-            >
-              {{ t('comments.addReply') }}
-            </button>
-          </div>
-        </div>
+        <CommentComposer
+          v-else
+          ref="commentInput"
+          :users="usersFiltered"
+          :config="getConfig"
+          :comment="props.comment"
+          :submit-label="t('comments.addReply')"
+          :submit-disabled="!hasTextContent || isV2WriteDisabled || isSubmittingReply"
+          :submit-disabled-reason="v2ReplyDisabledReason"
+          @cancel="handleCancel"
+          @submit="handleAddComment"
+        />
       </template>
     </template>
   </div>
@@ -2166,75 +1582,6 @@ watch(isV2WriteDisabled, (isDisabled) => {
   margin: 10px 0;
 }
 
-.comment {
-  font-size: var(--sd-ui-comments-body-size, 14px);
-  line-height: 1.5;
-  white-space: pre-wrap;
-  color: var(--sd-ui-comments-body-text, #212121);
-  margin: 4px 0 0 0;
-}
-.comment :deep(p) {
-  margin: 0;
-}
-.comment :deep(a) {
-  color: var(--sd-ui-action, #1354ff);
-  text-decoration: underline;
-}
-
-.tracked-change {
-  font-size: var(--sd-ui-comments-body-size, 14px);
-  line-height: 1.5;
-  color: var(--sd-ui-comments-body-text, #212121);
-  margin: 4px 0 0 0;
-}
-.change-type {
-  color: var(--sd-ui-comments-body-text, #212121);
-}
-.tracked-change-text {
-  color: var(--sd-ui-comments-body-text, #212121);
-  white-space: pre-wrap;
-}
-.tracked-change-text.is-deleted {
-  color: var(--sd-ui-comments-delete-text, #cb0e47);
-}
-.tracked-change-text.is-inserted {
-  color: var(--sd-ui-comments-insert-text, #1f6feb);
-  font-weight: 500;
-}
-.tracked-change[data-track-change-semantic-color-key='move-from'] .tracked-change-text.is-deleted {
-  color: var(--sd-ui-comments-move-from-text, #00853d);
-}
-.tracked-change[data-track-change-semantic-color-key='move-to'] .tracked-change-text.is-inserted {
-  color: var(--sd-ui-comments-move-to-text, #00853d);
-}
-.tracked-change-detail-lines {
-  margin-top: 4px;
-}
-.tracked-change-detail-line {
-  font-size: 12px;
-  line-height: 1.4;
-}
-.tracked-change-image-preview {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  margin-top: 6px;
-  padding: 2px;
-  border: 1px solid var(--sd-ui-comments-border, #dadce0);
-  background: var(--sd-ui-comments-bg, #fff);
-  max-width: 96px;
-  max-height: 96px;
-}
-.tracked-change-image-preview__image {
-  display: block;
-  width: auto;
-  height: auto;
-  max-width: 90px;
-  max-height: 90px;
-  object-fit: contain;
-}
-
-/* ── Failed tracked-change decision alert (SD-3772 §6) ── */
 .tracked-change-decision-alert {
   display: flex;
   align-items: center;
@@ -2253,83 +1600,6 @@ watch(isV2WriteDisabled, (isDisabled) => {
   flex-shrink: 0;
 }
 
-/* ── Resolved badge ── */
-.resolved-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 11px;
-  font-weight: 500;
-  color: var(--sd-ui-comments-resolved-text, #00853d);
-  margin-bottom: 4px;
-}
-.resolved-badge__icon {
-  display: inline-flex;
-  width: 12px;
-  height: 12px;
-}
-.resolved-badge__icon :deep(svg) {
-  width: 100%;
-  height: 100%;
-  fill: currentColor;
-}
-
-/* ── Text truncation ── */
-.comment.is-truncated,
-.tracked-change.is-truncated {
-  display: -webkit-box;
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
-  max-height: 4.5em;
-  overflow: hidden;
-}
-.comment.is-scrollable,
-.tracked-change.is-scrollable {
-  max-height: 220px;
-  overflow-y: auto;
-  padding-right: 4px;
-}
-.show-more-toggle {
-  font-size: 12px;
-  color: var(--sd-ui-action, #1355ff);
-  cursor: pointer;
-  font-weight: 500;
-  margin-top: 4px;
-  user-select: none;
-}
-.show-more-toggle:hover {
-  text-decoration: underline;
-}
-
-/* ── Thread collapse ── */
-.collapsed-replies {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 8px 0;
-  font-size: 12px;
-  color: var(--sd-ui-action, #1355ff);
-  font-weight: 500;
-  cursor: pointer;
-  user-select: none;
-}
-.collapsed-replies:hover {
-  text-decoration: underline;
-}
-.collapsed-avatars {
-  display: flex;
-}
-.collapsed-avatars .mini-avatar {
-  --sd-comment-avatar-size: 20px;
-  --sd-comment-avatar-font-size: 8px;
-  margin-left: -4px;
-  border: 2px solid var(--sd-ui-comments-card-active-bg, #ffffff);
-}
-.collapsed-avatars .mini-avatar:first-child {
-  margin-left: 0;
-}
-
-/* ── New comment input ── */
 .new-comment-input-wrapper {
   border: 1.5px solid var(--sd-ui-comments-input-border, #dbdbdb);
   border-radius: 12px;
@@ -2367,7 +1637,6 @@ watch(isV2WriteDisabled, (isDisabled) => {
   outline: none;
 }
 
-/* ── Reply pill & expanded input ── */
 .reply-pill {
   width: 100%;
   padding: 8.5px 10.5px;
@@ -2387,86 +1656,6 @@ watch(isV2WriteDisabled, (isDisabled) => {
 }
 .reply-pill:disabled {
   cursor: not-allowed;
-}
-.reply-expanded {
-  margin-top: 10px;
-}
-.reply-input-wrapper {
-  border: 1.5px solid var(--sd-ui-comments-input-border, #dbdbdb);
-  border-radius: 12px;
-  padding: 8.5px 10.5px;
-  background: var(--sd-ui-comments-input-bg, #ffffff);
-  max-height: 150px;
-  overflow: visible;
-}
-.reply-input-wrapper:focus-within {
-  border-color: var(--sd-ui-comments-input-focus-border, #4f7cff);
-  box-shadow: 0 0 0 2px rgba(79, 124, 255, 0.16);
-}
-.reply-input-wrapper :deep(.comment-entry) {
-  border-radius: 0;
-}
-.reply-input-wrapper :deep(.input-section) {
-  margin: 0;
-}
-.reply-input-wrapper :deep(.superdoc-field) {
-  font-size: 14px;
-  line-height: 20px;
-  border: none;
-  padding: 4px 0;
-  border-radius: 0;
-  min-height: 28px;
-  height: 28px;
-  max-height: 132px;
-  resize: none;
-}
-.reply-input-wrapper :deep(.superdoc-field:focus),
-.reply-input-wrapper :deep(.superdoc-field:active) {
-  border: none;
-  box-shadow: none;
-  outline: none;
-}
-.reply-actions {
-  display: flex;
-  justify-content: flex-end;
-  align-items: center;
-  gap: 16px;
-  margin-top: 8px;
-}
-.reply-btn-cancel {
-  background: none;
-  border: none;
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--sd-ui-text-muted, #666666);
-  cursor: pointer;
-  padding: 0;
-  font-family: inherit;
-  transition: color 150ms;
-}
-.reply-btn-cancel:hover {
-  color: var(--sd-ui-text, #212121);
-}
-.reply-btn-primary {
-  background: var(--sd-ui-action, #1355ff);
-  border: none;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--sd-ui-action-text, #ffffff);
-  cursor: pointer;
-  padding: 6px 16px;
-  border-radius: 9999px;
-  font-family: inherit;
-  transition: background 150ms;
-}
-.reply-btn-primary:hover {
-  background: var(--sd-ui-action-hover, #0f44cc);
-}
-.reply-btn-primary.sd-is-disabled {
-  background: var(--sd-color-gray-400, #dbdbdb);
-  color: var(--sd-color-gray-600, #888888);
-  cursor: default;
-  pointer-events: none;
 }
 
 .existing-internal-input {

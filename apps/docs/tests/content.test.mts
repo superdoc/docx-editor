@@ -4428,7 +4428,7 @@ test('the Comments configuration explorer keeps layout and actions in their cano
 
   assert.deepEqual(
     generatedCommentsConfig.fields.map((candidate) => candidate.name),
-    [...(supportsOnAction ? ['onAction'] : []), 'panel', 'highlights', 'layout', 'responsive'],
+    [...(supportsOnAction ? ['onAction'] : []), 'panel', 'highlights', 'layout', 'responsive', 'resolvePlacement'],
   );
   assert.deepEqual(
     generatedCommentsResponsiveConfig.fields.map((candidate) => candidate.name),
@@ -4445,6 +4445,7 @@ test('the Comments configuration explorer keeps layout and actions in their cano
       'ui.comments.panel',
       'ui.comments.highlights',
       'ui.comments.layout',
+      'ui.comments.resolvePlacement',
       'ui.comments.responsive.target',
       'ui.comments.responsive.breakpoint',
       'interaction.comments.level',
@@ -4459,6 +4460,7 @@ test('the Comments configuration explorer keeps layout and actions in their cano
   assert.equal(field('ui.comments.layout')?.default, "'sidebar'");
   assert.equal(field('ui.comments.panel')?.default, 'true');
   assert.equal(field('ui.comments.highlights')?.default, 'true');
+  assert.equal(field('ui.comments.resolvePlacement')?.default, "'header'");
   assert.equal(field('interaction.comments.level')?.default, "'resolve'");
 
   const level = field('interaction.comments.level');

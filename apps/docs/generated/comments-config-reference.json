@@ -45,6 +45,13 @@
       "required": false,
       "description": "Optional width settings for the `auto` layout.",
       "group": "other"
+    },
+    {
+      "name": "resolvePlacement",
+      "type": "\"header\" | \"menu\"",
+      "required": false,
+      "description": "Where a comment card shows Resolve (default: `'header'`). `'header'` keeps the Resolve button in the card header. `'menu'` moves it into the card's \"…\" menu as \"Resolve thread\", like desktop Word.",
+      "group": "other"
     }
   ]
 }

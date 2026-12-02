@@ -204,6 +204,8 @@
   --sd-ui-comments-dropdown-border: var(--sd-ui-border);
   --sd-ui-comments-dropdown-bg: var(--sd-ui-bg);
   --sd-ui-comments-dropdown-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+  --sd-ui-comments-action-radius: var(--sd-radius-50);
+  --sd-ui-comments-action-size: var(--sd-font-size-200);
   --sd-ui-comments-option-size: var(--sd-font-size-400);
   --sd-ui-comments-option-text: var(--sd-ui-comments-body-text);
   --sd-ui-comments-option-hover-text: var(--sd-ui-comments-option-text);

@@ -175,6 +175,16 @@ describe('normalizeUiConfig', () => {
       expect(ui.comments.options).toEqual({});
     });
 
+    it('places Resolve in the card header unless resolvePlacement is menu', () => {
+      const placement = (comments: unknown) => normalizeUiConfig({ ui: { comments } }).comments.resolvePlacement;
+
+      expect(normalizeUiConfig({}).comments.resolvePlacement).toBe('header');
+      expect(placement({ resolvePlacement: 'header' })).toBe('header');
+      expect(placement({ resolvePlacement: 'menu' })).toBe('menu');
+      expect(placement({ resolvePlacement: 'sidebar' })).toBe('header');
+      expect(placement(true)).toBe('header');
+    });
+
     it('panel: false and highlights: false turn off both', () => {
       const ui = normalizeUiConfig({ ui: { comments: { panel: false, highlights: false } } });
 

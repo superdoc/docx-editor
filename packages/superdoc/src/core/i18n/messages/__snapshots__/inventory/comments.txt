@@ -142,6 +142,22 @@ comments.resolve
   en:    Resolve comment
   pt-BR: Resolver Comentário
   es:    Resolver el comentario
+comments.resolveThread
+  en:    Resolve thread
+  pt-BR: Resolver Thread
+  es:    Resolver el hilo
+comments.moreActions
+  en:    More thread actions
+  pt-BR: Mais Ações da Thread
+  es:    Más acciones del hilo
+comments.accept
+  en:    Accept
+  pt-BR: Aceitar
+  es:    Aceptar
+comments.reject
+  en:    Reject
+  pt-BR: Rejeitar
+  es:    Rechazar
 comments.acceptChange
   en:    Accept change
   pt-BR: Aceitar Alteração

@@ -22,7 +22,12 @@ type SurfaceContainer = string | HTMLElement | null;
 type NormalizedUiConfig = {
   enabled: boolean;
   toolbar: { enabled: boolean; container: SurfaceContainer; options: Record<string, unknown> };
-  comments: { enabled: boolean; highlights: boolean; options: Record<string, unknown> };
+  comments: {
+    enabled: boolean;
+    highlights: boolean;
+    resolvePlacement: 'header' | 'menu';
+    options: Record<string, unknown>;
+  };
   contextMenu: { enabled: boolean; suppressed: boolean; options: Record<string, unknown> };
   loading: { enabled: boolean };
   search: { enabled: boolean; options: Record<string, unknown> };
@@ -528,6 +533,7 @@ export function normalizeUiConfig(config: UiConfigSource = {}): NormalizedUiConf
         (explicit('comments') ?? (!allDisabled && config.modules?.comments !== false)) &&
         options('comments').panel !== false,
       highlights: options('comments').highlights !== false,
+      resolvePlacement: options('comments').resolvePlacement === 'menu' ? 'menu' : 'header',
       options: allDisabled
         ? {}
         : normalizeCommentsUiConfig(withoutCommentPolicy(withoutSwitches(options('comments')))) || {},

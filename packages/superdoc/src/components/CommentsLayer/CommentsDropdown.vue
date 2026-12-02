@@ -10,6 +10,7 @@ type CommentsDropdownOption = {
   disabled?: boolean;
   iconString?: string;
   icon?: VNodeChild | ((option: CommentsDropdownOption) => VNodeChild);
+  attrs?: Record<string, string | undefined>;
 };
 
 const props = defineProps({
@@ -31,6 +32,7 @@ const emit = defineEmits(['select']);
 const uiLang = useUiLang();
 
 const isOpen = ref(false);
+const openedWithKeyboard = ref(false);
 const triggerRef = ref<HTMLElement | null>(null);
 const menuEl = ref<HTMLElement | null>(null);
 const setMenuEl = (instance: Element | ComponentPublicInstance | null) => {
@@ -67,6 +69,12 @@ const close = () => {
   setOpen(false);
 };
 
+const dismiss = () => {
+  close();
+  const trigger = triggerRef.value?.querySelector<HTMLElement>('button');
+  if (trigger?.isConnected) trigger.focus({ preventScroll: true });
+};
+
 const updateMenuPosition = () => {
   if (!triggerRef.value) return;
   const rect = triggerRef.value.getBoundingClientRect();
@@ -86,6 +94,7 @@ const updateMenuPosition = () => {
 
 const handleTriggerClick = (event: MouseEvent) => {
   event.stopPropagation();
+  openedWithKeyboard.value = event.detail === 0;
   toggle();
 };
 
@@ -98,6 +107,7 @@ const sections = computed<MenuSection[]>(() => [
       icon: hasIcon(option) ? option : undefined,
       disabled: option.disabled,
       class: { 'sd-disabled': option.disabled },
+      attrs: option.attrs,
     })),
   },
 ]);
@@ -140,9 +150,10 @@ const handlePointerDown = (event: PointerEvent) => {
   close();
 };
 
-const handleEscape = (event: KeyboardEvent) => {
-  if (event.key !== 'Escape') return;
-  close();
+const handleDismissKey = (event: KeyboardEvent) => {
+  const focusInMenu = event.target instanceof Node && Boolean(menuEl.value?.contains(event.target));
+  if (focusInMenu && (event.key === 'Escape' || event.key === 'Tab')) dismiss();
+  else if (event.key === 'Escape') close();
 };
 
 watch(isOpen, async (open) => {
@@ -154,12 +165,12 @@ watch(isOpen, async (open) => {
 watch(isOpen, (open) => {
   if (open) {
     document.addEventListener('pointerdown', handlePointerDown, true);
-    document.addEventListener('keydown', handleEscape, true);
+    document.addEventListener('keydown', handleDismissKey, true);
     window.addEventListener('resize', updateMenuPosition);
     window.addEventListener('scroll', updateMenuPosition, true);
   } else {
     document.removeEventListener('pointerdown', handlePointerDown, true);
-    document.removeEventListener('keydown', handleEscape, true);
+    document.removeEventListener('keydown', handleDismissKey, true);
     window.removeEventListener('resize', updateMenuPosition);
     window.removeEventListener('scroll', updateMenuPosition, true);
   }
@@ -167,7 +178,7 @@ watch(isOpen, (open) => {
 
 onBeforeUnmount(() => {
   document.removeEventListener('pointerdown', handlePointerDown, true);
-  document.removeEventListener('keydown', handleEscape, true);
+  document.removeEventListener('keydown', handleDismissKey, true);
   window.removeEventListener('resize', updateMenuPosition);
   window.removeEventListener('scroll', updateMenuPosition, true);
 });
@@ -176,7 +187,7 @@ onBeforeUnmount(() => {
 <template>
   <div class="comments-dropdown">
     <div ref="triggerRef" class="comments-dropdown__trigger" @click="handleTriggerClick">
-      <slot />
+      <slot :open="isOpen" />
     </div>
 
     <Teleport to="body">
@@ -188,8 +199,10 @@ onBeforeUnmount(() => {
         :lang="uiLang.surface"
         :sections="sections"
         :classes="OPTION_CLASSES"
+        :autofocus="openedWithKeyboard"
+        :highlight-first="openedWithKeyboard"
         @select="onOptionSelect"
-        @cancel="close"
+        @cancel="dismiss"
       >
         <template #icon="{ item }">
           <span

@@ -1512,6 +1512,12 @@ export interface CommentsConfig {
   /** Optional width settings for the `auto` layout. */
   responsive?: CommentsResponsiveConfig;
   /**
+   * Where a comment card shows Resolve (default: `'header'`). `'header'` keeps
+   * the Resolve button in the card header. `'menu'` moves it into the card's
+   * "…" menu as "Resolve thread", like desktop Word.
+   */
+  resolvePlacement?: 'header' | 'menu';
+  /**
    * How comments present themselves as the surface narrows.
    * @deprecated replaceWith=`ui.comments.layout` removeIn=v3.0
    */

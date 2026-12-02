@@ -3,7 +3,7 @@ import { createPinia, setActivePinia } from 'pinia';
 import { vClickOutside } from '@superdoc/common';
 import { flushPromises, mount } from '@vue/test-utils';
 import { h, ref } from 'vue';
-import CommentDialogSource from './CommentDialog.vue?raw';
+import CommentCardBodySource from './CommentCardBody.vue?raw';
 import CommentDialog from './CommentDialog.vue';
 import CommentsList from './commentsList/commentsList.vue';
 import useComment from './use-comment.js';
@@ -15,7 +15,7 @@ import { SUPERDOC_I18N_KEY } from '../../composables/use-superdoc-i18n.js';
 import { ENGLISH_I18N, loadSuperDocI18n } from '../../core/i18n/create-i18n.js';
 
 const DOCX_TYPE = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
-const COMMENT_DIALOG_SOURCE = CommentDialogSource;
+const COMMENT_CARD_BODY_SOURCE = CommentCardBodySource;
 const ONE_BY_ONE_PNG =
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4//8/AwAI/AL+KD0aVQAAAABJRU5ErkJggg==';
 
@@ -1402,14 +1402,14 @@ describe('CommentDialog', () => {
   );
 
   it('declares move-specific review color rules in the component stylesheet', () => {
-    expect(COMMENT_DIALOG_SOURCE).toContain(
+    expect(COMMENT_CARD_BODY_SOURCE).toContain(
       ".tracked-change[data-track-change-semantic-color-key='move-from'] .tracked-change-text.is-deleted",
     );
-    expect(COMMENT_DIALOG_SOURCE).toContain('var(--sd-ui-comments-move-from-text, #00853d)');
-    expect(COMMENT_DIALOG_SOURCE).toContain(
+    expect(COMMENT_CARD_BODY_SOURCE).toContain('var(--sd-ui-comments-move-from-text, #00853d)');
+    expect(COMMENT_CARD_BODY_SOURCE).toContain(
       ".tracked-change[data-track-change-semantic-color-key='move-to'] .tracked-change-text.is-inserted",
     );
-    expect(COMMENT_DIALOG_SOURCE).toContain('var(--sd-ui-comments-move-to-text, #00853d)');
+    expect(COMMENT_CARD_BODY_SOURCE).toContain('var(--sd-ui-comments-move-to-text, #00853d)');
   });
 
   it('renders paragraph split tracked changes as added new line rows', () => {

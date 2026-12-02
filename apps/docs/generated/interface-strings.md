@@ -131,6 +131,10 @@
 | `comments.delete` | Delete |  |  |
 | `comments.imported` | IMPORTED |  |  |
 | `comments.resolve` | Resolve comment |  |  |
+| `comments.resolveThread` | Resolve thread |  |  |
+| `comments.moreActions` | More thread actions |  |  |
+| `comments.accept` | Accept |  |  |
+| `comments.reject` | Reject |  |  |
 | `comments.acceptChange` | Accept change |  |  |
 | `comments.rejectChange` | Reject change |  |  |
 | `comments.reopen` | Reopen comment |  |  |

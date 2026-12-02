@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, vi } from 'vite-plus/test';
 import { mount } from '@vue/test-utils';
 import { defineComponent, h, nextTick, reactive, toRaw } from 'vue';
 import { PERMISSIONS } from '@superdoc/core/collaboration/permissions.js';
+import { fallbackAuthorColor } from '@superdoc/contracts';
 
 let commentsStoreStub;
 let allowedPermissions;
@@ -17,9 +18,9 @@ vi.mock('@superdoc/composables/useUiFontFamily.js', () => ({
 vi.mock('@superdoc/components/general/Avatar.vue', () => ({
   default: defineComponent({
     name: 'AvatarStub',
-    props: ['user'],
+    props: ['user', 'color'],
     setup(props) {
-      return () => h('div', { class: 'avatar-stub' }, props.user?.name ?? '');
+      return () => h('div', { class: 'avatar-stub', 'data-color': props.color ?? undefined }, props.user?.name ?? '');
     },
   }),
 }));
@@ -28,11 +29,27 @@ vi.mock('./CommentsDropdown.vue', () => ({
   default: defineComponent({
     name: 'CommentsDropdownStub',
     props: ['options'],
-    setup(props, { slots }) {
+    emits: ['select'],
+    setup(props, { slots, emit }) {
       return () =>
         h('div', { class: 'comments-dropdown-stub' }, [
-          h('span', { class: 'options-labels' }, (props.options ?? []).map((option) => option.label).join(',')),
-          slots.default?.(),
+          h(
+            'span',
+            { class: 'options-labels' },
+            (props.options ?? []).map((option) =>
+              h(
+                'button',
+                {
+                  type: 'button',
+                  disabled: option.disabled,
+                  ...option.attrs,
+                  onClick: () => emit('select', option.key, option),
+                },
+                option.label,
+              ),
+            ),
+          ),
+          slots.default?.({ open: false }),
         ]);
     },
   }),
@@ -68,15 +85,19 @@ const mountHeader = ({
   interactionConfig,
   extraProps = {},
   i18n = ENGLISH_I18N,
+  modules,
+  resolvePlacement,
 }) => {
   const permissionResolver = vi.fn(({ permission }) => allowedPermissions.includes(permission));
   const superdoc = {
     interactionConfig,
+    uiConfig: resolvePlacement ? { comments: { resolvePlacement } } : undefined,
     config: {
       role: 'editor',
       isInternal: false,
       user: currentUser,
       permissionResolver,
+      modules,
     },
   };
   const wrapper = mount(CommentHeader, {
@@ -130,7 +151,14 @@ const recordHeader = ({ currentUser, comment }) => {
     `resolver calls:\n${resolverCalls.join('\n')}`,
     '',
     `actions: ${actions.join(', ') || '(none)'}`,
-    `overflow options: ${overflow.exists() ? overflow.text() : '(none)'}`,
+    `overflow options: ${
+      overflow.exists()
+        ? overflow
+            .findAll('button')
+            .map((option) => option.text())
+            .join(',')
+        : '(none)'
+    }`,
     '',
   ].join('\n');
 };
@@ -443,6 +471,92 @@ describe('CommentHeader.vue', () => {
       expect(resolve.exists()).toBe(true);
       await resolve.trigger('click');
       expect(wrapper.emitted('resolve')).toHaveLength(1);
+    });
+  });
+
+  describe('Word-style card actions', () => {
+    const alice = { id: 'alice-id', email: 'shared@example.com', name: 'Alice' };
+    const menuItems = (wrapper) => wrapper.findAll('.options-labels button').map((item) => item.text());
+
+    beforeEach(() => {
+      allowedPermissions = Object.values(PERMISSIONS);
+    });
+
+    it.each([undefined, 'header'])('keeps Resolve in the card header with resolvePlacement %s', async (placement) => {
+      const { wrapper } = mountHeader({ currentUser: alice, comment: makeComment(), resolvePlacement: placement });
+
+      const resolve = wrapper.get('.overflow-menu > [data-comment-action="resolve"]');
+      expect(resolve.attributes('aria-label')).toBe('Resolve comment');
+      expect(menuItems(wrapper)).toEqual(['Edit', 'Delete']);
+      await resolve.trigger('click');
+      expect(wrapper.emitted('resolve')).toHaveLength(1);
+    });
+
+    it('offers Resolve thread in the card menu instead of a header button when resolvePlacement is menu', async () => {
+      const { wrapper } = mountHeader({ currentUser: alice, comment: makeComment(), resolvePlacement: 'menu' });
+
+      expect(wrapper.find('.overflow-menu > [data-comment-action="resolve"]').exists()).toBe(false);
+      expect(menuItems(wrapper)).toEqual(['Edit', 'Delete', 'Resolve thread']);
+      await wrapper.get('.options-labels [data-comment-action="resolve"]').trigger('click');
+      expect(wrapper.emitted('resolve')).toHaveLength(1);
+      expect(wrapper.emitted('overflow-select')).toBeUndefined();
+    });
+
+    it('keeps the menu Resolve thread disabled with its reason while writes are unavailable', async () => {
+      const { wrapper } = mountHeader({
+        currentUser: alice,
+        comment: makeComment(),
+        resolvePlacement: 'menu',
+        extraProps: { resolveDisabledReason: 'host-state:saving', writeDisabledReason: 'host-state:saving' },
+      });
+
+      const resolve = wrapper.get('.options-labels [data-comment-action="resolve"]');
+      expect(menuItems(wrapper)).toEqual(['Resolve thread']);
+      expect(resolve.attributes('disabled')).toBeDefined();
+      expect(resolve.attributes('data-disabled-reason')).toBe('host-state:saving');
+      wrapper.findComponent({ name: 'CommentsDropdownStub' }).vm.$emit('select', 'resolve');
+      expect(wrapper.emitted('resolve')).toBeUndefined();
+    });
+
+    it('leaves Resolve out of the header and the menu when allowResolve is false', () => {
+      const { wrapper } = mountHeader({
+        currentUser: alice,
+        comment: makeComment(),
+        resolvePlacement: 'menu',
+        config: { readOnly: false, allowResolve: false },
+      });
+
+      expect(menuItems(wrapper)).toEqual(['Edit', 'Delete']);
+      expect(wrapper.find('[data-comment-action="resolve"]').exists()).toBe(false);
+    });
+
+    it.each([undefined, 'menu'])(
+      'labels the tracked-change Accept and Reject actions with resolvePlacement %s',
+      (placement) => {
+        const { wrapper } = mountHeader({
+          currentUser: alice,
+          comment: makeComment({ trackedChange: true }),
+          resolvePlacement: placement,
+        });
+
+        expect(wrapper.get('[data-comment-action="resolve"]').text()).toBe('Accept');
+        expect(wrapper.get('[data-comment-action="reject"]').text()).toBe('Reject');
+        expect(wrapper.find('[data-comment-action="overflow"]').exists()).toBe(false);
+      },
+    );
+
+    it.each([
+      ['no authorColors config', undefined, fallbackAuthorColor({ name: 'Alice', email: 'shared@example.com' })],
+      [
+        'an authorColors override',
+        { trackChanges: { authorColors: { overrides: { 'shared@example.com': '#123456' } } } },
+        '#123456',
+      ],
+      ['authorColors turned off', { trackChanges: { authorColors: { enabled: false } } }, undefined],
+    ])('colors the avatar from the author with %s', (_label, modules, color) => {
+      const { wrapper } = mountHeader({ currentUser: alice, comment: makeComment(), modules });
+
+      expect(wrapper.get('.avatar-stub').attributes('data-color')).toBe(color);
     });
   });
 

@@ -44,6 +44,12 @@ const commentsPresentation = {
     'false',
     'true',
   ),
+  resolvePlacement: option(
+    'display',
+    'Show Resolve as a button in the comment card header, or as Resolve thread in the card menu like desktop Word.',
+    "'menu'",
+    "'header'",
+  ),
   layout: option(
     'layout',
     'Place threads in a sidebar, inline with the document, or according to available width.',

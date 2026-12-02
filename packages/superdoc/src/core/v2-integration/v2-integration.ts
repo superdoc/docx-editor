@@ -109,7 +109,7 @@ interface SuperDocV2Integration {
   isV2SyntheticTrackedChangeRow: (value: unknown) => boolean;
 }
 
-let engineModuleLoader: () => Promise<unknown> = () => import('@superdoc/docx-engine');
+let engineModuleLoader: (() => Promise<unknown>) | null = null;
 let engineModulePromise: Promise<void> | null = null;
 let createSuperDocV2Integration: (() => unknown) | null = null;
 
@@ -126,7 +126,10 @@ export function configureDefaultV2IntegrationLoader(loader: () => Promise<unknow
 export async function loadDefaultV2Integration(): Promise<void> {
   if (!engineModulePromise) {
     const loadPromise = Promise.resolve()
-      .then(() => engineModuleLoader())
+      .then(() => {
+        if (!engineModuleLoader) throw new Error('SuperDoc: the DOCX Engine loader has not been configured');
+        return engineModuleLoader();
+      })
       .then((module) => {
         const factory =
           module && typeof module === 'object' && 'createSuperDocV2Integration' in module

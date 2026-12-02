@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vite-plus/test';
+import '../../public/index.js';
 import {
   createDefaultV2Integration,
   loadDefaultV2Integration,
@@ -9,7 +10,7 @@ import {
 } from './v2-integration.js';
 
 describe('createDefaultV2Integration', () => {
-  it('returns the v2 integration after the async engine gate resolves', async () => {
+  it('returns the integration registered by the public entry after the async engine gate resolves', async () => {
     await loadDefaultV2Integration();
     const integration = createDefaultV2Integration();
     expect(integration.version).toBe(3);

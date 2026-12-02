@@ -43,7 +43,7 @@ vi.mock('react', () => {
 const effects: Array<() => void | (() => void)> = [];
 
 const { SuperDocUIProvider, useSuperDocCommand } = await import('./react.js');
-const { SuperDoc } = await import('../../core/SuperDoc.js');
+const { SuperDoc } = await import('../index.js');
 const { BuiltInToolbar } = await import('../../internal/toolbar/built-in-toolbar.js');
 
 interface ContextValue {

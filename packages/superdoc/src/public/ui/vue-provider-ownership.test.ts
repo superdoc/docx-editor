@@ -8,7 +8,7 @@ import { provideSuperDocUI } from './vue.js';
 import type { SuperDocUIBinding } from './vue.js';
 import type { SuperDocLike, SuperDocUI } from './types.js';
 
-import { SuperDoc } from '../../core/SuperDoc.js';
+import { SuperDoc } from '../index.js';
 import { BuiltInToolbar } from '../../internal/toolbar/built-in-toolbar.js';
 import { createHighContrastMode } from '../../composables/use-high-contrast-mode.js';
 

@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vite-plus/test';
 const SRC_ROOT = join(__dirname, '..', '..');
 
 const APPROVED_SEAMS = new Map([
-  ['core/v2-integration/v2-integration.ts', '@superdoc/docx-engine'],
+  ['public/index.ts', '@superdoc/docx-engine'],
   ['public/collaboration-upgrade-engine.ts', '@superdoc/docx-engine/collaboration-upgrade-engine'],
   ['public/collaboration-worker.ts', '@superdoc/docx-engine/collaboration-worker'],
   ['public/collaboration-validation.ts', '@superdoc/docx-engine/document-runtime'],

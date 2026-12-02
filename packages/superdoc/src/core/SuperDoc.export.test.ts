@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import { DOCX } from '@superdoc/common';
 import JSZip from 'jszip';
 import { useSuperdocStore } from '../stores/superdoc-store.js';
-import { SuperDoc } from './SuperDoc.js';
+import { SuperDoc } from '../public/index.js';
 import type { ExportParams } from './types/index.js';
 
 const blankDocx = readFileSync(resolve(__dirname, '../../../../shared/common/data/blank.docx'));

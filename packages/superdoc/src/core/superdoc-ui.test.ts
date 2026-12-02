@@ -24,7 +24,7 @@ vi.mock('../public/ui/create-super-doc-ui.js', async (importOriginal) => {
   };
 });
 
-const { SuperDoc } = await import('./SuperDoc.js');
+const { SuperDoc } = await import('../public/index.js');
 type SuperDocInstance = InstanceType<typeof SuperDoc>;
 type BuiltInToolbarHandle = ReturnType<typeof createBuiltInToolbar>;
 

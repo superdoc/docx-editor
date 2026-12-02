@@ -1,4 +1,10 @@
 import '../core/v2-integration/browser-peer-runtime.js';
+import { configureDefaultV2IntegrationLoader } from '../core/v2-integration/v2-integration.js';
+
+// SD-9480: Vite resolves excluded nested engines from entries; the CDN entry supplies its URL loader.
+if (typeof __SUPERDOC_BUILD__ === 'undefined' || __SUPERDOC_BUILD__ !== 'cdn-iife') {
+  configureDefaultV2IntegrationLoader(() => import('@superdoc/docx-engine'));
+}
 
 import { DOCX, PDF, HTML, getFileObject, compareVersions } from '@superdoc/common';
 import BlankDOCXAsset from '@superdoc/common/data/blank.docx?url';

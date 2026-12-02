@@ -2,7 +2,7 @@
 
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import { DOCX } from '@superdoc/common';
-import { SuperDoc } from './SuperDoc.js';
+import { SuperDoc } from '../public/index.js';
 
 const mountedInstances: SuperDoc[] = [];
 

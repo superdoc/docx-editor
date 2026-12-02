@@ -165,7 +165,7 @@ function sanitizeChildren(parent) {
       child.remove();
       continue;
     }
-    const element = /** @type {HTMLElement} */ (child);
+    let element = /** @type {HTMLElement} */ (child);
     if (element.namespaceURI !== HTML_NAMESPACE || ELEMENTS_DROPPED_WITH_CONTENT.has(element.localName)) {
       element.remove();
       continue;
@@ -176,6 +176,7 @@ function sanitizeChildren(parent) {
       element.replaceWith(...Array.from(element.childNodes));
       continue;
     }
+    if (element.hasAttribute('is')) element = withoutIsValue(element);
     for (const attribute of Array.from(element.attributes)) {
       if (!allowedAttributes.has(attribute.name)) element.removeAttribute(attribute.name);
     }
@@ -208,15 +209,125 @@ function sanitizeChildren(parent) {
 }
 
 /**
+ * Replace an element parsed with an `is` attribute by a plain copy.
+ *
+ * The parser records `is` as the element's custom element name, and HTML
+ * serialization writes it back out even after the attribute is removed, so a
+ * host page that defines that name would upgrade the rendered element.
+ *
+ * @param {HTMLElement} element
+ * @returns {HTMLElement}
+ */
+function withoutIsValue(element) {
+  const copy = element.ownerDocument.createElement(element.localName);
+  for (const attribute of Array.from(element.attributes)) {
+    if (attribute.name !== 'is') copy.setAttribute(attribute.name, attribute.value);
+  }
+  copy.append(...Array.from(element.childNodes));
+  element.replaceWith(copy);
+  return copy;
+}
+
+/** Attributes the walk itself adds to safe links. */
+const ADDED_LINK_ATTRIBUTES = new Set(['target', 'rel']);
+
+/**
+ * Find a DOM member on the node's prototype chain, skipping the node's own
+ * properties. A `<form>` exposes its named controls, and a document its named
+ * forms, as own properties that shadow built-ins such as `childNodes` or
+ * `body`. Starting at the prototype also works for nodes from another realm,
+ * where the global `Element` and `Document` may differ or not exist.
+ *
+ * @param {object} node
+ * @param {string} name
+ * @returns {PropertyDescriptor}
+ */
+function nativeMember(node, name) {
+  for (let proto = Object.getPrototypeOf(node); proto; proto = Object.getPrototypeOf(proto)) {
+    const descriptor = Object.getOwnPropertyDescriptor(proto, name);
+    if (descriptor) return descriptor;
+  }
+  throw new TypeError(`No DOM member ${name}`);
+}
+
+/**
+ * @param {object} node
+ * @param {string} name
+ * @returns {any}
+ */
+function nativeGet(node, name) {
+  const { get } = nativeMember(node, name);
+  if (!get) throw new TypeError(`DOM member ${name} is not a getter`);
+  return get.call(node);
+}
+
+/**
+ * @param {object} node
+ * @param {string} name
+ * @param {...unknown} args
+ * @returns {any}
+ */
+function nativeCall(node, name, ...args) {
+  const { value } = nativeMember(node, name);
+  if (typeof value !== 'function') throw new TypeError(`DOM member ${name} is not a method`);
+  return value.apply(node, args);
+}
+
+/**
+ * @param {Element} root
+ * @param {string} selector
+ * @returns {Element[]}
+ */
+function nativeQueryAll(root, selector) {
+  return Array.from(nativeCall(root, 'querySelectorAll', selector));
+}
+
+/**
+ * A `<form>` exposes its named controls as properties that shadow DOM
+ * built-ins, so `<input name=childNodes>` changes what `form.childNodes`
+ * returns and can hide children from the walk. Forms are removed first through
+ * calls a form cannot shadow.
+ *
+ * @param {Element} root
+ */
+function removeForms(root) {
+  for (const form of nativeQueryAll(root, 'form')) nativeCall(form, 'remove');
+}
+
+/**
+ * Confirm the walk left only allowlisted elements and attributes.
+ *
+ * @param {Element} root
+ * @returns {boolean}
+ */
+function containsOnlyAllowedMarkup(root) {
+  for (const element of nativeQueryAll(root, '*')) {
+    const allowed = element.namespaceURI === HTML_NAMESPACE ? allowedAttributesFor(element) : null;
+    if (!allowed) return false;
+    for (const attribute of Array.from(nativeGet(element, 'attributes'))) {
+      const addedToLink = element.localName === 'a' && ADDED_LINK_ATTRIBUTES.has(attribute.name);
+      if (!allowed.has(attribute.name) && !addedToLink) return false;
+    }
+  }
+  return true;
+}
+
+/**
  * Sanitize stored comment HTML before it reaches the live DOM.
  *
  * @param {unknown} value Stored comment HTML.
- * @returns {string} HTML limited to supported comment formatting.
+ * @returns {string} HTML limited to supported comment formatting, or '' when it cannot be made safe.
  */
 export function sanitizeCommentHtml(value) {
   if (typeof value !== 'string' || !value) return '';
   if (typeof DOMParser === 'undefined') return '';
-  const body = new DOMParser().parseFromString(value, 'text/html').body;
-  sanitizeChildren(body);
-  return body.innerHTML;
+  try {
+    const body = nativeGet(new DOMParser().parseFromString(value, 'text/html'), 'body');
+    if (!body) return '';
+    removeForms(body);
+    sanitizeChildren(body);
+    return containsOnlyAllowedMarkup(body) ? body.innerHTML : '';
+  } catch {
+    return '';
+  }
 }

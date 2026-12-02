@@ -1,6 +1,7 @@
 import type { FieldAnnotationRun } from '@superdoc/contracts';
 import { resolvePhysicalFamily } from '@superdoc/font-system';
 import { sanitizeHref, isValidImageDataUrl } from '@superdoc/url-validation';
+import { sanitizeAnnotationHtml } from './annotation-html.js';
 import { DOM_CLASS_NAMES } from '../constants.js';
 import { assertPmPositions } from '../pm-position-validation.js';
 import type { RunRenderContext } from './types.js';
@@ -198,8 +199,7 @@ export const renderFieldAnnotationRun = (run: FieldAnnotationRun, context: RunRe
 
     case 'html': {
       if (run.rawHtml && typeof run.rawHtml === 'string') {
-        // Note: rawHtml is expected to be sanitized upstream.
-        content.innerHTML = run.rawHtml.trim();
+        content.appendChild(sanitizeAnnotationHtml(run.rawHtml.trim(), context.doc));
         annotation.style.display = 'inline-block';
         content.style.display = 'inline-block';
         // Prevent line-height inheritance from the line container from affecting HTML layout.

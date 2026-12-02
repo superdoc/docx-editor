@@ -52,6 +52,8 @@ export type { RenderedLineInfo } from './runs/index.js';
 
 // Re-export utility functions for testing
 export { sanitizeUrl, linkMetrics, applyRunDataAttributes } from './runs/index.js';
+export { restrictToShapeSvg } from './shape-svg-allowlist.js';
+export { sanitizeAnnotationHtml } from './runs/annotation-html.js';
 
 export { applySquareWrapExclusionsToLines } from './utils/anchor-helpers';
 export { buildImagePmSelector, buildInlineImagePmSelector } from './images/image-selectors.js';

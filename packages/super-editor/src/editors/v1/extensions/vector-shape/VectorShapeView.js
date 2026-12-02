@@ -2,6 +2,7 @@
 import { getPresetShapeSvg } from '@superdoc/preset-geometry';
 import { inchesToPixels } from '@converter/helpers.js';
 import { OOXML_Z_INDEX_BASE } from '@extensions/shared/constants.js';
+import { parseSvgMarkup } from '@extensions/shared/parse-svg-markup.js';
 import {
   createGradient,
   createTextElement,
@@ -400,9 +401,7 @@ export class VectorShapeView {
         try {
           const svgTemplate = this.generateSVG({ kind, fillColor, strokeColor, strokeWidth, width, height });
           if (svgTemplate) {
-            const tempDiv = document.createElement('div');
-            tempDiv.innerHTML = svgTemplate;
-            const tempSvg = tempDiv.querySelector('svg');
+            const tempSvg = parseSvgMarkup(svgTemplate);
             if (tempSvg) {
               // Preserve the preset viewBox and scale via width/height
               tempSvg.setAttribute('width', width.toString());

@@ -2,6 +2,7 @@
 import { getPresetShapeSvg } from '@superdoc/preset-geometry';
 import { createGradient, createTextElement } from '../shared/svg-utils.js';
 import { OOXML_Z_INDEX_BASE } from '@extensions/shared/constants.js';
+import { parseSvgMarkup } from '@extensions/shared/parse-svg-markup.js';
 
 export class ShapeGroupView {
   node;
@@ -406,9 +407,7 @@ export class ShapeGroupView {
 
       if (svgContent) {
         // Parse the SVG string and extract the path/shape element
-        const tempDiv = document.createElement('div');
-        tempDiv.innerHTML = svgContent;
-        const svgElement = tempDiv.querySelector('svg');
+        const svgElement = parseSvgMarkup(svgContent);
 
         if (svgElement) {
           const markerBase = lineEnds

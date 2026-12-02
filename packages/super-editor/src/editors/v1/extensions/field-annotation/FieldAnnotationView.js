@@ -1,5 +1,20 @@
 import { Attribute } from '@core/Attribute.js';
 import { NodeSelection } from 'prosemirror-state';
+import { sanitizeAnnotationHtml } from '@superdoc/painter-dom';
+
+/**
+ * Sanitize annotation HTML and serialize it from an inert document, so the
+ * markup can be handed to code that parses it in the live page.
+ *
+ * @param {string} rawHtml
+ * @param {Document} ownerDocument
+ * @returns {string}
+ */
+function sanitizedAnnotationMarkup(rawHtml, ownerDocument) {
+  const container = ownerDocument.implementation.createHTMLDocument('').createElement('div');
+  container.appendChild(sanitizeAnnotationHtml(rawHtml, container.ownerDocument));
+  return container.innerHTML;
+}
 
 export class FieldAnnotationView {
   editor;
@@ -140,7 +155,8 @@ export class FieldAnnotationView {
         const tempDiv = document.createElement('div');
         const childEditor = this.editor.createChildEditor({
           element: tempDiv,
-          html: rawHtml,
+          // The child editor parses its html in the live page, so it gets sanitized markup.
+          html: sanitizedAnnotationMarkup(rawHtml.trim(), tempDiv.ownerDocument),
         });
         rawHtml = childEditor.view.dom.innerHTML;
       } catch (error) {
@@ -151,7 +167,7 @@ export class FieldAnnotationView {
     let { annotation, content } = this.#createAnnotation();
 
     if (rawHtml) {
-      content.innerHTML = rawHtml.trim();
+      content.replaceChildren(sanitizeAnnotationHtml(rawHtml.trim(), content.ownerDocument));
 
       annotation.style.display = 'inline-block';
       content.style.display = 'inline-block';

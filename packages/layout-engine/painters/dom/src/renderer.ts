@@ -64,6 +64,7 @@ import {
 } from '@superdoc/contracts';
 import { DATASET_KEYS, decodeLayoutStoryDataset, encodeLayoutStoryDataset } from '@superdoc/dom-contract';
 import { getPresetShapeSvg } from '@superdoc/preset-geometry';
+import { restrictToShapeSvg } from './shape-svg-allowlist.js';
 import { DOM_CLASS_NAMES } from './constants.js';
 import { createChartElement as renderChartToElement } from './features/chart/index.js';
 import { createRulerElement, ensureRulerStyles, generateRulerDefinitionFromPx } from './ruler/index.js';
@@ -3840,26 +3841,14 @@ export class DomPainter {
     }
     // documentElement might be HTMLElement or Element, use type guard via unknown
     const svgElement = parsed.documentElement as unknown as SVGElement | null;
-    if (!svgElement) return null;
-    this.stripUnsafeSvgContent(svgElement);
+    if (!svgElement || !this.stripUnsafeSvgContent(svgElement)) return null;
     // Safe cast: importNode preserves the element type, and we've verified it's an SVGElement
     const imported = this.doc?.importNode(svgElement, true);
     return imported ? (imported as unknown as SVGElement) : null;
   }
 
-  private stripUnsafeSvgContent(element: Element): void {
-    element.querySelectorAll('script').forEach((script) => script.remove());
-    const sanitize = (node: Element) => {
-      Array.from(node.attributes).forEach((attr) => {
-        if (attr.name.toLowerCase().startsWith('on')) {
-          node.removeAttribute(attr.name);
-        }
-      });
-      Array.from(node.children).forEach((child) => {
-        sanitize(child as Element);
-      });
-    };
-    sanitize(element);
+  private stripUnsafeSvgContent(element: Element): boolean {
+    return restrictToShapeSvg(element);
   }
 
   private getEffectExtentMetrics(

@@ -51,6 +51,62 @@ describe('FieldAnnotationView', () => {
   const createNode = (attrs = {}) =>
     schema.nodes.fieldAnnotation.create({ fieldId: 'a', displayLabel: 'Label', type: 'text', ...attrs });
 
+  it.each([
+    ['without a child editor', true, () => ({ view: { dom: document.createElement('div') } })],
+    [
+      'when the child editor fails',
+      false,
+      () => {
+        throw new Error('unparseable');
+      },
+    ],
+  ])('renders collaborator-supplied HTML without active content %s', (_label, isHeadless, createChildEditor) => {
+    editorStub.options.isHeadless = isHeadless;
+    editorStub.createChildEditor = vi.fn(createChildEditor);
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const view = new FieldAnnotationView({
+      ...baseAttrs,
+      node: createNode({
+        type: 'html',
+        rawHtml: '<b>Signed</b><img src="x" onerror="globalThis.__sdAnnotationProbe=1"><script>1</script>',
+      }),
+    });
+
+    const content = view.dom.querySelector('.annotation-content');
+    expect(content.querySelector('[onerror], script')).toBeNull();
+    expect(content.querySelector('b')?.textContent).toBe('Signed');
+    view.destroy();
+  });
+
+  it('passes only sanitized HTML to the child editor', () => {
+    const received = [];
+    editorStub.options.isHeadless = false;
+    editorStub.createChildEditor = vi.fn(({ html }) => {
+      received.push(html);
+      const dom = document.createElement('div');
+      dom.innerHTML = html;
+      return { view: { dom } };
+    });
+    const view = new FieldAnnotationView({
+      ...baseAttrs,
+      node: createNode({
+        type: 'html',
+        rawHtml:
+          '<p><b>Signed</b></p><img src="x" onerror="globalThis.__sdAnnotationProbe=1"><script>1</script>' +
+          '<a href="javascript:globalThis.__sdAnnotationProbe=2">open</a>',
+      }),
+    });
+
+    expect(editorStub.createChildEditor).toHaveBeenCalledTimes(1);
+    expect(received).toHaveLength(1);
+    expect(received[0]).toContain('<b>Signed</b>');
+    expect(received[0]).not.toMatch(/onerror|<script|javascript:/i);
+    const content = view.dom.querySelector('.annotation-content');
+    expect(content.querySelector('[onerror], script')).toBeNull();
+    expect(content.querySelector('p b')?.textContent).toBe('Signed');
+    view.destroy();
+  });
+
   it('builds text annotations with highlight styling', () => {
     const view = new FieldAnnotationView({ ...baseAttrs, node: createNode({ displayLabel: 'Text' }) });
     const content = view.dom.querySelector('.annotation-content');

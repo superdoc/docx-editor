@@ -3,7 +3,13 @@ import { describe, expect, it } from 'vite-plus/test';
 import TableActions from './TableActions.vue';
 
 const OPTIONS = [
-  { label: 'Merge cells', command: 'mergeCells', icon: '<svg />', props: { ariaLabel: 'Merge cells' } },
+  {
+    label: 'Merge cells',
+    command: 'mergeCells',
+    icon: '<svg />',
+    bottomBorder: true,
+    props: { 'data-item': 'btn-tableActions-option', ariaLabel: 'Merge cells' },
+  },
   { label: 'Fix tables', command: 'fixTables', icon: '<svg />', disabled: true, props: { ariaLabel: 'Fix tables' } },
 ];
 
@@ -32,5 +38,16 @@ describe('TableActions', () => {
 
     await mergeCells.trigger('click');
     expect(wrapper.emitted('select')).toEqual([[{ command: 'mergeCells' }]]);
+  });
+
+  it('keeps the toolbar option attributes and draws a separator after a bordered option', () => {
+    const wrapper = mount(TableActions, { props: { options: OPTIONS } });
+    const mergeCells = findOption(wrapper, 'Merge cells');
+
+    expect(mergeCells.attributes('data-item')).toBe('btn-tableActions-option');
+    expect(mergeCells.attributes('aria-label')).toBe('Merge cells');
+    expect(mergeCells.element.tagName).toBe('BUTTON');
+    expect(wrapper.findAll('[role="separator"]')).toHaveLength(1);
+    expect(wrapper.get('[role="menu"]').classes()).toContain('toolbar-table-actions');
   });
 });

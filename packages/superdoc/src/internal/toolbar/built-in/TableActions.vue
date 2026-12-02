@@ -1,5 +1,7 @@
 <script setup lang="ts">
+import { computed } from 'vue';
 import type { PropType } from 'vue';
+import Menu, { type MenuItem, type MenuSection } from '@superdoc/common/components/menu/Menu.vue';
 
 interface TableActionOption {
   label: string;
@@ -15,112 +17,73 @@ const emit = defineEmits(['select']);
 const props = defineProps({
   options: {
     type: Array as PropType<TableActionOption[]>,
+    default: () => [],
   },
 });
 
-const handleClick = (item: TableActionOption) => {
-  if (item.disabled) return;
-  emit('select', { command: item.command });
+const ITEM_CLASSES = {
+  item: 'toolbar-table-actions__item',
+  icon: 'toolbar-table-actions__icon',
+  label: 'toolbar-table-actions__label',
+};
+
+const sections = computed<MenuSection[]>(() => {
+  const result: MenuSection[] = [];
+  let items: MenuItem[] = [];
+  for (const option of props.options) {
+    items.push({
+      id: option.command,
+      label: option.label,
+      icon: option.icon,
+      disabled: option.disabled,
+      class: { 'sd-disabled': option.disabled },
+      attrs: { 'data-item': option.props?.['data-item'] || '', 'aria-label': option.props?.ariaLabel },
+    });
+    if (option.bottomBorder) {
+      result.push({ id: `group-${result.length}`, items });
+      items = [];
+    }
+  }
+  if (items.length) result.push({ id: `group-${result.length}`, items });
+  return result;
+});
+
+const handleSelect = (item: MenuItem) => {
+  emit('select', { command: item.id });
 };
 </script>
 
 <template>
-  <div class="toolbar-table-actions">
-    <div
-      class="toolbar-table-actions__item"
-      :class="{ 'toolbar-table-actions__item--border': option.bottomBorder, 'sd-disabled': option.disabled }"
-      :aria-disabled="option.disabled ? 'true' : undefined"
-      v-for="option in options"
-      @click="handleClick(option)"
-      :data-item="option.props?.['data-item'] || ''"
-      :ariaLabel="option.props?.ariaLabel"
-      role="menuitem"
-    >
-      <div class="toolbar-table-actions__icon">
-        <div class="toolbar-table-actions__icon-wrapper" v-html="option.icon"></div>
-      </div>
-      <div class="toolbar-table-actions__label">
-        {{ option.label }}
-      </div>
-    </div>
-  </div>
+  <Menu class="toolbar-table-actions" :sections="sections" :surface="false" :classes="ITEM_CLASSES" @select="handleSelect">
+    <template #icon="{ item }"><span class="toolbar-table-actions__glyph" v-html="item.icon"></span></template>
+  </Menu>
 </template>
 
 <style scoped>
 .toolbar-table-actions {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
+  --sd-ui-menu-item-spacing: 6px;
+  --sd-ui-menu-item-padding: 4px 10px;
+  --sd-ui-menu-item-radius: var(--sd-ui-dropdown-option-radius, 3px);
+  --sd-ui-menu-item-font-size: var(--sd-ui-font-size-500, 15px);
+  --sd-ui-menu-text: var(--sd-ui-text, #47484a);
+  --sd-ui-menu-text-disabled: var(--sd-ui-text, #47484a);
+  --sd-ui-menu-item-hover-bg: var(--sd-ui-dropdown-hover-bg, #d8dee5);
+  --sd-ui-menu-item-hover-text: var(--sd-ui-text, #47484a);
+  --sd-ui-menu-disabled-opacity: 0.5;
+  --sd-ui-menu-icon-column-width: 25px;
+  --sd-ui-menu-icon-gap: 5px;
+  --sd-ui-menu-icon-size: 14px;
+  --sd-ui-menu-separator: var(--sd-ui-border, #dbdbdb);
+  --sd-ui-menu-separator-margin: -4px -10px -3px;
   padding: 10px;
-  box-sizing: border-box;
+  white-space: nowrap;
 }
 
-.toolbar-table-actions :deep(svg) {
-  width: 100%;
-  height: 100%;
-  display: block;
-  fill: currentColor;
-}
-
-.toolbar-table-actions__item {
-  display: flex;
-  gap: 5px;
-  background-color: var(--sd-ui-dropdown-bg, #ffffff);
-  padding: 4px 10px;
-  border-radius: var(--sd-ui-dropdown-option-radius, 3px);
-  cursor: pointer;
-  box-sizing: border-box;
-  position: relative;
-}
-
-.toolbar-table-actions__item:not(.sd-disabled):hover {
-  background-color: var(--sd-ui-dropdown-hover-bg, #d8dee5);
-}
-
-.toolbar-table-actions__item.sd-disabled {
-  opacity: 0.5;
+.toolbar-table-actions :deep(.toolbar-table-actions__item.sd-menu__item--disabled) {
   cursor: not-allowed;
 }
 
-.toolbar-table-actions__item--border:after {
-  content: '';
-  display: block;
-  position: absolute;
-  bottom: -3px;
-  left: -10px;
-  right: 0;
-  height: 1px;
-  width: calc(100% + 20px);
-  background: var(--sd-ui-border, #dbdbdb);
-}
-
-.toolbar-table-actions__icon {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  width: 20px;
-  color: var(--sd-ui-text, #47484a);
-  box-sizing: border-box;
-}
-
-.toolbar-table-actions__icon-wrapper {
+.toolbar-table-actions__glyph {
   display: inline-flex;
-  justify-content: center;
-  align-items: center;
-  flex-shrink: 0;
-  height: 14px;
-  color: var(--sd-ui-text, #47484a);
-}
-
-.toolbar-table-actions__icon-wrapper :deep(svg) {
-  width: auto;
-  max-height: 14px;
-}
-
-.toolbar-table-actions__label {
-  font-size: var(--sd-ui-font-size-500, 15px);
-  font-weight: 400;
-  color: var(--sd-ui-text, #47484a);
-  white-space: nowrap;
 }
 </style>

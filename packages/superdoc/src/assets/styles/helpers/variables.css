@@ -134,6 +134,24 @@
   --sd-ui-menu-button-text: #36363d;
   --sd-ui-menu-button-hover-bg: #e3e3e7;
   --sd-ui-menu-swatch-shadow: 0 0 5px 1px rgba(0, 0, 0, 0.1);
+  --sd-ui-menu-min-width: 176px;
+  --sd-ui-menu-max-width: 300px;
+  --sd-ui-menu-padding: 3px;
+  --sd-ui-menu-panel-radius: 8px;
+  --sd-ui-menu-font-family: system-ui, -apple-system, sans-serif;
+  --sd-ui-menu-item-font-size: 12.5px;
+  --sd-ui-menu-item-height: auto;
+  --sd-ui-menu-item-padding: 4px 9px;
+  --sd-ui-menu-item-radius: 5px;
+  --sd-ui-menu-item-spacing: 0px;
+  --sd-ui-menu-disabled-opacity: 1;
+  --sd-ui-menu-icon-column-width: auto;
+  --sd-ui-menu-icon-size: 13px;
+  --sd-ui-menu-icon-gap: 8px;
+  --sd-ui-menu-shortcut-font-size: 12px;
+  --sd-ui-menu-shortcut-gap: 26px;
+  --sd-ui-menu-chevron-size: 8px;
+  --sd-ui-menu-separator-margin: 3px 0;
   /* SD-2747: context menu's slash-filter search header + empty-state styling */
   --sd-ui-menu-header-bg: #fafafa;
   --sd-ui-font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;

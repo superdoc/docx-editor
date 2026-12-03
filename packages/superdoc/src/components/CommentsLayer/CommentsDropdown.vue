@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, defineComponent, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import type { ComponentPublicInstance, CSSProperties, PropType, VNodeChild } from 'vue';
-import Menu, { type MenuSection } from '@superdoc/common/components/menu/Menu.vue';
+import Menu from '@superdoc/common/components/menu/Menu.vue';
+import type { MenuSection } from '@superdoc/common/components/menu/menu-types.ts';
 import { useUiLang } from '../../composables/use-ui-lang.js';
 
 type CommentsDropdownOption = {

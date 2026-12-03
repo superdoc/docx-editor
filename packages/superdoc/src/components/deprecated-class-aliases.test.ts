@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it } from 'vite-plus/test';
 import { mount, type VueWrapper } from '@vue/test-utils';
 import BookmarkDialog from '@superdoc/common/components/dialogs/BookmarkDialog.vue';
 import CommentPopover from '@superdoc/common/components/popovers/CommentPopover.vue';
+import ContextMenu from '@superdoc/common/components/menu/ContextMenu.vue';
 import ContextMenuLinkPopover from '@superdoc/common/components/popovers/ContextMenuLinkPopover.vue';
 import CrossReferenceDialog from '@superdoc/common/components/dialogs/CrossReferenceDialog.vue';
 import InsertTableGrid from '@superdoc/common/components/pickers/InsertTableGrid.vue';
@@ -93,6 +94,45 @@ describe('deprecated class aliases', () => {
     const grid = fixtures.find(([file]) => file.endsWith('InsertTableGrid.vue'))![1];
     await grid.get('.sd-insert-table-grid__cell').trigger('mouseenter');
     expectRenderedAliases(grid.element, 'shared/common/components/pickers/InsertTableGrid.vue');
+  });
+  it('puts the context menu aliases on the same elements as the new classes', async () => {
+    const menu = track(
+      mount(ContextMenu, {
+        attachTo: document.body,
+        global: { provide: { surfaceManager: null } },
+        props: {
+          open: true,
+          x: 20,
+          y: 30,
+          trigger: 'programmatic',
+          sections: [
+            {
+              id: 'clipboard',
+              items: [
+                { id: 'copy', label: 'Copy', icon: 'copy', shortcut: 'Ctrl+C', disabled: false },
+                { id: 'paste', label: 'Paste', icon: 'paste', disabled: true },
+                { id: 'spelling', label: 'Suggestion', icon: '', disabled: false },
+              ],
+            },
+            {
+              id: 'table',
+              items: [{ id: 'edit-table', label: 'Edit table', icon: 'table', panel: 'table-actions', disabled: false }],
+            },
+          ],
+          tableActions: [
+            { id: 'a', label: 'Insert row above', icon: 'row', disabled: false, dividerAfter: true },
+            { id: 'b', label: 'Merge cells', icon: 'merge', disabled: true },
+          ],
+        },
+      }),
+    );
+    await menu.vm.$nextTick();
+    const file = 'shared/common/components/menu/ContextMenu.vue';
+    expect(expectRenderedAliases(menu.element, file)).toBeGreaterThan(8);
+    expect(menu.get('[data-sd-context-menu-item="spelling"] .sd-menu__icon').classes()).not.toContain('v2-context-menu__icon');
+    await menu.get('[data-sd-context-menu-item="edit-table"]').trigger('click');
+    expect(menu.find('.v2-table-actions').exists()).toBe(true);
+    expect(expectRenderedAliases(menu.element, file)).toBeGreaterThan(6);
   });
   it('puts the Table Properties aliases on the same elements and keeps the swatch hooks', async () => {
     const dialog = track(mount(TablePropertiesDialog, { attachTo: document.body }));

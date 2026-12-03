@@ -5,7 +5,8 @@ import { fileURLToPath } from 'node:url';
 import { h, nextTick } from 'vue';
 import { mount } from '@vue/test-utils';
 import { describe, expect, it } from 'vite-plus/test';
-import Menu, { type MenuItem, type MenuSection } from '@superdoc/common/components/menu/Menu.vue';
+import Menu, { nextEnabledMenuIndex } from '@superdoc/common/components/menu/Menu.vue';
+import type { MenuItem, MenuSection } from '@superdoc/common/components/menu/menu-types.ts';
 
 const SECTIONS: MenuSection[] = [
   {
@@ -173,6 +174,25 @@ describe('Menu', () => {
     expect(wrapper.findAll('.host-icon')).toHaveLength(4);
     expect(wrapper.findAll('.host-label')).toHaveLength(4);
     wrapper.unmount();
+  });
+});
+
+describe('nextEnabledMenuIndex', () => {
+  const items = (...disabled: boolean[]): MenuItem[] =>
+    disabled.map((off, index) => ({ id: `${index}`, label: `${index}`, disabled: off }));
+
+  it('moves in either direction, wraps and skips disabled items', () => {
+    expect(nextEnabledMenuIndex(items(false, false, false), 0, 1)).toBe(1);
+    expect(nextEnabledMenuIndex(items(false, false, false), 2, 1)).toBe(0);
+    expect(nextEnabledMenuIndex(items(false, false, false), 0, -1)).toBe(2);
+    expect(nextEnabledMenuIndex(items(false, true, true, false), 0, 1)).toBe(3);
+  });
+
+  it('starts from either end without a current item and returns -1 when nothing is enabled', () => {
+    expect(nextEnabledMenuIndex(items(true, false, false), -1, 1)).toBe(1);
+    expect(nextEnabledMenuIndex(items(false, false, true), -1, -1)).toBe(1);
+    expect(nextEnabledMenuIndex(items(true, true), 0, 1)).toBe(-1);
+    expect(nextEnabledMenuIndex([], 0, 1)).toBe(-1);
   });
 });
 

@@ -30,6 +30,24 @@ const TABLE_PROPERTIES_PARTS = [
 ] as const;
 
 export const DEPRECATED_CLASS_ALIASES: Readonly<Record<string, readonly DeprecatedClassAlias[]>> = {
+  'shared/common/components/menu/ContextMenu.vue': [
+    ['v2-context-menu', '.sd-context-menu'],
+    ['v2-context-menu--panel', '.sd-context-menu--panel'],
+    ['v2-context-menu__section', '.sd-menu:not(.sd-context-menu__table-actions) .sd-menu__section'],
+    ['v2-context-menu__item', '.sd-menu:not(.sd-context-menu__table-actions) .sd-menu__item'],
+    ['v2-context-menu__item--disabled', '.sd-menu:not(.sd-context-menu__table-actions) .sd-menu__item--disabled'],
+    ['v2-context-menu__item--highlighted', '.sd-menu:not(.sd-context-menu__table-actions) .sd-menu__item--highlighted'],
+    ['v2-context-menu__icon', '.sd-menu:not(.sd-context-menu__table-actions) .sd-menu__icon:not(:empty)'],
+    ['v2-context-menu__label', '.sd-menu:not(.sd-context-menu__table-actions) .sd-menu__label'],
+    ['v2-context-menu__shortcut', '.sd-menu:not(.sd-context-menu__table-actions) .sd-menu__shortcut'],
+    ['v2-table-actions', '.sd-context-menu__table-actions'],
+    ['v2-table-actions__divider', '.sd-context-menu__table-actions .sd-menu__separator'],
+    ['v2-table-actions__item', '.sd-context-menu__table-actions .sd-menu__item'],
+    ['v2-table-actions__item--disabled', '.sd-context-menu__table-actions .sd-menu__item--disabled'],
+    ['v2-table-actions__item--highlighted', '.sd-context-menu__table-actions .sd-menu__item--highlighted'],
+    ['v2-table-actions__icon', '.sd-context-menu__table-actions .sd-menu__icon'],
+    ['v2-table-actions__label', '.sd-context-menu__table-actions .sd-menu__label'],
+  ],
   'shared/common/components/popovers/ContextMenuLinkPopover.vue': [
     ['v2-link-form', '.sd-link-popover'],
     ['v2-link-form__title', '.sd-popover-title'],

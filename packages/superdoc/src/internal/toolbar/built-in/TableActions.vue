@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import type { PropType } from 'vue';
-import Menu, { type MenuItem, type MenuSection } from '@superdoc/common/components/menu/Menu.vue';
+import Menu from '@superdoc/common/components/menu/Menu.vue';
+import type { MenuItem, MenuSection } from '@superdoc/common/components/menu/menu-types.ts';
 
 interface TableActionOption {
   label: string;

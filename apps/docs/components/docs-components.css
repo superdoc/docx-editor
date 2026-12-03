@@ -1581,7 +1581,7 @@
    that pin includes the editor-root positioning from the base runtime fix. */
 .sd-editor-demo[data-preset='loading'] .v2-document-loading-overlay {
   position: absolute;
-  top: var(--sd-ui-loader-offset-top, 2rem);
+  top: 2rem;
   width: var(--sd-ui-loader-width, min(420px, calc(100% - 48px)));
 }
 

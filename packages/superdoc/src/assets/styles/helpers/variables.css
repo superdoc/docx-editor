@@ -395,6 +395,24 @@
   --sd-ui-segmented-font-weight: 600;
   --sd-ui-segmented-option-padding: 5px 10px;
 
+  --sd-ui-loader-offset-top: 132px;
+  --sd-ui-loader-width: 420px;
+  --sd-ui-loader-z-index: 20;
+  --sd-ui-loader-gap: 12px;
+  --sd-ui-loader-padding: 20px 24px;
+  --sd-ui-loader-radius: 14px;
+  --sd-ui-loader-title-size: 18px;
+  --sd-ui-loader-title-weight: 600;
+  --sd-ui-loader-message-size: 14px;
+  --sd-ui-loader-message-line-height: 1.5;
+  --sd-ui-loader-meta-gap: 12px;
+  --sd-ui-loader-meta-size: 12px;
+  --sd-ui-loader-meta-weight: 600;
+  --sd-ui-loader-value-size: 13px;
+  --sd-ui-loader-value-weight: 600;
+  --sd-ui-loader-progress-height: 8px;
+  --sd-ui-loader-progress-radius: 999px;
+
   /* UI: dialog form controls (table properties) */
   --sd-ui-dialog-bg: #ffffff;
   --sd-ui-dialog-heading-text: #101828;

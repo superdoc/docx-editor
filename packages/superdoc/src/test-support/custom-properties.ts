@@ -113,7 +113,7 @@ function splitVarArguments(body: string): VarCall | null {
 
 export function varCalls(css: string): VarCall[] {
   const calls: VarCall[] = [];
-  for (let start = css.indexOf('var(--sd-'); start !== -1; start = css.indexOf('var(--sd-', start + 1)) {
+  for (const { index: start } of css.matchAll(/var\(\s*--sd-/g)) {
     const call = splitVarArguments(css.slice(start + 4, callEnd(css, start + 3)));
     if (call && /^--sd-[\w-]+$/.test(call.name)) calls.push(call);
   }

@@ -319,6 +319,23 @@
     "--sd-ui-segmented-font-size": "11px",
     "--sd-ui-segmented-font-weight": "600",
     "--sd-ui-segmented-option-padding": "5px 10px",
+    "--sd-ui-loader-offset-top": "132px",
+    "--sd-ui-loader-width": "420px",
+    "--sd-ui-loader-z-index": "20",
+    "--sd-ui-loader-gap": "12px",
+    "--sd-ui-loader-padding": "20px 24px",
+    "--sd-ui-loader-radius": "14px",
+    "--sd-ui-loader-title-size": "18px",
+    "--sd-ui-loader-title-weight": "600",
+    "--sd-ui-loader-message-size": "14px",
+    "--sd-ui-loader-message-line-height": "1.5",
+    "--sd-ui-loader-meta-gap": "12px",
+    "--sd-ui-loader-meta-size": "12px",
+    "--sd-ui-loader-meta-weight": "600",
+    "--sd-ui-loader-value-size": "13px",
+    "--sd-ui-loader-value-weight": "600",
+    "--sd-ui-loader-progress-height": "8px",
+    "--sd-ui-loader-progress-radius": "999px",
     "--sd-ui-dialog-bg": "#ffffff",
     "--sd-ui-dialog-heading-text": "#101828",
     "--sd-ui-dialog-label-text": "#475467",
@@ -751,50 +768,17 @@
     "--sd-ui-loader-failed-title-color": [
       "shared/common/components/overlays/DocumentLoadingOverlay.vue .v2-document-loading-overlay--failed .v2-document-loading-overlay__title { color }: #b42318"
     ],
-    "--sd-ui-loader-gap": [
-      "shared/common/components/overlays/DocumentLoadingOverlay.vue .v2-document-loading-overlay__panel { gap }: 12px"
-    ],
     "--sd-ui-loader-message-color": [
       "shared/common/components/overlays/DocumentLoadingOverlay.vue .v2-document-loading-overlay__message { color }: #666666"
-    ],
-    "--sd-ui-loader-message-line-height": [
-      "shared/common/components/overlays/DocumentLoadingOverlay.vue .v2-document-loading-overlay__message { line-height }: 1.5"
-    ],
-    "--sd-ui-loader-message-size": [
-      "shared/common/components/overlays/DocumentLoadingOverlay.vue .v2-document-loading-overlay__message { font-size }: 14px"
     ],
     "--sd-ui-loader-meta-color": [
       "shared/common/components/overlays/DocumentLoadingOverlay.vue .v2-document-loading-overlay__progress-label { color }: #666666"
     ],
-    "--sd-ui-loader-meta-gap": [
-      "shared/common/components/overlays/DocumentLoadingOverlay.vue .v2-document-loading-overlay__meta { gap }: 12px"
-    ],
-    "--sd-ui-loader-meta-size": [
-      "shared/common/components/overlays/DocumentLoadingOverlay.vue .v2-document-loading-overlay__progress-label { font-size }: 12px"
-    ],
-    "--sd-ui-loader-meta-weight": [
-      "shared/common/components/overlays/DocumentLoadingOverlay.vue .v2-document-loading-overlay__progress-label { font-weight }: 600"
-    ],
-    "--sd-ui-loader-offset-top": [
-      "shared/common/components/overlays/DocumentLoadingOverlay.vue .v2-document-loading-overlay { top }: 132px"
-    ],
-    "--sd-ui-loader-padding": [
-      "shared/common/components/overlays/DocumentLoadingOverlay.vue .v2-document-loading-overlay__panel { padding }: 20px 24px"
-    ],
     "--sd-ui-loader-progress-bar-bg": [
       "shared/common/components/overlays/DocumentLoadingOverlay.vue .v2-document-loading-overlay__progress-bar { background }: linear-gradient(90deg, #1355ff, color-mix(in srgb, #1355ff 72%, white))"
     ],
-    "--sd-ui-loader-progress-height": [
-      "shared/common/components/overlays/DocumentLoadingOverlay.vue .v2-document-loading-overlay__progress-track { height }: 8px"
-    ],
-    "--sd-ui-loader-progress-radius": [
-      "shared/common/components/overlays/DocumentLoadingOverlay.vue .v2-document-loading-overlay__progress-track { border-radius }: 999px"
-    ],
     "--sd-ui-loader-progress-track-bg": [
       "shared/common/components/overlays/DocumentLoadingOverlay.vue .v2-document-loading-overlay__progress-track { background }: color-mix(in srgb, #dbdbdb 45%, transparent)"
-    ],
-    "--sd-ui-loader-radius": [
-      "shared/common/components/overlays/DocumentLoadingOverlay.vue .v2-document-loading-overlay__panel { border-radius }: 14px"
     ],
     "--sd-ui-loader-shadow": [
       "shared/common/components/overlays/DocumentLoadingOverlay.vue .v2-document-loading-overlay__panel { box-shadow }: 0 4px 12px rgba(0, 0, 0, 0.12)"
@@ -802,26 +786,8 @@
     "--sd-ui-loader-title-color": [
       "shared/common/components/overlays/DocumentLoadingOverlay.vue .v2-document-loading-overlay__title { color }: #47484a"
     ],
-    "--sd-ui-loader-title-size": [
-      "shared/common/components/overlays/DocumentLoadingOverlay.vue .v2-document-loading-overlay__title { font-size }: 18px"
-    ],
-    "--sd-ui-loader-title-weight": [
-      "shared/common/components/overlays/DocumentLoadingOverlay.vue .v2-document-loading-overlay__title { font-weight }: 600"
-    ],
     "--sd-ui-loader-value-color": [
       "shared/common/components/overlays/DocumentLoadingOverlay.vue .v2-document-loading-overlay__progress-value { color }: #47484a"
-    ],
-    "--sd-ui-loader-value-size": [
-      "shared/common/components/overlays/DocumentLoadingOverlay.vue .v2-document-loading-overlay__progress-value { font-size }: 13px"
-    ],
-    "--sd-ui-loader-value-weight": [
-      "shared/common/components/overlays/DocumentLoadingOverlay.vue .v2-document-loading-overlay__progress-value { font-weight }: 600"
-    ],
-    "--sd-ui-loader-width": [
-      "shared/common/components/overlays/DocumentLoadingOverlay.vue .v2-document-loading-overlay { width }: 420px"
-    ],
-    "--sd-ui-loader-z-index": [
-      "shared/common/components/overlays/DocumentLoadingOverlay.vue .v2-document-loading-overlay { z-index }: 20"
     ],
     "--sd-ui-menu-shortcut-text": [
       "shared/common/components/menu/Menu.vue .sd-menu__shortcut { color }: #9a9aa2"

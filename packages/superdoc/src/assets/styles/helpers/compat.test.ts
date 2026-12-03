@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vite-plus/test';
 import { readdirSync, readFileSync } from 'node:fs';
 import { resolve, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { varCalls } from '../../../test-support/custom-properties.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const variablesCss = readFileSync(resolve(__dirname, 'variables.css'), 'utf-8');
@@ -16,21 +17,6 @@ const sharedUiFiles = [
   resolve(__dirname, '../../../components/surfaces/SurfaceDialog.vue'),
 ];
 
-const varCalls = (css: string): { name: string; fallback: string | null }[] => {
-  const calls: { name: string; fallback: string | null }[] = [];
-  for (let start = css.indexOf('var(--sd-'); start !== -1; start = css.indexOf('var(--sd-', start + 1)) {
-    let depth = 0;
-    let end = start + 3;
-    for (; end < css.length; end += 1) {
-      if (css[end] === '(') depth += 1;
-      else if (css[end] === ')' && --depth === 0) break;
-    }
-    const [, name, fallback] = css.slice(start + 4, end).match(/^(--sd-[\w-]+)\s*(?:,\s*([\s\S]*))?$/) ?? [];
-    if (name) calls.push({ name, fallback: fallback?.replace(/\s+/g, ' ').trim() ?? null });
-  }
-  return calls;
-};
-
 const sharedUiReads = sharedUiFiles.flatMap((file) =>
   varCalls(readFileSync(file, 'utf-8')).map((call) => ({ ...call, file: file.split('/').pop() })),
 );
@@ -43,18 +29,10 @@ const extractDeclaredVars = (css: string): Set<string> => {
   return vars;
 };
 
-const extractReferencedVars = (css: string): Set<string> => {
-  const vars = new Set<string>();
-  for (const match of css.matchAll(/var\((--sd-[\w-]+)/g)) {
-    vars.add(match[1]);
-  }
-  return vars;
-};
-
 describe('backward compatibility', () => {
   const declaredInVariables = extractDeclaredVars(variablesCss);
   const declaredInCompat = extractDeclaredVars(compatCss);
-  const referencedByCompat = extractReferencedVars(compatCss);
+  const referencedByCompat = new Set(varCalls(compatCss).map(({ name }) => name));
 
   describe('compat.css aliases', () => {
     it('every alias points to a variable defined in variables.css', () => {

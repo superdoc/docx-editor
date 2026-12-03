@@ -945,8 +945,11 @@ test('exports the theming experience as clean Markdown', async () => {
   const article = await readFile(new URL('../out/editor/theming/index.html', import.meta.url), 'utf8');
   const markdown = await readFile(new URL('../out/md/editor/theming.md', import.meta.url), 'utf8');
 
-  assert.match(article, /data-theme-playground="true"/u);
-  assert.match(markdown, /> \*\*Live example: theme the Editor UI\*\*/u);
+  assert.doesNotMatch(article, /data-theme-playground/u);
+  assert.match(
+    markdown,
+    /\[Theme playground\]\(\/md\/editor\/theme-playground\.md\)|\[Theme playground\]\(\/editor\/theme-playground/u,
+  );
   assert.match(markdown, /satisfies ThemeConfig/u);
   assert.match(markdown, /document\.documentElement\.classList\.add\(themeClass\)/u);
   assert.match(markdown, /--sd-ui-toolbar-bg/u);
@@ -965,6 +968,16 @@ test('exports the theming experience as clean Markdown', async () => {
   assert.doesNotMatch(markdown, /<ThemeTokenReference\b/u);
   assert.doesNotMatch(markdown, /<ThemePlayground\b/u);
   assert.doesNotMatch(markdown, /<include>/u);
+});
+
+test('exports the theme playground with a Markdown summary', async () => {
+  const article = await readFile(new URL('../out/editor/theme-playground/index.html', import.meta.url), 'utf8');
+  const markdown = await readFile(new URL('../out/md/editor/theme-playground.md', import.meta.url), 'utf8');
+
+  assert.match(article, /data-theme-playground="true"/u);
+  assert.match(markdown, /> \*\*Live example: theme the Editor UI\*\*/u);
+  assert.match(markdown, /`--sd-ui-font-family`/u);
+  assert.doesNotMatch(markdown, /<ThemePlayground\b/u);
 });
 
 test('exports the font resolution journey as clean Markdown', async () => {

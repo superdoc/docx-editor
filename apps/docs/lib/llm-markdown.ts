@@ -453,7 +453,7 @@ export function renderLLMMarkdown(markdown: string) {
       return [
         '> **Live example: theme the Editor UI**',
         '>',
-        '> Change the semantic action, surface, text, border, or radius value and the real Editor updates. The dialog inherits the same theme because the generated class is applied to `<html>`. Turning on Toolbar override adds `--sd-ui-toolbar-bg` after the semantic values. The generated `ThemeConfig` code updates with each choice.',
+        '> Pick a preset (None, Word, Docs, or Blueprint) and a Light or Dark appearance, then change the accent, background, text, border, radius, or font. The real Editor toolbar, its menus, the comments, and a dialog update because the generated class is applied to `<html>`. Turning on Toolbar override adds `--sd-ui-toolbar-bg` after the semantic values. The result can be copied as `createTheme()` code or as the CSS `buildTheme()` returns.',
         '',
       ].join('\n');
     },

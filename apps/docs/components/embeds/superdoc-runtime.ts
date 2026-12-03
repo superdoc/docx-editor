@@ -8,7 +8,7 @@ const localEngineUrl =
 const uiModuleUrl = `${runtimePackageUrl}${runtime.uiModulePath}`;
 
 export type SuperDocConstructor = typeof import('superdoc').SuperDoc &
-  Pick<typeof import('superdoc'), 'BlankDOCX' | 'createTheme' | 'defineSuperDocExtension'>;
+  Pick<typeof import('superdoc'), 'BlankDOCX' | 'buildTheme' | 'createTheme' | 'defineSuperDocExtension'>;
 export type SuperDocInstance = InstanceType<SuperDocConstructor>;
 export type SuperDocUIModule = Pick<typeof import('superdoc/ui'), 'createSuperDocUI'>;
 

@@ -1747,7 +1747,7 @@ test('the theming guide moves from semantic tokens to one component override', a
     ].map((url) => readFile(url, 'utf8')),
   );
 
-  assert.match(page, /<ThemePlayground \/>/u);
+  assert.doesNotMatch(page, /<ThemePlayground\b/u);
   assert.match(demo, /if \(readyRef\.current\) \{[\s\S]*?Your edits are still here/u);
   assert.match(preview, /inert=\{!expanded\}/u);
   assert.match(page, /Start with semantic tokens/u);
@@ -1755,7 +1755,6 @@ test('the theming guide moves from semantic tokens to one component override', a
   assert.match(page, /document\.documentElement/u);
   assert.match(page, /`buildTheme\(\)`/u);
   assert.match(example, /'--sd-layout-page-bg': '#ffffff'/u);
-  assert.match(demo, /'--sd-layout-page-bg': '#ffffff'/u);
   assert.match(page, /'--sd-layout-page-bg': '#ffffff'/u);
   assert.doesNotMatch(page, /fonts\.map|onFontsChanged/iu);
   assert.match(page, /Editors suggest the current names/u);
@@ -1771,12 +1770,11 @@ test('the theming guide moves from semantic tokens to one component override', a
   assert.match(demo, /onBlur=\{\(\) => setText\(value\)\}/u);
   assert.match(demo, /EditorDemoViewControls/u);
   assert.match(demo, /value: 80/u);
-  assert.match(demo, /runtime\.createTheme\(themeConfig\)/u);
-  assert.match(demo, /document\.documentElement\.classList\.add\(themeClass\)/u);
+  assert.match(demo, /loaded\.createTheme\(previewConfig\)/u);
   assert.match(demo, /ownsFullscreenRef\.current && document\.fullscreenElement/u);
   assert.match(demo, /className='sd-theme-playground-controls' inert=\{isDialogOpen\}/u);
   assert.match(demo, /className='sd-theme-playground-toolbar' inert=\{isDialogOpen\}/u);
-  assert.match(demo, /<div inert=\{isDialogOpen\}>\s*\n\s*<DynamicCodeBlock/u);
+  assert.match(demo, /className='sd-theme-playground-output' inert=\{isDialogOpen\}/u);
   assert.match(demo, /toggleDisabled=\{isDialogOpen\}/u);
   assert.match(demo, /disabled=\{!controlsReady \|\| !isPreviewExpanded\}/u);
   assert.doesNotMatch(demo, /queueMicrotask/u);
@@ -1792,7 +1790,6 @@ test('the theming guide moves from semantic tokens to one component override', a
   assert.ok(themeOpenIndex > 0 && themeDismissIndex > themeOpenIndex, 'the dismissal runs after the dialog opens');
   assert.match(demo, /disabled=\{!controlsReady \|\| isDialogOpen \|\| !isPreviewExpanded\}/u);
   assert.match(demo, /if \(!mountedRef\.current\) \{\s*\n\s*void document\.exitFullscreen/u);
-  assert.match(demo, /'--sd-ui-toolbar-bg'/u);
   assert.match(demo, /mode: 'dialog'/u);
   assert.match(demo, /return \{\s+destroy\(\)/u);
 
@@ -1963,6 +1960,117 @@ test('the localization guide opens with a live language playground', async () =>
   assert.match(fallback, /LocalizationPlayground\(\) \{/u);
   assert.match(fallback, /Replaced "30" with "60"/u);
   assert.match(fallback, /Substituído: "30" por "60"/u);
+});
+
+test('the theme playground page is reachable and lazy-loads the runtime', async () => {
+  const [page, theming, demo, meta, routes] = await Promise.all([
+    readFile(new URL('editor/theme-playground.mdx', contentRoot), 'utf8'),
+    readFile(themingPageUrl, 'utf8'),
+    readFile(themePlaygroundUrl, 'utf8'),
+    readMetaPages(new URL('editor/meta.json', contentRoot)),
+    readRecord(new URL('../config/routes.json', import.meta.url), 'routes.json'),
+  ]);
+
+  assert.match(page, /<ThemePlayground \/>/u);
+  assert.match(page, /\/editor\/theming#theme-one-editor/u);
+  assert.match(theming, /\[Theme playground\]\(\/editor\/theme-playground\)/u);
+  assert.equal(meta.indexOf('theme-playground'), meta.indexOf('theming') + 1);
+  assert.ok(strings(routes.routes, 'routes.json routes').includes('/editor/theme-playground/'));
+  assert.match(demo, /new IntersectionObserver\(/u);
+  assert.match(demo, /await loadRuntime\(\)/u);
+  assert.match(demo, /instance\s*\.export\(\{ triggerDownload: false \}\)/u);
+  assert.match(demo, /void start\(new File\(\[exported\]/u);
+  assert.match(demo, /document: edited \?\? DEMO_DOCUMENT/u);
+  assert.match(page, /pass the preset class itself/u);
+  assert.match(page, /takes one class/u);
+  const lib = await readFile(new URL('../lib/theme-playground.ts', import.meta.url), 'utf8');
+  for (const source of [demo, lib]) {
+    assert.doesNotMatch(source, /^import (?!type )[^\n]*from 'superdoc(?:\/ui)?';/mu);
+  }
+});
+
+test('the theme playground copies only the values that differ from the preset', async () => {
+  const {
+    DARK_COLORS,
+    LIGHT_DEFAULTS,
+    THEME_PLAYGROUND_PRESETS,
+    TOOLBAR_OVERRIDE_BACKGROUND,
+    renderThemeCode,
+    themeClassList,
+    toThemeConfig,
+  } = await import('../lib/theme-playground.ts');
+  const manifest = list(
+    await readJson(new URL('../../../packages/superdoc/src/assets/styles/helpers/theme-presets.json', import.meta.url)),
+    'theme-presets.json',
+  ).map((entry) => record(entry, 'theme preset'));
+  assert.deepEqual(
+    THEME_PLAYGROUND_PRESETS.map((preset) => preset.className),
+    [null, ...manifest.map((preset) => preset.className)],
+  );
+  const untouched = { preset: 'word', appearance: 'light', values: {}, toolbarOverride: false } as const;
+
+  assert.deepEqual(toThemeConfig(untouched, 'product'), { name: 'product' });
+  assert.equal(themeClassList(untouched), 'sd-theme-word sd-theme-product');
+
+  const custom = {
+    preset: 'none',
+    appearance: 'light',
+    values: { action: '#4f46e5', bg: '#f8fafc', radius: '8px', font: "'Courier New', monospace" },
+    toolbarOverride: true,
+  } as const;
+  assert.deepEqual(toThemeConfig(custom, 'product'), {
+    name: 'product',
+    colors: { action: '#4f46e5', bg: '#f8fafc', actionHover: '#4139bc' },
+    radius: '8px',
+    font: "'Courier New', monospace",
+    vars: { '--sd-layout-page-bg': '#ffffff', '--sd-ui-toolbar-bg': '#eef2ff' },
+  });
+
+  const dark = toThemeConfig({ ...untouched, preset: 'none', appearance: 'dark' }, 'product');
+  assert.equal(dark.colorScheme, 'dark');
+  assert.deepEqual(dark.colors, DARK_COLORS);
+  assert.equal(dark.vars?.['--sd-layout-page-bg'], '#ffffff');
+
+  const relativeLuminance = (hex: string) => {
+    const [red, green, blue] = [1, 3, 5].map((start) => {
+      const channel = Number.parseInt(hex.slice(start, start + 2), 16) / 255;
+      return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+  };
+  const contrast = (first: string, second: string) => {
+    const [light, dark] = [relativeLuminance(first), relativeLuminance(second)].sort((a, b) => b - a);
+    return (light + 0.05) / (dark + 0.05);
+  };
+  for (const [appearance, text] of [
+    ['light', LIGHT_DEFAULTS.text],
+    ['dark', DARK_COLORS.text],
+  ] as const) {
+    const config = toThemeConfig({ ...untouched, preset: 'none', appearance, toolbarOverride: true }, 'product');
+    const toolbar = config.vars?.['--sd-ui-toolbar-bg'];
+    assert.equal(toolbar, TOOLBAR_OVERRIDE_BACKGROUND[appearance]);
+    assert.ok(
+      contrast(String(toolbar), config.colors?.text ?? text) >= 4.5,
+      `${appearance} toolbar override is readable`,
+    );
+  }
+
+  for (const draft of [untouched, custom, { ...custom, preset: 'docs', appearance: 'dark' } as const]) {
+    const code = renderThemeCode(draft);
+    const received: { config?: unknown; classes?: unknown[] } = {};
+    const script = ts.transpileModule(code.replace(/^import .*$/mu, ''), {
+      compilerOptions: { target: ts.ScriptTarget.ES2022 },
+    }).outputText;
+    new Function('createTheme', 'document', script)(
+      (config: unknown) => {
+        received.config = config;
+        return 'sd-theme-product';
+      },
+      { documentElement: { classList: { add: (...classes: unknown[]) => (received.classes = classes) } } },
+    );
+    assert.deepEqual(received.config, toThemeConfig(draft, 'product'));
+    assert.deepEqual(received.classes, themeClassList(draft).split(' '));
+  }
 });
 
 test('docs dark tokens outrank runtime root aliases loaded by embeds', async () => {
@@ -2559,7 +2667,7 @@ test('the review findings guide turns an AI finding into a tracked suggestion', 
   assert.match(example, /changeMode: 'tracked'/u);
   assert.match(example, /return \{ bindSelection, extension, refresh, remove, save, suggest \}/u);
   assert.match(example, /layer\?\.replace/u);
-  assert.match(runtime, /'BlankDOCX' \| 'createTheme' \| 'defineSuperDocExtension'/u);
+  assert.match(runtime, /'BlankDOCX' \| 'buildTheme' \| 'createTheme' \| 'defineSuperDocExtension'/u);
 });
 
 test('the review findings guide refreshes after a rolled-back replacement', async () => {

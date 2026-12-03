@@ -6575,6 +6575,23 @@ figure.shiki pre span {
   background: var(--sd-surface);
 }
 
+.sd-theme-playground-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.25rem;
+}
+
+.sd-theme-playground-choice {
+  display: grid;
+  gap: 0.3rem;
+}
+
+.sd-theme-playground-choice > span {
+  color: var(--sd-text-secondary);
+  font-size: 0.6875rem;
+  font-weight: 600;
+}
+
 .sd-theme-playground-presets {
   display: inline-flex;
   width: fit-content;
@@ -6640,7 +6657,7 @@ figure.shiki pre span {
 
 .sd-theme-playground-tokens {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 0.5rem;
 }
 
@@ -6806,6 +6823,25 @@ figure.shiki pre span {
   margin: 0;
 }
 
+.sd-theme-playground-output {
+  display: grid;
+  gap: 0.5rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--sd-border-soft);
+  background: var(--sd-surface);
+}
+
+.sd-theme-playground-output > .sd-theme-playground-choice {
+  padding-inline: 1rem;
+}
+
+.sd-theme-playground-output-note {
+  margin: 0;
+  padding-inline: 1rem;
+  color: var(--sd-text-secondary);
+  font-size: 0.75rem;
+}
+
 .sd-theme-playground-code {
   margin: 0 !important;
   border: 0 !important;
@@ -6866,7 +6902,7 @@ figure.shiki pre span {
 
 .sd-theme-playground[data-fullscreen='true'] .sd-editor-preview-toggle,
 .sd-theme-playground[data-fullscreen='true'] .sd-editor-preview-fade,
-.sd-theme-playground[data-fullscreen='true'] .sd-theme-playground-code {
+.sd-theme-playground[data-fullscreen='true'] .sd-theme-playground-output {
   display: none;
 }
 
@@ -6879,10 +6915,6 @@ figure.shiki pre span {
 @media (max-width: 42rem) {
   .sd-theme-playground-tokens {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .sd-theme-playground-tokens label:last-child {
-    grid-column: 1 / -1;
   }
 
   .sd-theme-playground-actions {

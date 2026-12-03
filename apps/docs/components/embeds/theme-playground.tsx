@@ -2,14 +2,36 @@
 
 import { DynamicCodeBlock } from 'fumadocs-ui/components/dynamic-codeblock';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import type { SurfaceHandle, ThemeConfig, UIConfig } from 'superdoc';
+import type { SurfaceHandle, UIConfig } from 'superdoc';
 import type { ZoomSlice } from 'superdoc/ui';
+import {
+  CORE_COLOR_CONTROLS,
+  CORE_VARIABLES,
+  EXAMPLE_THEME_NAME,
+  FONT_OPTIONS,
+  LIGHT_DEFAULTS,
+  RADIUS_OPTIONS,
+  THEME_PLAYGROUND_PRESETS,
+  definedValues,
+  effectiveValues,
+  isHexColor,
+  presetClassName,
+  renderThemeCode,
+  themeClassList,
+  toHexColor,
+  toThemeConfig,
+  type CoreValueKey,
+  type CoreValues,
+  type ThemeAppearance,
+  type ThemeDraft,
+  type ThemePresetId,
+} from '@/lib/theme-playground';
 import { CollapsibleEditorPreview } from './collapsible-editor-preview';
 import { EditorDemoViewControls } from './editor-demo-view-controls';
 import { EDITOR_DEMO_FIT_WIDTH_PADDING, fitRuntimeEditorToWidth } from './editor-demo-zoom';
 import { loadRuntime, type SuperDocConstructor, type SuperDocInstance } from './superdoc-runtime';
 
-const DEMO_DOCUMENT = '/fixtures/getting-started.docx';
+const DEMO_DOCUMENT = '/fixtures/comments-sample.docx';
 const THEME_NAME = 'docs-playground';
 const NARROW_DEMO_WIDTH = 520;
 const INITIAL_ZOOM = {
@@ -19,59 +41,17 @@ const INITIAL_ZOOM = {
   mode: 'manual',
   value: 80,
 } satisfies ZoomSlice;
+const READY_MESSAGE = 'Change a value, open a toolbar menu or the dialog, or select a comment.';
 
 type DemoState = 'idle' | 'loading' | 'ready' | 'error';
-type ThemePresetId = 'default' | 'product';
+type CodeView = 'ts' | 'css';
 
-type ThemeDraft = Readonly<{
-  action: string;
-  border: string;
-  radius: string;
-  surface: string;
-  text: string;
-  overrideToolbarBackground: boolean;
-  toolbarBackground: string;
-}>;
-
-const presets = {
-  default: {
-    action: '#1355ff',
-    border: '#dbdbdb',
-    radius: '6px',
-    surface: '#ffffff',
-    text: '#47484a',
-    overrideToolbarBackground: false,
-    toolbarBackground: '#ffffff',
-  },
-  product: {
-    action: '#4f46e5',
-    border: '#cbd5e1',
-    radius: '8px',
-    surface: '#f8fafc',
-    text: '#1e293b',
-    overrideToolbarBackground: true,
-    toolbarBackground: '#eef2ff',
-  },
-} as const satisfies Record<ThemePresetId, ThemeDraft>;
-
-const colorControls = [
-  { key: 'action', label: 'Action' },
-  { key: 'surface', label: 'Surface' },
-  { key: 'text', label: 'Text' },
-  { key: 'border', label: 'Border' },
-] as const;
-
-function darkerColor(color: string) {
-  const channels = color.match(/^#([\da-f]{2})([\da-f]{2})([\da-f]{2})$/iu)?.slice(1);
-  if (!channels) return color;
-  return `#${channels
-    .map((channel) =>
-      Math.round(Number.parseInt(channel, 16) * 0.82)
-        .toString(16)
-        .padStart(2, '0'),
-    )
-    .join('')}`;
-}
+const INITIAL_DRAFT: ThemeDraft = {
+  preset: 'none',
+  appearance: 'light',
+  values: { action: '#4f46e5', bg: '#f8fafc', text: '#1e293b', border: '#cbd5e1', radius: '8px' },
+  toolbarOverride: false,
+};
 
 function HexColorInput({
   disabled,
@@ -86,7 +66,7 @@ function HexColorInput({
 }) {
   const [text, setText] = useState(value);
   useEffect(() => setText(value), [value]);
-  const valid = /^#[\da-f]{6}$/iu.test(text);
+  const valid = isHexColor(text);
   return (
     <input
       aria-label={`${label} hex color`}
@@ -100,54 +80,108 @@ function HexColorInput({
       onChange={(event) => {
         const next = event.currentTarget.value;
         setText(next);
-        if (/^#[\da-f]{6}$/iu.test(next)) onChange(next.toLowerCase());
+        if (isHexColor(next)) onChange(next.toLowerCase());
       }}
       onBlur={() => setText(value)}
     />
   );
 }
 
-function toThemeConfig(draft: ThemeDraft): ThemeConfig {
-  return {
-    name: THEME_NAME,
-    colors: {
-      action: draft.action,
-      actionHover: darkerColor(draft.action),
-      bg: draft.surface,
-      text: draft.text,
-      border: draft.border,
-    },
-    radius: draft.radius,
-    vars: {
-      '--sd-layout-page-bg': '#ffffff',
-      ...(draft.overrideToolbarBackground ? { '--sd-ui-toolbar-bg': draft.toolbarBackground } : {}),
-    },
-  };
+function SegmentedControl<T extends string>({
+  disabled,
+  label,
+  options,
+  unavailable,
+  value,
+  onChange,
+}: {
+  disabled: boolean;
+  label: string;
+  options: readonly { id: T; label: string }[];
+  unavailable?: ReadonlySet<string>;
+  value: T;
+  onChange(value: T): void;
+}) {
+  return (
+    <div className='sd-theme-playground-choice'>
+      <span>{label}</span>
+      <div className='sd-theme-playground-presets' role='group' aria-label={label}>
+        {options.map((option) => (
+          <button
+            aria-pressed={value === option.id}
+            disabled={disabled || unavailable?.has(option.id)}
+            key={option.id}
+            onClick={() => onChange(option.id)}
+            title={unavailable?.has(option.id) ? 'Not included in the SuperDoc version this page loads.' : undefined}
+            type='button'
+          >
+            {option.label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
 }
 
-function renderThemeCode(draft: ThemeDraft) {
-  const variableOverride = draft.overrideToolbarBackground
-    ? `\n  vars: { '--sd-layout-page-bg': '#ffffff', '--sd-ui-toolbar-bg': '${draft.toolbarBackground}' },`
-    : `\n  vars: { '--sd-layout-page-bg': '#ffffff' },`;
+const APPEARANCES = [
+  { id: 'light', label: 'Light' },
+  { id: 'dark', label: 'Dark' },
+] as const satisfies readonly { id: ThemeAppearance; label: string }[];
 
-  return `import { createTheme } from 'superdoc';
+const CODE_VIEWS = [
+  { id: 'ts', label: 'createTheme' },
+  { id: 'css', label: 'CSS' },
+] as const satisfies readonly { id: CodeView; label: string }[];
 
-type ThemeConfig = Parameters<typeof createTheme>[0];
+function withoutPageTheme<T>(appliedClasses: readonly string[], read: () => T): T {
+  const root = document.documentElement;
+  root.classList.remove(...appliedClasses);
+  try {
+    return read();
+  } finally {
+    root.classList.add(...appliedClasses);
+  }
+}
 
-const productTheme = {
-  name: 'product',
-  colors: {
-    action: '${draft.action}',
-    actionHover: '${darkerColor(draft.action)}',
-    bg: '${draft.surface}',
-    text: '${draft.text}',
-    border: '${draft.border}',
-  },
-  radius: '${draft.radius}',${variableOverride}
-} satisfies ThemeConfig;
+function findMissingPresets(): ReadonlySet<string> {
+  const base = document.createElement('div');
+  const probe = document.createElement('div');
+  base.hidden = true;
+  probe.hidden = true;
+  document.body.append(base, probe);
+  const baseStyle = getComputedStyle(base);
+  const missing = new Set<string>();
+  for (const preset of THEME_PLAYGROUND_PRESETS) {
+    if (!preset.className) continue;
+    probe.className = preset.className;
+    const style = getComputedStyle(probe);
+    const differs = preset.tokens.some((token) => style.getPropertyValue(token) !== baseStyle.getPropertyValue(token));
+    if (!differs) missing.add(preset.id);
+  }
+  base.remove();
+  probe.remove();
+  return missing;
+}
 
-const themeClass = createTheme(productTheme);
-document.documentElement.classList.add(themeClass);`;
+function readPresetDefaults(preset: ThemePresetId): CoreValues {
+  const probe = document.createElement('div');
+  probe.hidden = true;
+  const className = presetClassName(preset);
+  if (className) probe.className = className;
+  document.body.append(probe);
+  const style = getComputedStyle(probe);
+  const read = (key: CoreValueKey) => style.getPropertyValue(CORE_VARIABLES[key]).trim() || LIGHT_DEFAULTS[key];
+  const color = (key: CoreValueKey) => toHexColor(read(key)) ?? LIGHT_DEFAULTS[key];
+  const defaults: CoreValues = {
+    action: color('action'),
+    bg: color('bg'),
+    text: color('text'),
+    border: color('border'),
+    radius: read('radius'),
+    font: read('font'),
+  };
+  probe.remove();
+  return defaults;
 }
 
 export function ThemePlayground() {
@@ -155,7 +189,6 @@ export function ThemePlayground() {
   const toolbarRef = useRef<HTMLDivElement>(null);
   const mountRef = useRef<HTMLDivElement>(null);
   const instanceRef = useRef<SuperDocInstance | null>(null);
-  const runtimeRef = useRef<SuperDocConstructor | null>(null);
   const dialogRef = useRef<SurfaceHandle | null>(null);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [isPreviewExpanded, setIsPreviewExpanded] = useState(true);
@@ -163,44 +196,56 @@ export function ThemePlayground() {
   const restoreOpenerFocusRef = useRef(false);
   const readyRef = useRef(false);
   const cleanupRef = useRef<(() => void) | null>(null);
-  const themeClassRef = useRef<string | null>(null);
+  const appliedClassesRef = useRef<string[]>([]);
   const ownsFullscreenRef = useRef(false);
   const loadIdRef = useRef(0);
   const mountedRef = useRef(true);
   const zoomRef = useRef<ZoomSlice>(INITIAL_ZOOM);
 
-  const [draft, setDraft] = useState<ThemeDraft>(presets.product);
-  const [preset, setPreset] = useState<ThemePresetId | null>('product');
+  const [runtime, setRuntime] = useState<SuperDocConstructor | null>(null);
+  const [draft, setDraft] = useState<ThemeDraft>(INITIAL_DRAFT);
+  const [presetDefaults, setPresetDefaults] = useState<CoreValues>(LIGHT_DEFAULTS);
+  const [missingPresets, setMissingPresets] = useState<ReadonlySet<string>>(new Set());
   const [state, setState] = useState<DemoState>('idle');
   const [error, setError] = useState('');
-  const [message, setMessage] = useState('Change a token, then open the dialog.');
+  const [message, setMessage] = useState(READY_MESSAGE);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [zoom, setZoom] = useState<ZoomSlice>(INITIAL_ZOOM);
+  const [codeView, setCodeView] = useState<CodeView>('ts');
 
-  const themeConfig = useMemo(() => toThemeConfig(draft), [draft]);
+  const previewConfig = useMemo(() => toThemeConfig(draft, THEME_NAME), [draft]);
+  const values = useMemo(() => effectiveValues(draft, presetDefaults), [draft, presetDefaults]);
   const generatedCode = useMemo(() => renderThemeCode(draft), [draft]);
+  const generatedCss = useMemo(
+    () => (runtime ? runtime.buildTheme(toThemeConfig(draft, EXAMPLE_THEME_NAME)).css : ''),
+    [draft, runtime],
+  );
+  const uiFont = draft.values.font;
+  const uiFontRef = useRef(uiFont);
+  uiFontRef.current = uiFont;
 
   const removeTheme = useCallback(() => {
-    const themeClass = themeClassRef.current;
-    if (!themeClass) return;
-    document.documentElement.classList.remove(themeClass);
-    document.documentElement.removeAttribute('data-sd-theme-active');
-    document.querySelector(`[data-sd-theme="${themeClass}"]`)?.remove();
-    themeClassRef.current = null;
+    const root = document.documentElement;
+    root.classList.remove(...appliedClassesRef.current);
+    root.removeAttribute('data-sd-theme-active');
+    document.querySelector(`[data-sd-theme="sd-theme-${THEME_NAME}"]`)?.remove();
+    appliedClassesRef.current = [];
   }, []);
 
   const applyTheme = useCallback(
-    (runtime: SuperDocConstructor) => {
-      const themeClass = runtime.createTheme(themeConfig);
-      const previousClass = themeClassRef.current;
-      if (previousClass && previousClass !== themeClass) {
-        document.documentElement.classList.remove(previousClass);
-      }
-      document.documentElement.classList.add(themeClass);
-      document.documentElement.setAttribute('data-sd-theme-active', '');
-      themeClassRef.current = themeClass;
+    (loaded: SuperDocConstructor) => {
+      const hasDeclarations = loaded.buildTheme(previewConfig).css !== '';
+      if (!hasDeclarations) document.querySelector(`[data-sd-theme="sd-theme-${THEME_NAME}"]`)?.remove();
+      const themeClass = hasDeclarations ? loaded.createTheme(previewConfig) : null;
+      const preset = presetClassName(draft.preset);
+      const next = [preset, themeClass].filter((name): name is string => Boolean(name));
+      const root = document.documentElement;
+      root.classList.remove(...appliedClassesRef.current.filter((name) => !next.includes(name)));
+      root.classList.add(...next);
+      root.setAttribute('data-sd-theme-active', '');
+      appliedClassesRef.current = next;
     },
-    [themeConfig],
+    [draft.preset, previewConfig],
   );
 
   const teardown = useCallback(() => {
@@ -213,109 +258,139 @@ export function ThemePlayground() {
     instanceRef.current = null;
   }, []);
 
-  const start = useCallback(async () => {
-    const loadId = (loadIdRef.current += 1);
-    readyRef.current = false;
-    const isCurrent = () => mountedRef.current && loadId === loadIdRef.current;
-    const toolbar = toolbarRef.current;
+  const start = useCallback(
+    async (edited?: File) => {
+      const loadId = (loadIdRef.current += 1);
+      readyRef.current = false;
+      const isCurrent = () => mountedRef.current && loadId === loadIdRef.current;
+      const toolbar = toolbarRef.current;
 
-    teardown();
-    setState('loading');
-    setError('');
-    setMessage('Loading the document…');
-    zoomRef.current = INITIAL_ZOOM;
-    setZoom(INITIAL_ZOOM);
-
-    if (!toolbar || !mountRef.current) {
-      setState('error');
-      setError('The theme example could not be mounted.');
-      return;
-    }
-
-    try {
-      const runtime = await loadRuntime();
-      if (!isCurrent() || !mountRef.current) return;
-
-      runtimeRef.current = runtime;
-      applyTheme(runtime);
-
-      const editorUi = {
-        comments: false,
-        loading: false,
-        toolbar: {
-          container: toolbar,
-          groups: {
-            left: ['undo', 'redo'],
-            center: ['bold', 'italic', 'fontFamily', 'fontSize'],
-            right: ['documentMode', 'zoom', 'overflow'],
-          },
-          responsiveToContainer: true,
-        },
-      } satisfies UIConfig;
-
-      const instance = new runtime({
-        selector: mountRef.current,
-        document: DEMO_DOCUMENT,
-        documentMode: 'editing',
-        ui: editorUi,
-        zoom: {
-          mode: 'manual',
-          fitWidth: {
-            min: INITIAL_ZOOM.min,
-            max: INITIAL_ZOOM.max,
-            padding: EDITOR_DEMO_FIT_WIDTH_PADDING,
-          },
-        },
-        onReady: ({ superdoc }) => {
-          if (!isCurrent()) return;
-          if ((rootRef.current?.clientWidth ?? NARROW_DEMO_WIDTH) < NARROW_DEMO_WIDTH) {
-            const fitWhenMeasured = (attempt: number) => {
-              if (!isCurrent() || fitRuntimeEditorToWidth(superdoc) || attempt >= 10) return;
-              requestAnimationFrame(() => fitWhenMeasured(attempt + 1));
-            };
-            fitWhenMeasured(0);
-          } else {
-            superdoc.ui.zoom.set(INITIAL_ZOOM.value);
-          }
-          readyRef.current = true;
-          setState('ready');
-          setMessage('Change a token, then open the dialog.');
-        },
-        onContentError: () => {
-          if (!isCurrent()) return;
-          if (readyRef.current) {
-            setMessage('The Editor could not apply that change. Your edits are still here.');
-            return;
-          }
-          teardown();
-          setState('error');
-          setError('The sample document could not be read.');
-        },
-        onException: () => {
-          if (isCurrent()) setMessage('The Editor reported a runtime error.');
-        },
-      });
-      instanceRef.current = instance;
-
-      const stopZoom = instance.ui.zoom.observe((snapshot) => {
-        zoomRef.current = snapshot;
-        if (isCurrent()) setZoom(snapshot);
-      });
-      cleanupRef.current = stopZoom;
-
-      if (!isCurrent()) teardown();
-    } catch (cause) {
-      if (!isCurrent()) return;
       teardown();
-      setState('error');
-      setError(cause instanceof Error ? cause.message : 'The theme example could not start.');
-    }
-  }, [applyTheme, teardown]);
+      setState('loading');
+      setError('');
+      setMessage('Loading the document…');
+      zoomRef.current = INITIAL_ZOOM;
+      setZoom(INITIAL_ZOOM);
+
+      if (!toolbar || !mountRef.current) {
+        setState('error');
+        setError('The theme example could not be mounted.');
+        return;
+      }
+
+      try {
+        const loaded = await loadRuntime();
+        if (!isCurrent() || !mountRef.current) return;
+
+        setRuntime(() => loaded);
+
+        const editorUi = {
+          loading: false,
+          toolbar: {
+            container: toolbar,
+            groups: {
+              left: ['undo', 'redo'],
+              center: ['bold', 'italic', 'fontFamily', 'fontSize'],
+              right: ['documentMode', 'zoom', 'overflow'],
+            },
+            responsiveToContainer: true,
+          },
+        } satisfies UIConfig;
+
+        const instance = new loaded({
+          selector: mountRef.current,
+          document: edited ?? DEMO_DOCUMENT,
+          documentMode: 'editing',
+          ui: editorUi,
+          uiDisplayFallbackFont: uiFontRef.current,
+          user: { name: 'Docs visitor', email: 'docs@example.com' },
+          zoom: {
+            mode: 'manual',
+            fitWidth: {
+              min: INITIAL_ZOOM.min,
+              max: INITIAL_ZOOM.max,
+              padding: EDITOR_DEMO_FIT_WIDTH_PADDING,
+            },
+          },
+          onReady: ({ superdoc }) => {
+            if (!isCurrent()) return;
+            if ((rootRef.current?.clientWidth ?? NARROW_DEMO_WIDTH) < NARROW_DEMO_WIDTH) {
+              const fitWhenMeasured = (attempt: number) => {
+                if (!isCurrent() || fitRuntimeEditorToWidth(superdoc) || attempt >= 10) return;
+                requestAnimationFrame(() => fitWhenMeasured(attempt + 1));
+              };
+              fitWhenMeasured(0);
+            } else {
+              superdoc.ui.zoom.set(INITIAL_ZOOM.value);
+            }
+            readyRef.current = true;
+            setState('ready');
+            setMessage(READY_MESSAGE);
+          },
+          onContentError: () => {
+            if (!isCurrent()) return;
+            if (readyRef.current) {
+              setMessage('The Editor could not apply that change. Your edits are still here.');
+              return;
+            }
+            teardown();
+            setState('error');
+            setError('The sample document could not be read.');
+          },
+          onException: () => {
+            if (isCurrent()) setMessage('The Editor reported a runtime error.');
+          },
+        });
+        instanceRef.current = instance;
+
+        const stopZoom = instance.ui.zoom.observe((snapshot) => {
+          zoomRef.current = snapshot;
+          if (isCurrent()) setZoom(snapshot);
+        });
+        cleanupRef.current = stopZoom;
+
+        if (!isCurrent()) teardown();
+      } catch (cause) {
+        if (!isCurrent()) return;
+        teardown();
+        setState('error');
+        setError(cause instanceof Error ? cause.message : 'The theme example could not start.');
+      }
+    },
+    [teardown],
+  );
 
   useEffect(() => {
-    const runtime = runtimeRef.current;
     if (runtime) applyTheme(runtime);
-  }, [applyTheme]);
+  }, [applyTheme, runtime]);
+
+  useEffect(() => {
+    if (!runtime) return;
+    setPresetDefaults(withoutPageTheme(appliedClassesRef.current, () => readPresetDefaults(draft.preset)));
+  }, [draft.preset, runtime]);
+
+  useEffect(() => {
+    if (runtime) setMissingPresets(withoutPageTheme(appliedClassesRef.current, findMissingPresets));
+  }, [runtime]);
+
+  const startedFontRef = useRef(uiFont);
+  useEffect(() => {
+    if (startedFontRef.current === uiFont) return;
+    startedFontRef.current = uiFont;
+    const instance = instanceRef.current;
+    if (!readyRef.current || !instance) return;
+    setMessage('Applying the font…');
+    instance
+      .export({ triggerDownload: false })
+      .then((exported) => {
+        if (instanceRef.current !== instance) return;
+        if (!(exported instanceof Blob)) throw new Error('The edited document could not be read.');
+        void start(new File([exported], 'theme-playground.docx', { type: exported.type }));
+      })
+      .catch(() => {
+        if (instanceRef.current === instance) setMessage('The font could not be applied without losing your edits.');
+      });
+  }, [start, uiFont]);
 
   useEffect(() => {
     const node = rootRef.current;
@@ -363,14 +438,25 @@ export function ThemePlayground() {
     };
   }, [removeTheme, teardown]);
 
-  function selectPreset(nextPreset: ThemePresetId) {
-    setPreset(nextPreset);
-    setDraft(presets[nextPreset]);
+  function updateDraft(patch: Partial<ThemeDraft>) {
+    setDraft((current) => ({ ...current, ...patch }));
   }
 
-  function updateDraft<K extends keyof ThemeDraft>(key: K, value: ThemeDraft[K]) {
-    setPreset(null);
-    setDraft((current) => ({ ...current, [key]: value }));
+  function updateValue(key: CoreValueKey, value: string) {
+    setDraft((current) => ({ ...current, values: definedValues({ ...current.values, [key]: value }) }));
+  }
+
+  function selectPreset(preset: ThemePresetId) {
+    updateDraft({ preset, values: {}, ...(preset === 'none' ? {} : { appearance: 'light' as const }) });
+  }
+
+  function selectAppearance(appearance: ThemeAppearance) {
+    setDraft((current) => ({
+      ...current,
+      appearance,
+      preset: appearance === 'dark' ? 'none' : current.preset,
+      values: definedValues({ radius: current.values.radius, font: current.values.font }),
+    }));
   }
 
   function openDialog() {
@@ -462,6 +548,11 @@ export function ThemePlayground() {
   }
 
   const controlsReady = state === 'ready';
+  const cssOutput =
+    generatedCss || (runtime ? 'The selected values match the defaults.' : 'Loading the SuperDoc runtime…');
+  const radiusOptions: readonly string[] = RADIUS_OPTIONS.includes(values.radius as (typeof RADIUS_OPTIONS)[number])
+    ? RADIUS_OPTIONS
+    : [values.radius, ...RADIUS_OPTIONS];
 
   return (
     <figure className='sd-theme-playground' data-state={state} data-theme-playground ref={rootRef}>
@@ -469,42 +560,46 @@ export function ThemePlayground() {
         className='sd-theme-playground-preview'
         contentClassName='sd-theme-playground-workspace'
         defaultExpanded
-        expandedMaxHeight='76rem'
+        expandedMaxHeight='90rem'
         onCollapse={collapseDemo}
         onExpandedChange={setIsPreviewExpanded}
         toggleDisabled={isDialogOpen}
       >
         <div className='sd-theme-playground-controls' inert={isDialogOpen}>
-          <div className='sd-theme-playground-presets' role='group' aria-label='Theme preset'>
-            {(Object.keys(presets) as ThemePresetId[]).map((presetId) => (
-              <button
-                aria-pressed={preset === presetId}
-                disabled={!controlsReady}
-                key={presetId}
-                onClick={() => selectPreset(presetId)}
-                type='button'
-              >
-                {presetId === 'default' ? 'Default' : 'Product'}
-              </button>
-            ))}
+          <div className='sd-theme-playground-choices'>
+            <SegmentedControl
+              disabled={!controlsReady}
+              label='Preset'
+              onChange={selectPreset}
+              options={THEME_PLAYGROUND_PRESETS}
+              unavailable={missingPresets}
+              value={draft.preset}
+            />
+            <SegmentedControl
+              disabled={!controlsReady}
+              label='Appearance'
+              onChange={selectAppearance}
+              options={APPEARANCES}
+              value={draft.appearance}
+            />
           </div>
 
           <div className='sd-theme-playground-tokens'>
-            {colorControls.map(({ key, label }) => (
+            {CORE_COLOR_CONTROLS.map(({ key, label }) => (
               <div className='sd-theme-playground-token' role='group' aria-label={label} key={key}>
                 <span>{label}</span>
                 <input
                   aria-label={`${label} color`}
                   disabled={!controlsReady}
-                  onChange={(event) => updateDraft(key, event.target.value)}
+                  onChange={(event) => updateValue(key, event.target.value)}
                   type='color'
-                  value={draft[key]}
+                  value={values[key]}
                 />
                 <HexColorInput
                   disabled={!controlsReady}
                   label={label}
-                  value={draft[key]}
-                  onChange={(value) => updateDraft(key, value)}
+                  value={values[key]}
+                  onChange={(value) => updateValue(key, value)}
                 />
               </div>
             ))}
@@ -513,13 +608,30 @@ export function ThemePlayground() {
               <select
                 aria-label='Border radius'
                 disabled={!controlsReady}
-                onChange={(event) => updateDraft('radius', event.target.value)}
-                value={draft.radius}
+                onChange={(event) => updateValue('radius', event.target.value)}
+                value={values.radius}
               >
-                <option value='0px'>0px</option>
-                <option value='6px'>6px</option>
-                <option value='8px'>8px</option>
-                <option value='12px'>12px</option>
+                {radiusOptions.map((radius) => (
+                  <option key={radius} value={radius}>
+                    {radius}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              <span>Font</span>
+              <select
+                aria-label='Interface font'
+                disabled={!controlsReady}
+                onChange={(event) => updateValue('font', event.target.value)}
+                value={uiFont ?? ''}
+              >
+                <option value=''>Default</option>
+                {FONT_OPTIONS.map((font) => (
+                  <option key={font.value} value={font.value}>
+                    {font.label}
+                  </option>
+                ))}
               </select>
             </label>
           </div>
@@ -527,13 +639,16 @@ export function ThemePlayground() {
           <div className='sd-theme-playground-actions'>
             <label className='sd-theme-playground-toolbar-toggle'>
               <input
-                checked={draft.overrideToolbarBackground}
+                checked={draft.toolbarOverride}
                 disabled={!controlsReady}
-                onChange={(event) => updateDraft('overrideToolbarBackground', event.target.checked)}
+                onChange={(event) => updateDraft({ toolbarOverride: event.target.checked })}
                 type='checkbox'
               />
               Toolbar override
             </label>
+            <button disabled={!controlsReady} onClick={() => updateDraft({ values: {} })} type='button'>
+              Reset values
+            </button>
             <button
               disabled={!controlsReady || !isPreviewExpanded}
               onClick={openDialog}
@@ -570,12 +685,33 @@ export function ThemePlayground() {
         ) : null}
 
         <div className='sd-theme-playground-canvas' ref={mountRef} />
-        <div inert={isDialogOpen}>
-          <DynamicCodeBlock
-            code={generatedCode}
-            codeblock={{ className: 'sd-theme-playground-code', title: 'theme.ts' }}
-            lang='ts'
+        <div className='sd-theme-playground-output' inert={isDialogOpen}>
+          <SegmentedControl
+            disabled={false}
+            label='Copy as'
+            onChange={(view: CodeView) => setCodeView(view)}
+            options={CODE_VIEWS}
+            value={codeView}
           />
+          {codeView === 'ts' ? (
+            <DynamicCodeBlock
+              code={generatedCode}
+              codeblock={{ className: 'sd-theme-playground-code', title: 'theme.ts' }}
+              lang='ts'
+            />
+          ) : (
+            <>
+              <p className='sd-theme-playground-output-note'>
+                Load this after <code>superdoc/style.css</code>, then add{' '}
+                <code>{`class="${themeClassList(draft)}"`}</code> to <code>&lt;html&gt;</code>.
+              </p>
+              <DynamicCodeBlock
+                code={cssOutput}
+                codeblock={{ className: 'sd-theme-playground-code', title: 'theme.css' }}
+                lang={generatedCss ? 'css' : 'text'}
+              />
+            </>
+          )}
         </div>
       </CollapsibleEditorPreview>
     </figure>

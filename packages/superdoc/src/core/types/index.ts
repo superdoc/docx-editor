@@ -4000,6 +4000,23 @@ export type ToolbarIconId =
   | 'copy-format'
   | 'clear-formatting';
 
+/**
+ * Built-in icons that `ui.icons` can replace. Includes every `ToolbarIconId`;
+ * the rest are context menu and dialog icons.
+ */
+export type IconId =
+  | ToolbarIconId
+  | 'accept-change'
+  | 'reject-change'
+  | 'add'
+  | 'delete'
+  | 'cell-background'
+  | 'table-properties'
+  | 'comment'
+  | 'footnote'
+  | 'update'
+  | 'close';
+
 /** Text slots whose built-in label or tooltip can be replaced. */
 export type ToolbarStringId =
   | 'bold'
@@ -4392,6 +4409,13 @@ export interface UIConfig {
   /** Built-in ruler. Disabled by default. */
   ruler?: boolean | RulerConfig;
   contentControls?: boolean | ContentControlsConfig;
+  /**
+   * Trusted inline SVG overrides keyed by public icon id. Each one replaces
+   * that icon in the toolbar, context menu and dialogs. `ui.toolbar.icons`
+   * wins for the toolbar. SuperDoc sizes the icon, colors it with
+   * `currentColor`, and names the control.
+   */
+  icons?: Readonly<Partial<Record<IconId, string>>>;
 }
 
 /** Built-in ruler configuration. */

@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import { nextTick } from 'vue';
 import { DOMWrapper } from '@vue/test-utils';
 import { BuiltInToolbar } from './built-in-toolbar.js';
+import { toolbarIcons } from './built-in/toolbarIcons.js';
 import { useToolbarItem } from './built-in/use-toolbar-item.js';
 import { createSuperDocUI, registerFirstPartyCommandMutation } from '../../public/ui/create-super-doc-ui.js';
 import type { SuperDocLike, SuperDocUI } from '../../public/ui/types.js';
@@ -2787,6 +2788,23 @@ describe('BuiltInToolbar', () => {
     });
     expect(toolbar.getLinkedStyleOptions()).toEqual([]);
     expect(toolbar.getActiveLinkedStyleId()).toBeNull();
+    toolbar.destroy();
+  });
+
+  it('normalizes configured icon overrides and keeps built-in icons as shipped', () => {
+    const lucideBold =
+      '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 12h9a4 4 0 0 1 0 8H7a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h7a4 4 0 0 1 0 8"/></svg>';
+    const toolbar = new BuiltInToolbar({
+      highContrastMode: createHighContrastMode(),
+      i18n: ENGLISH_I18N,
+      superdoc: makeHost(),
+      ...normalizeUiConfig({ ui: { icons: { bold: lucideBold } } }).toolbar.options,
+    });
+    expect(toolbar.config.icons.bold).toBe(
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="100%" height="100%" style="fill: none" aria-hidden="true" focusable="false"><path d="M6 12h9a4 4 0 0 1 0 8H7a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h7a4 4 0 0 1 0 8"/></svg>',
+    );
+    expect(toolbar.config.icons.italic).toBe(toolbarIcons.italic);
+    expect(toolbar.config.icons.pageNumber).toBe(toolbarIcons.pageNumber);
     toolbar.destroy();
   });
 

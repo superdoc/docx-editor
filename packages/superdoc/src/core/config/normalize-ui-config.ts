@@ -2,7 +2,8 @@ import { firstDefined, mergeDefined } from './merge-defined.ts';
 import { normalizeCommentsUiConfig } from '../../helpers/comment-small-screen.ts';
 import { TOOLBAR_ITEM_ALIASES } from '../../internal/toolbar/toolbar-item-aliases.ts';
 import { isPlainObject } from '../../helpers/object-guards.ts';
-import type { Config, Modules, UIConfig } from '../types/index.js';
+import { normalizeIconOverrides } from '@superdoc/common/icons/registry';
+import type { Config, Modules, ToolbarIconId, UIConfig } from '../types/index.js';
 
 type UiConfigSource = Pick<
   Config,
@@ -34,6 +35,7 @@ type NormalizedUiConfig = {
   linkPopover: { enabled: boolean; suppressed: boolean; options: Record<string, unknown> };
   ruler: { enabled: boolean; suppressed: boolean; container: SurfaceContainer };
   contentControls: { enabled: boolean; options: Record<string, unknown> };
+  icons: Record<string, string>;
 };
 
 type LegacyToolbarOptions = Exclude<Modules['toolbar'], boolean | undefined>;
@@ -201,6 +203,65 @@ const TOOLBAR_ICON_ALIASES: KeyAliases = Object.freeze({
   'line-height': 'lineHeight',
   'formatting-marks': 'formattingMarks',
 });
+
+const TOOLBAR_ICON_IDS: Readonly<Record<ToolbarIconId, true>> = Object.freeze({
+  undo: true,
+  redo: true,
+  bold: true,
+  italic: true,
+  underline: true,
+  strikethrough: true,
+  'text-color': true,
+  link: true,
+  image: true,
+  'table-of-contents': true,
+  watermark: true,
+  'page-number': true,
+  'align-left': true,
+  'align-right': true,
+  'align-center': true,
+  'align-justify': true,
+  'bullet-list': true,
+  'numbered-list': true,
+  'indent-decrease': true,
+  'indent-increase': true,
+  'track-changes-accept-selection': true,
+  'track-changes-reject-selection': true,
+  'document-mode': true,
+  'document-mode-editing': true,
+  'document-mode-suggesting': true,
+  'document-mode-viewing': true,
+  overflow: true,
+  ruler: true,
+  'linked-style': true,
+  'highlight-color': true,
+  ai: true,
+  table: true,
+  'table-actions': true,
+  'split-cell': true,
+  'merge-cells': true,
+  'insert-row-before': true,
+  'insert-row-after': true,
+  'insert-column-before': true,
+  'insert-column-after': true,
+  'delete-row': true,
+  'delete-column': true,
+  'delete-table': true,
+  'remove-borders': true,
+  'fix-tables': true,
+  'line-height': true,
+  search: true,
+  'formatting-marks': true,
+  'copy-format': true,
+  'clear-formatting': true,
+});
+
+function toolbarIconsFrom(icons: Record<string, string>): Record<string, unknown> | undefined {
+  const toolbarIcons = Object.entries(icons).filter(([id]) =>
+    Object.prototype.hasOwnProperty.call(TOOLBAR_ICON_IDS, id),
+  );
+  return mapToolbarRecord(Object.fromEntries(toolbarIcons), TOOLBAR_ICON_ALIASES);
+}
 
 const TOOLBAR_STRING_ALIASES: KeyAliases = Object.freeze({
   'font-family': 'fontFamily',
@@ -482,6 +543,7 @@ export function normalizeUiConfig(config: UiConfigSource = {}): NormalizedUiConf
   const legacyContextMenu = isPlainObject(legacyContextMenuRaw) ? legacyContextMenuRaw : {};
   const legacySearchRaw = config.modules?.surfaces?.findReplace;
   const legacySearch = normalizeSearchOptions(isPlainObject(legacySearchRaw) ? legacySearchRaw : {});
+  const icons = allDisabled ? {} : normalizeIconOverrides(ui?.icons);
 
   const legacyToolbarGroups = isPlainObject(legacyToolbarOptions.groups)
     ? mapToolbarRegions(extendToolbarRegions(legacyToolbarOptions.groups, rawToolbarOptions))
@@ -523,7 +585,12 @@ export function normalizeUiConfig(config: UiConfigSource = {}): NormalizedUiConf
             ...mergeDefined(legacyToolbarOptions, toolbarOptions),
             groups: projectedGroups,
             toolbarGroups: selectedGroups,
-            icons: mergeDefined(config.toolbarIcons, legacyToolbarOptions.icons, toolbarOptions.icons),
+            icons: mergeDefined(
+              toolbarIconsFrom(icons),
+              config.toolbarIcons,
+              legacyToolbarOptions.icons,
+              toolbarOptions.icons,
+            ),
             texts: mergeDefined(config.toolbarTexts, legacyToolbarOptions.texts, toolbarOptions.texts),
           },
     },
@@ -581,6 +648,8 @@ export function normalizeUiConfig(config: UiConfigSource = {}): NormalizedUiConf
           )
         : { chrome: 'none', ...contentControlPresentations },
     },
+
+    icons,
   };
 }
 

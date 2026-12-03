@@ -7,6 +7,7 @@
   "types": "index.ts",
   "exports": {
     ".": "./index.ts",
+    "./icons/registry": "./icons/registry.ts",
     "./icons/*": "./icons/*",
     "./data/*": "./data/*",
     "./styles/*": "./styles/*",

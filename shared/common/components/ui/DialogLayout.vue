@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import FormButton from './FormButton.vue';
+import Icon from './Icon.vue';
+import { useIconOverrides } from '../../icons/registry';
 
 withDefaults(
   defineProps<{
@@ -31,6 +33,7 @@ withDefaults(
 );
 
 const emit = defineEmits<{ close: []; primary: []; secondary: [] }>();
+const hasCloseIcon = 'close' in useIconOverrides();
 </script>
 
 <template>
@@ -55,7 +58,8 @@ const emit = defineEmits<{ close: []; primary: []; secondary: [] }>();
           :disabled="closeDisabled"
           @click="emit('close')"
         >
-          ×
+          <Icon v-if="hasCloseIcon" id="close" :size="16" />
+          <template v-else>×</template>
         </button>
       </div>
     </header>

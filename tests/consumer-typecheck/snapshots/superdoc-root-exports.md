@@ -1,17 +1,17 @@
 # superdoc root export inventory (SD-3212 PR A0)
 
-Generated: 2026-11-27T07:11:50.778Z
+Generated: 2026-12-03T09:47:15.902Z
 Source: packed and installed `tests/consumer-typecheck/node_modules/superdoc`
 
 ## Counts
 
 | Source | Path | Count |
 |---|---|---|
-| types.import | `./dist/superdoc/src/public/index.d.ts` | 349 |
-| types.require | `./dist/superdoc/src/public/index.d.cts` | 349 |
+| types.import | `./dist/superdoc/src/public/index.d.ts` | 350 |
+| types.require | `./dist/superdoc/src/public/index.d.cts` | 350 |
 | import | `./dist/superdoc.es.js` | 14 |
 | require | `./dist/superdoc.cjs` | 14 |
-| **union** |  | **349** |
+| **union** |  | **350** |
 
 ## Divergences
 
@@ -19,7 +19,7 @@ Source: packed and installed `tests/consumer-typecheck/node_modules/superdoc`
 - types.require only (not in types.import): 0
 - ESM only (not in CJS): 0
 - CJS only (not in ESM): 0
-- typed but no runtime export (phantom risk): 335
+- typed but no runtime export (phantom risk): 336
 - runtime export but not typed (silent shadow on root): 0
 
 ### Type-only names (no runtime)
@@ -125,6 +125,7 @@ Source: packed and installed `tests/consumer-typecheck/node_modules/superdoc`
 - `HyperlinkRenderContext`
 - `HyperlinkTarget`
 - `HyperlinksConfig`
+- `IconId`
 - `IntentSurfaceRequest`
 - `InteractionConfig`
 - `InteractionHistoryConfig`
@@ -398,7 +399,7 @@ Source: packed and installed `tests/consumer-typecheck/node_modules/superdoc`
 | `CommentsLayoutState` | ✓ | ✓ |   |   | 0 |   | 0 | 0 | 0 |
 | `CommentsResponsiveConfig` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
 | `CommentsType` | ✓ | ✓ |   |   | 1 |   | 0 | 0 | 0 |
-| `Config` | ✓ | ✓ |   |   | 50 |   | 19 | 2 | 0 |
+| `Config` | ✓ | ✓ |   |   | 51 |   | 19 | 2 | 0 |
 | `ContentControlActiveChangePayload` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
 | `ContentControlBlockBoxOptions` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
 | `ContentControlClickPayload` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
@@ -416,7 +417,7 @@ Source: packed and installed `tests/consumer-typecheck/node_modules/superdoc`
 | `ContextMenuSelectContext` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
 | `ContextMenuSelectPayload` | ✓ | ✓ |   |   | 1 |   | 0 | 0 | 0 |
 | `ContextMenuSelectReadiness` | ✓ | ✓ |   |   | 1 |   | 0 | 0 | 0 |
-| `DOCX` | ✓ | ✓ | ✓ | ✓ | 1 |   | 487 | 112 | 2 |
+| `DOCX` | ✓ | ✓ | ✓ | ✓ | 1 |   | 513 | 105 | 2 |
 | `DiagnosticsConfig` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
 | `DiffApplyEligibility` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
 | `DiffApplyEligibilityBlocker` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
@@ -428,7 +429,7 @@ Source: packed and installed `tests/consumer-typecheck/node_modules/superdoc`
 | `DiffPayload` | ✓ | ✓ |   |   | 3 |   | 0 | 0 | 0 |
 | `DirectSurfaceRequest` | ✓ | ✓ |   |   | 1 |   | 0 | 0 | 0 |
 | `DocRange` | ✓ | ✓ |   |   | 1 |   | 0 | 0 | 0 |
-| `Document` | ✓ | ✓ |   |   | 3 |   | 158 | 31 | 6 |
+| `Document` | ✓ | ✓ |   |   | 3 |   | 182 | 44 | 6 |
 | `DocumentApi` | ✓ | ✓ |   |   | 11 |   | 2 | 0 | 0 |
 | `DocumentCollaborationConfig` | ✓ | ✓ |   |   | 6 |   | 14 | 0 | 0 |
 | `DocumentDataSource` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
@@ -462,20 +463,21 @@ Source: packed and installed `tests/consumer-typecheck/node_modules/superdoc`
 | `FontsChangedSource` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
 | `FontsConfig` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
 | `FontsResolvedPayload` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
-| `HTML` | ✓ | ✓ | ✓ | ✓ | 1 |   | 64 | 0 | 0 |
+| `HTML` | ✓ | ✓ | ✓ | ✓ | 1 |   | 70 | 0 | 0 |
 | `HyperlinkActivationContext` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
 | `HyperlinkActivationHandler` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
 | `HyperlinkActivationResult` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
 | `HyperlinkRenderContext` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
 | `HyperlinkTarget` | ✓ | ✓ |   |   | 2 |   | 1 | 0 | 0 |
 | `HyperlinksConfig` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
+| `IconId` | ✓ | ✓ |   |   | 2 |   | 1 | 0 | 0 |
 | `IntentSurfaceRequest` | ✓ | ✓ |   |   | 1 |   | 0 | 0 | 0 |
 | `InteractionConfig` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
 | `InteractionHistoryConfig` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
 | `InteractionHistoryEvent` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
 | `InteractionHistorySnapshot` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
 | `KeyboardShortcutsConfig` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
-| `Layout` | ✓ | ✓ |   |   | 2 |   | 9 | 0 | 0 |
+| `Layout` | ✓ | ✓ |   |   | 2 |   | 10 | 0 | 0 |
 | `LayoutEngineOptions` | ✓ | ✓ |   |   | 1 |   | 0 | 0 | 0 |
 | `LayoutFragment` | ✓ | ✓ |   |   | 1 |   | 0 | 0 | 0 |
 | `LayoutMetrics` | ✓ | ✓ |   |   | 1 |   | 0 | 0 | 0 |
@@ -527,11 +529,11 @@ Source: packed and installed `tests/consumer-typecheck/node_modules/superdoc`
 | `SearchMatch` | ✓ | ✓ |   |   | 3 |   | 0 | 0 | 0 |
 | `SearchStrings` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
 | `SelectionHandle` | ✓ | ✓ |   |   | 1 |   | 0 | 0 | 0 |
-| `SelectionInfo` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
+| `SelectionInfo` | ✓ | ✓ |   |   | 2 |   | 1 | 0 | 0 |
 | `SetEditingRestrictionInput` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
-| `StoryLocator` | ✓ | ✓ |   |   | 1 |   | 2 | 0 | 0 |
+| `StoryLocator` | ✓ | ✓ |   |   | 1 |   | 4 | 0 | 0 |
 | `StructuredDocumentSource` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
-| `SuperDoc` | ✓ | ✓ | ✓ | ✓ | 54 |   | 540 | 84 | 9 |
+| `SuperDoc` | ✓ | ✓ | ✓ | ✓ | 54 |   | 595 | 80 | 6 |
 | `SuperDocActiveEditorExtensions` | ✓ | ✓ |   |   | 1 |   | 0 | 0 | 0 |
 | `SuperDocActiveEditorExtensionsCommands` | ✓ | ✓ |   |   | 1 |   | 0 | 0 | 0 |
 | `SuperDocActiveEditorExtensionsDiagnostics` | ✓ | ✓ |   |   | 1 |   | 0 | 0 | 0 |
@@ -625,7 +627,7 @@ Source: packed and installed `tests/consumer-typecheck/node_modules/superdoc`
 | `SuperDocTelemetryConfig` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
 | `SuperDocTextAddress` | ✓ | ✓ |   |   | 1 |   | 0 | 0 | 0 |
 | `SuperDocTextTarget` | ✓ | ✓ |   |   | 1 |   | 0 | 0 | 0 |
-| `SuperDocTranslations` | ✓ | ✓ |   |   | 3 |   | 7 | 2 | 0 |
+| `SuperDocTranslations` | ✓ | ✓ |   |   | 3 |   | 10 | 2 | 0 |
 | `SuperDocUI` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
 | `SuperDocViewportChangePayload` | ✓ | ✓ |   |   | 1 |   | 0 | 0 | 0 |
 | `SuperDocViewportMetrics` | ✓ | ✓ |   |   | 3 |   | 0 | 0 | 0 |
@@ -649,9 +651,9 @@ Source: packed and installed `tests/consumer-typecheck/node_modules/superdoc`
 | `SurfaceResolver` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
 | `SurfacesConfig` | ✓ | ✓ |   |   | 1 |   | 0 | 0 | 0 |
 | `SurfacesModuleConfig` | ✓ | ✓ |   |   | 1 |   | 0 | 0 | 0 |
-| `TextAddress` | ✓ | ✓ |   |   | 2 |   | 7 | 0 | 0 |
+| `TextAddress` | ✓ | ✓ |   |   | 2 |   | 9 | 0 | 0 |
 | `TextSegment` | ✓ | ✓ |   |   | 1 |   | 1 | 0 | 0 |
-| `TextTarget` | ✓ | ✓ |   |   | 1 |   | 11 | 0 | 0 |
+| `TextTarget` | ✓ | ✓ |   |   | 1 |   | 12 | 0 | 0 |
 | `ThemeColors` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
 | `ThemeConfig` | ✓ | ✓ |   |   | 2 |   | 1 | 0 | 0 |
 | `ThemeResult` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
@@ -676,7 +678,7 @@ Source: packed and installed `tests/consumer-typecheck/node_modules/superdoc`
 | `ToolbarCustomSeparatorItem` | ✓ | ✓ |   |   | 1 |   | 0 | 0 | 0 |
 | `ToolbarDropdownOption` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
 | `ToolbarFontOption` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
-| `ToolbarIconId` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
+| `ToolbarIconId` | ✓ | ✓ |   |   | 3 |   | 0 | 0 | 0 |
 | `ToolbarItemId` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
 | `ToolbarOptionalItemId` | ✓ | ✓ |   |   | 1 |   | 0 | 0 | 0 |
 | `ToolbarRegion` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
@@ -693,10 +695,10 @@ Source: packed and installed `tests/consumer-typecheck/node_modules/superdoc`
 | `TrackedChangeAddress` | ✓ | ✓ |   |   | 1 |   | 0 | 0 | 0 |
 | `TrackedChangeSemanticColorKey` | ✓ | ✓ |   |   | 1 |   | 0 | 0 | 0 |
 | `TrackedChangeSemanticColorResolverInput` | ✓ | ✓ |   |   | 1 |   | 0 | 0 | 0 |
-| `UIConfig` | ✓ | ✓ |   |   | 1 |   | 0 | 0 | 0 |
+| `UIConfig` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
 | `UpgradeToCollaborationOptions` | ✓ | ✓ |   |   | 3 |   | 0 | 0 | 0 |
 | `UpgradeToCollaborationResult` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
-| `User` | ✓ | ✓ |   |   | 3 |   | 3 | 0 | 0 |
+| `User` | ✓ | ✓ |   |   | 3 |   | 2 | 0 | 0 |
 | `UserClaim` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
 | `UserClaimContext` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
 | `V2CollaborationConfig` | ✓ | ✓ |   |   | 3 |   | 1 | 0 | 0 |
@@ -709,7 +711,7 @@ Source: packed and installed `tests/consumer-typecheck/node_modules/superdoc`
 | `compareVersions` | ✓ | ✓ | ✓ | ✓ | 1 |   | 1 | 0 | 0 |
 | `createTheme` | ✓ | ✓ | ✓ | ✓ | 2 |   | 5 | 0 | 0 |
 | `defineSuperDocExtension` | ✓ | ✓ | ✓ | ✓ | 1 |   | 5 | 0 | 0 |
-| `getBuiltInKeyboardShortcuts` | ✓ | ✓ | ✓ | ✓ | 1 |   | 3 | 0 | 0 |
+| `getBuiltInKeyboardShortcuts` | ✓ | ✓ | ✓ | ✓ | 1 |   | 4 | 0 | 0 |
 | `getFileObject` | ✓ | ✓ | ✓ | ✓ | 1 |   | 1 | 0 | 0 |
 | `listPermissionRangeEditors` | ✓ | ✓ | ✓ | ✓ | 1 |   | 3 | 0 | 0 |
 | `resolvePermissionRangeEditor` | ✓ | ✓ | ✓ | ✓ | 1 |   | 3 | 0 | 0 |

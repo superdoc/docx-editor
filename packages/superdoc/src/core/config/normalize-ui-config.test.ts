@@ -849,4 +849,51 @@ describe('normalizeUiConfig', () => {
       expect(ui.comments.enabled).toBe(true);
     });
   });
+
+  describe('ui.icons', () => {
+    const svg = (name: string) => `<svg viewBox="0 0 24 24"><path d="${name}"/></svg>`;
+    const normalized = (name: string) =>
+      `<svg viewBox="0 0 24 24" width="100%" height="100%" aria-hidden="true" focusable="false"><path d="${name}"/></svg>`;
+
+    it('keeps every icon for menus and dialogs and passes toolbar ids to the toolbar', () => {
+      const ui = normalizeUiConfig({
+        ui: { icons: { bold: svg('b'), 'text-color': svg('c'), close: svg('x'), 'merge-cells': svg('m') } },
+      });
+      expect(ui.icons).toEqual({
+        bold: normalized('b'),
+        'text-color': normalized('c'),
+        close: normalized('x'),
+        'merge-cells': normalized('m'),
+      });
+      expect(ui.toolbar.options.icons).toEqual({
+        bold: normalized('b'),
+        color: normalized('c'),
+        mergeCells: normalized('m'),
+      });
+    });
+
+    it('lets every toolbar icon source win over ui.icons for the toolbar', () => {
+      const ui = normalizeUiConfig({
+        ui: {
+          icons: { bold: svg('global'), italic: svg('global'), undo: svg('global') },
+          toolbar: { icons: { bold: 'toolbar' } },
+        },
+        toolbarIcons: { italic: 'legacy' },
+      });
+      expect(ui.toolbar.options.icons).toEqual({ bold: 'toolbar', italic: 'legacy', undo: normalized('global') });
+      expect(ui.icons.bold).toBe(normalized('global'));
+    });
+
+    it('ignores internal toolbar keys and non-string values', () => {
+      const ui = normalizeUiConfig({
+        ui: { icons: { colorOption: svg('internal'), add: 42 } as unknown as Record<string, string> },
+      });
+      expect(ui.icons).toEqual({ colorOption: normalized('internal') });
+      expect(ui.toolbar.options.icons).toEqual({});
+    });
+
+    it('drops icons when the built-in UI is off', () => {
+      expect(normalizeUiConfig({ ui: false }).icons).toEqual({});
+    });
+  });
 });

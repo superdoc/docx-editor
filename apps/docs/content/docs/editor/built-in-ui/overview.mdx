@@ -30,6 +30,19 @@ your own text.
   />
 </Cards>
 
+## Replace icons
+
+Pass trusted SVG strings in `ui.icons`, keyed by `IconId`, to replace built-in icons in the toolbar, the context menu,
+and dialogs. Each id replaces that icon everywhere it appears. `ui.toolbar.icons` still works and wins for the toolbar.
+
+SuperDoc sizes each icon, colors it with `currentColor`, and gives the control its accessible name. It removes `width`
+and `height` from the SVG and keeps a root `fill="none"`, so stroke-only icons such as Lucide's stay unfilled. Pass
+only SVG your application controls: SuperDoc inserts the markup as is.
+
+Lucide publishes each icon as an SVG string in `lucide-static`. These strings are copied from it:
+
+<include>../../../../snippets/editor/built-in-icons.ts</include>
+
 ## What your application owns
 
 The built-in UI does not choose which documents a person can access, authenticate users, save edits, or define your

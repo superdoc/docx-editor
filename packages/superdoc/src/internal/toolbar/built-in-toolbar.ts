@@ -36,6 +36,7 @@ import { makeDefaultItems, withLinkHref } from './built-in/default-items.js';
 import { useToolbarItem } from './built-in/use-toolbar-item.js';
 import type { ToolbarItem, ToolbarItemOption } from './built-in/use-toolbar-item.js';
 import { toolbarIcons } from './built-in/toolbarIcons.js';
+import { normalizeIconOverrides } from '@superdoc/common/icons/registry';
 import { localizedToolbarTexts, toolbarTexts } from './built-in/toolbarTexts.js';
 import { mapFontFamilyOptionsToToolbar, TOOLBAR_FONTS } from './built-in/constants.js';
 import { normalizeFontOption } from './built-in/font-options.js';
@@ -337,7 +338,7 @@ export class BuiltInToolbar extends EventEmitter {
     this.role = config.role || 'editor';
     this.toolbarContainer = null;
 
-    this.config.icons = { ...toolbarIcons, ...this.config.icons };
+    this.config.icons = { ...toolbarIcons, ...normalizeIconOverrides(config.icons) };
     this.config.texts = mergeDefined(localizedToolbarTexts(this.#i18n.t), config.texts);
     this.config.hideButtons = config.hideButtons ?? true;
     this.config.responsiveToContainer = config.responsiveToContainer ?? false;

@@ -9,6 +9,7 @@ import { fileToDataUri, IMAGE_PICKER_ACCEPT, isSupportedImageFile } from '../../
 import { ENGLISH_WATERMARK_STRINGS, type WatermarkStrings } from '../../public/ui/watermark-strings.js';
 import { uiLangFor } from '../../core/i18n/ui-lang.js';
 import FormButton from '@superdoc/common/components/ui/FormButton.vue';
+import Icon from '@superdoc/common/components/ui/Icon.vue';
 
 const props = withDefaults(
   defineProps<{
@@ -164,9 +165,7 @@ onBeforeUnmount(() => {
     <header class="sd-watermark__header sd-dialog-header">
       <h2 :id="titleId">{{ t('watermark.dialogTitle') }}</h2>
       <button type="button" class="sd-dialog-close" :aria-label="t('watermark.closeAriaLabel')" @click="close">
-        <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
-          <path d="m4 4 8 8m0-8-8 8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
-        </svg>
+        <Icon id="close" :size="16" />
       </button>
     </header>
     <div class="sd-watermark__body">

@@ -1,14 +1,14 @@
 {
   "generatedAt": "2026-09-02T00:00:00.000Z",
   "summary": {
-    "total": 346,
+    "total": 347,
     "byBucket": {
-      "supported-root": 343,
+      "supported-root": 344,
       "legacy-root": 3
     },
     "byConfidence": {
       "medium": 50,
-      "high": 296
+      "high": 297
     }
   },
   "rows": [
@@ -3120,6 +3120,17 @@
       "rationale": "Deprecated row accepted by ui.toolbar.fonts. Kept for existing v2 integrations; use FontFamilyOption.",
       "confidence": "high",
       "source": "toolbar-config",
+      "inDts": true,
+      "inDcts": true,
+      "inEsm": false,
+      "inCjs": false
+    },
+    {
+      "name": "IconId",
+      "bucket": "supported-root",
+      "rationale": "Exact public keys accepted by ui.icons; includes every ToolbarIconId.",
+      "confidence": "high",
+      "source": "config-supported",
       "inDts": true,
       "inDcts": true,
       "inEsm": false,

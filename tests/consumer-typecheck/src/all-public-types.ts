@@ -127,6 +127,7 @@ import type {
   ToolbarRegion,
   ToolbarItemId,
   ToolbarOptionalItemId,
+  IconId,
   ToolbarIconId,
   ToolbarStringId,
   ToolbarCustomItem,
@@ -455,6 +456,7 @@ const _real_ToolbarConfig: AssertNotAny<ToolbarConfig> = true;
 const _real_ToolbarRegion: AssertNotAny<ToolbarRegion> = true;
 const _real_ToolbarItemId: AssertNotAny<ToolbarItemId> = true;
 const _real_ToolbarOptionalItemId: AssertNotAny<ToolbarOptionalItemId> = true;
+const _real_IconId: AssertNotAny<IconId> = true;
 const _real_ToolbarIconId: AssertNotAny<ToolbarIconId> = true;
 const _real_ToolbarStringId: AssertNotAny<ToolbarStringId> = true;
 const _real_ToolbarCustomItem: AssertNotAny<ToolbarCustomItem> = true;

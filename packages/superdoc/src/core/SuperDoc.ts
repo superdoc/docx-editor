@@ -53,6 +53,7 @@ import {
   normalizeSuperDocUser,
 } from './helpers/normalize-user.js';
 import { normalizeUiConfig } from './config/normalize-ui-config.js';
+import { iconOverridesKey } from '@superdoc/common/icons/registry';
 import { normalizeInteractionConfig } from './config/normalize-interaction-config.js';
 import { normalizeSurfacesConfig } from './config/normalize-surfaces-config.js';
 import { warnForMissingDocumentFonts } from './helpers/font-diagnostics.js';
@@ -1625,6 +1626,7 @@ export class SuperDoc extends EventEmitter<SuperDocEventMap> {
 
     this.app.provide('surfaceManager', this.#surfaceManager);
     this.app.provide(keyboardShortcutResolverKey, this.#resolveKeyboardShortcut);
+    this.app.provide(iconOverridesKey, Object.freeze({ ...this.#uiConfig.icons }));
 
     this.superdocStore = superdocStore;
     this.commentsStore = commentsStore;

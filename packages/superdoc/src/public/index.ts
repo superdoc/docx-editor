@@ -175,7 +175,7 @@ export type { SearchConfig, SearchFloatingConfig, SearchStrings } from '../core/
 export type { ToolbarRegion } from '../core/types/index.js';
 export type { ToolbarItemId } from '../core/types/index.js';
 export type { ToolbarOptionalItemId } from '../core/types/index.js';
-export type { ToolbarIconId } from '../core/types/index.js';
+export type { IconId, ToolbarIconId } from '../core/types/index.js';
 export type { ToolbarStringId } from '../core/types/index.js';
 export type { ToolbarCustomItem } from '../core/types/index.js';
 export type { ToolbarCustomButtonCommandId } from '../core/types/index.js';

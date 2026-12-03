@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-27T07:11:50.778Z",
+  "generatedAt": "2026-12-03T09:47:15.902Z",
   "ticket": "SD-3212 PR A0",
   "package": "superdoc",
   "rootExport": {
@@ -119,6 +119,7 @@
         "HyperlinkRenderContext",
         "HyperlinkTarget",
         "HyperlinksConfig",
+        "IconId",
         "IntentSurfaceRequest",
         "InteractionConfig",
         "InteractionHistoryConfig",
@@ -474,6 +475,7 @@
         "HyperlinkRenderContext",
         "HyperlinkTarget",
         "HyperlinksConfig",
+        "IconId",
         "IntentSurfaceRequest",
         "InteractionConfig",
         "InteractionHistoryConfig",
@@ -763,11 +765,11 @@
     }
   },
   "counts": {
-    "types.import": 349,
-    "types.require": 349,
+    "types.import": 350,
+    "types.require": 350,
     "import": 14,
     "require": 14,
-    "union": 349
+    "union": 350
   },
   "divergences": {
     "typesImportVsRequire": {
@@ -881,6 +883,7 @@
         "HyperlinkRenderContext",
         "HyperlinkTarget",
         "HyperlinksConfig",
+        "IconId",
         "IntentSurfaceRequest",
         "InteractionConfig",
         "InteractionHistoryConfig",

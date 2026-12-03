@@ -228,7 +228,9 @@ test('ends every section sidebar with the Resources group and no section links',
     );
   }
 
-  const primaryNavigation = (await page('editor')).match(/<nav[^>]+aria-label="Primary navigation"[\s\S]*?<\/nav>/u)?.[0];
+  const primaryNavigation = (await page('editor')).match(
+    /<nav[^>]+aria-label="Primary navigation"[\s\S]*?<\/nav>/u,
+  )?.[0];
   assert.ok(primaryNavigation);
   assert.doesNotMatch(primaryNavigation, />Get started</u);
 });
@@ -251,10 +253,13 @@ test('keeps the DOCX Engine license out of Resources navigation', async () => {
 
 test('exports agent prompts that resolve against the serving origin', async () => {
   const homepage = await readFile(new URL('../out/index.html', import.meta.url), 'utf8');
+  const withoutMarkdownAlternate = homepage
+    .replace(/<link rel="alternate" type="text\/markdown"[^>]*>/gu, '')
+    .replace(/\\"rel\\":\\"alternate\\",\\"type\\":\\"text\/markdown\\",\\"href\\":\\"[^\\]*\\"/gu, '');
 
   assert.match(homepage, /Point your agent at the right guide/);
   assert.match(homepage, /source of truth for SuperDoc v2/);
-  assert.doesNotMatch(homepage, /https:\/\/docs\.superdoc\.dev\/(?:md|llms)/);
+  assert.doesNotMatch(withoutMarkdownAlternate, /https:\/\/docs\.superdoc\.dev\/(?:md|llms)/);
 });
 
 test('loads production analytics without counting preview traffic', async () => {
@@ -323,6 +328,48 @@ test('exports a canonical URL on every page shape', async () => {
     reference,
     /<link rel="canonical" href="https:\/\/docs\.superdoc\.dev\/document-api\/reference\/blocks\/split\/"\/>/u,
   );
+});
+
+test('links every page shape to the Markdown an agent can read', async () => {
+  const homepage = await readFile(new URL('../out/index.html', import.meta.url), 'utf8');
+  const article = await readFile(new URL('../out/editor/quickstart/index.html', import.meta.url), 'utf8');
+  const reference = await readFile(
+    new URL('../out/document-api/reference/blocks/split/index.html', import.meta.url),
+    'utf8',
+  );
+
+  assert.match(
+    homepage,
+    /<link rel="alternate" type="text\/markdown" href="https:\/\/docs\.superdoc\.dev\/llms\.txt"\/>/u,
+  );
+  assert.match(
+    article,
+    /<link rel="alternate" type="text\/markdown" href="https:\/\/docs\.superdoc\.dev\/md\/editor\/quickstart\.md"\/>/u,
+  );
+  assert.match(
+    reference,
+    /<link rel="alternate" type="text\/markdown" href="https:\/\/docs\.superdoc\.dev\/md\/document-api\/reference\/blocks\/split\.md"\/>/u,
+  );
+  await stat(new URL('../out/md/editor/quickstart.md', import.meta.url));
+  await stat(new URL('../out/md/document-api/reference/blocks/split.md', import.meta.url));
+});
+
+test('runs the agent Markdown function on every page section and nowhere else', async () => {
+  const functionRoutes = JSON.parse(await readFile(new URL('../out/_routes.json', import.meta.url), 'utf8'));
+  const { routes: pageRoutes } = JSON.parse(await readFile(new URL('../config/routes.json', import.meta.url), 'utf8'));
+  const sections = new Set(pageRoutes.map((route: string) => route.split('/').filter(Boolean)[0]).filter(Boolean));
+
+  assert.ok(functionRoutes.include.includes('/'));
+  assert.ok(functionRoutes.include.includes('/api/github-stars'));
+  for (const section of sections) assert.ok(functionRoutes.include.includes(`/${section}/*`), `missing /${section}/*`);
+  assert.ok(functionRoutes.exclude.includes('/*.txt'), 'client navigation payloads must not invoke the function');
+  for (const rule of functionRoutes.include) {
+    assert.doesNotMatch(
+      rule,
+      /^\/(_next|md|fixtures|brand|fonts|migration|reference)\b/u,
+      `static path routed to functions: ${rule}`,
+    );
+  }
 });
 
 test('exports a sitemap covering every live documentation route', async () => {
@@ -1641,12 +1688,13 @@ test('exports the Cloudflare Pages configuration', async () => {
   assert.match(redirects, /^\/modules\/\* https:\/\/docs-v1\.superdoc\.dev\/editor\/built-in-ui\/:splat 302$/mu);
 });
 
-test('exports the star-count function, routed for its endpoint only', async () => {
+test('exports the star-count function, routed for its endpoint', async () => {
   const routes = await readJson(new URL('../out/_routes.json', import.meta.url));
   const worker = await readFile(new URL('../out/_worker.js/index.js', import.meta.url), 'utf8');
+  const include = at(routes, 'include');
 
-  assert.deepEqual(at(routes, 'include'), ['/api/github-stars']);
-  assert.deepEqual(at(routes, 'exclude'), []);
+  assert.ok(Array.isArray(include) && include.includes('/api/github-stars'));
+  assert.ok(Array.isArray(include) && !include.includes('/*'));
   assert.match(worker, /stargazers_count/);
 });
 

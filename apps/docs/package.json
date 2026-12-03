@@ -17,7 +17,7 @@
     "check:runtime": "node scripts/sync-editor-demo-runtime.mts --check",
     "dev": "pnpm sync:runtime && pnpm generate:migration-catalog && pnpm generate:reference && next dev --port 3002",
     "build": "pnpm sync:runtime && pnpm generate:migration-catalog && pnpm generate:reference && next build && pnpm generate:redirects && pnpm generate:v1-redirects && pnpm build:functions",
-    "build:functions": "wrangler pages functions build --outdir out/_worker.js --output-routes-path out/_routes.json",
+    "build:functions": "wrangler pages functions build --outdir out/_worker.js --output-routes-path out/_routes.json && node scripts/function-routes.mts",
     "test:migration-catalog": "pnpm sync:runtime && pnpm generate:reference && tsx --test tests/migration-catalog.test.mts",
     "test:migration-explorer": "tsx --test tests/migration-explorer.test.mts",
     "test:migration-explorer-contrast": "tsx --test tests/migration-explorer-contrast.test.mts",

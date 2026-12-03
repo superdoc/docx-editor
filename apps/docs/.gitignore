@@ -7,3 +7,4 @@ next-env.d.ts
 /content/docs/document-api/reference/
 /generated/document-api-reference.json
 /public/reference/document-api/
+.wrangler/

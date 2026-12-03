@@ -207,8 +207,13 @@ export function validateDispositions({
   const deadRoutes = new Set(manifest.dead ?? []);
   const patternPrefixes = (manifest.redirectPatterns ?? []).map(({ source }) => source.split(/[:*]/u)[0]);
 
+  const markdownPage = (path: string) => {
+    const slug = /^\/md\/(.+)\.md$/u.exec(path)?.[1];
+    return slug !== undefined && v2Routes.has(`/${slug}`);
+  };
   const covered = (path: string) =>
     v2Routes.has(path) ||
+    markdownPage(path) ||
     exportedFileRoutes.has(path) ||
     dispositions.has(path) ||
     patternPrefixes.some((prefix) => prefix.length > 1 && path.startsWith(prefix));
@@ -290,6 +295,8 @@ export function renderDispositionRedirects(
   return rules.join('\n');
 }
 
+export const shippedLinkPattern = 'https://docs\\.superdoc\\.dev/[a-zA-Z0-9/_#.?=<-]*';
+
 export async function collectShippedLinks(searchRoots: string[]) {
   const missing = [];
   for (const root of searchRoots) {
@@ -305,11 +312,10 @@ export async function collectShippedLinks(searchRoots: string[]) {
 
   let stdout: string;
   try {
-    ({ stdout } = await execFileAsync(
-      'git',
-      ['grep', '-hoE', 'https://docs\\.superdoc\\.dev/[a-zA-Z0-9/_#.?=-]*', '--', ...searchRoots],
-      { cwd: publicRoot, maxBuffer: 32 * 1024 * 1024 },
-    ));
+    ({ stdout } = await execFileAsync('git', ['grep', '-hoE', shippedLinkPattern, '--', ...searchRoots], {
+      cwd: publicRoot,
+      maxBuffer: 32 * 1024 * 1024,
+    }));
   } catch (error) {
     const code = isRecord(error) ? error.code : undefined;
     const stderr = isRecord(error) ? error.stderr : undefined;
@@ -319,14 +325,20 @@ export async function collectShippedLinks(searchRoots: string[]) {
 
   const links = stdout
     .split('\n')
-    .map((line) =>
-      line
-        .replace('https://docs.superdoc.dev', '')
-        .replace(/[#?].*$/u, '')
-        .replace(/\/$/u, ''),
-    )
-    .filter((link) => link.startsWith('/'));
+    .map(shippedLinkRoute)
+    .filter((link): link is string => link !== undefined);
   return [...new Set(links)].sort();
+}
+
+export function shippedLinkRoute(link: string) {
+  if (/\/<[^/]*$/u.test(link)) return undefined;
+  const route = link
+    .replace(/<.*$/u, '')
+    .replace('https://docs.superdoc.dev', '')
+    .replace(/[#?].*$/u, '')
+    .replace(/\.+$/u, '')
+    .replace(/\/$/u, '');
+  return route.startsWith('/') ? route : undefined;
 }
 
 export function resolveTerminalPaths(redirects: V1Redirect[]) {

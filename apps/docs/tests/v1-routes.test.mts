@@ -11,6 +11,8 @@ import {
   readV1Manifest,
   renderDispositionRedirects,
   resolveTerminalPaths,
+  shippedLinkPattern,
+  shippedLinkRoute,
   toCloudflarePattern,
   validateDispositions,
   validateManifest,
@@ -245,6 +247,50 @@ test('accepts a released-package link that resolves directly to a V2 page', () =
   });
 
   assert.deepEqual(problems, []);
+});
+
+test('accepts the Markdown copy of a V2 page and reports one for a missing page', () => {
+  const problems = validateDispositions({
+    manifest: { live: [], dead: [], redirectPatterns: [] },
+    dispositions: new Map(),
+    v2Routes: new Set(['/editor/quickstart']),
+    shippedLinks: ['/md/editor/quickstart.md', '/md/editor/a-page-that-never-existed.md', '/md'],
+  });
+
+  assert.deepEqual(problems, [
+    'Released packages link to a route with no V2 page or V1 disposition: /md/editor/a-page-that-never-existed.md',
+    'Released packages link to a route with no V2 page or V1 disposition: /md',
+  ]);
+});
+
+test('reads a released-package link as the route it names', () => {
+  assert.equal(shippedLinkRoute('https://docs.superdoc.dev/llms.txt.'), '/llms.txt');
+  assert.equal(shippedLinkRoute('https://docs.superdoc.dev/editor/quickstart/#install'), '/editor/quickstart');
+  assert.equal(shippedLinkRoute('https://docs.superdoc.dev/md/editor/quickstart.md?raw=1'), '/md/editor/quickstart.md');
+  assert.equal(shippedLinkRoute('https://docs.superdoc.dev/md/<page>.md'), undefined);
+  assert.equal(
+    shippedLinkRoute('https://docs.superdoc.dev/a-guide-that-never-existed.'),
+    '/a-guide-that-never-existed',
+  );
+});
+
+test('scans a Markdown autolink as its route and skips a link template', () => {
+  const text = [
+    'See <https://docs.superdoc.dev/a-guide-that-never-existed>.',
+    'Every page has a copy at `https://docs.superdoc.dev/md/<page>.md`.',
+    'Start at [the index](https://docs.superdoc.dev/llms.txt).',
+    '<a href="#">https://docs.superdoc.dev/a-guide-in-link-text</a>',
+    '| https://docs.superdoc.dev/a-guide-in-a-cell<br>next |',
+  ].join('\n');
+  const routes = [...text.matchAll(new RegExp(shippedLinkPattern, 'gu'))].map(([link]) => shippedLinkRoute(link));
+
+  assert.deepEqual(routes, [
+    '/a-guide-that-never-existed',
+    undefined,
+    '/llms.txt',
+    '/a-guide-in-link-text',
+    '/a-guide-in-a-cell',
+  ]);
 });
 
 test('translates Mintlify patterns into Cloudflare splats', () => {

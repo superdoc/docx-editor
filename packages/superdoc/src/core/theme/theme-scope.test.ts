@@ -91,6 +91,25 @@ describe('createThemeScope', () => {
     expect(editor.className).toBe('');
   });
 
+  it('reports whether its portal root still sits in the element the target resolves to', () => {
+    const host = document.body.appendChild(document.createElement('section'));
+    host.id = 'portal-host';
+    const scope = createThemeScope({ className: 'sd-theme-a', portalTarget: '#portal-host' });
+    expect(scope.isPlacedIn('#portal-host')).toBe(true);
+    expect(scope.isPlacedIn(undefined)).toBe(false);
+    host.remove();
+    expect(scope.isPlacedIn('#portal-host')).toBe(false);
+    expect(createThemeScope({ className: 'sd-theme-b' }).isPlacedIn(undefined)).toBe(true);
+  });
+
+  it('counts a selector that matches nothing as placed in its body fallback', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const scope = createThemeScope({ className: 'sd-theme-a', portalTarget: '#missing' });
+    expect(scope.portalRoot.parentElement).toBe(document.body);
+    expect(scope.isPlacedIn('#missing')).toBe(true);
+    expect(warn).toHaveBeenCalledOnce();
+  });
+
   it('ignores missing elements', () => {
     const scope = createThemeScope({ className: 'sd-theme-a' });
     expect(() => {

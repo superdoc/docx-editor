@@ -29,6 +29,7 @@ export interface ThemeScope {
   readonly className: string;
   readonly portalTarget: PortalTarget | undefined;
   readonly portalRoot: HTMLElement;
+  isPlacedIn(target: PortalTarget | undefined): boolean;
   setClassName(className: string): void;
   attach(element: HTMLElement | null | undefined): void;
   detach(element: HTMLElement | null | undefined): void;
@@ -52,13 +53,22 @@ export function normalizeThemeScopeConfig(theme: unknown): ThemeScopeConfig | nu
     : { className };
 }
 
-function resolvePortalParent(target: PortalTarget | undefined): HTMLElement {
+function findPortalParent(target: PortalTarget | undefined): HTMLElement {
   if (target instanceof HTMLElement) return target;
   const found = target ? document.querySelector(target) : null;
-  if (target && !(found instanceof HTMLElement)) {
+  return found instanceof HTMLElement ? found : document.body;
+}
+
+function resolvePortalParent(target: PortalTarget | undefined): HTMLElement {
+  const parent = findPortalParent(target);
+  if (
+    typeof target === 'string' &&
+    parent === document.body &&
+    !(document.querySelector(target) instanceof HTMLElement)
+  ) {
     console.warn(`[SuperDoc] theme.portalTarget "${target}" did not match an element; using document.body.`);
   }
-  return found instanceof HTMLElement ? found : document.body;
+  return parent;
 }
 
 export function createThemeScope(config: ThemeScopeConfig): ThemeScope {
@@ -92,6 +102,13 @@ export function createThemeScope(config: ThemeScopeConfig): ThemeScope {
     },
     portalTarget: config.portalTarget,
     portalRoot,
+    isPlacedIn(target: PortalTarget | undefined) {
+      return (
+        target === config.portalTarget &&
+        portalRoot.isConnected &&
+        portalRoot.parentElement === findPortalParent(target)
+      );
+    },
     setClassName(next: string) {
       if (next === className) return;
       for (const [element, added] of ownedClasses) {

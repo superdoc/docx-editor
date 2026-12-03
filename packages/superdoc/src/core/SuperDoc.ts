@@ -164,7 +164,8 @@ function retirePortalRoot(scope: ThemeScope): void {
   const focused = active instanceof HTMLElement && scope.portalRoot.contains(active) ? active : null;
   void nextTick(() => {
     scope.destroy();
-    if (focused?.isConnected && document.activeElement !== focused) focused.focus({ preventScroll: true });
+    const focusLost = !document.activeElement || document.activeElement === document.body;
+    if (focusLost && focused?.isConnected) focused.focus({ preventScroll: true });
   });
 }
 
@@ -3245,7 +3246,7 @@ export class SuperDoc extends EventEmitter<SuperDocEventMap> {
     if (!this.#mountWrapper || typeof document === 'undefined') return;
     const config = normalizeThemeScopeConfig(theme);
     const previous = this.themeScope;
-    if (config && previous && previous.portalTarget === config.portalTarget) {
+    if (config && previous?.isPlacedIn(config.portalTarget)) {
       previous.setClassName(config.className);
       return;
     }

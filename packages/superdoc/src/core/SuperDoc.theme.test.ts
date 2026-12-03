@@ -189,6 +189,43 @@ describe('instance theme', () => {
     expect(document.querySelectorAll('.sd-theme-scope')).toHaveLength(3);
   });
 
+  it('places surfaces in the new element when a selector portal host was replaced', async () => {
+    const first = document.body.appendChild(document.createElement('section'));
+    first.id = 'app-portals';
+    const { instance, surface } = await mount({ theme: { className: 'sd-theme-a', portalTarget: '#app-portals' } });
+    first.remove();
+    const second = document.body.appendChild(document.createElement('section'));
+    second.id = 'app-portals';
+    instance.setTheme({ className: 'sd-theme-b', portalTarget: '#app-portals' });
+    await nextTick();
+    expect(surface()?.parentElement?.parentElement).toBe(second);
+    expect(surface()?.parentElement?.classList.contains('sd-theme-b')).toBe(true);
+  });
+
+  it('reuses the body fallback root for class switches when the selector matches nothing', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const { instance, surface } = await mount({ theme: { className: 'sd-theme-a', portalTarget: '#missing-portals' } });
+    const root = surface()?.parentElement;
+    instance.setTheme({ className: 'sd-theme-b', portalTarget: '#missing-portals' });
+    instance.setTheme({ className: 'sd-theme-c', portalTarget: '#missing-portals' });
+    await nextTick();
+    expect(surface()?.parentElement).toBe(root);
+    expect(root?.classList.contains('sd-theme-c')).toBe(true);
+    expect(warn.mock.calls.filter(([message]) => String(message).includes('did not match'))).toHaveLength(1);
+  });
+
+  it('leaves a focus change the host makes during a portal move alone', async () => {
+    const portal = document.body.appendChild(document.createElement('section'));
+    const hostControl = document.body.appendChild(document.createElement('button'));
+    const { instance } = await mount({ theme: 'sd-theme-a' });
+    document.querySelector<HTMLInputElement>('.probe-input')?.focus();
+    instance.setTheme({ className: 'sd-theme-a', portalTarget: portal });
+    hostControl.focus();
+    await nextTick();
+    await nextTick();
+    expect(document.activeElement).toBe(hostControl);
+  });
+
   it('removes its classes and portal root on destroy', async () => {
     const { instance, toolbar } = await mount({ theme: 'sd-theme-a' });
     instance.destroy();

@@ -1,0 +1,16 @@
+input:
+{
+  "name": "night-only",
+  "dark": {
+    "colors": {
+      "action": "#f5b301"
+    }
+  }
+}
+
+className: sd-theme-night-only
+
+css:
+.sd-theme-night-only:where(.sd-theme-dark, .sd-theme-dark :not(.sd-appearance-light)) {
+  --sd-ui-action: #f5b301;
+}

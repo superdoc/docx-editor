@@ -53,6 +53,15 @@ const unknownToken: KnownThemeToken = '--sd-product-accent';
 const darkTheme = { name: 'dark', colors: { bg: '#111827' }, colorScheme: 'dark' } satisfies ThemeConfig;
 // @ts-expect-error colorScheme accepts light, dark, or 'light dark'.
 const invalidScheme: ThemeConfig = { colorScheme: 'dim' };
+const dualTheme = {
+  colors,
+  dark: { colors: { bg: '#111827', text: '#f9fafb' }, shadow: 'none', vars: { [toolbarToken]: '#1f2937' } },
+} satisfies ThemeConfig;
+const dualClass: string = createTheme(dualTheme);
+// @ts-expect-error dark takes colors, shadow and vars; font applies in both modes.
+const darkFont: ThemeConfig = { dark: { font: 'serif' } };
+// @ts-expect-error dark colors use the ThemeColors keys.
+const darkUnknownColor: ThemeConfig = { dark: { colors: { background: '#111827' } } };
 const layerOptions: ThemeBuildOptions = { layer: 'superdoc' };
 const layeredCss: string = buildTheme(darkTheme, layerOptions).css;
 
@@ -76,4 +85,4 @@ superdoc.setAppearance(null);
 
 void [knownVars, unknownToken, themeClass, compatibleTheme, generatedClass, generatedCss, invalidVariable];
 void [invalidScheme, layeredCss, byClass, byScope, missingClass, themeReturn];
-void [byAppearance, invalidAppearance, appearanceReturn];
+void [byAppearance, invalidAppearance, appearanceReturn, dualClass, darkFont, darkUnknownColor];

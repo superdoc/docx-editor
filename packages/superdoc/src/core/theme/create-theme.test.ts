@@ -87,6 +87,38 @@ describe('createTheme', () => {
       expect(buildTheme({ name: 'empty-layer' }, { layer: 'superdoc' }).css).toBe('');
     });
   });
+
+  describe('dark values', () => {
+    const brand: ThemeConfig = { colors: { action: '#0a7d39', bg: '#fff8e1' }, radius: '6px' };
+
+    it('emits the 2.x single rule, byte for byte, when dark is omitted', () => {
+      const expected =
+        '.sd-theme-brand {\n  --sd-ui-action: #0a7d39;\n  --sd-ui-bg: #fff8e1;\n  --sd-ui-radius: 6px;\n}';
+      expect(buildTheme({ name: 'brand', ...brand }).css).toBe(expected);
+      expect(buildTheme({ name: 'brand', ...brand, dark: undefined }).css).toBe(expected);
+      expect(buildTheme(brand).className).toBe(buildTheme({ ...brand, dark: undefined }).className);
+    });
+
+    it('gives an unnamed theme with dark values its own class', () => {
+      const light = buildTheme(brand).className;
+      const emptyDark = buildTheme({ ...brand, dark: {} }).className;
+      const dark = buildTheme({ ...brand, dark: { colors: { bg: '#14110a' } } }).className;
+      expect(new Set([light, emptyDark, dark]).size).toBe(3);
+    });
+
+    it('takes only colors, shadow and vars from dark', () => {
+      const dark = {
+        colors: { bg: '#14110a' },
+        font: 'serif',
+        radius: '0',
+        colorScheme: 'light',
+      } as ThemeConfig['dark'];
+      const { css } = buildTheme({ name: 'strict-dark', dark });
+      expect(css).toBe(
+        '.sd-theme-strict-dark:where(.sd-theme-dark, .sd-theme-dark :not(.sd-appearance-light)) {\n  --sd-ui-bg: #14110a;\n}',
+      );
+    });
+  });
 });
 
 function recordInput(config: unknown): string {
@@ -146,6 +178,30 @@ const recordedThemes: Array<{ scenario: string; config: ThemeConfig; options?: T
   { scenario: 'unnamed', config: { colors: { action: '#4f46e5' } } },
   { scenario: 'layered', config: { name: 'layered', colors: { action: '#abc' } }, options: { layer: 'superdoc' } },
   { scenario: 'empty', config: { name: 'empty' } },
+  {
+    scenario: 'dark-values',
+    config: {
+      name: 'brand',
+      font: 'Inter, sans-serif',
+      radius: '6px',
+      shadow: '0 2px 8px rgba(0, 0, 0, 0.1)',
+      colorScheme: 'light',
+      colors: { action: '#0a7d39', bg: '#fff8e1', text: '#3b2f00' },
+      vars: { '--sd-ui-toolbar-bg': '#fff1c2', '--sd-layout-page-bg': '#ffffff' },
+      dark: {
+        colors: { bg: '#14110a', text: '#f5e9c8' },
+        shadow: '0 2px 8px rgba(0, 0, 0, 0.6)',
+        vars: { '--sd-ui-toolbar-bg': '#1d180d', '--sd-layout-page-bg': '#ffffff' },
+      },
+    },
+  },
+  {
+    scenario: 'dark-values-layered',
+    config: { name: 'brand', radius: '6px', colors: { bg: '#fff8e1' }, dark: { colors: { bg: '#14110a' } } },
+    options: { layer: 'superdoc' },
+  },
+  { scenario: 'dark-values-only', config: { name: 'night-only', dark: { colors: { action: '#f5b301' } } } },
+  { scenario: 'dark-values-empty', config: { name: 'light-only', colors: { bg: '#fff8e1' }, dark: {} } },
 ];
 
 describe('buildTheme recordings', () => {

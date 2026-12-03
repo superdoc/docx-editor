@@ -1,0 +1,15 @@
+input:
+{
+  "name": "light-only",
+  "colors": {
+    "bg": "#fff8e1"
+  },
+  "dark": {}
+}
+
+className: sd-theme-light-only
+
+css:
+.sd-theme-light-only:not(:where(.sd-theme-dark, .sd-theme-dark :not(.sd-appearance-light))) {
+  --sd-ui-bg: #fff8e1;
+}

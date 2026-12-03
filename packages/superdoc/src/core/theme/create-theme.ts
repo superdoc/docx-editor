@@ -1,4 +1,5 @@
 import type { KnownThemeToken } from './known-theme-token.js';
+import { DARK_THEME_CLASS, LIGHT_APPEARANCE_CLASS } from './theme-scope.js';
 
 export interface ThemeColors {
   /** Action color for buttons, links, and active states. @defaultValue `#1355ff` */
@@ -64,6 +65,15 @@ export interface ThemeConfig {
   colorScheme?: 'light' | 'dark' | 'light dark';
   /** Component-specific overrides, such as `{ '--sd-ui-toolbar-bg': '#f8fafc' }`. */
   vars?: ThemeVariableOverrides;
+  /**
+   * Values for a dark interface. They apply where the theme class meets dark mode: an instance whose `theme` is
+   * this class and whose `appearance` is `'dark'` or `'system'` on a dark system, or `sd-theme-dark` on the element
+   * with the class or an ancestor. A class on `<html>` follows the mode of `<html>`, so pass the theme as an
+   * instance `theme` to follow that instance's `appearance`. In a dark interface they replace `colors`, `shadow`,
+   * `vars`, and `colorScheme`, and win over the `sd-theme-dark` preset. Values left out follow the preset. `font`
+   * and `radius` apply in both. Omit `dark` to apply every value in both.
+   */
+  dark?: Pick<ThemeConfig, 'colors' | 'shadow' | 'vars'>;
 }
 
 /** Output options for {@link buildTheme}. */
@@ -112,47 +122,79 @@ function contentHash(text: string): string {
   return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
 }
 
-function themeDeclarations(config: ThemeConfig): string[] {
+interface Declaration {
+  text: string;
+  bothModes: boolean;
+}
+
+function themeDeclarations(config: ThemeConfig): Declaration[] {
   const { font, radius, shadow, colorScheme, colors, vars } = config;
-  const declarations: string[] = [];
+  const declarations: Declaration[] = [];
+  const add = (name: string, value: string, bothModes = false) =>
+    declarations.push({ text: `  ${name}: ${value};`, bothModes });
 
   if (colors) {
     for (const [key, value] of Object.entries(colors)) {
       if (value == null) continue;
       const varName = COLORS_TO_VARS[key as keyof ThemeColors];
-      if (varName) {
-        declarations.push(`  ${varName}: ${value};`);
-      }
+      if (varName) add(varName, value);
     }
   }
 
-  if (font != null) declarations.push(`  --sd-ui-font-family: ${font};`);
-  if (radius != null) declarations.push(`  --sd-ui-radius: ${radius};`);
-  if (shadow != null) declarations.push(`  --sd-ui-shadow: ${shadow};`);
-  if (colorScheme != null) declarations.push(`  color-scheme: ${colorScheme};`);
+  if (font != null) add('--sd-ui-font-family', font, true);
+  if (radius != null) add('--sd-ui-radius', radius, true);
+  if (shadow != null) add('--sd-ui-shadow', shadow);
+  if (colorScheme != null) add('color-scheme', colorScheme);
 
   if (vars) {
     for (const [varName, value] of Object.entries(vars)) {
-      if (value == null) continue;
-      declarations.push(`  ${varName}: ${value};`);
+      if (value != null) add(varName, value);
     }
   }
 
   return declarations;
 }
 
-function generateTheme(config: ThemeConfig, options: ThemeBuildOptions = {}): ThemeResult {
-  const declarations = themeDeclarations(config);
-  const safeName = config.name ? config.name.replace(/[^a-zA-Z0-9-_]/g, '-') : null;
-  const className = `sd-theme-${safeName || `custom-${contentHash(declarations.join('\n'))}`}`;
-  if (declarations.length === 0) return { className, css: '' };
+const DARK_SCOPE = `.${DARK_THEME_CLASS}, .${DARK_THEME_CLASS} :not(.${LIGHT_APPEARANCE_CLASS})`;
 
-  const rule = `.${className} {\n${declarations.join('\n')}\n}`;
+const texts = (declarations: Declaration[]) => declarations.map(({ text }) => text);
+
+function cssRule(selector: string, declarations: string[]): string[] {
+  return declarations.length > 0 ? [`${selector} {\n${declarations.join('\n')}\n}`] : [];
+}
+
+function themeRules(config: ThemeConfig): { hashInput: string; rules: (className: string) => string[] } {
+  const declarations = themeDeclarations(config);
+  const all = texts(declarations);
+  if (config.dark == null) {
+    return { hashInput: all.join('\n'), rules: (className) => cssRule(`.${className}`, all) };
+  }
+  const { colors, shadow, vars } = config.dark;
+  const dark = texts(themeDeclarations({ colors, shadow, vars }));
+  const bothModes = texts(declarations.filter((declaration) => declaration.bothModes));
+  const lightOnly = texts(declarations.filter((declaration) => !declaration.bothModes));
+  return {
+    hashInput: [...all, '@dark', ...dark].join('\n'),
+    rules: (className) => [
+      ...cssRule(`.${className}`, bothModes),
+      ...cssRule(`.${className}:not(:where(${DARK_SCOPE}))`, lightOnly),
+      ...cssRule(`.${className}:where(${DARK_SCOPE})`, dark),
+    ],
+  };
+}
+
+function generateTheme(config: ThemeConfig, options: ThemeBuildOptions = {}): ThemeResult {
+  const { hashInput, rules } = themeRules(config);
+  const safeName = config.name ? config.name.replace(/[^a-zA-Z0-9-_]/g, '-') : null;
+  const className = `sd-theme-${safeName || `custom-${contentHash(hashInput)}`}`;
+  const css = rules(className).join('\n\n');
+  if (!css) return { className, css: '' };
+
   const { layer } = options;
-  if (layer == null) return { className, css: rule };
-  if (LAYER_NAME.test(layer)) return { className, css: `@layer ${layer} {\n${rule}\n}` };
+  if (layer == null) return { className, css };
+  if (LAYER_NAME.test(layer)) return { className, css: `@layer ${layer} {\n${css}\n}` };
   console.warn(`[SuperDoc] buildTheme layer "${layer}" is not a valid cascade layer name; emitting an unlayered rule.`);
-  return { className, css: rule };
+  return { className, css };
 }
 
 function injectThemeStyle(className: string, css: string): void {

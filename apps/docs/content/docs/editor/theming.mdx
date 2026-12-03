@@ -95,13 +95,14 @@ const productTheme = {
 
 ## Start from a preset
 
-`superdoc/style.css` includes three preset classes. Add one to `<html>` to start from a complete look:
+`superdoc/style.css` includes four preset classes. Add one to `<html>` to start from a complete look:
 
 | Class                | Look                                                         |
 | -------------------- | ------------------------------------------------------------ |
 | `sd-theme-word`      | Desktop Microsoft Word: Segoe UI with Word's blues and grays |
 | `sd-theme-docs`      | Light gray chrome with blue actions                          |
 | `sd-theme-blueprint` | Blue-gray chrome with teal actions and IBM Plex Sans         |
+| `sd-theme-dark`      | Dark interface; document pages keep their own colors         |
 
 ```ts
 const themeClass = createTheme({
@@ -209,9 +210,53 @@ look without changing `color-scheme`.
 Only SuperDoc's interface changes. Document pages, text, and DOCX content keep their own colors, so a dark interface
 still shows white pages with the document's text.
 
-An instance `theme` still applies with `appearance`, and its values win over the dark preset's. Keep brand values that
-suit both modes, such as `action`, in that theme. To apply the dark preset page-wide without an option, add
-`sd-theme-dark` to `<html>`. An Editor with `appearance: 'light'` keeps the default colors inside it.
+An instance `theme` still applies with `appearance`. Give it a `dark` object for the dark interface:
+
+```ts
+const brand = createTheme({
+  name: 'brand',
+  font: 'Inter, sans-serif',
+  colors: { action: '#4f46e5', bg: '#ffffff', text: '#1e293b' },
+  dark: { colors: { action: '#a5b4fc', bg: '#0f172a', text: '#e2e8f0' } },
+});
+
+const editor = new SuperDoc({ selector: '#editor', theme: brand, appearance: 'system' });
+```
+
+In a dark interface, `dark` replaces the theme's `colors`, `shadow`, and `vars`, and its values win over the dark
+preset's. Values it leaves out come from the preset, not from the light values. `font` and `radius` apply in both. A
+theme without `dark` keeps all its values in both, so keep only values that suit both modes, such as `action`, in it.
+
+Repeat any `vars` you want in both modes inside `dark.vars`, such as
+`vars: { '--sd-ui-toolbar-height': '40px' }` with `dark: { vars: { '--sd-ui-toolbar-height': '40px' } }`.
+
+To apply the dark preset page-wide without an option, add `sd-theme-dark` to `<html>`. Themes with `dark` values follow
+it. An Editor with `appearance: 'light'` keeps its light colors inside it. A theme class on `<html>` follows the mode of
+`<html>`, so when Editors set their own `appearance`, pass the theme as each Editor's `theme` instead.
+
+`sd-theme-dark` reaches only elements inside the one that carries it. An Editor's dropdowns, dialogs, and tooltips mount
+under `document.body`, so on a container other than `<html>`, also set that Editor's `appearance: 'dark'`, or give its
+`theme` a `portalTarget` inside the container.
+
+### Follow your app's dark mode
+
+If your app has its own dark mode toggle, call `setAppearance()` from it:
+
+```ts
+toggle.addEventListener('change', () => editor.setAppearance(toggle.checked ? 'dark' : 'light'));
+```
+
+If your app marks dark mode with a class or attribute on `<html>`, watch it:
+
+```ts
+const root = document.documentElement;
+const follow = () => editor.setAppearance(root.classList.contains('dark') ? 'dark' : 'light');
+new MutationObserver(follow).observe(root, { attributes: true, attributeFilter: ['class'] });
+follow();
+```
+
+For a `data-theme` attribute, filter on `data-theme` and read `root.dataset.theme` instead. Without script, add
+`sd-theme-dark` to `<html>` next to your app's own dark class, and leave `appearance` unset.
 
 `sd-theme-word`, `sd-theme-docs`, and `sd-theme-blueprint` are light presets. Combined with `appearance: 'dark'`, the
 dark preset wins wherever both set a value, and the light preset's other values remain, so the result mixes both.

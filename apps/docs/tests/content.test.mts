@@ -1952,7 +1952,12 @@ test('the localization guide opens with a live language playground', async () =>
   assert.match(demo, /aria-pressed=\{locale === language\.id\}/u);
   assert.match(demo, /onClick=\{\(\) => void start\(language\.id\)\}/u);
   assert.match(demo, /instanceRef\.current\?\.destroy\(\);/u);
-  assert.match(demo, /comments: \{ displayMode: roomForSidebar \? 'sidebar' : 'auto' \}/u);
+  assert.match(
+    demo,
+    /comments: \{\s*layout: 'auto',\s*responsive: \{ target: rootRef\.current \?\? undefined, breakpoint: SIDEBAR_MIN_WIDTH \},?\s*\}/u,
+  );
+  assert.match(demo, /const SIDEBAR_MIN_WIDTH = 520;/u);
+  assert.match(demo, /data-localization-playground[^>]*ref=\{rootRef\}/u);
   assert.match(styles, /\.sd-localization-playground-languages button\[aria-pressed='true'\]/u);
 
   const fallback = await readFile(new URL('../lib/llm-markdown.ts', import.meta.url), 'utf8');

@@ -63,7 +63,7 @@ catalog:
   eslint-plugin-react-hooks: ^7.0.1
   eventemitter3: ^5.0.1
   fast-glob: ^3.3.3
-  happy-dom: ^20.3.4
+  happy-dom: ^21.0.4
   he: ^1.2.0
   jimp: ^1.6.0
   jsdom: ^27.3.0

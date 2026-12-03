@@ -47,38 +47,39 @@ function setActiveCommentAndApply(decorator: CommentHighlightDecorator, commentI
 }
 
 /**
- * Simulates a browser that preserves CSS custom property expressions in the
- * inline backgroundColor style. jsdom drops them, so tests need an explicit
- * stand-in when verifying token-backed reapplication behavior.
+ * Simulates an engine that rejects CSS custom property expressions in inline
+ * styles (for example jsdom), so the decorator's plain-color fallback runs.
+ * Replaces the element's style with a stand-in holding the two properties the
+ * decorator writes.
  */
-function preserveAssignedBackgroundColor(el: HTMLElement): () => void {
-  let value = '';
-
-  Object.defineProperty(el.style, 'backgroundColor', {
-    configurable: true,
-    get() {
-      return value;
-    },
-    set(nextValue: string) {
-      value = nextValue;
-    },
-  });
+function rejectCssVariables(el: HTMLElement): () => void {
+  const values = { backgroundColor: '', boxShadow: '' };
+  const style = {} as Record<keyof typeof values, string>;
+  for (const property of Object.keys(values) as Array<keyof typeof values>) {
+    Object.defineProperty(style, property, {
+      get: () => values[property],
+      set: (nextValue: string) => {
+        values[property] = nextValue.includes('var(') ? '' : nextValue;
+      },
+    });
+  }
+  Object.defineProperty(el, 'style', { configurable: true, value: style });
 
   return () => {
-    Reflect.deleteProperty(el.style, 'backgroundColor');
+    Reflect.deleteProperty(el, 'style');
   };
 }
 
-// Fallback color constants (jsdom doesn't support var())
-const EXT = '#B1124B40';
-const EXT_ACTIVE = '#B1124B66';
-const EXT_FADED = '#B1124B20';
-const INT = '#07838340';
-const INT_ACTIVE = '#07838366';
-const INT_FADED = '#07838320';
-const EXT_NESTED_BDR = '#B1124B99';
-const INT_NESTED_BDR = '#07838399';
-const EXT_ACTIVE_TOKEN = `var(--sd-comments-highlight-external-active, ${EXT_ACTIVE})`;
+// The values a browser keeps: each color is a CSS variable with its plain fallback.
+const highlight = (name: string, fallback: string) => `var(--sd-comments-highlight-${name}, ${fallback})`;
+const EXT = highlight('external', '#B1124B40');
+const EXT_ACTIVE = highlight('external-active', '#B1124B66');
+const EXT_FADED = highlight('external-faded', '#B1124B20');
+const INT = highlight('internal', '#07838340');
+const INT_ACTIVE = highlight('internal-active', '#07838366');
+const INT_FADED = highlight('internal-faded', '#07838320');
+const EXT_NESTED_BDR = highlight('external-nested-border', '#B1124B99');
+const INT_NESTED_BDR = highlight('internal-nested-border', '#07838399');
 
 // ---------------------------------------------------------------------------
 // Tests
@@ -280,18 +281,28 @@ describe('CommentHighlightDecorator', () => {
 
     it('keeps CSS-variable-backed colors on repeated apply() calls when the browser accepts them', () => {
       const span = commentSpan({ commentIds: ['c-1'] });
-      const restoreBackgroundColor = preserveAssignedBackgroundColor(span);
+      container.appendChild(span);
+
+      setActiveCommentAndApply(decorator, 'c-1');
+      expect(span.style.backgroundColor).toBe(EXT_ACTIVE);
+
+      decorator.apply();
+
+      expect(span.style.backgroundColor).toBe(EXT_ACTIVE);
+    });
+
+    it('falls back to plain colors when the engine rejects CSS variables', () => {
+      const span = commentSpan({ commentIds: ['c-1', 'c-2'] });
+      const restoreStyles = rejectCssVariables(span);
       container.appendChild(span);
 
       try {
         setActiveCommentAndApply(decorator, 'c-1');
-        expect(span.style.backgroundColor).toBe(EXT_ACTIVE_TOKEN);
 
-        decorator.apply();
-
-        expect(span.style.backgroundColor).toBe(EXT_ACTIVE_TOKEN);
+        expect(span.style.backgroundColor).toBe('#B1124B66');
+        expect(span.style.boxShadow).toBe('inset 1px 0 0 #B1124B99, inset -1px 0 0 #B1124B99');
       } finally {
-        restoreBackgroundColor();
+        restoreStyles();
       }
     });
   });

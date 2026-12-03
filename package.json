@@ -127,7 +127,7 @@
   "pnpm": {
     "overrides": {
       "canvas": "3.2.3",
-      "happy-dom": "20.4.0",
+      "happy-dom": "21.0.4",
       "jsdom": "27.3.0",
       "vue": "3.5.32",
       "@vue/compiler-core": "3.5.32",

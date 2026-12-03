@@ -4,6 +4,7 @@ import type { CSSProperties, PropType } from 'vue';
 import { v4 as uuidv4 } from 'uuid';
 import type { ToolbarItemOption as DropdownOption } from '../built-in-toolbar.js';
 import { useUiLang } from '../../../composables/use-ui-lang.js';
+import { usePortalTarget } from '../../../core/theme/theme-scope.js';
 
 interface DropdownMenuProps {
   class?: unknown;
@@ -72,7 +73,12 @@ const keyboardIndex = ref(-1);
 
 const isOpen = computed(() => Boolean(props.show));
 const fullscreenRoot = ref(document.fullscreenElement);
-const teleportTarget = computed(() => (isOpen.value && fullscreenRoot.value ? fullscreenRoot.value : document.body));
+const portalTarget = usePortalTarget();
+const teleportTarget = computed(() => {
+  const fullscreen = isOpen.value ? fullscreenRoot.value : null;
+  const portal = portalTarget.value;
+  return fullscreen && !(portal instanceof HTMLElement && fullscreen.contains(portal)) ? fullscreen : portal;
+});
 const hasRenderOptions = computed(() => props.options.some((option) => option?.type === 'render'));
 const hasCustomMenu = computed(() => Boolean(slots.menu));
 

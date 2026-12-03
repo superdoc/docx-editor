@@ -43,6 +43,7 @@ const fieldsByGroup = {
     'toolbarIcons',
     'toolbarTexts',
     'uiDisplayFallbackFont',
+    'theme',
     'conversations',
     'comments',
     'rulers',
@@ -155,6 +156,7 @@ const summaries = {
   toolbarIcons: 'Replace icons in the built-in toolbar.',
   toolbarTexts: 'Replace text in the built-in toolbar.',
   uiDisplayFallbackFont: 'Set the font used by SuperDoc interface elements.',
+  theme: 'Give this Editor its own theme class.',
   isDev: 'Enable development behavior for this instance.',
   disablePiniaDevtools: 'Disable Pinia and Vue devtools for this instance.',
   layoutEngineOptions: 'Override page layout and rendering behavior.',
@@ -324,6 +326,10 @@ const presentation = {
   },
   uiDisplayFallbackFont: {
     example: { value: "'Inter, sans-serif'", code: "uiDisplayFallbackFont: 'Inter, sans-serif'" },
+  },
+  theme: {
+    example: { value: 'createTheme(productTheme)', code: 'theme: createTheme(productTheme)' },
+    guide: { label: 'Theme one Editor', href: '/editor/theming#theme-one-editor' },
   },
   trackChanges: {
     default: "{ enabled: true, replacementMode: 'grouped' }",

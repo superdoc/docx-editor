@@ -482,9 +482,6 @@
     "--sd-tracked-changes-insert-background-focused",
     "--sd-tracked-changes-delete-background-focused"
   ],
-  "inlineDefaults": {
-    "--sd-ui-font-family": "Arial, Helvetica, sans-serif"
-  },
   "scopedDeclarations": {
     "packages/superdoc/src/components/CommentsLayer/CommentCollapsedReplies.vue .collapsed-avatars .mini-avatar": {
       "--sd-comment-avatar-size": "20px",

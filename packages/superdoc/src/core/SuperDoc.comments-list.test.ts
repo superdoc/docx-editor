@@ -6,6 +6,7 @@ import { useCommentsStore } from '../stores/comments-store.js';
 import { makeV2CommentsAdapter, makeV2TrackedChangesAdapter } from '../test-support/v2-review-adapters.js';
 import type { SuperDocCommentsListChangePayload } from './types/index.js';
 import { SuperDoc } from './SuperDoc.js';
+import { createThemeScope } from './theme/theme-scope.js';
 
 vi.mock('../components/CommentsLayer/commentsList/commentsList.vue', () => ({
   default: defineComponent({
@@ -96,6 +97,21 @@ describe('built-in comments list', () => {
 
     expect(payloads).toEqual([{ isRendered: true }, { isRendered: false }]);
     expect(emitted).toEqual(payloads.map((payload) => ['comments-list-change', payload]));
+  });
+
+  it('moves an instance theme from a replaced comments list host to the new one', () => {
+    const { superdoc } = commentsListHost();
+    Reflect.set(superdoc, 'themeScope', createThemeScope({ className: 'sd-theme-a' }));
+    const first = document.body.appendChild(document.createElement('div'));
+    const second = document.body.appendChild(document.createElement('div'));
+
+    superdoc.addCommentsList(first);
+    expect(first.classList.contains('sd-theme-a')).toBe(true);
+    superdoc.addCommentsList(second);
+    expect(first.className).toBe('');
+    expect(second.classList.contains('sd-theme-a')).toBe(true);
+    superdoc.removeCommentsList();
+    expect(second.className).toBe('');
   });
 
   it('stays loading until both directories are ready, and loads again while they reload', async () => {

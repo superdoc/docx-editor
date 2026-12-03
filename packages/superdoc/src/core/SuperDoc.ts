@@ -148,10 +148,24 @@ type ToolbarLike = {
   updateToolbarState?: () => void;
   on?: (event: string, handler: (payload?: unknown) => void) => void;
   off?: (event: string, handler: (payload?: unknown) => void) => void;
+  toolbarContainer?: HTMLElement | null;
   destroy: () => void;
 };
 
 type TrackedChangesRenderMode = 'review' | 'original' | 'final' | 'off';
+
+function commentsListElement(list: { element?: unknown } | null | undefined): HTMLElement | null {
+  return list?.element instanceof HTMLElement ? list.element : null;
+}
+
+function retirePortalRoot(scope: ThemeScope): void {
+  const active = document.activeElement;
+  const focused = active instanceof HTMLElement && scope.portalRoot.contains(active) ? active : null;
+  void nextTick(() => {
+    scope.destroy();
+    if (focused?.isConnected && document.activeElement !== focused) focused.focus({ preventScroll: true });
+  });
+}
 
 const VIEWING_TRACKED_CHANGES_MODES: readonly ViewingTrackedChangesMode[] = ['original', 'markup', 'final'];
 const TRACKED_CHANGES_RENDER_MODES: readonly TrackedChangesRenderMode[] = ['review', 'original', 'final', 'off'];
@@ -275,7 +289,16 @@ import type { EditorRuntime, EditorRuntimeId, EditorRuntimeUser } from './editor
 import type { EditorRuntimeRegistryUnsubscribe } from './editor-runtime/editor-runtime-registry.js';
 import type * as Y from 'yjs';
 import type { WhiteboardData } from './whiteboard/Whiteboard.js';
-import { DEFAULT_UI_FONT_FAMILY } from './theme/default-ui-font-family.js';
+import { DEFAULT_UI_FONT_FAMILY, configuredUiFontFamily } from './theme/default-ui-font-family.js';
+import {
+  PORTAL_TARGET_KEY,
+  createThemeScope,
+  normalizeThemeScopeConfig,
+  type PortalTarget,
+  type ThemeScope,
+  type ThemeScopeConfig,
+} from './theme/theme-scope.js';
+import { CONFIGURED_UI_FONT_FAMILY_KEY } from '../composables/useUiFontFamily.js';
 import { warnAboutV1ConfigOptions } from './migration/warn-v1-config-options.js';
 
 type ContentControlCatalogItem = {
@@ -694,6 +717,9 @@ export class SuperDoc extends EventEmitter<SuperDocEventMap> {
   #pendingV2LockSeed: V2LockSeed | null = null;
 
   #mountWrapper: HTMLDivElement | null = null;
+  #configuredUiFontFamily: string | undefined;
+  private themeScope: ThemeScope | null = null;
+  readonly #portalTarget = shallowRef<PortalTarget>('body');
 
   #contentControlClickRoot: HTMLElement | null = null;
 
@@ -1073,6 +1099,7 @@ export class SuperDoc extends EventEmitter<SuperDocEventMap> {
 
   async #init(config: Config, container: HTMLElement) {
     this.#compatibilityViewingRenderMode = getConfiguredTrackedChangesRenderMode(config);
+    this.#configuredUiFontFamily = configuredUiFontFamily(config.uiDisplayFallbackFont);
     this.config = {
       ...this.config,
       ...config,
@@ -1197,6 +1224,7 @@ export class SuperDoc extends EventEmitter<SuperDocEventMap> {
     this.#initListeners();
     this.#initWhiteboard();
     this.#addToolbar();
+    this.setTheme(this.config.theme ?? null);
 
     this.#startRuntime();
   }
@@ -1627,6 +1655,8 @@ export class SuperDoc extends EventEmitter<SuperDocEventMap> {
     this.app.config.globalProperties.$superdoc = this;
 
     this.app.provide('surfaceManager', this.#surfaceManager);
+    this.app.provide(PORTAL_TARGET_KEY, this.#portalTarget);
+    this.app.provide(CONFIGURED_UI_FONT_FAMILY_KEY, this.#configuredUiFontFamily);
     this.app.provide(keyboardShortcutResolverKey, this.#resolveKeyboardShortcut);
     this.app.provide(iconOverridesKey, Object.freeze({ ...this.#uiConfig.icons }));
 
@@ -3157,7 +3187,8 @@ export class SuperDoc extends EventEmitter<SuperDocEventMap> {
         toolbarGroups: toolbarUi.options.toolbarGroups,
         icons: toolbarUi.options.icons,
         texts: toolbarUi.options.texts,
-        uiDisplayFallbackFont: this.config.uiDisplayFallbackFont,
+        uiDisplayFallbackFont: this.#configuredUiFontFamily,
+        portalTarget: this.#portalTarget,
         highContrastMode: this.#highContrastMode,
         i18n: this.#i18n,
       }) as unknown as ToolbarLike;
@@ -3173,9 +3204,11 @@ export class SuperDoc extends EventEmitter<SuperDocEventMap> {
    */
   addCommentsList(element: HTMLElement): boolean {
     if (!this.config?.modules?.comments || this.config.role === 'viewer') return false;
+    this.themeScope?.detach(commentsListElement(this.commentsList));
     this.commentsList?.close();
     if (element) this.config.modules.comments.element = element;
     this.commentsList = new SuperComments(this.config.modules?.comments, this);
+    this.themeScope?.attach(commentsListElement(this.commentsList));
     if (this.config.onCommentsListChange) this.config.onCommentsListChange({ isRendered: true });
     this.emit('comments-list-change', { isRendered: true });
     return true;
@@ -3186,11 +3219,41 @@ export class SuperDoc extends EventEmitter<SuperDocEventMap> {
    */
   removeCommentsList() {
     if (this.commentsList) {
+      this.themeScope?.detach(commentsListElement(this.commentsList));
       this.commentsList.close();
       this.commentsList = null;
       if (this.config.onCommentsListChange) this.config.onCommentsListChange({ isRendered: false });
       this.emit('comments-list-change', { isRendered: false });
     }
+  }
+
+  /**
+   * Apply a theme to this instance only, or remove it with `null`. Accepts the same values as the `theme` option.
+   * The Editor, the external toolbar, the comments list, and this instance's dialogs, menus, and tooltips switch
+   * together; `<html>` and other instances are left alone. A call made before the instance mounts is applied when it
+   * mounts, and `config.theme` always holds the latest requested theme.
+   *
+   * @example
+   * ```ts
+   * superdoc.setTheme(createTheme({ name: 'dark', colors: { bg: '#111827', text: '#f9fafb' } }));
+   * ```
+   */
+  setTheme(theme: string | ThemeScopeConfig | null): void {
+    this.config.theme = theme ?? undefined;
+    if (!this.#mountWrapper || typeof document === 'undefined') return;
+    const config = normalizeThemeScopeConfig(theme);
+    const previous = this.themeScope;
+    if (config && previous && previous.portalTarget === config.portalTarget) {
+      previous.setClassName(config.className);
+      return;
+    }
+    previous?.detachAll();
+    this.themeScope = config ? createThemeScope(config) : null;
+    this.themeScope?.attach(this.#mountWrapper);
+    this.themeScope?.attach(this.toolbar?.toolbarContainer);
+    this.themeScope?.attach(commentsListElement(this.commentsList));
+    this.#portalTarget.value = this.themeScope?.portalRoot ?? 'body';
+    if (previous) retirePortalRoot(previous);
   }
 
   /**
@@ -4126,6 +4189,9 @@ export class SuperDoc extends EventEmitter<SuperDocEventMap> {
     this.#editorRuntimeRegistryUnsub = null;
     this.#editorRuntimeRegistry.clear();
     releaseCommentsLayoutBridge(this);
+
+    this.themeScope?.destroy();
+    this.themeScope = null;
 
     if (this.#mountWrapper) {
       this.#mountWrapper.remove();

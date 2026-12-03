@@ -24,7 +24,14 @@ export type {
 export { buildTheme } from '../core/theme/create-theme.js';
 export { createTheme } from '../core/theme/create-theme.js';
 export type { KnownThemeToken } from '../core/theme/known-theme-token.js';
-export type { ThemeColors, ThemeConfig, ThemeResult, ThemeVariableOverrides } from '../core/theme/create-theme.js';
+export type {
+  ThemeBuildOptions,
+  ThemeColors,
+  ThemeConfig,
+  ThemeResult,
+  ThemeVariableOverrides,
+} from '../core/theme/create-theme.js';
+export type { ThemeScopeConfig } from '../core/theme/theme-scope.js';
 
 export type { AwarenessState } from '../core/types/index.js';
 export type { AwarenessUser } from '../core/types/index.js';

@@ -3,7 +3,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { DEFAULT_UI_FONT_FAMILY } from '../../../core/theme/default-ui-font-family.js';
+import { DEFAULT_UI_FONT_FAMILY, THEMED_UI_FONT_FAMILY } from '../../../core/theme/default-ui-font-family.js';
 import {
   componentLook,
   cssRules,
@@ -20,9 +20,10 @@ const publicRoot = resolve(packageRoot, '../..');
 const sheets = importChain(resolve(packageRoot, 'src/style.css'));
 const declared = rootDeclarations(sheets);
 const themes = sheets.find(({ file }) => file.endsWith(`${sep}helpers${sep}themes.css`));
+const themeScope = sheets.find(({ file }) => file.endsWith(`${sep}helpers${sep}theme-scope.css`));
 
 const componentFiles = [
-  ...sheets.map(({ file }) => file).filter((file) => file !== themes?.file),
+  ...sheets.map(({ file }) => file).filter((file) => file !== themes?.file && file !== themeScope?.file),
   ...styleFiles(
     resolve(packageRoot, 'src'),
     (file) => file.startsWith(resolve(packageRoot, 'src/dev') + sep) || sheets.some((sheet) => sheet.file === file),
@@ -31,17 +32,26 @@ const componentFiles = [
 ];
 
 describe('default look', () => {
-  it('locks root custom property declarations, inline defaults and component fallbacks, no customer overrides', async () => {
+  it('locks root custom property declarations and component fallbacks, no customer overrides', async () => {
     const report = {
       source: 'src/style.css import chain',
       rootDeclarations: Object.fromEntries(declared),
       rootDeclarationsWithoutFallback: [...declared]
         .filter(([name, value]) => resolveValue(value, declared, [name]).includes('unset('))
         .map(([name]) => name),
-      inlineDefaults: { '--sd-ui-font-family': DEFAULT_UI_FONT_FAMILY },
       ...componentLook(componentFiles, declared, publicRoot, new Set(sheets.map(({ file }) => file))),
     };
     await expect(`${JSON.stringify(report, null, 2)}\n`).toMatchFileSnapshot('./__snapshots__/default-look.txt');
+  });
+
+  it('resolves the root UI font to the font the toolbar and Editor used to set inline', () => {
+    expect(resolveValue(declared.get('--sd-ui-font-family') ?? '', declared)).toBe(DEFAULT_UI_FONT_FAMILY);
+    expect(THEMED_UI_FONT_FAMILY).toBe(`var(--sd-ui-font-family, ${DEFAULT_UI_FONT_FAMILY})`);
+  });
+
+  it('leaves the theme scope rule out of the lock, since it only copies root declarations behind an opt-in class', () => {
+    expect(themeScope, 'theme-scope.css is part of the shipped style chain').toBeDefined();
+    expect(cssRules(themeScope?.css ?? '').map(({ scope }) => scope.join(' '))).toEqual([':where(.sd-theme-scope)']);
   });
 
   it('scopes every preset rule to a preset class, so presets never change the default look', () => {

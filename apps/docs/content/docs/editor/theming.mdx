@@ -49,8 +49,10 @@ All theme fields are optional. Omitted values keep the stylesheet's defaults.
 | `border`                                  | Shared UI borders                                              |
 
 Use `radius` and `shadow` for shared corners and shadows. `name` identifies the theme; `vars` overrides individual CSS
-variables. `font` sets the inherited UI font, but mounted Editor and toolbar roots can override it with
-`uiDisplayFallbackFont`. It does not choose the fonts stored in the DOCX.
+variables. `font` sets the UI font for the Editor, toolbar, menus, and dialogs. An instance configured with
+`uiDisplayFallbackFont` keeps that font for its Editor and toolbar. It does not choose the fonts stored in the DOCX.
+
+Set `colorScheme: 'dark'` on a dark theme so native controls and scrollbars inside SuperDoc's interface match it.
 
 ## Override one component
 
@@ -91,6 +93,73 @@ the component actually changes before keeping an override.
 `--sd-layout-page-bg` defaults to the theme's `bg`, which paints the document page as well as the Editor surface. Pin it
 whenever `bg` is not near-white, or pages without an explicit DOCX background follow your UI color while their text does
 not.
+
+## Theme one Editor
+
+Applying the class to `<html>` themes every Editor on the page. To give one Editor its own theme, pass the class as its
+`theme` option instead:
+
+```ts
+const editor = new SuperDoc({
+  selector: '#editor',
+  toolbar: '#toolbar',
+  theme: createTheme(productTheme),
+});
+```
+
+SuperDoc applies the class to that Editor, its toolbar and comments list, and a root it creates for that Editor's
+dialogs, menus, and tooltips. Other Editors and `<html>` are left alone. Call `editor.setTheme(className)` to switch the
+theme, or `editor.setTheme(null)` to remove it.
+
+That root is added to `document.body`. To keep floating surfaces inside your app's own layer, pass
+`theme: { className, portalTarget: '#app-portals' }`. Choose an element that is not clipped, scrolled, or transformed,
+so menus and dialogs keep their position.
+
+Inside an Editor with its own theme, component variables such as `--sd-ui-toolbar-bg` are recalculated from the theme's
+semantic tokens. Set component overrides in the theme's `vars`; values set on an ancestor element are replaced. The
+document page keeps its own background, so a dark theme does not darken pages; set `--sd-layout-page-bg` in `vars` to
+change it.
+
+## Use host design tokens
+
+Theme values are plain CSS, so they can point at your app's own variables. For a shadcn/ui app:
+
+```ts
+const hostTheme = createTheme({
+  name: 'host',
+  colors: {
+    action: 'var(--primary)',
+    actionText: 'var(--primary-foreground)',
+    bg: 'var(--background)',
+    hoverBg: 'var(--accent)',
+    text: 'var(--foreground)',
+    textMuted: 'var(--muted-foreground)',
+    border: 'var(--border)',
+  },
+  radius: 'var(--radius)',
+  vars: { '--sd-layout-page-bg': '#ffffff' },
+});
+```
+
+The variables resolve where the class is applied, so a `.dark` class on `<html>` switches SuperDoc with the rest of your
+app. Keep `--sd-layout-page-bg` pinned so document text stays readable on a dark interface.
+
+## Use with Tailwind CSS
+
+Import `superdoc/style.layered.css` instead of `superdoc/style.css`, and import it once. With the React or Vue
+package, import it in place of that package's `style.css`. Declare the layer order before the imports, so your
+utilities override SuperDoc and SuperDoc overrides Preflight:
+
+```css
+@layer theme, base, superdoc, components, utilities;
+@import 'tailwindcss';
+@import 'superdoc/style.layered.css';
+```
+
+The layered stylesheet covers SuperDoc's package styles and the DOCX engine stylesheet. Styles SuperDoc injects at
+runtime are not layered: theme CSS from `createTheme()`, document rendering styles, and per-instance values set
+inline. To keep a theme in the `superdoc` layer, generate it with `buildTheme(config, { layer: 'superdoc' })` and emit
+its CSS after the SuperDoc import.
 
 ## Control style injection
 

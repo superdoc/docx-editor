@@ -4,6 +4,7 @@ import type { ComponentPublicInstance, CSSProperties, PropType, VNodeChild } fro
 import Menu from '@superdoc/common/components/menu/Menu.vue';
 import type { MenuSection } from '@superdoc/common/components/menu/menu-types.ts';
 import { useUiLang } from '../../composables/use-ui-lang.js';
+import { usePortalTarget } from '../../core/theme/theme-scope.js';
 
 type CommentsDropdownOption = {
   key: string;
@@ -31,6 +32,7 @@ const props = defineProps({
 
 const emit = defineEmits(['select']);
 const uiLang = useUiLang();
+const portalTarget = usePortalTarget();
 
 const isOpen = ref(false);
 const openedWithKeyboard = ref(false);
@@ -191,7 +193,7 @@ onBeforeUnmount(() => {
       <slot :open="isOpen" />
     </div>
 
-    <Teleport to="body">
+    <Teleport :to="portalTarget">
       <Menu
         v-if="isOpen"
         :ref="setMenuEl"

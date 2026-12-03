@@ -55,6 +55,7 @@ import type { ContentControlClickPayload, ContentControlRef } from '../../public
 
 import type { CustomCommandContext, FontFamilyOption as ToolbarFontFamilyOption } from '../../public/ui/types.js';
 import type { SuperDocTranslations } from '../i18n/create-i18n.js';
+import type { ThemeScopeConfig } from '../theme/theme-scope.js';
 export type { CommentsType, ExportParams, ExportType } from '../../public/export-types.js';
 
 /**
@@ -4771,6 +4772,13 @@ export interface Config {
    *   uiDisplayFallbackFont: '"Inter", Arial, sans-serif'
    */
   uiDisplayFallbackFont?: string;
+  /**
+   * Theme owned by this instance. Pass a theme class, such as the value returned by `createTheme()` or
+   * `sd-theme-word`, or `{ className, portalTarget }`. SuperDoc applies it to the Editor, the external toolbar,
+   * the comments list, and the root that receives this instance's dialogs, menus, and tooltips, so two
+   * instances on one page can use different themes without a class on `<html>`. Omit it to keep page-wide theming.
+   */
+  theme?: string | ThemeScopeConfig;
   /** Whether the SuperDoc is in development mode. */
   isDev?: boolean;
   /**

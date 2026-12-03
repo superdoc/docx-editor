@@ -2,7 +2,7 @@ import { EventEmitter } from 'eventemitter3';
 import { executeFirstPartyCommandAsync } from '../../public/ui/create-super-doc-ui.js';
 import { STYLE_CATALOG_READ_FAILED } from '../../public/ui/styles-handle.js';
 import { createApp, shallowRef } from 'vue';
-import type { App, Component, ComponentPublicInstance } from 'vue';
+import type { App, Component, ComponentPublicInstance, Ref } from 'vue';
 import { vClickOutside } from '@superdoc/common';
 import type {
   Editor,
@@ -46,7 +46,8 @@ import { HIGH_CONTRAST_MODE_KEY, type HighContrastMode } from '../../composables
 import { SUPERDOC_I18N_KEY } from '../../composables/use-superdoc-i18n.js';
 import type { SuperDocI18n } from '../../core/i18n/create-i18n.js';
 import { mergeDefined } from '../../core/config/merge-defined.js';
-import { DEFAULT_UI_FONT_FAMILY } from '../../core/theme/default-ui-font-family.js';
+import { configuredUiFontFamily } from '../../core/theme/default-ui-font-family.js';
+import { PORTAL_TARGET_KEY, type PortalTarget } from '../../core/theme/theme-scope.js';
 
 export type { ToolbarItem, ToolbarItemOption };
 
@@ -125,6 +126,7 @@ type BuiltInToolbarOptions = {
   hideButtons?: boolean;
   responsiveToContainer?: boolean;
   uiDisplayFallbackFont?: string;
+  portalTarget?: Ref<PortalTarget>;
   highContrastMode: HighContrastMode;
   i18n: SuperDocI18n;
   [option: string]: unknown;
@@ -325,6 +327,8 @@ export class BuiltInToolbar extends EventEmitter {
 
   readonly #i18n: SuperDocI18n;
 
+  #restoreHostFont: (() => void) | null = null;
+
   constructor(config: BuiltInToolbarOptions) {
     super();
     this.#highContrastMode = config.highContrastMode;
@@ -360,9 +364,16 @@ export class BuiltInToolbar extends EventEmitter {
     }
 
     this.toolbarContainer = findElementBySelector(this.config.selector);
-    if (this.toolbarContainer) {
-      const uiFontFamily = (this.config?.uiDisplayFallbackFont || '').toString().trim() || DEFAULT_UI_FONT_FAMILY;
-      this.toolbarContainer.style.setProperty('--sd-ui-font-family', uiFontFamily);
+    const uiFontFamily = configuredUiFontFamily(this.config.uiDisplayFallbackFont);
+    if (this.toolbarContainer && uiFontFamily) {
+      const { style } = this.toolbarContainer;
+      const previous = style.getPropertyValue('--sd-ui-font-family');
+      const priority = style.getPropertyPriority('--sd-ui-font-family');
+      style.setProperty('--sd-ui-font-family', uiFontFamily);
+      this.#restoreHostFont = () =>
+        previous
+          ? style.setProperty('--sd-ui-font-family', previous, priority)
+          : style.removeProperty('--sd-ui-font-family');
     }
 
     try {
@@ -383,6 +394,7 @@ export class BuiltInToolbar extends EventEmitter {
       this.app.config.globalProperties.$toolbar = this;
       this.app.provide(HIGH_CONTRAST_MODE_KEY, this.#highContrastMode);
       this.app.provide(SUPERDOC_I18N_KEY, this.#i18n);
+      if (config.portalTarget) this.app.provide(PORTAL_TARGET_KEY, config.portalTarget);
       this.toolbar = this.app.mount(this.toolbarContainer);
 
       this.updateToolbarState();
@@ -1239,6 +1251,8 @@ export class BuiltInToolbar extends EventEmitter {
   }
 
   destroy() {
+    this.#restoreHostFont?.();
+    this.#restoreHostFont = null;
     this.#disarmFormatPainterListeners();
     this.#imagePicker?.destroy();
     this.#imagePicker = null;

@@ -314,7 +314,9 @@ import type {
   SurfacesModuleConfig,
   ThemeColors,
   ThemeConfig,
+  ThemeBuildOptions,
   ThemeResult,
+  ThemeScopeConfig,
   ThemeVariableOverrides,
   TextAddress,
   TextSegment,
@@ -636,7 +638,9 @@ const _real_StructuredDocumentSource: AssertNotAny<StructuredDocumentSource> = t
 const _real_SurfacesModuleConfig: AssertNotAny<SurfacesModuleConfig> = true;
 const _real_ThemeColors: AssertNotAny<ThemeColors> = true;
 const _real_ThemeConfig: AssertNotAny<ThemeConfig> = true;
+const _real_ThemeBuildOptions: AssertNotAny<ThemeBuildOptions> = true;
 const _real_ThemeResult: AssertNotAny<ThemeResult> = true;
+const _real_ThemeScopeConfig: AssertNotAny<ThemeScopeConfig> = true;
 const _real_ThemeVariableOverrides: AssertNotAny<ThemeVariableOverrides> = true;
 const _real_TextAddress: AssertNotAny<TextAddress> = true;
 const _real_TextSegment: AssertNotAny<TextSegment> = true;

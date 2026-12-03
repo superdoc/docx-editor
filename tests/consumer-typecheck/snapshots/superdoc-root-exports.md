@@ -308,9 +308,11 @@ Source: packed and installed `tests/consumer-typecheck/node_modules/superdoc`
 - `TextAddress`
 - `TextSegment`
 - `TextTarget`
+- `ThemeBuildOptions`
 - `ThemeColors`
 - `ThemeConfig`
 - `ThemeResult`
+- `ThemeScopeConfig`
 - `ThemeVariableOverrides`
 - `ToolbarCommandId`
 - `ToolbarConfig`
@@ -659,6 +661,7 @@ Source: packed and installed `tests/consumer-typecheck/node_modules/superdoc`
 | `ThemeColors` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
 | `ThemeConfig` | ✓ | ✓ |   |   | 2 |   | 1 | 0 | 0 |
 | `ThemeResult` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
+| `ThemeScopeConfig` | ✓ | ✓ |   |   | 1 |   | 0 | 0 | 0 |
 | `ThemeVariableOverrides` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
 | `ToolbarCommandId` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
 | `ToolbarConfig` | ✓ | ✓ |   |   | 4 |   | 1 | 0 | 0 |
@@ -709,9 +712,9 @@ Source: packed and installed `tests/consumer-typecheck/node_modules/superdoc`
 | `ViewingTrackedChangesMode` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
 | `ViewingVisibilityConfig` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
 | `WritingAssistanceConfig` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
-| `buildTheme` | ✓ | ✓ | ✓ | ✓ | 2 |   | 4 | 0 | 0 |
+| `buildTheme` | ✓ | ✓ | ✓ | ✓ | 2 |   | 5 | 0 | 0 |
 | `compareVersions` | ✓ | ✓ | ✓ | ✓ | 1 |   | 1 | 0 | 0 |
-| `createTheme` | ✓ | ✓ | ✓ | ✓ | 2 |   | 5 | 0 | 0 |
+| `createTheme` | ✓ | ✓ | ✓ | ✓ | 2 |   | 8 | 0 | 0 |
 | `defineSuperDocExtension` | ✓ | ✓ | ✓ | ✓ | 1 |   | 5 | 0 | 0 |
 | `getBuiltInKeyboardShortcuts` | ✓ | ✓ | ✓ | ✓ | 1 |   | 4 | 0 | 0 |
 | `getFileObject` | ✓ | ✓ | ✓ | ✓ | 1 |   | 1 | 0 | 0 |

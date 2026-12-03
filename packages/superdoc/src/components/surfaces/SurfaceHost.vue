@@ -4,12 +4,14 @@ import SurfaceDialog from './SurfaceDialog.vue';
 import SurfaceFloating from './SurfaceFloating.vue';
 import type { PropType } from 'vue';
 import type { SurfaceManager } from '../../core/surface-manager.js';
+import { usePortalTarget } from '../../core/theme/theme-scope.js';
 
 const props = defineProps({
   geometryTarget: { type: Object as PropType<HTMLElement | null>, default: null },
 });
 
 const surfaceManager = inject<SurfaceManager | null>('surfaceManager', null);
+const portalTarget = usePortalTarget();
 
 const dialog = computed(() => surfaceManager?.activeDialog.value ?? null);
 const floating = computed(() => surfaceManager?.activeFloating.value ?? null);
@@ -230,7 +232,7 @@ function handleDialogClose() {
 </script>
 
 <template>
-  <Teleport to="body">
+  <Teleport :to="portalTarget">
     <div v-if="hasAnySurface" ref="hostRef" class="sd-surface-host" :style="hostStyle">
       <SurfaceFloating v-if="floating" :key="floating.id" :surface="floating" ref="floatingRef" />
     </div>

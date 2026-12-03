@@ -1,5 +1,5 @@
-import { describe, expect, it, beforeEach } from 'vite-plus/test';
-import { createTheme, buildTheme, type ThemeConfig } from './create-theme.ts';
+import { describe, expect, it, beforeEach, vi } from 'vite-plus/test';
+import { createTheme, buildTheme, type ThemeBuildOptions, type ThemeConfig } from './create-theme.ts';
 
 describe('createTheme', () => {
   beforeEach(() => {
@@ -21,6 +21,25 @@ describe('createTheme', () => {
     expect(a).not.toBe(b);
   });
 
+  it('derives an unnamed class from its CSS, so separate bundles or server and client builds agree', () => {
+    const config = { colors: { action: '#111' } };
+    expect(createTheme(config)).toBe(buildTheme(config).className);
+    expect(createTheme({ ...config })).toBe(createTheme(config));
+  });
+
+  it('gives palettes whose short hashes collided their own classes', () => {
+    const a = buildTheme({ colors: { bg: '#f91b14', action: '#20201e' } }).className;
+    const b = buildTheme({ colors: { bg: '#59b2e9', action: '#6e6e6c' } }).className;
+    expect(a).not.toBe(b);
+  });
+
+  it('keeps two unnamed themes in separate style elements', () => {
+    const a = createTheme({ colors: { action: '#111' } });
+    const b = createTheme({ colors: { action: '#222' } });
+    expect(document.querySelector(`[data-sd-theme="${a}"]`)?.textContent).toContain('#111');
+    expect(document.querySelector(`[data-sd-theme="${b}"]`)?.textContent).toContain('#222');
+  });
+
   describe('style injection', () => {
     it('injects a style element into the document', () => {
       const cls = createTheme({ name: 'inject', colors: { action: '#abc' } });
@@ -37,6 +56,12 @@ describe('createTheme', () => {
       expect(styles[0].textContent).toContain('#222');
     });
 
+    it('removes the earlier CSS when the same name is created again with no values', () => {
+      createTheme({ name: 'cleared', colors: { action: '#111' } });
+      expect(createTheme({ name: 'cleared' })).toBe('sd-theme-cleared');
+      expect(document.querySelector('[data-sd-theme="sd-theme-cleared"]')).toBeNull();
+    });
+
     it('returns class name even with empty config', () => {
       const cls = createTheme({ name: 'empty' });
       expect(cls).toBe('sd-theme-empty');
@@ -49,6 +74,18 @@ describe('createTheme', () => {
       buildTheme({ name: 'no-inject', colors: { action: '#abc' } });
       expect(document.querySelector('[data-sd-theme="sd-theme-no-inject"]')).toBeNull();
     });
+
+    it('emits an unlayered rule and warns for an invalid layer name', () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const config = { name: 'bad-layer', radius: '4px' };
+      expect(buildTheme(config, { layer: 'a b' })).toEqual(buildTheme(config));
+      expect(warn).toHaveBeenCalledOnce();
+      warn.mockRestore();
+    });
+
+    it('emits nothing for an empty theme, even with a layer', () => {
+      expect(buildTheme({ name: 'empty-layer' }, { layer: 'superdoc' }).css).toBe('');
+    });
   });
 });
 
@@ -59,7 +96,7 @@ function recordInput(config: unknown): string {
 const unknownColorKey: Record<string, string> = { action: '#ff0000', notAColor: '#000' };
 const nullishColors: Record<string, string | null | undefined> = { action: '#ff0000', bg: undefined, text: null };
 
-const recordedThemes: Array<{ scenario: string; config: ThemeConfig }> = [
+const recordedThemes: Array<{ scenario: string; config: ThemeConfig; options?: ThemeBuildOptions }> = [
   {
     scenario: 'all-colors',
     config: {
@@ -105,13 +142,17 @@ const recordedThemes: Array<{ scenario: string; config: ThemeConfig }> = [
     config: { name: 'override', colors: { bg: '#000000' }, vars: { '--sd-ui-bg': '#111111' } },
   },
   { scenario: 'unsafe-name', config: { name: 'acme corp/dark', colors: { action: '#f00' } } },
+  { scenario: 'color-scheme', config: { name: 'night', colors: { bg: '#111827' }, colorScheme: 'dark' } },
+  { scenario: 'unnamed', config: { colors: { action: '#4f46e5' } } },
+  { scenario: 'layered', config: { name: 'layered', colors: { action: '#abc' } }, options: { layer: 'superdoc' } },
   { scenario: 'empty', config: { name: 'empty' } },
 ];
 
 describe('buildTheme recordings', () => {
-  it.each(recordedThemes)('$scenario', async ({ scenario, config }) => {
-    const { className, css } = buildTheme(config);
-    const recording = `input:\n${recordInput(config)}\n\nclassName: ${className}\n\ncss:\n${css}\n`;
+  it.each(recordedThemes)('$scenario', async ({ scenario, config, options }) => {
+    const { className, css } = buildTheme(config, options);
+    const input = options ? { config, options } : config;
+    const recording = `input:\n${recordInput(input)}\n\nclassName: ${className}\n\ncss:\n${css}\n`;
     await expect(recording).toMatchFileSnapshot(`./__snapshots__/create-theme/${scenario}.txt`);
   });
 });

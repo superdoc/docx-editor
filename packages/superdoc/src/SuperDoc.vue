@@ -610,7 +610,7 @@ const floatingComments = computed(() => {
 });
 
 const { isHighContrastMode } = useHighContrastMode();
-const { uiFontFamily } = useUiFontFamily();
+const { configuredUiFontFamily } = useUiFontFamily();
 
 const isViewingMode = () => commentsStore.viewingVisibility.documentMode === 'viewing';
 const allowSelectionInViewMode = () => !!proxy?.$superdoc?.config?.allowSelectionInViewMode;
@@ -640,9 +640,7 @@ const commentsModuleConfig = computed(() => {
 });
 
 const superdocStyleVars = computed(() => {
-  const vars: Record<string, string> = {
-    '--sd-ui-font-family': uiFontFamily.value,
-  };
+  const vars: Record<string, string> = configuredUiFontFamily ? { '--sd-ui-font-family': configuredUiFontFamily } : {};
 
   const commentsConfig: ShellCommentsConfig | null = commentsModuleConfig.value;
   if (!commentsConfig) return vars;

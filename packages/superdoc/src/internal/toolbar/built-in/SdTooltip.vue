@@ -2,12 +2,14 @@
 import { computed, nextTick, onBeforeUnmount, ref, useAttrs, watch } from 'vue';
 import type { CSSProperties, PropType } from 'vue';
 import { useUiLang } from '../../../composables/use-ui-lang.js';
+import { usePortalTarget } from '../../../core/theme/theme-scope.js';
 
 defineOptions({
   inheritAttrs: false,
 });
 
 const uiLang = useUiLang();
+const portalTarget = usePortalTarget();
 
 const props = defineProps({
   trigger: {
@@ -230,7 +232,7 @@ onBeforeUnmount(() => {
     <slot name="trigger" />
   </span>
 
-  <Teleport to="body">
+  <Teleport :to="portalTarget">
     <Transition name="fade-in-scale-up-transition" :css="isOpen">
       <div
         v-if="isOpen && !disabled"

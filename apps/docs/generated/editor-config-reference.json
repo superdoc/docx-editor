@@ -206,6 +206,14 @@
       "group": "other"
     },
     {
+      "name": "theme",
+      "type": "string | {\n  className: string;\n  portalTarget?: string | HTMLElement;\n}",
+      "typeName": "string | ThemeScopeConfig",
+      "required": false,
+      "description": "Theme owned by this instance. Pass a theme class, such as the value returned by `createTheme()` or `sd-theme-word`, or `{ className, portalTarget }`. SuperDoc applies it to the Editor, the external toolbar, the comments list, and the root that receives this instance's dialogs, menus, and tooltips, so two instances on one page can use different themes without a class on `<html>`. Omit it to keep page-wide theming.",
+      "group": "other"
+    },
+    {
       "name": "isDev",
       "type": "boolean",
       "required": false,

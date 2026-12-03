@@ -1,10 +1,14 @@
 import {
   buildTheme,
   createTheme,
+  type Config,
   type KnownThemeToken,
+  type SuperDoc,
+  type ThemeBuildOptions,
   type ThemeColors,
   type ThemeConfig,
   type ThemeResult,
+  type ThemeScopeConfig,
   type ThemeVariableOverrides,
 } from 'superdoc';
 
@@ -45,4 +49,22 @@ const invalidVariable = {
 // @ts-expect-error KnownThemeToken lists SuperDoc variable names only.
 const unknownToken: KnownThemeToken = '--sd-product-accent';
 
+const darkTheme = { name: 'dark', colors: { bg: '#111827' }, colorScheme: 'dark' } satisfies ThemeConfig;
+// @ts-expect-error colorScheme accepts light, dark, or 'light dark'.
+const invalidScheme: ThemeConfig = { colorScheme: 'dim' };
+const layerOptions: ThemeBuildOptions = { layer: 'superdoc' };
+const layeredCss: string = buildTheme(darkTheme, layerOptions).css;
+
+const scoped: ThemeScopeConfig = { className: themeClass, portalTarget: '#app-portals' };
+const byClass: Config['theme'] = themeClass;
+const byScope: Config['theme'] = scoped;
+// @ts-expect-error A scoped theme needs its class name.
+const missingClass: Config['theme'] = { portalTarget: document.body };
+
+declare const superdoc: SuperDoc;
+const themeArguments: Parameters<SuperDoc['setTheme']> = [scoped];
+const themeReturn: ReturnType<SuperDoc['setTheme']> = superdoc.setTheme(...themeArguments);
+superdoc.setTheme(null);
+
 void [knownVars, unknownToken, themeClass, compatibleTheme, generatedClass, generatedCss, invalidVariable];
+void [invalidScheme, layeredCss, byClass, byScope, missingClass, themeReturn];

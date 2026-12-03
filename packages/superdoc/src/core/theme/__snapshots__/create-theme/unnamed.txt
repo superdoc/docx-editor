@@ -1,0 +1,13 @@
+input:
+{
+  "colors": {
+    "action": "#4f46e5"
+  }
+}
+
+className: sd-theme-custom-8k9wip46eg
+
+css:
+.sd-theme-custom-8k9wip46eg {
+  --sd-ui-action: #4f46e5;
+}

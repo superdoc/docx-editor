@@ -6,7 +6,6 @@ import {
   onActivated,
   onDeactivated,
   onBeforeUnmount,
-  computed,
   nextTick,
   provide,
 } from 'vue';
@@ -21,7 +20,7 @@ import type { BuiltInToolbar, ToolbarCommandItem } from '../built-in-toolbar.js'
 import type { SelectionCapture } from '../../../public/ui/types.js';
 import { useSuperDocI18n } from '../../../composables/use-superdoc-i18n.js';
 import { useUiLang } from '../../../composables/use-ui-lang.js';
-import { DEFAULT_UI_FONT_FAMILY } from '../../../core/theme/default-ui-font-family.js';
+import { THEMED_UI_FONT_FAMILY, configuredUiFontFamily } from '../../../core/theme/default-ui-font-family.js';
 
 type ToolbarHost = Pick<
   BuiltInToolbar,
@@ -66,15 +65,7 @@ let containerResizeObserver: ResizeObserver | null = null;
 let pendingSelectionCapture: SelectionCapture | null = null;
 let renderedWidth = toolbar.getAvailableWidth();
 
-const uiFontFamily = computed(() => {
-  const configured = toolbar.config?.uiDisplayFallbackFont;
-
-  if (typeof configured === 'string' && configured.trim()) {
-    return configured.trim();
-  }
-
-  return DEFAULT_UI_FONT_FAMILY;
-});
+const uiFontFamily = configuredUiFontFamily(toolbar.config?.uiDisplayFallbackFont) ?? THEMED_UI_FONT_FAMILY;
 
 const showLeftSide = toolbar.config?.toolbarGroups?.includes('left');
 const showRightSide = toolbar.config?.toolbarGroups?.includes('right');

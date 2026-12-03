@@ -1,14 +1,14 @@
 {
   "generatedAt": "2026-09-02T00:00:00.000Z",
   "summary": {
-    "total": 348,
+    "total": 350,
     "byBucket": {
-      "supported-root": 345,
+      "supported-root": 347,
       "legacy-root": 3
     },
     "byConfidence": {
       "medium": 50,
-      "high": 298
+      "high": 300
     }
   },
   "rows": [
@@ -3835,6 +3835,28 @@
       "rationale": "SD-7121 public renderer recovery and health contract.",
       "confidence": "high",
       "source": "rendering",
+      "inDts": true,
+      "inDcts": true,
+      "inEsm": false,
+      "inCjs": false
+    },
+    {
+      "name": "ThemeBuildOptions",
+      "bucket": "supported-root",
+      "rationale": "Public options for buildTheme(), choosing the cascade layer that wraps the generated theme rule.",
+      "confidence": "high",
+      "source": "theme",
+      "inDts": true,
+      "inDcts": true,
+      "inEsm": false,
+      "inCjs": false
+    },
+    {
+      "name": "ThemeScopeConfig",
+      "bucket": "supported-root",
+      "rationale": "Public shape of the Config.theme option and setTheme() argument, giving one instance its theme class and portal target.",
+      "confidence": "high",
+      "source": "theme",
       "inDts": true,
       "inDcts": true,
       "inEsm": false,

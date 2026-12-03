@@ -7,6 +7,7 @@ import { computeTypeahead, findPrefixMatchIndex } from './font-typeahead.js';
 import { useSuperDocI18n } from '../../../composables/use-superdoc-i18n.js';
 import { useUiLang } from '../../../composables/use-ui-lang.js';
 import { DEFAULT_UI_FONT_FAMILY } from '../../../core/theme/default-ui-font-family.js';
+import { usePortalTarget } from '../../../core/theme/theme-scope.js';
 
 export interface ComboBoxOption {
   key: string;
@@ -42,6 +43,7 @@ type TypeaheadInputEvent = Event & Partial<Pick<InputEvent, 'inputType'>>;
 
 const { t } = useSuperDocI18n();
 const uiLang = useUiLang();
+const portalTarget = usePortalTarget();
 
 const props = defineProps({
   item: {
@@ -556,7 +558,7 @@ watch(
       <span class="sd-dropdown-caret" v-html="caretIcon"></span>
     </button>
 
-    <Teleport to="body">
+    <Teleport :to="portalTarget">
       <div
         v-if="isOpen"
         ref="popupRef"

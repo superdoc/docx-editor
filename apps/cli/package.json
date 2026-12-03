@@ -1,6 +1,6 @@
 {
   "name": "@superdoc-dev/cli",
-  "version": "0.22.0",
+  "version": "0.23.2",
   "type": "module",
   "bin": {
     "superdoc": "./dist/index.js"

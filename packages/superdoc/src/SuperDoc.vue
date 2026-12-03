@@ -2725,16 +2725,7 @@ const editorOptions = (doc: ShellDocument) => {
       ? { pdfLib: pdfConfig.pdfLib }
       : typeof __SUPERDOC_BUILD__ !== 'undefined' && __SUPERDOC_BUILD__ === 'cdn-iife'
         ? {}
-        : {
-            loadPdfJs: async () => {
-              const [pdfJs, worker] = await Promise.all([
-                import('pdfjs-dist/build/pdf.mjs'),
-                import('pdfjs-dist/build/pdf.worker.min.mjs?url'),
-              ]);
-              pdfJs.GlobalWorkerOptions.workerSrc = worker.default;
-              return pdfJs;
-            },
-          }),
+        : { loadPdfJs: async () => (await import('./helpers/bundled-pdfjs')).loadBundledPdfJs() }),
     suppressDefaultDocxStyles: proxy.$superdoc.config.suppressDefaultDocxStyles,
     disableContextMenu:
       !proxy.$superdoc.uiConfig.contextMenu.enabled || proxy.$superdoc.config.disableContextMenu === true,

@@ -1,5 +1,6 @@
 import path from 'path';
-import { existsSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync } from 'node:fs';
 import dts from 'vite-plugin-dts';
 import sirv from 'sirv';
 import { defineConfig } from 'vite-plus';
@@ -48,6 +49,41 @@ function readNpmFormatPass(value: string | undefined): NpmFormat | null {
 function stripQuery(id: string): string {
   const queryIndex = id.indexOf('?');
   return queryIndex === -1 ? id : id.slice(0, queryIndex);
+}
+
+const pdfWorkerSpecifier = 'superdoc-pdfjs-runtime/build/pdf.worker.min.mjs';
+const pdfWorkerUrlImport = `${pdfWorkerSpecifier}?url`;
+
+interface PdfWorkerAssetEmitContext {
+  emitFile(file: { type: 'asset'; fileName: string; source: string | Uint8Array }): string;
+}
+
+function bundledPdfWorkerAsset() {
+  const worker = readFileSync(fileURLToPath(import.meta.resolve(pdfWorkerSpecifier)));
+  const hash = createHash('sha256').update(worker).digest('hex').slice(0, 12);
+  const workerFile = `pdf.worker-${hash}.mjs`;
+  const inlineWorkerFile = `pdf-worker-inline-${hash}.mjs`;
+  const esmUrlFile = `pdf-worker-url-${hash}.mjs`;
+
+  return {
+    urlPath: `./${esmUrlFile}`,
+    plugin: {
+      name: 'superdoc-bundled-pdf-worker-asset',
+      generateBundle(this: PdfWorkerAssetEmitContext) {
+        this.emitFile({ type: 'asset', fileName: `chunks/${workerFile}`, source: worker });
+        this.emitFile({
+          type: 'asset',
+          fileName: `chunks/${inlineWorkerFile}`,
+          source: `export default ${JSON.stringify(worker.toString('utf8'))};\n`,
+        });
+        this.emitFile({
+          type: 'asset',
+          fileName: `chunks/${esmUrlFile}`,
+          source: `export default new URL(${JSON.stringify(`./${workerFile}`)}, import.meta.url).href;\nexport const loadInlineWorkerSource = () => import(${JSON.stringify(`./${inlineWorkerFile}`)}).then((module) => module.default);\n`,
+        });
+      },
+    },
+  };
 }
 
 const nodePolyfillShimAliases = ['buffer', 'global', 'process'].map((name) => ({
@@ -135,6 +171,7 @@ export default defineConfig(({ mode, command }): UserConfig => {
   const npmFormats: NpmFormat[] = npmFormatPass ? [npmFormatPass] : internalEsOnly ? ['es'] : ['es', 'cjs'];
   const importsKonvaDependency = !npmFormats.includes('cjs');
   const skipDts = internalEsOnly || npmFormatPass === 'cjs' || process.env.SUPERDOC_SKIP_DTS === '1';
+  const pdfWorkerAsset = command === 'build' ? bundledPdfWorkerAsset() : null;
   const plugins: PluginOption[] = [
     {
       name: 'superdoc-interaction-compile-hints',
@@ -177,6 +214,7 @@ export default defineConfig(({ mode, command }): UserConfig => {
     vue(),
     layeredCssPlugin(),
     preserveV2WorkerAssetPlugin(),
+    pdfWorkerAsset?.plugin,
     englishCatalogPlugin(uiStrings),
     migrationCatalogPlugin(version),
     bundleInventoryPlugin('npm'),
@@ -264,7 +302,7 @@ export default defineConfig(({ mode, command }): UserConfig => {
               'public/collaboration': 'src/public/collaboration.ts',
             },
         external: (id) => {
-          if (id === 'superdoc-entry-vue') return true;
+          if (id === 'superdoc-entry-vue' || (pdfWorkerAsset && id === pdfWorkerUrlImport)) return true;
           if (id === 'vue' && v2Resolution.mode === 'source') return true;
           return [
             ...(v2Resolution.mode === 'package' ? [/^@superdoc\/docx-engine(?:\/.*)?$/] : []),
@@ -275,6 +313,7 @@ export default defineConfig(({ mode, command }): UserConfig => {
             'pdfjs-dist/build/pdf.mjs',
             'pdfjs-dist/legacy/build/pdf.mjs',
             'pdfjs-dist/web/pdf_viewer.mjs',
+            'superdoc-pdfjs-runtime/build/pdf.mjs',
             'react',
             'react/jsx-runtime',
             'use-sync-external-store/shim',
@@ -289,7 +328,10 @@ export default defineConfig(({ mode, command }): UserConfig => {
         },
         output: npmFormats.map((format) => ({
           format,
-          paths: { 'superdoc-entry-vue': 'vue' },
+          paths: {
+            'superdoc-entry-vue': 'vue',
+            ...(pdfWorkerAsset ? { [pdfWorkerUrlImport]: pdfWorkerAsset.urlPath } : {}),
+          },
           entryFileNames: format === 'es' ? '[name].es.js' : '[name].cjs',
           chunkFileNames: format === 'es' ? 'chunks/[name]-[hash].es.js' : 'chunks/[name]-[hash].cjs',
           manualChunks(id) {

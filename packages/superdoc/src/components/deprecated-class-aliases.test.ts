@@ -116,7 +116,9 @@ describe('deprecated class aliases', () => {
             },
             {
               id: 'table',
-              items: [{ id: 'edit-table', label: 'Edit table', icon: 'table', panel: 'table-actions', disabled: false }],
+              items: [
+                { id: 'edit-table', label: 'Edit table', icon: 'table', panel: 'table-actions', disabled: false },
+              ],
             },
           ],
           tableActions: [
@@ -129,7 +131,9 @@ describe('deprecated class aliases', () => {
     await menu.vm.$nextTick();
     const file = 'shared/common/components/menu/ContextMenu.vue';
     expect(expectRenderedAliases(menu.element, file)).toBeGreaterThan(8);
-    expect(menu.get('[data-sd-context-menu-item="spelling"] .sd-menu__icon').classes()).not.toContain('v2-context-menu__icon');
+    expect(menu.get('[data-sd-context-menu-item="spelling"] .sd-menu__icon').classes()).not.toContain(
+      'v2-context-menu__icon',
+    );
     await menu.get('[data-sd-context-menu-item="edit-table"]').trigger('click');
     expect(menu.find('.v2-table-actions').exists()).toBe(true);
     expect(expectRenderedAliases(menu.element, file)).toBeGreaterThan(6);

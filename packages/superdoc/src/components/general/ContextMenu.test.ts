@@ -2,7 +2,10 @@ import { nextTick, toRaw } from 'vue';
 import { mount, type VueWrapper } from '@vue/test-utils';
 import { afterEach, describe, expect, it } from 'vite-plus/test';
 import ContextMenu from '@superdoc/common/components/menu/ContextMenu.vue';
-import type { ContextMenuSection, ContextMenuTableAction } from '@superdoc/common/components/menu/context-menu-types.ts';
+import type {
+  ContextMenuSection,
+  ContextMenuTableAction,
+} from '@superdoc/common/components/menu/context-menu-types.ts';
 
 const SECTIONS: ContextMenuSection[] = [
   {
@@ -35,7 +38,15 @@ async function mountMenu(props: Record<string, unknown> = {}) {
   const wrapper = mount(ContextMenu, {
     attachTo: document.body,
     global: { provide: { surfaceManager: null } },
-    props: { open: false, x: 10, y: 20, trigger: 'programmatic', sections: SECTIONS, tableActions: TABLE_ACTIONS, ...props },
+    props: {
+      open: false,
+      x: 10,
+      y: 20,
+      trigger: 'programmatic',
+      sections: SECTIONS,
+      tableActions: TABLE_ACTIONS,
+      ...props,
+    },
   });
   mounted.push(wrapper);
   await wrapper.setProps({ open: true });
@@ -43,7 +54,8 @@ async function mountMenu(props: Record<string, unknown> = {}) {
   return wrapper;
 }
 
-const keydown = (key: string) => document.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+const keydown = (key: string) =>
+  document.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
 
 describe('ContextMenu view', () => {
   it('renders contract sections with shortcut text, disabled state and document language', async () => {
@@ -111,7 +123,12 @@ describe('ContextMenu view', () => {
 
   it('closes instead of opening a dialog panel when no surface manager is provided', async () => {
     const menu = await mountMenu({
-      sections: [{ id: 'table', items: [{ id: 'props', label: 'Table properties', disabled: false, panel: 'table-properties' }] }],
+      sections: [
+        {
+          id: 'table',
+          items: [{ id: 'props', label: 'Table properties', disabled: false, panel: 'table-properties' }],
+        },
+      ],
     });
     await menu.get('[data-sd-context-menu-item="props"]').trigger('click');
     await nextTick();

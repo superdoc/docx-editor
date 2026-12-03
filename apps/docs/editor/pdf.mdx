@@ -15,10 +15,17 @@ PDF rendering is configured through `modules.pdf` today, but it isn't a built-in
 Install `pdfjs-dist` in your app:
 
 ```bash
-npm i pdfjs-dist
+npm i "pdfjs-dist@>=5.4.296 <5.6.0"
 ```
 
-Supported versions: `>= 5.4.296`.
+Supported versions: `>=5.4.296 <5.6.0`. PDF.js 5.6 and 5.7 are affected by [GHSA-hq66-cqwq-w95j](https://github.com/advisories/GHSA-hq66-cqwq-w95j), so the SuperDoc 1.x peer range excludes them.
+
+Upgrading an app that already depends on `pdfjs-dist`? Upgrading SuperDoc doesn't change your own range. With `^5.4.296`, your lockfile can keep 5.7.284, and pnpm only warns about the unmet peer. Set your range to `>=5.4.296 <5.6.0`, or an exact version such as `5.5.207`, then regenerate your lockfile:
+
+```bash
+npm i "pdfjs-dist@>=5.4.296 <5.6.0"
+npm ls pdfjs-dist # 5.4.x or 5.5.x
+```
 
 ## Quick start
 

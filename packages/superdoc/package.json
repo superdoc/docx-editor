@@ -151,7 +151,7 @@
   },
   "peerDependencies": {
     "@hocuspocus/provider": "^2.13.6",
-    "pdfjs-dist": "^5.4.296",
+    "pdfjs-dist": ">=5.4.296 <5.6.0",
     "prosemirror-model": "^1.25.0",
     "prosemirror-state": "^1.4.0",
     "prosemirror-transform": "^1.9.0",

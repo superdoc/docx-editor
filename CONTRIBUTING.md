@@ -106,10 +106,13 @@ Each language is a set of message files, one per area. English, the source for e
    unchanged. For a `{count, plural, ...}` value, write a form for every plural category the language uses for whole
    numbers, such as `one`, `few`, and `many` in Russian. List the Word terms you used, and where Word shows them, in
    the folder's `GLOSSARY.md`.
-3. Register the folder in `packages/superdoc/src/core/i18n/messages/index.ts`.
-4. Run the package tests. They check that the folder and its `index.ts` cover every English area, that every key is
-   translated, that placeholders match, and that each plural has the language's forms. The string inventory records
-   every key in each language for review.
+3. Register the folder in `packages/superdoc/src/core/i18n/messages/index.ts`. Add the tag to the supported languages
+   table and the `translations` key list in
+   [`apps/docs/content/docs/editor/localization/index.mdx`](apps/docs/content/docs/editor/localization/index.mdx),
+   and to the `locale` JSDoc in `packages/superdoc/src/core/types/index.ts`.
+4. Run the package tests. They check that the message files cover every English area, that translation keys and
+   placeholders match, that plural messages use the language's forms, and that the bundled language lists match the
+   registered folders. The string inventory records every key in each language for review.
 
 ## Test your change
 

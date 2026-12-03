@@ -24,6 +24,7 @@ import { rulerConfigExplorer } from './ruler-config-explorer';
 import { searchConfigExplorer } from './search-config-explorer';
 import { toolbarConfigExplorer } from './toolbar-config-explorer';
 import { renderTemplatePopulationMarkdown } from './template-population';
+import { renderThemeTokenReferenceMarkdown } from './theme-token-reference';
 import { renderWordCompatibilityMarkdown } from './word-compatibility';
 
 export const llmPlaceholderComponents = [
@@ -78,6 +79,7 @@ export const llmPlaceholderComponents = [
   'SearchConfigReference',
   'SurfaceLifecycleDemo',
   'ThemePlayground',
+  'ThemeTokenReference',
   'ToolbarConfigReference',
   'TemplatePopulationDemo',
   'MigrationExample',
@@ -454,6 +456,9 @@ export function renderLLMMarkdown(markdown: string) {
         '> Change the semantic action, surface, text, border, or radius value and the real Editor updates. The dialog inherits the same theme because the generated class is applied to `<html>`. Turning on Toolbar override adds `--sd-ui-toolbar-bg` after the semantic values. The generated `ThemeConfig` code updates with each choice.',
         '',
       ].join('\n');
+    },
+    ThemeTokenReference() {
+      return renderThemeTokenReferenceMarkdown();
     },
     ToolbarConfigReference() {
       return renderConfigReferenceMarkdown(toolbarConfigExplorer);

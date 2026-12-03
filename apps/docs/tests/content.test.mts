@@ -427,6 +427,16 @@ const localizationPlaygroundUrl = new URL('../components/embeds/localization-pla
 const themingPageUrl = new URL('../content/docs/editor/theming.mdx', import.meta.url);
 const themePlaygroundUrl = new URL('../components/embeds/theme-playground.tsx', import.meta.url);
 const themeExampleUrl = new URL('../snippets/editor/theme.ts', import.meta.url);
+const themeTokenIndexUrl = new URL('../generated/theme-token-index.json', import.meta.url);
+const themePresetsUrl = new URL(
+  '../../../packages/superdoc/src/assets/styles/helpers/theme-presets.json',
+  import.meta.url,
+);
+type ThemeTokenIndexEntry = {
+  name: string;
+  default: string | null;
+  deprecated: { replacedBy: string } | null;
+};
 const customSelectionPageUrl = new URL('../content/docs/editor/custom-ui/selection-and-viewport.mdx', import.meta.url);
 const customSelectionDemoUrl = new URL('../components/embeds/custom-selection-demo.tsx', import.meta.url);
 const superdocRuntimeUrl = new URL('../components/embeds/superdoc-runtime.ts', import.meta.url);
@@ -602,6 +612,7 @@ const registeredComponents = new Set([
   'SearchConfigReference',
   'SurfaceLifecycleDemo',
   'ThemePlayground',
+  'ThemeTokenReference',
   'ToolbarConfigReference',
   'TemplatePopulationDemo',
 ]);
@@ -1747,7 +1758,9 @@ test('the theming guide moves from semantic tokens to one component override', a
   assert.match(demo, /'--sd-layout-page-bg': '#ffffff'/u);
   assert.match(page, /'--sd-layout-page-bg': '#ffffff'/u);
   assert.doesNotMatch(page, /fonts\.map|onFontsChanged/iu);
-  assert.match(page, /`vars` accepts arbitrary string keys/u);
+  assert.match(page, /Editors suggest the current names/u);
+  assert.match(page, /Presets also set some component variables directly/u);
+  assert.doesNotMatch(page, /superdoc@\d/u);
   assert.match(page, /Choose a token/u);
   assert.match(page, /It does not choose the fonts stored in the DOCX/u);
   assert.match(page, /Continue with\s*\n?\[Fonts\]\(\/editor\/fonts\)/u);
@@ -1790,6 +1803,135 @@ test('the theming guide moves from semantic tokens to one component override', a
   assert.doesNotMatch(example, /fonts|uiDisplayFallbackFont/iu);
 
   assert.match(styles, /\.sd-theme-playground\[data-fullscreen='true'\]/u);
+});
+
+function markdownTableAfter(page: string, heading: string) {
+  const section = page.slice(page.indexOf(`\n${heading}\n`) + heading.length + 2);
+  const lines = section.split('\n');
+  const start = lines.findIndex((line) => line.startsWith('|'));
+  const table = lines.slice(
+    start,
+    lines.findIndex((line, index) => index > start && !line.startsWith('|')),
+  );
+  return table.slice(2).map((line) =>
+    line
+      .split('|')
+      .slice(1, -1)
+      .map((cell) => cell.trim()),
+  );
+}
+
+function themeTokenSourceFallbacks(name: string, sources: readonly string[]) {
+  const reads = new RegExp(`var\\(${name},\\s*([^;]+)`, 'gu');
+  return sources.flatMap((source) => [...source.matchAll(reads)].map(([, fallback]) => fallback));
+}
+
+test('the theming guide leads with core variables whose defaults match the token index', async () => {
+  const [page, index, sources] = await Promise.all([
+    readFile(themingPageUrl, 'utf8'),
+    readFile(themeTokenIndexUrl, 'utf8').then((text) => JSON.parse(text) as ThemeTokenIndexEntry[]),
+    Promise.all(
+      [new URL('../../../shared/', import.meta.url), new URL('../../../packages/superdoc/src/', import.meta.url)].map(
+        async (dir) => {
+          const files = await readdir(dir, { recursive: true });
+          return Promise.all(
+            files
+              .filter((file) => /\.(?:vue|css|ts)$/u.test(file) && !/\.test\.|__snapshots__/u.test(file))
+              .map((file) => readFile(new URL(file, dir), 'utf8')),
+          );
+        },
+      ),
+    ).then((groups) => groups.flat()),
+  ]);
+  const tokens = new Map(index.map((token) => [token.name, token]));
+  const resolve = (value: string): string => {
+    const call = /^var\((--sd-[\w-]+)(?:,\s*(.*))?\)$/u.exec(value.trim());
+    if (!call) return value.trim();
+    const [, name, fallback] = call;
+    const declared = tokens.get(name)?.default;
+    return declared ? resolve(declared) : resolve(fallback ?? '');
+  };
+
+  assert.ok(page.indexOf('## Core variables') < page.indexOf('## Start from a preset'));
+  assert.ok(page.indexOf('## Start from a preset') < page.indexOf('## Advanced: every variable'));
+  for (const heading of [
+    'Try a theme',
+    'Start with semantic tokens',
+    'Override one component',
+    'Control style injection',
+  ]) {
+    assert.match(
+      page,
+      new RegExp(`^##+ ${heading}$`, 'mu'),
+      `the #${heading.toLowerCase().replaceAll(' ', '-')} anchor stays`,
+    );
+  }
+  assert.match(page, /^### Choose a token$/mu);
+
+  const rows = markdownTableAfter(page, '## Core variables');
+  assert.ok(rows.length >= 10 && rows.length <= 14, `about twelve core variables, found ${rows.length}`);
+  for (const [variable, , , documented] of rows) {
+    const name = variable.replaceAll('`', '');
+    const expected = documented.replaceAll('`', '');
+    const token = tokens.get(name);
+    assert.ok(token, `${name} is in the theme token index`);
+    assert.equal(token.deprecated, null, `${name} is not deprecated`);
+    if (token.default !== null) {
+      const actual = expected.startsWith('--sd-') ? token.default : resolve(token.default);
+      assert.ok(
+        expected.startsWith('--sd-')
+          ? actual.startsWith(`var(${expected}`)
+          : actual.toLowerCase() === expected.toLowerCase(),
+        `${name} default is ${actual}, the guide says ${expected}`,
+      );
+      continue;
+    }
+    const fallbacks = themeTokenSourceFallbacks(name, sources);
+    assert.ok(fallbacks.length > 0, `${name} is read by public components`);
+    for (const fallback of fallbacks) {
+      assert.ok(
+        fallback.startsWith(`var(${expected}`),
+        `${name} falls back to ${fallback}, the guide says ${expected}`,
+      );
+    }
+  }
+});
+
+test('the theming guide names every preset in themes.css', async () => {
+  const [page, presets] = await Promise.all([
+    readFile(themingPageUrl, 'utf8'),
+    readFile(themePresetsUrl, 'utf8').then((text) => JSON.parse(text) as { className: string }[]),
+  ]);
+  const documented = markdownTableAfter(page, '## Start from a preset').map(([className]) =>
+    className.replaceAll('`', ''),
+  );
+  assert.deepEqual(documented.toSorted(), presets.map(({ className }) => className).toSorted());
+});
+
+test('the theming guide lists every theme token by family in the page and its Markdown', async () => {
+  const [page, index] = await Promise.all([
+    readFile(themingPageUrl, 'utf8'),
+    readFile(themeTokenIndexUrl, 'utf8').then((text) => JSON.parse(text) as ThemeTokenIndexEntry[]),
+  ]);
+  const { renderThemeTokenReferenceMarkdown, themeTokenFamilies } = await import('../lib/theme-token-reference.ts');
+  const markdown = renderThemeTokenReferenceMarkdown();
+
+  assert.match(page, /## Advanced: every variable\n[\s\S]*<ThemeTokenReference \/>/u);
+  assert.equal(
+    themeTokenFamilies.reduce((count, { tokens }) => count + tokens.length, 0),
+    index.length,
+  );
+  for (const token of index) {
+    const row = markdown.split('\n').find((line) => line.startsWith(`| \`${token.name}\` |`));
+    assert.ok(row, `${token.name} has a row`);
+    if (token.default !== null)
+      assert.ok(row.includes(`\`${token.default.replace(/\|/gu, '\\|')}\``), `${token.name} shows its default`);
+    if (token.deprecated)
+      assert.ok(row.includes(`Use \`${token.deprecated.replacedBy}\``), `${token.name} names its replacement`);
+  }
+  const rowOf = (name: string) => markdown.split('\n').find((line) => line.startsWith(`| \`${name}\` |`)) ?? '';
+  assert.match(rowOf('--sd-action-primary'), /Deprecated, still honored\. Use `--sd-ui-action`\./u);
+  assert.match(rowOf('--sd-border-focus'), /setting it changes nothing\. Use `--sd-ui-action`\./u);
 });
 
 test('the localization guide opens with a live language playground', async () => {

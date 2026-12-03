@@ -7567,3 +7567,42 @@ figure.shiki pre span {
   color: var(--sd-wordcompat-muted);
   text-align: center;
 }
+
+.sd-theme-token-reference {
+  display: grid;
+  gap: 0.5rem;
+  margin-block: 1rem;
+}
+
+.sd-theme-token-reference details {
+  border: 1px solid var(--sd-border-soft);
+  border-radius: var(--sd-radius-sm);
+  background: var(--sd-surface);
+}
+
+.sd-theme-token-reference summary {
+  cursor: pointer;
+  padding: 0.6rem 0.75rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.sd-theme-token-reference summary span {
+  color: var(--sd-text-secondary);
+  font-weight: 400;
+}
+
+.sd-theme-token-reference table {
+  display: block;
+  margin: 0;
+  overflow-x: auto;
+  font-size: 0.8125rem;
+}
+
+.sd-theme-token-reference td code {
+  overflow-wrap: anywhere;
+}
+
+.sd-theme-token-reference tr[data-deprecated] td:first-child code {
+  text-decoration: line-through;
+}

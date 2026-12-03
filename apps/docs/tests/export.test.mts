@@ -952,9 +952,17 @@ test('exports the theming experience as clean Markdown', async () => {
   assert.match(markdown, /--sd-ui-toolbar-bg/u);
   assert.match(markdown, /buildTheme\(\)/u);
   assert.match(markdown, /Choose a token/u);
-  assert.match(markdown, /`actionText`/u);
+  assert.match(markdown, /`colors\.actionText`/u);
   assert.match(markdown, /`textDisabled`/u);
-  assert.match(markdown, /`vars` accepts arbitrary string keys/u);
+  assert.match(markdown, /## Core variables/u);
+  assert.match(markdown, /\| `--sd-ui-focus-ring` +\| `vars` +\|/u);
+  assert.match(markdown, /> \*\*Reference: \d+ SuperDoc CSS variables, grouped by family\*\*/u);
+  assert.match(
+    markdown,
+    /\| `--sd-action-primary` \| Not declared; each component supplies its own fallback \| Deprecated, still honored\. Use `--sd-ui-action`\. \|/u,
+  );
+  assert.match(article, /data-theme-token-reference="true"/u);
+  assert.doesNotMatch(markdown, /<ThemeTokenReference\b/u);
   assert.doesNotMatch(markdown, /<ThemePlayground\b/u);
   assert.doesNotMatch(markdown, /<include>/u);
 });

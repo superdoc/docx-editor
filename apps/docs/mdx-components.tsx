@@ -47,6 +47,7 @@ import { ReceiptBar } from '@/components/mdx/receipt-bar';
 import { RuntimeExample, RuntimeExampleTabs } from '@/components/mdx/runtime-example-tabs';
 import { RulerConfigReference } from '@/components/mdx/ruler-config-reference';
 import { SearchConfigReference } from '@/components/mdx/search-config-reference';
+import { ThemeTokenReference } from '@/components/mdx/theme-token-reference';
 import { ToolbarConfigReference } from '@/components/mdx/toolbar-config-reference';
 import { TemplatePopulationDemo } from '@/components/embeds/template-population-demo';
 import {
@@ -125,6 +126,7 @@ export function getMDXComponents(components?: MDXComponents): MDXComponents {
     SearchConfigReference,
     SurfaceLifecycleDemo,
     ThemePlayground,
+    ThemeTokenReference,
     ToolbarConfigReference,
     TemplatePopulationDemo,
     img: DocsImage,

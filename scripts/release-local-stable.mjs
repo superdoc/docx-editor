@@ -726,6 +726,8 @@ function resumeReactPublish(workspaceRoot, distTag, options = {}) {
     'packages/react',
     '--tag',
     distTag,
+    // Same floor as publish-react.cjs: recovery must not move a tag backwards.
+    '--version-floor',
   ]);
 }
 
@@ -969,10 +971,8 @@ const packages = [
     tagPrefix: 'react-v',
     tagPattern: 'react-v*',
     npmPackages: ['@superdoc-dev/react'],
-    // V1 is the maintenance line for this package; V2 owns `latest` and `next`.
-    // Mirrors the `legacy` channel in its .releaserc.cjs so a recovered publish
-    // lands on the same tag the release itself would use.
-    stableDistTag: 'legacy',
+    // A 1.x-only package: V1 owns all of its dist-tags, so a recovered stable
+    // publish keeps the default `latest`, matching its .releaserc.cjs.
     resumePublish: resumeReactPublish,
   },
   {

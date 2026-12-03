@@ -28,23 +28,13 @@ require('../../scripts/semantic-release/patch-commit-filter.cjs')(RELEASE_PATHS)
 
 const branch = process.env.GITHUB_REF_NAME || process.env.CI_COMMIT_BRANCH;
 
-// Tag ownership: `@superdoc-dev/react` on npm is published by two release lines. V2 owns
-// the default channels — `latest` for stable, `next` for previews — and V1 is
-// maintenance-only under `legacy`. V1 must never claim `latest` or `next`: both
-// lines publish the same package name, so a V1 release that claimed a V2 channel
-// would silently take it over (last write wins). That is what happened here —
-// V1 kept moving `next` while V2's releases were left untagged.
+// Tag ownership: `@superdoc-dev/react` is a SuperDoc 1.x package. This line owns
+// every one of its npm dist-tags and must never publish a build that depends on
+// or ships SuperDoc 2.x; the SuperDoc 2 React wrapper is `@superdoc/react`.
+// Stable releases go to `latest`, the default channel of the only release branch.
 //
-// `main` is deliberately absent. It was the only branch that could produce a
-// `next` release, so removing it is what stops V1 claiming the channel.
-//
-// Matches packages/superdoc, which established this split.
-const branches = [
-  {
-    name: 'stable',
-    channel: 'legacy', // V1 maintenance line; V2 owns `latest`
-  },
-];
+// `main` is deliberately absent: V1 ships no prereleases.
+const branches = [{ name: 'stable' }];
 
 const isPrerelease = branches.some((b) => typeof b === 'object' && b.name === branch && b.prerelease);
 
@@ -87,6 +77,10 @@ const config = {
         { type: 'revert', release: 'patch' },
       ],
     }),
+    // Versions can reach npm without a react-v tag (1.18.0 to 1.18.2 did), so
+    // the computed version can trail npm. Fail in verifyRelease, before
+    // anything is pushed, unless it is above every published version.
+    ['../../scripts/semantic-release/version-floor.cjs', { packageName: '@superdoc-dev/react' }],
     notesPlugin,
     ['semantic-release-pnpm', { npmPublish: false }],
     '../../scripts/publish-react.cjs',

@@ -2,6 +2,7 @@
 const { execFileSync } = require('node:child_process');
 const { readFileSync } = require('node:fs');
 const path = require('node:path');
+const { assertVersionFloor, fetchPublishedVersions } = require('./semantic-release/version-floor.cjs');
 
 const rootDir = path.resolve(__dirname, '..');
 const defaultRegistry = process.env.NPM_CONFIG_REGISTRY || 'https://registry.npmjs.org';
@@ -42,9 +43,21 @@ const getPackageMetadata = (packageDir) => {
   return pkg;
 };
 
-const publishPackage = ({ packageDir, tag = 'latest', logger = console }) => {
+// `versionFloor` refuses a version below the highest published stable version,
+// and re-tagging any published version but that one. See
+// semantic-release/version-floor.cjs.
+const publishPackage = ({ packageDir, tag = 'latest', versionFloor = false, logger = console }) => {
   const cwd = path.join(rootDir, packageDir);
   const pkg = getPackageMetadata(packageDir);
+
+  if (versionFloor) {
+    assertVersionFloor({
+      packageName: pkg.name,
+      version: pkg.version,
+      publishedVersions: fetchPublishedVersions(pkg.name, { registry: defaultRegistry }),
+      allowRetag: true,
+    });
+  }
 
   if (isVersionPublished(pkg.name, pkg.version)) {
     logger.log(`${pkg.name}@${pkg.version} already published, ensuring dist-tag "${tag}" and skipping.`);
@@ -59,6 +72,7 @@ const publishPackage = ({ packageDir, tag = 'latest', logger = console }) => {
 const parseArgs = (argv) => {
   let packageDir = '';
   let tag = 'latest';
+  let versionFloor = false;
 
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index];
@@ -68,6 +82,8 @@ const parseArgs = (argv) => {
     } else if (arg === '--tag') {
       tag = argv[index + 1] || tag;
       index += 1;
+    } else if (arg === '--version-floor') {
+      versionFloor = true;
     }
   }
 
@@ -75,7 +91,7 @@ const parseArgs = (argv) => {
     throw new Error('--package-dir is required');
   }
 
-  return { packageDir, tag };
+  return { packageDir, tag, versionFloor };
 };
 
 if (require.main === module) {

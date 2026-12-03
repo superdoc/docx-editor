@@ -400,17 +400,10 @@ const EXEMPT_PATHS = new Map([
     },
   ],
   [
-    'packages/sdk/langs/node/src/__tests__/full-preset-tracked-policy.integration.test.ts',
+    'packages/sdk/langs/node/src/__tests__/helpers/typed-engine-document.ts',
     {
-      reason: 'integration test against the private engine build; skipped when absent',
-      allow: /^(?:\.\.\/){7}v2\/headless\/dist\/index\.js$/,
-    },
-  ],
-  [
-    'packages/sdk/langs/node/src/__tests__/full-preset-whole-body-font.integration.test.ts',
-    {
-      reason: 'integration test against the private engine build; skipped when absent',
-      allow: /^(?:\.\.\/){7}v2\/headless\/dist\/index\.js$/,
+      reason: 'opens agent integration test documents on the typed engine the SDK ships (the private native runtime build)',
+      allow: /^(?:\.\.\/){8}v2\/dist-native\/runtime\/native-runtime\.js$/,
     },
   ],
   [

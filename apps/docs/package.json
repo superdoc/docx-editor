@@ -22,7 +22,7 @@
     "test:migration-explorer": "tsx --test tests/migration-explorer.test.mts",
     "test:migration-explorer-contrast": "tsx --test tests/migration-explorer-contrast.test.mts",
     "test:migration-agent-prompt": "node --test tests/migration-agent-prompt.test.mts",
-    "test:export": "pnpm sync:runtime && node --test tests/export.test.mts",
+    "test:export": "pnpm sync:runtime && node --test tests/export.test.mts tests/search-index-budget.test.mts",
     "test:fixtures": "node --test tests/fixtures.test.mts",
     "test:links": "node --test tests/link-checker.test.mts",
     "test:redirects": "node --test tests/redirects.test.mts tests/deployed-redirects.test.mts",

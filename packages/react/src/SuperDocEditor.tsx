@@ -8,6 +8,7 @@ import {
   type CSSProperties,
   type ForwardedRef,
 } from 'react';
+import { renderIconComponents } from './icons';
 import { useStableId, useMemoByContent, useMemoByValue } from './utils';
 import type {
   CallbackProps,
@@ -180,6 +181,7 @@ function SuperDocEditorInner(props: SuperDocEditorProps, ref: ForwardedRef<Super
       try {
         const superdocModule = await import('superdoc');
         const SuperDoc = superdocModule.SuperDoc as new (config: SuperDocConfig) => SuperDocInstance;
+        const coreUi = await renderIconComponents(resolvedUi);
 
         if (destroyed) return;
 
@@ -194,7 +196,7 @@ function SuperDocEditorInner(props: SuperDocEditorProps, ref: ForwardedRef<Super
           ...(userRef.current ? { user: userRef.current } : {}),
           ...(users ? { users } : {}),
           ...(modules ? { modules } : {}),
-          ...(resolvedUi !== undefined ? { ui: resolvedUi } : {}),
+          ...(coreUi !== undefined ? { ui: coreUi } : {}),
           ...(locale !== undefined ? { locale } : {}),
           ...(translations !== undefined ? { translations } : {}),
           onReady: (event: SuperDocReadyEvent) => {

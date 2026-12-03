@@ -47,6 +47,50 @@ Lucide publishes each icon as an SVG string in `lucide-static`. These strings ar
 
 <include>../../../../snippets/editor/built-in-icons.ts</include>
 
+### Use icon components in React and Vue
+
+`@superdoc/react` and `@superdoc/vue` also accept icon components in `ui.icons` and `ui.toolbar.icons`, such as icons
+from `lucide-react`, `@lucide/vue`, `@heroicons/react`, or `@heroicons/vue`. When the Editor starts, the wrapper renders
+each component once, without props, and passes its SVG markup to SuperDoc. Strings keep working, and both can be mixed.
+
+In React:
+
+<include>../../../../snippets/editor/react-built-in-icons.tsx</include>
+
+In Vue:
+
+```vue
+<script setup lang="ts">
+import { h } from 'vue';
+import { SuperDocEditor } from '@superdoc/vue';
+import '@superdoc/vue/style.css';
+import { Bold, Check, Italic, X } from '@lucide/vue';
+
+const ThinItalic = () => h(Italic, { strokeWidth: 1.5 });
+
+const ui = {
+  icons: { bold: Bold, italic: ThinItalic, close: X, 'accept-change': Check, 'reject-change': X },
+};
+</script>
+
+<template>
+  <SuperDocEditor document="/sample.docx" :ui="ui" />
+</template>
+```
+
+Pass the component, such as `Bold`, not an element. Each icon component must return one `<svg>` without needing props
+or context from the component tree. React renders it with `react-dom/server`, loaded only when an icon is a component.
+Vue renders it synchronously with your app's context. If an icon component throws or renders no `<svg>`, as an async
+Vue component does, the wrapper logs a warning and SuperDoc keeps its built-in icon.
+
+SuperDoc sizes and colors each icon, so the wrapper passes no props. To change an icon prop such as its stroke width,
+wrap the icon in a component that sets it, as `ThinItalic` does in both examples.
+
+Define icon components and `ui` once, outside the component that renders the Editor, as in both examples. In Vue, a new
+`ui` object starts a new Editor. React compares `ui` by its settings but compares icon components by reference, so a
+new icon component on each render, such as an inline `ThinItalic`, starts a new Editor. A new Editor loses unsaved
+edits.
+
 ## What your application owns
 
 The built-in UI does not choose which documents a person can access, authenticate users, save edits, or define your

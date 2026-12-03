@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { h, ref } from 'vue';
+import { Bold, X } from '@lucide/vue';
+import type { IconId } from 'superdoc';
 
 import { SuperDocEditor } from '@superdoc/vue';
 import { provideSuperDocUI } from 'superdoc/ui/vue';
@@ -9,6 +11,7 @@ import type {
   SuperDocEditorCreateEvent,
   SuperDocEditorUpdateEvent,
   SuperDocExceptionEvent,
+  SuperDocIcon,
   SuperDocReadyEvent,
   SuperDocTransactionEvent,
   SuperDocViewportChangeEvent,
@@ -27,6 +30,23 @@ type _ModePayloadMatchesModel = Expect<Equal<ModePayload, DocumentMode>>;
 // @ts-expect-error A ready listener cannot replace the core-derived payload with an unrelated type.
 const invalidReadyListener: NonNullable<EditorProps['onReady']> = (_event: number) => {};
 void invalidReadyListener;
+
+const lucideCheck = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M20 6 9 17l-5-5"/></svg>';
+const Dot = () => h('svg', { viewBox: '0 0 8 8' }, [h('circle', { cx: 4, cy: 4, r: 4 })]);
+const icons: Partial<Record<IconId, SuperDocIcon>> = { bold: Bold, close: X, add: Dot, 'accept-change': lucideCheck };
+const iconUi: EditorProps['ui'] = {
+  icons,
+  toolbar: { container: '#toolbar', icons: { italic: X, underline: lucideCheck } },
+};
+
+type Accepts<Value, Target> = [Value] extends [Target] ? true : false;
+type _IconComponentsAccepted = Expect<Accepts<{ icons: { bold: typeof Bold; close: string } }, EditorProps['ui']>>;
+type _InternalIconKeyRejected = Expect<
+  Accepts<{ icons: { colorOption: typeof Bold } }, EditorProps['ui']> extends false ? true : false
+>;
+type _NumericIconRejected = Expect<
+  Accepts<{ icons: { bold: number } }, EditorProps['ui']> extends false ? true : false
+>;
 
 const editor = ref<InstanceType<typeof SuperDocEditor> | null>(null);
 const document = ref<File | null>(null);
@@ -72,6 +92,9 @@ function formatError(error: unknown): string {
     <template #loading>Opening document</template>
     <template #error="{ error }">{{ formatError(error) }}</template>
   </SuperDocEditor>
+
+  <SuperDocEditor :ui="iconUi" />
+  <SuperDocEditor :ui="{ icons: { bold: Bold, close: lucideCheck } }" />
 
   <button type="button" :disabled="getInstance() === null">Export</button>
 </template>

@@ -1,4 +1,14 @@
-import { defineComponent, h, nextTick, onBeforeUnmount, onMounted, shallowRef, toRaw, watch } from 'vue';
+import {
+  defineComponent,
+  getCurrentInstance,
+  h,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  shallowRef,
+  toRaw,
+  watch,
+} from 'vue';
 import type {
   ComponentOptionsMixin,
   DefineComponent,
@@ -29,6 +39,7 @@ import type {
   SuperDocZoomChangeEvent,
   UserRole,
 } from './types';
+import { renderIconComponents } from './icons';
 
 interface SuperDocEditorProps {
   document?: SuperDocConfig['document'] | null;
@@ -133,6 +144,7 @@ const SuperDocEditorImplementation = defineComponent({
     const isLoading = shallowRef(true);
     const hasError = shallowRef(false);
     const bootError = shallowRef<unknown>(null);
+    const appContext = getCurrentInstance()?.appContext ?? null;
 
     let instance: SuperDocInstance | null = null;
     let generation = 0;
@@ -205,7 +217,7 @@ const SuperDocEditorImplementation = defineComponent({
           ...(props.user ? { user: raw(props.user) } : {}),
           ...(props.users ? { users: raw(props.users) } : {}),
           ...(props.modules ? { modules: raw(props.modules) } : {}),
-          ...(props.ui !== undefined ? { ui: raw(props.ui) } : {}),
+          ...(props.ui !== undefined ? { ui: renderIconComponents(props.ui, appContext) } : {}),
           ...(props.locale !== undefined ? { locale: raw(props.locale) } : {}),
           ...(props.translations !== undefined ? { translations: raw(props.translations) } : {}),
           onReady: (event: { superdoc: SuperDocInstance }) => {

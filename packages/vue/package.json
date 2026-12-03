@@ -42,6 +42,7 @@
     "vue": "^3.5.11"
   },
   "devDependencies": {
+    "@lucide/vue": "1.25.0",
     "@types/node": "catalog:",
     "happy-dom": "catalog:",
     "superdoc": "workspace:*",

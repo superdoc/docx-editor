@@ -38,6 +38,7 @@ export type {
   SuperDocUser,
   SuperDocModules,
   SuperDocConfig,
+  SuperDocIcon,
   SuperDocInstance,
   CallbackProps,
   EditorSurface,

@@ -10,6 +10,7 @@ export type {
   SuperDocEditorUIBinding,
   SuperDocEditorUpdateEvent,
   SuperDocExceptionEvent,
+  SuperDocIcon,
   SuperDocInstance,
   SuperDocModules,
   SuperDocReadyEvent,

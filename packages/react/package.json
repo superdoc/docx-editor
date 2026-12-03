@@ -22,7 +22,7 @@
     "dev": "vp build --watch",
     "test": "vp test run",
     "pretype-check": "pnpm --prefix ../superdoc run build:es",
-    "type-check": "tsc --noEmit",
+    "type-check": "tsc --noEmit && tsc --noEmit -p test/consumer/tsconfig.json",
     "lint": "pnpm -w exec vp lint packages/react/src",
     "prepublishOnly": "pnpm run build"
   },
@@ -50,6 +50,7 @@
     "@types/react-dom": "catalog:",
     "@vitejs/plugin-react": "catalog:",
     "happy-dom": "catalog:",
+    "lucide-react": "1.25.0",
     "react": "catalog:",
     "react-dom": "catalog:",
     "typescript": "catalog:",

@@ -1,3 +1,4 @@
+import type { Component } from 'vue';
 import type { SuperDoc } from 'superdoc';
 
 type SuperDocConstructorConfig = ConstructorParameters<typeof SuperDoc>[0];
@@ -7,8 +8,38 @@ export type DocumentMode = NonNullable<SuperDocConstructorConfig['documentMode']
 export type UserRole = NonNullable<SuperDocConstructorConfig['role']>;
 export type SuperDocUser = NonNullable<SuperDocConstructorConfig['user']>;
 export type SuperDocModules = NonNullable<SuperDocConstructorConfig['modules']>;
-export type SuperDocUIConfig = SuperDocConstructorConfig['ui'];
 export type SuperDocConfig = SuperDocConstructorConfig;
+
+/**
+ * An icon for `ui.icons` or `ui.toolbar.icons`: a trusted SVG string, or a
+ * component that renders one `<svg>` synchronously, such as an icon from
+ * `@lucide/vue` or `@heroicons/vue`. The component renders once, without
+ * props, when the editor starts, and SuperDoc receives its markup.
+ */
+export type SuperDocIcon = string | Component;
+
+type CoreUIOptions = Exclude<SuperDocConstructorConfig['ui'], false | undefined>;
+type CoreToolbarConfig = Extract<NonNullable<CoreUIOptions['toolbar']>, object>;
+type CoreIcons<Options> = Options extends { icons?: infer Icons } ? NonNullable<Icons> : never;
+type IconOverrides<Icons> = {
+  readonly [Id in keyof Icons]?: Icons[Id] extends string | undefined ? SuperDocIcon : Icons[Id];
+};
+
+interface SuperDocToolbarConfig extends Omit<CoreToolbarConfig, 'icons'> {
+  /** Icon overrides keyed by public icon id: SVG strings or icon components. */
+  icons?: IconOverrides<CoreIcons<CoreToolbarConfig>>;
+}
+
+/** The `ui` option of SuperDoc, with icon components accepted wherever an SVG string is. */
+interface SuperDocUIOptions extends Omit<CoreUIOptions, 'toolbar' | 'icons'> {
+  /** Built-in toolbar. Same as the core option; `icons` also takes icon components. */
+  toolbar?: boolean | SuperDocToolbarConfig;
+  /** Icon overrides keyed by public icon id: SVG strings or icon components. */
+  icons?: IconOverrides<CoreIcons<CoreUIOptions>>;
+}
+
+/** The component's `ui` prop. */
+export type SuperDocUIConfig = false | SuperDocUIOptions | undefined;
 
 export type SuperDocReadyEvent = Parameters<NonNullable<SuperDocConfig['onReady']>>[0];
 export type SuperDocEditorCreateEvent = Parameters<NonNullable<SuperDocConfig['onEditorCreate']>>[0];

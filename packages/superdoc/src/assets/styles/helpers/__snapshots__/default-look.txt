@@ -266,6 +266,7 @@
     "--sd-ui-dialog-z-index": "2147483001",
     "--sd-ui-dialog-max-width": "480px",
     "--sd-ui-cross-reference-max-width": "480px",
+    "--sd-ui-bookmark-max-width": "400px",
     "--sd-ui-cross-reference-list-height": "320px",
     "--sd-ui-cross-reference-selected-bg": "color-mix(in srgb, var(--sd-ui-action) 8%, var(--sd-ui-surface-bg))",
     "--sd-ui-floating-width": "360px",

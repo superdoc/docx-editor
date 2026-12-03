@@ -2158,8 +2158,8 @@
   {
     "name": "--sd-ui-bookmark-max-width",
     "family": "ui",
-    "status": "fallback-only",
-    "default": null,
+    "status": "declared",
+    "default": "400px",
     "deprecated": null,
     "readBy": [
       "shared"

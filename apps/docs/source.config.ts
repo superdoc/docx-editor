@@ -32,6 +32,11 @@ export const docs = defineDocs({
     postprocess: {
       includeProcessedMarkdown: {
         mdxAsPlaceholder: [...llmPlaceholderComponents],
+        stringify(node) {
+          if (node.type !== 'mdxTextExpression') return;
+          const anchor = /^<span id=(["'])([a-z][a-z0-9-]*)\1 \/>$/u.exec(node.value);
+          if (anchor) return `<span id="${anchor[2]}" />`;
+        },
       },
     },
   },

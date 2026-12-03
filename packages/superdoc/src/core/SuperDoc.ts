@@ -53,6 +53,7 @@ import {
   normalizeSuperDocUser,
 } from './helpers/normalize-user.js';
 import { normalizeUiConfig } from './config/normalize-ui-config.js';
+import { warnUiIconOverrides } from './config/icon-override-warnings.js';
 import { iconOverridesKey } from '@superdoc/common/icons/registry';
 import { normalizeInteractionConfig } from './config/normalize-interaction-config.js';
 import { normalizeSurfacesConfig } from './config/normalize-surfaces-config.js';
@@ -1145,6 +1146,7 @@ export class SuperDoc extends EventEmitter<SuperDocEventMap> {
     this.config.modules.comments = normalizeCommentsUiConfig(this.config.modules.comments);
 
     this.#uiConfig = normalizeUiConfig(this.config);
+    warnUiIconOverrides(this.config);
     const legacyComments = this.config.modules.comments;
     const configuredLayout = this.#uiConfig.comments.options.layout ?? (legacyComments && legacyComments.layout);
     const requested = isCommentsLayout(configuredLayout) ? configuredLayout : DEFAULT_COMMENTS_LAYOUT;

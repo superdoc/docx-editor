@@ -39,6 +39,10 @@ SuperDoc sizes each icon, colors it with `currentColor`, and gives the control i
 and `height` from the SVG and keeps a root `fill="none"`, so stroke-only icons such as Lucide's stay unfilled. Pass
 only SVG your application controls: SuperDoc inserts the markup as is.
 
+SuperDoc warns in the console, once per icon, about an unknown key, a value that is not SVG markup, and a hard-coded
+`fill` or `stroke` color that ignores the theme. In a browser app, set `isDebug: true` to see these warnings; Node,
+server rendering, and test runners also show them whenever `process.env.NODE_ENV` is not `production`.
+
 Lucide publishes each icon as an SVG string in `lucide-static`. These strings are copied from it:
 
 <include>../../../../snippets/editor/built-in-icons.ts</include>

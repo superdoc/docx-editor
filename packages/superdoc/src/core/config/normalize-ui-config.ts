@@ -166,7 +166,7 @@ function normalizeSearchOptions(options: Record<string, unknown>): Record<string
   });
 }
 
-const TOOLBAR_ICON_ALIASES: KeyAliases = Object.freeze({
+export const TOOLBAR_ICON_ALIASES: KeyAliases = Object.freeze({
   'text-color': 'color',
   'table-of-contents': 'tableOfContents',
   'page-number': 'pageNumber',
@@ -204,7 +204,7 @@ const TOOLBAR_ICON_ALIASES: KeyAliases = Object.freeze({
   'formatting-marks': 'formattingMarks',
 });
 
-const TOOLBAR_ICON_IDS: Readonly<Record<ToolbarIconId, true>> = Object.freeze({
+export const TOOLBAR_ICON_IDS: Readonly<Record<ToolbarIconId, true>> = Object.freeze({
   undo: true,
   redo: true,
   bold: true,

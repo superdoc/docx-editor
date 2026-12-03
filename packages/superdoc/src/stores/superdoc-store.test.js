@@ -1,7 +1,8 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
 import { useSuperdocStore } from './superdoc-store.js';
-import { DOCX, PDF } from '@superdoc/common';
+import { DOCX, PDF, HTML, getFileObject } from '@superdoc/common';
+import { normalizeDocumentEntry } from '../core/helpers/file.js';
 
 // Mock getFileObject while keeping the rest of the module's exports intact
 vi.mock('@superdoc/common', async (importOriginal) => {
@@ -54,6 +55,111 @@ const createTestConfig = (documents = [], overrides = {}) => {
     ...rest,
   };
 };
+
+describe('HTML documents', () => {
+  let store;
+
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    store = useSuperdocStore();
+    getFileObject.mockReset();
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+  });
+
+  const htmlFile = (name = 'document.html', type = HTML) => new File(['<p>Document</p>'], name, { type });
+  const rejection = 'SuperDoc: HTML document viewing is not supported. Open a DOCX or PDF document.';
+  const GENERIC = 'application/octet-stream';
+
+  it.each([
+    ['File', () => htmlFile()],
+    ['Blob', () => new Blob(['<p>Document</p>'], { type: HTML })],
+    ['empty-MIME .html', () => htmlFile('document.html', '')],
+    ['empty-MIME .htm', () => htmlFile('document.htm', '')],
+    ['originFileObj wrapper', () => ({ originFileObj: htmlFile() })],
+    ['file wrapper', () => ({ file: htmlFile() })],
+    ['raw wrapper', () => ({ raw: htmlFile() })],
+    ['structured File', () => ({ data: htmlFile(), type: 'html' })],
+    ['typed bytes', () => ({ data: new Uint8Array([60, 112, 62]), type: 'HtMl' })],
+    ['ArrayBuffer', () => ({ data: new ArrayBuffer(3), type: HTML.toUpperCase() })],
+    ['URL', () => ({ url: 'https://example.com/document.html', type: 'html' })],
+    ['MIME with parameters', () => ({ data: htmlFile('document.html', 'text/html; charset=utf-8') })],
+    ['octet-stream .html', () => htmlFile('document.html', GENERIC)],
+    ['octet-stream .htm', () => htmlFile('document.HTM', GENERIC)],
+    ['octet-stream .html wrapper', () => ({ originFileObj: htmlFile('document.html', GENERIC) })],
+    ['octet-stream .html structured File', () => ({ data: htmlFile('document.html', GENERIC) })],
+    [
+      'declared HTML over an octet-stream Blob',
+      () => ({ data: new Blob(['<p>Document</p>'], { type: GENERIC }), type: HTML }),
+    ],
+    ['declared html over an octet-stream File', () => ({ data: htmlFile('document.bin', GENERIC), type: 'html' })],
+  ])('rejects an HTML %s through the document-init exception', async (_label, source) => {
+    const onException = vi.fn();
+
+    await store.init(createTestConfig([normalizeDocumentEntry(source())], { onException }));
+
+    expect(store.documents).toEqual([]);
+    expect(getFileObject).not.toHaveBeenCalled();
+    expect(onException).toHaveBeenCalledTimes(1);
+    expect(onException).toHaveBeenCalledWith({
+      error: expect.objectContaining({ message: rejection }),
+      stage: 'document-init',
+      document: expect.any(Object),
+    });
+  });
+
+  it('rejects HTML before the collaboration shortcut', async () => {
+    const onException = vi.fn();
+    await store.init(
+      createTestConfig([{ data: htmlFile(), type: HTML }], { modules: { collaboration: {} }, onException }),
+    );
+
+    expect(store.documents).toEqual([]);
+    expect(onException).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejects declared HTML over an octet-stream Blob before the collaboration shortcut', async () => {
+    const onException = vi.fn();
+    const data = new Blob(['<p>Document</p>'], { type: GENERIC });
+    await store.init(createTestConfig([{ data, type: HTML }], { modules: { collaboration: {} }, onException }));
+
+    expect(store.documents).toEqual([]);
+    expect(onException).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps octet-stream DOCX and PDF uploads, and DOCX declared over an .html name', async () => {
+    const onException = vi.fn();
+    const docs = [
+      normalizeDocumentEntry(new File(['docx'], 'document.docx', { type: GENERIC })),
+      normalizeDocumentEntry(new File(['pdf'], 'document.pdf', { type: GENERIC })),
+      { data: new File(['docx'], 'export.html', { type: GENERIC }), type: DOCX },
+    ];
+
+    await store.init(createTestConfig(docs, { onException }));
+
+    expect(store.documents).toHaveLength(3);
+    expect(onException).not.toHaveBeenCalled();
+  });
+
+  it('keeps DOCX and PDF siblings when an HTML entry is rejected', async () => {
+    const onException = vi.fn();
+    const docx = { id: 'docx', data: new File(['docx'], 'document.docx', { type: DOCX }), type: DOCX };
+    const pdf = { id: 'pdf', data: new File(['pdf'], 'document.pdf', { type: PDF }), type: PDF };
+
+    await store.init(createTestConfig([docx, { data: htmlFile(), type: HTML }, pdf], { onException }));
+
+    expect(store.documents.map(({ id }) => id)).toEqual(['docx', 'pdf']);
+    expect(onException).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the html option for DOCX documents', async () => {
+    const html = '<p>DOCX import content</p>';
+    const data = new File(['docx'], 'document.docx', { type: DOCX });
+
+    await store.init(createTestConfig([{ data, type: DOCX }], { html }));
+
+    expect(store.documents[0]).toMatchObject({ type: DOCX, html });
+  });
+});
 
 describe('SuperDoc Store - Blob Support', () => {
   let store;

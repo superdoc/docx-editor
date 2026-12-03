@@ -1,5 +1,5 @@
 import { DOM_CLASS_NAMES, STRUCTURED_CONTENT_CHROME_LABEL_CLASS_NAMES } from '@superdoc/dom-contract';
-import { sortedIndexBy } from 'lodash';
+import { sortedIndexBy } from 'lodash-es';
 import { debugLog, getSelectionDebugConfig } from '../core/presentation-editor/selection/SelectionDebug.js';
 
 // AIDEV-NOTE: compat-fallback - this index is the v1 PM-shape path. It reads

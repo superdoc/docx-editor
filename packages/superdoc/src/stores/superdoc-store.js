@@ -2,10 +2,32 @@ import { defineStore } from 'pinia';
 import { ref, reactive, computed } from 'vue';
 import { v4 as uuidv4 } from 'uuid';
 import { useCommentsStore } from './comments-store';
-import { getFileObject, DOCX, PDF } from '@superdoc/common';
+import { getFileObject, DOCX, PDF, HTML } from '@superdoc/common';
 import { normalizeDocumentEntry } from '@superdoc/core/helpers/file.js';
 import useDocument from '@superdoc/composables/use-document';
 import BlankDOCX from '@superdoc/common/data/blank.docx?url';
+
+const mimeTypeOf = (type) => (typeof type === 'string' ? type.split(';', 1)[0].trim().toLowerCase() : '');
+const isHtmlType = (type) => {
+  const mimeType = mimeTypeOf(type);
+  return mimeType === HTML || mimeType === 'html';
+};
+const isGenericType = (type) => {
+  const mimeType = mimeTypeOf(type);
+  return !mimeType || mimeType === 'application/octet-stream';
+};
+const hasHtmlName = (name) => typeof name === 'string' && /\.html?$/i.test(name.trim());
+
+/**
+ * A document is HTML when its declared type or data MIME says so, or when both are
+ * generic and its name ends in .html or .htm.
+ * @param {Object} doc A normalized document entry
+ * @returns {boolean}
+ */
+const isHtmlDocument = (doc) =>
+  isHtmlType(doc.type) ||
+  isHtmlType(doc.data?.type) ||
+  (isGenericType(doc.type) && isGenericType(doc.data?.type) && (hasHtmlName(doc.name) || hasHtmlName(doc.data?.name)));
 
 export const useSuperdocStore = defineStore('superdoc', () => {
   const currentConfig = ref(null);
@@ -187,6 +209,9 @@ export const useSuperdocStore = defineStore('superdoc', () => {
   const _initializeDocumentData = async (doc) => {
     // Normalize any uploader-specific wrapper to a native File/Blob upfront
     doc = normalizeDocumentEntry(doc);
+    if (isHtmlDocument(doc)) {
+      throw new Error('SuperDoc: HTML document viewing is not supported. Open a DOCX or PDF document.');
+    }
     if (currentConfig.value?.html) doc.html = currentConfig.value.html;
 
     // Use docx as default if no type provided

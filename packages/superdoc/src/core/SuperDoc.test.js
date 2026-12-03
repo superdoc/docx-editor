@@ -210,6 +210,10 @@ describe('SuperDoc core', () => {
     vi.clearAllMocks();
   });
 
+  it('lists DOCX and PDF as the allowed document types', () => {
+    expect(SuperDoc.allowedTypes).toEqual([DOCX, PDF]);
+  });
+
   it('normalizes document and mounts app', async () => {
     const { app, superdocStore } = createAppHarness();
     const config = {
@@ -2389,7 +2393,7 @@ describe('SuperDoc core', () => {
           // Blob
           { document: new Blob(['test'], { type: DOCX }) },
           // Config object
-          { document: { data: new Blob(['test']), name: 'test.html', type: 'text/html' } },
+          { document: { data: new Blob(['test']), name: 'test.pdf', type: 'application/pdf' } },
         ];
 
         for (const config of testCases) {

@@ -134,7 +134,7 @@
     "eventemitter3": "catalog:",
     "he": "catalog:",
     "jszip": "catalog:",
-    "lodash": "^4.17.21",
+    "lodash-es": "^4.18.1",
     "prosemirror-commands": "catalog:",
     "prosemirror-dropcursor": "catalog:",
     "prosemirror-gapcursor": "catalog:",

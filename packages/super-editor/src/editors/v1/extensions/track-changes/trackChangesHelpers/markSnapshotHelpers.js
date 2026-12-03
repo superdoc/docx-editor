@@ -1,4 +1,4 @@
-import { isEqual, isMatch } from 'lodash';
+import { isEqual, isMatch } from 'lodash-es';
 
 /**
  * @param {import('./types.js').Attrs} [attrs]

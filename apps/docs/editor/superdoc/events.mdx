@@ -474,8 +474,6 @@ When the fit-width calculation changes. Pixel-level width changes that do not af
 - `documentWidth` - the widest document page width in pixels at 100% zoom (zoom-independent; DOCX from laid-out pages with page-styles fallback, PDF from rendered pages)
 - `fitZoom` - the unclamped zoom percentage that fits the page into the available width
 
-HTML documents reflow to the container, so an HTML-only instance reports no metrics.
-
 For most use cases, prefer [`zoom.mode: 'fit-width'`](/editor/superdoc/configuration#param-zoom). Subscribe to this event only when you want to apply custom zoom behavior.
 
 <CodeGroup>

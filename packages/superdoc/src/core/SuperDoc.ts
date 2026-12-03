@@ -5,7 +5,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { markRaw, toRaw } from 'vue';
 import { HocuspocusProviderWebsocket } from '@hocuspocus/provider';
 
-import { DOCX, PDF, HTML, getActorIdentityKey, normalizeActorEmail } from '@superdoc/common';
+import { DOCX, PDF, getActorIdentityKey, normalizeActorEmail } from '@superdoc/common';
 import { SuperToolbar, createZip, seedEditorStateToYDoc, onCollaborationProviderSynced } from '@superdoc/super-editor';
 import { SuperComments } from '../components/CommentsLayer/commentsList/super-comments-list.js';
 import { resolveFitWidthOptions } from '../composables/use-viewport-fit.js';
@@ -221,7 +221,7 @@ function isCommandCapableV1LegacyProjection(projection: unknown): projection is 
  * @class
  */
 export class SuperDoc extends EventEmitter<SuperDocEventMap> {
-  static allowedTypes = [DOCX, PDF, HTML];
+  static allowedTypes = [DOCX, PDF];
 
   #destroyed = false;
 

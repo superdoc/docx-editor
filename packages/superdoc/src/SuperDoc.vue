@@ -32,7 +32,7 @@ import useSelection from '@superdoc/helpers/use-selection';
 import { useSuperdocStore } from '@superdoc/stores/superdoc-store';
 import { useCommentsStore } from '@superdoc/stores/comments-store';
 
-import { DOCX, PDF, HTML } from '@superdoc/common';
+import { DOCX, PDF } from '@superdoc/common';
 import { composeAuthorColorResolver } from '@superdoc/contracts';
 import {
   SuperEditor,
@@ -42,7 +42,6 @@ import {
   TrackChangesBasePluginKey,
 } from '@superdoc/super-editor';
 import { ySyncPluginKey } from 'y-prosemirror';
-import HtmlViewer from './components/HtmlViewer/HtmlViewer.vue';
 import useComment from './components/CommentsLayer/use-comment';
 import AiLayer from './components/AiLayer/AiLayer.vue';
 import { useSelectedText } from './composables/use-selected-text';
@@ -1969,15 +1968,6 @@ const getPDFViewer = () => {
             :options="{ ...editorOptions(doc), rulers: doc.rulers }"
             @editor-ready="onEditorReady"
             @pageMarginsChange="handleSuperEditorPageMarginsChange(doc, $event)"
-          />
-
-          <!-- omitting field props -->
-          <HtmlViewer
-            v-if="doc.type === HTML"
-            @ready="(id) => handleDocumentReady(id, null)"
-            @selection-change="handleSelectionChange"
-            :file-source="doc.data"
-            :document-id="doc.id"
           />
         </div>
       </div>

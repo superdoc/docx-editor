@@ -6,6 +6,7 @@ export const DIRECTIVE =
   /^(?:\/\/\/?|\/\*+)\s*(?:@ts-(?:expect-error|ignore|check|nocheck)\b|[@#]__PURE__|[@#]__NO_SIDE_EFFECTS__|@vitest-environment\b|@vite-ignore\b|@jsxImportSource\b|webpack[A-Z]\w*:|(?:eslint|oxlint)-(?:disable|enable)\b|prettier-ignore\b|<reference\s)/;
 export const TICKET_REFERENCE = /^\/\/ SD-\d+: \S.*$/;
 export const JSDOC = /^\/\*\*(?!\/)[\s\S]*\*\/$/;
+export const REGION_MARKER = /^\/\/ #(?:region [a-z0-9-]{1,32}|endregion)$/;
 export const PUBLIC_TYPE_SURFACES: ReadonlySet<string> = new Set([
   'packages/superdoc/src/core/types/index.ts',
   'packages/superdoc/src/public/ui/types.ts',
@@ -64,10 +65,13 @@ export interface CommentFacts {
   inPublicTypeSurface: boolean;
   documentsPublicApi?: boolean;
   publicApiJsdoc?: boolean;
+  regionMarkers?: boolean;
+  ownLine?: boolean;
 }
 
 export interface NoCommentsOptions {
   publicApiJsdoc?: boolean;
+  regionMarkers?: boolean;
 }
 
 export function keptReason(text: string): string | undefined {
@@ -82,7 +86,10 @@ export function isAllowedComment({
   inPublicTypeSurface,
   documentsPublicApi = false,
   publicApiJsdoc = false,
+  regionMarkers = false,
+  ownLine = false,
 }: CommentFacts): boolean {
+  if (regionMarkers && ownLine && REGION_MARKER.test(text)) return true;
   if (DIRECTIVE.test(text)) return !text.includes(RULE_NAME);
   if (standalone && TICKET_REFERENCE.test(text)) return true;
   if (keptReason(text) !== undefined) return true;
@@ -147,10 +154,22 @@ function isStandalone(comments: readonly Comment[], index: number): boolean {
   );
 }
 
+function isOnOwnLine(text: string, comment: Comment): boolean {
+  const lineStart = Math.max(text.lastIndexOf('\n', comment.start - 1), text.lastIndexOf('\r', comment.start - 1)) + 1;
+  return text.slice(lineStart, comment.start).trim() === '';
+}
+
+function isRegionMarker(text: string, comment: Comment, sourceText: string): boolean {
+  return REGION_MARKER.test(text) && isOnOwnLine(sourceText, comment);
+}
+
 function readOptions(options: readonly unknown[]): NoCommentsOptions {
   const first = options[0];
   if (typeof first !== 'object' || first === null) return {};
-  return { publicApiJsdoc: 'publicApiJsdoc' in first && first.publicApiJsdoc === true };
+  return {
+    publicApiJsdoc: 'publicApiJsdoc' in first && first.publicApiJsdoc === true,
+    regionMarkers: 'regionMarkers' in first && first.regionMarkers === true,
+  };
 }
 
 export const noComments = {
@@ -159,14 +178,14 @@ export const noComments = {
     schema: [
       {
         type: 'object',
-        properties: { publicApiJsdoc: { type: 'boolean' } },
+        properties: { publicApiJsdoc: { type: 'boolean' }, regionMarkers: { type: 'boolean' } },
         additionalProperties: false,
       },
     ],
   },
   create(context) {
     const { sourceCode } = context;
-    const { publicApiJsdoc = false } = readOptions(context.options);
+    const { publicApiJsdoc = false, regionMarkers = false } = readOptions(context.options);
     const inPublicTypeSurface = isPublicTypeSurface(context.filename);
     const documenting = new Set<number>();
     const documentingPublicApi = new Set<number>();
@@ -207,13 +226,16 @@ export const noComments = {
       'Program:exit'() {
         const comments = sourceCode.getAllComments().filter((comment) => comment.type !== 'Shebang');
         comments.forEach((comment, index) => {
+          const text = sourceCode.text.slice(comment.start, comment.end);
           const facts: CommentFacts = {
-            text: sourceCode.text.slice(comment.start, comment.end),
+            text,
             standalone: isStandalone(comments, index),
             documentsDeclaration: documenting.has(comment.start),
             inPublicTypeSurface,
             documentsPublicApi: documentingPublicApi.has(comment.start),
             publicApiJsdoc,
+            regionMarkers,
+            ownLine: regionMarkers && isRegionMarker(text, comment, sourceCode.text),
           };
           if (!isAllowedComment(facts)) {
             context.report({

@@ -149,32 +149,9 @@ second standalone Editor.
 Create one controller for each Editor. Pass its extension through `extensions`, not the removed `editorExtensions`
 option. Set `user` to the identity that should author tracked suggestions from this Editor:
 
-```ts
-import { createReviewFindings, isSupersededRefresh } from './review-highlights';
+<include>../../../../snippets/editor/review-findings-setup.ts#example</include>
 
-function showRefreshError(error: unknown): void {
-  if (isSupersededRefresh(error)) return;
-  renderFindingPanel([]);
-  showError(error);
-}
-
-const reviewFindings = createReviewFindings({
-  // Called after an edit moves a finding's anchor and the controller re-resolves it.
-  onFindingsChanged: renderFindingPanel,
-  onFindingsError: showRefreshError,
-});
-
-const superdoc = new SuperDoc({
-  selector: '#editor',
-  document: '/contract.docx',
-  extensions: [reviewFindings.extension],
-  user: { name: 'Review assistant', email: 'review-assistant@example.com' },
-  onReady: ({ superdoc }) => {
-    void reviewFindings.refresh(superdoc.activeEditor?.doc).then(renderFindingPanel, showRefreshError);
-  },
-});
-```
-
+The controller calls `onFindingsChanged` after an edit moves a finding's anchor and it re-resolves the finding.
 Only the newest `refresh()` publishes. `showRefreshError` ignores an older call's expected rejection and reports real
 failures through your application's `showError` handler.
 

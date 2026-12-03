@@ -445,3 +445,38 @@ test('typed JSDoc counts in JavaScript and TypeScript files alike', () => {
     ['<script setup lang="ts">\n/** @type {number} */\nconst n = 1;\n</script>\n', 'vue', 1],
   ]);
 });
+
+test('regionMarkers allows only bare region and endregion line comments, and only when the option is on', () => {
+  const region = '// #region example\nconst docx = 1;\n// #endregion\nexport { docx };\n';
+  const longest = `// #region ${'a'.repeat(32)}\nconst docx = 1;\n// #endregion\nexport { docx };\n`;
+  const rule = ['warn', { regionMarkers: true }];
+  countLines(
+    [
+      [region, 'ts', 0],
+      [longest, 'ts', 0],
+      [`// #region ${'a'.repeat(33)}\nconst a = 1;\n// #endregion\nexport { a };\n`, 'ts', 1],
+      ['// #region return-the-docx-bytes-without-a-download\nconst a = 1;\n// #endregion\nexport { a };\n', 'ts', 1],
+      ['// #region export-bytes\nconst a = 1;\n// #endregion export-bytes\nexport { a };\n', 'ts', 1],
+      ['// #region Example\nconst a = 1;\n// #endregion\nexport { a };\n', 'ts', 1],
+      ['// #region example shows the bytes\nconst a = 1;\n// #endregion\nexport { a };\n', 'ts', 1],
+      ['// #region example\nconst a = 1;\n// #endregion example, done\nexport { a };\n', 'ts', 1],
+      ['/* #region example */\nconst a = 1;\n/* #endregion */\nexport { a };\n', 'ts', 2],
+      ['//#region example\nconst a = 1;\n//  #endregion\nexport { a };\n', 'ts', 2],
+      ['const a = 1; // #region example\n// #endregion\nexport { a };\n', 'ts', 1],
+      ['const a = 1;\r\n  // #region example\r\nconst b = 1;\r\n  // #endregion\r\nexport { a, b };\r\n', 'ts', 0],
+      ['const a = 1;\r\nconst b = 1; // #region example\r\n// #endregion\r\nexport { a, b };\r\n', 'ts', 1],
+      ['// #region\nconst a = 1;\n// #endregion\nexport { a };\n', 'ts', 1],
+    ],
+    rule,
+  );
+  countLines([[region, 'ts', 2]]);
+});
+
+test('isAllowedComment keeps a region marker only on its own line with the option on', () => {
+  assert.equal(isAllowedComment(facts('// #region example', { regionMarkers: true, ownLine: true })), true);
+  assert.equal(isAllowedComment(facts('// #endregion', { regionMarkers: true, ownLine: true })), true);
+  assert.equal(isAllowedComment(facts('// #endregion example', { regionMarkers: true, ownLine: true })), false);
+  assert.equal(isAllowedComment(facts('// #region example', { regionMarkers: true, ownLine: false })), false);
+  assert.equal(isAllowedComment(facts('// #region example', { regionMarkers: false, ownLine: true })), false);
+  assert.equal(isAllowedComment(facts('// #region example: the bytes', { regionMarkers: true, ownLine: true })), false);
+});

@@ -1,7 +1,7 @@
 'use client';
 
 import { FileSearch, LocateFixed, Sparkles, Trash2, WandSparkles, X } from 'lucide-react';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import type { SuperDocVisualHandle, SuperDocVisualTarget, UIConfig } from 'superdoc';
 import type { SelectionCapture, SelectionSlice, SelectionTarget, TextTarget, ZoomSlice } from 'superdoc/ui';
 import { CollapsibleEditorPreview } from './collapsible-editor-preview';
@@ -176,46 +176,54 @@ export function CustomSelectionDemo({ reviewFindings = false }: CustomSelectionD
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [zoom, setZoom] = useState<ZoomSlice>(INITIAL_ZOOM);
 
-  const positionPrompt = useCallback((nextCapture = captureRef.current) => {
-    const instance = instanceRef.current;
-    const documentElement = documentRef.current;
-    const editorElement = mountRef.current;
-    const target = nextCapture?.selectionTarget ?? nextCapture?.target;
-    if (!instance || !documentElement || !editorElement || !target) {
-      setPromptPosition(null);
-      return;
-    }
-
-    const geometry = instance.ui.viewport.getRect({ target, relativeTo: documentElement });
-    if (!geometry.found || !geometry.rect) {
-      setPromptPosition(null);
-      setGeometryMessage('The captured text is not currently painted. Scroll it into view.');
-      return;
-    }
-
-    const documentBounds = documentElement.getBoundingClientRect();
-    const editorBounds = editorElement.getBoundingClientRect();
-    const visibleTop = editorBounds.top - documentBounds.top;
-    const visibleBottom = editorBounds.bottom - documentBounds.top;
-    const visibleLeft = editorBounds.left - documentBounds.left;
-    const visibleRight = editorBounds.right - documentBounds.left;
-    const anchorRect = geometry.rects.find(
-      (rect) =>
-        rect.bottom >= visibleTop &&
-        rect.top <= visibleBottom &&
-        rect.right >= visibleLeft &&
-        rect.left <= visibleRight,
-    );
-    if (!anchorRect) {
-      setPromptPosition(null);
-      setGeometryMessage('The captured text is outside the visible area. Scroll back to show its prompt.');
-      return;
-    }
-
-    setGeometryMessage(null);
-
-    setPromptPosition({});
+  const hidePrompt = useCallback(() => {
+    if (promptRef.current) restoreComposerFocusRef.current = promptControlName(promptRef.current);
+    setPromptPosition(null);
   }, []);
+
+  const positionPrompt = useCallback(
+    (nextCapture = captureRef.current) => {
+      const instance = instanceRef.current;
+      const documentElement = documentRef.current;
+      const editorElement = mountRef.current;
+      const target = nextCapture?.selectionTarget ?? nextCapture?.target;
+      if (!instance || !documentElement || !editorElement || !target) {
+        hidePrompt();
+        return;
+      }
+
+      const geometry = instance.ui.viewport.getRect({ target, relativeTo: documentElement });
+      if (!geometry.found || !geometry.rect) {
+        hidePrompt();
+        setGeometryMessage('The captured text is not currently painted. Scroll it into view.');
+        return;
+      }
+
+      const documentBounds = documentElement.getBoundingClientRect();
+      const editorBounds = editorElement.getBoundingClientRect();
+      const visibleTop = editorBounds.top - documentBounds.top;
+      const visibleBottom = editorBounds.bottom - documentBounds.top;
+      const visibleLeft = editorBounds.left - documentBounds.left;
+      const visibleRight = editorBounds.right - documentBounds.left;
+      const anchorRect = geometry.rects.find(
+        (rect) =>
+          rect.bottom >= visibleTop &&
+          rect.top <= visibleBottom &&
+          rect.right >= visibleLeft &&
+          rect.left <= visibleRight,
+      );
+      if (!anchorRect) {
+        hidePrompt();
+        setGeometryMessage('The captured text is outside the visible area. Scroll back to show its prompt.');
+        return;
+      }
+
+      setGeometryMessage(null);
+
+      setPromptPosition({});
+    },
+    [hidePrompt],
+  );
 
   const refreshFindings = useCallback(async (instance = instanceRef.current): Promise<boolean> => {
     const refreshId = (refreshIdRef.current += 1);
@@ -415,6 +423,7 @@ export function CustomSelectionDemo({ reviewFindings = false }: CustomSelectionD
         captureKeyRef.current = nextKey;
         setCapture(nextCapture);
         if (targetChanged) {
+          restoreComposerFocusRef.current = null;
           composerOpenRef.current = false;
           setIsComposerOpen(false);
           setPrompt('');
@@ -487,13 +496,6 @@ export function CustomSelectionDemo({ reviewFindings = false }: CustomSelectionD
     const frame = requestAnimationFrame(() => positionPrompt(capture));
     return () => cancelAnimationFrame(frame);
   }, [answer, capture, isComposerOpen, isPromptVisible, positionPrompt]);
-
-  useLayoutEffect(() => {
-    if (!isPromptVisible) return undefined;
-    return () => {
-      restoreComposerFocusRef.current = promptControlName(promptRef.current);
-    };
-  }, [isPromptVisible]);
 
   useEffect(() => {
     const composerJustOpened = isComposerOpen && !wasComposerOpenRef.current;

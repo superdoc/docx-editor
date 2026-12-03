@@ -3,15 +3,20 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { access, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { basename, extname, join } from 'node:path';
+import { basename, extname, join, relative } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { test } from 'node:test';
+import { test, type TestContext } from 'node:test';
 import ts from 'typescript';
 import { loader, type MetaData, type VirtualFile } from 'fumadocs-core/source';
+import type { ReactNode } from 'react';
 import type { PermissionResolverParams, ProofingSegment } from 'superdoc';
 import type { SelectionSlice, SelectionTarget, SliceStatus } from 'superdoc/ui';
 import type { DocumentApiReferenceModel } from '../lib/document-api-reference/types.ts';
 import { isRecord } from '../lib/object-guards.ts';
+import { callable, importWithFakes, setGlobals } from './support/snippet-modules.mts';
+import { openSelectionPromptApp, rect, type Rect, type SelectionPromptSurface } from './support/selection-prompt.mts';
+import { openDemo } from './support/demo-runtime.mts';
+import { openReviewFindingsDemo } from './support/review-findings-demo.mts';
 
 type JsonRecord = Record<string, unknown>;
 
@@ -489,6 +494,7 @@ const generatedCommentInteractionConfigUrl = new URL(
 const superdocCoreTypesUrl = new URL('../../../packages/superdoc/src/core/types/index.ts', import.meta.url);
 const reviewHighlightsExampleUrl = new URL('../snippets/editor/review-highlights.ts', import.meta.url);
 const reviewHighlightsPageUrl = new URL('../content/docs/editor/custom-ui/review-highlights.mdx', import.meta.url);
+const reviewFindingsSetupUrl = new URL('../snippets/editor/review-findings-setup.ts', import.meta.url);
 const commentThreadExampleUrl = new URL('../snippets/document-api/comment-thread.ts', import.meta.url);
 const documentStorageExampleUrl = new URL('../snippets/editor/document-storage.ts', import.meta.url);
 const reactDocumentStorageExampleUrl = new URL('../snippets/editor/react-document-storage.tsx', import.meta.url);
@@ -503,28 +509,12 @@ async function readContractOperationIds() {
   return new Set<string>(OPERATION_IDS);
 }
 
-function compileImageMimeNormalizer(example: string) {
-  const source = example.match(/function withImageMimeType\(file: File\): Blob \{[\s\S]*?\n\}/u)?.[0];
-  assert.ok(source, 'The toolbar example must define withImageMimeType.');
-  const javascript = ts.transpileModule(source, {
-    compilerOptions: { target: ts.ScriptTarget.ES2022 },
-  }).outputText;
-  return Function(`${javascript}\nreturn withImageMimeType;`)();
-}
+const selectionPromptSurfaces: SelectionPromptSurface[] = ['Vanilla', 'React', 'Demo'];
 
-function compileReviewFindingsController(example: string, exportName = 'createReviewFindings') {
-  const javascript = ts.transpileModule(example, {
-    compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
-  }).outputText;
-  const module = { exports: {} };
-  const require = (id: string) => {
-    if (id === 'superdoc') return { defineSuperDocExtension: (extension: unknown) => extension };
-    if (id.endsWith('.css')) return {};
-    throw new Error(`Unexpected review findings import: ${id}`);
-  };
-  Function('require', 'module', 'exports', javascript)(require, module, module.exports);
-  return Reflect.get(module.exports, exportName);
-}
+const reviewHighlights: object = await importWithFakes(reviewHighlightsExampleUrl, {
+  superdoc: { defineSuperDocExtension: (extension: unknown) => extension },
+});
+const createReviewFindings = Reflect.get(reviewHighlights, 'createReviewFindings');
 
 type FindingPayload = {
   kind: string;
@@ -938,58 +928,96 @@ test('the tracked-change guide uses the real built-in review controls', async ()
   assert.doesNotMatch(demo, /sd-editor-demo-review-controls/u);
 });
 
-test('the toolbar guide preserves the built-in image upload workflow', async () => {
-  const [page, vanillaExample, reactExample, redirectsConfig] = await Promise.all([
+function isComponent(value: unknown): value is () => ReactNode {
+  return typeof value === 'function';
+}
+
+type ToolbarUploadSurface = { handleImageUpload: unknown; ui: unknown };
+
+async function focusedToolbarSurfaces(t: TestContext): Promise<Array<[string, ToolbarUploadSurface]>> {
+  const surfaces: Array<[string, ToolbarUploadSurface]> = [];
+  const capture = (label: string) => (options: { handleImageUpload?: unknown; ui?: unknown }) => {
+    surfaces.push([label, { handleImageUpload: options.handleImageUpload, ui: options.ui }]);
+  };
+  setGlobals(t, { window: { addEventListener() {} } });
+  const captureVanilla = capture('Vanilla');
+  await importWithFakes(focusedToolbarExampleUrl, {
+    superdoc: {
+      SuperDoc: class {
+        constructor(options: { handleImageUpload?: unknown; ui?: unknown }) {
+          captureVanilla(options);
+        }
+      },
+    },
+  });
+  const captureReact = capture('React');
+  const reactExample = await importWithFakes(focusedReactToolbarExampleUrl, {
+    '@superdoc/react': {
+      SuperDocEditor: (props: { handleImageUpload?: unknown; ui?: unknown }) => {
+        captureReact(props);
+        return null;
+      },
+    },
+  });
+  const [{ createElement }, { renderToStaticMarkup }] = await Promise.all([
+    import('react'),
+    import('react-dom/server'),
+  ]);
+  const App = reactExample.default;
+  assert.ok(isComponent(App), 'the React toolbar example must export its App component');
+  renderToStaticMarkup(createElement(App));
+  assert.deepEqual(
+    surfaces.map(([label]) => label),
+    ['Vanilla', 'React'],
+  );
+  return surfaces;
+}
+
+test('the toolbar guide preserves the built-in image upload workflow', async (t) => {
+  const [page, redirectsConfig] = await Promise.all([
     readFile(builtInToolbarPageUrl, 'utf8'),
-    readFile(focusedToolbarExampleUrl, 'utf8'),
-    readFile(focusedReactToolbarExampleUrl, 'utf8'),
     readRedirectsConfig(redirectsConfigUrl),
   ]);
+  const { Window } = await import('happy-dom');
+  const browserWindow = new Window();
+  t.after(() => browserWindow.happyDOM.close());
+  setGlobals(t, { FileReader: browserWindow.FileReader });
 
-  for (const example of [vanillaExample, reactExample]) {
-    assert.match(example, /center: \[[^\]]*'image'/u);
-    assert.match(example, /handleImageUpload/u);
-    assert.match(example, /new FileReader\(\)/u);
-    assert.match(example, /file\.slice\(0, file\.size, 'image\/png'\)/u);
-    assert.match(example, /file\.slice\(0, file\.size, 'image\/jpeg'\)/u);
-    assert.match(example, /readAsDataURL\(withImageMimeType\(file\)\)/u);
-    assert.doesNotMatch(example, /URL\.(?:create|revoke)ObjectURL/u);
-
-    const withImageMimeType = compileImageMimeNormalizer(example);
-    const typedPng = { name: 'typed.png', size: 4, type: 'image/png' };
-    const typedJpeg = { name: 'typed.jpg', size: 4, type: 'image/jpeg' };
-    assert.equal(withImageMimeType(typedPng), typedPng);
-    assert.equal(withImageMimeType(typedJpeg), typedJpeg);
-
-    const sliceCalls: Array<{ start: number; end: number; type: string }> = [];
-    const emptyTypeFile = (name: string) => ({
-      name,
-      size: 4,
-      type: '',
-      slice(start: number, end: number, type: string) {
-        sliceCalls.push({ start, end, type });
-        return { type };
-      },
-    });
-    assert.deepEqual(withImageMimeType(emptyTypeFile('scan.PNG')), { type: 'image/png' });
-    assert.deepEqual(withImageMimeType(emptyTypeFile('photo.JpEg')), { type: 'image/jpeg' });
-    assert.deepEqual(sliceCalls, [
-      { start: 0, end: 4, type: 'image/png' },
-      { start: 0, end: 4, type: 'image/jpeg' },
-    ]);
-    assert.throws(() => withImageMimeType({ name: 'notes.txt', size: 4, type: '' }), /PNG or JPEG/u);
-    assert.throws(() => withImageMimeType({ name: 'notes.png', size: 4, type: 'text/plain' }), /PNG or JPEG/u);
+  for (const [label, surface] of await focusedToolbarSurfaces(t)) {
+    assert.ok(
+      strings(at(surface.ui, 'toolbar', 'items', 'center'), `${label} toolbar center items`).includes('image'),
+      `${label}: the toolbar shows the image button`,
+    );
+    const { handleImageUpload } = surface;
+    assert.ok(typeof handleImageUpload === 'function', `${label}: the example passes handleImageUpload`);
+    const upload = async (file: unknown): Promise<unknown> => handleImageUpload(file);
 
     const bytes = new Uint8Array([0, 127, 128, 255]);
-    for (const [name, type] of [
-      ['scan.PNG', 'image/png'],
-      ['photo.JpEg', 'image/jpeg'],
+    const encoded = Buffer.from(bytes).toString('base64');
+    for (const [name, type, expectedType] of [
+      ['typed.png', 'image/png', 'image/png'],
+      ['typed.jpg', 'image/jpeg', 'image/jpeg'],
+      ['legacy.jpg', 'image/jpg', 'image/jpg'],
+      ['scan.PNG', '', 'image/png'],
+      ['photo.JpEg', '', 'image/jpeg'],
+      ['photo.jpg', '', 'image/jpeg'],
     ]) {
-      const file = new File([bytes], name);
-      const normalized = withImageMimeType(file);
-      assert.equal(normalized.type, type);
-      assert.equal(normalized.size, file.size);
-      assert.deepEqual(new Uint8Array(await normalized.arrayBuffer()), bytes);
+      assert.equal(
+        await upload(new browserWindow.File([bytes], name, { type })),
+        `data:${expectedType};base64,${encoded}`,
+        `${label}: ${name} uploads as an embedded ${expectedType} data URL`,
+      );
+    }
+    for (const [name, type] of [
+      ['notes.txt', ''],
+      ['notes.png', 'text/plain'],
+      ['drawing.gif', 'image/gif'],
+    ]) {
+      await assert.rejects(
+        upload(new browserWindow.File([bytes], name, { type })),
+        /Choose a PNG or JPEG image\./u,
+        `${label}: ${name} is refused`,
+      );
     }
   }
 
@@ -1225,65 +1253,154 @@ test('the review findings app wires a complete standalone workflow', async () =>
   assert.match(html, /src="\/src\/main.ts"/u);
 });
 
-test('the review app serializes actions and recovers after a failure', async () => {
-  const source = await readFile(new URL('../snippets/editor/review-findings-app.ts', import.meta.url), 'utf8');
-  const parsed = ts.createSourceFile('review-findings-app.ts', source, ts.ScriptTarget.Latest, true);
-  const actionRunner = parsed.statements.find((node) => ts.isFunctionDeclaration(node) && node.name?.text === 'run');
-  assert.ok(actionRunner);
-  const compiled = ts.transpileModule(actionRunner.getText(parsed), {
-    compilerOptions: { target: ts.ScriptTarget.ES2022 },
-  }).outputText;
-  const errors: unknown[] = [];
-  const app = new Function(
-    'renderControls',
-    'renderFindings',
-    'showError',
-    `
-    let pending = false;
-    let ready = false;
-    const rows = [];
-    ${compiled}
-    return { run, setReady: () => { ready = true; }, isPending: () => pending };
-  `,
-  )(
-    () => {},
-    () => {},
-    (error: unknown) => errors.push(error),
+test('the review app serializes actions and recovers after a failure', async (t) => {
+  const { Window } = await import('happy-dom');
+  const browserWindow = new Window();
+  t.after(() => browserWindow.happyDOM.close());
+  browserWindow.document.body.innerHTML = await readFile(
+    new URL('../snippets/editor/review-findings-app.html', import.meta.url),
+    'utf8',
   );
+  setGlobals(t, { window: browserWindow, document: browserWindow.document });
 
-  let calls = 0;
-  await app.run(async () => {
-    calls += 1;
+  const exports: Array<{ release: () => void; fail: (error: Error) => void }> = [];
+  let onReady: () => void = () => {};
+  await importWithFakes(new URL('../snippets/editor/review-findings-app.ts', import.meta.url), {
+    superdoc: {
+      defineSuperDocExtension: (extension: unknown) => extension,
+      SuperDoc: class {
+        activeEditor = {
+          doc: { metadata: { list: async () => ({ evaluatedRevision: 1, items: [] }), get: async () => null } },
+        };
+        ui = {
+          selection: { getSnapshot: () => ({ empty: true }), observe: () => () => {}, capture: () => null },
+        };
+        constructor(options: { extensions?: unknown; onReady?: unknown }) {
+          for (const extension of list(options.extensions, 'extensions')) {
+            const activate = at(extension, 'activate');
+            assert.ok(typeof activate === 'function', 'the review extension must activate');
+            activate.call(extension, createReviewFindingsContext());
+          }
+          const ready = options.onReady;
+          assert.ok(typeof ready === 'function', 'the app must wait for onReady');
+          onReady = () => ready();
+        }
+        export() {
+          return new Promise<void>((release, fail) => exports.push({ release: () => release(), fail }));
+        }
+        destroy() {}
+      },
+    },
   });
-  assert.equal(calls, 0, 'actions wait for readiness');
-  app.setReady();
-  let release: (value?: unknown) => void = () => {};
-  const deferred = new Promise((resolve) => {
-    release = resolve;
-  });
-  const first = app.run(async () => {
-    calls += 1;
-    await deferred;
-  });
-  assert.equal(app.isPending(), true);
-  await app.run(async () => {
-    calls += 1;
-  });
-  assert.equal(calls, 1, 'a second click cannot dispatch another action');
-  release();
-  await first;
-  assert.equal(app.isPending(), false);
 
-  const failure = new Error('Save failed');
-  await app.run(async () => {
-    throw failure;
+  const download = browserWindow.document.querySelector('#download');
+  const status = browserWindow.document.querySelector('#status');
+  assert.ok(download instanceof browserWindow.HTMLButtonElement && status);
+  const settle = () => new Promise((resolve) => setImmediate(resolve));
+
+  download.click();
+  assert.equal(exports.length, 0, 'actions wait for readiness');
+  onReady();
+  await settle();
+  assert.equal(status.textContent, 'Select one short paragraph, then ask AI.');
+  assert.equal(download.disabled, false);
+
+  download.click();
+  assert.equal(exports.length, 1);
+  assert.equal(download.disabled, true, 'a pending action locks the controls');
+  download.click();
+  assert.equal(exports.length, 1, 'a second click cannot dispatch another action');
+  exports[0].release();
+  await settle();
+  assert.equal(status.textContent, 'DOCX downloaded.');
+  assert.equal(download.disabled, false);
+
+  download.click();
+  exports[1].fail(new Error('Export failed'));
+  await settle();
+  assert.equal(status.textContent, 'Export failed', 'the reader sees the failure');
+  assert.equal(download.disabled, false, 'failures release the action lock');
+  download.click();
+  assert.equal(exports.length, 3, 'the reader can retry');
+});
+
+const regionMarker = /^\s*(?:\/\/|#|<!--|\/\*)\s*#?region\b\s*(.*?)\s*(?:-->|\*\/)?$/u;
+const regionInclude = /<include[^>]*>([^<#]+)#([^<]+)<\/include>/gu;
+const docsRoot = fileURLToPath(new URL('..', import.meta.url));
+
+function regionNames(source: string): string[] {
+  return source.split('\n').flatMap((line) => {
+    const name = regionMarker.exec(line)?.[1];
+    return name === undefined ? [] : [name];
   });
-  assert.deepEqual(errors, [failure]);
-  assert.equal(app.isPending(), false, 'failures release the action lock');
-  await app.run(async () => {
-    calls += 1;
+}
+
+async function filesUnder(directory: string, extensions?: readonly string[]): Promise<string[]> {
+  const entries = await readdir(directory, { recursive: true, withFileTypes: true });
+  return entries
+    .filter((entry) => entry.isFile() && (!extensions || extensions.includes(extname(entry.name))))
+    .map((entry) => join(entry.parentPath, entry.name));
+}
+
+test('every snippet region is shown on a page and every region include names exactly one region', async () => {
+  const snippetRegions = new Set<string>();
+  for (const file of await filesUnder(join(docsRoot, 'snippets'))) {
+    for (const name of regionNames(await readFile(file, 'utf8')))
+      snippetRegions.add(`${relative(docsRoot, file)}#${name}`);
+  }
+  const included = new Set<string>();
+  const unresolved: string[] = [];
+  for (const page of await filesUnder(join(docsRoot, 'content'), ['.md', '.mdx'])) {
+    for (const [, target = '', name = ''] of (await readFile(page, 'utf8')).matchAll(regionInclude)) {
+      const file = fileURLToPath(new URL(target.trim(), pathToFileURL(page)));
+      const region = `${relative(docsRoot, file)}#${name}`;
+      const matches = regionNames(await readFile(file, 'utf8')).filter((found) => found === name).length;
+      if (matches !== 1) unresolved.push(`${relative(docsRoot, page)} includes ${region}, found ${matches}`);
+      included.add(region);
+    }
+  }
+  assert.ok(included.size > 0, 'the guides include snippet regions');
+  assert.deepEqual(unresolved, []);
+  assert.deepEqual(
+    [...snippetRegions].filter((region) => !included.has(region)),
+    [],
+  );
+});
+
+test('each snippet import loads its shared review controller with its own superdoc fake', async (t) => {
+  const { Window } = await import('happy-dom');
+  const browserWindow = new Window();
+  t.after(() => browserWindow.happyDOM.close());
+  browserWindow.document.body.innerHTML = await readFile(
+    new URL('../snippets/editor/review-findings-app.html', import.meta.url),
+    'utf8',
+  );
+  setGlobals(t, {
+    window: browserWindow,
+    document: browserWindow.document,
+    renderFindingPanel: () => {},
+    showError: () => {},
   });
-  assert.equal(calls, 2, 'the reader can retry');
+  const fakeSuperdoc = (name: string, registered: unknown[]) => ({
+    defineSuperDocExtension: (extension: object) => ({ ...extension, fake: name }),
+    SuperDoc: class {
+      constructor(options: { extensions?: unknown }) {
+        registered.push(...list(options.extensions, 'extensions'));
+      }
+    },
+  });
+
+  const setupExtensions: unknown[] = [];
+  await importWithFakes(reviewFindingsSetupUrl, { superdoc: fakeSuperdoc('setup', setupExtensions) });
+  const appExtensions: unknown[] = [];
+  await importWithFakes(new URL('../snippets/editor/review-findings-app.ts', import.meta.url), {
+    superdoc: fakeSuperdoc('app', appExtensions),
+  });
+
+  assert.deepEqual(
+    [...setupExtensions, ...appExtensions].map((extension) => at(extension, 'fake')),
+    ['setup', 'app'],
+  );
 });
 
 test('the custom comments examples replace one surface with a focused workflow', async () => {
@@ -2018,7 +2135,7 @@ test('the theme playground page is reachable and lazy-loads the runtime', async 
   }
 });
 
-test('the theme playground copies only the values that differ from the preset', async () => {
+test('the theme playground copies only the values that differ from the preset', async (context) => {
   const {
     DARK_COLORS,
     LIGHT_DEFAULTS,
@@ -2084,19 +2201,29 @@ test('the theme playground copies only the values that differ from the preset', 
     );
   }
 
-  for (const draft of [untouched, custom, { ...custom, preset: 'docs', appearance: 'dark' } as const]) {
-    const code = renderThemeCode(draft);
+  const directory = await mkdtemp(join(tmpdir(), 'theme-playground-code-'));
+  context.after(() => rm(directory, { recursive: true, force: true }));
+  const drafts = [untouched, custom, { ...custom, preset: 'docs', appearance: 'dark' } as const];
+  for (const [index, draft] of drafts.entries()) {
     const received: { config?: unknown; classes?: unknown[] } = {};
-    const script = ts.transpileModule(code.replace(/^import .*$/mu, ''), {
-      compilerOptions: { target: ts.ScriptTarget.ES2022 },
-    }).outputText;
-    new Function('createTheme', 'document', script)(
-      (config: unknown) => {
-        received.config = config;
-        return 'sd-theme-product';
-      },
-      { documentElement: { classList: { add: (...classes: unknown[]) => (received.classes = classes) } } },
+    const modulePath = join(directory, `theme-${index}.mjs`);
+    await writeFile(
+      modulePath,
+      ts.transpileModule(renderThemeCode(draft), {
+        compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext },
+      }).outputText,
     );
+    setGlobals(context, {
+      document: { documentElement: { classList: { add: (...classes: unknown[]) => (received.classes = classes) } } },
+    });
+    await importWithFakes(pathToFileURL(modulePath), {
+      superdoc: {
+        createTheme: (config: unknown) => {
+          received.config = config;
+          return 'sd-theme-product';
+        },
+      },
+    });
     assert.deepEqual(received.config, toThemeConfig(draft, 'product'));
     assert.deepEqual(received.classes, themeClassList(draft).split(' '));
   }
@@ -2240,147 +2367,70 @@ test('the custom selection examples preserve identity and remeasure geometry', a
   assert.match(react, /geometryStatus \?\? status/u);
 });
 
-test('selection prompt identity changes when text changes at the same offsets', async () => {
-  for (const url of [customSelectionExampleUrl, reactCustomSelectionExampleUrl, customSelectionDemoUrl]) {
-    const source = await readFile(url, 'utf8');
-    const expression = source.match(/JSON\.stringify\([^;]*(?:nextCapture|capture)\.[^;]*\)/u)?.[0];
-    assert.ok(expression, `Missing capture identity in ${url.pathname}`);
-    const keyFor = Function('nextCapture', 'capture', `return ${expression};`);
-    const key = (capture: unknown) => keyFor(capture, capture);
-    const target = { from: 10, to: 20 };
-
-    for (const address of [{ selectionTarget: target }, { target }]) {
-      const original = { ...address, quotedText: 'thirty days', capturedAt: 1 };
-      const recaptured = { ...original, capturedAt: 2 };
-      const edited = { ...recaptured, quotedText: 'ninety days' };
-      assert.equal(key(original), key(recaptured), 'recapturing unchanged context preserves the prompt');
-      assert.notEqual(key(original), key(edited), `${url.pathname}: edited context must reset the prompt`);
+for (const surface of selectionPromptSurfaces) {
+  test(`${surface} selection prompts reset only when the captured text changes`, async (t) => {
+    for (const address of [{ selectionTarget: { from: 10, to: 20 } }, { target: { from: 10, to: 20 } }]) {
+      await t.test(Object.keys(address)[0], async (attempt) => {
+        const app = await openSelectionPromptApp(attempt, surface);
+        await app.select(address, 'thirty days');
+        await app.openComposer();
+        await app.typeQuestion('What does this limit?');
+        await app.select(address, 'thirty days');
+        assert.equal(app.isComposerOpen(), true, 'recapturing unchanged context keeps the composer open');
+        assert.equal(app.question(), 'What does this limit?', 'recapturing unchanged context keeps the question');
+        await app.select(address, 'ninety days');
+        assert.equal(app.isComposerOpen(), false, 'edited context must reset the prompt');
+        await app.openComposer();
+        assert.equal(app.question(), '', 'edited context must clear the question');
+      });
     }
-  }
-});
-
-test('selection prompts hide only when their range is outside the viewport', async () => {
-  const rect = (left: number, top: number, width = 20, height = 20) => ({
-    left,
-    top,
-    right: left + width,
-    bottom: top + height,
-    width,
-    height,
   });
-  const cases: Array<[string, Array<ReturnType<typeof rect>>, boolean]> = [
-    ['inside', [rect(200, 200)], true],
-    ['clipped left', [rect(-30, 200)], false],
-    ['clipped right', [rect(810, 200)], false],
-    ['clipped above', [rect(200, -30)], false],
-    ['clipped below', [rect(200, 610)], false],
-    ['partly visible left', [rect(-10, 200)], true],
-    ['partly visible right', [rect(790, 200)], true],
-    ['later line visible', [rect(200, -30), rect(400, 200)], true],
-    ['later page visible', [rect(200, -900), rect(400, 200)], true],
-    ['all fragments clipped', [rect(200, -30), rect(200, 610)], false],
-  ];
-  for (const url of [customSelectionExampleUrl, reactCustomSelectionExampleUrl, customSelectionDemoUrl]) {
-    const source = await readFile(url, 'utf8');
-    const vanilla = url === customSelectionExampleUrl;
-    const start = source.indexOf('const geometry =');
-    const end = source.indexOf(vanilla ? '\n    };' : '\n  },', start);
-    assert.ok(start > 0 && end > start, `Missing positionPrompt in ${url.pathname}`);
-    const body = source.slice(start, end);
-    for (const [name, rects, visible] of cases) {
-      const element = { getBoundingClientRect: () => rect(0, 0, 800, 600), clientWidth: 800 };
-      const promptCard = { offsetWidth: 100, offsetHeight: 40, hidden: true, style: {}, contains: () => false };
-      const focused: string[] = [];
-      let position: unknown = null;
-      const ui = { viewport: { getRect: () => ({ found: true, rect: rects[0], rects }), getHost: () => element } };
-      const context = {
-        ui,
-        instance: { ui },
-        target: {},
-        documentElement: element,
-        editorElement: element,
-        editorShell: element,
-        editor: element,
-        shell: element,
-        promptCard,
-        promptRef: { current: promptCard },
-        composerOpenRef: { current: false },
-        isComposerOpen: false,
-        status: { textContent: '' },
-        interactionStatus: '',
-        PROMPT_EDGE: 8,
-        PROMPT_GAP: 12,
-        setPromptPosition: (value: unknown) => {
-          position = value;
-        },
-        setPosition: (value: unknown) => {
-          position = value;
-        },
-        setGeometryMessage: () => {},
-        setGeometryStatus: () => {},
-        composer: { hidden: true },
-        question: { focus: () => focused.push('question') },
-        openPromptButton: { focus: () => focused.push('openPrompt') },
-        document: { activeElement: null },
-        restorePromptFocus: false,
-        focusIsUnclaimed: () => true,
-      };
-      Function(...Object.keys(context), body)(...Object.values(context));
-      assert.equal(vanilla ? !promptCard.hidden : position !== null, visible, `${url.pathname}: ${name}`);
-      if (vanilla) {
-        assert.deepEqual(focused, [], `${url.pathname}: ${name} does not steal focus`);
-      }
-      if (name.startsWith('later')) {
-      }
-    }
-  }
-});
+}
 
-test('React selection prompts remeasure when their card remounts', async () => {
-  for (const url of [reactCustomSelectionExampleUrl, customSelectionDemoUrl]) {
-    const source = await readFile(url, 'utf8');
-    assert.match(source, /const isPromptVisible = (?:position|promptPosition) !== null;/u);
-    assert.match(source, /\}, \[isComposerOpen, isPromptVisible\]\);/u);
-    assert.match(source, /composerJustOpened/u);
-    assert.match(source, /restoreComposerFocusRef\.current = promptControlName\(promptRef\.current\);/u);
-    const effect =
-      source.match(/useLayoutEffect\(positionPrompt, \[[^\]]+\]\);/u)?.[0] ??
-      source.match(/useEffect\(\(\) => \{\n    if \(!capture\) return;[\s\S]*?\}, \[[^\]]+\]\);/u)?.[0];
-    assert.ok(effect, `Missing positioning effect in ${url.pathname}`);
-    let previous: unknown[] | undefined;
-    let measured = 0;
-    const runEffect = (callback: () => void, dependencies: unknown[]) => {
-      const last = previous;
-      if (!last || dependencies.some((value, index) => !Object.is(value, last[index]))) callback();
-      previous = dependencies;
-    };
-    const positionPrompt = () => {
-      measured++;
-    };
-    const capture = {};
-    for (const isPromptVisible of [false, true, false, true]) {
-      const before = measured;
-      const scope = {
-        useLayoutEffect: runEffect,
-        useEffect: runEffect,
-        positionPrompt,
-        capture,
-        answer: '',
-        isComposerOpen: true,
-        isPromptVisible,
-        requestAnimationFrame: (callback: () => void) => {
-          callback();
-          return 1;
-        },
-        cancelAnimationFrame() {},
-      };
-      Function(...Object.keys(scope), effect)(...Object.values(scope));
-      if (isPromptVisible) assert.equal(measured, before + 1, `${url.pathname}: measure the newly mounted card`);
-      Function(...Object.keys(scope), effect)(...Object.values(scope));
-      assert.equal(measured, before + 1, 'unchanged visibility must not trigger a render loop');
+const promptVisibilityCases: Array<[string, Rect[], boolean]> = [
+  ['inside', [rect(200, 200)], true],
+  ['clipped left', [rect(-30, 200)], false],
+  ['clipped right', [rect(810, 200)], false],
+  ['clipped above', [rect(200, -30)], false],
+  ['clipped below', [rect(200, 610)], false],
+  ['partly visible left', [rect(-10, 200)], true],
+  ['partly visible right', [rect(790, 200)], true],
+  ['later line visible', [rect(200, -30), rect(400, 200)], true],
+  ['later page visible', [rect(200, -900), rect(400, 200)], true],
+  ['all fragments clipped', [rect(200, -30), rect(200, 610)], false],
+  ['not painted', [], false],
+];
+
+for (const surface of selectionPromptSurfaces) {
+  test(`${surface} selection prompts hide only when their range is outside the viewport`, async (t) => {
+    const app = await openSelectionPromptApp(t, surface);
+    await app.select({ selectionTarget: { from: 10, to: 20 } }, 'thirty days');
+    const before = app.focused();
+    for (const [name, rects, visible] of promptVisibilityCases) {
+      await app.paint(rects);
+      assert.equal(app.isPromptVisible(), visible, name);
+      assert.equal(app.focused(), before, `${name} does not steal focus`);
     }
-  }
-});
+  });
+}
+
+for (const surface of ['React', 'Demo'] satisfies SelectionPromptSurface[]) {
+  test(`${surface} selection prompts remount with an open composer without a render loop`, async (t) => {
+    const app = await openSelectionPromptApp(t, surface);
+    await app.select({ selectionTarget: { from: 10, to: 20 } }, 'thirty days');
+    await app.openComposer();
+    for (const [rects, visible] of [
+      [[rect(200, -30)], false],
+      [[rect(200, 200)], true],
+      [[rect(200, 610)], false],
+      [[rect(400, 300)], true],
+    ] satisfies Array<[Rect[], boolean]>) {
+      await app.paint(rects);
+      assert.equal(app.isPromptVisible(), visible);
+      if (visible) assert.equal(app.isComposerOpen(), true, 'the composer survives the remount');
+    }
+  });
+}
 
 test('the comments guide does not promise the tracked panel continues its interface', async () => {
   const page = await readFile(new URL('../content/docs/editor/custom-ui/comments.mdx', import.meta.url), 'utf8');
@@ -2511,81 +2561,83 @@ test('entityAt migrations reach the detailed selection reference', async () => {
   assert.match(page, /Only tracked-change hits carry it/u);
 });
 
-test('prompt focus restoration yields to a deliberate focus move', async () => {
-  const stripTypes = (code: string) =>
-    code.replace(/:\s*(HTMLElement \| null|string \| null|boolean|string)(?=[,)\s{])/gu, '');
-  for (const url of [reactCustomSelectionExampleUrl, customSelectionDemoUrl]) {
-    const source = await readFile(url, 'utf8');
-    const helpers = ['focusIsUnclaimed', 'promptControlName', 'focusPromptControl']
-      .map((name) => {
-        const found = source.match(new RegExp(`function ${name}\\([\\s\\S]*?\\n\\}`, 'u'));
-        assert.ok(found, `Missing ${name} in ${url.pathname}`);
-        return found[0];
-      })
-      .join('\n');
-    const marker = source.indexOf('const composerJustOpened');
-    const start = source.lastIndexOf('useEffect(() => {', marker);
-    const tail = '}, [isComposerOpen, isPromptVisible]);';
-    const end = source.indexOf(tail, marker) + tail.length;
-    assert.ok(marker > 0 && start > 0 && end > start, `Missing focus effect in ${url.pathname}`);
-    const program = stripTypes(`${helpers}\n${source.slice(start, end)}`);
+const outOfView = [rect(200, -30)];
+const inView = [rect(200, 200)];
 
-    const cases: Array<[string, string | null, boolean, string, string[]]> = [
-      ['a reader who moved on keeps focus', 'close', false, 'elsewhere', []],
-      ['the exact control returns', 'close', false, 'body', ['close']],
-      ['an unknown control falls back', 'gone', false, 'body', ['fallback']],
-      ['closing the composer always lands focus', null, true, 'elsewhere', ['fallback']],
-    ];
-    for (const [name, restoreTarget, closedComposer, activeKind, expected] of cases) {
-      const focused: string[] = [];
-      class FakeElement {
-        label: string;
-        constructor(label: string) {
-          this.label = label;
-        }
-        focus() {
-          focused.push(this.label);
-        }
-        closest() {
-          return this;
-        }
-        getAttribute() {
-          return this.label;
-        }
-      }
-      const body = new FakeElement('body');
-      const controls = new Map([['close', new FakeElement('close')]]);
-      const card = {
-        querySelector: (selector: string) => {
-          const control = selector.match(/"([^"]+)"/u);
-          assert.ok(control, `Unexpected prompt selector ${selector}`);
-          return controls.get(control[1]) ?? null;
-        },
-      };
-      const fallback = { current: new FakeElement('fallback') };
-      const scope = {
-        HTMLElement: FakeElement,
-        useEffect: (callback: () => void) => callback(),
-        isComposerOpen: false,
-        isPromptVisible: true,
-        wasComposerOpenRef: { current: false },
-        restoreComposerFocusRef: { current: restoreTarget },
-        restoreActionFocusRef: { current: closedComposer },
-        actionButtonRef: fallback,
-        questionRef: fallback,
-        promptInputRef: fallback,
-        promptRef: { current: card },
-        document: { activeElement: activeKind === 'body' ? body : new FakeElement('elsewhere'), body },
-      };
-      Function(...Object.keys(scope), program)(...Object.values(scope));
-      assert.deepEqual(focused, expected, `${url.pathname}: ${name}`);
+for (const surface of selectionPromptSurfaces) {
+  test(`${surface} selection prompts return focus to the control the reader left`, async (t) => {
+    for (const composer of [false, true]) {
+      await t.test(composer ? 'composer' : 'actions', async (attempt) => {
+        const app = await openSelectionPromptApp(attempt, surface);
+        await app.select({ selectionTarget: { from: 10, to: 20 } }, 'thirty days');
+        if (composer) await app.openComposer();
+        const name = composer ? 'close' : 'action';
+        app.focus(name);
+        await app.paint(outOfView);
+        assert.equal(app.isPromptVisible(), false);
+        app.window.document.body.focus();
+        await app.paint(inView);
+        assert.equal(app.focused(), name, 'scrolling back restores the control the reader was on');
+      });
     }
-  }
+  });
 
-  const vanilla = await readFile(customSelectionExampleUrl, 'utf8');
-  assert.match(vanilla, /restorePromptFocus = focusedPromptControl\(promptCard\);/u);
-  assert.match(vanilla, /control\.isConnected \? control : composer\.hidden \? openPromptButton : question/u);
-});
+  test(`${surface} selection prompts never take focus back from a reader who moved on`, async (t) => {
+    const app = await openSelectionPromptApp(t, surface);
+    await app.select({ selectionTarget: { from: 10, to: 20 } }, 'thirty days');
+    await app.openComposer();
+    app.focus('close');
+    await app.paint(outOfView);
+    await app.focusElsewhere();
+    await app.paint(inView);
+    assert.equal(app.focused(), 'elsewhere');
+  });
+
+  test(`${surface} selection prompts focus the question on open and the action after closing`, async (t) => {
+    const app = await openSelectionPromptApp(t, surface);
+    await app.select({ selectionTarget: { from: 10, to: 20 } }, 'thirty days');
+    await app.openComposer();
+    assert.equal(app.focused(), 'question');
+    await app.focusElsewhere();
+    await app.closeComposer();
+    assert.equal(app.focused(), 'action', 'closing the composer always lands focus');
+  });
+}
+
+for (const surface of ['React', 'Demo'] satisfies SelectionPromptSurface[]) {
+  test(`${surface} selection prompts fall back when the control the reader left is gone`, async (t) => {
+    for (const composer of [false, true]) {
+      await t.test(composer ? 'composer' : 'actions', async (attempt) => {
+        const app = await openSelectionPromptApp(attempt, surface);
+        await app.select({ selectionTarget: { from: 10, to: 20 } }, 'thirty days');
+        if (composer) await app.openComposer();
+        const card = app.window.document.querySelector('aside');
+        assert.ok(card, 'the prompt card is shown');
+        const removed = app.window.document.createElement('button');
+        removed.setAttribute('data-prompt-control', 'removed');
+        card.append(removed);
+        removed.focus();
+        await app.paint(outOfView);
+        app.window.document.body.focus();
+        await app.paint(inView);
+        assert.equal(app.focused(), composer ? 'question' : 'action');
+      });
+    }
+  });
+
+  test(`${surface} selection prompts forget the hidden card's focus when a new selection replaces it`, async (t) => {
+    const app = await openSelectionPromptApp(t, surface);
+    await app.select({ selectionTarget: { from: 10, to: 20 } }, 'thirty days');
+    await app.openComposer();
+    app.focus('close');
+    await app.paint(outOfView);
+    await app.select({ selectionTarget: { from: 30, to: 40 } }, 'ninety days');
+    app.window.document.body.focus();
+    await app.paint(inView);
+    assert.equal(app.isPromptVisible(), true);
+    assert.equal(app.focused(), 'body', 'the new selection does not pull focus into its card');
+  });
+}
 
 test('the custom selection demo keeps the real editor and AI prompt in one frame', async () => {
   const [page, demo] = await Promise.all(
@@ -2633,10 +2685,14 @@ test('the review findings layout responds to its workspace width', async () => {
 });
 
 test('the review findings guide turns an AI finding into a tracked suggestion', async () => {
-  const [page, demo, example, runtime] = await Promise.all(
-    [reviewHighlightsPageUrl, customSelectionDemoUrl, reviewHighlightsExampleUrl, superdocRuntimeUrl].map((url) =>
-      readFile(url, 'utf8'),
-    ),
+  const [page, setup, demo, example, runtime] = await Promise.all(
+    [
+      reviewHighlightsPageUrl,
+      reviewFindingsSetupUrl,
+      customSelectionDemoUrl,
+      reviewHighlightsExampleUrl,
+      superdocRuntimeUrl,
+    ].map((url) => readFile(url, 'utf8')),
   );
 
   assert.match(page, /title: Turn AI findings into tracked suggestions/u);
@@ -2651,7 +2707,7 @@ test('the review findings guide turns an AI finding into a tracked suggestion', 
   assert.match(page, /Set `user` to the identity that should author tracked suggestions/u);
   assert.match(page, /Track changes[\s\S]*owns navigation and accept\/reject controls/u);
   assert.match(page, /If the same application action[\s\S]*\[Custom commands\]/u);
-  assert.match(page, /onFindingsChanged: renderFindingPanel/u);
+  assert.match(setup, /onFindingsChanged: renderFindingPanel/u);
   assert.match(page, /refuses a selection that the reader edited while the model request was in flight/u);
   assert.match(page, /Only the newest `refresh\(\)` publishes/u);
   assert.match(page, /rejects a selection that spans\nparagraphs/u);
@@ -2706,8 +2762,6 @@ test('the review findings guide refreshes after a rolled-back replacement', asyn
 });
 
 test('rebinding the document retires rows and captures from the previous one', async () => {
-  const example = await readFile(reviewHighlightsExampleUrl, 'utf8');
-  const createReviewFindings = compileReviewFindingsController(example);
   const reviewFindings = createReviewFindings();
   reviewFindings.extension.activate(createReviewFindingsContext());
 
@@ -2746,8 +2800,6 @@ test('rebinding the document retires rows and captures from the previous one', a
 });
 
 test('the review findings controller refuses actions carrying another document', async () => {
-  const example = await readFile(reviewHighlightsExampleUrl, 'utf8');
-  const createReviewFindings = compileReviewFindingsController(example);
   const reviewFindings = createReviewFindings();
 
   reviewFindings.extension.activate(createReviewFindingsContext());
@@ -2807,8 +2859,6 @@ test('the review findings controller refuses actions carrying another document',
 });
 
 test('the review findings controller rejects selections and cards from a replaced document', async () => {
-  const example = await readFile(reviewHighlightsExampleUrl, 'utf8');
-  const createReviewFindings = compileReviewFindingsController(example);
   const reviewFindings = createReviewFindings();
 
   reviewFindings.extension.activate(createReviewFindingsContext());
@@ -2890,8 +2940,7 @@ test('the review findings controller rejects selections and cards from a replace
 
 test('the review findings controller creates a tracked suggestion from the current anchor', async () => {
   let suggestionStatus: unknown;
-  const example = await readFile(reviewHighlightsExampleUrl, 'utf8');
-  const reviewFindings = compileReviewFindingsController(example)();
+  const reviewFindings = createReviewFindings();
   const paintedTargets: unknown[] = [];
   reviewFindings.extension.activate({
     disposables: { add() {} },
@@ -2965,8 +3014,6 @@ test('the review findings controller creates a tracked suggestion from the curre
 });
 
 test('the review findings controller stops accepting actions as soon as its source is torn down', async () => {
-  const example = await readFile(reviewHighlightsExampleUrl, 'utf8');
-  const createReviewFindings = compileReviewFindingsController(example);
   const reviewFindings = createReviewFindings();
 
   const activation = reviewFindings.extension.activate(createReviewFindingsContext());
@@ -3029,8 +3076,7 @@ test('the review findings controller stops accepting actions as soon as its sour
 });
 
 test('the review findings controller refuses a capture that an edit moved', async () => {
-  const example = await readFile(reviewHighlightsExampleUrl, 'utf8');
-  const reviewFindings = compileReviewFindingsController(example)();
+  const reviewFindings = createReviewFindings();
   const ctx = createReviewFindingsContext();
   reviewFindings.extension.activate(ctx);
 
@@ -3061,8 +3107,7 @@ test('the review findings controller refuses a capture that an edit moved', asyn
 });
 
 test('the review findings controller refuses a selection that spans paragraphs', async () => {
-  const example = await readFile(reviewHighlightsExampleUrl, 'utf8');
-  const reviewFindings = compileReviewFindingsController(example)();
+  const reviewFindings = createReviewFindings();
   reviewFindings.extension.activate(createReviewFindingsContext());
 
   const capture = createReviewFindingsCapture();
@@ -3105,36 +3150,44 @@ test('the review findings guide includes the stylesheet its controller imports',
   }
 });
 
-test('the review findings guide ignores superseded refreshes but reports real errors', async () => {
+test('the review findings guide ignores superseded refreshes but reports real errors', async (t) => {
   const page = await readFile(reviewHighlightsPageUrl, 'utf8');
-  const example = await readFile(reviewHighlightsExampleUrl, 'utf8');
-  const handler = page.match(/function showRefreshError\(error: unknown\): void \{[\s\S]*?\n\}/u)?.[0];
-  assert.ok(handler, 'The guide must provide a refresh error handler.');
+  const setup = await readFile(reviewFindingsSetupUrl, 'utf8');
+  assert.ok(page.includes('<include>../../../../snippets/editor/review-findings-setup.ts#example</include>'));
+  const guide = `${page}\n${setup}`;
+  assert.equal((guide.match(/\.then\(renderFindingPanel, showRefreshError\)/gu) ?? []).length, 3);
+  assert.doesNotMatch(guide, /\.then\(renderFindingPanel, showError\)/u);
+
   const errors: unknown[] = [];
   const panels: unknown[] = [];
-  const javascript = ts.transpileModule(handler, {
-    compilerOptions: { target: ts.ScriptTarget.ES2022 },
-  }).outputText;
-  const showRefreshError = Function(
-    'isSupersededRefresh',
-    'showError',
-    'renderFindingPanel',
-    `${javascript}\nreturn showRefreshError;`,
-  )(
-    compileReviewFindingsController(example, 'isSupersededRefresh'),
-    (error: unknown) => errors.push(error),
-    (rows: unknown) => panels.push(rows),
-  );
-  assert.equal((page.match(/\.then\(renderFindingPanel, showRefreshError\)/gu) ?? []).length, 3);
-  assert.doesNotMatch(page, /\.then\(renderFindingPanel, showError\)/u);
+  setGlobals(t, {
+    renderFindingPanel: (rows: unknown) => panels.push(rows),
+    showError: (error: unknown) => errors.push(error),
+  });
+  let options: unknown;
+  await importWithFakes(reviewFindingsSetupUrl, {
+    superdoc: {
+      defineSuperDocExtension: (extension: unknown) => extension,
+      SuperDoc: class {
+        constructor(value: unknown) {
+          options = value;
+        }
+      },
+    },
+  });
+  const configuration = record(options, 'SuperDoc options');
+  const [extension] = list(configuration.extensions, 'extensions');
+  const ctx = createReviewFindingsContext();
+  callable(record(extension, 'review findings extension'), 'activate')(ctx);
+  const onReady = callable(configuration, 'onReady');
+  const open = (doc: object) => onReady({ superdoc: { activeEditor: { doc } } });
+  const settled = () => new Promise((resolve) => setImmediate(resolve));
 
-  const controller = compileReviewFindingsController(example)();
-  controller.extension.activate(createReviewFindingsContext());
   let release: (value?: unknown) => void = () => {};
   const gate = new Promise((resolve) => {
     release = resolve;
   });
-  const doc = {
+  const gated = {
     metadata: {
       list: async () => {
         await gate;
@@ -3142,38 +3195,16 @@ test('the review findings guide ignores superseded refreshes but reports real er
       },
     },
   };
-  const older = controller.refresh(doc).then(() => assert.fail('Stale refresh published'), showRefreshError);
-  const newer = controller.refresh(doc);
+  open(gated);
+  open(gated);
   release();
-  await Promise.all([older, newer]);
+  await settled();
   assert.deepEqual<unknown[]>(errors, []);
-  assert.deepEqual<unknown[]>(panels, []);
+  assert.deepEqual<unknown[]>(panels, [[]], 'only the newest refresh renders the panel');
 
   const failure = new Error('Metadata unavailable');
-  await controller
-    .refresh({
-      metadata: {
-        list: async () => {
-          throw failure;
-        },
-      },
-    })
-    .catch(showRefreshError);
-  assert.deepEqual<unknown[]>(errors, [failure]);
-  assert.deepEqual<unknown[]>(panels, [[]]);
-
-  const setup = page.match(/const reviewFindings = createReviewFindings\(\{[\s\S]*?\n\}\);/u)?.[0];
-  assert.ok(setup);
-  const configured = Function(
-    'createReviewFindings',
-    'renderFindingPanel',
-    'showRefreshError',
-    `${setup}\nreturn reviewFindings;`,
-  )(compileReviewFindingsController(example), (rows: unknown) => panels.push(rows), showRefreshError);
-  const ctx = createReviewFindingsContext();
-  configured.extension.activate(ctx);
-  let fail = false;
-  await configured.refresh({
+  let fail = true;
+  open({
     metadata: {
       list: async () => {
         if (fail) throw failure;
@@ -3181,16 +3212,31 @@ test('the review findings guide ignores superseded refreshes but reports real er
       },
     },
   });
+  await settled();
+  assert.deepEqual<unknown[]>(errors, [failure]);
+  assert.deepEqual<unknown[]>(panels, [[], []]);
+
+  fail = false;
+  const doc = {
+    metadata: {
+      list: async () => {
+        if (fail) throw failure;
+        return { items: [] };
+      },
+    },
+  };
+  open(doc);
+  await settled();
+  assert.deepEqual<unknown[]>(panels, [[], [], []]);
   fail = true;
   ctx.emitMutation();
-  await new Promise((resolve) => setImmediate(resolve));
-  assert.deepEqual(errors, [failure, failure]);
-  assert.deepEqual(panels, [[], []]);
+  await settled();
+  assert.deepEqual<unknown[]>(errors, [failure, failure]);
+  assert.deepEqual<unknown[]>(panels, [[], [], [], []]);
 });
 
 test('the review findings controller lets only the newest refresh publish', async () => {
-  const example = await readFile(reviewHighlightsExampleUrl, 'utf8');
-  const reviewFindings = compileReviewFindingsController(example)();
+  const reviewFindings = createReviewFindings();
   const paintedTargets: unknown[] = [];
   reviewFindings.extension.activate(createReviewFindingsContext((targets: unknown) => paintedTargets.push(targets)));
 
@@ -3237,10 +3283,9 @@ test('the review findings controller lets only the newest refresh publish', asyn
 });
 
 test('an absent document retires pending finding refreshes and mutation reads', async () => {
-  const example = await readFile(reviewHighlightsExampleUrl, 'utf8');
   const painted: unknown[] = [];
   const ctx = createReviewFindingsContext((targets: unknown) => painted.push(targets));
-  const controller = compileReviewFindingsController(example)();
+  const controller = createReviewFindings();
   controller.extension.activate(ctx);
   let listCalls = 0;
   let release: (value?: unknown) => void = () => {};
@@ -3276,8 +3321,7 @@ test('an absent document retires pending finding refreshes and mutation reads', 
 
 test('the review findings controller suggests the stored payload, not the listed row', async () => {
   let suggestionStatus: unknown;
-  const example = await readFile(reviewHighlightsExampleUrl, 'utf8');
-  const reviewFindings = compileReviewFindingsController(example)();
+  const reviewFindings = createReviewFindings();
   reviewFindings.extension.activate(createReviewFindingsContext());
 
   let storedSuggestion = 'the greater of twelve months of fees or USD 250,000';
@@ -3321,9 +3365,8 @@ test('the review findings controller suggests the stored payload, not the listed
 });
 
 test('the review findings controller re-resolves its anchors after an edit', async () => {
-  const example = await readFile(reviewHighlightsExampleUrl, 'utf8');
   const rendered: unknown[] = [];
-  const reviewFindings = compileReviewFindingsController(example)({
+  const reviewFindings = createReviewFindings({
     onFindingsChanged: (rows: unknown) => rendered.push(rows),
   });
   const paintedTargets: unknown[] = [];
@@ -3358,16 +3401,8 @@ test('the review findings controller re-resolves its anchors after an edit', asy
   );
 });
 
-test('queued finding refreshes cannot publish pre-edit targets', async () => {
-  const example = await readFile(reviewHighlightsExampleUrl, 'utf8');
-  const demo = await readFile(customSelectionDemoUrl, 'utf8');
-  const functions = demo.slice(
-    demo.indexOf('  const refreshFindings = useCallback('),
-    demo.indexOf('  const teardown = useCallback('),
-  );
-  const javascript = ts.transpileModule(functions, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
+test('queued finding refreshes cannot publish pre-edit targets', async (t) => {
   for (const surface of ['demo', 'controller']) {
-    const painted: unknown[] = [];
     let version = 0;
     const releases: Array<(value?: unknown) => void> = [];
     const doc = {
@@ -3382,59 +3417,49 @@ test('queued finding refreshes cannot publish pre-edit targets', async () => {
         }),
       },
     };
-    let mutate: () => unknown;
+    let painted: unknown[];
+    let mutate: () => Promise<void>;
+    let settle: (action: () => unknown) => Promise<void>;
     if (surface === 'controller') {
-      const ctx = createReviewFindingsContext((targets: unknown) => painted.push(targets));
-      const controller = compileReviewFindingsController(example)();
+      const controllerPainted: unknown[] = [];
+      painted = controllerPainted;
+      const ctx = createReviewFindingsContext((targets: unknown) => controllerPainted.push(targets));
+      const controller = createReviewFindings();
       controller.extension.activate(ctx);
       await controller.refresh(doc);
-      mutate = () => ctx.emitMutation();
-    } else {
-      const scope = {
-        useCallback: (fn: unknown) => fn,
-        instanceRef: { current: { activeEditor: { doc } } },
-        refreshIdRef: { current: 0 },
-        highlightLayerRef: { current: { replace: (targets: unknown) => painted.push(targets) } },
-        mountedRef: { current: true },
-        suggestedFindingIdsRef: { current: new Set() },
-        mutationRefreshRunningRef: { current: false },
-        mutationRefreshQueuedRef: { current: false },
-        REVIEW_FINDING_NAMESPACE: 'test',
-        isReviewFindingPayload: () => true,
-        toVisualTargets: (target: unknown) => [target],
-        setSuggestedFindingIds() {},
-        setFindings() {},
-        setInteractionMessage() {},
+      mutate = async () => {
+        ctx.emitMutation();
+        await new Promise((resolve) => setTimeout(resolve, 0));
       };
-      const demoRefresh = Function(
-        ...Object.keys(scope),
-        `${javascript}\nreturn { refreshFindings, queueMutationRefresh };`,
-      )(...Object.values(scope));
-      await demoRefresh.refreshFindings();
-      mutate = demoRefresh.queueMutationRefresh;
+      settle = async (action) => {
+        action();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      };
+    } else {
+      const demo = await openReviewFindingsDemo(t, doc);
+      assert.equal(demo.findingCount(), 1);
+      painted = demo.painted;
+      mutate = demo.mutate;
+      settle = demo.settle;
     }
     painted.length = 0;
     version = 1;
-    mutate();
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    await mutate();
     assert.equal(releases.length, 1);
     version = 2;
-    mutate();
-    releases[0]();
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    await mutate();
+    await settle(() => releases[0]());
     assert.deepEqual(painted, [], `${surface}: superseded targets must not publish`);
     assert.equal(releases.length, 2);
-    releases[1]();
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    await settle(() => releases[1]());
     assert.equal(painted.length, 1, `${surface}: only the newest refresh paints`);
     assert.match(JSON.stringify(painted), /p2/u);
   }
 });
 
 test('the review findings controller coalesces mutation refreshes and drops paint when one fails', async () => {
-  const example = await readFile(reviewHighlightsExampleUrl, 'utf8');
   const errors: unknown[] = [];
-  const reviewFindings = compileReviewFindingsController(example)({
+  const reviewFindings = createReviewFindings({
     onFindingsError: (error: unknown) => errors.push(error),
   });
   const paintedTargets: unknown[] = [];
@@ -3476,9 +3501,8 @@ test('the review findings controller coalesces mutation refreshes and drops pain
 });
 
 test('a failed winning refresh clears paint even when a mutation refresh is pending', async () => {
-  const example = await readFile(reviewHighlightsExampleUrl, 'utf8');
   const painted: unknown[] = [];
-  const controller = compileReviewFindingsController(example)();
+  const controller = createReviewFindings();
   const ctx = createReviewFindingsContext((targets: unknown) => painted.push(targets));
   controller.extension.activate(ctx);
   let gate: Promise<unknown> = Promise.resolve();
@@ -3509,9 +3533,8 @@ test('a failed winning refresh clears paint even when a mutation refresh is pend
 });
 
 test('a failed old mutation refresh cannot clear replacement findings', async () => {
-  const example = await readFile(reviewHighlightsExampleUrl, 'utf8');
   const errors: unknown[] = [];
-  const controller = compileReviewFindingsController(example)({
+  const controller = createReviewFindings({
     onFindingsError: (error: unknown) => errors.push(error),
   });
   const oldContext = createReviewFindingsContext();
@@ -3542,14 +3565,7 @@ test('a failed old mutation refresh cannot clear replacement findings', async ()
   assert.deepEqual(errors, []);
 });
 
-test('suggestions refuse changed or truncated anchored text', async () => {
-  const example = await readFile(reviewHighlightsExampleUrl, 'utf8');
-  const demo = await readFile(customSelectionDemoUrl, 'utf8');
-  const demoFunction = demo.match(/  async function suggestFinding\(finding: ReviewFinding\) \{[\s\S]*?\n  \}/u)?.[0];
-  assert.ok(demoFunction);
-  const javascript = ts.transpileModule(demoFunction, {
-    compilerOptions: { target: ts.ScriptTarget.ES2022 },
-  }).outputText;
+test('suggestions refuse changed or truncated anchored text', async (t) => {
   for (const preview of [
     { text: 'reader edit', truncated: false },
     { text: 'old', truncated: true },
@@ -3577,7 +3593,7 @@ test('suggestions refuse changed or truncated anchored text', async () => {
         return { success: true };
       },
     };
-    const controller = compileReviewFindingsController(example)();
+    const controller = createReviewFindings();
     controller.extension.activate(createReviewFindingsContext());
     const [finding] = await controller.refresh(doc);
     const result = await controller.suggest(doc, finding);
@@ -3585,38 +3601,17 @@ test('suggestions refuse changed or truncated anchored text', async () => {
     assert.match(result.message, /text changed|too long/u);
     assert.equal(replaceCalls, 0);
     assert.equal(payload.suggestionStatus, undefined);
-    let message: unknown;
-    const instance = { activeEditor: { doc } };
-    const scope = {
-      instanceRef: { current: instance },
-      mountedRef: { current: true },
-      findingActionRef: { current: null },
-      REVIEW_FINDING_NAMESPACE: 'test',
-      isReviewFindingPayload: () => true,
-      toSelectionTarget: (target: unknown) => target,
-      setPendingFindingId() {},
-      setInteractionMessage(value: unknown) {
-        message = value;
-      },
-      refreshFindings: async () => {},
-    };
-    const action = Function(...Object.keys(scope), `${javascript}\nreturn suggestFinding;`)(...Object.values(scope));
-    await action(finding);
-    assert.match(text(message, 'interaction message'), /text changed|too long/u);
-    assert.equal(replaceCalls, 0);
-    assert.equal(payload.suggestionStatus, undefined);
+    await t.test(`the demo refuses ${preview.truncated ? 'truncated' : 'changed'} text`, async (attempt) => {
+      const demo = await openReviewFindingsDemo(attempt, doc);
+      await demo.suggest();
+      assert.match(demo.message(), /text changed|too long/u);
+      assert.equal(replaceCalls, 0);
+      assert.equal(payload.suggestionStatus, undefined);
+    });
   }
 });
 
-test('suggestions refuse a quote another writer changed after the reservation', async () => {
-  const example = await readFile(reviewHighlightsExampleUrl, 'utf8');
-  const demo = await readFile(customSelectionDemoUrl, 'utf8');
-  const demoFunction = demo.match(/  async function suggestFinding\(finding: ReviewFinding\) \{[\s\S]*?\n  \}/u)?.[0];
-  assert.ok(demoFunction);
-  const javascript = ts.transpileModule(demoFunction, {
-    compilerOptions: { target: ts.ScriptTarget.ES2022 },
-  }).outputText;
-
+test('suggestions refuse a quote another writer changed after the reservation', async (t) => {
   const buildDoc = () => {
     let payload: FindingPayload = { kind: 'risk', question: 'q', quote: 'old', summary: 's', suggestedText: 'new' };
     const state = { pendingLeft: false, replaceCalls: 0, updates: 0 };
@@ -3643,7 +3638,7 @@ test('suggestions refuse a quote another writer changed after the reservation', 
   };
 
   const { doc, state } = buildDoc();
-  const controller = compileReviewFindingsController(example)();
+  const controller = createReviewFindings();
   controller.extension.activate(createReviewFindingsContext());
   const [finding] = await controller.refresh(doc);
   const result = await controller.suggest(doc, finding);
@@ -3653,31 +3648,14 @@ test('suggestions refuse a quote another writer changed after the reservation', 
   assert.equal(state.pendingLeft, false, 'the reservation is released after a quote-only refusal');
 
   const demoState = buildDoc();
-  const demoController = compileReviewFindingsController(example)();
-  demoController.extension.activate(createReviewFindingsContext());
-  const [demoFinding] = await demoController.refresh(demoState.doc);
-  let message: unknown;
-  const scope = {
-    instanceRef: { current: { activeEditor: { doc: demoState.doc } } },
-    mountedRef: { current: true },
-    findingActionRef: { current: null },
-    REVIEW_FINDING_NAMESPACE: 'test',
-    isReviewFindingPayload: () => true,
-    toSelectionTarget: (target: unknown) => target,
-    setPendingFindingId() {},
-    setInteractionMessage(value: unknown) {
-      message = value;
-    },
-    refreshFindings: async () => {},
-  };
-  const action = Function(...Object.keys(scope), `${javascript}\nreturn suggestFinding;`)(...Object.values(scope));
-  await action(demoFinding);
-  assert.match(text(message, 'interaction message'), /finding changed while requesting its suggestion/u);
+  const demo = await openReviewFindingsDemo(t, demoState.doc);
+  await demo.suggest();
+  assert.match(demo.message(), /finding changed while requesting its suggestion/u);
   assert.equal(demoState.state.replaceCalls, 0);
+  assert.equal(demoState.state.pendingLeft, false, 'the demo releases its reservation after a quote-only refusal');
 });
 
 test('a suggestion is not marked created from a quote rewritten after the edit', async () => {
-  const example = await readFile(reviewHighlightsExampleUrl, 'utf8');
   let payload: FindingPayload = { kind: 'risk', question: 'q', quote: 'old', summary: 's', suggestedText: 'new' };
   const statuses: unknown[] = [];
   const doc = {
@@ -3697,7 +3675,7 @@ test('a suggestion is not marked created from a quote rewritten after the edit',
       return { success: true };
     },
   };
-  const controller = compileReviewFindingsController(example)();
+  const controller = createReviewFindings();
   controller.extension.activate(createReviewFindingsContext());
   const [finding] = await controller.refresh(doc);
   const result = await controller.suggest(doc, finding);
@@ -3707,9 +3685,8 @@ test('a suggestion is not marked created from a quote rewritten after the edit',
 });
 
 test('an interrupted suggestion publishes its pending row to the active panel', async () => {
-  const example = await readFile(reviewHighlightsExampleUrl, 'utf8');
   const panels: unknown[] = [];
-  const controller = compileReviewFindingsController(example)({
+  const controller = createReviewFindings({
     onFindingsChanged: (rows: unknown) => panels.push(rows),
   });
   controller.extension.activate(createReviewFindingsContext());
@@ -3737,8 +3714,6 @@ test('an interrupted suggestion publishes its pending row to the active panel', 
 });
 
 test('suggestion status survives a fresh controller and blocks interrupted retries', async () => {
-  const example = await readFile(reviewHighlightsExampleUrl, 'utf8');
-  const create = compileReviewFindingsController(example);
   for (const failure of ['none', 'reserve', 'replace', 'record', 'changed-payload']) {
     let payload: FindingPayload = { kind: 'risk', question: 'q', quote: 'old', summary: 's', suggestedText: 'new' };
     let replaceCalls = 0;
@@ -3766,11 +3741,11 @@ test('suggestion status survives a fresh controller and blocks interrupted retri
         return { success: true };
       },
     };
-    const controller = create();
+    const controller = createReviewFindings();
     controller.extension.activate(createReviewFindingsContext());
     const [finding] = await controller.refresh(doc);
     assert.equal((await controller.suggest(doc, finding)).success, failure === 'none');
-    const reopened = create();
+    const reopened = createReviewFindings();
     const paint: unknown[] = [];
     reopened.extension.activate(createReviewFindingsContext((targets: unknown) => paint.push(targets)));
     const [row] = await reopened.refresh(doc);
@@ -3784,15 +3759,7 @@ test('suggestion status survives a fresh controller and blocks interrupted retri
   }
 });
 
-test("completed suggestions do not mark another writer's payload as created", async () => {
-  const example = await readFile(reviewHighlightsExampleUrl, 'utf8');
-  const create = compileReviewFindingsController(example);
-  const demo = await readFile(customSelectionDemoUrl, 'utf8');
-  const demoFunction = demo.match(/async function suggestFinding\([\s\S]*?(?=\n  async function )/u)?.[0];
-  assert.ok(demoFunction);
-  const javascript = ts.transpileModule(demoFunction, {
-    compilerOptions: { target: ts.ScriptTarget.ES2022 },
-  }).outputText;
+test("completed suggestions do not mark another writer's payload as created", async (t) => {
   for (const surface of ['controller', 'demo']) {
     for (const change of ['text', 'status']) {
       let payload: FindingPayload = { kind: 'risk', question: 'q', quote: 'old', summary: 's', suggestedText: 'new' };
@@ -3818,38 +3785,22 @@ test("completed suggestions do not mark another writer's payload as created", as
           return { success: true };
         },
       };
-      const controller = create();
-      controller.extension.activate(createReviewFindingsContext());
-      const [finding] = await controller.refresh(doc);
       if (surface === 'controller') {
+        const controller = createReviewFindings();
+        controller.extension.activate(createReviewFindingsContext());
+        const [finding] = await controller.refresh(doc);
         const result = await controller.suggest(doc, finding);
         assert.equal(result.success, false, change);
         assert.match(result.message, /edit was added/u);
       } else {
-        let message: unknown;
-        const instance = { activeEditor: { doc }, ui: { selection: { apply() {} } } };
-        const scope = {
-          instanceRef: { current: instance },
-          mountedRef: { current: true },
-          findingActionRef: { current: null },
-          REVIEW_FINDING_NAMESPACE: 'test',
-          isReviewFindingPayload: () => true,
-          toSelectionTarget: (target: unknown) => target,
-          setPendingFindingId() {},
-          setInteractionMessage(value: unknown) {
-            message = value;
-          },
-          refreshFindings: async () => {},
-        };
-        const action = Function(
-          ...Object.keys(scope),
-          `${javascript}\nreturn suggestFinding;`,
-        )(...Object.values(scope));
-        await action(finding);
-        assert.match(text(message, 'interaction message'), /edit was added.*finding changed/u);
+        await t.test(`the demo after a ${change} change`, async (attempt) => {
+          const demo = await openReviewFindingsDemo(attempt, doc);
+          await demo.suggest();
+          assert.match(demo.message(), /edit was added.*finding changed/u);
+        });
       }
       assert.equal(updateCalls, 1, change);
-      const reopened = create();
+      const reopened = createReviewFindings();
       reopened.extension.activate(createReviewFindingsContext());
       const [row] = await reopened.refresh(doc);
       assert.equal(row.payload.suggestedText, change === 'text' ? 'another suggestion' : 'new');
@@ -3858,15 +3809,7 @@ test("completed suggestions do not mark another writer's payload as created", as
   }
 });
 
-test('confirmed replacement failures release reservations without overwriting newer findings', async () => {
-  const example = await readFile(reviewHighlightsExampleUrl, 'utf8');
-  const demo = await readFile(customSelectionDemoUrl, 'utf8');
-  const demoFunction = demo.match(/  async function suggestFinding\(finding: ReviewFinding\) \{[\s\S]*?\n  \}/u)?.[0];
-  assert.ok(demoFunction);
-  const javascript = ts.transpileModule(demoFunction, {
-    compilerOptions: { target: ts.ScriptTarget.ES2022 },
-  }).outputText;
-
+test('confirmed replacement failures release reservations without overwriting newer findings', async (t) => {
   for (const surface of ['controller', 'demo']) {
     for (const failure of [
       'orphan',
@@ -3878,104 +3821,95 @@ test('confirmed replacement failures release reservations without overwriting ne
       'read-get',
       'read-resolve',
     ]) {
-      let payload: FindingPayload = { kind: 'risk', question: 'q', quote: 'old', summary: 's', suggestedText: 'new' };
-      let revision = 1;
-      let replaceCalls = 0;
-      let readFailed = false;
-      const failRead = (method: string) => {
-        if (failure === `read-${method}` && payload.suggestionStatus === 'pending' && !readFailed) {
-          readFailed = true;
-          throw new Error('preflight read failed');
-        }
-      };
-      const doc = {
-        metadata: {
-          list: async () => {
-            failRead('list');
-            return { evaluatedRevision: String(revision), items: [{ id: 'f1', anchorStatus: 'resolved' }] };
-          },
-          get: async () => {
-            failRead('get');
-            return { payload: structuredClone(payload) };
-          },
-          resolve: async () => {
-            failRead('resolve');
-            return failure === 'orphan' && payload.suggestionStatus === 'pending'
-              ? null
-              : { target: { kind: 'text', segments: [{ blockId: 'p1', range: { start: 0, end: 3 } }] } };
-          },
-          update: async (input: { payload: FindingPayload }, options: { expectedRevision: unknown }) => {
-            assert.equal(options.expectedRevision, String(revision));
-            if (failure === 'cleanup' && input.payload.suggestionStatus === undefined) {
-              return { success: false, failure: { message: 'cleanup rejected' } };
-            }
-            payload = structuredClone(input.payload);
-            revision++;
-            return { success: true, id: 'f1' };
-          },
-        },
-        ranges: { resolve: async () => ({ preview: { text: 'old', truncated: false } }) },
-        replace: async () => {
-          replaceCalls++;
-          revision++;
-          if (failure === 'throw') throw new Error('connection interrupted');
-          payload.summary = 'updated by another writer';
-          if (failure === 'newer-status') payload.suggestionStatus = 'created';
-          return { success: false, failure: { message: 'revision changed' } };
-        },
-      };
-      let suggest;
-      if (surface === 'controller') {
-        const controller = compileReviewFindingsController(example)();
-        controller.extension.activate(createReviewFindingsContext());
-        const [finding] = await controller.refresh(doc);
-        suggest = () => controller.suggest(doc, finding);
-      } else {
-        const instance = { activeEditor: { doc } };
-        const scope = {
-          instanceRef: { current: instance },
-          mountedRef: { current: true },
-          findingActionRef: { current: null },
-          REVIEW_FINDING_NAMESPACE: 'test',
-          isReviewFindingPayload: () => true,
-          toSelectionTarget: (target: unknown) => target,
-          setPendingFindingId() {},
-          setInteractionMessage() {},
-          refreshFindings: async () => {},
+      await t.test(`${surface}: ${failure}`, async (attempt) => {
+        let payload: FindingPayload = { kind: 'risk', question: 'q', quote: 'old', summary: 's', suggestedText: 'new' };
+        let revision = 1;
+        let replaceCalls = 0;
+        let readFailed = false;
+        const failRead = (method: string) => {
+          if (failure === `read-${method}` && payload.suggestionStatus === 'pending' && !readFailed) {
+            readFailed = true;
+            throw new Error('preflight read failed');
+          }
         };
-        const action = Function(
-          ...Object.keys(scope),
-          `${javascript}\nreturn suggestFinding;`,
-        )(...Object.values(scope));
-        suggest = () => action({ id: 'f1', payload });
-      }
-      await suggest();
-      assert.equal(
-        payload.suggestionStatus,
-        failure === 'receipt' || failure === 'orphan' || failure.startsWith('read-')
-          ? undefined
-          : failure === 'newer-status'
-            ? 'created'
-            : 'pending',
-        `${surface}: ${failure}`,
-      );
-      if (failure.startsWith('read-')) assert.equal(replaceCalls, 0, 'a failed preflight never attempts replacement');
-      if (failure === 'receipt') assert.equal(payload.summary, 'updated by another writer');
-      await suggest();
-      assert.equal(
-        replaceCalls,
-        failure === 'orphan' ? 0 : failure === 'receipt' ? 2 : 1,
-        `${surface}: ${failure} retry`,
-      );
+        const doc = {
+          metadata: {
+            list: async () => {
+              failRead('list');
+              return { evaluatedRevision: String(revision), items: [{ id: 'f1', anchorStatus: 'resolved' }] };
+            },
+            get: async () => {
+              failRead('get');
+              return { payload: structuredClone(payload) };
+            },
+            resolve: async () => {
+              failRead('resolve');
+              return failure === 'orphan' && payload.suggestionStatus === 'pending'
+                ? null
+                : { target: { kind: 'text', segments: [{ blockId: 'p1', range: { start: 0, end: 3 } }] } };
+            },
+            update: async (input: { payload: FindingPayload }, options: { expectedRevision: unknown }) => {
+              assert.equal(options.expectedRevision, String(revision));
+              if (failure === 'cleanup' && input.payload.suggestionStatus === undefined) {
+                return { success: false, failure: { message: 'cleanup rejected' } };
+              }
+              payload = structuredClone(input.payload);
+              revision++;
+              return { success: true, id: 'f1' };
+            },
+          },
+          ranges: { resolve: async () => ({ preview: { text: 'old', truncated: false } }) },
+          replace: async () => {
+            replaceCalls++;
+            revision++;
+            if (failure === 'throw') throw new Error('connection interrupted');
+            payload.summary = 'updated by another writer';
+            if (failure === 'newer-status') payload.suggestionStatus = 'created';
+            return { success: false, failure: { message: 'revision changed' } };
+          },
+        };
+        let suggest: () => Promise<unknown>;
+        let retry: () => Promise<unknown>;
+        if (surface === 'controller') {
+          const controller = createReviewFindings();
+          controller.extension.activate(createReviewFindingsContext());
+          const [finding] = await controller.refresh(doc);
+          suggest = () => controller.suggest(doc, finding);
+          retry = suggest;
+        } else {
+          const demo = await openReviewFindingsDemo(attempt, doc);
+          suggest = demo.suggest;
+          retry = async () => {
+            if (payload.suggestionStatus === undefined) return demo.suggest();
+            assert.equal(demo.suggestButton().disabled, true, 'a reserved suggestion offers no retry');
+          };
+        }
+        await suggest();
+        assert.equal(
+          payload.suggestionStatus,
+          failure === 'receipt' || failure === 'orphan' || failure.startsWith('read-')
+            ? undefined
+            : failure === 'newer-status'
+              ? 'created'
+              : 'pending',
+          `${surface}: ${failure}`,
+        );
+        if (failure.startsWith('read-')) assert.equal(replaceCalls, 0, 'a failed preflight never attempts replacement');
+        if (failure === 'receipt') assert.equal(payload.summary, 'updated by another writer');
+        await retry();
+        assert.equal(
+          replaceCalls,
+          failure === 'orphan' ? 0 : failure === 'receipt' ? 2 : 1,
+          `${surface}: ${failure} retry`,
+        );
+      });
     }
   }
 });
 
 test('saving a finding never copies caller-supplied suggestion status', async () => {
-  const example = await readFile(reviewHighlightsExampleUrl, 'utf8');
-  const create = compileReviewFindingsController(example);
   for (const suggestionStatus of ['pending', 'created']) {
-    const controller = create();
+    const controller = createReviewFindings();
     controller.extension.activate(createReviewFindingsContext());
     let saved;
     const doc = {
@@ -4001,9 +3935,8 @@ test('saving a finding never copies caller-supplied suggestion status', async ()
 });
 
 test('the findings callback publishes created status after an early mutation refresh', async () => {
-  const example = await readFile(reviewHighlightsExampleUrl, 'utf8');
   const published: unknown[] = [];
-  const controller = compileReviewFindingsController(example)({
+  const controller = createReviewFindings({
     onFindingsChanged: (rows: unknown) => published.push(rows),
   });
   const context = createReviewFindingsContext();
@@ -4034,47 +3967,42 @@ test('the findings callback publishes created status after an early mutation ref
   assert.equal(at(list(published.at(-1), 'published rows')[0], 'suggested'), true);
 });
 
-test('saving a demo finding rejects edits made while the metadata preflight is pending', async () => {
-  const demo = await readFile(customSelectionDemoUrl, 'utf8');
-  const source = demo.match(/  async function saveFinding\(\) \{[\s\S]*?\n  \}/u)?.[0];
-  assert.ok(source);
-  const javascript = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
+test('saving a demo finding rejects edits made while the metadata preflight is pending', async (t) => {
   for (const recapture of [false, true]) {
-    const mutationEpochRef = { current: 0 };
-    const captureEpochRef = { current: 0 };
-    let attaches = 0;
-    const messages: unknown[] = [];
-    const doc = {
-      metadata: {
-        list: async () => {
-          mutationEpochRef.current++;
-          if (recapture) captureEpochRef.current = mutationEpochRef.current;
-          return { evaluatedRevision: 'after-edit', items: [] };
+    await t.test(recapture ? 'after the reader selects the text again' : 'without a new selection', async (attempt) => {
+      let attaches = 0;
+      let editDuringPreflight = () => {};
+      const doc = {
+        metadata: {
+          list: async (input: { within?: unknown }) => {
+            if (input.within) editDuringPreflight();
+            return { evaluatedRevision: 'after-edit', items: [] };
+          },
+          attach: async () => {
+            attaches++;
+            return { success: false, failure: { message: 'unexpected attach' } };
+          },
         },
-        attach: async () => {
-          attaches++;
-          return { success: false, failure: { message: 'unexpected attach' } };
+      };
+      const demo = await openReviewFindingsDemo(attempt, doc);
+      editDuringPreflight = () => {
+        demo.emitMutation();
+        if (recapture) demo.reselect();
+      };
+      await demo.select(
+        {
+          target: {
+            kind: 'selection',
+            start: { kind: 'text', blockId: 'p1', offset: 0 },
+            end: { kind: 'text', blockId: 'p1', offset: 8 },
+          },
         },
-      },
-    };
-    const scope = {
-      instanceRef: { current: { activeEditor: { doc } } },
-      captureRef: { current: { target: { kind: 'selection' }, quotedText: 'old text' } },
-      captureEpochRef,
-      mutationEpochRef,
-      prompt: 'question',
-      answer: { summary: 'summary' },
-      findingActionRef: { current: null },
-      mountedRef: { current: true },
-      toSelectionTarget: (target: unknown) => target,
-      setInteractionMessage: (message: unknown) => messages.push(message),
-      setIsSavingFinding() {},
-      REVIEW_FINDING_NAMESPACE: 'test',
-    };
-    const save = Function(...Object.keys(scope), `${javascript}\nreturn saveFinding;`)(...Object.values(scope));
-    await save();
-    assert.equal(attaches, 0, `recaptured during preflight: ${recapture}`);
-    assert.match(text(messages.at(-1), 'interaction message'), /document changed after this text was selected/u);
+        'old text',
+      );
+      await demo.saveFinding('question');
+      assert.equal(attaches, 0, `recaptured during preflight: ${recapture}`);
+      assert.match(demo.message(), /document changed after this text was selected/u);
+    });
   }
 });
 
@@ -4237,74 +4165,112 @@ test('the shared Editor demo view controls preserve every interaction contract',
     await render({ disabled: true });
     assert.ok([...container.querySelectorAll('button')].every((control) => control.disabled));
 
-    const compileHandler = (source: string, name: string, scope: Record<string, unknown>) => {
-      const declaration = source.match(new RegExp(`  function ${name}\\([^]*?\\n  \\}`, 'u'))?.[0];
-      assert.ok(declaration, `Missing ${name} handler.`);
-      const javascript = ts.transpileModule(declaration, {
-        compilerOptions: { target: ts.ScriptTarget.ES2022 },
-      }).outputText;
-      return Function(...Object.keys(scope), `${javascript}\nreturn ${name};`)(...Object.values(scope));
-    };
-
-    await t.test('theme zoom buttons move past the fit-width bounds', async () => {
-      const source = await readFile(themePlaygroundUrl, 'utf8');
+    await t.test('theme zoom buttons move past the fit-width bounds', async (attempt) => {
+      const { buildTheme } = await import('../../../packages/superdoc/src/core/theme/create-theme.ts');
       const calls: unknown[] = [];
-      const zoomRef: { current: unknown } = { current: null };
-      const changeZoom = compileHandler(source, 'changeZoom', {
-        zoomRef,
-        instanceRef: { current: { ui: { zoom: { set: (value: unknown) => calls.push(value) } } } },
+      const zoomListeners = new Set<(snapshot: unknown) => void>();
+      const page = await openDemo(attempt, {
+        url: themePlaygroundUrl,
+        component: 'ThemePlayground',
+        runtime: () =>
+          class {
+            static buildTheme = buildTheme;
+            static createTheme() {
+              return 'sd-theme-test';
+            }
+            ui = {
+              zoom: {
+                observe(listener: (snapshot: unknown) => void) {
+                  zoomListeners.add(listener);
+                  return () => zoomListeners.delete(listener);
+                },
+                set: (value: unknown) => calls.push(value),
+              },
+            };
+            constructor(options: { onReady?: unknown }) {
+              const ready = options.onReady;
+              assert.ok(typeof ready === 'function', 'the playground must wait for onReady');
+              queueMicrotask(() => ready({ superdoc: this }));
+            }
+            getViewportMetrics() {
+              return null;
+            }
+            destroy() {}
+          },
       });
       for (const [value, direction, expected] of [
         [200, 1, 210],
         [10, -1, 1],
         [2, -1, 1],
       ]) {
-        zoomRef.current = { min: 10, max: 200, fitWidth: { min: 10, max: 200 }, mode: 'manual', value };
-        await render({ zoom: zoomRef.current, onZoom: changeZoom });
-        await click(direction === 1 ? 'Zoom in' : 'Zoom out');
+        await page.settle(() => {
+          for (const listener of zoomListeners) {
+            listener({ min: 10, max: 200, fitWidth: { min: 10, max: 200 }, mode: 'manual', value });
+          }
+        });
+        await page.settle(() => page.button(direction === 1 ? 'Zoom in' : 'Zoom out').click());
         assert.equal(calls.at(-1), expected);
       }
     });
 
-    await t.test('collaboration zoom buttons update both peers beyond fit bounds', async () => {
-      const source = await readFile(new URL('../components/embeds/collaboration-demo.tsx', import.meta.url), 'utf8');
-      const calls: unknown[][] = [[], []];
-      let displayedZoom: unknown;
-      const editors = {
-        current: calls.map((values) => ({
-          setZoom: (value: unknown) => values.push(value),
-          activeEditor: { pageMetrics: { getSnapshot: () => ({ pages: [{ base: { widthPx: 100 } }] }) } },
-        })),
-      };
-      const applyZoom = compileHandler(source, 'applyZoom', {
-        editors,
-        setZoom: (value: unknown) => {
-          displayedZoom = value;
-        },
+    await t.test('collaboration zoom buttons update both peers beyond fit bounds', async (attempt) => {
+      const serverUrl = process.env.NEXT_PUBLIC_COLLABORATION_DEMO_URL;
+      process.env.NEXT_PUBLIC_COLLABORATION_DEMO_URL = 'wss://collaboration.example.test';
+      attempt.after(() => {
+        if (serverUrl === undefined) delete process.env.NEXT_PUBLIC_COLLABORATION_DEMO_URL;
+        else process.env.NEXT_PUBLIC_COLLABORATION_DEMO_URL = serverUrl;
       });
-      for (const [value, direction, expected] of [
-        [120, 1, 130],
-        [20, -1, 10],
-        [2, -1, 1],
-      ]) {
-        await render({
-          zoom: { min: 20, max: 120, fitWidth: { min: 20, max: 120 }, mode: 'manual', value },
-          onZoom: (step: number) => applyZoom(value + step * 10),
-        });
-        await click(direction === 1 ? 'Zoom in' : 'Zoom out');
+      setGlobals(attempt, { fetch: async () => new Response(new Blob(['docx'])) });
+      const peers: number[][] = [];
+      const page = await openDemo(attempt, {
+        url: new URL('../components/embeds/collaboration-demo.tsx', import.meta.url),
+        component: 'CollaborationDemo',
+        runtime: () =>
+          class {
+            zooms: number[] = [];
+            activeEditor = {
+              pageMetrics: { getSnapshot: () => ({ pages: [{ base: { widthPx: 100 } }] }) },
+              authoring: { setSelectionByText: async () => ({ ok: true }) },
+            };
+            constructor(options: { onCollaborationReady?: unknown }) {
+              peers.push(this.zooms);
+              const ready = options.onCollaborationReady;
+              assert.ok(typeof ready === 'function', 'the demo must wait for collaboration');
+              queueMicrotask(() => ready());
+            }
+            setZoom(value: number) {
+              this.zooms.push(value);
+            }
+            destroy() {}
+          },
+      });
+      await page.waitFor(
+        () => peers.length === 2 && !page.button('Fit document to width').disabled,
+        'Alex and Sam to open their editors',
+      );
+      const mounts = [...page.window.document.querySelectorAll('.sd-collaboration-demo-mount')];
+      const resize = (width: number) => {
+        for (const mount of mounts) Object.defineProperty(mount, 'clientWidth', { configurable: true, value: width });
+      };
+      const expectZoom = (expected: number) => {
         assert.deepEqual(
-          calls.map((values) => values.at(-1)),
+          peers.map((zooms) => zooms.at(-1)),
           [expected, expected],
         );
-        assert.equal(displayedZoom, expected);
-      }
-      const mount = { current: { clientWidth: 200 } };
-      const fit = compileHandler(source, 'fit', { editors, alex: mount, sam: mount, applyZoom });
-      fit();
-      assert.equal(displayedZoom, 120);
-      mount.current.clientWidth = 1;
-      fit();
-      assert.equal(displayedZoom, 20);
+        assert.equal(page.button('Fit document to width').textContent, `${expected}%`);
+      };
+      resize(200);
+      await page.settle(() => page.button('Fit document to width').click());
+      expectZoom(120);
+      await page.settle(() => page.button('Zoom in').click());
+      expectZoom(130);
+      resize(1);
+      await page.settle(() => page.button('Fit document to width').click());
+      expectZoom(20);
+      await page.settle(() => page.button('Zoom out').click());
+      expectZoom(10);
+      await page.settle(() => page.button('Zoom out').click());
+      expectZoom(1);
     });
   } finally {
     await act(async () => root.unmount());
@@ -5614,51 +5580,29 @@ async function collectReferenceExampleSources() {
   return Object.values(model.examples).map((example) => new URL(`../${example.sourcePath}`, import.meta.url));
 }
 
-test('identity claim example constructs SuperDoc and forwards the asynchronous claim', async () => {
-  let block;
-  for (const file of ['editor/collaboration/verify-claims.mdx', 'editor/collaboration/record-changes.mdx']) {
-    let page;
-    try {
-      page = await readFile(new URL(file, contentRoot), 'utf8');
-    } catch (error) {
-      if (isRecord(error) && error.code === 'ENOENT') continue;
-      throw error;
-    }
-    block = collectFencedCodeBlocks(page).find((item) => item.code.includes('fetchClaim(documentId, clientId)'));
-    if (block) break;
-  }
-  assert.ok(block, 'The identity claim configuration must remain an executable example');
-  const compiled = ts.transpileModule(block.code, {
-    fileName: 'identity-claim.ts',
-    compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
-    reportDiagnostics: true,
-  });
-  assert.deepEqual(
-    compiled.diagnostics?.filter((item) => item.category === ts.DiagnosticCategory.Error),
-    [],
-  );
-  class ExampleSuperDoc {
-    options: unknown;
-    constructor(options: unknown) {
-      this.options = options;
-    }
-  }
+test('identity claim example constructs SuperDoc and forwards the asynchronous claim', async (t) => {
+  const page = await readFile(new URL('editor/collaboration/verify-claims.mdx', contentRoot), 'utf8');
+  assert.ok(page.includes('<include>../../../../snippets/editor/identity-claim.ts#example</include>'));
   const calls: Array<{ documentId: unknown; clientId: unknown }> = [];
-  const fetchClaim = async (documentId: unknown, clientId: unknown) => {
-    calls.push({ documentId, clientId });
-    return 'signed-identity-claim';
-  };
-  const requireExample = (name: string) => {
-    assert.equal(name, 'superdoc');
-    return { SuperDoc: ExampleSuperDoc };
-  };
-  const example = new Function('require', 'exports', 'fetchClaim', `${compiled.outputText}\nreturn superdoc;`)(
-    requireExample,
-    {},
-    fetchClaim,
-  );
-  assert.equal(example.options.user.id, 'alex');
-  assert.equal(await example.options.user.claim({ documentId: 'contract-123', clientId: 42 }), 'signed-identity-claim');
+  setGlobals(t, {
+    fetchClaim: async (documentId: unknown, clientId: unknown) => {
+      calls.push({ documentId, clientId });
+      return 'signed-identity-claim';
+    },
+  });
+  let options: unknown;
+  await importWithFakes(new URL('../snippets/editor/identity-claim.ts', import.meta.url), {
+    superdoc: {
+      SuperDoc: class {
+        constructor(value: unknown) {
+          options = value;
+        }
+      },
+    },
+  });
+  const user = record(at(options, 'user'), 'user');
+  assert.equal(user.id, 'alex');
+  assert.equal(await callable(user, 'claim')({ documentId: 'contract-123', clientId: 42 }), 'signed-identity-claim');
   assert.deepEqual(calls, [{ documentId: 'contract-123', clientId: 42 }]);
 });
 

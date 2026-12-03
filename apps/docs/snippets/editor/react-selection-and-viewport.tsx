@@ -85,25 +85,30 @@ function SelectionPromptEditor() {
   const [status, setStatus] = useState('Select text in the document.');
   const [geometryStatus, setGeometryStatus] = useState<string | null>(null);
 
+  const hidePrompt = useCallback(() => {
+    if (promptRef.current) restoreComposerFocusRef.current = promptControlName(promptRef.current);
+    setPosition(null);
+  }, []);
+
   const positionPrompt = useCallback(() => {
     const shell = shellRef.current;
     const target = capture?.selectionTarget ?? capture?.target;
     if (!ui || !shell || !target) {
-      setPosition(null);
+      hidePrompt();
       setGeometryStatus(null);
       return;
     }
 
     const geometry = ui.viewport.getRect({ target, relativeTo: shell });
     if (!geometry.found || !geometry.rect) {
-      setPosition(null);
+      hidePrompt();
       setGeometryStatus('The selection is not currently painted.');
       return;
     }
 
     const host = ui.viewport.getHost();
     if (!host) {
-      setPosition(null);
+      hidePrompt();
       setGeometryStatus('The editor viewport is not currently available.');
       return;
     }
@@ -122,14 +127,14 @@ function SelectionPromptEditor() {
         rect.left <= visibleRight,
     );
     if (!anchorRect) {
-      setPosition(null);
+      hidePrompt();
       setGeometryStatus('Scroll back to the selection to show its prompt.');
       return;
     }
 
     setGeometryStatus(null);
     setPosition({});
-  }, [capture, isComposerOpen, ui]);
+  }, [capture, hidePrompt, isComposerOpen, ui]);
 
   useEffect(() => {
     if (!ui || selection.status !== 'ready' || selection.empty) return;
@@ -139,6 +144,7 @@ function SelectionPromptEditor() {
     const nextKey = JSON.stringify([nextCapture.selectionTarget ?? nextCapture.target, nextCapture.quotedText]);
     if (nextKey !== captureKeyRef.current) {
       captureKeyRef.current = nextKey;
+      restoreComposerFocusRef.current = null;
       promptRequestIdRef.current += 1;
       setPrompt('');
       setAnswer('');
@@ -152,16 +158,6 @@ function SelectionPromptEditor() {
   const isPromptVisible = position !== null;
   useLayoutEffect(positionPrompt, [answer, isComposerOpen, isPromptVisible, positionPrompt]);
   useEffect(() => ui?.viewport.observe(positionPrompt), [positionPrompt, ui]);
-
-  // Record whether any prompt control — textarea, Close, Ask, Show selection — owned focus
-  // just before the card unmounts, so a scroll-back restores it to the reader who had it
-  // rather than pulling it from wherever it moved.
-  useLayoutEffect(() => {
-    if (!isPromptVisible) return undefined;
-    return () => {
-      restoreComposerFocusRef.current = promptControlName(promptRef.current);
-    };
-  }, [isPromptVisible]);
 
   useEffect(() => {
     // The card unmounts whenever the captured range scrolls out of view. isComposerOpen does

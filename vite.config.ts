@@ -18,11 +18,6 @@ const snippetsKeepOnContentControlClickUntilTheDocsEmbedRuntimeHasUiContentContr
   },
 };
 
-const docsTestsEvaluateSnippetTextUntilTheyImportSnippets: OxlintOverride = {
-  files: ['apps/docs/tests/content.test.mts', 'apps/docs/tests/snippet-recovery.test.mts'],
-  rules: { 'typescript/no-implied-eval': 'off' },
-};
-
 export default defineConfig({
   fmt: {
     printWidth: 120,
@@ -140,7 +135,6 @@ export default defineConfig({
         rules: { 'superdoc/no-piece-by-piece-output': 'off' },
       },
       snippetsKeepOnContentControlClickUntilTheDocsEmbedRuntimeHasUiContentControlsOnClick,
-      docsTestsEvaluateSnippetTextUntilTheyImportSnippets,
       {
         files: ['**/*.test.*', '**/*.typecheck.ts'],
         rules: {

@@ -4,32 +4,20 @@ import { test, type TestContext } from 'node:test';
 import { Window } from 'happy-dom';
 import * as React from 'react';
 import { createRoot } from 'react-dom/client';
-import ts from 'typescript';
 import { isRecord } from '../lib/object-guards.ts';
+import {
+  callable as exported,
+  importWithFakes,
+  setGlobals,
+  type ModuleExports as SnippetExports,
+} from './support/snippet-modules.mts';
 
-type SnippetExports = Record<string, unknown>;
-type SnippetFunction = (...args: unknown[]) => unknown;
-type AsyncFunctionConstructor = new (...args: string[]) => SnippetFunction;
 type Deferred = { promise: Promise<unknown>; resolve: (value?: unknown) => void; reject: (reason: unknown) => void };
 type CachedField = { id: string; [key: string]: unknown };
 type FakeRequestInit = { method?: string; headers?: Record<string, string>; body?: unknown };
 
-function isFunction(value: unknown): value is SnippetFunction {
-  return typeof value === 'function';
-}
-
 function isComponent(value: unknown): value is React.FunctionComponent {
   return typeof value === 'function';
-}
-
-function isAsyncFunctionConstructor(value: unknown): value is AsyncFunctionConstructor {
-  return typeof value === 'function';
-}
-
-function exported(exports: SnippetExports, name: string): SnippetFunction {
-  const value = exports[name];
-  assert.ok(isFunction(value), `${name} must be a function`);
-  return value;
 }
 
 function exportedComponent(exports: SnippetExports, name: string): React.FunctionComponent {
@@ -62,31 +50,13 @@ function windowGlobal(window: Window, name: string): unknown {
   return window;
 }
 
-async function loadSnippet(
-  name: string,
-  imports: Record<string, unknown>,
-  globals: Record<string, unknown> = {},
-): Promise<SnippetExports> {
-  const source = await readFile(new URL(`../snippets/editor/${name}`, import.meta.url), 'utf8');
-  const javascript = ts.transpileModule(source, {
-    compilerOptions: {
-      target: ts.ScriptTarget.ES2022,
-      module: ts.ModuleKind.CommonJS,
-      jsx: ts.JsxEmit.ReactJSX,
-    },
-  }).outputText;
-  const exports: SnippetExports = {};
-  const require = (id: string): unknown => {
-    if (id.endsWith('.css')) return {};
-    assert.ok(id in imports, `Unexpected snippet import: ${id}`);
-    return imports[id];
-  };
-  new Function('require', 'exports', ...Object.keys(globals), javascript)(require, exports, ...Object.values(globals));
-  return exports;
-}
+const editorSnippet = (name: string) => new URL(`../snippets/editor/${name}`, import.meta.url);
 
 test('cached field context requires known-current ranges and rejects ambiguous or boundary carets', async () => {
-  const cachedControlAtCaret = exported(await loadSnippet('cached-control-at-caret.ts', {}), 'cachedControlAtCaret');
+  const cachedControlAtCaret = exported(
+    await importWithFakes(editorSnippet('cached-control-at-caret.ts')),
+    'cachedControlAtCaret',
+  );
   const point = (offset: number) => ({ kind: 'text', blockId: 'paragraph', offset });
   const range = { kind: 'selection', start: point(0), end: point(18) };
   const field = { id: 'field', kind: 'inline', lockMode: 'contentLocked', selectionTarget: range };
@@ -143,8 +113,9 @@ test('bulk-review status reports the latest decision without retaining an earlie
   const window = new Window();
   t.after(() => window.happyDOM.close());
   window.document.body.innerHTML = '<output id="review-status" aria-live="polite"></output>';
+  setGlobals(t, { document: window.document });
   const reportReviewDecisions = exported(
-    await loadSnippet('report-review-decisions.ts', {}, { document: window.document }),
+    await importWithFakes(editorSnippet('report-review-decisions.ts')),
     'reportReviewDecisions',
   );
   const result = {
@@ -195,15 +166,7 @@ test('lifecycle preview preserves clean exports, dirty exports, and retry naviga
     }
   });
   const LifecycleJourney = exportedComponent(
-    await loadSnippet('../../components/embeds/lifecycle-journey.tsx', {
-      react: React,
-      'react/jsx-runtime': await import('react/jsx-runtime'),
-      'lucide-react': Object.fromEntries(
-        ['Check', 'FileText', 'Play', 'RotateCcw', 'Square'].map((name) => [name, () => null]),
-      ),
-      'fumadocs-ui/components/dynamic-codeblock': { DynamicCodeBlock: () => null },
-      '@/lib/lifecycle-journey': await import('../lib/lifecycle-journey.ts'),
-    }),
+    await importWithFakes(new URL('../components/embeds/lifecycle-journey.tsx', import.meta.url)),
     'LifecycleJourney',
   );
   await React.act(async () => root.render(React.createElement(LifecycleJourney)));
@@ -245,33 +208,37 @@ test('lifecycle preview preserves clean exports, dirty exports, and retry naviga
   assert.equal(textOf(status()).trim(), 'Opening…');
 });
 
-test('replacement preview checks the operation result and preserves rejections', async () => {
+test('replacement preview checks the operation result and preserves rejections', async (t) => {
   const page = await readFile(new URL('../content/docs/editor/load-and-save-documents.mdx', import.meta.url), 'utf8');
   assert.match(page, /source-preview API, not part of the published Quickstart release yet/u);
-  const source = [...page.matchAll(/```ts\n([\s\S]*?)```/gu)].find((match) => match[1].includes('switchDocument'))?.[1];
-  assert.ok(source);
-  const javascript = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
+  assert.ok(page.includes('<include>../../../snippets/editor/switch-document.ts#example</include>'));
   const file = new Blob(['next']);
   const failure = new Error('Busy');
-  for (const result of [{ ok: true }, { ok: false, detail: 'Bad document' }, failure]) {
-    const switchDocument: unknown = new Function('superdoc', `${javascript}\nreturn switchDocument;`)({
+  let result: unknown;
+  setGlobals(t, {
+    superdoc: {
       replaceDocument: async (input: unknown) => {
         assert.equal(input, file);
         if (result instanceof Error) throw result;
         return result;
       },
-    });
-    assert.ok(isFunction(switchDocument));
-    if (result instanceof Error)
-      await assert.rejects(Promise.resolve(switchDocument(file)), (error) => error === failure);
-    else if (result.ok) await switchDocument(file);
-    else await assert.rejects(Promise.resolve(switchDocument(file)), /Bad document/u);
-  }
+    },
+  });
+  const switchDocument = exported(await importWithFakes(editorSnippet('switch-document.ts')), 'switchDocument');
+  result = { ok: true };
+  await switchDocument(file);
+  result = { ok: false, detail: 'Bad document' };
+  await assert.rejects(Promise.resolve(switchDocument(file)), /Bad document/u);
+  result = { ok: false, reason: 'busy' };
+  await assert.rejects(Promise.resolve(switchDocument(file)), /busy/u);
+  result = failure;
+  await assert.rejects(Promise.resolve(switchDocument(file)), (error) => error === failure);
 });
 
-test('lifecycle example gates export, preserves edits, and cleans up pending work', async () => {
+test('lifecycle example gates export, preserves edits, and cleans up pending work', async (t) => {
   const window = new Window();
   window.document.body.innerHTML = await lifecycleMarkup();
+  setGlobals(t, { document: window.document });
   const button = instance(window.document.querySelector('#export-docx'), window.HTMLButtonElement, '#export-docx');
   const status = instance(window.document.querySelector('#editor-status'), window.HTMLOutputElement, '#editor-status');
   const pending = deferred();
@@ -279,30 +246,26 @@ test('lifecycle example gates export, preserves edits, and cleans up pending wor
   let exports = 0;
   let destroyed = 0;
   const unmountEditor = exported(
-    await loadSnippet(
-      'editor-lifecycle.ts',
-      {
-        superdoc: {
-          SuperDoc: class {
-            constructor(value: SnippetExports) {
-              const { selector } = value;
-              assert.ok(typeof selector === 'string');
-              assert.ok(window.document.querySelector(selector));
-              config = value;
-            }
-            export(options: unknown) {
-              assert.deepEqual(options, { exportedName: 'sample-edited' });
-              exports += 1;
-              return pending.promise;
-            }
-            destroy() {
-              destroyed += 1;
-            }
-          },
+    await importWithFakes(editorSnippet('editor-lifecycle.ts'), {
+      superdoc: {
+        SuperDoc: class {
+          constructor(value: SnippetExports) {
+            const { selector } = value;
+            assert.ok(typeof selector === 'string');
+            assert.ok(window.document.querySelector(selector));
+            config = value;
+          }
+          export(options: unknown) {
+            assert.deepEqual(options, { exportedName: 'sample-edited' });
+            exports += 1;
+            return pending.promise;
+          }
+          destroy() {
+            destroyed += 1;
+          }
         },
       },
-      { document: window.document },
-    ),
+    }),
     'unmountEditor',
   );
 
@@ -329,29 +292,29 @@ test('lifecycle example gates export, preserves edits, and cleans up pending wor
   window.close();
 });
 
-test('lifecycle example reports opening and export failures without claiming a save', async () => {
+test('lifecycle example reports opening and export failures without claiming a save', async (t) => {
   const window = new Window();
   window.document.body.innerHTML = await lifecycleMarkup();
+  setGlobals(t, { document: window.document });
   let config: SnippetExports = {};
   const errors: unknown[][] = [];
+  t.mock.method(console, 'error', (...args: unknown[]) => {
+    errors.push(args);
+  });
   const unmountEditor = exported(
-    await loadSnippet(
-      'editor-lifecycle.ts',
-      {
-        superdoc: {
-          SuperDoc: class {
-            constructor(value: SnippetExports) {
-              config = value;
-            }
-            async export() {
-              throw new Error('Export rejected');
-            }
-            destroy() {}
-          },
+    await importWithFakes(editorSnippet('editor-lifecycle.ts'), {
+      superdoc: {
+        SuperDoc: class {
+          constructor(value: SnippetExports) {
+            config = value;
+          }
+          async export() {
+            throw new Error('Export rejected');
+          }
+          destroy() {}
         },
       },
-      { document: window.document, console: { error: (...args: unknown[]) => errors.push(args) } },
-    ),
+    }),
     'unmountEditor',
   );
   const button = instance(window.document.querySelector('#export-docx'), window.HTMLButtonElement, '#export-docx');
@@ -371,23 +334,24 @@ test('lifecycle example reports opening and export failures without claiming a s
   window.close();
 });
 
-test('lifecycle export retries restore the current document state', async () => {
+test('lifecycle export retries restore the current document state', async (t) => {
   for (const editTiming of ['never', 'before-failure', 'during-retry']) {
-    const window = new Window();
-    window.document.body.innerHTML = await lifecycleMarkup();
-    const button = instance(window.document.querySelector('#export-docx'), window.HTMLButtonElement, '#export-docx');
-    const status = instance(
-      window.document.querySelector('#editor-status'),
-      window.HTMLOutputElement,
-      '#editor-status',
-    );
-    const pending = deferred();
-    let config: SnippetExports = {};
-    let exports = 0;
-    const unmountEditor = exported(
-      await loadSnippet(
-        'editor-lifecycle.ts',
-        {
+    await t.test(`after ${editTiming === 'never' ? 'no edit' : `an edit ${editTiming}`}`, async (attempt) => {
+      attempt.mock.method(console, 'error', () => {});
+      const window = new Window();
+      window.document.body.innerHTML = await lifecycleMarkup();
+      setGlobals(attempt, { document: window.document });
+      const button = instance(window.document.querySelector('#export-docx'), window.HTMLButtonElement, '#export-docx');
+      const status = instance(
+        window.document.querySelector('#editor-status'),
+        window.HTMLOutputElement,
+        '#editor-status',
+      );
+      const pending = deferred();
+      let config: SnippetExports = {};
+      let exports = 0;
+      const unmountEditor = exported(
+        await importWithFakes(editorSnippet('editor-lifecycle.ts'), {
           superdoc: {
             SuperDoc: class {
               constructor(value: SnippetExports) {
@@ -400,51 +364,48 @@ test('lifecycle export retries restore the current document state', async () => 
               destroy() {}
             },
           },
-        },
-        { document: window.document, console: { error() {} } },
-      ),
-      'unmountEditor',
-    );
-    exported(config, 'onReady')();
-    if (editTiming === 'before-failure') exported(config, 'onEditorUpdate')();
-    button.click();
-    await new Promise((resolve) => setImmediate(resolve));
-    assert.equal(status.value, 'Export failed. Try again.');
-    button.click();
-    if (editTiming === 'during-retry') exported(config, 'onEditorUpdate')();
-    pending.resolve();
-    await new Promise((resolve) => setImmediate(resolve));
-    assert.equal(status.value, editTiming === 'never' ? 'Ready' : 'Unsaved changes', editTiming);
-    assert.equal(button.disabled, false);
-    assert.equal(exports, 2);
-    unmountEditor();
-    window.close();
+        }),
+        'unmountEditor',
+      );
+      exported(config, 'onReady')();
+      if (editTiming === 'before-failure') exported(config, 'onEditorUpdate')();
+      button.click();
+      await new Promise((resolve) => setImmediate(resolve));
+      assert.equal(status.value, 'Export failed. Try again.');
+      button.click();
+      if (editTiming === 'during-retry') exported(config, 'onEditorUpdate')();
+      pending.resolve();
+      await new Promise((resolve) => setImmediate(resolve));
+      assert.equal(status.value, editTiming === 'never' ? 'Ready' : 'Unsaved changes', editTiming);
+      assert.equal(button.disabled, false);
+      assert.equal(exports, 2);
+      unmountEditor();
+      window.close();
+    });
   }
 });
 
-test('export guide examples select download, bytes, independent policies, and paired attachments', async () => {
+test('export guide examples select download, bytes, independent policies, and paired attachments', async (t) => {
   const page = await readFile(new URL('../content/docs/editor/export-options.mdx', import.meta.url), 'utf8');
-  const examples = [...page.matchAll(/```ts\n([\s\S]*?)```/gu)].map((match) => match[1]);
-  assert.equal(examples.length, 5);
-  const allCalls: unknown[] = [];
-  const superdoc = {
-    export: async (options: unknown) => {
-      allCalls.push(options);
-      return new Blob(['docx']);
+  const examples = ['export-download', 'export-bytes', 'export-policies', 'export-with-attachments'];
+  for (const name of examples) {
+    assert.ok(page.includes(`<include>../../../snippets/editor/${name}.ts#example</include>`), `${name} is shown`);
+  }
+  const calls: unknown[] = [];
+  const results: Blob[] = [];
+  setGlobals(t, {
+    superdoc: {
+      export: async (options: unknown) => {
+        calls.push(options);
+        const result = new Blob(['docx']);
+        results.push(result);
+        return result;
+      },
     },
-  };
-  const AsyncFunction: unknown = Object.getPrototypeOf(async function () {}).constructor;
-  assert.ok(isAsyncFunctionConstructor(AsyncFunction));
-  for (const example of examples.slice(1)) {
-    await new AsyncFunction('superdoc', example)(superdoc);
-    await new AsyncFunction('editorRef', `${examples[0]}\n${example}`)({ current: { getInstance: () => superdoc } });
-    await new AsyncFunction('editorRef', `${examples[0]}\n${example}`)({ current: null });
-  }
-  assert.equal(allCalls.length, 8);
-  for (let index = 0; index < allCalls.length; index += 2) {
-    assert.deepEqual(allCalls[index], allCalls[index + 1]);
-  }
-  const calls = allCalls.filter((_, index) => index % 2 === 0);
+  });
+  const loaded: SnippetExports[] = [];
+  for (const name of examples) loaded.push(await importWithFakes(editorSnippet(`${name}.ts`)));
+  assert.equal(calls.length, 4);
   assert.deepEqual(calls.slice(0, 3), [
     { exportedName: 'sample-edited' },
     { triggerDownload: false },
@@ -453,6 +414,9 @@ test('export guide examples select download, bytes, independent policies, and pa
       policies: { trackedChanges: 'review-preserving', comments: 'resolve', contentControls: 'flatten' },
     },
   ]);
+  assert.equal(loaded[1].docx, results[1], 'the bytes example keeps the returned Blob');
+  assert.equal(loaded[2].redline, results[2], 'the policy example keeps the returned Blob');
+  assert.equal(loaded[3].bundle, results[3], 'the attachment example keeps the returned ZIP');
   const bundle = calls[3];
   assert.ok(isRecord(bundle));
   assert.equal(bundle.exportedName, 'sample-edited');
@@ -467,21 +431,49 @@ test('export guide examples select download, bytes, independent policies, and pa
   assert.deepEqual(metadataJson, { document: 'sample-edited' });
 });
 
-test('version saves reject a stale base and preserve its conflict message', async () => {
+test('the React export guard runs each export example only while the editor has an instance', async (t) => {
+  const calls: unknown[] = [];
+  const instance = {
+    export: async (options: unknown) => {
+      calls.push(options);
+      return new Blob(['docx']);
+    },
+  };
+  const editorRef: { current: { getInstance: () => unknown } | null } = { current: { getInstance: () => instance } };
+  setGlobals(t, { editorRef, superdoc: instance });
+  const exportFromReact = exported(await importWithFakes(editorSnippet('export-react-instance.ts')), 'exportFromReact');
+  const examples = ['export-download', 'export-bytes', 'export-policies', 'export-with-attachments'];
+  const exportEach = async () => {
+    for (const name of examples) {
+      await exportFromReact(async (superdoc: unknown) => {
+        assert.equal(superdoc, instance, 'the example uses the instance the ref holds');
+        await importWithFakes(editorSnippet(`${name}.ts`));
+      });
+    }
+  };
+
+  await exportEach();
+  assert.equal(calls.length, 4, 'a mounted editor runs every example');
+  editorRef.current = { getInstance: () => null };
+  await exportEach();
+  assert.equal(calls.length, 4, 'an editor without an instance stops before exporting');
+  editorRef.current = null;
+  await exportEach();
+  assert.equal(calls.length, 4, 'an unmounted editor stops before exporting');
+});
+
+const versionHistory = () =>
+  importWithFakes(editorSnippet('editor-version-history.ts'), { superdoc: { DOCX: 'application/docx' } });
+
+test('version saves reject a stale base and preserve its conflict message', async (t) => {
   const requests: Array<{ url: string; options?: FakeRequestInit }> = [];
-  const saveVersion = exported(
-    await loadSnippet(
-      'editor-version-history.ts',
-      { superdoc: { DOCX: 'application/docx' } },
-      {
-        fetch: async (url: string, options?: FakeRequestInit) => {
-          requests.push({ url, options });
-          return new Response(null, { status: 409 });
-        },
-      },
-    ),
-    'saveVersion',
-  );
+  setGlobals(t, {
+    fetch: async (url: string, options?: FakeRequestInit) => {
+      requests.push({ url, options });
+      return new Response(null, { status: 409 });
+    },
+  });
+  const saveVersion = exported(await versionHistory(), 'saveVersion');
   const docx = new Blob(['edited snapshot']);
   await assert.rejects(
     Promise.resolve(saveVersion({ export: async () => docx }, 'version-1')),
@@ -492,23 +484,17 @@ test('version saves reject a stale base and preserve its conflict message', asyn
   assert.equal(requests[0].options?.body, docx);
 });
 
-test('a rejected version restore reloads current server content', async () => {
+test('a rejected version restore reloads current server content', async (t) => {
   const opened: string[] = [];
   const requests: Array<{ url: string; options?: FakeRequestInit }> = [];
-  const restoreVersion = exported(
-    await loadSnippet(
-      'editor-version-history.ts',
-      { superdoc: { DOCX: 'application/docx' } },
-      {
-        fetch: async (url: string, options?: FakeRequestInit) => {
-          requests.push({ url, options });
-          if (options?.method === 'POST') return new Response(null, { status: 409 });
-          return new Response(url.endsWith('/versions/version-1') ? 'version one' : 'current server version');
-        },
-      },
-    ),
-    'restoreVersion',
-  );
+  setGlobals(t, {
+    fetch: async (url: string, options?: FakeRequestInit) => {
+      requests.push({ url, options });
+      if (options?.method === 'POST') return new Response(null, { status: 409 });
+      return new Response(url.endsWith('/versions/version-1') ? 'version one' : 'current server version');
+    },
+  });
+  const restoreVersion = exported(await versionHistory(), 'restoreVersion');
   const editor = {
     export: async () => new Blob(['active document']),
     replaceFile: async (blob: Blob) => {
@@ -524,30 +510,24 @@ test('a rejected version restore reloads current server content', async () => {
 });
 
 for (const failure of ['network', 'status', 'body']) {
-  test(`a rejected restore recovers the active document after a recovery ${failure} failure`, async () => {
+  test(`a rejected restore recovers the active document after a recovery ${failure} failure`, async (t) => {
     const opened: string[] = [];
-    const restoreVersion = exported(
-      await loadSnippet(
-        'editor-version-history.ts',
-        { superdoc: { DOCX: 'application/docx' } },
-        {
-          fetch: async (url: string, options?: FakeRequestInit) => {
-            if (options?.method === 'POST') return new Response(null, { status: 409 });
-            if (url.endsWith('/versions/version-1')) return new Response('version one');
-            if (failure === 'network') throw new Error('Offline');
-            if (failure === 'status') return new Response(null, { status: 500 });
-            return new Response(
-              new ReadableStream({
-                start(controller) {
-                  controller.error(new Error('Broken stream'));
-                },
-              }),
-            );
-          },
-        },
-      ),
-      'restoreVersion',
-    );
+    setGlobals(t, {
+      fetch: async (url: string, options?: FakeRequestInit) => {
+        if (options?.method === 'POST') return new Response(null, { status: 409 });
+        if (url.endsWith('/versions/version-1')) return new Response('version one');
+        if (failure === 'network') throw new Error('Offline');
+        if (failure === 'status') return new Response(null, { status: 500 });
+        return new Response(
+          new ReadableStream({
+            start(controller) {
+              controller.error(new Error('Broken stream'));
+            },
+          }),
+        );
+      },
+    });
+    const restoreVersion = exported(await versionHistory(), 'restoreVersion');
     const editor = {
       export: async () => new Blob(['active document']),
       replaceFile: async (blob: Blob) => {
@@ -569,23 +549,21 @@ async function loadingApp(t: TestContext) {
   );
   let config: SnippetExports = {};
   let replacement: Deferred | undefined;
-  await loadSnippet(
-    'custom-loading.ts',
-    {
-      superdoc: {
-        SuperDoc: class {
-          constructor(options: SnippetExports) {
-            config = options;
-          }
-          replaceFile() {
-            return present(replacement, 'replacement').promise;
-          }
-          destroy() {}
-        },
+  setGlobals(t, { window, document: window.document });
+  t.mock.method(console, 'error', () => {});
+  await importWithFakes(editorSnippet('custom-loading.ts'), {
+    superdoc: {
+      SuperDoc: class {
+        constructor(options: SnippetExports) {
+          config = options;
+        }
+        replaceFile() {
+          return present(replacement, 'replacement').promise;
+        }
+        destroy() {}
       },
     },
-    { window, document: window.document, console: { error() {} } },
-  );
+  });
   const picker = present(window.document.querySelector('input'), 'document picker');
   return {
     config,
@@ -696,28 +674,21 @@ async function fieldApp(t: TestContext, framework: string) {
   if (framework === 'Vanilla') {
     window.document.body.innerHTML = '<p id="fields-count"></p><ul id="field-list"></ul><p id="fields-status"></p>';
     let config: SnippetExports = {};
-    await loadSnippet(
-      'custom-content-controls.ts',
-      {
-        superdoc: {
-          SuperDoc: class {
-            constructor(options: SnippetExports) {
-              config = options;
-            }
-            destroy() {}
-          },
+    await importWithFakes(editorSnippet('custom-content-controls.ts'), {
+      superdoc: {
+        SuperDoc: class {
+          constructor(options: SnippetExports) {
+            config = options;
+          }
+          destroy() {}
         },
       },
-      { window, document: window.document },
-    );
+    });
     exported(config, 'onReady')({ superdoc: host });
     cleanup = () => window.dispatchEvent(new window.Event('beforeunload'));
   } else {
-    const jsxRuntime = await import('react/jsx-runtime');
     const App = exportedComponent(
-      await loadSnippet('react-custom-content-controls.tsx', {
-        react: React,
-        'react/jsx-runtime': jsxRuntime,
+      await importWithFakes(editorSnippet('react-custom-content-controls.tsx'), {
         '@superdoc/react': { SuperDocEditor: () => null },
         'superdoc/ui/react': {
           SuperDocUIProvider: ({ children }: { children: unknown }) => children,

@@ -12,16 +12,11 @@ handler, after `onReady`. Keep the button disabled while export is running and s
 
 In Vanilla, `superdoc` is the instance you created. In React, obtain it inside the handler before using any example:
 
-```ts
-const superdoc = editorRef.current?.getInstance();
-if (!superdoc) return;
-```
+<include>../../../snippets/editor/export-react-instance.ts#example</include>
 
 ## Download the edited document
 
-```ts
-await superdoc.export({ exportedName: 'sample-edited' });
-```
+<include>../../../snippets/editor/export-download.ts#example</include>
 
 This starts a download named `sample-edited.docx`. Open it and confirm that your edit is present. The filename does
 not need an extension, and DOCX is already the default format.
@@ -34,9 +29,7 @@ the document currently open in the Editor.
 
 Set `triggerDownload: false` when your application needs the file instead of a browser download:
 
-```ts
-const docx = await superdoc.export({ triggerDownload: false });
-```
+<include>../../../snippets/editor/export-bytes.ts#example</include>
 
 For one document without additional files, the result is a DOCX `Blob`. Export does not upload it or confirm a save.
 Use the [Load and save guide](/editor/load-and-save-documents) to send those bytes to your backend and report success
@@ -47,16 +40,7 @@ only after storage confirms the write.
 V2 exports preserve tracked revisions, comment text and resolution status, and content controls by default.
 Choose policies for the exported copy without changing the open document or a collaborative room:
 
-```ts
-const redline = await superdoc.export({
-  triggerDownload: false,
-  policies: {
-    trackedChanges: 'review-preserving',
-    comments: 'resolve',
-    contentControls: 'flatten',
-  },
-});
-```
+<include>../../../snippets/editor/export-policies.ts#example</include>
 
 | Policy            | Values                                             | Effect                                                                                                                                     |
 | ----------------- | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -86,16 +70,7 @@ affect the exported copy, so use the [review workflow](/editor/track-changes) to
 To deliver the DOCX alongside another file, supply a `Blob` and its filename. This example creates its own small
 metadata file; it does not require an audit service:
 
-```ts
-const metadata = new Blob([JSON.stringify({ document: 'sample-edited' })], { type: 'application/json' });
-
-const bundle = await superdoc.export({
-  exportedName: 'sample-edited',
-  additionalFiles: [metadata],
-  additionalFileNames: ['metadata.json'],
-  triggerDownload: false,
-});
-```
+<include>../../../snippets/editor/export-with-attachments.ts#example</include>
 
 The result is a ZIP `Blob` containing `sample-edited.docx` and `metadata.json`. Keep the two additional-file arrays
 in the same order, with one filename for each file. Omit `triggerDownload: false` to download `sample-edited.zip`.

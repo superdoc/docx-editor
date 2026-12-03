@@ -3,6 +3,7 @@ import { join, relative } from 'node:path';
 import { afterEach, describe, expect, it } from 'vite-plus/test';
 import { mount, type VueWrapper } from '@vue/test-utils';
 import { bookmark } from '@superdoc/common/ui-strings/bookmark';
+import { contextMenu } from '@superdoc/common/ui-strings/contextMenu';
 import { createUiTranslator } from '@superdoc/common/helpers/ui-text';
 import type { V2UiI18n } from '@superdoc/common/helpers/ui-i18n';
 import type { LoadingOverlayState } from '@superdoc/common/components/panel-types.ts';
@@ -10,6 +11,7 @@ import BookmarkDialog from '@superdoc/common/components/dialogs/BookmarkDialog.v
 import CrossReferenceDialog from '@superdoc/common/components/dialogs/CrossReferenceDialog.vue';
 import TablePropertiesDialog from '@superdoc/common/components/dialogs/TablePropertiesDialog.vue';
 import UntrackedTableChangeDialog from '@superdoc/common/components/dialogs/UntrackedTableChangeDialog.vue';
+import ContextMenu from '@superdoc/common/components/menu/ContextMenu.vue';
 import DocumentLoadingOverlay from '@superdoc/common/components/overlays/DocumentLoadingOverlay.vue';
 import InsertTableGrid from '@superdoc/common/components/pickers/InsertTableGrid.vue';
 import ShadingPicker from '@superdoc/common/components/pickers/ShadingPicker.vue';
@@ -187,6 +189,31 @@ const PSEUDO_ONLY_SURFACES: readonly { readonly name: string; readonly mount: Mo
     name: 'loading-overlay',
     mount: (host, seam) =>
       mount(DocumentLoadingOverlay, { attachTo: host, props: { state: pseudoLoaderState(), i18n: seam } }),
+  },
+  {
+    name: 'context-menu',
+    mount: (host, seam) => {
+      const text = createUiTranslator('contextMenu', contextMenu, seam);
+      return mount(ContextMenu, {
+        attachTo: host,
+        props: {
+          open: true,
+          x: 10,
+          y: 20,
+          trigger: 'programmatic',
+          i18n: seam,
+          sections: [
+            {
+              id: 'clipboard',
+              items: [
+                { id: 'copy', label: text.string('copy'), icon: 'copy', shortcut: 'Ctrl+C', disabled: false },
+                { id: 'cut', label: text.string('cut'), icon: 'cut', disabled: true },
+              ],
+            },
+          ],
+        },
+      });
+    },
   },
 ];
 

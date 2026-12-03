@@ -19,7 +19,7 @@ const concurrency = 12;
 const requestTimeoutMs = 25_000;
 const maxAttempts = 3;
 const defaultRetryDelayMs = 2_000;
-export const REPROBE_DELAYS_MS = [5_000, 10_000, 20_000];
+export const REPROBE_DELAYS_MS = [5_000, 10_000, 20_000, 45_000];
 
 export const isShippedPage = (path: string, directory = shippedDirectory) => {
   const file = join(directory, path);

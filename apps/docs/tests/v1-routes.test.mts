@@ -176,7 +176,37 @@ test('a shipped page that answers 404 once is probed again after the first pass 
   assert.deepEqual(result.reprobes, [{ afterMs: 5_000, failure: undefined }]);
 });
 
-test('a shipped page that keeps answering 404 fails after the 5, 10 and 20 second re-probes', async () => {
+test('a shipped page that answers 404 through the 5, 10 and 20 second re-probes passes on the 45 second one', async () => {
+  let requests = 0;
+  const sleeps: number[] = [];
+  const [result] = await probeAll([shippedRoute], {
+    probeOrigin: 'https://docs.example.test',
+    retryDelayMs: 0,
+    isShipped: () => true,
+    sleep: async (ms) => sleeps.push(ms),
+    fetchImpl: async () => {
+      requests++;
+      return requests <= 4
+        ? { status: 404, url: 'https://docs.example.test/document-api/reference/content-controls/get', body: null }
+        : { status: 200, url: 'https://docs.example.test/document-api/reference/content-controls/get/', body: null };
+    },
+  });
+
+  assert.equal(requests, 5);
+  assert.deepEqual(sleeps, [5_000, 10_000, 20_000, 45_000]);
+  assert.equal(result.failure, undefined);
+  assert.deepEqual(
+    result.reprobes?.map(({ afterMs, failure }) => [afterMs, failure]),
+    [
+      [5_000, 'final status 404'],
+      [10_000, 'final status 404'],
+      [20_000, 'final status 404'],
+      [45_000, undefined],
+    ],
+  );
+});
+
+test('a shipped page that keeps answering 404 fails after the 5, 10, 20 and 45 second re-probes', async () => {
   let requests = 0;
   const sleeps: number[] = [];
   const [result] = await probeAll([shippedRoute], {
@@ -190,9 +220,9 @@ test('a shipped page that keeps answering 404 fails after the 5, 10 and 20 secon
     },
   });
 
-  assert.deepEqual(REPROBE_DELAYS_MS, [5_000, 10_000, 20_000]);
+  assert.deepEqual(REPROBE_DELAYS_MS, [5_000, 10_000, 20_000, 45_000]);
   assert.deepEqual(sleeps, REPROBE_DELAYS_MS);
-  assert.equal(requests, 4);
+  assert.equal(requests, 5);
   assert.equal(result.failure, 'final status 404');
   assert.deepEqual(
     result.reprobes?.map(({ afterMs, failure }) => [afterMs, failure]),
@@ -200,7 +230,7 @@ test('a shipped page that keeps answering 404 fails after the 5, 10 and 20 secon
   );
 });
 
-test('every failing shipped page shares the same three waits, however many batches they fall in', async () => {
+test('every failing shipped page shares the same four waits, however many batches they fall in', async () => {
   const targets = Array.from({ length: 47 * 12 }, (_, index) => ({
     source: `/document-api/reference/page-${index}`,
     kind: 'v2',

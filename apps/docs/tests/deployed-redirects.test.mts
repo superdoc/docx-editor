@@ -171,7 +171,7 @@ test('a redirect to a shipped page that answers 404 once is probed again after t
   ]);
 });
 
-test('a redirect to a shipped page that keeps answering 404 fails after the 5, 10 and 20 second re-probes', async (t) => {
+test('a redirect to a shipped page that keeps answering 404 fails after the 5, 10, 20 and 45 second re-probes', async (t) => {
   const origin = await serve(t, (request, response) => {
     if (request.url === '/old') {
       response.writeHead(301, { location: '/new/' }).end();
@@ -188,9 +188,9 @@ test('a redirect to a shipped page that keeps answering 404 fails after the 5, 1
     sleep: async (ms) => sleeps.push(ms),
   });
 
-  assert.deepEqual(sleeps, [5_000, 10_000, 20_000]);
+  assert.deepEqual(sleeps, [5_000, 10_000, 20_000, 45_000]);
   assert.match(result.failure ?? '', /^destination returned 404 at /u);
-  assert.equal(result.reprobes?.length, 3);
+  assert.equal(result.reprobes?.length, 4);
 });
 
 test('a redirect to a page the build did not ship, or with a wrong Location, fails without a re-probe', async (t) => {

@@ -80,7 +80,8 @@ const appearance: ThemeAppearance = 'system';
 const byAppearance: Config['appearance'] = appearance;
 // @ts-expect-error appearance accepts light, dark, or system.
 const invalidAppearance: Config['appearance'] = 'auto';
-const appearanceReturn: ReturnType<SuperDoc['setAppearance']> = superdoc.setAppearance('dark');
+const appearanceArguments: Parameters<SuperDoc['setAppearance']> = ['dark'];
+const appearanceReturn: ReturnType<SuperDoc['setAppearance']> = superdoc.setAppearance(...appearanceArguments);
 superdoc.setAppearance(null);
 
 void [knownVars, unknownToken, themeClass, compatibleTheme, generatedClass, generatedCss, invalidVariable];

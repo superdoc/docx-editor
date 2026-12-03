@@ -16,6 +16,7 @@ import { renderContentControlAuthoringMarkdown } from './content-control-authori
 import { renderContentControlLocksMarkdown } from './content-control-locks';
 import { renderContentControlPatternsMarkdown } from './content-control-patterns';
 import { renderFontResolutionExplorerMarkdown } from './font-resolution-explorer';
+import { renderIconGalleryMarkdown } from './icon-gallery';
 import { renderLifecycleJourneyMarkdown } from './lifecycle-journey';
 import { commentsConfigExplorer } from './comments-config-explorer';
 import { editorConfigExplorer } from './editor-config-explorer';
@@ -65,6 +66,7 @@ export const llmPlaceholderComponents = [
   'FrameworkExample',
   'FrameworkExampleTabs',
   'HyperlinksConfigReference',
+  'IconGallery',
   'InterfaceOwnership',
   'LifecycleJourney',
   'LoadingConfigReference',
@@ -167,6 +169,9 @@ export function renderLLMMarkdown(markdown: string) {
     },
     HyperlinksConfigReference() {
       return renderConfigReferenceMarkdown(hyperlinksConfigExplorer);
+    },
+    IconGallery() {
+      return renderIconGalleryMarkdown();
     },
     LoadingConfigReference() {
       return renderConfigReferenceMarkdown(loadingConfigExplorer);

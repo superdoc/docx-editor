@@ -33,7 +33,8 @@ your own text.
 ## Replace icons
 
 Pass trusted SVG strings in `ui.icons`, keyed by `IconId`, to replace built-in icons in the toolbar, the context menu,
-and dialogs. Each id replaces that icon everywhere it appears. `ui.toolbar.icons` still works and wins for the toolbar.
+and dialogs. Each id replaces that icon everywhere it appears; [Built-in icons](/editor/built-in-ui/icons) lists every
+id with its default icon. `ui.toolbar.icons` still works and wins for the toolbar.
 
 SuperDoc sizes each icon, colors it with `currentColor`, and gives the control its accessible name. It removes `width`
 and `height` from the SVG and keeps a root `fill="none"`, so stroke-only icons such as Lucide's stay unfilled. Pass

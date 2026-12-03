@@ -38,6 +38,7 @@ import { FileDownload } from '@/components/mdx/file-download';
 import { FrameworkExample, FrameworkExampleTabs } from '@/components/mdx/FrameworkExampleTabs';
 import { HyperlinksConfigReference } from '@/components/mdx/hyperlinks-config-reference';
 import { LifecycleJourney } from '@/components/embeds/lifecycle-journey';
+import { IconGallery } from '@/components/mdx/icon-gallery';
 import { LoadingConfigReference } from '@/components/mdx/loading-config-reference';
 import { MigrationAgentPrompt } from '@/components/mdx/MigrationAgentPrompt';
 import { MigrationExplorer } from '@/components/mdx/migration-explorer';
@@ -110,6 +111,7 @@ export function getMDXComponents(components?: MDXComponents): MDXComponents {
     FrameworkExample,
     FrameworkExampleTabs,
     HyperlinksConfigReference,
+    IconGallery,
     InterfaceOwnership,
     LifecycleJourney,
     LoadingConfigReference,

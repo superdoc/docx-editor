@@ -178,8 +178,8 @@ const changelogRoot = new URL('../content/changelog/', import.meta.url);
 const RAW_TEXT = { serializers: [(value: string) => value] };
 const recording = (name: string) => fileURLToPath(new URL(`__snapshots__/content/${name}.txt`, import.meta.url));
 
-test('config and interface string references regenerate to the committed files', () => {
-  for (const script of ['generate:config-reference', 'generate:interface-strings']) {
+test('config, interface string, and icon references regenerate to the committed files', () => {
+  for (const script of ['generate:config-reference', 'generate:interface-strings', 'generate:icon-gallery']) {
     const generate = spawnSync('pnpm', ['run', script], { cwd: appRoot, encoding: 'utf8' });
     assert.equal(generate.status, 0, generate.stderr);
   }
@@ -191,8 +191,34 @@ test('config and interface string references regenerate to the committed files',
   assert.equal(
     status.stdout,
     '',
-    'Commit the output of `pnpm run generate:config-reference` and `pnpm run generate:interface-strings`.',
+    'Commit the output of `pnpm run generate:config-reference`, `pnpm run generate:interface-strings`, and `pnpm run generate:icon-gallery`.',
   );
+});
+
+test('icon gallery lists every ui.icons key with its built-in icons and surfaces', async () => {
+  const { BUILT_IN_ICONS } = await import('../../../shared/common/icons/registry.js');
+  const { iconGallery, renderIconGalleryMarkdown } = await import('../lib/icon-gallery.ts');
+  const byId = new Map(iconGallery.icons.map((entry) => [entry.id, entry]));
+  assert.equal(byId.size, iconGallery.icons.length, 'gallery ids are unique');
+  for (const id of Object.keys(BUILT_IN_ICONS)) assert.ok(byId.get(id)?.shared, `${id} shows its registry icon`);
+  for (const entry of iconGallery.icons) {
+    assert.ok(entry.toolbar || entry.shared, `${entry.id} has a built-in icon`);
+    assert.equal(entry.surfaces.includes('toolbar'), Boolean(entry.toolbar), `${entry.id} toolbar surface`);
+    for (const svg of [entry.toolbar, entry.shared].filter(Boolean)) {
+      assert.match(svg ?? '', /^<svg\b[^>]*width="100%" height="100%"/u, `${entry.id} renders at the cell size`);
+    }
+  }
+  assert.deepEqual(byId.get('bold')?.surfaces, ['toolbar']);
+  assert.deepEqual(byId.get('table')?.surfaces, ['toolbar', 'context-menu']);
+  assert.deepEqual(byId.get('accept-change')?.surfaces, ['context-menu']);
+  assert.deepEqual(byId.get('close')?.surfaces, ['dialog']);
+
+  const page = await readFile(new URL('editor/built-in-ui/icons.mdx', contentRoot), 'utf8');
+  assert.match(page, /^<IconGallery \/>$/mu);
+  const markdown = renderIconGalleryMarkdown();
+  for (const entry of iconGallery.icons)
+    assert.ok(markdown.includes(`| \`${entry.id}\` |`), `${entry.id} in agent Markdown`);
+  assert.match(markdown, /\| `table` \| Toolbar, Context menu \|/u);
 });
 
 test('interaction permissions guide separates instance actions, resolver checks, and backend authorization', async () => {
@@ -596,6 +622,7 @@ const registeredComponents = new Set([
   'FrameworkExample',
   'FrameworkExampleTabs',
   'HyperlinksConfigReference',
+  'IconGallery',
   'InterfaceOwnership',
   'LifecycleJourney',
   'LoadingConfigReference',
@@ -5319,11 +5346,12 @@ test('the template population update queue drops reset-era work and retains fail
 });
 
 test('the built-in UI map follows its section navigation', async () => {
-  const meta = { pages: await readMetaPages(builtInUiMetaUrl) };
+  const pages = await readMetaPages(builtInUiMetaUrl);
+  const referenceStart = pages.indexOf('---Reference---');
   const { builtInUiSurfaces } = await import('../lib/built-in-ui-map.ts');
   const guideSlugs = builtInUiSurfaces.map((surface) => surface.slug);
 
-  assert.deepEqual(guideSlugs, meta.pages.slice(1));
+  assert.deepEqual(guideSlugs, pages.slice(1, referenceStart === -1 ? undefined : referenceStart));
   assert.deepEqual(
     builtInUiSurfaces.map((surface) => surface.href),
     guideSlugs.map((slug) => `/editor/built-in-ui/${slug}`),

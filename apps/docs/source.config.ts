@@ -1,9 +1,11 @@
-import { defineCollections, defineConfig, defineDocs } from 'fumadocs-mdx/config';
+import { applyMdxPreset, defineCollections, defineConfig, defineDocs } from 'fumadocs-mdx/config';
 import { pageSchema } from 'fumadocs-core/source/schema';
 import { llmPlaceholderComponents } from './lib/llm-markdown';
+import { remarkSearchTableRows, searchStructureOptions } from './lib/search-structure';
 
 const docsPageSchema = pageSchema.extend({
   navTitle: pageSchema.shape.title.optional(),
+  searchCatalog: pageSchema.shape.full,
 });
 
 const text = pageSchema.shape.title;
@@ -23,6 +25,10 @@ export const docs = defineDocs({
   dir: 'content/docs',
   docs: {
     schema: docsPageSchema,
+    mdxOptions: applyMdxPreset({
+      remarkPlugins: [remarkSearchTableRows],
+      remarkStructureOptions: searchStructureOptions,
+    }),
     postprocess: {
       includeProcessedMarkdown: {
         mdxAsPlaceholder: [...llmPlaceholderComponents],

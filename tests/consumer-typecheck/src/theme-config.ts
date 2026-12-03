@@ -4,6 +4,7 @@ import {
   type Config,
   type KnownThemeToken,
   type SuperDoc,
+  type ThemeAppearance,
   type ThemeBuildOptions,
   type ThemeColors,
   type ThemeConfig,
@@ -66,5 +67,13 @@ const themeArguments: Parameters<SuperDoc['setTheme']> = [scoped];
 const themeReturn: ReturnType<SuperDoc['setTheme']> = superdoc.setTheme(...themeArguments);
 superdoc.setTheme(null);
 
+const appearance: ThemeAppearance = 'system';
+const byAppearance: Config['appearance'] = appearance;
+// @ts-expect-error appearance accepts light, dark, or system.
+const invalidAppearance: Config['appearance'] = 'auto';
+const appearanceReturn: ReturnType<SuperDoc['setAppearance']> = superdoc.setAppearance('dark');
+superdoc.setAppearance(null);
+
 void [knownVars, unknownToken, themeClass, compatibleTheme, generatedClass, generatedCss, invalidVariable];
 void [invalidScheme, layeredCss, byClass, byScope, missingClass, themeReturn];
+void [byAppearance, invalidAppearance, appearanceReturn];

@@ -1,14 +1,14 @@
 {
   "generatedAt": "2026-09-02T00:00:00.000Z",
   "summary": {
-    "total": 350,
+    "total": 351,
     "byBucket": {
-      "supported-root": 347,
+      "supported-root": 348,
       "legacy-root": 3
     },
     "byConfidence": {
       "medium": 50,
-      "high": 300
+      "high": 301
     }
   },
   "rows": [
@@ -3855,6 +3855,17 @@
       "name": "ThemeScopeConfig",
       "bucket": "supported-root",
       "rationale": "Public shape of the Config.theme option and setTheme() argument, giving one instance its theme class and portal target.",
+      "confidence": "high",
+      "source": "theme",
+      "inDts": true,
+      "inDcts": true,
+      "inEsm": false,
+      "inCjs": false
+    },
+    {
+      "name": "ThemeAppearance",
+      "bucket": "supported-root",
+      "rationale": "Public values of the Config.appearance option and setAppearance() argument, choosing a light, dark, or system-matched interface for one instance.",
       "confidence": "high",
       "source": "theme",
       "inDts": true,

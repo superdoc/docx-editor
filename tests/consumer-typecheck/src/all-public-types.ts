@@ -312,6 +312,7 @@ import type {
   SurfaceResolver,
   StructuredDocumentSource,
   SurfacesModuleConfig,
+  ThemeAppearance,
   ThemeColors,
   ThemeConfig,
   ThemeBuildOptions,
@@ -636,6 +637,7 @@ const _real_SurfaceResolution: AssertNotAny<SurfaceResolution> = true;
 const _real_SurfaceResolver: AssertNotAny<SurfaceResolver> = true;
 const _real_StructuredDocumentSource: AssertNotAny<StructuredDocumentSource> = true;
 const _real_SurfacesModuleConfig: AssertNotAny<SurfacesModuleConfig> = true;
+const _real_ThemeAppearance: AssertNotAny<ThemeAppearance> = true;
 const _real_ThemeColors: AssertNotAny<ThemeColors> = true;
 const _real_ThemeConfig: AssertNotAny<ThemeConfig> = true;
 const _real_ThemeBuildOptions: AssertNotAny<ThemeBuildOptions> = true;

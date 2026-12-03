@@ -76,8 +76,8 @@ const { t } = useSuperDocI18n();
   background: var(--sd-ui-action-hover, #0f44cc);
 }
 .reply-btn-primary.sd-is-disabled {
-  background: var(--sd-color-gray-400, #dbdbdb);
-  color: var(--sd-color-gray-600, #888888);
+  background: var(--sd-ui-comments-button-disabled-bg, var(--sd-color-gray-400, #dbdbdb));
+  color: var(--sd-ui-comments-button-disabled-text, var(--sd-color-gray-600, #888888));
   cursor: default;
   pointer-events: none;
 }

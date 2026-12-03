@@ -1645,14 +1645,14 @@ watch(isV2WriteDisabled, (isDisabled) => {
   font-family: inherit;
   font-size: 14px;
   text-align: left;
-  color: var(--sd-color-gray-500, #ababab);
-  background: var(--sd-color-gray-100, #f5f5f5);
+  color: var(--sd-ui-comments-reply-pill-text, var(--sd-color-gray-500, #ababab));
+  background: var(--sd-ui-comments-reply-pill-bg, var(--sd-color-gray-100, #f5f5f5));
   margin-top: 10px;
   cursor: text;
   transition: background 150ms ease;
 }
 .reply-pill:hover {
-  background: var(--sd-color-gray-200, #f2f2f2);
+  background: var(--sd-ui-comments-reply-pill-hover-bg, var(--sd-color-gray-200, #f2f2f2));
 }
 .reply-pill:disabled {
   cursor: not-allowed;

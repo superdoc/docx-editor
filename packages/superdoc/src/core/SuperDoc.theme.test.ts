@@ -39,14 +39,34 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-async function mount(config: Record<string, unknown> = {}) {
-  vi.spyOn(console, 'error').mockImplementation(() => undefined);
+const systemScheme = { dark: false, listeners: new Set<() => void>() };
+
+function stubMatchMedia() {
   vi.stubGlobal('matchMedia', (query: string) => ({
-    matches: false,
+    get matches() {
+      return query === '(prefers-color-scheme: dark)' && systemScheme.dark;
+    },
     media: query,
-    addEventListener: () => undefined,
-    removeEventListener: () => undefined,
+    addEventListener: (_type: string, listener: () => void) => {
+      if (query === '(prefers-color-scheme: dark)') systemScheme.listeners.add(listener);
+    },
+    removeEventListener: (_type: string, listener: () => void) => systemScheme.listeners.delete(listener),
   }));
+}
+
+function setSystemDark(dark: boolean) {
+  systemScheme.dark = dark;
+  for (const listener of systemScheme.listeners) listener();
+}
+
+afterEach(() => {
+  systemScheme.dark = false;
+  systemScheme.listeners.clear();
+});
+
+async function mount({ ui, ...config }: Record<string, unknown> & { ui?: Record<string, unknown> } = {}) {
+  vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  stubMatchMedia();
   const selector = document.createElement('div');
   const toolbar = document.createElement('div');
   document.body.append(toolbar, selector);
@@ -57,7 +77,7 @@ async function mount(config: Record<string, unknown> = {}) {
     }),
     telemetry: { enabled: false },
     ...config,
-    ui: { toolbar: { container: toolbar } },
+    ui: { ...ui, toolbar: { container: toolbar } },
   });
   instances.push(instance);
   await vi.waitFor(() => expect(selector.querySelector('.superdoc')).not.toBeNull());
@@ -126,12 +146,7 @@ describe('instance theme', () => {
     const selector = document.createElement('div');
     const toolbar = document.createElement('div');
     document.body.append(toolbar, selector);
-    vi.stubGlobal('matchMedia', (query: string) => ({
-      matches: false,
-      media: query,
-      addEventListener: () => undefined,
-      removeEventListener: () => undefined,
-    }));
+    stubMatchMedia();
     const instance = new SuperDoc({
       selector,
       document: new File([new Uint8Array([0])], 'document.docx', {
@@ -231,6 +246,147 @@ describe('instance theme', () => {
     instance.destroy();
     expect(toolbar.className).toBe('');
     expect(document.querySelectorAll('.sd-theme-scope')).toHaveLength(0);
+  });
+});
+
+describe('instance appearance', () => {
+  const themed = (env: Awaited<ReturnType<typeof mount>>) => [
+    env.mountWrapper(),
+    env.toolbar,
+    env.surface()?.parentElement,
+  ];
+
+  it('applies the dark preset to the Editor, its toolbar and its surfaces without touching <html>', async () => {
+    const env = await mount({ appearance: 'dark' });
+    for (const element of themed(env)) {
+      expect(element?.classList.contains('sd-theme-scope')).toBe(true);
+      expect(element?.classList.contains('sd-theme-dark')).toBe(true);
+    }
+    expect(document.documentElement.className).toBe('');
+  });
+
+  it('marks a light appearance so it can pin the light color scheme', async () => {
+    const env = await mount({ appearance: 'light' });
+    for (const element of themed(env)) {
+      expect(element?.classList.contains('sd-appearance-light')).toBe(true);
+      expect(element?.classList.contains('sd-theme-dark')).toBe(false);
+    }
+  });
+
+  it('combines with an instance theme, keeping both classes on the same elements', async () => {
+    const env = await mount({ theme: 'sd-theme-a', appearance: 'dark' });
+    for (const element of themed(env)) {
+      expect([...(element?.classList ?? [])]).toEqual(['sd-theme-scope', 'sd-theme-a', 'sd-theme-dark']);
+    }
+    env.instance.setTheme(null);
+    await nextTick();
+    for (const element of themed(env)) {
+      expect([...(element?.classList ?? [])]).toEqual(['sd-theme-scope', 'sd-theme-dark']);
+    }
+  });
+
+  it('follows the operating system live with system, and stops listening when switched away', async () => {
+    systemScheme.dark = true;
+    const env = await mount({ appearance: 'system' });
+    expect(env.mountWrapper().classList.contains('sd-theme-dark')).toBe(true);
+    setSystemDark(false);
+    for (const element of themed(env)) {
+      expect(element?.classList.contains('sd-theme-dark')).toBe(false);
+      expect(element?.classList.contains('sd-appearance-light')).toBe(true);
+    }
+    setSystemDark(true);
+    expect(env.toolbar.classList.contains('sd-theme-dark')).toBe(true);
+
+    env.instance.setAppearance('light');
+    expect(systemScheme.listeners.size).toBe(0);
+    setSystemDark(true);
+    expect(env.toolbar.classList.contains('sd-theme-dark')).toBe(false);
+  });
+
+  it('switches live and restores the 2.x elements and portal target with null', async () => {
+    const env = await mount();
+    env.instance.setAppearance('dark');
+    await nextTick();
+    expect(env.instance.config.appearance).toBe('dark');
+    for (const element of themed(env)) expect(element?.classList.contains('sd-theme-dark')).toBe(true);
+
+    env.instance.setAppearance(null);
+    await nextTick();
+    expect(env.instance.config.appearance).toBeUndefined();
+    expect(env.mountWrapper().className).toBe('');
+    expect(env.toolbar.className).toBe('');
+    expect(env.surface()?.parentElement).toBe(document.body);
+    expect(document.querySelectorAll('.sd-theme-scope')).toHaveLength(0);
+  });
+
+  it('keeps focus in an open surface when the first appearance moves it from body into a portal root', async () => {
+    const env = await mount();
+    const input = document.querySelector<HTMLInputElement>('.probe-input');
+    input?.focus();
+    expect(env.surface()?.parentElement).toBe(document.body);
+    env.instance.setAppearance('dark');
+    await nextTick();
+    await nextTick();
+    expect(env.surface()?.parentElement?.classList.contains('sd-theme-dark')).toBe(true);
+    expect(document.activeElement).toBe(input);
+  });
+
+  it('leaves a host control blurred when the first appearance moves surfaces', async () => {
+    const env = await mount();
+    const hostInput = document.body.appendChild(document.createElement('input'));
+    hostInput.focus();
+    env.instance.setAppearance('dark');
+    hostInput.blur();
+    await nextTick();
+    await nextTick();
+    expect(env.surface()?.parentElement?.classList.contains('sd-theme-dark')).toBe(true);
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it('keeps focus in an open surface when the appearance changes', async () => {
+    const env = await mount({ theme: 'sd-theme-a', appearance: 'light' });
+    const root = env.surface()?.parentElement;
+    const input = document.querySelector<HTMLInputElement>('.probe-input');
+    input?.focus();
+    env.instance.setAppearance('dark');
+    await nextTick();
+    expect(env.surface()?.parentElement).toBe(root);
+    expect(document.activeElement).toBe(input);
+  });
+
+  it('warns and keeps the default look for an unknown appearance', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const env = await mount({ appearance: 'auto' });
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('appearance must be'));
+    expect(env.mountWrapper().className).toBe('');
+    expect(document.querySelectorAll('.sd-theme-scope')).toHaveLength(0);
+  });
+
+  it('warns once per change for an unknown appearance next to an instance theme', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const env = await mount({ theme: 'sd-theme-a', appearance: 'auto' });
+    const appearanceWarnings = () =>
+      warn.mock.calls.filter(([message]) => String(message).includes('appearance must be'));
+    expect(appearanceWarnings()).toHaveLength(1);
+    env.instance.setTheme('sd-theme-b');
+    expect(appearanceWarnings()).toHaveLength(2);
+  });
+
+  it('applies the appearance to an external ruler container, given by element or selector', async () => {
+    const ruler = document.body.appendChild(document.createElement('div'));
+    ruler.id = 'host-ruler';
+    const env = await mount({ appearance: 'dark', ui: { ruler: { container: '#host-ruler' } } });
+    expect([...ruler.classList]).toEqual(['sd-theme-scope', 'sd-theme-dark']);
+    env.instance.setAppearance(null);
+    await nextTick();
+    expect(ruler.className).toBe('');
+  });
+
+  it('stops following the operating system on destroy', async () => {
+    const env = await mount({ appearance: 'system' });
+    env.instance.destroy();
+    expect(systemScheme.listeners.size).toBe(0);
+    expect(env.toolbar.className).toBe('');
   });
 });
 

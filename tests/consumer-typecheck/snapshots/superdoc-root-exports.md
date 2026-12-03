@@ -7,11 +7,11 @@ Source: packed and installed `tests/consumer-typecheck/node_modules/superdoc`
 
 | Source | Path | Count |
 |---|---|---|
-| types.import | `./dist/superdoc/src/public/index.d.ts` | 351 |
-| types.require | `./dist/superdoc/src/public/index.d.cts` | 351 |
+| types.import | `./dist/superdoc/src/public/index.d.ts` | 352 |
+| types.require | `./dist/superdoc/src/public/index.d.cts` | 352 |
 | import | `./dist/superdoc.es.js` | 14 |
 | require | `./dist/superdoc.cjs` | 14 |
-| **union** |  | **351** |
+| **union** |  | **352** |
 
 ## Divergences
 
@@ -19,7 +19,7 @@ Source: packed and installed `tests/consumer-typecheck/node_modules/superdoc`
 - types.require only (not in types.import): 0
 - ESM only (not in CJS): 0
 - CJS only (not in ESM): 0
-- typed but no runtime export (phantom risk): 337
+- typed but no runtime export (phantom risk): 338
 - runtime export but not typed (silent shadow on root): 0
 
 ### Type-only names (no runtime)
@@ -308,6 +308,7 @@ Source: packed and installed `tests/consumer-typecheck/node_modules/superdoc`
 - `TextAddress`
 - `TextSegment`
 - `TextTarget`
+- `ThemeAppearance`
 - `ThemeBuildOptions`
 - `ThemeColors`
 - `ThemeConfig`
@@ -658,6 +659,7 @@ Source: packed and installed `tests/consumer-typecheck/node_modules/superdoc`
 | `TextAddress` | ✓ | ✓ |   |   | 2 |   | 9 | 0 | 0 |
 | `TextSegment` | ✓ | ✓ |   |   | 1 |   | 1 | 0 | 0 |
 | `TextTarget` | ✓ | ✓ |   |   | 1 |   | 12 | 0 | 0 |
+| `ThemeAppearance` | ✓ | ✓ |   |   | 1 |   | 0 | 0 | 0 |
 | `ThemeColors` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
 | `ThemeConfig` | ✓ | ✓ |   |   | 2 |   | 1 | 0 | 0 |
 | `ThemeResult` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |

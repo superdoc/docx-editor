@@ -2530,8 +2530,8 @@
   {
     "name": "--sd-ui-comments-alert-bg",
     "family": "ui",
-    "status": "fallback-only",
-    "default": null,
+    "status": "declared",
+    "default": "#fdf3f3",
     "deprecated": null,
     "readBy": [
       "package"
@@ -2540,8 +2540,8 @@
   {
     "name": "--sd-ui-comments-alert-border",
     "family": "ui",
-    "status": "fallback-only",
-    "default": null,
+    "status": "declared",
+    "default": "#f0b4b4",
     "deprecated": null,
     "readBy": [
       "package"
@@ -2550,8 +2550,8 @@
   {
     "name": "--sd-ui-comments-alert-text",
     "family": "ui",
-    "status": "fallback-only",
-    "default": null,
+    "status": "declared",
+    "default": "#a4262c",
     "deprecated": null,
     "readBy": [
       "package"
@@ -2590,8 +2590,8 @@
   {
     "name": "--sd-ui-comments-bg",
     "family": "ui",
-    "status": "fallback-only",
-    "default": null,
+    "status": "declared",
+    "default": "#ffffff",
     "deprecated": null,
     "readBy": [
       "package"
@@ -2620,8 +2620,28 @@
   {
     "name": "--sd-ui-comments-border",
     "family": "ui",
-    "status": "fallback-only",
-    "default": null,
+    "status": "declared",
+    "default": "#dadce0",
+    "deprecated": null,
+    "readBy": [
+      "package"
+    ]
+  },
+  {
+    "name": "--sd-ui-comments-button-disabled-bg",
+    "family": "ui",
+    "status": "declared",
+    "default": "var(--sd-color-gray-400)",
+    "deprecated": null,
+    "readBy": [
+      "package"
+    ]
+  },
+  {
+    "name": "--sd-ui-comments-button-disabled-text",
+    "family": "ui",
+    "status": "declared",
+    "default": "var(--sd-color-gray-600)",
     "deprecated": null,
     "readBy": [
       "package"
@@ -2758,6 +2778,46 @@
     ]
   },
   {
+    "name": "--sd-ui-comments-field-bg",
+    "family": "ui",
+    "status": "declared",
+    "default": "#ffffff",
+    "deprecated": null,
+    "readBy": [
+      "package"
+    ]
+  },
+  {
+    "name": "--sd-ui-comments-field-border",
+    "family": "ui",
+    "status": "declared",
+    "default": "#d7d7d7",
+    "deprecated": null,
+    "readBy": [
+      "package"
+    ]
+  },
+  {
+    "name": "--sd-ui-comments-field-focus-border",
+    "family": "ui",
+    "status": "declared",
+    "default": "#4f7cff",
+    "deprecated": null,
+    "readBy": [
+      "package"
+    ]
+  },
+  {
+    "name": "--sd-ui-comments-field-text",
+    "family": "ui",
+    "status": "declared",
+    "default": "#1f1f1f",
+    "deprecated": null,
+    "readBy": [
+      "package"
+    ]
+  },
+  {
     "name": "--sd-ui-comments-input-bg",
     "family": "ui",
     "status": "declared",
@@ -2814,6 +2874,7 @@
     "default": "#ffffff",
     "deprecated": null,
     "readBy": [
+      "package",
       "shared"
     ]
   },
@@ -2824,6 +2885,7 @@
     "default": "#d7d7d7",
     "deprecated": null,
     "readBy": [
+      "package",
       "shared"
     ]
   },
@@ -2834,6 +2896,7 @@
     "default": "#eef3ff",
     "deprecated": null,
     "readBy": [
+      "package",
       "shared"
     ]
   },
@@ -2844,6 +2907,7 @@
     "default": "0 8px 24px rgba(0, 0, 0, 0.14)",
     "deprecated": null,
     "readBy": [
+      "package",
       "shared"
     ]
   },
@@ -2854,6 +2918,7 @@
     "default": "#1f1f1f",
     "deprecated": null,
     "readBy": [
+      "package",
       "shared"
     ]
   },
@@ -2864,6 +2929,7 @@
     "default": "#666666",
     "deprecated": null,
     "readBy": [
+      "package",
       "shared"
     ]
   },
@@ -2930,6 +2996,36 @@
     "family": "ui",
     "status": "declared",
     "default": "var(--sd-ui-comments-body-text)",
+    "deprecated": null,
+    "readBy": [
+      "package"
+    ]
+  },
+  {
+    "name": "--sd-ui-comments-reply-pill-bg",
+    "family": "ui",
+    "status": "declared",
+    "default": "var(--sd-color-gray-100)",
+    "deprecated": null,
+    "readBy": [
+      "package"
+    ]
+  },
+  {
+    "name": "--sd-ui-comments-reply-pill-hover-bg",
+    "family": "ui",
+    "status": "declared",
+    "default": "var(--sd-color-gray-200)",
+    "deprecated": null,
+    "readBy": [
+      "package"
+    ]
+  },
+  {
+    "name": "--sd-ui-comments-reply-pill-text",
+    "family": "ui",
+    "status": "declared",
+    "default": "var(--sd-color-gray-500)",
     "deprecated": null,
     "readBy": [
       "package"
@@ -3766,8 +3862,8 @@
   {
     "name": "--sd-ui-find-replace-error-color",
     "family": "ui",
-    "status": "fallback-only",
-    "default": null,
+    "status": "declared",
+    "default": "#b3261e",
     "deprecated": null,
     "readBy": [
       "package"
@@ -3922,8 +4018,8 @@
   {
     "name": "--sd-ui-find-replace-search-icon-color",
     "family": "ui",
-    "status": "fallback-only",
-    "default": null,
+    "status": "declared",
+    "default": "#9ca3af",
     "deprecated": null,
     "readBy": [
       "package"
@@ -6322,6 +6418,16 @@
     "family": "ui",
     "status": "fallback-only",
     "default": null,
+    "deprecated": null,
+    "readBy": [
+      "package"
+    ]
+  },
+  {
+    "name": "--sd-ui-watermark-segmented-bg",
+    "family": "ui",
+    "status": "declared",
+    "default": "#f5f5f5",
     "deprecated": null,
     "readBy": [
       "package"

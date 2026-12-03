@@ -159,13 +159,15 @@ function commentsListElement(list: { element?: unknown } | null | undefined): HT
   return list?.element instanceof HTMLElement ? list.element : null;
 }
 
-function retirePortalRoot(scope: ThemeScope): void {
+function movePortalRoot(previous: ThemeScope | null, next: ThemeScope | null): void {
   const active = document.activeElement;
-  const focused = active instanceof HTMLElement && scope.portalRoot.contains(active) ? active : null;
+  const focused = active instanceof HTMLElement && active !== document.body ? active : null;
+  const leftPrevious = Boolean(focused && previous?.portalRoot.contains(focused));
   void nextTick(() => {
-    scope.destroy();
+    previous?.destroy();
+    const moved = leftPrevious || Boolean(focused && next?.portalRoot.contains(focused));
     const focusLost = !document.activeElement || document.activeElement === document.body;
-    if (focusLost && focused?.isConnected) focused.focus({ preventScroll: true });
+    if (focusLost && moved && focused?.isConnected) focused.focus({ preventScroll: true });
   });
 }
 
@@ -295,8 +297,11 @@ import { DEFAULT_UI_FONT_FAMILY, configuredUiFontFamily } from './theme/default-
 import {
   PORTAL_TARGET_KEY,
   createThemeScope,
+  normalizeAppearance,
   normalizeThemeScopeConfig,
   type PortalTarget,
+  type ResolvedAppearance,
+  type ThemeAppearance,
   type ThemeScope,
   type ThemeScopeConfig,
 } from './theme/theme-scope.js';
@@ -722,6 +727,8 @@ export class SuperDoc extends EventEmitter<SuperDocEventMap> {
   #configuredUiFontFamily: string | undefined;
   private themeScope: ThemeScope | null = null;
   readonly #portalTarget = shallowRef<PortalTarget>('body');
+  #systemDarkQuery: MediaQueryList | null = null;
+  readonly #onSystemSchemeChange = () => this.themeScope?.setAppearance(this.#resolveAppearance('system'));
 
   #contentControlClickRoot: HTMLElement | null = null;
 
@@ -1227,7 +1234,7 @@ export class SuperDoc extends EventEmitter<SuperDocEventMap> {
     this.#initListeners();
     this.#initWhiteboard();
     this.#addToolbar();
-    this.setTheme(this.config.theme ?? null);
+    this.#syncThemeScope();
 
     this.#startRuntime();
   }
@@ -3243,20 +3250,69 @@ export class SuperDoc extends EventEmitter<SuperDocEventMap> {
    */
   setTheme(theme: string | ThemeScopeConfig | null): void {
     this.config.theme = theme ?? undefined;
+    this.#syncThemeScope();
+  }
+
+  /**
+   * Switch this instance's interface between light and dark, or follow the operating system with `system`.
+   * Accepts the same values as the `appearance` option; `null` restores the default look. Only SuperDoc's own
+   * interface changes: document pages, text, and DOCX content keep their own colors. A theme set with `setTheme()`
+   * still applies on top, so its colors win over the dark preset's.
+   *
+   * @example
+   * ```ts
+   * superdoc.setAppearance('system');
+   * ```
+   */
+  setAppearance(appearance: ThemeAppearance | null): void {
+    this.config.appearance = appearance ?? undefined;
+    this.#syncThemeScope();
+  }
+
+  #resolveAppearance(appearance: ThemeAppearance | null): ResolvedAppearance | null {
+    if (appearance !== 'system') return appearance;
+    return this.#systemDarkQuery?.matches ? 'dark' : 'light';
+  }
+
+  #watchSystemScheme(watch: boolean): void {
+    if (watch === Boolean(this.#systemDarkQuery)) return;
+    if (!watch) {
+      this.#systemDarkQuery?.removeEventListener('change', this.#onSystemSchemeChange);
+      this.#systemDarkQuery = null;
+      return;
+    }
+    this.#systemDarkQuery =
+      typeof window.matchMedia === 'function' ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+    this.#systemDarkQuery?.addEventListener('change', this.#onSystemSchemeChange);
+  }
+
+  #rulerContainerElement(): HTMLElement | null {
+    const { container } = this.#uiConfig.ruler;
+    const element = typeof container === 'string' ? document.querySelector(container) : container;
+    return element instanceof HTMLElement ? element : null;
+  }
+
+  #syncThemeScope(): void {
     if (!this.#mountWrapper || typeof document === 'undefined') return;
-    const config = normalizeThemeScopeConfig(theme);
+    const theme = normalizeThemeScopeConfig(this.config.theme ?? null);
+    const appearance = normalizeAppearance(this.config.appearance);
+    const config = theme ?? (appearance ? { className: '' } : null);
+    this.#watchSystemScheme(appearance === 'system');
     const previous = this.themeScope;
     if (config && previous?.isPlacedIn(config.portalTarget)) {
       previous.setClassName(config.className);
+      previous.setAppearance(this.#resolveAppearance(appearance));
       return;
     }
     previous?.detachAll();
     this.themeScope = config ? createThemeScope(config) : null;
+    this.themeScope?.setAppearance(this.#resolveAppearance(appearance));
     this.themeScope?.attach(this.#mountWrapper);
     this.themeScope?.attach(this.toolbar?.toolbarContainer);
+    this.themeScope?.attach(this.#rulerContainerElement());
     this.themeScope?.attach(commentsListElement(this.commentsList));
     this.#portalTarget.value = this.themeScope?.portalRoot ?? 'body';
-    if (previous) retirePortalRoot(previous);
+    if (previous || this.themeScope) movePortalRoot(previous, this.themeScope);
   }
 
   /**
@@ -4193,6 +4249,7 @@ export class SuperDoc extends EventEmitter<SuperDocEventMap> {
     this.#editorRuntimeRegistry.clear();
     releaseCommentsLayoutBridge(this);
 
+    this.#watchSystemScheme(false);
     this.themeScope?.destroy();
     this.themeScope = null;
 

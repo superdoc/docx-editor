@@ -31,7 +31,7 @@ export type {
   ThemeResult,
   ThemeVariableOverrides,
 } from '../core/theme/create-theme.js';
-export type { ThemeScopeConfig } from '../core/theme/theme-scope.js';
+export type { ThemeAppearance, ThemeScopeConfig } from '../core/theme/theme-scope.js';
 
 export type { AwarenessState } from '../core/types/index.js';
 export type { AwarenessUser } from '../core/types/index.js';

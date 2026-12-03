@@ -625,7 +625,7 @@ onBeforeUnmount(() => {
   padding: 3px !important;
   border: 1px solid var(--sd-ui-border, #dbdbdb) !important;
   border-radius: 8px;
-  background: var(--sd-ui-watermark-canvas, #f5f5f5);
+  background: var(--sd-ui-watermark-canvas, var(--sd-ui-watermark-segmented-bg, #f5f5f5));
   gap: 3px;
 }
 .sd-watermark__types label {

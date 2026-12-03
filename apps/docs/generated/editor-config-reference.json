@@ -214,6 +214,13 @@
       "group": "other"
     },
     {
+      "name": "appearance",
+      "type": "\"dark\" | \"light\" | \"system\"",
+      "required": false,
+      "description": "Light or dark interface for this instance. `dark` applies the `sd-theme-dark` preset, `light` keeps the default colors, and `system` follows the operating system's `prefers-color-scheme` and switches live. Each value also sets CSS `color-scheme` on the Editor, its toolbar, comments list, and floating surfaces, so native controls and scrollbars match. Document pages, text, and DOCX content keep their own colors. Omit it to keep the default look with no `color-scheme` change. Change it later with `setAppearance()`.",
+      "group": "other"
+    },
+    {
       "name": "isDev",
       "type": "boolean",
       "required": false,

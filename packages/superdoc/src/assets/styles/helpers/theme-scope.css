@@ -87,3 +87,7 @@
   --sd-border-subtle: var(--sd-ui-comments-separator);
   --sd-border-focus: var(--sd-ui-action);
 }
+
+:where(.sd-theme-scope.sd-appearance-light) {
+  color-scheme: light;
+}

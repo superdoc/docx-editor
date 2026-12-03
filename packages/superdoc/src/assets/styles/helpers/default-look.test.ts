@@ -51,7 +51,10 @@ describe('default look', () => {
 
   it('leaves the theme scope rule out of the lock, since it only copies root declarations behind an opt-in class', () => {
     expect(themeScope, 'theme-scope.css is part of the shipped style chain').toBeDefined();
-    expect(cssRules(themeScope?.css ?? '').map(({ scope }) => scope.join(' '))).toEqual([':where(.sd-theme-scope)']);
+    expect(cssRules(themeScope?.css ?? '').map(({ scope }) => scope.join(' '))).toEqual([
+      ':where(.sd-theme-scope)',
+      ':where(.sd-theme-scope.sd-appearance-light)',
+    ]);
   });
 
   it('scopes every preset rule to a preset class, so presets never change the default look', () => {

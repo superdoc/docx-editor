@@ -183,6 +183,39 @@ semantic tokens. Set component overrides in the theme's `vars`; values set on an
 document page keeps its own background, so a dark theme does not darken pages; set `--sd-layout-page-bg` in `vars` to
 change it.
 
+## Switch to dark mode
+
+Set `appearance` to give one Editor a dark interface, or to follow the operating system:
+
+```ts
+const editor = new SuperDoc({
+  selector: '#editor',
+  appearance: 'system',
+});
+
+editor.setAppearance('dark');
+```
+
+| Value      | Interface                                                                    |
+| ---------- | ---------------------------------------------------------------------------- |
+| `'light'`  | Default colors                                                               |
+| `'dark'`   | The `sd-theme-dark` preset                                                   |
+| `'system'` | Follows `prefers-color-scheme`, and switches when the system setting changes |
+
+Each value also sets CSS `color-scheme` on the Editor, its toolbar and comments list, and its dialogs, menus, and
+tooltips, so native controls and scrollbars match. Omit `appearance`, or call `setAppearance(null)`, to keep the default
+look without changing `color-scheme`.
+
+Only SuperDoc's interface changes. Document pages, text, and DOCX content keep their own colors, so a dark interface
+still shows white pages with the document's text.
+
+An instance `theme` still applies with `appearance`, and its values win over the dark preset's. Keep brand values that
+suit both modes, such as `action`, in that theme. To apply the dark preset page-wide without an option, add
+`sd-theme-dark` to `<html>`. An Editor with `appearance: 'light'` keeps the default colors inside it.
+
+`sd-theme-word`, `sd-theme-docs`, and `sd-theme-blueprint` are light presets. Combined with `appearance: 'dark'`, the
+dark preset wins wherever both set a value, and the light preset's other values remain, so the result mixes both.
+
 ## Use host design tokens
 
 Theme values are plain CSS, so they can point at your app's own variables. For a shadcn/ui app:

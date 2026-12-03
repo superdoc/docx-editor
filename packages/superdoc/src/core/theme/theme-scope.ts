@@ -2,6 +2,18 @@ import { inject, shallowRef, type InjectionKey, type Ref } from 'vue';
 import { isPlainObject } from '../../helpers/object-guards.js';
 
 export const THEME_SCOPE_CLASS = 'sd-theme-scope';
+export const DARK_THEME_CLASS = 'sd-theme-dark';
+export const LIGHT_APPEARANCE_CLASS = 'sd-appearance-light';
+
+/**
+ * Light or dark interface for one SuperDoc instance. `system` follows the operating system's
+ * `prefers-color-scheme` and switches live.
+ */
+export type ThemeAppearance = 'light' | 'dark' | 'system';
+
+export type ResolvedAppearance = 'light' | 'dark';
+
+const APPEARANCES: readonly ThemeAppearance[] = ['light', 'dark', 'system'];
 
 /**
  * Theme owned by one SuperDoc instance. SuperDoc applies the class to the Editor, its external toolbar and
@@ -31,6 +43,7 @@ export interface ThemeScope {
   readonly portalRoot: HTMLElement;
   isPlacedIn(target: PortalTarget | undefined): boolean;
   setClassName(className: string): void;
+  setAppearance(appearance: ResolvedAppearance | null): void;
   attach(element: HTMLElement | null | undefined): void;
   detach(element: HTMLElement | null | undefined): void;
   detachAll(): void;
@@ -53,6 +66,16 @@ export function normalizeThemeScopeConfig(theme: unknown): ThemeScopeConfig | nu
     : { className };
 }
 
+const isAppearance = (value: unknown): value is ThemeAppearance =>
+  APPEARANCES.some((appearance) => appearance === value);
+
+export function normalizeAppearance(appearance: unknown): ThemeAppearance | null {
+  if (appearance == null) return null;
+  if (isAppearance(appearance)) return appearance;
+  console.warn(`[SuperDoc] appearance must be 'light', 'dark' or 'system'; ignoring ${JSON.stringify(appearance)}.`);
+  return null;
+}
+
 function findPortalParent(target: PortalTarget | undefined): HTMLElement {
   if (target instanceof HTMLElement) return target;
   const found = target ? document.querySelector(target) : null;
@@ -73,13 +96,34 @@ function resolvePortalParent(target: PortalTarget | undefined): HTMLElement {
 
 export function createThemeScope(config: ThemeScopeConfig): ThemeScope {
   let className = config.className;
+  let appearance: ResolvedAppearance | null = null;
   const ownedClasses = new Map<HTMLElement, Set<string>>();
   const portalRoot = document.createElement('div');
   portalRoot.style.display = 'contents';
 
+  const themeClasses = () => {
+    const appearanceClass = appearance === 'dark' ? DARK_THEME_CLASS : appearance ? LIGHT_APPEARANCE_CLASS : '';
+    return [...new Set([className, appearanceClass])].filter(Boolean);
+  };
+  const updateClasses = (change: () => void) => {
+    const before = themeClasses();
+    change();
+    const after = themeClasses();
+    for (const [element, added] of ownedClasses) {
+      for (const name of before) {
+        if (!after.includes(name) && added.delete(name)) element.classList.remove(name);
+      }
+      for (const name of after) {
+        if (element.classList.contains(name)) continue;
+        element.classList.add(name);
+        added.add(name);
+      }
+    }
+  };
+
   const attach = (element: HTMLElement | null | undefined) => {
     if (!element || ownedClasses.has(element)) return;
-    const added = [THEME_SCOPE_CLASS, className].filter((name) => !element.classList.contains(name));
+    const added = [THEME_SCOPE_CLASS, ...themeClasses()].filter((name) => !element.classList.contains(name));
     element.classList.add(...added);
     ownedClasses.set(element, new Set(added));
   };
@@ -110,14 +154,14 @@ export function createThemeScope(config: ThemeScopeConfig): ThemeScope {
       );
     },
     setClassName(next: string) {
-      if (next === className) return;
-      for (const [element, added] of ownedClasses) {
-        if (added.delete(className)) element.classList.remove(className);
-        if (element.classList.contains(next)) continue;
-        element.classList.add(next);
-        added.add(next);
-      }
-      className = next;
+      updateClasses(() => {
+        className = next;
+      });
+    },
+    setAppearance(next: ResolvedAppearance | null) {
+      updateClasses(() => {
+        appearance = next;
+      });
     },
     attach,
     detach,

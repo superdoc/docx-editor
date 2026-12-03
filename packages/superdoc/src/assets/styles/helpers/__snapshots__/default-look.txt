@@ -186,6 +186,20 @@
     "--sd-ui-comments-input-bg": "var(--sd-ui-bg)",
     "--sd-ui-comments-input-border": "var(--sd-ui-border)",
     "--sd-ui-comments-input-focus-border": "#4f7cff",
+    "--sd-ui-comments-field-bg": "#ffffff",
+    "--sd-ui-comments-field-text": "#1f1f1f",
+    "--sd-ui-comments-field-border": "#d7d7d7",
+    "--sd-ui-comments-field-focus-border": "#4f7cff",
+    "--sd-ui-comments-button-disabled-bg": "var(--sd-color-gray-400)",
+    "--sd-ui-comments-button-disabled-text": "var(--sd-color-gray-600)",
+    "--sd-ui-comments-reply-pill-bg": "var(--sd-color-gray-100)",
+    "--sd-ui-comments-reply-pill-hover-bg": "var(--sd-color-gray-200)",
+    "--sd-ui-comments-reply-pill-text": "var(--sd-color-gray-500)",
+    "--sd-ui-comments-bg": "#ffffff",
+    "--sd-ui-comments-border": "#dadce0",
+    "--sd-ui-comments-alert-bg": "#fdf3f3",
+    "--sd-ui-comments-alert-border": "#f0b4b4",
+    "--sd-ui-comments-alert-text": "#a4262c",
     "--sd-ui-comments-internal-bg": "var(--sd-comment-internal-bg, #cde6e6)",
     "--sd-ui-comments-external-bg": "var(--sd-comment-external-bg, #f5cfda)",
     "--sd-comments-highlight-external-base": "#b1124b",
@@ -430,6 +444,9 @@
     "--sd-ui-find-replace-action-btn-padding": "0 12px",
     "--sd-ui-find-replace-btn-toggle-padding": "0 3px",
     "--sd-ui-find-replace-count-inset": "8px",
+    "--sd-ui-find-replace-error-color": "#b3261e",
+    "--sd-ui-find-replace-search-icon-color": "#9ca3af",
+    "--sd-ui-watermark-segmented-bg": "#f5f5f5",
     "--sd-ui-search-match-bg": "rgba(255, 213, 0, 0.4)",
     "--sd-ui-search-match-active-bg": "rgba(255, 150, 0, 0.6)",
     "--sd-ui-password-prompt-gap": "12px",
@@ -637,21 +654,6 @@
     "--sd-ui-color-picker-focus-ring": [
       "shared/common/components/ColorPicker.vue .sd-color-picker__swatch:focus-visible { outline }: #1355ff"
     ],
-    "--sd-ui-comments-alert-bg": [
-      "packages/superdoc/src/components/CommentsLayer/CommentDialog.vue .tracked-change-decision-alert { background-color }: #fdf3f3"
-    ],
-    "--sd-ui-comments-alert-border": [
-      "packages/superdoc/src/components/CommentsLayer/CommentDialog.vue .tracked-change-decision-alert { border }: #f0b4b4"
-    ],
-    "--sd-ui-comments-alert-text": [
-      "packages/superdoc/src/components/CommentsLayer/CommentDialog.vue .tracked-change-decision-alert { color }: #a4262c"
-    ],
-    "--sd-ui-comments-bg": [
-      "packages/superdoc/src/components/CommentsLayer/CommentCardBody.vue .tracked-change-image-preview { background }: #fff"
-    ],
-    "--sd-ui-comments-border": [
-      "packages/superdoc/src/components/CommentsLayer/CommentCardBody.vue .tracked-change-image-preview { border }: #dadce0"
-    ],
     "--sd-ui-dialog-footer-bg": [
       "packages/superdoc/src/components/surfaces/SurfaceDialog.vue .sd-surface-dialog :deep(.sd-dialog-footer) { background }: #ffffff"
     ],
@@ -663,11 +665,6 @@
     ],
     "--sd-ui-dialog-subtitle-text": [
       "packages/superdoc/src/components/surfaces/SurfaceDialog.vue .sd-surface-dialog :deep(.sd-dialog-subtitle) { color }: #667085"
-    ],
-    "--sd-ui-find-replace-error-color": [
-      "packages/superdoc/src/components/surfaces/FindReplaceSurface.vue .sd-find-replace__error { color }: #b3261e",
-      "packages/superdoc/src/components/surfaces/FindReplaceSurface.vue .sd-find-replace__field--error, .sd-find-replace__field--error:focus-within { border-color }: #b3261e",
-      "packages/superdoc/src/components/surfaces/FindReplaceSurface.vue .sd-find-replace__field--error:focus-within { box-shadow }: #b3261e"
     ],
     "--sd-ui-find-replace-error-font-size": [
       "packages/superdoc/src/components/surfaces/FindReplaceSurface.vue .sd-find-replace__error { font-size }: 12px"
@@ -685,9 +682,6 @@
     ],
     "--sd-ui-find-replace-min-width": [
       "packages/superdoc/src/components/surfaces/FindReplaceSurface.vue .sd-find-replace { min-width }: 380px"
-    ],
-    "--sd-ui-find-replace-search-icon-color": [
-      "packages/superdoc/src/components/surfaces/FindReplaceSurface.vue .sd-find-replace__search-icon { color }: #9ca3af"
     ],
     "--sd-ui-focus-ring": [
       "packages/superdoc/src/components/surfaces/SurfaceDialog.vue .sd-surface-dialog :deep(.sd-dialog-close:focus-visible) { outline }: #1355ff",

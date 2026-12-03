@@ -1,3 +1,130 @@
+.sd-theme-dark :where(.sd-theme-scope.sd-appearance-light) {
+  --sd-ui-text: var(--sd-text-primary, #47484a);
+  --sd-ui-text-muted: var(--sd-text-muted, var(--sd-color-gray-700));
+  --sd-ui-text-disabled: var(--sd-text-placeholder, var(--sd-color-gray-500));
+  --sd-ui-bg: var(--sd-surface-card, #ffffff);
+  --sd-ui-hover-bg: var(--sd-surface-hover, var(--sd-color-gray-400));
+  --sd-ui-active-bg: #c8d0d8;
+  --sd-ui-disabled-bg: var(--sd-surface-muted, var(--sd-color-gray-100));
+  --sd-ui-border: var(--sd-border-default, var(--sd-color-gray-400));
+  --sd-ui-action: var(--sd-action-primary, var(--sd-color-blue-500));
+  --sd-ui-action-hover: var(--sd-action-primary-hover, var(--sd-color-blue-600));
+  --sd-ui-action-text: #ffffff;
+  --sd-ui-danger: #b42318;
+  --sd-ui-focus-ring: initial;
+  --sd-ui-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+  --sd-ui-dropdown-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
+  --sd-ui-tooltip-bg: #262626;
+  --sd-ui-tooltip-text: #ffffff;
+  --sd-ui-tooltip-shadow: 0 3px 12px rgba(0, 0, 0, 0.28);
+  --sd-ui-ruler-text: #666666;
+  --sd-ui-ruler-handle-bg: #cccccc;
+  --sd-ui-ruler-handle-active-bg: #2563eb66;
+  --sd-ui-ruler-guide: #aaaaaa;
+  --sd-ui-tools-item-bg: rgba(219, 219, 219, 0.6);
+  --sd-ui-menu-bg: #ffffff;
+  --sd-ui-menu-text: #1a1a1f;
+  --sd-ui-menu-text-muted: #9a9aa2;
+  --sd-ui-menu-text-secondary: #5a5a63;
+  --sd-ui-menu-text-disabled: #b4b4ba;
+  --sd-ui-menu-border: #ececef;
+  --sd-ui-menu-shadow: 0 6px 6px rgba(0, 0, 0, 0.16);
+  --sd-ui-menu-input-border: #d3d6dd;
+  --sd-ui-menu-item-hover-bg: #e1ebff;
+  --sd-ui-menu-item-hover-text: #0b1f44;
+  --sd-ui-menu-item-hover-border: #629be7;
+  --sd-ui-menu-separator: #f0f0f2;
+  --sd-ui-menu-button-bg: #f0f0f2;
+  --sd-ui-menu-button-text: #36363d;
+  --sd-ui-menu-button-hover-bg: #e3e3e7;
+  --sd-ui-menu-swatch-shadow: 0 0 5px 1px rgba(0, 0, 0, 0.1);
+  --sd-ui-menu-header-bg: #fafafa;
+  --sd-ui-comments-card-bg: var(--sd-comment-bg, #f3f6fd);
+  --sd-ui-comments-card-shadow: var(--sd-comment-shadow, 0px 4px 12px 0px rgba(50, 50, 50, 0.15));
+  --sd-ui-comments-tag-bg: var(--sd-color-gray-200);
+  --sd-ui-comments-resolved-text: var(--sd-color-green-500);
+  --sd-ui-comments-insert-text: var(--sd-comment-tc-insert-color, #1f6feb);
+  --sd-ui-comments-delete-text: var(--sd-comment-tc-delete-color, var(--sd-color-rose-500));
+  --sd-ui-comments-move-to-text: var(--sd-comment-tc-move-to-color, var(--sd-color-green-500));
+  --sd-ui-comments-move-from-text: var(--sd-comment-tc-move-from-color, var(--sd-color-green-500));
+  --sd-ui-comments-dropdown-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+  --sd-ui-comments-mention-bg: #ffffff;
+  --sd-ui-comments-mention-border: #d7d7d7;
+  --sd-ui-comments-mention-shadow: 0 8px 24px rgba(0, 0, 0, 0.14);
+  --sd-ui-comments-mention-text: #1f1f1f;
+  --sd-ui-comments-mention-text-muted: #666666;
+  --sd-ui-comments-mention-hover-bg: #eef3ff;
+  --sd-ui-comments-input-focus-border: #4f7cff;
+  --sd-ui-comments-field-bg: #ffffff;
+  --sd-ui-comments-field-text: #1f1f1f;
+  --sd-ui-comments-field-border: #d7d7d7;
+  --sd-ui-comments-field-focus-border: #4f7cff;
+  --sd-ui-comments-button-disabled-bg: var(--sd-color-gray-400);
+  --sd-ui-comments-button-disabled-text: var(--sd-color-gray-600);
+  --sd-ui-comments-reply-pill-bg: var(--sd-color-gray-100);
+  --sd-ui-comments-reply-pill-hover-bg: var(--sd-color-gray-200);
+  --sd-ui-comments-reply-pill-text: var(--sd-color-gray-500);
+  --sd-ui-comments-bg: #ffffff;
+  --sd-ui-comments-border: #dadce0;
+  --sd-ui-comments-alert-bg: #fdf3f3;
+  --sd-ui-comments-alert-border: #f0b4b4;
+  --sd-ui-comments-alert-text: #a4262c;
+  --sd-ui-comments-internal-bg: var(--sd-comment-internal-bg, #cde6e6);
+  --sd-ui-comments-external-bg: var(--sd-comment-external-bg, #f5cfda);
+  --sd-layout-page-shadow: 0 4px 20px rgba(15, 23, 42, 0.08);
+  --sd-ui-surface-shadow: var(--sd-popover-shadow, 0 8px 32px rgba(0, 0, 0, 0.18));
+  --sd-ui-dialog-backdrop: rgba(0, 0, 0, 0.4);
+  --sd-ui-input-bg: initial;
+  --sd-ui-input-border: initial;
+  --sd-ui-button-secondary-border: initial;
+  --sd-ui-dialog-bg: #ffffff;
+  --sd-ui-dialog-heading-text: #101828;
+  --sd-ui-dialog-label-text: #475467;
+  --sd-ui-dialog-text-muted: #667085;
+  --sd-ui-dialog-text-subtle: #98a2b3;
+  --sd-ui-dialog-divider: #eef0f4;
+  --sd-ui-dialog-focus-ring: #3367d6;
+  --sd-ui-dialog-accent: #1570ef;
+  --sd-ui-dialog-input-text: #252a33;
+  --sd-ui-dialog-input-border: #cfd4dc;
+  --sd-ui-dialog-input-hover-bg: #f7f9fc;
+  --sd-ui-dialog-input-hover-border: #98a2b3;
+  --sd-ui-dialog-input-disabled-bg: #f5f6f8;
+  --sd-ui-dialog-input-disabled-text: #98a2b3;
+  --sd-ui-dialog-input-inherited-bg: #f9fafb;
+  --sd-ui-dialog-selected-bg: #eaf1ff;
+  --sd-ui-dialog-selected-border: #3367d6;
+  --sd-ui-dialog-selected-text: #174ea6;
+  --sd-ui-dialog-segmented-bg: #f6f7f9;
+  --sd-ui-dialog-segmented-border: #d0d5dd;
+  --sd-ui-dialog-segmented-active-shadow: 0 1px 2px rgba(16, 24, 40, 0.12);
+  --sd-ui-dialog-menu-bg: #ffffff;
+  --sd-ui-dialog-menu-text: #344054;
+  --sd-ui-dialog-menu-border: #cfd4dc;
+  --sd-ui-dialog-menu-shadow: 0 10px 24px rgba(16, 24, 40, 0.16);
+  --sd-ui-dialog-menu-item-hover-bg: #f2f4f7;
+  --sd-ui-dialog-menu-divider: #eaecf0;
+  --sd-ui-dialog-swatch-border: rgba(16, 24, 40, 0.16);
+  --sd-ui-dialog-color-trigger-border: rgba(16, 24, 40, 0.18);
+  --sd-ui-dialog-preview-bg: #f7f8fa;
+  --sd-ui-dialog-preview-border: #e4e7ec;
+  --sd-ui-header-footer-panel-bg: #ffffff;
+  --sd-ui-header-footer-panel-text: #1f2d3d;
+  --sd-ui-header-footer-panel-text-muted: #6b7a8c;
+  --sd-ui-header-footer-panel-divider: #e2ebf6;
+  --sd-ui-header-footer-panel-shadow: 0 4px 14px rgba(43, 95, 163, 0.18);
+  --sd-ui-image-tooltip-bg: #ffffff;
+  --sd-ui-image-tooltip-border: #c7ccd4;
+  --sd-ui-image-tooltip-text: #1f2329;
+  --sd-ui-image-tooltip-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
+  --sd-ui-find-replace-action-btn-color: #fff;
+  --sd-ui-find-replace-error-color: #b3261e;
+  --sd-ui-find-replace-search-icon-color: #9ca3af;
+  --sd-ui-watermark-segmented-bg: #f5f5f5;
+  --sd-ui-password-prompt-error-color: var(--sd-color-red-500);
+  --sd-ui-password-prompt-cancel-hover-bg: var(--sd-color-gray-100, #f5f5f5);
+}
+
 /* Preset theme: Docs-like */
 .sd-theme-docs {
   /* UI base */
@@ -284,4 +411,162 @@
   --sd-ui-surface-bg: #ffffff;
   --sd-ui-surface-shadow: 0 4px 16px rgba(15, 23, 42, 0.2);
   --sd-ui-dialog-backdrop: rgba(15, 23, 42, 0.45);
+}
+
+/* Preset theme: Dark interface. Document pages keep their own colors. */
+.sd-theme-dark {
+  color-scheme: dark;
+
+  /* UI base */
+  --sd-ui-text: #e6e6e6;
+  --sd-ui-text-muted: #b3b3b3;
+  --sd-ui-text-disabled: #8a8a8a;
+  --sd-ui-bg: #1f1f1f;
+  --sd-ui-hover-bg: #383838;
+  --sd-ui-active-bg: #454545;
+  --sd-ui-disabled-bg: #2b2b2b;
+  --sd-ui-border: #4d4d4d;
+  --sd-ui-action: #8ab4f8;
+  --sd-ui-action-hover: #aecbfa;
+  --sd-ui-action-text: #0b1f44;
+  --sd-ui-danger: #ff8a80;
+  --sd-ui-focus-ring: #8ab4f8;
+  --sd-ui-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+
+  /* UI: toolbar/dropdown/tooltip/ruler */
+  --sd-ui-dropdown-bg: #292929;
+  --sd-ui-dropdown-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+  --sd-ui-tooltip-bg: #f0f0f0;
+  --sd-ui-tooltip-text: #1f1f1f;
+  --sd-ui-tooltip-shadow: 0 3px 12px rgba(0, 0, 0, 0.5);
+  --sd-ui-ruler-text: #b3b3b3;
+  --sd-ui-ruler-handle-bg: #8a8a8a;
+  --sd-ui-ruler-handle-active-bg: #8ab4f866;
+  --sd-ui-ruler-guide: #8a8a8a;
+  --sd-ui-color-picker-swatch-shadow: 0 0 0 1px rgba(255, 255, 255, 0.18);
+  --sd-ui-tools-item-bg: rgba(80, 80, 80, 0.6);
+
+  /* UI: context menu */
+  --sd-ui-menu-bg: #292929;
+  --sd-ui-menu-text: #e6e6e6;
+  --sd-ui-menu-text-muted: #a6a6a6;
+  --sd-ui-menu-text-secondary: #c2c2c2;
+  --sd-ui-menu-text-disabled: #7a7a7a;
+  --sd-ui-menu-border: #3d3d3d;
+  --sd-ui-menu-shadow: 0 6px 16px rgba(0, 0, 0, 0.5);
+  --sd-ui-menu-input-border: #7a7a7a;
+  --sd-ui-menu-item-hover-bg: #2d3f5f;
+  --sd-ui-menu-item-hover-text: #ffffff;
+  --sd-ui-menu-item-hover-border: #8ab4f8;
+  --sd-ui-menu-separator: #3d3d3d;
+  --sd-ui-menu-button-bg: #333333;
+  --sd-ui-menu-button-text: #e6e6e6;
+  --sd-ui-menu-button-hover-bg: #3d3d3d;
+  --sd-ui-menu-swatch-shadow: 0 0 0 1px rgba(255, 255, 255, 0.18);
+  --sd-ui-menu-header-bg: #232323;
+
+  /* Comments */
+  --sd-ui-comments-card-bg: #262a33;
+  --sd-ui-comments-card-active-bg: #2e2e2e;
+  --sd-ui-comments-card-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+  --sd-ui-comments-tag-bg: #3a3a3a;
+  --sd-ui-comments-resolved-text: #5cc98a;
+  --sd-ui-comments-insert-text: #8ab4f8;
+  --sd-ui-comments-delete-text: #ff8fab;
+  --sd-ui-comments-move-to-text: #5cc98a;
+  --sd-ui-comments-move-from-text: #5cc98a;
+  --sd-ui-comments-dropdown-bg: #292929;
+  --sd-ui-comments-dropdown-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+  --sd-ui-comments-mention-bg: #292929;
+  --sd-ui-comments-mention-border: #4d4d4d;
+  --sd-ui-comments-mention-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+  --sd-ui-comments-mention-text: #e6e6e6;
+  --sd-ui-comments-mention-text-muted: #b3b3b3;
+  --sd-ui-comments-mention-hover-bg: #2d3f5f;
+  --sd-ui-comments-input-bg: #1f1f1f;
+  --sd-ui-comments-input-border: #7a7a7a;
+  --sd-ui-comments-input-focus-border: #8ab4f8;
+  --sd-ui-comments-field-bg: #1f1f1f;
+  --sd-ui-comments-field-text: #e6e6e6;
+  --sd-ui-comments-field-border: #7a7a7a;
+  --sd-ui-comments-field-focus-border: #8ab4f8;
+  --sd-ui-comments-button-disabled-bg: #383838;
+  --sd-ui-comments-button-disabled-text: #8a8a8a;
+  --sd-ui-comments-reply-pill-bg: #1f1f1f;
+  --sd-ui-comments-reply-pill-hover-bg: #2b2b2b;
+  --sd-ui-comments-reply-pill-text: #b3b3b3;
+  --sd-ui-comments-bg: #292929;
+  --sd-ui-comments-border: #4d4d4d;
+  --sd-ui-comments-alert-bg: #3b1f21;
+  --sd-ui-comments-alert-border: #6b2c31;
+  --sd-ui-comments-alert-text: #ffb3b8;
+  --sd-ui-comments-internal-bg: #1d4040;
+  --sd-ui-comments-external-bg: #4a2431;
+
+  /* Document page: keep the default paint, so document text stays readable */
+  --sd-layout-page-bg: #ffffff;
+  --sd-layout-page-shadow: 0 2px 12px rgba(0, 0, 0, 0.5);
+  --sd-content-controls-block-hover-bg: #dbdbdb;
+  --sd-content-controls-inline-hover-bg: #dbdbdb;
+
+  /* Surfaces */
+  --sd-ui-surface-bg: #292929;
+  --sd-ui-surface-border: #4d4d4d;
+  --sd-ui-surface-shadow: 0 8px 32px rgba(0, 0, 0, 0.6);
+  --sd-ui-dialog-backdrop: rgba(0, 0, 0, 0.6);
+  --sd-ui-input-bg: #1f1f1f;
+  --sd-ui-input-border: #7a7a7a;
+  --sd-ui-button-secondary-border: #7a7a7a;
+
+  /* Dialog form controls */
+  --sd-ui-dialog-bg: #292929;
+  --sd-ui-dialog-heading-text: #f2f2f2;
+  --sd-ui-dialog-label-text: #cfcfcf;
+  --sd-ui-dialog-text-muted: #b3b3b3;
+  --sd-ui-dialog-text-subtle: #9e9e9e;
+  --sd-ui-dialog-divider: #3d3d3d;
+  --sd-ui-dialog-focus-ring: #8ab4f8;
+  --sd-ui-dialog-accent: #8ab4f8;
+  --sd-ui-dialog-input-text: #e6e6e6;
+  --sd-ui-dialog-input-border: #7a7a7a;
+  --sd-ui-dialog-input-hover-bg: #303030;
+  --sd-ui-dialog-input-hover-border: #a6a6a6;
+  --sd-ui-dialog-input-disabled-bg: #2b2b2b;
+  --sd-ui-dialog-input-disabled-text: #8a8a8a;
+  --sd-ui-dialog-input-inherited-bg: #2d2d2d;
+  --sd-ui-dialog-selected-bg: #1e3358;
+  --sd-ui-dialog-selected-border: #8ab4f8;
+  --sd-ui-dialog-selected-text: #cfe0ff;
+  --sd-ui-dialog-segmented-bg: #232323;
+  --sd-ui-dialog-segmented-border: #4d4d4d;
+  --sd-ui-dialog-segmented-active-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+  --sd-ui-dialog-menu-bg: #2e2e2e;
+  --sd-ui-dialog-menu-text: #e6e6e6;
+  --sd-ui-dialog-menu-border: #4d4d4d;
+  --sd-ui-dialog-menu-shadow: 0 10px 24px rgba(0, 0, 0, 0.5);
+  --sd-ui-dialog-menu-item-hover-bg: #3a3a3a;
+  --sd-ui-dialog-menu-divider: #3d3d3d;
+  --sd-ui-dialog-swatch-border: rgba(255, 255, 255, 0.2);
+  --sd-ui-dialog-color-trigger-border: rgba(255, 255, 255, 0.24);
+  --sd-ui-dialog-preview-bg: #232323;
+  --sd-ui-dialog-preview-border: #3d3d3d;
+
+  /* Floating panels over the page */
+  --sd-ui-header-footer-panel-bg: #292929;
+  --sd-ui-header-footer-panel-text: #e6e6e6;
+  --sd-ui-header-footer-panel-text-muted: #b3b3b3;
+  --sd-ui-header-footer-panel-divider: #3d3d3d;
+  --sd-ui-header-footer-panel-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
+  --sd-ui-image-tooltip-bg: #292929;
+  --sd-ui-image-tooltip-border: #4d4d4d;
+  --sd-ui-image-tooltip-text: #e6e6e6;
+  --sd-ui-image-tooltip-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+
+  /* Find and replace, password prompt */
+  --sd-ui-find-replace-action-btn-color: #0b1f44;
+  --sd-ui-find-replace-error-color: #ff8a80;
+  --sd-ui-find-replace-search-icon-color: #b3b3b3;
+  --sd-ui-watermark-segmented-bg: #383838;
+  --sd-ui-password-prompt-error-color: #ff8a80;
+  --sd-ui-password-prompt-cancel-hover-bg: #383838;
 }

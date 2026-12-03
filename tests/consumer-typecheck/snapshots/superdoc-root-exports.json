@@ -304,6 +304,7 @@
         "TextAddress",
         "TextSegment",
         "TextTarget",
+        "ThemeAppearance",
         "ThemeBuildOptions",
         "ThemeColors",
         "ThemeConfig",
@@ -663,6 +664,7 @@
         "TextAddress",
         "TextSegment",
         "TextTarget",
+        "ThemeAppearance",
         "ThemeBuildOptions",
         "ThemeColors",
         "ThemeConfig",
@@ -771,11 +773,11 @@
     }
   },
   "counts": {
-    "types.import": 353,
-    "types.require": 353,
+    "types.import": 354,
+    "types.require": 354,
     "import": 14,
     "require": 14,
-    "union": 353
+    "union": 354
   },
   "divergences": {
     "typesImportVsRequire": {
@@ -1072,6 +1074,7 @@
         "TextAddress",
         "TextSegment",
         "TextTarget",
+        "ThemeAppearance",
         "ThemeBuildOptions",
         "ThemeColors",
         "ThemeConfig",

@@ -55,7 +55,7 @@ import type { ContentControlClickPayload, ContentControlRef } from '../../public
 
 import type { CustomCommandContext, FontFamilyOption as ToolbarFontFamilyOption } from '../../public/ui/types.js';
 import type { SuperDocTranslations } from '../i18n/create-i18n.js';
-import type { ThemeScopeConfig } from '../theme/theme-scope.js';
+import type { ThemeAppearance, ThemeScopeConfig } from '../theme/theme-scope.js';
 export type { CommentsType, ExportParams, ExportType } from '../../public/export-types.js';
 
 /**
@@ -4779,6 +4779,14 @@ export interface Config {
    * instances on one page can use different themes without a class on `<html>`. Omit it to keep page-wide theming.
    */
   theme?: string | ThemeScopeConfig;
+  /**
+   * Light or dark interface for this instance. `dark` applies the `sd-theme-dark` preset, `light` keeps the
+   * default colors, and `system` follows the operating system's `prefers-color-scheme` and switches live. Each
+   * value also sets CSS `color-scheme` on the Editor, its toolbar, comments list, and floating surfaces, so native
+   * controls and scrollbars match. Document pages, text, and DOCX content keep their own colors. Omit it to keep
+   * the default look with no `color-scheme` change. Change it later with `setAppearance()`.
+   */
+  appearance?: ThemeAppearance;
   /** Whether the SuperDoc is in development mode. */
   isDev?: boolean;
   /**

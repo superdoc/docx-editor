@@ -2,9 +2,12 @@ import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import { defineComponent, h, shallowRef, Teleport } from 'vue';
 import { mount } from '@vue/test-utils';
 import {
+  DARK_THEME_CLASS,
+  LIGHT_APPEARANCE_CLASS,
   PORTAL_TARGET_KEY,
   THEME_SCOPE_CLASS,
   createThemeScope,
+  normalizeAppearance,
   normalizeThemeScopeConfig,
   usePortalTarget,
   type PortalTarget,
@@ -33,6 +36,23 @@ describe('normalizeThemeScopeConfig', () => {
   it.each([[''], ['two classes'], [{}], [{ className: 3 }], [42]])('warns and ignores %j', (theme) => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     expect(normalizeThemeScopeConfig(theme)).toBeNull();
+    expect(warn).toHaveBeenCalledOnce();
+  });
+});
+
+describe('normalizeAppearance', () => {
+  it.each(['light', 'dark', 'system'])('accepts %s', (appearance) => {
+    expect(normalizeAppearance(appearance)).toBe(appearance);
+  });
+
+  it('treats a missing appearance as none', () => {
+    expect(normalizeAppearance(undefined)).toBeNull();
+    expect(normalizeAppearance(null)).toBeNull();
+  });
+
+  it.each([['Dark'], ['auto'], [true], [{}]])('warns and ignores %j', (appearance) => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    expect(normalizeAppearance(appearance)).toBeNull();
     expect(warn).toHaveBeenCalledOnce();
   });
 });
@@ -108,6 +128,43 @@ describe('createThemeScope', () => {
     expect(scope.portalRoot.parentElement).toBe(document.body);
     expect(scope.isPlacedIn('#missing')).toBe(true);
     expect(warn).toHaveBeenCalledOnce();
+  });
+
+  it('adds the dark preset or the light marker next to the theme class, and swaps them', () => {
+    const editor = document.createElement('div');
+    const scope = createThemeScope({ className: 'sd-theme-a' });
+    scope.attach(editor);
+    scope.setAppearance('dark');
+    expect([...editor.classList]).toEqual([THEME_SCOPE_CLASS, 'sd-theme-a', DARK_THEME_CLASS]);
+    expect([...scope.portalRoot.classList]).toEqual([THEME_SCOPE_CLASS, 'sd-theme-a', DARK_THEME_CLASS]);
+    scope.setAppearance('light');
+    expect([...editor.classList]).toEqual([THEME_SCOPE_CLASS, 'sd-theme-a', LIGHT_APPEARANCE_CLASS]);
+    scope.setClassName('sd-theme-b');
+    expect([...editor.classList]).toEqual([THEME_SCOPE_CLASS, LIGHT_APPEARANCE_CLASS, 'sd-theme-b']);
+    scope.setAppearance(null);
+    expect([...editor.classList]).toEqual([THEME_SCOPE_CLASS, 'sd-theme-b']);
+  });
+
+  it('applies the appearance alone when there is no theme class, and to elements attached later', () => {
+    const scope = createThemeScope({ className: '' });
+    scope.setAppearance('dark');
+    const toolbar = document.createElement('div');
+    scope.attach(toolbar);
+    expect([...toolbar.classList]).toEqual([THEME_SCOPE_CLASS, DARK_THEME_CLASS]);
+    scope.destroy();
+    expect(toolbar.className).toBe('');
+  });
+
+  it('keeps a dark class the host set itself when the appearance turns light', () => {
+    const toolbar = document.createElement('div');
+    toolbar.className = DARK_THEME_CLASS;
+    const scope = createThemeScope({ className: 'sd-theme-a' });
+    scope.attach(toolbar);
+    scope.setAppearance('dark');
+    scope.setAppearance('light');
+    expect(toolbar.classList.contains(DARK_THEME_CLASS)).toBe(true);
+    scope.destroy();
+    expect(toolbar.className).toBe(DARK_THEME_CLASS);
   });
 
   it('ignores missing elements', () => {

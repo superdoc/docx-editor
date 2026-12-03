@@ -276,6 +276,7 @@ import type { EditorRuntimeRegistryUnsubscribe } from './editor-runtime/editor-r
 import type * as Y from 'yjs';
 import type { WhiteboardData } from './whiteboard/Whiteboard.js';
 import { DEFAULT_UI_FONT_FAMILY } from './theme/default-ui-font-family.js';
+import { warnAboutV1ConfigOptions } from './migration/warn-v1-config-options.js';
 
 type ContentControlCatalogItem = {
   id?: unknown;
@@ -1032,6 +1033,7 @@ export class SuperDoc extends EventEmitter<SuperDocEventMap> {
       (/Mac OS X/i.test(platform?.userAgent ?? '') && !/Windows/i.test(platform?.userAgent ?? ''));
     this.#resolveKeyboardShortcut = compileKeyboardShortcuts(config.keyboardShortcuts, isMac);
 
+    warnAboutV1ConfigOptions(config);
     const user = normalizeSuperDocUser(config.user, this.#warnBlankUserName);
     this.#diagnostics = createInteractionHistory(this, config, () => this.version, container);
 
@@ -2678,16 +2680,6 @@ export class SuperDoc extends EventEmitter<SuperDocEventMap> {
   }
 
   #validateLegacyConfig(): void {
-    const hasLegacyExtensions = Array.isArray(this.config.editorExtensions) && this.config.editorExtensions.length > 0;
-
-    if (hasLegacyExtensions) {
-      console.warn(
-        '[SuperDoc] `editorExtensions` is ignored by superdoc@2. ' +
-          'Use `extensions` with `defineSuperDocExtension`. ProseMirror APIs such as `Node.create`, ' +
-          '`Mark.create`, `addPmPlugins`, and custom schemas do not run in v2.',
-      );
-    }
-
     if (this.config.modules.ai) {
       console.warn(
         '[SuperDoc] `modules.ai` is deprecated and will be removed in v3. ' +

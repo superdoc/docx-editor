@@ -141,6 +141,7 @@
     "devapp:preview": "vp preview --config vite.config.devapp.ts --port 9096 --strictPort",
     "watch:orbit": "SUPERDOC_V2_RUNTIME_MODE=source vp build --watch",
     "smoke:v2-resolver": "node ./scripts/smoke-v2-runtime-mode.mts",
+    "generate:v1-config-options": "node ./scripts/generate-v1-config-options.mts",
     "build": "node ./scripts/build-public-superdoc.mts",
     "build:npm": "node ./scripts/build-public-superdoc.mts --surface npm",
     "build:dev": "SUPERDOC_SKIP_DTS=1 SUPERDOC_NPM_FORMAT=es vp build && SUPERDOC_NPM_FORMAT=cjs vp build",

@@ -9,7 +9,7 @@ import {
   filterRows,
   type ExplorerRow,
 } from '@/lib/migration/explorer';
-import type { MigrationDisposition, MigrationFailureMode } from '@/lib/migration/types';
+import type { MigrationDisposition, MigrationFailureMode } from '../../../../shared/common/migration/types';
 import styles from './migration-explorer.module.css';
 
 export function MigrationExplorer() {

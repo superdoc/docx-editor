@@ -7,6 +7,9 @@ build your own. For headless or agent workflows, use
 
 [Live demo](https://www.superdoc.dev) · [Documentation](https://docs.superdoc.dev) · [GitHub](https://github.com/superdoc/docx-editor)
 
+Upgrading from v1 or using a coding agent? Start with [`AGENTS.md`](./AGENTS.md)
+in this package. It lists the v1 APIs that v2 removed and their replacements.
+
 ## Install
 
 ```bash

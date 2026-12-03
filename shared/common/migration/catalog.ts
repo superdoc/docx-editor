@@ -1,4 +1,4 @@
-import type { MigrationCatalog, MigrationDisposition, MigrationEntry } from './types';
+import type { MigrationCatalog, MigrationDisposition, MigrationEntry, PublishedMigrationCatalog } from './types.js';
 
 const REMOVED_SUBPATHS: MigrationEntry[] = [
   {
@@ -980,3 +980,12 @@ export const DISPOSITION_LABELS: Record<MigrationDisposition, string> = {
   redesign: 'Redesign',
   unsupported: 'No equivalent',
 };
+
+export function buildPublishedMigrationCatalog(v2Version: string): PublishedMigrationCatalog {
+  return {
+    v1Version: MIGRATION_CATALOG.v1Version,
+    v2Version,
+    dispositions: DISPOSITION_DEFINITIONS,
+    entries: MIGRATION_CATALOG.entries.map(({ docsMarker: _docsMarker, ...entry }) => entry),
+  };
+}

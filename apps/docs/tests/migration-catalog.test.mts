@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 
-import { DISPOSITION_DEFINITIONS, MIGRATION_CATALOG } from '../lib/migration/catalog.ts';
+import { DISPOSITION_DEFINITIONS, MIGRATION_CATALOG } from '../../../shared/common/migration/catalog.ts';
 import {
   collectFeaturesByStatus,
   parseRuntimeExports,

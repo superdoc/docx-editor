@@ -119,7 +119,7 @@ function errorMessage(error: unknown): string {
 
 const PACKAGE_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PACKED_DIRECTORIES = Object.freeze(['dist', 'dist-cdn']);
-const PACKED_FILES = Object.freeze(['README.md', 'LICENSE', 'NOTICE']);
+const PACKED_FILES = Object.freeze(['README.md', 'AGENTS.md', 'LICENSE', 'NOTICE']);
 const PACKED_MANIFEST_FILES = Object.freeze([...PACKED_DIRECTORIES, ...PACKED_FILES]);
 const SEMVER_PATTERN =
   /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*))*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/u;

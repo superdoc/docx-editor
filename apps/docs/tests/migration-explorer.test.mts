@@ -2,7 +2,10 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 
-import { DISPOSITION_LABELS as CATALOG_DISPOSITION_LABELS, MIGRATION_CATALOG } from '../lib/migration/catalog.ts';
+import {
+  DISPOSITION_LABELS as CATALOG_DISPOSITION_LABELS,
+  MIGRATION_CATALOG,
+} from '../../../shared/common/migration/catalog.ts';
 import {
   DISPOSITION_LABELS,
   EXPLORER_ROWS,
@@ -11,7 +14,7 @@ import {
   filterRows,
   type ExplorerFacet,
 } from '../lib/migration/explorer.ts';
-import type { MigrationDisposition, MigrationFailureMode } from '../lib/migration/types.ts';
+import type { MigrationDisposition, MigrationFailureMode } from '../../../shared/common/migration/types.ts';
 
 function isFailureMode(id: string): id is MigrationFailureMode {
   return Object.hasOwn(FAILURE_MODE_LABELS, id);

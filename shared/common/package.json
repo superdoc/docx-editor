@@ -20,6 +20,7 @@
     "./layout-constants": "./layout-constants.ts",
     "./ui-strings": "./ui-strings/index.ts",
     "./ui-strings/*": "./ui-strings/*.ts",
+    "./migration/*": "./migration/*.ts",
     "./list-marker-utils": "./list-marker-utils.ts",
     "./*.ts": "./*.ts",
     "./*": {

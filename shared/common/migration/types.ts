@@ -41,3 +41,12 @@ export type MigrationCatalog = {
   v1SubpathCount: number;
   entries: MigrationEntry[];
 };
+
+export type PublishedMigrationEntry = Omit<MigrationEntry, 'docsMarker'>;
+
+export type PublishedMigrationCatalog = {
+  v1Version: string;
+  v2Version: string;
+  dispositions: Record<MigrationDisposition, string>;
+  entries: PublishedMigrationEntry[];
+};

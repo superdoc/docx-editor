@@ -1,5 +1,13 @@
-import { DISPOSITION_DEFINITIONS, DISPOSITION_LABELS, MIGRATION_CATALOG } from './catalog';
-import type { MigrationDisposition, MigrationEntry, MigrationFailureMode } from './types';
+import {
+  DISPOSITION_DEFINITIONS,
+  DISPOSITION_LABELS,
+  MIGRATION_CATALOG,
+} from '../../../../shared/common/migration/catalog';
+import type {
+  MigrationDisposition,
+  MigrationEntry,
+  MigrationFailureMode,
+} from '../../../../shared/common/migration/types';
 
 export type ExplorerRow = {
   id: string;

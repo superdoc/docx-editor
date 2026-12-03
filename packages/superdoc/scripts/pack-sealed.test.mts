@@ -59,6 +59,7 @@ function createFixture(): Fixture {
   writeFileSync(path.join(packageRoot, 'dist', 'style.css'), '@import "@superdoc/docx-engine/style.css";\n');
   writeFileSync(path.join(packageRoot, 'dist-cdn', 'superdoc.min.js'), 'globalThis.SuperDoc = {};\n');
   writeFileSync(path.join(packageRoot, 'README.md'), '# SuperDoc\n');
+  writeFileSync(path.join(packageRoot, 'AGENTS.md'), '# SuperDoc for coding agents\n');
   writeFileSync(path.join(packageRoot, 'LICENSE'), 'AGPL-3.0\n');
   writeFileSync(path.join(packageRoot, 'NOTICE'), 'Notice\n');
   writeJson(path.join(packageRoot, 'package.json'), {
@@ -214,7 +215,15 @@ describe('sealed public packing', () => {
 
       expect(readFileSync(path.join(fixture.packageRoot, 'package.json'))).toEqual(sourceBefore);
       expect(readFileSync(fixture.outputPath, 'utf8')).toBe('new sealed tarball bytes');
-      expect(observed.stageEntries).toEqual(['LICENSE', 'NOTICE', 'README.md', 'dist', 'dist-cdn', 'package.json']);
+      expect(observed.stageEntries).toEqual([
+        'AGENTS.md',
+        'LICENSE',
+        'NOTICE',
+        'README.md',
+        'dist',
+        'dist-cdn',
+        'package.json',
+      ]);
       expect(at(observed.stageManifest, 'exports', '.')).toEqual({ import: './dist/superdoc.es.js' });
       expect(at(observed.stageManifest, 'dependencies', '@superdoc/docx-engine')).toBe('0.1.0');
       expect(at(observed.stageManifest, 'dependencies', '@types/mdast')).toBe('^4.0.4');

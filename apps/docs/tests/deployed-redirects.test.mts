@@ -88,7 +88,7 @@ test('reports ignored rules, wrong destinations, and broken landing pages', asyn
       { source: '/wrong-destination', destination: '/new/', status: 301 },
       { source: '/broken-landing', destination: '/missing/', status: 301 },
     ],
-    { origin },
+    { origin, isShipped: () => false },
   );
 
   assert.equal(results[0].failure, 'got status 404');
@@ -132,8 +132,99 @@ test('reports a redirect whose server error persists across every attempt', asyn
   const results = await probeCurrentRedirects([{ source: '/old', destination: '/new/', status: 301 }], {
     origin,
     retryDelayMs: 0,
+    isShipped: () => false,
   });
 
   assert.equal(results[0].failure, 'got status 500');
   assert.equal(requests, 3);
+});
+
+test('a redirect to a shipped page that answers 404 once is probed again after the first pass and passes', async (t) => {
+  const seen = new Map<string | undefined, number>();
+  const origin = await serve(t, (request, response) => {
+    const count = (seen.get(request.url) ?? 0) + 1;
+    seen.set(request.url, count);
+    if (request.url === '/old') {
+      response.writeHead(301, { location: '/new/' }).end();
+      return;
+    }
+    if (request.url === '/rule-late') {
+      response.writeHead(count === 1 ? 404 : 301, count === 1 ? {} : { location: '/new/' }).end();
+      return;
+    }
+    response.writeHead(request.url === '/new/' && count > 1 ? 200 : 404).end();
+  });
+  const sleeps: number[] = [];
+
+  const results = await probeCurrentRedirects(
+    [
+      { source: '/old', destination: '/new/', status: 301 },
+      { source: '/rule-late', destination: '/new/', status: 301 },
+    ],
+    { origin, retryDelayMs: 0, isShipped: () => true, sleep: async (ms) => sleeps.push(ms) },
+  );
+
+  assert.deepEqual(sleeps, [5_000]);
+  assert.deepEqual(results, [
+    { source: '/old', destination: '/new/', status: 301, reprobes: [{ afterMs: 5_000, failure: undefined }] },
+    { source: '/rule-late', destination: '/new/', status: 301, reprobes: [{ afterMs: 5_000, failure: undefined }] },
+  ]);
+});
+
+test('a redirect to a shipped page that keeps answering 404 fails after the 5, 10 and 20 second re-probes', async (t) => {
+  const origin = await serve(t, (request, response) => {
+    if (request.url === '/old') {
+      response.writeHead(301, { location: '/new/' }).end();
+      return;
+    }
+    response.writeHead(404).end();
+  });
+  const sleeps: number[] = [];
+
+  const [result] = await probeCurrentRedirects([{ source: '/old', destination: '/new/', status: 301 }], {
+    origin,
+    retryDelayMs: 0,
+    isShipped: () => true,
+    sleep: async (ms) => sleeps.push(ms),
+  });
+
+  assert.deepEqual(sleeps, [5_000, 10_000, 20_000]);
+  assert.match(result.failure ?? '', /^destination returned 404 at /u);
+  assert.equal(result.reprobes?.length, 3);
+});
+
+test('a redirect to a page the build did not ship, or with a wrong Location, fails without a re-probe', async (t) => {
+  const origin = await serve(t, (request, response) => {
+    if (request.url === '/wrong-destination') {
+      response.writeHead(301, { location: '/somewhere-else/' }).end();
+      return;
+    }
+    if (request.url === '/old') {
+      response.writeHead(301, { location: '/missing/' }).end();
+      return;
+    }
+    response.writeHead(404).end();
+  });
+  const sleeps: number[] = [];
+
+  const results = await probeCurrentRedirects(
+    [
+      { source: '/old', destination: '/missing/', status: 301 },
+      { source: '/wrong-destination', destination: '/new/', status: 301 },
+    ],
+    {
+      origin,
+      retryDelayMs: 0,
+      isShipped: (path) => path === '/new/',
+      sleep: async (ms) => sleeps.push(ms),
+    },
+  );
+
+  assert.deepEqual(sleeps, []);
+  assert.match(results[0].failure ?? '', /^destination returned 404 at /u);
+  assert.match(results[1].failure ?? '', /^got Location /u);
+  assert.deepEqual(
+    results.map((result) => result.reprobes),
+    [undefined, undefined],
+  );
 });

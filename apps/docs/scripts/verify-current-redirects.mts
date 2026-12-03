@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
+import { REPROBE_DELAYS_MS, isShippedPage, reprobeLines, reprobeRounds, type Reprobe } from './verify-route-matrix.mts';
 
 const scriptPath = fileURLToPath(import.meta.url);
 const scriptDirectory = dirname(scriptPath);
@@ -15,12 +16,14 @@ const maxAttempts = 3;
 const defaultRetryDelayMs = 2_000;
 
 export type RedirectRule = { source: string; destination: string; status: number };
-export type RedirectProbeResult = RedirectRule & { failure?: string };
+export type RedirectProbeResult = RedirectRule & { failure?: string; reprobes?: Reprobe[] };
 type FetchLike = (input: URL, init: RequestInit) => Promise<Response>;
 type FetchOutcome = { error: unknown } | { response: Response };
 type ProbeOptions = { origin: string; fetchImpl: FetchLike; requestTimeoutMs: number; retryDelayMs: number };
 
 const isTransientStatus = (status: number) => status >= 500;
+const isMissingAnswer = (failure: string | undefined) =>
+  failure !== undefined && /^(got status (404|5\d\d)|destination returned (404|5\d\d) )/u.test(failure);
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const messageOf = (error: unknown) =>
   typeof error === 'object' && error !== null && 'message' in error ? error.message : undefined;
@@ -142,29 +145,36 @@ export async function probeCurrentRedirects(
     concurrency = defaultConcurrency,
     requestTimeoutMs = defaultRequestTimeoutMs,
     retryDelayMs = defaultRetryDelayMs,
+    reprobeDelaysMs = REPROBE_DELAYS_MS,
+    isShipped = isShippedPage,
+    sleep = wait,
   }: {
     origin: string;
     fetchImpl?: FetchLike;
     concurrency?: number;
     requestTimeoutMs?: number;
     retryDelayMs?: number;
+    reprobeDelaysMs?: number[];
+    isShipped?: (path: string) => boolean;
+    sleep?: (ms: number) => Promise<unknown>;
   },
 ) {
-  const normalizedOrigin = new URL(origin).origin;
-  const results: RedirectProbeResult[] = [];
+  const options = { origin: new URL(origin).origin, fetchImpl, requestTimeoutMs, retryDelayMs };
+  const inBatches = async (items: RedirectRule[]) => {
+    const probed: RedirectProbeResult[] = [];
+    for (let index = 0; index < items.length; index += concurrency) {
+      probed.push(
+        ...(await Promise.all(items.slice(index, index + concurrency).map((rule) => probeRedirect(rule, options)))),
+      );
+    }
+    return probed;
+  };
 
-  for (let index = 0; index < rules.length; index += concurrency) {
-    const batch = rules.slice(index, index + concurrency);
-    results.push(
-      ...(await Promise.all(
-        batch.map((rule) =>
-          probeRedirect(rule, { origin: normalizedOrigin, fetchImpl, requestTimeoutMs, retryDelayMs }),
-        ),
-      )),
-    );
-  }
-
-  return results;
+  const results = await inBatches(rules);
+  const eligible = results.flatMap((result, index) =>
+    isMissingAnswer(result.failure) && isShipped(result.destination) ? [index] : [],
+  );
+  return reprobeRounds(rules, results, eligible, inBatches, { reprobeDelaysMs, sleep });
 }
 
 async function main() {
@@ -179,8 +189,13 @@ async function main() {
   for (const { source, destination, status, failure } of failures) {
     process.stdout.write(`  ${source}: expected ${status} -> ${destination}; ${failure}\n`);
   }
+  const reprobed = results.filter((result) => result.reprobes);
+  for (const line of reprobeLines(reprobed)) process.stdout.write(line);
 
-  process.stdout.write(`\n${results.length - failures.length}/${results.length} deployed redirects passed\n`);
+  process.stdout.write(
+    `\n${results.length - failures.length}/${results.length} deployed redirects passed; ` +
+      `${reprobed.length} redirect(s) to a shipped page needed a re-probe\n`,
+  );
   if (failures.length > 0) process.exitCode = 1;
 }
 

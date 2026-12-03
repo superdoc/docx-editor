@@ -1,21 +1,30 @@
+import { existsSync, statSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
-import { resolve } from 'node:path';
+import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { archiveHost, parseDispositions } from './v1-routes.mts';
 
 type ProbeResponse = { status: number; url: string; body: { cancel(): Promise<void> } | null };
 type ProbeFetch = (input: string, init: RequestInit) => Promise<ProbeResponse>;
 type ProbeTarget = { source: string; kind: string; destination?: string };
-export type ProbeResult = { source: string; kind: string; landed?: string; failure?: string };
+export type Reprobe = { afterMs: number; failure?: string };
+export type ProbeResult = { source: string; kind: string; landed?: string; failure?: string; reprobes?: Reprobe[] };
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 const dispositionsPath = `${here}../config/v1-dispositions.json`;
+const shippedDirectory = `${here}../out`;
 const origin = new URL(process.argv[2] ?? 'https://superdoc-docs-next.pages.dev').origin;
 
 const concurrency = 12;
 const requestTimeoutMs = 25_000;
 const maxAttempts = 3;
 const defaultRetryDelayMs = 2_000;
+export const REPROBE_DELAYS_MS = [5_000, 10_000, 20_000];
+
+export const isShippedPage = (path: string, directory = shippedDirectory) => {
+  const file = join(directory, path);
+  return existsSync(join(file, 'index.html')) || (!path.endsWith('/') && existsSync(file) && statSync(file).isFile());
+};
 
 const isTransientStatus = (status: number) => status >= 500;
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -60,13 +69,16 @@ async function fetchFollowingRetries(
   }
 }
 
+type ProbeOptions = { probeOrigin?: string; fetchImpl?: ProbeFetch; retryDelayMs?: number };
+type ProbeAllOptions = ProbeOptions & {
+  reprobeDelaysMs?: number[];
+  isShipped?: (path: string) => boolean;
+  sleep?: (ms: number) => Promise<unknown>;
+};
+
 export async function probe(
   { source, kind, destination }: ProbeTarget,
-  {
-    probeOrigin = origin,
-    fetchImpl = fetch,
-    retryDelayMs = defaultRetryDelayMs,
-  }: { probeOrigin?: string; fetchImpl?: ProbeFetch; retryDelayMs?: number } = {},
+  { probeOrigin = origin, fetchImpl = fetch, retryDelayMs = defaultRetryDelayMs }: ProbeOptions = {},
 ): Promise<ProbeResult> {
   const requested = `${probeOrigin}${source}`;
   const outcome = await fetchFollowingRetries(requested, fetchImpl, retryDelayMs);
@@ -100,13 +112,58 @@ export async function probe(
   return { source, kind, landed };
 }
 
-async function probeAll(dispositions: ProbeTarget[]) {
-  const results: ProbeResult[] = [];
-  for (let index = 0; index < dispositions.length; index += concurrency) {
-    const batch = dispositions.slice(index, index + concurrency);
-    results.push(...(await Promise.all(batch.map((target) => probe(target)))));
+async function inBatches<T, R>(items: T[], task: (item: T) => Promise<R>) {
+  const results: R[] = [];
+  for (let index = 0; index < items.length; index += concurrency) {
+    results.push(...(await Promise.all(items.slice(index, index + concurrency).map(task))));
   }
   return results;
+}
+
+export async function reprobeRounds<T, R extends { failure?: string; reprobes?: Reprobe[] }>(
+  items: T[],
+  results: R[],
+  eligible: number[],
+  probeBatch: (items: T[]) => Promise<R[]>,
+  {
+    reprobeDelaysMs = REPROBE_DELAYS_MS,
+    sleep = wait,
+  }: { reprobeDelaysMs?: number[]; sleep?: (ms: number) => Promise<unknown> } = {},
+) {
+  let pending = eligible;
+  for (const index of pending) results[index] = { ...results[index], reprobes: [] };
+  for (const afterMs of reprobeDelaysMs) {
+    if (pending.length === 0) break;
+    await sleep(afterMs);
+    const round = await probeBatch(pending.map((index) => items[index]));
+    pending = pending.filter((index, position) => {
+      const next = round[position];
+      const reprobes: Reprobe[] = [...(results[index].reprobes ?? []), { afterMs, failure: next.failure }];
+      results[index] = next.failure ? { ...results[index], reprobes } : { ...next, reprobes };
+      return Boolean(next.failure);
+    });
+  }
+  return results;
+}
+
+export const reprobeLines = (results: { source: string; reprobes?: Reprobe[] }[]) =>
+  results.flatMap(({ source, reprobes = [] }) =>
+    reprobes.map(({ afterMs, failure }) => `  re-probed ${source} after ${afterMs / 1000} s: ${failure ?? 'passed'}\n`),
+  );
+
+export async function probeAll(targets: ProbeTarget[], options: ProbeAllOptions = {}) {
+  const { isShipped = isShippedPage } = options;
+  const probeBatch = (items: ProbeTarget[]) => inBatches(items, (target) => probe(target, options));
+  const results = await probeBatch(targets);
+  const eligible = targets.flatMap((target, index) =>
+    results[index].failure?.startsWith('final status ') &&
+    target.kind === 'v2' &&
+    target.destination !== undefined &&
+    isShipped(target.destination)
+      ? [index]
+      : [],
+  );
+  return reprobeRounds(targets, results, eligible, probeBatch, options);
 }
 
 export const INTENDED_MERGES = new Map([
@@ -140,6 +197,8 @@ async function run() {
   for (const { source, kind, landed, failure } of failures) {
     process.stdout.write(`  ${kind} ${source} -> ${landed ?? 'no response'}: ${failure}\n`);
   }
+  const reprobed = results.filter((result) => result.reprobes);
+  for (const line of reprobeLines(reprobed)) process.stdout.write(line);
   for (const [landing, sources] of collapsed) {
     process.stdout.write(`  ${sources.length} routes collapse onto ${landing}: ${sources.join(', ')}\n`);
   }
@@ -148,7 +207,8 @@ async function run() {
   const retired = results.filter((result) => result.kind === 'retired').length;
   process.stdout.write(
     `\n${results.length - failures.length}/${results.length} routes land where the registry says ` +
-      `(${archived} on the archive, ${retired} retired, ${results.length - archived - retired} here)\n`,
+      `(${archived} on the archive, ${retired} retired, ${results.length - archived - retired} here); ` +
+      `${reprobed.length} shipped route(s) needed a re-probe\n`,
   );
 
   if (failures.length > 0 || collapsed.length > 0) process.exit(1);

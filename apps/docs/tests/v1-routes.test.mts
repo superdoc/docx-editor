@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -19,7 +19,14 @@ import {
   validateManifestConsistency,
   type V1Redirect,
 } from '../scripts/v1-routes.mts';
-import { INTENDED_MERGES, collapsedRoutes, probe } from '../scripts/verify-route-matrix.mts';
+import {
+  INTENDED_MERGES,
+  REPROBE_DELAYS_MS,
+  collapsedRoutes,
+  isShippedPage,
+  probe,
+  probeAll,
+} from '../scripts/verify-route-matrix.mts';
 
 const readConfig = async (name: string): Promise<unknown> =>
   JSON.parse(await readFile(new URL(`../config/${name}`, import.meta.url), 'utf8'));
@@ -140,6 +147,135 @@ test('route probe reports a missing page without retrying it', async () => {
 
   assert.equal(requests, 1);
   assert.equal(result.failure, 'final status 404');
+});
+
+const shippedRoute = {
+  source: '/document-api/reference/content-controls/get',
+  kind: 'v2',
+  destination: '/document-api/reference/content-controls/get/',
+};
+
+test('a shipped page that answers 404 once is probed again after the first pass and passes, with the re-probe recorded', async () => {
+  let requests = 0;
+  const sleeps: number[] = [];
+  const [result] = await probeAll([shippedRoute], {
+    probeOrigin: 'https://docs.example.test',
+    retryDelayMs: 0,
+    isShipped: () => true,
+    sleep: async (ms) => sleeps.push(ms),
+    fetchImpl: async () => {
+      requests++;
+      return requests === 1
+        ? { status: 404, url: 'https://docs.example.test/document-api/reference/content-controls/get', body: null }
+        : { status: 200, url: 'https://docs.example.test/document-api/reference/content-controls/get/', body: null };
+    },
+  });
+
+  assert.equal(requests, 2);
+  assert.deepEqual(sleeps, [5_000]);
+  assert.equal(result.failure, undefined);
+  assert.deepEqual(result.reprobes, [{ afterMs: 5_000, failure: undefined }]);
+});
+
+test('a shipped page that keeps answering 404 fails after the 5, 10 and 20 second re-probes', async () => {
+  let requests = 0;
+  const sleeps: number[] = [];
+  const [result] = await probeAll([shippedRoute], {
+    probeOrigin: 'https://docs.example.test',
+    retryDelayMs: 0,
+    isShipped: () => true,
+    sleep: async (ms) => sleeps.push(ms),
+    fetchImpl: async () => {
+      requests++;
+      return { status: 404, url: 'https://docs.example.test/document-api/reference/content-controls/get', body: null };
+    },
+  });
+
+  assert.deepEqual(REPROBE_DELAYS_MS, [5_000, 10_000, 20_000]);
+  assert.deepEqual(sleeps, REPROBE_DELAYS_MS);
+  assert.equal(requests, 4);
+  assert.equal(result.failure, 'final status 404');
+  assert.deepEqual(
+    result.reprobes?.map(({ afterMs, failure }) => [afterMs, failure]),
+    REPROBE_DELAYS_MS.map((afterMs) => [afterMs, 'final status 404']),
+  );
+});
+
+test('every failing shipped page shares the same three waits, however many batches they fall in', async () => {
+  const targets = Array.from({ length: 47 * 12 }, (_, index) => ({
+    source: `/document-api/reference/page-${index}`,
+    kind: 'v2',
+    destination: `/document-api/reference/page-${index}/`,
+  }));
+  const sleeps: number[] = [];
+  const results = await probeAll(targets, {
+    probeOrigin: 'https://docs.example.test',
+    retryDelayMs: 0,
+    isShipped: () => true,
+    sleep: async (ms) => sleeps.push(ms),
+    fetchImpl: async (input) => ({ status: input.endsWith('0') ? 404 : 200, url: `${input}/`, body: null }),
+  });
+
+  assert.deepEqual(sleeps, REPROBE_DELAYS_MS);
+  assert.equal(results.filter((result) => result.failure).length, 57);
+  assert.equal(results.filter((result) => result.reprobes).length, 57);
+});
+
+test('a page the build did not ship, a wrong destination and an unshipped server error fail without a re-probe', async () => {
+  const sleeps: number[] = [];
+  const shippedChecks: string[] = [];
+  const results = await probeAll(
+    [
+      { source: '/document-api/reference/lists/join', kind: 'v2', destination: '/document-api/reference/lists/join/' },
+      {
+        source: '/document-api/reference/footnotes/get',
+        kind: 'v2',
+        destination: '/document-api/reference/footnotes/get/',
+      },
+    ],
+    {
+      probeOrigin: 'https://docs.example.test',
+      retryDelayMs: 0,
+      isShipped: (path) => {
+        shippedChecks.push(path);
+        return path.includes('footnotes');
+      },
+      sleep: async (ms) => sleeps.push(ms),
+      fetchImpl: async (input) =>
+        input.includes('lists')
+          ? { status: 404, url: `${input}/`, body: null }
+          : { status: 200, url: 'https://docs.example.test/', body: null },
+    },
+  );
+
+  assert.deepEqual(sleeps, []);
+  assert.deepEqual(shippedChecks, ['/document-api/reference/lists/join/']);
+  assert.deepEqual(
+    results.map(({ failure, reprobes }) => [failure, reprobes]),
+    [
+      ['final status 404', undefined],
+      ['expected /document-api/reference/footnotes/get/', undefined],
+    ],
+  );
+});
+
+test('a shipped page is an index.html or a direct file in the deployed artifact', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'docs-out-'));
+  try {
+    await mkdir(join(directory, 'document-api/reference/content-controls/get'), { recursive: true });
+    await writeFile(join(directory, 'document-api/reference/content-controls/get/index.html'), '<html></html>');
+    assert.equal(isShippedPage('/document-api/reference/content-controls/get/', directory), true);
+    assert.equal(isShippedPage('/document-api/reference/content-controls/set-type/', directory), false);
+    await mkdir(join(directory, 'md/editor'), { recursive: true });
+    await writeFile(join(directory, 'md/editor/dialogs-and-surfaces.md'), '# Dialogs');
+    await writeFile(join(directory, 'llms.txt'), '# SuperDoc');
+    assert.equal(isShippedPage('/md/editor/dialogs-and-surfaces.md', directory), true);
+    assert.equal(isShippedPage('/llms.txt', directory), true);
+    assert.equal(isShippedPage('/md/editor/missing.md', directory), false);
+    assert.equal(isShippedPage('/md/editor', directory), false);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
 });
 
 test('route probe reports a wrong destination without retrying it', async () => {

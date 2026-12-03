@@ -45,6 +45,7 @@ import { HIGH_CONTRAST_MODE_KEY, type HighContrastMode } from '../../composables
 import { SUPERDOC_I18N_KEY } from '../../composables/use-superdoc-i18n.js';
 import type { SuperDocI18n } from '../../core/i18n/create-i18n.js';
 import { mergeDefined } from '../../core/config/merge-defined.js';
+import { DEFAULT_UI_FONT_FAMILY } from '../../core/theme/default-ui-font-family.js';
 
 export type { ToolbarItem, ToolbarItemOption };
 
@@ -359,8 +360,7 @@ export class BuiltInToolbar extends EventEmitter {
 
     this.toolbarContainer = findElementBySelector(this.config.selector);
     if (this.toolbarContainer) {
-      const uiFontFamily =
-        (this.config?.uiDisplayFallbackFont || '').toString().trim() || 'Arial, Helvetica, sans-serif';
+      const uiFontFamily = (this.config?.uiDisplayFallbackFont || '').toString().trim() || DEFAULT_UI_FONT_FAMILY;
       this.toolbarContainer.style.setProperty('--sd-ui-font-family', uiFontFamily);
     }
 

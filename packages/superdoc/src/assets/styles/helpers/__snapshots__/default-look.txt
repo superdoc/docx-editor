@@ -1,0 +1,955 @@
+{
+  "source": "src/style.css import chain",
+  "rootDeclarations": {
+    "--sd-color-blue-50": "#ebf0ff",
+    "--sd-color-blue-100": "#d6e1ff",
+    "--sd-color-blue-200": "#adc3ff",
+    "--sd-color-blue-300": "#85a5ff",
+    "--sd-color-blue-400": "#5c87ff",
+    "--sd-color-blue-500": "#1355ff",
+    "--sd-color-blue-600": "#0f44cc",
+    "--sd-color-blue-700": "#0b3399",
+    "--sd-color-blue-800": "#082266",
+    "--sd-color-blue-900": "#041133",
+    "--sd-color-gray-50": "#fafafa",
+    "--sd-color-gray-100": "#f5f5f5",
+    "--sd-color-gray-200": "#f2f2f2",
+    "--sd-color-gray-300": "#e0e0e0",
+    "--sd-color-gray-400": "#dbdbdb",
+    "--sd-color-gray-500": "#ababab",
+    "--sd-color-gray-600": "#888888",
+    "--sd-color-gray-700": "#666666",
+    "--sd-color-gray-800": "#424242",
+    "--sd-color-gray-900": "#212121",
+    "--sd-color-red-500": "#ed4337",
+    "--sd-color-green-500": "#00853d",
+    "--sd-color-rose-500": "#cb0e47",
+    "--sd-font-size-50": "10px",
+    "--sd-font-size-100": "11px",
+    "--sd-font-size-200": "12px",
+    "--sd-font-size-300": "13px",
+    "--sd-font-size-400": "14px",
+    "--sd-font-size-500": "15px",
+    "--sd-font-size-600": "16px",
+    "--sd-radius-50": "var(--sd-radius-sm, 4px)",
+    "--sd-radius-100": "6px",
+    "--sd-radius-200": "var(--sd-radius-md, 8px)",
+    "--sd-radius-300": "var(--sd-radius-lg, 12px)",
+    "--sd-ui-font-family": "var(--sd-font-family, Arial, Helvetica, sans-serif)",
+    "--sd-ui-text": "var(--sd-text-primary, #47484a)",
+    "--sd-ui-text-muted": "var(--sd-text-muted, var(--sd-color-gray-700))",
+    "--sd-ui-text-disabled": "var(--sd-text-placeholder, var(--sd-color-gray-500))",
+    "--sd-ui-bg": "var(--sd-surface-card, #ffffff)",
+    "--sd-ui-hover-bg": "var(--sd-surface-hover, var(--sd-color-gray-400))",
+    "--sd-ui-active-bg": "#c8d0d8",
+    "--sd-ui-disabled-bg": "var(--sd-surface-muted, var(--sd-color-gray-100))",
+    "--sd-ui-border": "var(--sd-border-default, var(--sd-color-gray-400))",
+    "--sd-ui-action": "var(--sd-action-primary, var(--sd-color-blue-500))",
+    "--sd-ui-action-hover": "var(--sd-action-primary-hover, var(--sd-color-blue-600))",
+    "--sd-ui-action-text": "#ffffff",
+    "--sd-ui-danger": "#b42318",
+    "--sd-ui-shadow": "0 4px 12px rgba(0, 0, 0, 0.12)",
+    "--sd-ui-radius": "var(--sd-radius-100)",
+    "--sd-ui-font-size-50": "var(--sd-font-size-50)",
+    "--sd-ui-font-size-100": "var(--sd-font-size-100)",
+    "--sd-ui-font-size-200": "var(--sd-font-size-200)",
+    "--sd-ui-font-size-300": "var(--sd-font-size-300)",
+    "--sd-ui-font-size-400": "var(--sd-font-size-400)",
+    "--sd-ui-font-size-500": "var(--sd-font-size-500)",
+    "--sd-ui-font-size-600": "var(--sd-font-size-600)",
+    "--sd-ui-dropdown-border": "var(--sd-ui-border)",
+    "--sd-ui-dropdown-bg": "var(--sd-ui-bg)",
+    "--sd-ui-dropdown-option-radius": "3px",
+    "--sd-ui-dropdown-text": "var(--sd-ui-text)",
+    "--sd-ui-dropdown-hover-text": "var(--sd-ui-dropdown-text)",
+    "--sd-ui-dropdown-selected-text": "var(--sd-ui-dropdown-text)",
+    "--sd-ui-dropdown-hover-bg": "var(--sd-ui-hover-bg)",
+    "--sd-ui-dropdown-active-bg": "var(--sd-ui-active-bg)",
+    "--sd-ui-dropdown-shadow": "0 8px 24px rgba(0, 0, 0, 0.16)",
+    "--sd-ui-color-picker-padding": "5px",
+    "--sd-ui-color-picker-cell-padding": "3px",
+    "--sd-ui-color-picker-swatch-size": "20px",
+    "--sd-ui-color-picker-swatch-radius": "50%",
+    "--sd-ui-color-picker-swatch-border": "none",
+    "--sd-ui-color-picker-swatch-shadow": "var(--sd-ui-menu-swatch-shadow)",
+    "--sd-ui-color-picker-hover-bg": "var(--sd-ui-dropdown-hover-bg)",
+    "--sd-ui-color-picker-selected-ring": "none",
+    "--sd-ui-color-picker-none-slash": "#dd3333",
+    "--sd-ui-tooltip-bg": "#262626",
+    "--sd-ui-tooltip-text": "#ffffff",
+    "--sd-ui-tooltip-radius": "var(--sd-radius-100)",
+    "--sd-ui-tooltip-shadow": "0 3px 12px rgba(0, 0, 0, 0.28)",
+    "--sd-ui-tooltip-arrow-display": "block",
+    "--sd-ui-toolbar-height": "32px",
+    "--sd-ui-toolbar-padding-x": "16px",
+    "--sd-ui-toolbar-padding-y": "4px",
+    "--sd-ui-toolbar-item-gap": "2px",
+    "--sd-ui-toolbar-item-padding": "5px",
+    "--sd-ui-toolbar-bg": "var(--sd-ui-bg)",
+    "--sd-ui-toolbar-button-text": "var(--sd-ui-text)",
+    "--sd-ui-toolbar-button-hover-bg": "var(--sd-ui-hover-bg)",
+    "--sd-ui-toolbar-button-active-bg": "var(--sd-ui-active-bg)",
+    "--sd-ui-toolbar-shadow": "none",
+    "--sd-ui-toolbar-z-index": "10",
+    "--sd-ui-ruler-bg": "var(--sd-ui-bg)",
+    "--sd-ui-ruler-z-index": "10",
+    "--sd-ui-ruler-text": "#666666",
+    "--sd-ui-ruler-handle-bg": "#cccccc",
+    "--sd-ui-ruler-handle-active-bg": "#2563eb66",
+    "--sd-ui-ruler-guide": "#aaaaaa",
+    "--sd-ui-menu-bg": "#ffffff",
+    "--sd-ui-menu-text": "#1a1a1f",
+    "--sd-ui-menu-text-muted": "#9a9aa2",
+    "--sd-ui-menu-font-size": "var(--sd-font-size-200)",
+    "--sd-ui-menu-radius": "0",
+    "--sd-ui-menu-shadow": "0 6px 6px rgba(0, 0, 0, 0.16)",
+    "--sd-ui-menu-border": "#ececef",
+    "--sd-ui-menu-input-border": "#d3d6dd",
+    "--sd-ui-menu-input-focus-border": "var(--sd-ui-action)",
+    "--sd-ui-menu-item-hover-bg": "#e1ebff",
+    "--sd-ui-menu-item-active-bg": "var(--sd-ui-active-bg)",
+    "--sd-ui-menu-item-active-text": "var(--sd-ui-action)",
+    "--sd-ui-menu-item-hover-text": "#0b1f44",
+    "--sd-ui-menu-item-hover-border": "#629be7",
+    "--sd-ui-menu-text-secondary": "#5a5a63",
+    "--sd-ui-menu-text-disabled": "#b4b4ba",
+    "--sd-ui-menu-separator": "#f0f0f2",
+    "--sd-ui-menu-button-bg": "#f0f0f2",
+    "--sd-ui-menu-button-text": "#36363d",
+    "--sd-ui-menu-button-hover-bg": "#e3e3e7",
+    "--sd-ui-menu-swatch-shadow": "0 0 5px 1px rgba(0, 0, 0, 0.1)",
+    "--sd-ui-menu-min-width": "176px",
+    "--sd-ui-menu-max-width": "300px",
+    "--sd-ui-menu-padding": "3px",
+    "--sd-ui-menu-panel-radius": "8px",
+    "--sd-ui-menu-font-family": "system-ui, -apple-system, sans-serif",
+    "--sd-ui-menu-item-font-size": "12.5px",
+    "--sd-ui-menu-item-height": "auto",
+    "--sd-ui-menu-item-padding": "4px 9px",
+    "--sd-ui-menu-item-radius": "5px",
+    "--sd-ui-menu-item-spacing": "0px",
+    "--sd-ui-menu-disabled-opacity": "1",
+    "--sd-ui-menu-icon-column-width": "auto",
+    "--sd-ui-menu-icon-size": "13px",
+    "--sd-ui-menu-icon-gap": "8px",
+    "--sd-ui-menu-shortcut-font-size": "12px",
+    "--sd-ui-menu-shortcut-gap": "26px",
+    "--sd-ui-menu-chevron-size": "8px",
+    "--sd-ui-menu-separator-margin": "3px 0",
+    "--sd-ui-menu-header-bg": "#fafafa",
+    "--sd-ui-font-mono": "ui-monospace, SFMono-Regular, Menlo, monospace",
+    "--sd-ui-tools-gap": "6px",
+    "--sd-ui-tools-item-size": "50px",
+    "--sd-ui-tools-item-radius": "var(--sd-radius-300)",
+    "--sd-ui-tools-item-bg": "rgba(219, 219, 219, 0.6)",
+    "--sd-ui-tools-icon-size": "20px",
+    "--sd-ui-comments-card-bg": "var(--sd-comment-bg, #f3f6fd)",
+    "--sd-ui-comments-card-hover-bg": "var(--sd-comment-bg-hover, var(--sd-ui-comments-card-bg))",
+    "--sd-ui-comments-card-active-bg": "var(--sd-comment-bg-active, var(--sd-ui-bg))",
+    "--sd-ui-comments-card-resolved-bg": "var(--sd-comment-bg-resolved, var(--sd-ui-disabled-bg))",
+    "--sd-ui-comments-card-active-border": "var(--sd-comment-border-active, var(--sd-ui-border))",
+    "--sd-ui-comments-card-radius": "var(--sd-comment-radius, var(--sd-radius-300))",
+    "--sd-ui-comments-card-padding": "var(--sd-comment-padding, 16px)",
+    "--sd-ui-comments-card-shadow": "var(--sd-comment-shadow, 0px 4px 12px 0px rgba(50, 50, 50, 0.15))",
+    "--sd-ui-comments-separator": "var(--sd-comment-separator, var(--sd-ui-border))",
+    "--sd-ui-comments-transition": "var(--sd-comment-transition, all 200ms ease)",
+    "--sd-ui-comments-author-text": "var(--sd-comment-author-color, var(--sd-ui-text))",
+    "--sd-ui-comments-author-size": "var(--sd-comment-author-size, var(--sd-font-size-400))",
+    "--sd-ui-comments-author-weight": "var(--sd-comment-author-weight, 600)",
+    "--sd-ui-comments-tag-text": "var(--sd-ui-text-muted)",
+    "--sd-ui-comments-tag-bg": "var(--sd-color-gray-200)",
+    "--sd-ui-comments-timestamp-text": "var(--sd-comment-time-color, var(--sd-ui-text-muted))",
+    "--sd-ui-comments-timestamp-size": "var(--sd-comment-time-size, var(--sd-font-size-200))",
+    "--sd-ui-comments-body-text": "var(--sd-ui-text)",
+    "--sd-ui-comments-body-size": "var(--sd-comment-body-size, var(--sd-font-size-400))",
+    "--sd-ui-comments-resolved-text": "var(--sd-color-green-500)",
+    "--sd-ui-comments-insert-text": "var(--sd-comment-tc-insert-color, #1f6feb)",
+    "--sd-ui-comments-delete-text": "var(--sd-comment-tc-delete-color, var(--sd-color-rose-500))",
+    "--sd-ui-comments-move-to-text": "var(--sd-comment-tc-move-to-color, var(--sd-color-green-500))",
+    "--sd-ui-comments-move-from-text": "var(--sd-comment-tc-move-from-color, var(--sd-color-green-500))",
+    "--sd-ui-comments-dropdown-border": "var(--sd-ui-border)",
+    "--sd-ui-comments-dropdown-bg": "var(--sd-ui-bg)",
+    "--sd-ui-comments-dropdown-shadow": "0 8px 24px rgba(0, 0, 0, 0.12)",
+    "--sd-ui-comments-action-radius": "var(--sd-radius-50)",
+    "--sd-ui-comments-action-size": "var(--sd-font-size-200)",
+    "--sd-ui-comments-option-size": "var(--sd-font-size-400)",
+    "--sd-ui-comments-option-text": "var(--sd-ui-comments-body-text)",
+    "--sd-ui-comments-option-hover-text": "var(--sd-ui-comments-option-text)",
+    "--sd-ui-comments-option-selected-text": "var(--sd-ui-comments-option-text)",
+    "--sd-ui-comments-option-hover-bg": "var(--sd-ui-hover-bg)",
+    "--sd-ui-comments-mention-bg": "#ffffff",
+    "--sd-ui-comments-mention-border": "#d7d7d7",
+    "--sd-ui-comments-mention-shadow": "0 8px 24px rgba(0, 0, 0, 0.14)",
+    "--sd-ui-comments-mention-text": "#1f1f1f",
+    "--sd-ui-comments-mention-text-muted": "#666666",
+    "--sd-ui-comments-mention-hover-bg": "#eef3ff",
+    "--sd-ui-comments-input-bg": "var(--sd-ui-bg)",
+    "--sd-ui-comments-input-border": "var(--sd-ui-border)",
+    "--sd-ui-comments-input-focus-border": "#4f7cff",
+    "--sd-ui-comments-internal-bg": "var(--sd-comment-internal-bg, #cde6e6)",
+    "--sd-ui-comments-external-bg": "var(--sd-comment-external-bg, #f5cfda)",
+    "--sd-comments-highlight-external-base": "#b1124b",
+    "--sd-comments-highlight-external": "var(--sd-comment-highlight-external, #b1124b40)",
+    "--sd-comments-highlight-external-active": "#b1124b66",
+    "--sd-comments-highlight-external-faded": "#b1124b20",
+    "--sd-comments-highlight-internal-base": "#078383",
+    "--sd-comments-highlight-internal": "var(--sd-comment-highlight-internal, #07838340)",
+    "--sd-comments-highlight-internal-active": "#07838366",
+    "--sd-comments-highlight-internal-faded": "#07838320",
+    "--sd-comments-highlight-external-nested-border": "#b1124b99",
+    "--sd-comments-highlight-internal-nested-border": "#07838399",
+    "--sd-comments-highlight-hover": "#1354ff55",
+    "--sd-comments-selection-background": "#1354ff55",
+    "--sd-tracked-changes-insert-background": "var(--sd-track-insert-bg)",
+    "--sd-tracked-changes-insert-border": "var(--sd-track-insert-border, #1f6feb)",
+    "--sd-tracked-changes-insert-border-width": "1px",
+    "--sd-tracked-changes-insert-text": "currentColor",
+    "--sd-tracked-changes-insert-decoration-line": "none",
+    "--sd-tracked-changes-insert-decoration-thickness": "1px",
+    "--sd-tracked-changes-insert-underline-offset": "0px",
+    "--sd-tracked-changes-delete-background": "var(--sd-track-delete-bg)",
+    "--sd-tracked-changes-delete-border": "var(--sd-track-delete-border, #cb0e47)",
+    "--sd-tracked-changes-delete-border-width": "1px",
+    "--sd-tracked-changes-delete-text": "currentColor",
+    "--sd-tracked-changes-delete-decoration-thickness": "2px",
+    "--sd-tracked-changes-format-border": "var(--sd-track-format-border, gold)",
+    "--sd-tracked-changes-change-bar-color": "#000",
+    "--sd-tracked-changes-move-to-border": "var(--sd-tracked-changes-semantic-color, #00853d)",
+    "--sd-tracked-changes-move-to-background": "var(--sd-tracked-changes-semantic-background, #00853d22)",
+    "--sd-tracked-changes-move-to-background-focused": "var(--sd-tracked-changes-semantic-background-focused, #00853d44)",
+    "--sd-tracked-changes-move-to-text": "var(--sd-tracked-changes-semantic-color, #00853d)",
+    "--sd-tracked-changes-move-from-border": "var(--sd-tracked-changes-semantic-color, #00853d)",
+    "--sd-tracked-changes-move-from-background": "var(--sd-tracked-changes-semantic-background, #00853d22)",
+    "--sd-tracked-changes-move-from-background-focused": "var(--sd-tracked-changes-semantic-background-focused, #00853d44)",
+    "--sd-tracked-changes-move-from-text": "var(--sd-tracked-changes-semantic-color, #00853d)",
+    "--sd-tracked-changes-insert-background-focused": "var(--sd-track-insert-bg-focused, var(--sd-tracked-changes-insert-background, var(--sd-track-insert-bg, #1f6feb44)))",
+    "--sd-tracked-changes-delete-background-focused": "var(--sd-track-delete-bg-focused, var(--sd-tracked-changes-delete-background, var(--sd-track-delete-bg, #cb0e4744)))",
+    "--sd-tracked-changes-format-background-focused": "#ffd70033",
+    "--sd-tracked-changes-table-insertion-border": "#1f6feb",
+    "--sd-tracked-changes-table-insertion-background": "#1f6feb22",
+    "--sd-tracked-changes-table-insertion-background-focused": "#1f6feb44",
+    "--sd-tracked-changes-table-insertion-text": "currentColor",
+    "--sd-tracked-changes-table-deletion-border": "#cb0e47",
+    "--sd-tracked-changes-table-deletion-background": "#cb0e4722",
+    "--sd-tracked-changes-table-deletion-background-focused": "#cb0e4744",
+    "--sd-tracked-changes-table-deletion-text": "#cb0e47",
+    "--sd-tracked-changes-table-row-insertion-border": "#1f6feb",
+    "--sd-tracked-changes-table-row-insertion-background": "#1f6feb22",
+    "--sd-tracked-changes-table-row-insertion-background-focused": "#1f6feb44",
+    "--sd-tracked-changes-table-row-insertion-text": "currentColor",
+    "--sd-tracked-changes-table-row-deletion-border": "#cb0e47",
+    "--sd-tracked-changes-table-row-deletion-background": "#cb0e4722",
+    "--sd-tracked-changes-table-row-deletion-background-focused": "#cb0e4744",
+    "--sd-tracked-changes-table-row-deletion-text": "#cb0e47",
+    "--sd-tracked-changes-table-split-border": "#bc4c00",
+    "--sd-tracked-changes-table-split-background": "#bc4c0022",
+    "--sd-tracked-changes-table-split-background-focused": "#bc4c0044",
+    "--sd-tracked-changes-table-split-text": "#bc4c00",
+    "--sd-content-controls-block-border": "#629be7",
+    "--sd-content-controls-block-hover-border": "transparent",
+    "--sd-content-controls-block-hover-bg": "var(--sd-ui-hover-bg)",
+    "--sd-content-controls-inline-border": "#629be7",
+    "--sd-content-controls-inline-hover-border": "transparent",
+    "--sd-content-controls-inline-hover-bg": "var(--sd-ui-hover-bg)",
+    "--sd-content-controls-label-border": "#629be7",
+    "--sd-content-controls-label-bg": "#629be7ee",
+    "--sd-content-controls-label-text": "#ffffff",
+    "--sd-content-controls-lock-hover-bg": "rgba(98, 155, 231, 0.08)",
+    "--sd-ui-surface-bg": "var(--sd-popover-bg, var(--sd-ui-bg))",
+    "--sd-ui-surface-border": "var(--sd-ui-border)",
+    "--sd-ui-surface-shadow": "var(--sd-popover-shadow, 0 8px 32px rgba(0, 0, 0, 0.18))",
+    "--sd-ui-surface-radius": "var(--sd-popover-radius, var(--sd-radius-200))",
+    "--sd-ui-surface-z-index": "100",
+    "--sd-ui-surface-title-padding": "16px 20px 0",
+    "--sd-ui-surface-content-padding": "16px 20px 20px",
+    "--sd-ui-dialog-backdrop": "rgba(0, 0, 0, 0.4)",
+    "--sd-ui-dialog-z-index": "2147483001",
+    "--sd-ui-dialog-max-width": "480px",
+    "--sd-ui-cross-reference-max-width": "480px",
+    "--sd-ui-cross-reference-list-height": "320px",
+    "--sd-ui-cross-reference-selected-bg": "color-mix(in srgb, var(--sd-ui-action) 8%, var(--sd-ui-surface-bg))",
+    "--sd-ui-floating-width": "360px",
+    "--sd-ui-floating-max-width": "480px",
+    "--sd-ui-floating-max-height": "min(60vh, calc(100% - 32px))",
+    "--sd-ui-floating-edge-offset": "16px",
+    "--sd-ui-dialog-header-padding": "14px 16px",
+    "--sd-ui-dialog-title-font-size": "18px",
+    "--sd-ui-dialog-title-font-weight": "650",
+    "--sd-ui-dialog-subtitle-font-size": "12px",
+    "--sd-ui-dialog-close-size": "36px",
+    "--sd-ui-dialog-body-gap": "12px",
+    "--sd-ui-dialog-body-padding": "16px",
+    "--sd-ui-dialog-footer-gap": "8px",
+    "--sd-ui-dialog-footer-padding": "10px 16px",
+    "--sd-ui-popover-width": "320px",
+    "--sd-ui-popover-padding": "16px",
+    "--sd-ui-popover-gap": "10px",
+    "--sd-ui-popover-font-size": "13px",
+    "--sd-ui-popover-title-font-size": "14px",
+    "--sd-ui-popover-title-font-weight": "600",
+    "--sd-ui-popover-actions-gap": "8px",
+    "--sd-ui-popover-compact-width": "248px",
+    "--sd-ui-popover-compact-padding": "6px 6px 4px",
+    "--sd-ui-popover-compact-gap": "8px",
+    "--sd-ui-popover-compact-font-size": "12.5px",
+    "--sd-ui-popover-compact-title-font-size": "13px",
+    "--sd-ui-button-min-width": "72px",
+    "--sd-ui-button-min-height": "32px",
+    "--sd-ui-button-padding": "7px 12px",
+    "--sd-ui-button-radius": "6px",
+    "--sd-ui-button-font-size": "12px",
+    "--sd-ui-button-font-weight": "600",
+    "--sd-ui-button-disabled-opacity": "0.55",
+    "--sd-ui-button-compact-padding": "6px 16px",
+    "--sd-ui-button-compact-radius": "5px",
+    "--sd-ui-button-compact-font-size": "12.5px",
+    "--sd-ui-button-compact-font-weight": "400",
+    "--sd-ui-input-height": "36px",
+    "--sd-ui-input-padding-x": "10px",
+    "--sd-ui-input-radius": "6px",
+    "--sd-ui-input-font-size": "12px",
+    "--sd-ui-input-font-weight": "400",
+    "--sd-ui-input-unit-font-size": "11px",
+    "--sd-ui-input-stepper-padding": "3px 0",
+    "--sd-ui-input-compact-height": "28px",
+    "--sd-ui-input-compact-padding-x": "8px",
+    "--sd-ui-checkbox-size": "13px",
+    "--sd-ui-checkbox-font-size": "11px",
+    "--sd-ui-segmented-radius": "6px",
+    "--sd-ui-segmented-font-size": "11px",
+    "--sd-ui-segmented-font-weight": "600",
+    "--sd-ui-segmented-option-padding": "5px 10px",
+    "--sd-ui-dialog-bg": "#ffffff",
+    "--sd-ui-dialog-heading-text": "#101828",
+    "--sd-ui-dialog-label-text": "#475467",
+    "--sd-ui-dialog-text-muted": "#667085",
+    "--sd-ui-dialog-text-subtle": "#98a2b3",
+    "--sd-ui-dialog-divider": "#eef0f4",
+    "--sd-ui-dialog-focus-ring": "#3367d6",
+    "--sd-ui-dialog-accent": "#1570ef",
+    "--sd-ui-dialog-input-text": "#252a33",
+    "--sd-ui-dialog-input-border": "#cfd4dc",
+    "--sd-ui-dialog-input-hover-bg": "#f7f9fc",
+    "--sd-ui-dialog-input-hover-border": "#98a2b3",
+    "--sd-ui-dialog-input-disabled-bg": "#f5f6f8",
+    "--sd-ui-dialog-input-disabled-text": "#98a2b3",
+    "--sd-ui-dialog-input-inherited-bg": "#f9fafb",
+    "--sd-ui-dialog-selected-bg": "#eaf1ff",
+    "--sd-ui-dialog-selected-border": "#3367d6",
+    "--sd-ui-dialog-selected-text": "#174ea6",
+    "--sd-ui-dialog-segmented-bg": "#f6f7f9",
+    "--sd-ui-dialog-segmented-border": "#d0d5dd",
+    "--sd-ui-dialog-segmented-active-shadow": "0 1px 2px rgba(16, 24, 40, 0.12)",
+    "--sd-ui-dialog-menu-bg": "#ffffff",
+    "--sd-ui-dialog-menu-text": "#344054",
+    "--sd-ui-dialog-menu-border": "#cfd4dc",
+    "--sd-ui-dialog-menu-shadow": "0 10px 24px rgba(16, 24, 40, 0.16)",
+    "--sd-ui-dialog-menu-item-hover-bg": "#f2f4f7",
+    "--sd-ui-dialog-menu-divider": "#eaecf0",
+    "--sd-ui-dialog-swatch-border": "rgba(16, 24, 40, 0.16)",
+    "--sd-ui-dialog-color-trigger-border": "rgba(16, 24, 40, 0.18)",
+    "--sd-ui-dialog-preview-bg": "#f7f8fa",
+    "--sd-ui-dialog-preview-border": "#e4e7ec",
+    "--sd-ui-header-footer-line": "#4a8df0",
+    "--sd-ui-header-footer-line-style": "solid",
+    "--sd-ui-header-footer-bg": "#eaf2fd",
+    "--sd-ui-header-footer-hover-bg": "#d6e6fb",
+    "--sd-ui-header-footer-border": "#bcd6f7",
+    "--sd-ui-header-footer-text": "#2b5fa3",
+    "--sd-ui-header-footer-panel-bg": "#ffffff",
+    "--sd-ui-header-footer-panel-text": "#1f2d3d",
+    "--sd-ui-header-footer-panel-text-muted": "#6b7a8c",
+    "--sd-ui-header-footer-panel-divider": "#e2ebf6",
+    "--sd-ui-header-footer-panel-shadow": "0 4px 14px rgba(43, 95, 163, 0.18)",
+    "--sd-ui-selection-color": "var(--sd-ui-action)",
+    "--sd-ui-selection-handle-size": "8px",
+    "--sd-ui-selection-handle-radius": "50%",
+    "--sd-ui-selection-handle-bg": "#ffffff",
+    "--sd-ui-selection-handle-border": "var(--sd-ui-selection-color)",
+    "--sd-ui-image-selection-border": "var(--sd-ui-selection-color)",
+    "--sd-ui-image-handle-bg": "var(--sd-ui-selection-handle-bg)",
+    "--sd-ui-image-handle-border": "var(--sd-ui-selection-handle-border)",
+    "--sd-ui-image-handle-shadow": "0 1px 2px rgba(0, 0, 0, 0.28)",
+    "--sd-ui-image-tooltip-bg": "#ffffff",
+    "--sd-ui-image-tooltip-border": "#c7ccd4",
+    "--sd-ui-image-tooltip-text": "#1f2329",
+    "--sd-ui-image-tooltip-shadow": "0 2px 8px rgba(0, 0, 0, 0.18)",
+    "--sd-ui-table-gridline": "#8c98a6",
+    "--sd-ui-table-handle-bg": "#ffffff",
+    "--sd-ui-table-handle-border": "#6a7380",
+    "--sd-ui-table-handle-icon": "#384b60",
+    "--sd-ui-table-selection-border": "var(--sd-ui-selection-color)",
+    "--sd-ui-table-ghost-border": "var(--sd-ui-selection-color)",
+    "--sd-ui-table-ghost-bg": "rgba(255, 255, 255, 0.14)",
+    "--sd-ui-table-drop-indicator": "var(--sd-ui-selection-color)",
+    "--sd-ui-table-drop-indicator-outline": "#ffffff",
+    "--sd-ui-table-resize-guide": "var(--sd-ui-selection-color)",
+    "--sd-ui-find-replace-gap": "6px",
+    "--sd-ui-find-replace-input-height": "32px",
+    "--sd-ui-find-replace-input-padding": "4px 8px",
+    "--sd-ui-find-replace-input-font-size": "var(--sd-ui-font-size-400, 14px)",
+    "--sd-ui-find-replace-input-bg": "var(--sd-ui-surface-bg, #fff)",
+    "--sd-ui-find-replace-input-border": "var(--sd-ui-border)",
+    "--sd-ui-find-replace-input-focus-border": "var(--sd-ui-action)",
+    "--sd-ui-find-replace-input-radius": "6px",
+    "--sd-ui-find-replace-count-color": "var(--sd-ui-text-muted, #6b7280)",
+    "--sd-ui-find-replace-count-font-size": "12px",
+    "--sd-ui-find-replace-btn-size": "28px",
+    "--sd-ui-find-replace-btn-radius": "6px",
+    "--sd-ui-find-replace-btn-hover-bg": "var(--sd-ui-hover-bg, rgba(0, 0, 0, 0.06))",
+    "--sd-ui-find-replace-btn-color": "var(--sd-ui-text)",
+    "--sd-ui-find-replace-btn-disabled-opacity": "0.4",
+    "--sd-ui-find-replace-toggle-active-bg": "color-mix(in srgb, var(--sd-ui-action) 12%, transparent)",
+    "--sd-ui-find-replace-toggle-active-color": "var(--sd-ui-action)",
+    "--sd-ui-find-replace-toggle-active-border": "color-mix(in srgb, var(--sd-ui-action) 30%, transparent)",
+    "--sd-ui-find-replace-action-btn-bg": "var(--sd-ui-action)",
+    "--sd-ui-find-replace-action-btn-color": "#fff",
+    "--sd-ui-find-replace-action-btn-hover-bg": "var(--sd-ui-action-hover, var(--sd-ui-action))",
+    "--sd-ui-find-replace-nav-gap": "2px",
+    "--sd-ui-find-replace-options-gap": "4px",
+    "--sd-ui-find-replace-btn-icon-font-size": "12px",
+    "--sd-ui-find-replace-btn-toggle-font-size": "11px",
+    "--sd-ui-find-replace-action-btn-padding": "0 12px",
+    "--sd-ui-find-replace-btn-toggle-padding": "0 3px",
+    "--sd-ui-find-replace-count-inset": "8px",
+    "--sd-ui-search-match-bg": "rgba(255, 213, 0, 0.4)",
+    "--sd-ui-search-match-active-bg": "rgba(255, 150, 0, 0.6)",
+    "--sd-ui-password-prompt-gap": "12px",
+    "--sd-ui-password-prompt-heading-size": "var(--sd-ui-font-size-500, 15px)",
+    "--sd-ui-password-prompt-heading-weight": "600",
+    "--sd-ui-password-prompt-heading-color": "var(--sd-ui-text)",
+    "--sd-ui-password-prompt-description-size": "var(--sd-ui-font-size-400, 14px)",
+    "--sd-ui-password-prompt-description-color": "var(--sd-ui-text)",
+    "--sd-ui-password-prompt-input-padding": "8px 10px",
+    "--sd-ui-password-prompt-input-size": "var(--sd-ui-font-size-400, 14px)",
+    "--sd-ui-password-prompt-input-color": "var(--sd-ui-text)",
+    "--sd-ui-password-prompt-input-bg": "var(--sd-ui-surface-bg, #fff)",
+    "--sd-ui-password-prompt-input-border": "var(--sd-ui-border)",
+    "--sd-ui-password-prompt-input-focus-border": "var(--sd-ui-action)",
+    "--sd-ui-password-prompt-input-radius": "4px",
+    "--sd-ui-password-prompt-input-disabled-opacity": "0.6",
+    "--sd-ui-password-prompt-error-size": "var(--sd-ui-font-size-300, 13px)",
+    "--sd-ui-password-prompt-error-color": "var(--sd-color-red-500)",
+    "--sd-ui-password-prompt-actions-gap": "8px",
+    "--sd-ui-password-prompt-btn-padding": "6px 16px",
+    "--sd-ui-password-prompt-btn-size": "var(--sd-ui-font-size-400, 14px)",
+    "--sd-ui-password-prompt-btn-radius": "4px",
+    "--sd-ui-password-prompt-btn-disabled-opacity": "0.5",
+    "--sd-ui-password-prompt-cancel-bg": "transparent",
+    "--sd-ui-password-prompt-cancel-border": "var(--sd-ui-border)",
+    "--sd-ui-password-prompt-cancel-color": "var(--sd-ui-text)",
+    "--sd-ui-password-prompt-cancel-hover-bg": "var(--sd-color-gray-100, #f5f5f5)",
+    "--sd-ui-password-prompt-submit-bg": "var(--sd-ui-action)",
+    "--sd-ui-password-prompt-submit-border": "var(--sd-ui-action)",
+    "--sd-ui-password-prompt-submit-color": "var(--sd-ui-action-text, #fff)",
+    "--sd-ui-password-prompt-submit-hover-bg": "var(--sd-ui-action-hover)",
+    "--sd-layout-page-bg": "var(--sd-ui-bg)",
+    "--sd-layout-page-shadow": "0 4px 20px rgba(15, 23, 42, 0.08)",
+    "--sd-formatting-mark-color": "var(--sd-color-blue-500)",
+    "--sd-formatting-paragraph-mark-gap": "0.2em",
+    "--sd-proofing-spelling-color": "#e53e3e",
+    "--sd-proofing-grammar-color": "#3182ce",
+    "--sd-proofing-style-color": "#805ad5",
+    "--sd-proofing-underline-thickness": "1.5px",
+    "--sd-proofing-underline-offset": "2px",
+    "--sd-surface-canvas": "var(--sd-color-gray-50)",
+    "--sd-surface-selected": "var(--sd-color-blue-100)",
+    "--sd-text-secondary": "var(--sd-color-gray-700)",
+    "--sd-surface-page": "var(--sd-ui-bg)",
+    "--sd-border-subtle": "var(--sd-ui-comments-separator)",
+    "--sd-border-focus": "var(--sd-ui-action)"
+  },
+  "rootDeclarationsWithoutFallback": [
+    "--sd-tracked-changes-insert-background",
+    "--sd-tracked-changes-delete-background",
+    "--sd-tracked-changes-insert-background-focused",
+    "--sd-tracked-changes-delete-background-focused"
+  ],
+  "inlineDefaults": {
+    "--sd-ui-font-family": "Arial, Helvetica, sans-serif"
+  },
+  "scopedDeclarations": {
+    "packages/superdoc/src/components/CommentsLayer/CommentCollapsedReplies.vue .collapsed-avatars .mini-avatar": {
+      "--sd-comment-avatar-size": "20px",
+      "--sd-comment-avatar-font-size": "8px"
+    },
+    "packages/superdoc/src/components/CommentsLayer/CommentsDropdown.vue .comments-dropdown__menu": {
+      "--sd-ui-menu-min-width": "120px",
+      "--sd-ui-menu-max-width": "none",
+      "--sd-ui-menu-padding": "4px",
+      "--sd-ui-menu-bg": "var(--sd-ui-comments-dropdown-bg, #fff)",
+      "--sd-ui-menu-border": "var(--sd-ui-comments-dropdown-border, #dbdbdb)",
+      "--sd-ui-menu-shadow": "var(--sd-ui-comments-dropdown-shadow, 0 8px 24px rgba(0, 0, 0, 0.12))",
+      "--sd-ui-menu-item-height": "34px",
+      "--sd-ui-menu-item-padding": "4px 8px",
+      "--sd-ui-menu-item-radius": "6px",
+      "--sd-ui-menu-item-font-size": "var(--sd-ui-comments-option-size, 14px)",
+      "--sd-ui-menu-text": "var(--sd-ui-comments-option-text, #212121)",
+      "--sd-ui-menu-text-disabled": "var(--sd-ui-comments-option-text, #212121)",
+      "--sd-ui-menu-item-hover-bg": "var(--sd-ui-comments-option-hover-bg, #f3f3f5)",
+      "--sd-ui-menu-item-hover-text": "var(--sd-ui-comments-option-hover-text, #212121)",
+      "--sd-ui-menu-disabled-opacity": "0.5",
+      "--sd-ui-menu-icon-size": "16px"
+    },
+    "packages/superdoc/src/components/surfaces/PasswordPromptSurface.vue .sd-password-prompt": {
+      "--sd-ui-dialog-body-gap": "var(--sd-ui-password-prompt-gap, 12px)",
+      "--sd-ui-dialog-footer-gap": "var(--sd-ui-password-prompt-actions-gap, 8px)",
+      "--sd-ui-dialog-title-font-size": "var(--sd-ui-password-prompt-heading-size, 15px)",
+      "--sd-ui-dialog-title-font-weight": "var(--sd-ui-password-prompt-heading-weight, 600)",
+      "--sd-ui-input-font-size": "var(--sd-ui-password-prompt-input-size, 14px)",
+      "--sd-ui-input-text": "var(--sd-ui-password-prompt-input-color, var(--sd-ui-text))",
+      "--sd-ui-input-bg": "var(--sd-ui-password-prompt-input-bg, #fff)",
+      "--sd-ui-input-border": "var(--sd-ui-password-prompt-input-border, var(--sd-ui-border))",
+      "--sd-ui-input-radius": "var(--sd-ui-password-prompt-input-radius, 4px)",
+      "--sd-ui-input-focus-border": "var(--sd-ui-password-prompt-input-focus-border, var(--sd-ui-action))",
+      "--sd-ui-button-padding": "var(--sd-ui-password-prompt-btn-padding, 6px 16px)",
+      "--sd-ui-button-font-size": "var(--sd-ui-password-prompt-btn-size, 14px)",
+      "--sd-ui-button-radius": "var(--sd-ui-password-prompt-btn-radius, 4px)",
+      "--sd-ui-button-disabled-opacity": "var(--sd-ui-password-prompt-btn-disabled-opacity, 0.5)",
+      "--sd-ui-button-secondary-bg": "var(--sd-ui-password-prompt-cancel-bg, transparent)",
+      "--sd-ui-button-secondary-border": "var(--sd-ui-password-prompt-cancel-border, var(--sd-ui-border))",
+      "--sd-ui-button-secondary-text": "var(--sd-ui-password-prompt-cancel-color, var(--sd-ui-text))",
+      "--sd-ui-button-secondary-hover-bg": "var(--sd-ui-password-prompt-cancel-hover-bg, var(--sd-color-gray-100, #f5f5f5))",
+      "--sd-ui-button-primary-bg": "var(--sd-ui-password-prompt-submit-bg, var(--sd-ui-action))",
+      "--sd-ui-button-primary-text": "var(--sd-ui-password-prompt-submit-color, var(--sd-ui-action-text, #fff))",
+      "--sd-ui-button-primary-hover-bg": "var(--sd-ui-password-prompt-submit-hover-bg, var(--sd-ui-action-hover))"
+    },
+    "packages/superdoc/src/internal/toolbar/built-in/TableActions.vue .toolbar-table-actions": {
+      "--sd-ui-menu-item-spacing": "6px",
+      "--sd-ui-menu-item-padding": "4px 10px",
+      "--sd-ui-menu-item-radius": "var(--sd-ui-dropdown-option-radius, 3px)",
+      "--sd-ui-menu-item-font-size": "var(--sd-ui-font-size-500, 15px)",
+      "--sd-ui-menu-text": "var(--sd-ui-text, #47484a)",
+      "--sd-ui-menu-text-disabled": "var(--sd-ui-text, #47484a)",
+      "--sd-ui-menu-item-hover-bg": "var(--sd-ui-dropdown-hover-bg, #d8dee5)",
+      "--sd-ui-menu-item-hover-text": "var(--sd-ui-text, #47484a)",
+      "--sd-ui-menu-disabled-opacity": "0.5",
+      "--sd-ui-menu-icon-column-width": "25px",
+      "--sd-ui-menu-icon-gap": "5px",
+      "--sd-ui-menu-icon-size": "14px",
+      "--sd-ui-menu-separator": "var(--sd-ui-border, #dbdbdb)",
+      "--sd-ui-menu-separator-margin": "-4px -10px -3px"
+    },
+    "shared/common/components/dialogs/BookmarkDialog.vue .sd-bookmark-dialog": {
+      "--sd-ui-input-text": "var(--sd-ui-text, #212121)",
+      "--sd-ui-input-border": "var(--sd-ui-border, #dbdbdb)",
+      "--sd-ui-dialog-subtitle-text": "var(--sd-ui-text-muted, #667085)"
+    },
+    "shared/common/components/dialogs/CrossReferenceDialog.vue .sd-cross-reference-dialog": {
+      "--sd-ui-input-text": "var(--sd-ui-text, #212121)",
+      "--sd-ui-input-border": "var(--sd-ui-border, #dbdbdb)",
+      "--sd-ui-dialog-subtitle-text": "var(--sd-ui-text-muted, #667085)"
+    },
+    "shared/common/components/dialogs/TablePropertiesDialog.vue .sd-table-properties-dialog__palette": {
+      "--sd-ui-color-picker-swatch-border": "1px solid var(--sd-ui-dialog-swatch-border, rgba(16, 24, 40, 0.16))"
+    },
+    "shared/common/components/ui/LinkPopover.vue .sd-link-popover.high-contrast": {
+      "--sd-ui-input-border": "var(--sd-ui-text, #47484a)",
+      "--sd-ui-input-text": "var(--sd-ui-text, #47484a)",
+      "--sd-ui-input-icon-color": "var(--sd-ui-text, #47484a)"
+    },
+    "shared/common/components/ui/PopoverLayout.vue .sd-popover-content--compact": {
+      "--sd-ui-input-border": "var(--sd-ui-menu-input-border, #d3d6dd)",
+      "--sd-ui-input-focus-border": "var(--sd-ui-menu-input-focus-border, var(--sd-ui-action, #1355ff))",
+      "--sd-ui-input-bg": "var(--sd-ui-menu-bg, #fff)",
+      "--sd-ui-input-text": "var(--sd-ui-menu-text, #1a1a1f)",
+      "--sd-ui-input-icon-color": "var(--sd-ui-menu-text-muted, #9a9aa2)",
+      "--sd-ui-button-secondary-border": "transparent",
+      "--sd-ui-button-secondary-bg": "var(--sd-ui-menu-button-bg, #f0f0f2)",
+      "--sd-ui-button-secondary-text": "var(--sd-ui-menu-button-text, #36363d)",
+      "--sd-ui-button-secondary-hover-bg": "var(--sd-ui-menu-button-hover-bg, #e3e3e7)"
+    }
+  },
+  "fallbackOnlyTokens": {
+    "--sd-comment-avatar-author-bg": [
+      "packages/superdoc/src/components/general/Avatar.vue .user-container { background-color }: #00000098",
+      "packages/superdoc/src/components/general/Avatar.vue .user-container { border }: #333"
+    ],
+    "--sd-comment-avatar-bg": [
+      "packages/superdoc/src/components/general/Avatar.vue .user-container { background-color }: #00000098"
+    ],
+    "--sd-comment-avatar-border": [
+      "packages/superdoc/src/components/general/Avatar.vue .user-container { border }: 2px solid #333"
+    ],
+    "--sd-comment-avatar-color": [
+      "packages/superdoc/src/components/general/Avatar.vue .user-container { color }: #fff"
+    ],
+    "--sd-comment-avatar-font-size": [
+      "packages/superdoc/src/components/general/Avatar.vue .user-container { font-size }: 11px"
+    ],
+    "--sd-comment-avatar-size": [
+      "packages/superdoc/src/components/general/Avatar.vue .user-container { height }: 28px",
+      "packages/superdoc/src/components/general/Avatar.vue .user-container { width }: 28px"
+    ],
+    "--sd-content-controls-highlight-bg": [
+      "packages/superdoc/src/assets/styles/elements/superdoc.css .superdoc .sd-content-control-highlight { background-color }: #ffff00"
+    ],
+    "--sd-ui-button-primary-bg": [
+      "packages/superdoc/src/components/surfaces/SurfaceDialog.vue .sd-surface-dialog :deep(.sd-dialog-primary:not(.sd-form-button)) { background }: #1355ff",
+      "packages/superdoc/src/components/surfaces/SurfaceDialog.vue .sd-surface-dialog :deep(.sd-dialog-primary:not(.sd-form-button)) { border }: #1355ff",
+      "shared/common/components/ui/FormButton.vue .sd-form-button--primary { background }: #1355ff",
+      "shared/common/components/ui/FormButton.vue .sd-form-button--primary { border-color }: #1355ff"
+    ],
+    "--sd-ui-button-primary-hover-bg": [
+      "shared/common/components/ui/FormButton.vue .sd-form-button--primary:hover:not(:disabled) { background }: #0f44cc",
+      "shared/common/components/ui/FormButton.vue .sd-form-button--primary:hover:not(:disabled) { border-color }: #0f44cc"
+    ],
+    "--sd-ui-button-primary-text": [
+      "packages/superdoc/src/components/surfaces/SurfaceDialog.vue .sd-surface-dialog :deep(.sd-dialog-primary:not(.sd-form-button)) { color }: #ffffff",
+      "shared/common/components/ui/FormButton.vue .sd-form-button--primary { color }: #ffffff"
+    ],
+    "--sd-ui-button-secondary-bg": [
+      "packages/superdoc/src/components/surfaces/SurfaceDialog.vue .sd-surface-dialog :deep(.sd-dialog-secondary:not(.sd-form-button)) { background }: #ffffff",
+      "shared/common/components/ui/FormButton.vue .sd-form-button--secondary { background }: #ffffff"
+    ],
+    "--sd-ui-button-secondary-border": [
+      "packages/superdoc/src/components/surfaces/SurfaceDialog.vue .sd-surface-dialog :deep(.sd-dialog-secondary:not(.sd-form-button)) { border }: #dbdbdb",
+      "shared/common/components/ui/FormButton.vue .sd-form-button--secondary { border-color }: #dbdbdb"
+    ],
+    "--sd-ui-button-secondary-hover-bg": [
+      "shared/common/components/ui/FormButton.vue .sd-form-button--secondary:hover:not(:disabled) { background }: #dbdbdb"
+    ],
+    "--sd-ui-button-secondary-text": [
+      "packages/superdoc/src/components/surfaces/SurfaceDialog.vue .sd-surface-dialog :deep(.sd-dialog-secondary:not(.sd-form-button)) { color }: #47484a",
+      "shared/common/components/ui/FormButton.vue .sd-form-button--secondary { color }: #47484a"
+    ],
+    "--sd-ui-checkbox-accent": [
+      "shared/common/components/ui/FormCheckbox.vue .sd-form-checkbox__input { accent-color }: #1570ef"
+    ],
+    "--sd-ui-checkbox-label-text": [
+      "shared/common/components/ui/FormCheckbox.vue .sd-form-checkbox { color }: #475467"
+    ],
+    "--sd-ui-color-picker-focus-ring": [
+      "shared/common/components/ColorPicker.vue .sd-color-picker__swatch:focus-visible { outline }: #1355ff"
+    ],
+    "--sd-ui-comments-alert-bg": [
+      "packages/superdoc/src/components/CommentsLayer/CommentDialog.vue .tracked-change-decision-alert { background-color }: #fdf3f3"
+    ],
+    "--sd-ui-comments-alert-border": [
+      "packages/superdoc/src/components/CommentsLayer/CommentDialog.vue .tracked-change-decision-alert { border }: #f0b4b4"
+    ],
+    "--sd-ui-comments-alert-text": [
+      "packages/superdoc/src/components/CommentsLayer/CommentDialog.vue .tracked-change-decision-alert { color }: #a4262c"
+    ],
+    "--sd-ui-comments-bg": [
+      "packages/superdoc/src/components/CommentsLayer/CommentCardBody.vue .tracked-change-image-preview { background }: #fff"
+    ],
+    "--sd-ui-comments-border": [
+      "packages/superdoc/src/components/CommentsLayer/CommentCardBody.vue .tracked-change-image-preview { border }: #dadce0"
+    ],
+    "--sd-ui-dialog-footer-bg": [
+      "packages/superdoc/src/components/surfaces/SurfaceDialog.vue .sd-surface-dialog :deep(.sd-dialog-footer) { background }: #ffffff"
+    ],
+    "--sd-ui-dialog-footer-border": [
+      "packages/superdoc/src/components/surfaces/SurfaceDialog.vue .sd-surface-dialog :deep(.sd-dialog-footer) { border-top }: #dbdbdb"
+    ],
+    "--sd-ui-dialog-header-border": [
+      "packages/superdoc/src/components/surfaces/SurfaceDialog.vue .sd-surface-dialog :deep(.sd-dialog-header) { border-bottom }: #dbdbdb"
+    ],
+    "--sd-ui-dialog-subtitle-text": [
+      "packages/superdoc/src/components/surfaces/SurfaceDialog.vue .sd-surface-dialog :deep(.sd-dialog-subtitle) { color }: #667085"
+    ],
+    "--sd-ui-find-replace-error-color": [
+      "packages/superdoc/src/components/surfaces/FindReplaceSurface.vue .sd-find-replace__error { color }: #b3261e",
+      "packages/superdoc/src/components/surfaces/FindReplaceSurface.vue .sd-find-replace__field--error, .sd-find-replace__field--error:focus-within { border-color }: #b3261e",
+      "packages/superdoc/src/components/surfaces/FindReplaceSurface.vue .sd-find-replace__field--error:focus-within { box-shadow }: #b3261e"
+    ],
+    "--sd-ui-find-replace-error-font-size": [
+      "packages/superdoc/src/components/surfaces/FindReplaceSurface.vue .sd-find-replace__error { font-size }: 12px"
+    ],
+    "--sd-ui-find-replace-error-padding": [
+      "packages/superdoc/src/components/surfaces/FindReplaceSurface.vue .sd-find-replace__error { padding }: 0 2px"
+    ],
+    "--sd-ui-find-replace-expander-size": [
+      "packages/superdoc/src/components/surfaces/FindReplaceSurface.vue .sd-find-replace__btn--expander { height }: 24px",
+      "packages/superdoc/src/components/surfaces/FindReplaceSurface.vue .sd-find-replace__btn--expander { width }: 24px",
+      "packages/superdoc/src/components/surfaces/FindReplaceSurface.vue .sd-find-replace__row-indent { flex }: 24px"
+    ],
+    "--sd-ui-find-replace-input-focus-ring": [
+      "packages/superdoc/src/components/surfaces/FindReplaceSurface.vue .sd-find-replace__field:focus-within { box-shadow }: color-mix(in srgb, #1355ff 15%, transparent)"
+    ],
+    "--sd-ui-find-replace-min-width": [
+      "packages/superdoc/src/components/surfaces/FindReplaceSurface.vue .sd-find-replace { min-width }: 380px"
+    ],
+    "--sd-ui-find-replace-search-icon-color": [
+      "packages/superdoc/src/components/surfaces/FindReplaceSurface.vue .sd-find-replace__search-icon { color }: #9ca3af"
+    ],
+    "--sd-ui-focus-ring": [
+      "packages/superdoc/src/components/surfaces/SurfaceDialog.vue .sd-surface-dialog :deep(.sd-dialog-close:focus-visible) { outline }: #1355ff",
+      "shared/common/components/ColorPicker.vue .sd-color-picker__swatch:focus-visible { outline }: #1355ff",
+      "shared/common/components/ui/FormButton.vue .sd-form-button:focus-visible { outline }: #1355ff",
+      "shared/common/components/ui/FormCheckbox.vue .sd-form-checkbox__input:focus-visible { outline }: #1355ff",
+      "shared/common/components/ui/FormSegmented.vue .sd-form-segmented__option:focus-visible { outline }: #1355ff",
+      "shared/common/components/ui/LinkPopover.vue .sd-link-popover__open:focus-visible { outline }: #1355ff"
+    ],
+    "--sd-ui-input-bg": [
+      "shared/common/components/popovers/CommentPopover.vue :deep(.comment-popover__input .sd-comment-mention-input) { background }: #ffffff",
+      "shared/common/components/ui/FormSelect.vue .sd-form-select__control { background }: #ffffff",
+      "shared/common/components/ui/FormTextInput.vue .sd-form-field { background }: #ffffff"
+    ],
+    "--sd-ui-input-border": [
+      "shared/common/components/popovers/CommentPopover.vue :deep(.comment-popover__input .sd-comment-mention-input) { border }: #cfd4dc",
+      "shared/common/components/ui/FormSelect.vue .sd-form-select__control { border }: #cfd4dc",
+      "shared/common/components/ui/FormTextInput.vue .sd-form-field { border }: #cfd4dc",
+      "shared/common/components/ui/FormTextInput.vue .sd-form-field:has(.sd-form-field__input[readonly]):focus-within { border-color }: #cfd4dc"
+    ],
+    "--sd-ui-input-disabled-bg": [
+      "shared/common/components/ui/FormSelect.vue .sd-form-select__control:disabled { background }: #f5f6f8",
+      "shared/common/components/ui/FormTextInput.vue .sd-form-field:has(.sd-form-field__input:disabled), .sd-form-field:has(.sd-form-field__input[readonly]) { background }: #f5f6f8"
+    ],
+    "--sd-ui-input-disabled-text": [
+      "shared/common/components/ui/FormSelect.vue .sd-form-select__control:disabled { color }: #98a2b3",
+      "shared/common/components/ui/FormTextInput.vue .sd-form-field:has(.sd-form-field__input:disabled), .sd-form-field:has(.sd-form-field__input[readonly]) { color }: #98a2b3"
+    ],
+    "--sd-ui-input-focus-border": [
+      "shared/common/components/popovers/CommentPopover.vue :deep(.comment-popover__input .sd-comment-mention-input:focus) { border-color }: #1355ff",
+      "shared/common/components/ui/FormSelect.vue .sd-form-select__control:focus-visible { border-color }: #1355ff",
+      "shared/common/components/ui/FormTextInput.vue .sd-form-field:focus-within { border-color }: #1355ff"
+    ],
+    "--sd-ui-input-focus-ring": [
+      "shared/common/components/popovers/CommentPopover.vue :deep(.comment-popover__input .sd-comment-mention-input:focus) { box-shadow }: color-mix(in srgb, #1355ff 15%, transparent)",
+      "shared/common/components/ui/FormSelect.vue .sd-form-select__control:focus-visible { box-shadow }: color-mix(in srgb, #1355ff 15%, transparent)",
+      "shared/common/components/ui/FormTextInput.vue .sd-form-field--invalid:focus-within { box-shadow }: color-mix(in srgb, #1355ff 15%, transparent)",
+      "shared/common/components/ui/FormTextInput.vue .sd-form-field:focus-within { box-shadow }: color-mix(in srgb, #1355ff 15%, transparent)"
+    ],
+    "--sd-ui-input-hover-border": [
+      "shared/common/components/ui/FormSelect.vue .sd-form-select__control:hover:not(:disabled) { border-color }: #98a2b3"
+    ],
+    "--sd-ui-input-icon-color": [
+      "shared/common/components/dialogs/TablePropertiesDialog.vue .sd-table-properties-dialog__chevron { color }: #666666",
+      "shared/common/components/ui/FormNumberInput.vue .sd-form-number__stepper button { color }: #666666",
+      "shared/common/components/ui/FormSelect.vue .sd-form-select__chevron { color }: #666666",
+      "shared/common/components/ui/FormTextInput.vue .sd-form-field__leading { color }: #666666"
+    ],
+    "--sd-ui-input-invalid-border": [
+      "shared/common/components/ui/FormTextInput.vue .sd-form-field--invalid, .sd-form-field--invalid:focus-within { border-color }: #b42318",
+      "shared/common/components/ui/FormTextInput.vue .sd-form-field--invalid:focus-within { box-shadow }: #b42318"
+    ],
+    "--sd-ui-input-placeholder": [
+      "shared/common/components/ui/FormTextInput.vue .sd-form-field__input::placeholder { color }: #98a2b3"
+    ],
+    "--sd-ui-input-stepper-hover-bg": [
+      "shared/common/components/ui/FormNumberInput.vue .sd-form-number__stepper button:hover { background }: #dbdbdb"
+    ],
+    "--sd-ui-input-text": [
+      "shared/common/components/popovers/CommentPopover.vue :deep(.comment-popover__input .sd-comment-mention-input) { color }: #252a33",
+      "shared/common/components/ui/FormSelect.vue .sd-form-select__control { color }: #252a33",
+      "shared/common/components/ui/FormTextInput.vue .sd-form-field { color }: #252a33"
+    ],
+    "--sd-ui-input-unit-color": [
+      "shared/common/components/ui/FormNumberInput.vue .sd-form-number__unit { color }: #98a2b3"
+    ],
+    "--sd-ui-loader-bg": [
+      "shared/common/components/overlays/DocumentLoadingOverlay.vue .v2-document-loading-overlay__panel { background }: color-mix(in srgb, #ffffff 96%, transparent)"
+    ],
+    "--sd-ui-loader-border": [
+      "shared/common/components/overlays/DocumentLoadingOverlay.vue .v2-document-loading-overlay__panel { border }: #dbdbdb"
+    ],
+    "--sd-ui-loader-failed-border": [
+      "shared/common/components/overlays/DocumentLoadingOverlay.vue .v2-document-loading-overlay--failed .v2-document-loading-overlay__panel { border-color }: color-mix(in srgb, #b42318 35%, #dbdbdb)"
+    ],
+    "--sd-ui-loader-failed-title-color": [
+      "shared/common/components/overlays/DocumentLoadingOverlay.vue .v2-document-loading-overlay--failed .v2-document-loading-overlay__title { color }: #b42318"
+    ],
+    "--sd-ui-loader-gap": [
+      "shared/common/components/overlays/DocumentLoadingOverlay.vue .v2-document-loading-overlay__panel { gap }: 12px"
+    ],
+    "--sd-ui-loader-message-color": [
+      "shared/common/components/overlays/DocumentLoadingOverlay.vue .v2-document-loading-overlay__message { color }: #666666"
+    ],
+    "--sd-ui-loader-message-line-height": [
+      "shared/common/components/overlays/DocumentLoadingOverlay.vue .v2-document-loading-overlay__message { line-height }: 1.5"
+    ],
+    "--sd-ui-loader-message-size": [
+      "shared/common/components/overlays/DocumentLoadingOverlay.vue .v2-document-loading-overlay__message { font-size }: 14px"
+    ],
+    "--sd-ui-loader-meta-color": [
+      "shared/common/components/overlays/DocumentLoadingOverlay.vue .v2-document-loading-overlay__progress-label { color }: #666666"
+    ],
+    "--sd-ui-loader-meta-gap": [
+      "shared/common/components/overlays/DocumentLoadingOverlay.vue .v2-document-loading-overlay__meta { gap }: 12px"
+    ],
+    "--sd-ui-loader-meta-size": [
+      "shared/common/components/overlays/DocumentLoadingOverlay.vue .v2-document-loading-overlay__progress-label { font-size }: 12px"
+    ],
+    "--sd-ui-loader-meta-weight": [
+      "shared/common/components/overlays/DocumentLoadingOverlay.vue .v2-document-loading-overlay__progress-label { font-weight }: 600"
+    ],
+    "--sd-ui-loader-offset-top": [
+      "shared/common/components/overlays/DocumentLoadingOverlay.vue .v2-document-loading-overlay { top }: 132px"
+    ],
+    "--sd-ui-loader-padding": [
+      "shared/common/components/overlays/DocumentLoadingOverlay.vue .v2-document-loading-overlay__panel { padding }: 20px 24px"
+    ],
+    "--sd-ui-loader-progress-bar-bg": [
+      "shared/common/components/overlays/DocumentLoadingOverlay.vue .v2-document-loading-overlay__progress-bar { background }: linear-gradient(90deg, #1355ff, color-mix(in srgb, #1355ff 72%, white))"
+    ],
+    "--sd-ui-loader-progress-height": [
+      "shared/common/components/overlays/DocumentLoadingOverlay.vue .v2-document-loading-overlay__progress-track { height }: 8px"
+    ],
+    "--sd-ui-loader-progress-radius": [
+      "shared/common/components/overlays/DocumentLoadingOverlay.vue .v2-document-loading-overlay__progress-track { border-radius }: 999px"
+    ],
+    "--sd-ui-loader-progress-track-bg": [
+      "shared/common/components/overlays/DocumentLoadingOverlay.vue .v2-document-loading-overlay__progress-track { background }: color-mix(in srgb, #dbdbdb 45%, transparent)"
+    ],
+    "--sd-ui-loader-radius": [
+      "shared/common/components/overlays/DocumentLoadingOverlay.vue .v2-document-loading-overlay__panel { border-radius }: 14px"
+    ],
+    "--sd-ui-loader-shadow": [
+      "shared/common/components/overlays/DocumentLoadingOverlay.vue .v2-document-loading-overlay__panel { box-shadow }: 0 4px 12px rgba(0, 0, 0, 0.12)"
+    ],
+    "--sd-ui-loader-title-color": [
+      "shared/common/components/overlays/DocumentLoadingOverlay.vue .v2-document-loading-overlay__title { color }: #47484a"
+    ],
+    "--sd-ui-loader-title-size": [
+      "shared/common/components/overlays/DocumentLoadingOverlay.vue .v2-document-loading-overlay__title { font-size }: 18px"
+    ],
+    "--sd-ui-loader-title-weight": [
+      "shared/common/components/overlays/DocumentLoadingOverlay.vue .v2-document-loading-overlay__title { font-weight }: 600"
+    ],
+    "--sd-ui-loader-value-color": [
+      "shared/common/components/overlays/DocumentLoadingOverlay.vue .v2-document-loading-overlay__progress-value { color }: #47484a"
+    ],
+    "--sd-ui-loader-value-size": [
+      "shared/common/components/overlays/DocumentLoadingOverlay.vue .v2-document-loading-overlay__progress-value { font-size }: 13px"
+    ],
+    "--sd-ui-loader-value-weight": [
+      "shared/common/components/overlays/DocumentLoadingOverlay.vue .v2-document-loading-overlay__progress-value { font-weight }: 600"
+    ],
+    "--sd-ui-loader-width": [
+      "shared/common/components/overlays/DocumentLoadingOverlay.vue .v2-document-loading-overlay { width }: 420px"
+    ],
+    "--sd-ui-loader-z-index": [
+      "shared/common/components/overlays/DocumentLoadingOverlay.vue .v2-document-loading-overlay { z-index }: 20"
+    ],
+    "--sd-ui-menu-shortcut-text": [
+      "shared/common/components/menu/Menu.vue .sd-menu__shortcut { color }: #9a9aa2"
+    ],
+    "--sd-ui-popover-bg": [
+      "shared/common/components/ui/PopoverLayout.vue .sd-popover-content { background }: #ffffff"
+    ],
+    "--sd-ui-popover-radius": [
+      "shared/common/components/ui/PopoverLayout.vue .sd-popover-content { border-radius }: 6px"
+    ],
+    "--sd-ui-popover-text": [
+      "shared/common/components/ui/PopoverLayout.vue .sd-popover-content { color }: #47484a"
+    ],
+    "--sd-ui-popover-title-text": [
+      "shared/common/components/ui/PopoverLayout.vue .sd-popover-title { color }: #47484a"
+    ],
+    "--sd-ui-segmented-active-bg": [
+      "shared/common/components/ui/FormSegmented.vue .sd-form-segmented__option.is-active { background }: #ffffff"
+    ],
+    "--sd-ui-segmented-active-shadow": [
+      "shared/common/components/ui/FormSegmented.vue .sd-form-segmented__option.is-active { box-shadow }: 0 1px 2px rgba(16, 24, 40, 0.12)"
+    ],
+    "--sd-ui-segmented-active-text": [
+      "shared/common/components/ui/FormSegmented.vue .sd-form-segmented__option.is-active { color }: #174ea6"
+    ],
+    "--sd-ui-segmented-bg": [
+      "shared/common/components/ui/FormSegmented.vue .sd-form-segmented { background }: #f6f7f9"
+    ],
+    "--sd-ui-segmented-border": [
+      "shared/common/components/ui/FormSegmented.vue .sd-form-segmented { border }: #d0d5dd"
+    ],
+    "--sd-ui-segmented-text": [
+      "shared/common/components/ui/FormSegmented.vue .sd-form-segmented__option { color }: #667085"
+    ],
+    "--sd-ui-watermark-canvas": [
+      "packages/superdoc/src/components/surfaces/WatermarkSurface.vue .sd-watermark__page { background }: #fafafa",
+      "packages/superdoc/src/components/surfaces/WatermarkSurface.vue .sd-watermark__types { background }: #f5f5f5"
+    ]
+  },
+  "fallbackMismatches": [
+    "packages/superdoc/src/components/CommentsLayer/CommentCardBody.vue .change-type { color }: --sd-ui-comments-body-text falls back to #212121, declared #47484a",
+    "packages/superdoc/src/components/CommentsLayer/CommentCardBody.vue .comment :deep(a) { color }: --sd-ui-action falls back to #1354ff, declared #1355ff",
+    "packages/superdoc/src/components/CommentsLayer/CommentCardBody.vue .comment { color }: --sd-ui-comments-body-text falls back to #212121, declared #47484a",
+    "packages/superdoc/src/components/CommentsLayer/CommentCardBody.vue .tracked-change { color }: --sd-ui-comments-body-text falls back to #212121, declared #47484a",
+    "packages/superdoc/src/components/CommentsLayer/CommentCardBody.vue .tracked-change-text { color }: --sd-ui-comments-body-text falls back to #212121, declared #47484a",
+    "packages/superdoc/src/components/CommentsLayer/CommentDialog.vue .comment-separator { background-color }: --sd-ui-comments-separator falls back to #e0e0e0, declared #dbdbdb",
+    "packages/superdoc/src/components/CommentsLayer/CommentDialog.vue .comments-dialog.is-active { border-color }: --sd-ui-comments-card-active-border falls back to #e0e0e0, declared #dbdbdb",
+    "packages/superdoc/src/components/CommentsLayer/CommentDialog.vue .comments-dialog.is-resolved { background-color }: --sd-ui-comments-card-resolved-bg falls back to #f0f0f0, declared #f5f5f5",
+    "packages/superdoc/src/components/CommentsLayer/CommentFormActions.vue .reply-btn-cancel:hover { color }: --sd-ui-text falls back to #212121, declared #47484a",
+    "packages/superdoc/src/components/CommentsLayer/CommentHeader.vue .imported-tag { color }: --sd-ui-comments-tag-text falls back to #888888, declared #666666",
+    "packages/superdoc/src/components/CommentsLayer/CommentHeader.vue .user-name { color }: --sd-ui-comments-author-text falls back to #212121, declared #47484a",
+    "packages/superdoc/src/components/CommentsLayer/CommentHeader.vue .user-timestamp { color }: --sd-ui-comments-timestamp-text falls back to #888888, declared #666666",
+    "packages/superdoc/src/components/CommentsLayer/CommentsDropdown.vue .comments-dropdown__menu { --sd-ui-menu-item-hover-bg }: --sd-ui-comments-option-hover-bg falls back to #f3f3f5, declared #dbdbdb",
+    "packages/superdoc/src/components/CommentsLayer/CommentsDropdown.vue .comments-dropdown__menu { --sd-ui-menu-item-hover-text }: --sd-ui-comments-option-hover-text falls back to #212121, declared #47484a",
+    "packages/superdoc/src/components/CommentsLayer/CommentsDropdown.vue .comments-dropdown__menu { --sd-ui-menu-text }: --sd-ui-comments-option-text falls back to #212121, declared #47484a",
+    "packages/superdoc/src/components/CommentsLayer/CommentsDropdown.vue .comments-dropdown__menu { --sd-ui-menu-text-disabled }: --sd-ui-comments-option-text falls back to #212121, declared #47484a",
+    "packages/superdoc/src/components/surfaces/FindReplaceSurface.vue .sd-find-replace__btn--action { font-size }: --sd-ui-find-replace-count-font-size falls back to 13px, declared 12px",
+    "packages/superdoc/src/components/surfaces/FindReplaceSurface.vue .sd-find-replace__btn--action:hover:not(:disabled) { background }: --sd-ui-find-replace-action-btn-hover-bg falls back to color-mix(in srgb, #1355ff 88%, #000), declared #0f44cc",
+    "packages/superdoc/src/components/surfaces/FindReplaceSurface.vue .sd-find-replace__btn--expander { color }: --sd-ui-find-replace-count-color falls back to #6b7280, declared #666666",
+    "packages/superdoc/src/components/surfaces/FindReplaceSurface.vue .sd-find-replace__btn--expander:hover:not(:disabled) { background }: --sd-ui-find-replace-btn-hover-bg falls back to color-mix(in srgb, currentColor 8%, transparent), declared #dbdbdb",
+    "packages/superdoc/src/components/surfaces/FindReplaceSurface.vue .sd-find-replace__btn--icon { color }: --sd-ui-find-replace-btn-color falls back to #4b5563, declared #47484a",
+    "packages/superdoc/src/components/surfaces/FindReplaceSurface.vue .sd-find-replace__btn--icon:hover:not(:disabled) { background }: --sd-ui-find-replace-btn-hover-bg falls back to color-mix(in srgb, currentColor 8%, transparent), declared #dbdbdb",
+    "packages/superdoc/src/components/surfaces/FindReplaceSurface.vue .sd-find-replace__btn--toggle { color }: --sd-ui-find-replace-count-color falls back to #6b7280, declared #666666",
+    "packages/superdoc/src/components/surfaces/FindReplaceSurface.vue .sd-find-replace__btn--toggle:hover:not(:disabled) { background }: --sd-ui-find-replace-btn-hover-bg falls back to color-mix(in srgb, currentColor 8%, transparent), declared #dbdbdb",
+    "packages/superdoc/src/components/surfaces/FindReplaceSurface.vue .sd-find-replace__count { color }: --sd-ui-find-replace-count-color falls back to #6b7280, declared #666666",
+    "packages/superdoc/src/components/surfaces/SurfaceDialog.vue .sd-surface-dialog :deep(.sd-dialog-close) { color }: --sd-ui-text-muted falls back to #525866, declared #666666",
+    "packages/superdoc/src/components/surfaces/SurfaceDialog.vue .sd-surface-dialog :deep(.sd-dialog-close:hover:not(:disabled)) { background }: --sd-ui-hover-bg falls back to #f2f4f7, declared #dbdbdb",
+    "packages/superdoc/src/components/surfaces/SurfaceDialog.vue .sd-surface-dialog :deep(.sd-dialog-footer) { border-top }: --sd-ui-surface-border falls back to #eaecf0, declared #dbdbdb",
+    "packages/superdoc/src/components/surfaces/SurfaceDialog.vue .sd-surface-dialog :deep(.sd-dialog-header) { border-bottom }: --sd-ui-surface-border falls back to #e4e7ec, declared #dbdbdb",
+    "packages/superdoc/src/components/surfaces/SurfaceDialog.vue .sd-surface-dialog :deep(.sd-dialog-primary:not(.sd-form-button)) { background }: --sd-ui-action falls back to #3367d6, declared #1355ff",
+    "packages/superdoc/src/components/surfaces/SurfaceDialog.vue .sd-surface-dialog :deep(.sd-dialog-primary:not(.sd-form-button)) { border }: --sd-ui-action falls back to #3367d6, declared #1355ff",
+    "packages/superdoc/src/components/surfaces/SurfaceDialog.vue .sd-surface-dialog :deep(.sd-dialog-secondary:not(.sd-form-button)) { border }: --sd-ui-surface-border falls back to #cfd4dc, declared #dbdbdb",
+    "packages/superdoc/src/components/surfaces/SurfaceDialog.vue .sd-surface-dialog :deep(.sd-dialog-secondary:not(.sd-form-button)) { color }: --sd-ui-text falls back to #344054, declared #47484a",
+    "packages/superdoc/src/components/surfaces/SurfaceDialog.vue .sd-surface-dialog-backdrop { background }: --sd-ui-dialog-backdrop falls back to rgba(18, 24, 38, 0.32), declared rgba(0, 0, 0, 0.4)",
+    "packages/superdoc/src/components/surfaces/WatermarkSurface.vue .sd-watermark { color }: --sd-ui-text falls back to #212121, declared #47484a",
+    "packages/superdoc/src/components/surfaces/WatermarkSurface.vue .sd-watermark { font }: --sd-ui-font-family falls back to Arial, sans-serif, declared Arial, Helvetica, sans-serif",
+    "packages/superdoc/src/internal/toolbar/built-in/AIWriter.vue .sd-ai-writer__input:focus { border-color }: --sd-ui-action falls back to #7715b3, declared #1355ff",
+    "packages/superdoc/src/internal/toolbar/built-in/AIWriter.vue .sd-ai-writer__submit { background }: --sd-ui-action falls back to #7715b3, declared #1355ff",
+    "packages/superdoc/src/internal/toolbar/built-in/AIWriter.vue .sd-ai-writer__submit { border }: --sd-ui-action falls back to #7715b3, declared #1355ff",
+    "packages/superdoc/src/internal/toolbar/built-in/AlignmentButtons.vue .alignment-buttons .sd-button-icon &:hover { background-color }: --sd-ui-dropdown-hover-bg falls back to #d8dee5, declared #dbdbdb",
+    "packages/superdoc/src/internal/toolbar/built-in/DocumentMode.vue .document-mode .sd-option-item &:hover { background-color }: --sd-ui-dropdown-hover-bg falls back to #d8dee5, declared #dbdbdb",
+    "packages/superdoc/src/internal/toolbar/built-in/LinkedStyle.vue .style-name:hover { background-color }: --sd-ui-dropdown-hover-bg falls back to #d8dee5, declared #dbdbdb",
+    "packages/superdoc/src/internal/toolbar/built-in/PageNumberMenu.vue .sd-page-number-menu__cursor:disabled { color }: --sd-ui-text-disabled falls back to #9a9a9a, declared #ababab",
+    "packages/superdoc/src/internal/toolbar/built-in/PageNumberMenu.vue .sd-page-number-menu__cursor:hover:not(:disabled) { background }: --sd-ui-dropdown-hover-bg falls back to #f0f2f5, declared #dbdbdb",
+    "packages/superdoc/src/internal/toolbar/built-in/PageNumberMenu.vue .sd-page-number-menu__divider { background }: --sd-ui-border falls back to #e6e6e6, declared #dbdbdb",
+    "packages/superdoc/src/internal/toolbar/built-in/PageNumberMenu.vue .sd-page-number-menu__field select, .sd-page-number-menu__start input[type='number'] { border-radius }: --sd-ui-dropdown-option-radius falls back to 4px, declared 3px",
+    "packages/superdoc/src/internal/toolbar/built-in/PageNumberMenu.vue .sd-page-number-menu__field select:disabled, .sd-page-number-menu__start input[type='number']:disabled { color }: --sd-ui-text-disabled falls back to #9a9a9a, declared #ababab",
+    "packages/superdoc/src/internal/toolbar/built-in/PageNumberMenu.vue .sd-page-number-menu__format { border-top }: --sd-ui-border falls back to #e6e6e6, declared #dbdbdb",
+    "packages/superdoc/src/internal/toolbar/built-in/PageNumberMenu.vue .sd-page-number-menu__sheet { stroke }: --sd-ui-border falls back to #c9ced6, declared #dbdbdb",
+    "packages/superdoc/src/internal/toolbar/built-in/PageNumberMenu.vue .sd-page-number-menu__tile { color }: --sd-ui-text-disabled falls back to #9a9a9a, declared #ababab",
+    "packages/superdoc/src/internal/toolbar/built-in/PageNumberMenu.vue .sd-page-number-menu__tile:hover { background }: --sd-ui-dropdown-hover-bg falls back to #f0f2f5, declared #dbdbdb",
+    "packages/superdoc/src/internal/toolbar/built-in/StyleButtonsList.vue .style-buttons-list .sd-button-icon &.sd-selected { background-color }: --sd-ui-dropdown-active-bg falls back to #d8dee5, declared #c8d0d8",
+    "packages/superdoc/src/internal/toolbar/built-in/StyleButtonsList.vue .style-buttons-list .sd-button-icon &:hover { background-color }: --sd-ui-dropdown-hover-bg falls back to #d8dee5, declared #dbdbdb",
+    "packages/superdoc/src/internal/toolbar/built-in/TableActions.vue .toolbar-table-actions { --sd-ui-menu-item-hover-bg }: --sd-ui-dropdown-hover-bg falls back to #d8dee5, declared #dbdbdb",
+    "packages/superdoc/src/internal/toolbar/built-in/ToolbarButton.vue .sd-toolbar-button.split:hover .sd-toolbar-button__caret::before { background-color }: --sd-ui-border falls back to rgba(71, 72, 74, 0.2), declared #dbdbdb",
+    "packages/superdoc/src/internal/toolbar/built-in/ToolbarComboBox.vue .sd-font-combobox__listbox { border }: --sd-ui-dropdown-border falls back to #e4e6eb, declared #dbdbdb",
+    "packages/superdoc/src/internal/toolbar/built-in/ToolbarComboBox.vue .sd-font-combobox__option.sd-active, .sd-font-combobox__option:hover { background }: --sd-ui-dropdown-hover-bg falls back to #d8dee5, declared #dbdbdb",
+    "packages/superdoc/src/internal/toolbar/built-in/ToolbarComboBox.vue .sd-font-combobox__option.sd-selected { background }: --sd-ui-dropdown-active-bg falls back to #d8dee5, declared #c8d0d8",
+    "packages/superdoc/src/internal/toolbar/built-in/ToolbarDropdown.vue .toolbar-dropdown-menu { border }: --sd-ui-dropdown-border falls back to #e4e6eb, declared #dbdbdb",
+    "packages/superdoc/src/internal/toolbar/built-in/ToolbarDropdown.vue .toolbar-dropdown-option.sd-selected { background }: --sd-ui-dropdown-active-bg falls back to #d8dee5, declared #c8d0d8",
+    "packages/superdoc/src/internal/toolbar/built-in/ToolbarDropdown.vue .toolbar-dropdown-option:hover { background }: --sd-ui-dropdown-hover-bg falls back to #d8dee5, declared #dbdbdb",
+    "packages/superdoc/src/internal/toolbar/built-in/ToolbarInsertTableGrid.vue .toolbar-table-grid-wrapper .toolbar-table-grid__item.sd-selected { background-color }: --sd-ui-dropdown-hover-bg falls back to #d8dee5, declared #dbdbdb",
+    "shared/common/components/ColorPicker.vue .sd-color-picker__swatch:hover { background }: --sd-ui-color-picker-hover-bg falls back to #d8dee5, declared #dbdbdb",
+    "shared/common/components/dialogs/BookmarkDialog.vue .sd-bookmark-dialog { --sd-ui-dialog-subtitle-text }: --sd-ui-text-muted falls back to #667085, declared #666666",
+    "shared/common/components/dialogs/BookmarkDialog.vue .sd-bookmark-dialog { --sd-ui-input-text }: --sd-ui-text falls back to #212121, declared #47484a",
+    "shared/common/components/dialogs/BookmarkDialog.vue .sd-bookmark-dialog { color }: --sd-ui-text falls back to #212121, declared #47484a",
+    "shared/common/components/dialogs/BookmarkDialog.vue .sd-bookmark-dialog { font }: --sd-ui-font-family falls back to Arial, sans-serif, declared Arial, Helvetica, sans-serif",
+    "shared/common/components/dialogs/CrossReferenceDialog.vue .sd-cross-reference-dialog { --sd-ui-dialog-subtitle-text }: --sd-ui-text-muted falls back to #667085, declared #666666",
+    "shared/common/components/dialogs/CrossReferenceDialog.vue .sd-cross-reference-dialog { --sd-ui-input-text }: --sd-ui-text falls back to #212121, declared #47484a",
+    "shared/common/components/dialogs/CrossReferenceDialog.vue .sd-cross-reference-dialog { color }: --sd-ui-text falls back to #212121, declared #47484a",
+    "shared/common/components/dialogs/CrossReferenceDialog.vue .sd-cross-reference-dialog { font }: --sd-ui-font-family falls back to Arial, sans-serif, declared Arial, Helvetica, sans-serif",
+    "shared/common/components/dialogs/CrossReferenceDialog.vue .sd-cross-reference-dialog__empty { color }: --sd-ui-text-muted falls back to #667085, declared #666666",
+    "shared/common/components/dialogs/CrossReferenceDialog.vue .sd-cross-reference-dialog__hint { color }: --sd-ui-text-muted falls back to #667085, declared #666666",
+    "shared/common/components/dialogs/CrossReferenceDialog.vue .sd-cross-reference-dialog__targets button { border-radius }: --sd-radius-200 falls back to 6px, declared 8px",
+    "shared/common/components/dialogs/CrossReferenceDialog.vue .sd-cross-reference-dialog__targets button { color }: --sd-ui-text falls back to #212121, declared #47484a",
+    "shared/common/components/dialogs/CrossReferenceDialog.vue .sd-cross-reference-dialog__targets button:hover { background }: --sd-ui-hover-bg falls back to #f2f4f7, declared #dbdbdb",
+    "shared/common/components/dialogs/CrossReferenceDialog.vue .sd-cross-reference-dialog__targets small { color }: --sd-ui-text-muted falls back to #667085, declared #666666",
+    "shared/common/components/dialogs/CrossReferenceDialog.vue .sd-cross-reference-dialog__targets { border-radius }: --sd-radius-200 falls back to 6px, declared 8px",
+    "shared/common/components/dialogs/TablePropertiesDialog.vue .sd-table-properties-dialog__chevron { color }: --sd-ui-text-muted falls back to #667085, declared #666666",
+    "shared/common/components/overlays/DocumentLoadingOverlay.vue .v2-document-loading-overlay__panel { font-family }: --sd-ui-font-family falls back to system-ui, sans-serif, declared Arial, Helvetica, sans-serif",
+    "shared/common/components/overlays/DocumentLoadingOverlay.vue .v2-document-loading-overlay__progress-bar { background #1 }: --sd-ui-action falls back to #4f46e5, declared #1355ff",
+    "shared/common/components/overlays/DocumentLoadingOverlay.vue .v2-document-loading-overlay__progress-bar { background #2 }: --sd-ui-action falls back to #4f46e5, declared #1355ff",
+    "shared/common/components/ui/FormButton.vue .sd-form-button--secondary { border-color }: --sd-ui-surface-border falls back to #cfd4dc, declared #dbdbdb",
+    "shared/common/components/ui/FormButton.vue .sd-form-button--secondary { color }: --sd-ui-text falls back to #344054, declared #47484a",
+    "shared/common/components/ui/FormButton.vue .sd-form-button--secondary:hover:not(:disabled) { background }: --sd-ui-hover-bg falls back to #f2f4f7, declared #dbdbdb",
+    "shared/common/components/ui/FormNumberInput.vue .sd-form-number__stepper button { color }: --sd-ui-text-muted falls back to #667085, declared #666666",
+    "shared/common/components/ui/FormNumberInput.vue .sd-form-number__stepper button:hover { background }: --sd-ui-hover-bg falls back to #f2f4f7, declared #dbdbdb",
+    "shared/common/components/ui/FormSelect.vue .sd-form-select__chevron { color }: --sd-ui-text-muted falls back to #667085, declared #666666",
+    "shared/common/components/ui/FormTextInput.vue .sd-form-field__leading { color }: --sd-ui-text-muted falls back to #9ca3af, declared #666666"
+  ]
+}

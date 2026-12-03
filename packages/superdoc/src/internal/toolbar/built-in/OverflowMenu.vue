@@ -6,6 +6,7 @@ import ButtonGroup from './ButtonGroup.vue';
 import type { ToolbarGroupCommand, ToolbarGroupItem } from './ButtonGroup.vue';
 import ToolbarDropdown from './ToolbarDropdown.vue';
 import { preventEditorFocusTransfer } from './toolbar-focus-helpers.js';
+import { DEFAULT_UI_FONT_FAMILY } from '../../../core/theme/default-ui-font-family.js';
 
 const emit = defineEmits<{
   buttonClick: [item: ToolbarGroupItem];
@@ -24,7 +25,7 @@ const props = defineProps({
   },
   uiFontFamily: {
     type: String,
-    default: 'Arial, Helvetica, sans-serif',
+    default: DEFAULT_UI_FONT_FAMILY,
   },
 });
 

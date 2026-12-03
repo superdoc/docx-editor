@@ -21,6 +21,7 @@ import type { BuiltInToolbar, ToolbarCommandItem } from '../built-in-toolbar.js'
 import type { SelectionCapture } from '../../../public/ui/types.js';
 import { useSuperDocI18n } from '../../../composables/use-superdoc-i18n.js';
 import { useUiLang } from '../../../composables/use-ui-lang.js';
+import { DEFAULT_UI_FONT_FAMILY } from '../../../core/theme/default-ui-font-family.js';
 
 type ToolbarHost = Pick<
   BuiltInToolbar,
@@ -43,8 +44,6 @@ type ToolbarHost = Pick<
 type ToolbarProxy = ComponentPublicInstance & { $toolbar?: ToolbarHost };
 
 type ToolbarCommand = { item: ToolbarCommandItem; argument?: unknown; option?: unknown };
-
-const DEFAULT_UI_FONT_FAMILY = 'Arial, Helvetica, sans-serif';
 
 const proxy: ToolbarProxy | null | undefined = getCurrentInstance()?.proxy;
 

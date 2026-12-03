@@ -9,6 +9,7 @@ import FontFamilyCombobox from './FontFamilyCombobox.vue';
 import FontSizeCombobox from './FontSizeCombobox.vue';
 import SdTooltip from './SdTooltip.vue';
 import { refocusEditorSurface } from './toolbar-focus-helpers.js';
+import { DEFAULT_UI_FONT_FAMILY } from '../../../core/theme/default-ui-font-family.js';
 import { useHighContrastMode } from '../../../composables/use-high-contrast-mode';
 import { useSuperDocI18n } from '../../../composables/use-superdoc-i18n.js';
 import type { BuiltInToolbar, ToolbarItem, ToolbarItemOption as DropdownOption } from '../built-in-toolbar.js';
@@ -83,7 +84,7 @@ const props = defineProps({
   },
   uiFontFamily: {
     type: String,
-    default: 'Arial, Helvetica, sans-serif',
+    default: DEFAULT_UI_FONT_FAMILY,
   },
   position: {
     type: String,

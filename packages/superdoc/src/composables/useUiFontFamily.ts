@@ -1,7 +1,6 @@
 import { computed, getCurrentInstance, type ComputedRef } from 'vue';
 import { isPlainObject } from '../helpers/object-guards.js';
-
-const DEFAULT_UI_FONT_FAMILY = 'Arial, Helvetica, sans-serif';
+import { DEFAULT_UI_FONT_FAMILY } from '../core/theme/default-ui-font-family.js';
 
 function configuredUiFontFamily(proxy: object | null | undefined): unknown {
   const superdoc: unknown = proxy ? Reflect.get(proxy, '$superdoc') : undefined;

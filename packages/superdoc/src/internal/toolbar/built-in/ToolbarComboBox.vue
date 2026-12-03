@@ -6,6 +6,7 @@ import { useHighContrastMode } from '../../../composables/use-high-contrast-mode
 import { computeTypeahead, findPrefixMatchIndex } from './font-typeahead.js';
 import { useSuperDocI18n } from '../../../composables/use-superdoc-i18n.js';
 import { useUiLang } from '../../../composables/use-ui-lang.js';
+import { DEFAULT_UI_FONT_FAMILY } from '../../../core/theme/default-ui-font-family.js';
 
 export interface ComboBoxOption {
   key: string;
@@ -49,7 +50,7 @@ const props = defineProps({
   },
   uiFontFamily: {
     type: String,
-    default: 'Arial, Helvetica, sans-serif',
+    default: DEFAULT_UI_FONT_FAMILY,
   },
   showPreview: {
     type: Boolean,

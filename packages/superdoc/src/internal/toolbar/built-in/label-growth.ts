@@ -1,4 +1,6 @@
-const TOOLBAR_LABEL_FONT = '15px Arial, Helvetica, sans-serif';
+import { DEFAULT_UI_FONT_FAMILY } from '../../../core/theme/default-ui-font-family.js';
+
+const TOOLBAR_LABEL_FONT = `15px ${DEFAULT_UI_FONT_FAMILY}`;
 
 let measuringContext: OffscreenCanvasRenderingContext2D | null | undefined;
 

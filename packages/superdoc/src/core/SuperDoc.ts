@@ -274,6 +274,7 @@ import type { EditorRuntime, EditorRuntimeId, EditorRuntimeUser } from './editor
 import type { EditorRuntimeRegistryUnsubscribe } from './editor-runtime/editor-runtime-registry.js';
 import type * as Y from 'yjs';
 import type { WhiteboardData } from './whiteboard/Whiteboard.js';
+import { DEFAULT_UI_FONT_FAMILY } from './theme/default-ui-font-family.js';
 
 type ContentControlCatalogItem = {
   id?: unknown;
@@ -977,7 +978,7 @@ export class SuperDoc extends EventEmitter<SuperDocEventMap> {
     toolbarIcons: {},
     toolbarTexts: {},
 
-    uiDisplayFallbackFont: 'Arial, Helvetica, sans-serif',
+    uiDisplayFallbackFont: DEFAULT_UI_FONT_FAMILY,
 
     isDev: false,
 

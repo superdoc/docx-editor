@@ -187,6 +187,10 @@ overrides:
   y-websocket: '^3.0.0'
   yjs: '^13.6.24'
   '@superdoc/cli>yjs': '13.6.31'
+  # miniflare (through wrangler) pins ws 8.21.0 exactly, and no wrangler release
+  # depends on a fixed ws yet. 8.23.0 fixes GHSA-37g9-w4hg-h9qr. Drop this once
+  # miniflare's own ws reaches ^8.23.0.
+  'miniflare>ws': '^8.23.1'
   vitest: 'catalog:'
 # Vite+ ships its Vite fork as vite-plus-core 0.2.x under the `vite` alias, so
 # no plugin's `^7 || ^8` peer range can match it. Pin the exact versions we

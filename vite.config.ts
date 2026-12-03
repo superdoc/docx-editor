@@ -175,7 +175,7 @@ export default defineConfig({
     options: { reportUnusedDisableDirectives: 'error', typeAware: true },
   },
   staged: {
-    '*.{js,jsx,ts,tsx}': 'vp check --fix',
-    '*.{css,scss,json,vue}': 'vp fmt --no-error-on-unmatched-pattern',
+    '*.{js,jsx,ts,tsx,mts,cts}': 'vp check --fix',
+    '*.{css,scss,json,jsonc,vue}': 'vp fmt --no-error-on-unmatched-pattern',
   },
 });

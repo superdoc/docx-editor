@@ -27,11 +27,10 @@ import {
   probe,
   probeAll,
 } from '../scripts/verify-route-matrix.mts';
+import { isRecord } from '../lib/object-guards.ts';
 
 const readConfig = async (name: string): Promise<unknown> =>
   JSON.parse(await readFile(new URL(`../config/${name}`, import.meta.url), 'utf8'));
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
 const isUnknownArray = (value: unknown): value is unknown[] => Array.isArray(value);
 const isRouteManifest = (value: unknown): value is { routes: string[] } =>
   isRecord(value) && isUnknownArray(value.routes) && value.routes.every((route) => typeof route === 'string');

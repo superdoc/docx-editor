@@ -2,7 +2,6 @@
 
 import { RotateCcw } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import type { LockMode } from '@superdoc/document-api';
 import type { BrowserDocumentApi, ContentControlInfo, SuperDocUI, ZoomSlice } from 'superdoc/ui';
 import {
   getContentControlLockMode,

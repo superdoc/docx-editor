@@ -5,6 +5,7 @@ import { Window } from 'happy-dom';
 import * as React from 'react';
 import { createRoot } from 'react-dom/client';
 import ts from 'typescript';
+import { isRecord } from '../lib/object-guards.ts';
 
 type SnippetExports = Record<string, unknown>;
 type SnippetFunction = (...args: unknown[]) => unknown;
@@ -23,10 +24,6 @@ function isComponent(value: unknown): value is React.FunctionComponent {
 
 function isAsyncFunctionConstructor(value: unknown): value is AsyncFunctionConstructor {
   return typeof value === 'function';
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null;
 }
 
 function exported(exports: SnippetExports, name: string): SnippetFunction {

@@ -50,7 +50,7 @@ export class CollaborationRoom extends YServer<Env> {
     await this.ctx.storage.setAlarm(this.expiresAt);
   }
 
-  onConnect(connection: Connection, context: ConnectionContext): void {
+  async onConnect(connection: Connection, context: ConnectionContext): Promise<void> {
     if (this.expired || Date.now() >= this.expiresAt) {
       connection.close(4001, 'Room expired');
       return;
@@ -59,7 +59,7 @@ export class CollaborationRoom extends YServer<Env> {
       connection.close(4002, 'Room full');
       return;
     }
-    super.onConnect(connection, context);
+    await super.onConnect(connection, context);
   }
 
   async onMessage(connection: Connection, message: WSMessage): Promise<void> {
@@ -91,7 +91,7 @@ export class CollaborationRoom extends YServer<Env> {
         return;
       }
       this.changed = false;
-      super.onMessage(connection, message);
+      await super.onMessage(connection, message);
       if (this.changed) {
         const snapshot = encodeStateAsUpdate(this.document);
         if (snapshot.byteLength > MAX_DOCUMENT_BYTES) {

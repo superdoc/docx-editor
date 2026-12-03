@@ -7,6 +7,7 @@ import process from 'node:process';
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { getSlugs } from 'fumadocs-core/source/plugins/slugs';
+import { isRecord } from '../lib/object-guards.ts';
 
 const scriptDirectory = dirname(fileURLToPath(import.meta.url));
 const defaultOutputDirectory = resolve(scriptDirectory, '../out');
@@ -31,10 +32,6 @@ type BaseReaders = {
   routes: (routesPath: string, baseRef: string) => Promise<Set<string>>;
   supersededPaths: (redirectsPath: string, baseRef: string) => Promise<Set<string>>;
 };
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
-}
 
 function isArray(value: unknown): value is unknown[] {
   return Array.isArray(value);

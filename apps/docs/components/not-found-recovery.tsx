@@ -23,7 +23,7 @@ export function NotFoundRecovery() {
   useEffect(() => {
     const requested = window.location.pathname;
     setPathname(requested);
-    fetchPageList().then((pages) => setResults(closestPages(requested, pages, resultLimit)));
+    void fetchPageList().then((pages) => setResults(closestPages(requested, pages, resultLimit)));
   }, []);
 
   const archiveUrl = pathname ? `${archiveOrigin}${pathname}` : archiveOrigin;

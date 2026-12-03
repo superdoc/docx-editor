@@ -11,12 +11,9 @@ import { loader, type MetaData, type VirtualFile } from 'fumadocs-core/source';
 import type { PermissionResolverParams, ProofingSegment } from 'superdoc';
 import type { SelectionSlice, SelectionTarget, SliceStatus } from 'superdoc/ui';
 import type { DocumentApiReferenceModel } from '../lib/document-api-reference/types.ts';
+import { isRecord } from '../lib/object-guards.ts';
 
 type JsonRecord = Record<string, unknown>;
-
-function isRecord(value: unknown): value is JsonRecord {
-  return typeof value === 'object' && value !== null;
-}
 
 function record(value: unknown, label: string): JsonRecord {
   assert.ok(isRecord(value), `${label} must be an object`);

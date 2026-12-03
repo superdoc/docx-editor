@@ -32,10 +32,22 @@ const COMMENTS_LAYER_FILES = readdirSync(join(REPO_ROOT, COMMENTS_LAYER), { recu
 
 const DOCS_SNIPPETS = 'apps/docs/snippets';
 
-const LINTABLE_SNIPPET_FILES = readdirSync(join(REPO_ROOT, DOCS_SNIPPETS), { recursive: true })
-  .map((file) => join(DOCS_SNIPPETS, String(file)))
-  .filter((file) => /\.(?:ts|tsx|mjs)$/.test(file))
-  .sort();
+const DOCS_APP = 'apps/docs';
+
+const DOCS_GENERATED_OUTPUT = new Set(
+  ['generated', '.source', '.next', 'out', 'public', 'next-env.d.ts'].map((entry) => join(DOCS_APP, entry)),
+);
+
+function docsSourceFiles(directory: string): string[] {
+  return readdirSync(join(REPO_ROOT, directory), { withFileTypes: true }).flatMap((entry) => {
+    const file = join(directory, entry.name);
+    if (entry.name === 'node_modules' || entry.name === '.wrangler' || DOCS_GENERATED_OUTPUT.has(file)) return [];
+    if (entry.isDirectory()) return docsSourceFiles(file);
+    return /\.(?:[jt]sx?|[cm][jt]s)$/.test(entry.name) ? [file] : [];
+  });
+}
+
+const DOCS_SOURCE_FILES = docsSourceFiles(DOCS_APP).sort();
 
 const EXAMPLE_NON_SOURCE_DIRECTORIES = new Set(['node_modules', 'dist', 'test', 'tests']);
 
@@ -52,7 +64,7 @@ const EXAMPLE_SOURCE_FILES = exampleSourceFiles('examples').sort();
 
 const REAL_FILES_THAT_MUST_BE_LINTED = {
   'SuperDoc.vue': ['packages/superdoc/src/SuperDoc.vue'],
-  'every docs snippet': LINTABLE_SNIPPET_FILES,
+  'every docs app source file': DOCS_SOURCE_FILES,
   'every example source file': EXAMPLE_SOURCE_FILES,
   'every CommentsLayer Vue component': COMMENTS_LAYER_FILES.filter((file) => file.endsWith('.vue')),
   'every CommentsLayer test': COMMENTS_LAYER_FILES.filter((file) => /\.test\./.test(file)),

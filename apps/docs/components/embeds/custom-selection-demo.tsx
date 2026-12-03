@@ -18,12 +18,6 @@ const INITIAL_ZOOM = {
   mode: 'manual',
   value: 80,
 } satisfies ZoomSlice;
-const PROMPT_GAP = 12;
-const PROMPT_EDGE = 8;
-const ESTIMATED_ACTION_BAR_WIDTH = 104;
-const ESTIMATED_ACTION_BAR_HEIGHT = 40;
-const ESTIMATED_COMPOSER_WIDTH = 304;
-const ESTIMATED_COMPOSER_HEIGHT = 360;
 const REVIEW_FINDING_NAMESPACE = 'urn:superdoc:docs:ai-review-findings:1';
 
 type DemoState = 'idle' | 'loading' | 'ready' | 'error';

@@ -18,6 +18,11 @@ const snippetsKeepOnContentControlClickUntilTheDocsEmbedRuntimeHasUiContentContr
   },
 };
 
+const docsTestsEvaluateSnippetTextUntilTheyImportSnippets: OxlintOverride = {
+  files: ['apps/docs/tests/content.test.mts', 'apps/docs/tests/snippet-recovery.test.mts'],
+  rules: { 'typescript/no-implied-eval': 'off' },
+};
+
 export default defineConfig({
   fmt: {
     printWidth: 120,
@@ -69,7 +74,14 @@ export default defineConfig({
       'typescript/ban-ts-comment': ['error', { 'ts-expect-error': true, 'ts-ignore': true, 'ts-nocheck': true }],
       'superdoc/no-ts-comment-in-js': 'error',
       'typescript/no-explicit-any': 'error',
-      'typescript/no-floating-promises': 'error',
+      'typescript/no-floating-promises': [
+        'error',
+        {
+          allowForKnownSafeCalls: [
+            { from: 'package', package: 'node:test', name: ['test', 'it', 'describe', 'suite'] },
+          ],
+        },
+      ],
       'typescript/unbound-method': 'off',
       'typescript/no-redundant-type-constituents': 'off',
       'typescript/no-base-to-string': 'off',
@@ -128,8 +140,9 @@ export default defineConfig({
         rules: { 'superdoc/no-piece-by-piece-output': 'off' },
       },
       snippetsKeepOnContentControlClickUntilTheDocsEmbedRuntimeHasUiContentControlsOnClick,
+      docsTestsEvaluateSnippetTextUntilTheyImportSnippets,
       {
-        files: ['**/*.test.*'],
+        files: ['**/*.test.*', '**/*.typecheck.ts'],
         rules: {
           'typescript/ban-ts-comment': [
             'error',
@@ -160,8 +173,16 @@ export default defineConfig({
       '**/tests/**',
       '**/test/**',
       '**/__tests__/**',
-      'apps/docs/**',
-      '!apps/docs/snippets/**',
+      '!apps/docs/**/*.test.*',
+      '!apps/docs/tests/**',
+      '!apps/docs/collaboration-server/tests/**',
+      'apps/docs/generated/**',
+      'apps/docs/.source/**',
+      'apps/docs/.next/**',
+      'apps/docs/out/**',
+      'apps/docs/public/**',
+      'apps/docs/**/.wrangler/**',
+      'apps/docs/next-env.d.ts',
       'examples/**',
       '**/examples/**',
       '!examples/**/*.{ts,tsx}',

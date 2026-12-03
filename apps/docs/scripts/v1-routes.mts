@@ -6,6 +6,7 @@ import { dirname, resolve } from 'node:path';
 import process from 'node:process';
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
+import { isRecord } from '../lib/object-guards.ts';
 
 const execFileAsync = promisify(execFile);
 
@@ -31,10 +32,6 @@ export type DispositionKind = (typeof DISPOSITION_KINDS)[number];
 export type Disposition =
   | { source: string; kind: 'v2'; destination: string; reason: unknown }
   | { source: string; kind: 'archive' | 'retired'; destination: undefined; reason: unknown };
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
-}
 
 function isArray(value: unknown): value is unknown[] {
   return Array.isArray(value);

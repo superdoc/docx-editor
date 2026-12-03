@@ -34,6 +34,7 @@ const PACKAGE_GUARDS: readonly PackageGuard[] = [
   { scope: 'packages/document-api/', guard: { home: 'packages/document-api/src/object-guards.ts', name: 'isRecord' } },
   { scope: 'packages/sdk/', guard: { home: 'packages/sdk/langs/node/src/guards.ts', name: 'isRecord' } },
   { scope: 'apps/cli/', guard: { home: 'apps/cli/src/lib/guards.ts', name: 'isRecord' } },
+  { scope: 'apps/docs/', guard: { home: 'apps/docs/lib/object-guards.ts', name: 'isRecord' } },
   {
     scope: 'examples/collaboration/',
     guard: { home: 'examples/collaboration/attribution-authors.ts', name: 'isRecord' },

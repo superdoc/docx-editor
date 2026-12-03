@@ -1,6 +1,7 @@
 import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isRecord } from '../lib/object-guards.ts';
 
 type FunctionRoutes = { version: number; description?: string; include: string[]; exclude: string[] };
 
@@ -76,9 +77,38 @@ async function sectionFileNames(sections: string[]): Promise<string[]> {
   return names.flat();
 }
 
+function isStringArray(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every((item) => typeof item === 'string');
+}
+
+function parsePageRoutes(value: unknown): string[] {
+  if (isRecord(value) && isStringArray(value.routes)) {
+    return value.routes;
+  }
+  throw new Error('config/routes.json must hold a routes array of strings.');
+}
+
+function parseFunctionRoutes(value: unknown): FunctionRoutes {
+  if (!isRecord(value)) throw new Error('out/_routes.json must hold an object.');
+  if (typeof value.version !== 'number') {
+    throw new Error('out/_routes.json must have a numeric version.');
+  }
+  if (!isStringArray(value.include)) {
+    throw new Error('out/_routes.json must have an include array of strings.');
+  }
+  if (!isStringArray(value.exclude)) {
+    throw new Error('out/_routes.json must have an exclude array of strings.');
+  }
+  const { description } = value;
+  if (description !== undefined && typeof description !== 'string') {
+    throw new Error('out/_routes.json description must be a string.');
+  }
+  return { version: value.version, description, include: value.include, exclude: value.exclude };
+}
+
 async function main() {
-  const { routes: pageRoutes } = JSON.parse(await readFile(pageRoutesUrl, 'utf8')) as { routes: string[] };
-  const functionRoutes = JSON.parse(await readFile(functionRoutesUrl, 'utf8')) as FunctionRoutes;
+  const pageRoutes = parsePageRoutes(JSON.parse(await readFile(pageRoutesUrl, 'utf8')));
+  const functionRoutes = parseFunctionRoutes(JSON.parse(await readFile(functionRoutesUrl, 'utf8')));
   const sections = pageSectionRules(pageRoutes)
     .filter((rule) => rule !== '/')
     .map((rule) => rule.slice(1, -2));

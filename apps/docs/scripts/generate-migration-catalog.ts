@@ -28,7 +28,12 @@ const SURFACE_LABELS: Record<MigrationSurface, string> = {
   converter: 'Converter and archives',
 };
 
-const DISPOSITION_LEGEND = (Object.keys(DISPOSITION_DEFINITIONS) as MigrationDisposition[])
+function isMigrationDisposition(key: string): key is MigrationDisposition {
+  return Object.hasOwn(DISPOSITION_DEFINITIONS, key);
+}
+
+const DISPOSITION_LEGEND = Object.keys(DISPOSITION_DEFINITIONS)
+  .filter(isMigrationDisposition)
   .map((disposition) => `- **${DISPOSITION_LABELS[disposition]}** — ${DISPOSITION_DEFINITIONS[disposition]}`)
   .join('\n');
 

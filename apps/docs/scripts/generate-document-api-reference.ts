@@ -231,7 +231,7 @@ function stableSort(value: unknown): unknown {
   if (!value || typeof value !== 'object') return value;
 
   return Object.fromEntries(
-    Object.entries(value as Record<string, unknown>)
+    Object.entries(value)
       .sort(([left], [right]) => left.localeCompare(right))
       .map(([key, nested]) => [key, stableSort(nested)]),
   );
@@ -247,7 +247,7 @@ function validateReferencePathOverrides() {
     operationIdsByPath.set(path, operationIds);
   }
 
-  for (const operationId of Object.keys(referencePathOverrides) as OperationId[]) {
+  for (const operationId of OPERATION_IDS.filter((id) => referencePathOverrides[id] !== undefined)) {
     const canonicalPath = withoutExtension(OPERATION_REFERENCE_DOC_PATH_MAP[operationId]);
     const collidingOperationIds = operationIdsByPath.get(canonicalPath) ?? [];
 
@@ -329,7 +329,8 @@ async function writeTreeMetadata(
     .sort();
   const pages = [...node.files.filter((file) => file === 'index').sort(pageOrder), ...visibleDirectories];
   const title = relativePath
-    ? (groupTitles.get(`${relativePath}/index`) ?? titleFromSegment(relativePath.split('/').at(-1)!))
+    ? (groupTitles.get(`${relativePath}/index`) ??
+      titleFromSegment(relativePath.slice(relativePath.lastIndexOf('/') + 1)))
     : 'Reference';
   await writeFile(resolve(directory, 'meta.json'), `${JSON.stringify({ title, pages }, null, 2)}\n`, 'utf8');
 

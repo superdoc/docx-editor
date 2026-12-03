@@ -126,6 +126,7 @@
         "InteractionHistoryEvent",
         "InteractionHistorySnapshot",
         "KeyboardShortcutsConfig",
+        "KnownThemeToken",
         "Layout",
         "LayoutEngineOptions",
         "LayoutFragment",
@@ -482,6 +483,7 @@
         "InteractionHistoryEvent",
         "InteractionHistorySnapshot",
         "KeyboardShortcutsConfig",
+        "KnownThemeToken",
         "Layout",
         "LayoutEngineOptions",
         "LayoutFragment",
@@ -765,11 +767,11 @@
     }
   },
   "counts": {
-    "types.import": 350,
-    "types.require": 350,
+    "types.import": 351,
+    "types.require": 351,
     "import": 14,
     "require": 14,
-    "union": 350
+    "union": 351
   },
   "divergences": {
     "typesImportVsRequire": {
@@ -890,6 +892,7 @@
         "InteractionHistoryEvent",
         "InteractionHistorySnapshot",
         "KeyboardShortcutsConfig",
+        "KnownThemeToken",
         "Layout",
         "LayoutEngineOptions",
         "LayoutFragment",

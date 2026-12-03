@@ -1,6 +1,7 @@
 import {
   buildTheme,
   createTheme,
+  type KnownThemeToken,
   type ThemeColors,
   type ThemeConfig,
   type ThemeResult,
@@ -17,6 +18,9 @@ const colors = {
 const vars = {
   '--sd-ui-toolbar-bg': '#eef2ff',
 } satisfies ThemeVariableOverrides;
+
+const toolbarToken: KnownThemeToken = '--sd-ui-toolbar-bg';
+const knownVars: ThemeVariableOverrides = { [toolbarToken]: '#eef2ff', '--sd-product-accent': '#4f46e5' };
 
 const dynamicVars: Record<string, string> = { '--sd-ui-menu-bg': '#ffffff' };
 
@@ -38,4 +42,7 @@ const invalidVariable = {
   '--application-toolbar-bg': '#ffffff',
 } satisfies ThemeVariableOverrides;
 
-void [themeClass, compatibleTheme, generatedClass, generatedCss, invalidVariable];
+// @ts-expect-error KnownThemeToken lists SuperDoc variable names only.
+const unknownToken: KnownThemeToken = '--sd-product-accent';
+
+void [knownVars, unknownToken, themeClass, compatibleTheme, generatedClass, generatedCss, invalidVariable];

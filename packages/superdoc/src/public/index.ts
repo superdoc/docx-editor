@@ -23,6 +23,7 @@ export type {
 
 export { buildTheme } from '../core/theme/create-theme.js';
 export { createTheme } from '../core/theme/create-theme.js';
+export type { KnownThemeToken } from '../core/theme/known-theme-token.js';
 export type { ThemeColors, ThemeConfig, ThemeResult, ThemeVariableOverrides } from '../core/theme/create-theme.js';
 
 export type { AwarenessState } from '../core/types/index.js';

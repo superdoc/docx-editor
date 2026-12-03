@@ -143,6 +143,7 @@ import type {
   BuiltInKeyboardShortcutBindingId,
   BuiltInKeyboardShortcutCommandId,
   KeyboardShortcutsConfig,
+  KnownThemeToken,
   ToolbarCommandId,
   ToolbarCustomButtonContext,
   ToolbarCustomButtonCommand,
@@ -717,3 +718,4 @@ const _real_BuiltInKeyboardShortcut: AssertNotAny<BuiltInKeyboardShortcut> = tru
 const _real_BuiltInKeyboardShortcutBindingId: AssertNotAny<BuiltInKeyboardShortcutBindingId> = true;
 const _real_BuiltInKeyboardShortcutCommandId: AssertNotAny<BuiltInKeyboardShortcutCommandId> = true;
 const _real_KeyboardShortcutsConfig: AssertNotAny<KeyboardShortcutsConfig> = true;
+const _real_KnownThemeToken: AssertNotAny<KnownThemeToken> = true;

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vite-plus/test';
 import { readdirSync, readFileSync } from 'node:fs';
 import { resolve, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { varCalls } from '../../../test-support/custom-properties.js';
+import { themePresets, varCalls } from '../../../test-support/custom-properties.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const variablesCss = readFileSync(resolve(__dirname, 'variables.css'), 'utf-8');
@@ -197,23 +197,23 @@ describe('backward compatibility', () => {
   });
 
   describe('preset themes', () => {
-    const extractThemeBlocks = (css: string): Map<string, Set<string>> => {
-      const themes = new Map<string, Set<string>>();
-      const blockRegex = /\.(sd-theme-[\w-]+)\s*\{([^}]+)\}/g;
-      for (const match of css.matchAll(blockRegex)) {
-        const vars = new Set<string>();
-        for (const decl of match[2].matchAll(/(--sd-[\w-]+)\s*:/g)) {
-          vars.add(decl[1]);
-        }
-        themes.set(match[1], vars);
-      }
-      return themes;
-    };
+    const presets = themePresets(themesCss);
 
-    const themeBlocks = extractThemeBlocks(themesCss);
+    it('records the preset manifest that the catalog and snapshot tools read', async () => {
+      await expect(`${JSON.stringify(presets, null, 2)}\n`).toMatchFileSnapshot('./theme-presets.json');
+    });
 
-    it('contains all expected preset themes', () => {
-      expect([...themeBlocks.keys()].sort()).toEqual(['sd-theme-blueprint', 'sd-theme-docs', 'sd-theme-word']);
+    it('lists each preset once with the tokens its rules set, including grouped and nested rules', () => {
+      const css = `
+        .sd-theme-a { --sd-ui-bg: #fff; color: red; }
+        .sd-theme-a, .sd-theme-b .superdoc-toolbar { --sd-ui-text: #000; }
+        @media (min-width: 1px) { .sd-theme-b { --sd-ui-bg: #eee; } }
+        .superdoc:not(.sd-theme-c) { --sd-ui-border: #ccc; }
+      `;
+      expect(themePresets(css)).toEqual([
+        { name: 'a', className: 'sd-theme-a', tokens: ['--sd-ui-bg', '--sd-ui-text'] },
+        { name: 'b', className: 'sd-theme-b', tokens: ['--sd-ui-text', '--sd-ui-bg'] },
+      ]);
     });
 
     it('every theme variable is declared in variables.css or read by a shared UI part', () => {
@@ -222,10 +222,10 @@ describe('backward compatibility', () => {
         ...sharedUiReads.map(({ name }) => name),
       ]);
       const broken: string[] = [];
-      for (const [theme, vars] of themeBlocks) {
-        for (const v of vars) {
-          if (!declaredInVariables.has(v)) {
-            broken.push(`${theme}: ${v}`);
+      for (const { className, tokens } of presets) {
+        for (const token of tokens) {
+          if (!declaredInVariables.has(token)) {
+            broken.push(`${className}: ${token}`);
           }
         }
       }

@@ -196,6 +196,34 @@ export const isPresetSelector = (selector: string): boolean =>
   !selector.startsWith('@') && selectorList(selector).every(needsPreset);
 export const isPresetScope = (scope: string[]): boolean => scope.some(isPresetSelector);
 
+export interface ThemePreset {
+  name: string;
+  className: string;
+  tokens: string[];
+}
+
+function presetClasses(scope: string[]): string[] {
+  const selectors = scope.filter(isPresetSelector).flatMap(selectorList);
+  const classes = selectors.flatMap((selector) => withoutFunctionalPseudoClasses(selector).match(PRESET_CLASS) ?? []);
+  return [...new Set(classes)].map((className) => className.slice(1));
+}
+
+export function themePresets(css: string): ThemePreset[] {
+  const tokensByClass = new Map<string, Set<string>>();
+  for (const { scope, declarations } of cssRules(css)) {
+    for (const className of presetClasses(scope)) {
+      const tokens = tokensByClass.get(className) ?? new Set<string>();
+      for (const [property] of declarations) if (property.startsWith('--sd-')) tokens.add(property);
+      tokensByClass.set(className, tokens);
+    }
+  }
+  return [...tokensByClass].map(([className, tokens]) => ({
+    name: className.replace(/^sd-theme-/, ''),
+    className,
+    tokens: [...tokens],
+  }));
+}
+
 export function rootDeclarations(sheets: StyleSheetFile[]): Map<string, string> {
   const declared = new Map<string, string>();
   for (const { css } of sheets) {

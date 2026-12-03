@@ -1,3 +1,5 @@
+import type { KnownThemeToken } from './known-theme-token.js';
+
 export interface ThemeColors {
   /** Action color for buttons, links, and active states. @defaultValue `#1355ff` */
   action?: string;
@@ -23,8 +25,17 @@ export interface ThemeColors {
   border?: string;
 }
 
-/** SuperDoc CSS variable overrides applied after the semantic theme values. */
-export type ThemeVariableOverrides = {
+/**
+ * SuperDoc CSS variable overrides applied after the semantic theme values. Editors suggest the
+ * {@link KnownThemeToken} names; any other `--sd-*` name is still accepted.
+ */
+export type ThemeVariableOverrides = KnownThemeTokenOverrides & OtherSdTokenOverrides;
+
+type KnownThemeTokenOverrides = {
+  readonly [name in KnownThemeToken]?: string | null | undefined;
+};
+
+type OtherSdTokenOverrides = {
   readonly [name: `--sd-${string}`]: string | null | undefined;
 };
 

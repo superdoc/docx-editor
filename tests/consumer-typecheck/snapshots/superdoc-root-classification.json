@@ -1,14 +1,14 @@
 {
   "generatedAt": "2026-09-02T00:00:00.000Z",
   "summary": {
-    "total": 347,
+    "total": 348,
     "byBucket": {
-      "supported-root": 344,
+      "supported-root": 345,
       "legacy-root": 3
     },
     "byConfidence": {
       "medium": 50,
-      "high": 297
+      "high": 298
     }
   },
   "rows": [
@@ -1019,6 +1019,17 @@
       "rationale": "Startup options for disabling and rebinding built-in keyboard shortcuts.",
       "confidence": "high",
       "source": "keyboard-shortcuts",
+      "inDts": true,
+      "inDcts": true,
+      "inEsm": false,
+      "inCjs": false
+    },
+    {
+      "name": "KnownThemeToken",
+      "bucket": "supported-root",
+      "rationale": "Generated union of the --sd-* variables SuperDoc declares or reads; keys of ThemeVariableOverrides so createTheme() vars autocomplete while any --sd-* name stays accepted.",
+      "confidence": "high",
+      "source": "theme",
       "inDts": true,
       "inDcts": true,
       "inEsm": false,

@@ -7,11 +7,11 @@ Source: packed and installed `tests/consumer-typecheck/node_modules/superdoc`
 
 | Source | Path | Count |
 |---|---|---|
-| types.import | `./dist/superdoc/src/public/index.d.ts` | 350 |
-| types.require | `./dist/superdoc/src/public/index.d.cts` | 350 |
+| types.import | `./dist/superdoc/src/public/index.d.ts` | 351 |
+| types.require | `./dist/superdoc/src/public/index.d.cts` | 351 |
 | import | `./dist/superdoc.es.js` | 14 |
 | require | `./dist/superdoc.cjs` | 14 |
-| **union** |  | **350** |
+| **union** |  | **351** |
 
 ## Divergences
 
@@ -19,7 +19,7 @@ Source: packed and installed `tests/consumer-typecheck/node_modules/superdoc`
 - types.require only (not in types.import): 0
 - ESM only (not in CJS): 0
 - CJS only (not in ESM): 0
-- typed but no runtime export (phantom risk): 336
+- typed but no runtime export (phantom risk): 337
 - runtime export but not typed (silent shadow on root): 0
 
 ### Type-only names (no runtime)
@@ -132,6 +132,7 @@ Source: packed and installed `tests/consumer-typecheck/node_modules/superdoc`
 - `InteractionHistoryEvent`
 - `InteractionHistorySnapshot`
 - `KeyboardShortcutsConfig`
+- `KnownThemeToken`
 - `Layout`
 - `LayoutEngineOptions`
 - `LayoutFragment`
@@ -477,6 +478,7 @@ Source: packed and installed `tests/consumer-typecheck/node_modules/superdoc`
 | `InteractionHistoryEvent` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
 | `InteractionHistorySnapshot` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
 | `KeyboardShortcutsConfig` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
+| `KnownThemeToken` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
 | `Layout` | ✓ | ✓ |   |   | 2 |   | 10 | 0 | 0 |
 | `LayoutEngineOptions` | ✓ | ✓ |   |   | 1 |   | 0 | 0 | 0 |
 | `LayoutFragment` | ✓ | ✓ |   |   | 1 |   | 0 | 0 | 0 |

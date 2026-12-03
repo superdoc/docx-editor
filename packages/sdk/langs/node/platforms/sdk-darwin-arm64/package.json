@@ -1,6 +1,6 @@
 {
   "name": "@superdoc-dev/sdk-darwin-arm64",
-  "version": "1.21.1",
+  "version": "1.23.3",
   "os": [
     "darwin"
   ],

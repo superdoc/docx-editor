@@ -1,6 +1,6 @@
 {
   "name": "@superdoc-dev/sdk-workspace",
-  "version": "1.21.1",
+  "version": "1.23.3",
   "private": true,
   "type": "module",
   "scripts": {

@@ -1,6 +1,6 @@
 {
   "name": "@superdoc-dev/sdk",
-  "version": "1.21.1",
+  "version": "1.23.3",
   "private": false,
   "type": "module",
   "main": "./dist/index.cjs",

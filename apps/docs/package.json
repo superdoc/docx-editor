@@ -38,6 +38,7 @@
   "dependencies": {
     "@fontsource/inter": "catalog:",
     "@fontsource/jetbrains-mono": "^5.3.0",
+    "@orama/orama": "^3.1.18",
     "fumadocs-core": "catalog:",
     "fumadocs-mdx": "catalog:",
     "fumadocs-typescript": "catalog:",

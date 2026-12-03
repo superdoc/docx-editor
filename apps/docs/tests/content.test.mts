@@ -5496,15 +5496,6 @@ function collectFencedCodeBlocks(markdown: string) {
   return blocks;
 }
 
-test('derives search terms from a requested path', async () => {
-  const { searchTermsFromPath } = await import('../lib/site-url.ts');
-
-  assert.equal(searchTermsFromPath('/ai/agents/architecture'), 'ai agents architecture');
-  assert.equal(searchTermsFromPath('/editor/custom-ui/controller-setup'), 'editor custom ui controller setup');
-  assert.equal(searchTermsFromPath('/md/editor/quickstart.md'), 'md editor quickstart');
-  assert.equal(searchTermsFromPath('/'), '');
-});
-
 test('homepage agent prompts link to published guides and their Markdown routes', async () => {
   const { AGENT_TASKS } = await import('../lib/agent-tasks.ts');
   const { getMarkdownUrl } = await import('../lib/markdown-url.ts');

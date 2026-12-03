@@ -43,7 +43,7 @@ for (const path of unknownPaths) {
   }
   if (!/noindex/iu.test(body)) failures.push(`${path}: missing noindex`);
   if (!body.includes(archiveHost)) failures.push(`${path}: no ${archiveHost} recovery link`);
-  if (!/_next\/static/u.test(body)) failures.push(`${path}: no client bundle, so search cannot run`);
+  if (!/_next\/static/u.test(body)) failures.push(`${path}: no client bundle, so suggestions cannot run`);
 }
 
 const searchIndexPath = '/api/search.json';
@@ -66,6 +66,16 @@ if (!searchIndex.ok) {
   }
   if ((await searchIndex.text()).length < 1000) {
     failures.push(`${searchIndexPath}: the index is too small to contain the documentation`);
+  }
+}
+
+const pageList = await fetch(`${origin}/api/pages.json`, { signal: AbortSignal.timeout(20_000) });
+if (!pageList.ok) {
+  failures.push(`/api/pages.json: expected 200, got ${pageList.status}`);
+} else {
+  const pages: unknown = await pageList.json();
+  if (!Array.isArray(pages) || pages.length < 10) {
+    failures.push('/api/pages.json: the page list is too small to contain the documentation');
   }
 }
 

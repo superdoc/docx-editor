@@ -1,25 +1,31 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useDocsSearch } from 'fumadocs-core/search/client';
-import { searchClient } from '@/lib/search-index';
-import { archiveOrigin, repositoryUrl, searchTermsFromPath } from '@/lib/site-url';
+import { closestPages, pageListPath, type PageLink } from '@/lib/not-found-suggestions';
+import { archiveOrigin, repositoryUrl } from '@/lib/site-url';
 import styles from './not-found-recovery.module.css';
 
 const resultLimit = 3;
 
+async function fetchPageList(): Promise<PageLink[]> {
+  try {
+    const response = await fetch(pageListPath);
+    return response.ok ? await response.json() : [];
+  } catch {
+    return [];
+  }
+}
+
 export function NotFoundRecovery() {
   const [pathname, setPathname] = useState('');
-  const { search, setSearch, query } = useDocsSearch({ client: searchClient });
+  const [results, setResults] = useState<PageLink[]>([]);
 
   useEffect(() => {
     const requested = window.location.pathname;
     setPathname(requested);
-    const terms = searchTermsFromPath(requested);
-    if (terms.length > 0) setSearch(terms);
-  }, [setSearch]);
+    fetchPageList().then((pages) => setResults(closestPages(requested, pages, resultLimit)));
+  }, []);
 
-  const results = query.data !== 'empty' && Array.isArray(query.data) ? query.data.slice(0, resultLimit) : [];
   const archiveUrl = pathname ? `${archiveOrigin}${pathname}` : archiveOrigin;
 
   return (
@@ -35,8 +41,8 @@ export function NotFoundRecovery() {
           <h2 className={styles.heading}>Closest matches in these docs</h2>
           <ul className={styles.results}>
             {results.map((result) => (
-              <li key={result.id}>
-                <a href={result.url}>{result.content}</a>
+              <li key={result.url}>
+                <a href={result.url}>{result.title}</a>
               </li>
             ))}
           </ul>

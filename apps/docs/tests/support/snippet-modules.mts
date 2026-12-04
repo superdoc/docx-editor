@@ -6,7 +6,6 @@ import type { FakeModules } from './superdoc-fakes.mts';
 export type ModuleExports = Record<string, unknown>;
 export type Callable = (...args: unknown[]) => unknown;
 
-const FAKE_SCHEME = 'docs-test-fake:';
 const registry = new Map<string, ModuleExports>();
 const fakesByInstance = new Map<string, Map<string, string>>();
 let generation = 0;
@@ -28,27 +27,24 @@ registerHooks({
     const instance = instanceOf(context.parentURL);
     if (instance === null) return nextResolve(specifier, context);
     const fake = fakesByInstance.get(instance)?.get(specifier);
-    if (fake) return { url: `${FAKE_SCHEME}${fake}`, shortCircuit: true };
+    if (fake) return { url: fake, shortCircuit: true };
     const resolved = nextResolve(specifier, context);
     if (!isRelative(specifier) || !resolved.url.startsWith('file:')) return resolved;
     const url = new URL(resolved.url);
     url.searchParams.set('instance', instance);
     return { ...resolved, url: url.href };
   },
-  load(url, context, nextLoad) {
-    if (!url.startsWith(FAKE_SCHEME)) return nextLoad(url, context);
-    const id = url.slice(FAKE_SCHEME.length);
-    const exports = registry.get(id);
-    assert.ok(exports, `No fake module registered for ${id}`);
-    const lines = [`const fake = globalThis[Symbol.for('docs-test-fakes')].get(${JSON.stringify(id)});`];
-    for (const name of Object.keys(exports)) {
-      lines.push(
-        name === 'default' ? 'export default fake.default;' : `export const ${name} = fake[${JSON.stringify(name)}];`,
-      );
-    }
-    return { format: 'module', source: lines.join('\n'), shortCircuit: true };
-  },
 });
+
+function fakeModuleUrl(id: string, exports: ModuleExports): string {
+  const lines = [`const fake = globalThis[Symbol.for('docs-test-fakes')].get(${JSON.stringify(id)});`];
+  for (const name of Object.keys(exports)) {
+    lines.push(
+      name === 'default' ? 'export default fake.default;' : `export const ${name} = fake[${JSON.stringify(name)}];`,
+    );
+  }
+  return `data:text/javascript,${encodeURIComponent(lines.join('\n'))}`;
+}
 
 export async function importWithFakes(url: URL, fakes: FakeModules = {}): Promise<ModuleExports> {
   generation += 1;
@@ -60,7 +56,7 @@ export async function importWithFakes(url: URL, fakes: FakeModules = {}): Promis
         if (exports === undefined) return [];
         const id = `${instance}/${specifier}`;
         registry.set(id, exports);
-        return [[specifier, id]];
+        return [[specifier, fakeModuleUrl(id, exports)]];
       }),
     ),
   );

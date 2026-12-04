@@ -918,6 +918,7 @@ export function CustomSelectionDemo({ reviewFindings = false }: CustomSelectionD
 
   return (
     <figure
+      data-docs-demo='CustomSelectionDemo'
       className={
         reviewFindings
           ? 'sd-custom-bold-demo sd-custom-selection-demo sd-custom-review-findings-demo'

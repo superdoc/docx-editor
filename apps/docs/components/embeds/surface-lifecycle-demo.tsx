@@ -346,6 +346,7 @@ export function SurfaceLifecycleDemo() {
 
   return (
     <figure
+      data-docs-demo='SurfaceLifecycleDemo'
       className='sd-custom-bold-demo sd-surface-lifecycle-demo'
       data-state={state}
       data-surface-lifecycle-demo

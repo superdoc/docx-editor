@@ -302,6 +302,7 @@ export function CustomCommandDemo() {
 
   return (
     <figure
+      data-docs-demo='CustomCommandDemo'
       className='sd-custom-bold-demo sd-custom-command-demo'
       data-custom-command-demo
       data-state={state}

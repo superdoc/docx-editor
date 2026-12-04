@@ -321,6 +321,7 @@ export function ContentControlAuthoringDemo() {
 
   return (
     <section
+      data-docs-demo='ContentControlAuthoringDemo'
       ref={demoRef}
       className='sd-editor-demo sd-content-control-authoring-demo'
       aria-label='Add fields to the template'

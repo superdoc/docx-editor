@@ -428,6 +428,7 @@ export function CustomBoldDemo({ variant = 'standalone' }: CustomBoldDemoProps) 
 
   return (
     <figure
+      data-docs-demo='CustomBoldDemo'
       className='sd-custom-bold-demo'
       ref={rootRef}
       data-custom-bold-demo

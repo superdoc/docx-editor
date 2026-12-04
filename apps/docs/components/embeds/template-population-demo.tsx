@@ -365,6 +365,7 @@ export function TemplatePopulationDemo() {
 
   return (
     <section
+      data-docs-demo='TemplatePopulationDemo'
       ref={demoRef}
       className='sd-editor-demo sd-template-population-demo'
       aria-label='Fill the template'

@@ -300,7 +300,13 @@ export function ContentControlLocksDemo() {
   const controlsDisabled = state !== 'ready' || busy || fieldRemoved;
 
   return (
-    <section ref={demoRef} className='sd-editor-demo sd-content-control-locks-demo' aria-label='Lock a template field'>
+    <section
+      data-docs-demo='ContentControlLocksDemo'
+      data-state={state}
+      ref={demoRef}
+      className='sd-editor-demo sd-content-control-locks-demo'
+      aria-label='Lock a template field'
+    >
       <div className='sd-editor-demo-header'>
         <div className='sd-editor-demo-copy'>
           <strong>Lock a template field</strong>

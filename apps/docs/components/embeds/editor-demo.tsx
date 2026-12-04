@@ -869,6 +869,7 @@ export function EditorDemo({
 
   return (
     <section
+      data-docs-demo='EditorDemo'
       ref={demoRef}
       className='sd-editor-demo'
       aria-label={title}

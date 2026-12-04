@@ -41,7 +41,11 @@ function ownershipClass(applicationOwned: boolean) {
 
 export function InterfaceOwnership() {
   return (
-    <figure aria-label='Interface ownership comparison' className='sd-cui-arch sd-interface-ownership'>
+    <figure
+      data-docs-demo='InterfaceOwnership'
+      aria-label='Interface ownership comparison'
+      className='sd-cui-arch sd-interface-ownership'
+    >
       <Tabs className='sd-interface-ownership-tabs' defaultValue='built-in'>
         <TabsList aria-label='Interface approach' className='sd-interface-ownership-list'>
           {modes.map((mode) => (

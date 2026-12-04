@@ -348,7 +348,7 @@ export function WordCompatibilityTable() {
       });
 
   return (
-    <div className='not-prose sd-wordcompat'>
+    <div data-docs-demo='WordCompatibilityTable' className='not-prose sd-wordcompat'>
       <RatingCallout />
       <div className='sd-wordcompat-controls'>
         <label className='sd-wordcompat-section-picker'>

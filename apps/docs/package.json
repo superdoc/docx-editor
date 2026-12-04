@@ -35,7 +35,8 @@
     "test:github-stars": "tsx --test tests/github-stars.test.mts",
     "generate:v1-redirects": "node scripts/v1-routes.mts generate",
     "verify:v1-routes": "node scripts/verify-route-matrix.mts",
-    "verify:not-found": "node scripts/verify-not-found.mts"
+    "verify:not-found": "node scripts/verify-not-found.mts",
+    "verify:demos": "node scripts/verify-demos.mts"
   },
   "dependencies": {
     "@fontsource/inter": "catalog:",
@@ -52,6 +53,7 @@
     "react-dom": "catalog:"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.13.0",
     "@superdoc/react": "workspace:*",
     "@superdoc/document-api": "workspace:*",
     "@superdoc/sdk": "2.26.0",
@@ -62,6 +64,7 @@
     "@types/react-dom": "catalog:",
     "jszip": "catalog:",
     "parse5": "8.0.0",
+    "playwright": "catalog:",
     "tailwindcss": "^4.3.3",
     "typescript": "catalog:",
     "wrangler": "4.130.0"

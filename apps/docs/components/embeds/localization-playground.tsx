@@ -149,7 +149,13 @@ export function LocalizationPlayground() {
         : `Opening the sample in ${activeLanguage.label}…`;
 
   return (
-    <figure className='sd-localization-playground' data-localization-playground data-state={state} ref={rootRef}>
+    <figure
+      data-docs-demo='LocalizationPlayground'
+      className='sd-localization-playground'
+      data-localization-playground
+      data-state={state}
+      ref={rootRef}
+    >
       <CollapsibleEditorPreview
         contentClassName='sd-localization-playground-workspace'
         defaultExpanded

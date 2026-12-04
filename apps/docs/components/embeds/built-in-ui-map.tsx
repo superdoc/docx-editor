@@ -26,7 +26,7 @@ export function BuiltInUiMap() {
   const [selected, setSelected] = useState<BuiltInUiSurfaceId>('toolbar');
 
   return (
-    <figure aria-label='Map of the built-in Editor surfaces' className='sd-builtin-map'>
+    <figure data-docs-demo='BuiltInUiMap' aria-label='Map of the built-in Editor surfaces' className='sd-builtin-map'>
       <Tabs
         className='sd-builtin-map-layout'
         onValueChange={(value) => {

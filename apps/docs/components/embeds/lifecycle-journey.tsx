@@ -119,7 +119,7 @@ export function LifecycleJourney() {
   }
 
   return (
-    <section className='sd-lifecycle-journey' aria-label='Editor lifecycle journey'>
+    <section data-docs-demo='LifecycleJourney' className='sd-lifecycle-journey' aria-label='Editor lifecycle journey'>
       <div className='sd-lifecycle-nav'>
         <div className='sd-lifecycle-stages' role='group' aria-label='Lifecycle stage'>
           {lifecycleStages.map((stage, index) => (

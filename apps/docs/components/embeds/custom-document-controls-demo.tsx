@@ -217,6 +217,7 @@ export function CustomDocumentControlsDemo() {
 
   return (
     <figure
+      data-docs-demo='CustomDocumentControlsDemo'
       className='sd-custom-bold-demo sd-custom-document-controls-demo'
       data-custom-document-controls-demo
       data-state={state}

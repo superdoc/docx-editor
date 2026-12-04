@@ -2,7 +2,7 @@ import { contentControlPatterns } from '@/lib/content-control-patterns';
 
 export function ContentControlPatterns() {
   return (
-    <figure className='sd-content-control-patterns'>
+    <figure data-docs-demo='ContentControlPatterns' className='sd-content-control-patterns'>
       <figcaption>Three content-control shapes</figcaption>
       <div className='sd-content-control-pattern-grid'>
         {contentControlPatterns.map((pattern) => (

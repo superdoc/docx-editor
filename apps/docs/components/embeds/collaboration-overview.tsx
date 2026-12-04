@@ -1,6 +1,10 @@
 export function CollaborationOverview() {
   return (
-    <figure className='sd-collaboration-overview' aria-label='An edit shared between two editors'>
+    <figure
+      data-docs-demo='CollaborationOverview'
+      className='sd-collaboration-overview'
+      aria-label='An edit shared between two editors'
+    >
       <div className='sd-collaboration-overview-flow'>
         <div className='sd-collaboration-overview-editor'>
           <strong>Alex's editor</strong>

@@ -296,6 +296,7 @@ export function CustomTrackChangesDemo() {
 
   return (
     <figure
+      data-docs-demo='CustomTrackChangesDemo'
       className='sd-custom-bold-demo sd-custom-track-changes-demo'
       data-custom-track-changes-demo
       data-state={state}

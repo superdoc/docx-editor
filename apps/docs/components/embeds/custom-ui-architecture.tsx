@@ -1,6 +1,11 @@
 export function CustomUiArchitecture() {
   return (
-    <figure aria-labelledby='sd-cui-arch-title' className='sd-cui-arch' role='img'>
+    <figure
+      data-docs-demo='CustomUiArchitecture'
+      aria-labelledby='sd-cui-arch-title'
+      className='sd-cui-arch'
+      role='img'
+    >
       <p className='sd-cui-arch-a11y' id='sd-cui-arch-title'>
         A SuperDoc editor renders a DOCX document in the centre. A toolbar above it and a comments panel beside it are
         rendered by the application. Reactive state — selection, command state, and comments — flows out of the editor

@@ -542,7 +542,13 @@ export function ThemePlayground() {
     : [values.radius, ...RADIUS_OPTIONS];
 
   return (
-    <figure className='sd-theme-playground' data-state={state} data-theme-playground ref={rootRef}>
+    <figure
+      data-docs-demo='ThemePlayground'
+      className='sd-theme-playground'
+      data-state={state}
+      data-theme-playground
+      ref={rootRef}
+    >
       <CollapsibleEditorPreview
         className='sd-theme-playground-preview'
         contentClassName='sd-theme-playground-workspace'

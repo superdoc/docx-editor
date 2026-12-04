@@ -388,6 +388,7 @@ export function CustomContentControlsDemo() {
 
   return (
     <figure
+      data-docs-demo='CustomContentControlsDemo'
       className='sd-custom-bold-demo sd-custom-content-controls-demo'
       data-custom-content-controls-demo
       data-state={state}

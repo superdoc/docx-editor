@@ -231,7 +231,13 @@ export function ClauseLibraryDemo() {
   }
 
   return (
-    <section ref={demoRef} className='sd-editor-demo sd-clause-library-demo' aria-label='Clause library'>
+    <section
+      data-docs-demo='ClauseLibraryDemo'
+      data-state={state}
+      ref={demoRef}
+      className='sd-editor-demo sd-clause-library-demo'
+      aria-label='Clause library'
+    >
       <div className='sd-editor-demo-header'>
         <div className='sd-editor-demo-copy'>
           <strong>Choose a confidentiality clause</strong>

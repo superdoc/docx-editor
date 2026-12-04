@@ -316,6 +316,7 @@ export function CustomCommentsDemo() {
 
   return (
     <figure
+      data-docs-demo='CustomCommentsDemo'
       className='sd-custom-bold-demo sd-custom-comments-demo'
       data-custom-comments-demo
       data-state={state}

@@ -310,7 +310,13 @@ export function CollaborationDemo({ presence = false, access = false }: { presen
   }
 
   return (
-    <div ref={root} className='not-prose sd-editor-demo sd-collaboration-demo' data-fullscreen={fullscreen}>
+    <div
+      data-docs-demo='CollaborationDemo'
+      data-state={configured ? state : undefined}
+      ref={root}
+      className='not-prose sd-editor-demo sd-collaboration-demo'
+      data-fullscreen={fullscreen}
+    >
       <div className='sd-editor-demo-toolbar'>
         {(state === 'ready' || state === 'error') && (
           <button

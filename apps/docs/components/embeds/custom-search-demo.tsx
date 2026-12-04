@@ -277,6 +277,7 @@ export function CustomSearchDemo() {
 
   return (
     <figure
+      data-docs-demo='CustomSearchDemo'
       className='sd-custom-bold-demo sd-custom-search-demo'
       data-custom-search-demo
       data-state={state}

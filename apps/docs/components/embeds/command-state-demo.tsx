@@ -57,7 +57,7 @@ export function CommandStateDemo() {
   }
 
   return (
-    <figure className='sd-command-state-demo' data-command-state-demo>
+    <figure data-docs-demo='CommandStateDemo' className='sd-command-state-demo' data-command-state-demo>
       <figcaption className='sd-command-state-demo-heading'>
         <span>Interactive model</span>
         <strong>Watch one control follow the selection</strong>

@@ -1,0 +1,176 @@
+.sd-cascade {
+  --sd-layout-page-bg: var(--sd-surface-card, #ffffff);
+  --sd-ui-selection-color: var(--sd-color-blue-500);
+  --sd-content-controls-block-hover-bg: var(--sd-surface-hover, var(--sd-color-gray-400));
+  --sd-content-controls-inline-hover-bg: var(--sd-surface-hover, var(--sd-color-gray-400));
+
+  --_sd-cascade-selection-color: var(--sd-ui-selection-color);
+  --_sd-cascade-block-hover-bg: var(--sd-content-controls-block-hover-bg);
+  --_sd-cascade-inline-hover-bg: var(--sd-content-controls-inline-hover-bg);
+}
+
+.sd-cascade,
+.sd-cascade :where(.sd-theme-scope) {
+  --sd-ui-hover-bg: color-mix(in srgb, var(--sd-ui-text) 10%, var(--sd-ui-bg));
+  --sd-ui-action-hover: color-mix(in srgb, var(--sd-ui-action) 85%, var(--sd-ui-text));
+  --sd-ui-active-bg: color-mix(in srgb, var(--sd-ui-action) 16%, var(--sd-ui-bg));
+  --sd-ui-disabled-bg: color-mix(in srgb, var(--sd-ui-text) 6%, var(--sd-ui-bg));
+  --sd-ui-text-disabled: color-mix(in srgb, var(--sd-ui-text) 45%, var(--sd-ui-bg));
+
+  --sd-ui-surface-bg: var(--sd-popover-bg, var(--sd-ui-bg));
+  --sd-ui-surface-border: var(--sd-ui-border);
+  --sd-ui-dropdown-bg: var(--sd-ui-bg);
+  --sd-ui-input-bg: var(--sd-ui-surface-bg);
+  --sd-ui-input-border: var(--sd-ui-border);
+  --sd-ui-button-secondary-border: var(--sd-ui-border);
+  --sd-ui-comments-card-active-bg: var(--sd-comment-bg-active, var(--sd-ui-bg));
+  --sd-ui-comments-dropdown-bg: var(--sd-ui-bg);
+  --sd-ui-comments-input-bg: var(--sd-ui-bg);
+  --sd-ui-comments-input-border: var(--sd-ui-border);
+  --sd-ui-toolbar-bg: var(--sd-ui-bg);
+  --sd-ui-toolbar-button-text: var(--sd-ui-text);
+  --sd-ui-toolbar-button-hover-bg: var(--sd-ui-hover-bg);
+  --sd-ui-dropdown-border: var(--sd-ui-border);
+  --sd-ui-dropdown-hover-bg: var(--sd-ui-hover-bg);
+  --sd-ui-color-picker-hover-bg: var(--sd-ui-dropdown-hover-bg);
+  --sd-ui-comments-card-hover-bg: var(--sd-comment-bg-hover, var(--sd-ui-comments-card-bg));
+  --sd-ui-comments-card-active-border: var(--sd-comment-border-active, var(--sd-ui-border));
+  --sd-ui-comments-separator: var(--sd-comment-separator, var(--sd-ui-border));
+  --sd-ui-comments-timestamp-text: var(--sd-comment-time-color, var(--sd-ui-text-muted));
+  --sd-ui-comments-option-hover-bg: var(--sd-ui-hover-bg);
+  --sd-ui-toolbar-button-active-bg: var(--sd-ui-active-bg);
+  --sd-ui-dropdown-active-bg: var(--sd-ui-active-bg);
+  --sd-ui-color-picker-none-slash: var(--sd-ui-danger);
+  --sd-ui-tooltip-bg: var(--sd-ui-text);
+  --sd-ui-tooltip-text: var(--sd-ui-bg);
+  --sd-ui-ruler-text: var(--sd-ui-text-muted);
+  --sd-ui-ruler-handle-bg: color-mix(in srgb, var(--sd-ui-text) 35%, var(--sd-ui-bg));
+  --sd-ui-ruler-handle-active-bg: color-mix(in srgb, var(--sd-ui-action) 40%, transparent);
+  --sd-ui-ruler-guide: color-mix(in srgb, var(--sd-ui-text) 40%, var(--sd-ui-bg));
+  --sd-ui-tools-item-bg: color-mix(in srgb, var(--sd-ui-hover-bg) 60%, transparent);
+  --sd-ui-menu-bg: var(--sd-ui-surface-bg);
+  --sd-ui-menu-text: var(--sd-ui-text);
+  --sd-ui-menu-text-muted: var(--sd-ui-text-muted);
+  --sd-ui-menu-text-secondary: var(--sd-ui-text-muted);
+  --sd-ui-menu-text-disabled: var(--sd-ui-text-disabled);
+  --sd-ui-menu-border: var(--sd-ui-border);
+  --sd-ui-menu-separator: var(--sd-ui-border);
+  --sd-ui-menu-input-border: var(--sd-ui-border);
+  --sd-ui-menu-item-hover-bg: var(--sd-ui-hover-bg);
+  --sd-ui-menu-item-hover-text: var(--sd-ui-text);
+  --sd-ui-menu-item-hover-border: var(--sd-ui-hover-bg);
+  --sd-ui-menu-item-active-bg: var(--sd-ui-active-bg);
+  --sd-ui-menu-header-bg: color-mix(in srgb, var(--sd-ui-text) 4%, var(--sd-ui-surface-bg));
+  --sd-ui-menu-button-bg: color-mix(in srgb, var(--sd-ui-text) 8%, var(--sd-ui-surface-bg));
+  --sd-ui-menu-button-text: var(--sd-ui-text);
+  --sd-ui-menu-button-hover-bg: color-mix(in srgb, var(--sd-ui-text) 14%, var(--sd-ui-surface-bg));
+  --sd-ui-dialog-bg: var(--sd-ui-surface-bg);
+  --sd-ui-dialog-heading-text: var(--sd-ui-text);
+  --sd-ui-dialog-label-text: var(--sd-ui-text);
+  --sd-ui-dialog-text-muted: var(--sd-ui-text-muted);
+  --sd-ui-dialog-text-subtle: var(--sd-ui-text-muted);
+  --sd-ui-dialog-divider: var(--sd-ui-border);
+  --sd-ui-dialog-focus-ring: var(--sd-ui-focus-ring, var(--sd-ui-action));
+  --sd-ui-dialog-accent: var(--sd-ui-action);
+  --sd-ui-dialog-input-text: var(--sd-ui-text);
+  --sd-ui-dialog-input-border: var(--sd-ui-border);
+  --sd-ui-dialog-input-hover-bg: color-mix(in srgb, var(--sd-ui-text) 4%, var(--sd-ui-surface-bg));
+  --sd-ui-dialog-input-hover-border: var(--sd-ui-text-muted);
+  --sd-ui-dialog-input-disabled-bg: var(--sd-ui-disabled-bg);
+  --sd-ui-dialog-input-disabled-text: var(--sd-ui-text-disabled);
+  --sd-ui-dialog-input-inherited-bg: color-mix(in srgb, var(--sd-ui-text) 3%, var(--sd-ui-surface-bg));
+  --sd-ui-dialog-selected-bg: color-mix(in srgb, var(--sd-ui-action) 12%, var(--sd-ui-surface-bg));
+  --sd-ui-dialog-selected-border: var(--sd-ui-action);
+  --sd-ui-dialog-selected-text: var(--sd-ui-text);
+  --sd-ui-dialog-segmented-bg: color-mix(in srgb, var(--sd-ui-text) 5%, var(--sd-ui-surface-bg));
+  --sd-ui-dialog-segmented-border: var(--sd-ui-border);
+  --sd-ui-dialog-menu-bg: var(--sd-ui-surface-bg);
+  --sd-ui-dialog-menu-text: var(--sd-ui-text);
+  --sd-ui-dialog-menu-border: var(--sd-ui-border);
+  --sd-ui-dialog-menu-item-hover-bg: var(--sd-ui-hover-bg);
+  --sd-ui-dialog-menu-divider: var(--sd-ui-border);
+  --sd-ui-dialog-swatch-border: color-mix(in srgb, var(--sd-ui-text) 16%, transparent);
+  --sd-ui-dialog-color-trigger-border: color-mix(in srgb, var(--sd-ui-text) 18%, transparent);
+  --sd-ui-dialog-preview-bg: color-mix(in srgb, var(--sd-ui-text) 4%, var(--sd-ui-surface-bg));
+  --sd-ui-dialog-preview-border: var(--sd-ui-border);
+  --sd-ui-watermark-segmented-bg: var(--sd-ui-disabled-bg);
+  --sd-ui-dialog-header-border: var(--sd-ui-surface-border);
+  --sd-ui-dialog-footer-border: var(--sd-ui-surface-border);
+  --sd-ui-input-disabled-bg: var(--sd-ui-dialog-input-disabled-bg);
+  --sd-ui-input-focus-ring: color-mix(in srgb, var(--sd-ui-action) 15%, transparent);
+  --sd-ui-segmented-bg: var(--sd-ui-dialog-segmented-bg);
+  --sd-ui-segmented-text: var(--sd-ui-dialog-text-muted);
+  --sd-ui-segmented-active-text: var(--sd-ui-dialog-selected-text);
+  --sd-ui-comments-bg: var(--sd-ui-bg);
+  --sd-ui-comments-border: var(--sd-ui-border);
+  --sd-ui-comments-card-bg: color-mix(in srgb, var(--sd-ui-action) 6%, var(--sd-ui-bg));
+  --sd-ui-comments-tag-bg: color-mix(in srgb, var(--sd-ui-text) 8%, transparent);
+  --sd-ui-comments-field-bg: var(--sd-ui-bg);
+  --sd-ui-comments-field-text: var(--sd-ui-text);
+  --sd-ui-comments-field-border: var(--sd-ui-border);
+  --sd-ui-comments-field-focus-border: var(--sd-ui-action);
+  --sd-ui-comments-input-focus-border: var(--sd-ui-action);
+  --sd-ui-comments-button-disabled-bg: var(--sd-ui-disabled-bg);
+  --sd-ui-comments-button-disabled-text: var(--sd-ui-text-disabled);
+  --sd-ui-comments-reply-pill-bg: color-mix(in srgb, var(--sd-ui-text) 5%, var(--sd-ui-bg));
+  --sd-ui-comments-reply-pill-hover-bg: var(--sd-ui-hover-bg);
+  --sd-ui-comments-reply-pill-text: var(--sd-ui-text-muted);
+  --sd-ui-comments-alert-bg: color-mix(in srgb, var(--sd-ui-danger) 10%, var(--sd-ui-bg));
+  --sd-ui-comments-alert-border: color-mix(in srgb, var(--sd-ui-danger) 40%, var(--sd-ui-bg));
+  --sd-ui-comments-alert-text: color-mix(in srgb, var(--sd-ui-danger) 50%, var(--sd-ui-text));
+  --sd-ui-comments-mention-bg: var(--sd-ui-surface-bg);
+  --sd-ui-comments-mention-border: var(--sd-ui-border);
+  --sd-ui-comments-mention-text: var(--sd-ui-text);
+  --sd-ui-comments-mention-text-muted: var(--sd-ui-text-muted);
+  --sd-ui-comments-mention-hover-bg: var(--sd-ui-hover-bg);
+  --sd-ui-header-footer-panel-bg: var(--sd-ui-surface-bg);
+  --sd-ui-header-footer-panel-text: var(--sd-ui-text);
+  --sd-ui-header-footer-panel-text-muted: var(--sd-ui-text-muted);
+  --sd-ui-header-footer-panel-divider: var(--sd-ui-border);
+  --sd-ui-image-tooltip-bg: var(--sd-ui-surface-bg);
+  --sd-ui-image-tooltip-border: var(--sd-ui-border);
+  --sd-ui-image-tooltip-text: var(--sd-ui-text);
+  --sd-ui-find-replace-action-btn-color: var(--sd-ui-action-text);
+  --sd-ui-find-replace-error-color: var(--sd-ui-danger);
+  --sd-ui-find-replace-search-icon-color: var(--sd-ui-text-muted);
+  --sd-ui-password-prompt-error-color: var(--sd-ui-danger);
+  --sd-ui-password-prompt-cancel-hover-bg: var(--sd-ui-hover-bg);
+  --sd-ui-surface-radius: var(--sd-popover-radius, var(--sd-ui-radius));
+  --sd-ui-menu-panel-radius: var(--sd-ui-radius);
+  --sd-ui-tooltip-radius: var(--sd-ui-radius);
+  --sd-ui-button-radius: var(--sd-ui-radius);
+  --sd-ui-input-radius: var(--sd-ui-radius);
+  --sd-ui-segmented-radius: var(--sd-ui-radius);
+  --sd-ui-tools-item-radius: var(--sd-ui-radius);
+  --sd-ui-find-replace-input-radius: var(--sd-ui-radius);
+  --sd-ui-find-replace-btn-radius: var(--sd-ui-radius);
+  --sd-ui-password-prompt-input-radius: var(--sd-ui-radius);
+  --sd-ui-password-prompt-btn-radius: var(--sd-ui-radius);
+  --sd-ui-comments-card-radius: var(--sd-comment-radius, var(--sd-ui-radius));
+  --sd-ui-menu-item-radius: calc(var(--sd-ui-radius) / 2);
+  --sd-ui-dropdown-option-radius: calc(var(--sd-ui-radius) / 2);
+  --sd-ui-button-compact-radius: calc(var(--sd-ui-radius) / 2);
+  --sd-ui-comments-action-radius: calc(var(--sd-ui-radius) / 2);
+  --sd-ui-comments-internal-bg: var(--sd-comment-internal-bg, color-mix(in srgb, #078383 20%, var(--sd-ui-bg)));
+  --sd-ui-comments-external-bg: var(--sd-comment-external-bg, color-mix(in srgb, #b1124b 20%, var(--sd-ui-bg)));
+  --sd-ui-comments-insert-text: var(--sd-comment-tc-insert-color, color-mix(in srgb, #1f6feb 50%, var(--sd-ui-text)));
+  --sd-ui-comments-delete-text: var(
+    --sd-comment-tc-delete-color,
+    color-mix(in srgb, var(--sd-color-rose-500) 50%, var(--sd-ui-text))
+  );
+  --sd-ui-comments-move-to-text: var(
+    --sd-comment-tc-move-to-color,
+    color-mix(in srgb, var(--sd-color-green-500) 50%, var(--sd-ui-text))
+  );
+  --sd-ui-comments-move-from-text: var(
+    --sd-comment-tc-move-from-color,
+    color-mix(in srgb, var(--sd-color-green-500) 50%, var(--sd-ui-text))
+  );
+  --sd-ui-comments-resolved-text: color-mix(in srgb, var(--sd-color-green-500) 50%, var(--sd-ui-text));
+}
+
+.sd-cascade :where(.sd-theme-scope) {
+  --sd-ui-selection-color: var(--_sd-cascade-selection-color);
+  --sd-content-controls-block-hover-bg: var(--_sd-cascade-block-hover-bg);
+  --sd-content-controls-inline-hover-bg: var(--_sd-cascade-inline-hover-bg);
+}

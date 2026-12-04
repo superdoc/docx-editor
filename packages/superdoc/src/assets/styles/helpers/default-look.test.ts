@@ -21,9 +21,12 @@ const sheets = importChain(resolve(packageRoot, 'src/style.css'));
 const declared = rootDeclarations(sheets);
 const themes = sheets.find(({ file }) => file.endsWith(`${sep}helpers${sep}themes.css`));
 const themeScope = sheets.find(({ file }) => file.endsWith(`${sep}helpers${sep}theme-scope.css`));
+const themeCascade = sheets.find(({ file }) => file.endsWith(`${sep}helpers${sep}theme-cascade.css`));
 
 const componentFiles = [
-  ...sheets.map(({ file }) => file).filter((file) => file !== themes?.file && file !== themeScope?.file),
+  ...sheets
+    .map(({ file }) => file)
+    .filter((file) => file !== themes?.file && file !== themeScope?.file && file !== themeCascade?.file),
   ...styleFiles(
     resolve(packageRoot, 'src'),
     (file) => file.startsWith(resolve(packageRoot, 'src/dev') + sep) || sheets.some((sheet) => sheet.file === file),
@@ -55,6 +58,13 @@ describe('default look', () => {
       ':where(.sd-theme-scope)',
       ':where(.sd-theme-scope.sd-appearance-light)',
     ]);
+  });
+
+  it('leaves the opt-in cascade out of the lock, since every rule needs the sd-cascade class on an ancestor', () => {
+    expect(themeCascade, 'theme-cascade.css is part of the shipped style chain').toBeDefined();
+    for (const { scope } of cssRules(themeCascade?.css ?? '')) {
+      for (const selector of scope.join(' ').split(',')) expect(selector.trim()).toMatch(/^\.sd-cascade(?:\s|$)/);
+    }
   });
 
   it('scopes every preset rule to a preset class, so presets never change the default look', () => {

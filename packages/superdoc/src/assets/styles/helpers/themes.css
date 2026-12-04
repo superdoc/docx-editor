@@ -508,6 +508,7 @@
   --sd-layout-page-shadow: 0 2px 12px rgba(0, 0, 0, 0.5);
   --sd-content-controls-block-hover-bg: #dbdbdb;
   --sd-content-controls-inline-hover-bg: #dbdbdb;
+  --sd-ui-selection-color: #1355ff;
 
   /* Surfaces */
   --sd-ui-surface-bg: #292929;

@@ -737,7 +737,8 @@
     "deprecated": null,
     "readBy": [
       "engine",
-      "layout-engine"
+      "layout-engine",
+      "package"
     ]
   },
   {
@@ -945,7 +946,8 @@
     "default": "var(--sd-ui-hover-bg)",
     "deprecated": null,
     "readBy": [
-      "layout-engine"
+      "layout-engine",
+      "package"
     ]
   },
   {
@@ -3138,6 +3140,7 @@
     "default": "#b42318",
     "deprecated": null,
     "readBy": [
+      "package",
       "shared"
     ]
   },
@@ -3318,6 +3321,7 @@
     "default": "#f5f6f8",
     "deprecated": null,
     "readBy": [
+      "package",
       "shared"
     ]
   },
@@ -3488,6 +3492,7 @@
     "default": "#f6f7f9",
     "deprecated": null,
     "readBy": [
+      "package",
       "shared"
     ]
   },
@@ -3528,6 +3533,7 @@
     "default": "#174ea6",
     "deprecated": null,
     "readBy": [
+      "package",
       "shared"
     ]
   },

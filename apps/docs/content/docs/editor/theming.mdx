@@ -31,7 +31,8 @@ selection outlines change with it.
 Some parts keep fixed colors that do not follow the core: the context menu (`--sd-ui-menu-*`), tooltips
 (`--sd-ui-tooltip-*`), the table properties dialog and its controls (`--sd-ui-dialog-*`), header and footer editing
 (`--sd-ui-header-footer-*`), the ruler marks (`--sd-ui-ruler-*`), and comment mentions and input focus
-(`--sd-ui-comments-*`). Theme them with their own variables from [every variable](#advanced-every-variable).
+(`--sd-ui-comments-*`). Theme them with their own variables from [every variable](#advanced-every-variable), or
+[let every surface follow the core](#let-every-surface-follow-the-core).
 
 `--sd-layout-page-bg` paints the document page. With the theme on `<html>`, it follows `--sd-ui-bg`: pin it to
 `#ffffff` whenever `bg` is not near-white, so pages without an explicit DOCX background keep their own look. An Editor
@@ -263,27 +264,72 @@ dark preset wins wherever both set a value, and the light preset's other values 
 
 ## Use host design tokens
 
-Theme values are plain CSS, so they can point at your app's own variables. For a shadcn/ui app:
+Theme values are plain CSS, so they can point at your app's own design tokens. This mapping uses neutral `--app-*`
+names; replace them with yours. It works the same for tokens from shadcn/ui, MUI, Chakra, or an in-house design system.
 
 ```ts
 const hostTheme = createTheme({
   name: 'host',
   colors: {
-    action: 'var(--primary)',
-    actionText: 'var(--primary-foreground)',
-    bg: 'var(--background)',
-    hoverBg: 'var(--accent)',
-    text: 'var(--foreground)',
-    textMuted: 'var(--muted-foreground)',
-    border: 'var(--border)',
+    action: 'var(--app-accent)',
+    actionText: 'var(--app-accent-contrast)',
+    bg: 'var(--app-surface)',
+    hoverBg: 'var(--app-hover)',
+    text: 'var(--app-ink)',
+    textMuted: 'var(--app-ink-muted)',
+    border: 'var(--app-line)',
   },
-  radius: 'var(--radius)',
+  radius: 'var(--app-radius)',
   vars: { '--sd-layout-page-bg': '#ffffff' },
 });
 ```
 
 The variables resolve where the class is applied, so a `.dark` class on `<html>` switches SuperDoc with the rest of your
 app. Keep `--sd-layout-page-bg` pinned so document text stays readable on a dark interface.
+
+If your design system names its dark tokens separately, map them in `dark`, so they apply when the Editor's
+`appearance` is dark:
+
+```ts
+const hostTheme = createTheme({
+  name: 'host',
+  colors: { action: 'var(--app-accent)', bg: 'var(--app-surface)', text: 'var(--app-ink)', border: 'var(--app-line)' },
+  dark: {
+    colors: {
+      action: 'var(--app-accent-dark)',
+      bg: 'var(--app-surface-dark)',
+      text: 'var(--app-ink-dark)',
+      border: 'var(--app-line-dark)',
+    },
+  },
+});
+```
+
+### Let every surface follow the core
+
+By default, the context menu, tooltips, dialogs, comment mentions, and a few other parts keep their own colors. Add the
+`sd-cascade` class next to your theme and they derive from the core variables instead, so the mapping above reaches
+every surface in light and dark:
+
+```ts
+document.documentElement.classList.add('sd-cascade', hostTheme);
+```
+
+With the cascade on `<html>`, an Editor with its own `theme` or `appearance` derives its surfaces from its own core
+values. Colors drawn on the document page do not follow your tokens: the page keeps its background, and selection
+outlines, resize guides, and content-control highlights keep colors that stay visible on it. Set
+`--sd-ui-selection-color` in `vars` to choose your own, and use `vars` to override any single component.
+
+Core colors (`action`, `actionText`, `bg`, `text`, `textMuted`, `border`), `--sd-ui-selection-color`, and
+`--sd-layout-page-bg` set on `<html>` reach every Editor, including one with its own `theme`, unless that theme or
+`appearance: 'dark'` sets them again. State colors (`hoverBg`, `activeBg`, `actionHover`, `disabledBg`, `textDisabled`)
+follow each Editor's own core, so hovered, pressed, and selected items stay readable when an Editor's theme differs from
+the page; set them in that Editor's theme to choose your own. With the cascade on, a component override wins when it is
+declared on the element that carries the theme: in the theme's `vars`, whether the theme is on `<html>` or passed as an
+Editor's `theme`, or in your own rule for `.sd-theme-scope`. For Editors without their own `theme` or `appearance`, an
+override on `:root` still applies everywhere, and one on a container applies to the surfaces inside it but not to
+dialogs, menus, and tooltips mounted under `document.body`, as long as your stylesheet loads after SuperDoc's. Inside an
+Editor with its own `theme` or `appearance`, the cascade recomputes it.
 
 ## Use with Tailwind CSS
 

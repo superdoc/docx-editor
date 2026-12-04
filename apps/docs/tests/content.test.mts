@@ -2072,6 +2072,31 @@ test('the theming guide lists every theme token by family in the page and its Ma
   assert.match(rowOf('--sd-border-focus'), /setting it changes nothing\. Use `--sd-ui-action`\./u);
 });
 
+test('the theming guide turns on the opt-in cascade with library-neutral token names', async () => {
+  const [page, themes] = await Promise.all([
+    readFile(themingPageUrl, 'utf8'),
+    readFile(
+      new URL('../../../packages/superdoc/src/assets/styles/helpers/theme-cascade.css', import.meta.url),
+      'utf8',
+    ),
+  ]);
+  const section = page.slice(page.indexOf('## Use host design tokens'), page.indexOf('## Use with Tailwind CSS'));
+
+  assert.match(themes, /^\.sd-cascade \{$/mu);
+  assert.match(section, /classList\.add\('sd-cascade', hostTheme\)/u);
+  assert.match(section, /action: 'var\(--app-accent\)'/u);
+  assert.doesNotMatch(section, /var\(--(?:primary|background|foreground|muted-foreground)\)/u);
+  assert.match(section, /### Let every surface follow the core/u);
+  assert.match(section, /a component override wins when it is\s+declared on the element that carries the\s+theme/u);
+  assert.match(section, /dark: \{\n\s+colors: \{\n\s+action: 'var\(--app-accent-dark\)'/u);
+  assert.match(
+    section,
+    /State colors \(`hoverBg`, `activeBg`, `actionHover`, `disabledBg`, `textDisabled`\)\s+follow each Editor's own\s+core/u,
+  );
+  assert.match(page, /\[let every surface follow the core\]\(#let-every-surface-follow-the-core\)/u);
+  assert.doesNotMatch(page, /^#+ .*(?:shadcn|MUI|Chakra)/imu);
+});
+
 test('the localization guide opens with a live language playground', async () => {
   const [page, demo, styles] = await Promise.all(
     [localizationPageUrl, localizationPlaygroundUrl, docsComponentsCssUrl].map((url) => readFile(url, 'utf8')),

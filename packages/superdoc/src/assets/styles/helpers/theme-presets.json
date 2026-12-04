@@ -136,6 +136,7 @@
       "--sd-layout-page-bg",
       "--sd-content-controls-block-hover-bg",
       "--sd-content-controls-inline-hover-bg",
+      "--sd-ui-selection-color",
       "--sd-ui-surface-bg",
       "--sd-ui-surface-border"
     ]

@@ -18,6 +18,55 @@ const snippetsKeepOnContentControlClickUntilTheDocsEmbedRuntimeHasUiContentContr
   },
 };
 
+const docsSiteCode = [
+  'apps/docs/components/**',
+  'apps/docs/lib/**',
+  'apps/docs/app/**',
+  'apps/docs/mdx-components.tsx',
+];
+
+const docsSiteImportsOnlyTypesFromSuperDocAndNoScriptsOrTests: OxlintOverride = {
+  files: docsSiteCode,
+  rules: {
+    'no-restricted-imports': [
+      'error',
+      {
+        patterns: [
+          {
+            regex: '^(superdoc|@superdoc/react)(/.*)?$',
+            allowTypeImports: true,
+            message:
+              "Docs demos load SuperDoc from the pinned CDN build, not the workspace package. Import the type only (`import type { ... } from 'superdoc'`) and get the runtime from loadRuntime() or loadUIModule() in components/embeds/superdoc-runtime.ts.",
+          },
+          {
+            regex: '^(@/|(\\.\\./)+|\\./)(scripts|tests)(/.*)?$',
+            message:
+              'Docs site code ships to readers and may not import build scripts or tests. Move the shared code into apps/docs/lib and import it from both places.',
+          },
+        ],
+      },
+    ],
+  },
+};
+
+const docsSnippetsImportNoSiteCode: OxlintOverride = {
+  files: ['apps/docs/snippets/**'],
+  rules: {
+    'no-restricted-imports': [
+      'error',
+      {
+        patterns: [
+          {
+            regex: '^(@/|(\\.\\./)+)(components|lib|app)(/.*)?$',
+            message:
+              'Snippets are code readers copy into their own projects, so they import only published packages and sibling snippets, never docs site code. Inline what the snippet needs or import it from the published package.',
+          },
+        ],
+      },
+    ],
+  },
+};
+
 export default defineConfig({
   fmt: {
     printWidth: 120,
@@ -135,6 +184,8 @@ export default defineConfig({
         rules: { 'superdoc/no-piece-by-piece-output': 'off' },
       },
       snippetsKeepOnContentControlClickUntilTheDocsEmbedRuntimeHasUiContentControlsOnClick,
+      docsSiteImportsOnlyTypesFromSuperDocAndNoScriptsOrTests,
+      docsSnippetsImportNoSiteCode,
       {
         files: ['**/*.test.*', '**/*.typecheck.ts'],
         rules: {

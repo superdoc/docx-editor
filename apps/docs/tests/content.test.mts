@@ -2199,10 +2199,6 @@ test('the theme playground page is reachable and lazy-loads the runtime', async 
   assert.match(demo, /document: edited \?\? DEMO_DOCUMENT/u);
   assert.match(page, /pass the preset class itself/u);
   assert.match(page, /takes one class/u);
-  const lib = await readFile(new URL('../lib/theme-playground.ts', import.meta.url), 'utf8');
-  for (const source of [demo, lib]) {
-    assert.doesNotMatch(source, /^import (?!type )[^\n]*from 'superdoc(?:\/ui)?';/mu);
-  }
 });
 
 test('the theme playground copies only the values that differ from the preset', async (context) => {

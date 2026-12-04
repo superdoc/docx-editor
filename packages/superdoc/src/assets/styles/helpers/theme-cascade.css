@@ -2,6 +2,9 @@
   --sd-ui-selection-color: var(--sd-color-blue-500);
   --sd-content-controls-block-hover-bg: var(--sd-surface-hover, var(--sd-color-gray-400));
   --sd-content-controls-inline-hover-bg: var(--sd-surface-hover, var(--sd-color-gray-400));
+  --sd-ui-find-replace-error-color: var(--sd-ui-danger);
+  --sd-ui-password-prompt-error-color: var(--sd-ui-danger);
+  --sd-ui-ai-writer-error-text: var(--sd-ui-danger);
 
   --_sd-cascade-selection-color: var(--sd-ui-selection-color);
   --_sd-cascade-block-hover-bg: var(--sd-content-controls-block-hover-bg);
@@ -135,13 +138,10 @@
   --sd-ui-image-tooltip-border: var(--sd-ui-border);
   --sd-ui-image-tooltip-text: var(--sd-ui-text);
   --sd-ui-find-replace-action-btn-color: var(--sd-ui-action-text);
-  --sd-ui-find-replace-error-color: var(--sd-ui-danger);
   --sd-ui-find-replace-search-icon-color: var(--sd-ui-text-muted);
-  --sd-ui-password-prompt-error-color: var(--sd-ui-danger);
   --sd-ui-password-prompt-cancel-hover-bg: var(--sd-ui-hover-bg);
   --sd-ui-ai-writer-border: var(--sd-ui-action);
   --sd-ui-ai-writer-shadow: 0 0 2px 2px color-mix(in srgb, var(--sd-ui-action) 40%, transparent);
-  --sd-ui-ai-writer-error-text: var(--sd-ui-danger);
   --sd-ui-ai-writer-submit-text: var(--sd-ui-action-text);
   --sd-ui-surface-radius: var(--sd-popover-radius, var(--sd-ui-radius));
   --sd-ui-dialog-close-radius: var(--sd-ui-radius);
@@ -205,4 +205,13 @@
   --sd-ui-selection-color: var(--_sd-cascade-selection-color);
   --sd-content-controls-block-hover-bg: var(--_sd-cascade-block-hover-bg);
   --sd-content-controls-inline-hover-bg: var(--_sd-cascade-inline-hover-bg);
+  --_sd-own-danger: initial;
+  --sd-ui-find-replace-error-color: var(--_sd-own-danger, var(--sd-ui-text));
+  --sd-ui-password-prompt-error-color: var(--_sd-own-danger, var(--sd-ui-text));
+  --sd-ui-ai-writer-error-text: var(--_sd-own-danger, var(--sd-ui-text));
+}
+
+.sd-cascade .sd-theme-scope.sd-theme-dark,
+.sd-cascade .sd-theme-scope.sd-appearance-light:where(.sd-theme-dark *) {
+  --_sd-own-danger: var(--sd-ui-danger);
 }

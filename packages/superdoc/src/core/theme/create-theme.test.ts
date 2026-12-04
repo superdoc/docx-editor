@@ -202,6 +202,11 @@ const recordedThemes: Array<{ scenario: string; config: ThemeConfig; options?: T
   },
   { scenario: 'dark-values-only', config: { name: 'night-only', dark: { colors: { action: '#f5b301' } } } },
   { scenario: 'dark-values-empty', config: { name: 'light-only', colors: { bg: '#fff8e1' }, dark: {} } },
+  { scenario: 'own-danger', config: { name: 'own-danger', vars: { '--sd-ui-danger': '#be123c' } } },
+  {
+    scenario: 'own-danger-dark-only',
+    config: { name: 'own-danger-dark', colors: { bg: '#ffffff' }, dark: { vars: { '--sd-ui-danger': '#ff8a80' } } },
+  },
 ];
 
 describe('buildTheme recordings', () => {

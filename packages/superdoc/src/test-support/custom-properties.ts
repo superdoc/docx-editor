@@ -128,7 +128,7 @@ export function resolveValue(value: string, declared: ReadonlyMap<string, string
     const call = splitVarArguments(value.slice(start + 4, end));
     out += value.slice(index, start);
     const own = call ? declared.get(call.name) : undefined;
-    if (call && own !== undefined && !seen.includes(call.name))
+    if (call && own !== undefined && own.trim() !== 'initial' && !seen.includes(call.name))
       out += resolveValue(own, declared, [...seen, call.name]);
     else if (call?.fallback != null) out += resolveValue(call.fallback, declared, seen);
     else out += `unset(${call?.name ?? ''})`;

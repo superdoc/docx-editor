@@ -324,7 +324,10 @@ Core colors (`action`, `actionText`, `bg`, `text`, `textMuted`, `border`), `--sd
 `--sd-layout-page-bg` set on `<html>` reach every Editor, including one with its own `theme`, unless that theme or
 `appearance: 'dark'` sets them again. State colors (`hoverBg`, `activeBg`, `actionHover`, `disabledBg`, `textDisabled`)
 follow each Editor's own core, so hovered, pressed, and selected items stay readable when an Editor's theme differs from
-the page; set them in that Editor's theme to choose your own. With the cascade on, a component override wins when it is
+the page; set them in that Editor's theme to choose your own. Error messages use `--sd-ui-danger` on the page. Inside
+an Editor with its own `theme` or `appearance`, they use that Editor's own `--sd-ui-danger`, set by its `appearance` or
+by the `vars` of its `createTheme()` theme, and otherwise its `text` color, since the page's `--sd-ui-danger` may not be
+readable on that Editor's background. With the cascade on, a component override wins when it is
 declared on the element that carries the theme: in the theme's `vars`, whether the theme is on `<html>` or passed as an
 Editor's `theme`, or in your own rule for `.sd-theme-scope`. For Editors without their own `theme` or `appearance`, an
 override on `:root` still applies everywhere, and one on a container applies to the surfaces inside it but not to

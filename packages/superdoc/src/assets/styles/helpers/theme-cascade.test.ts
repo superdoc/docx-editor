@@ -8,6 +8,7 @@ import {
   rootDeclarations,
   themePresets,
 } from '../../../test-support/custom-properties.js';
+import { buildTheme } from '../../../core/theme/create-theme.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const sheets = importChain(resolve(here, '../../../style.css'));
@@ -19,11 +20,19 @@ const declared = rootDeclarations(sheets);
 const OWN = '.sd-cascade';
 const SHARED = '.sd-cascade, .sd-cascade :where(.sd-theme-scope)';
 const SCOPE = '.sd-cascade :where(.sd-theme-scope)';
+const OWN_DANGER =
+  '.sd-cascade .sd-theme-scope.sd-theme-dark, .sd-cascade .sd-theme-scope.sd-appearance-light:where(.sd-theme-dark *)';
+const OWN_DANGER_MARKER = '--_sd-own-danger';
+const APPEARANCES = {
+  dark: '.sd-theme-dark',
+  'light under a dark page': '.sd-theme-dark :where(.sd-theme-scope.sd-appearance-light)',
+} as const;
 const rulesIn = (css: string, selector: string) =>
   new Map(cssRules(css).flatMap(({ scope, declarations }) => (scope.join(' ') === selector ? declarations : [])));
 const own = rulesIn(cascadeSheet.css, OWN);
 const shared = rulesIn(cascadeSheet.css, SHARED);
 const scoped = rulesIn(cascadeSheet.css, SCOPE);
+const ownDanger = rulesIn(cascadeSheet.css, OWN_DANGER);
 const presets = themePresets(themesCss);
 
 const CORE = [
@@ -144,7 +153,14 @@ const PAGE_SIDE = new Set([
   '--sd-ui-dialog-preview-cell-border',
 ]);
 
+const ERROR_TEXT: [string, string][] = [
+  ['--sd-ui-ai-writer-error-text', '--sd-ui-dropdown-bg'],
+  ['--sd-ui-find-replace-error-color', '--sd-ui-surface-bg'],
+  ['--sd-ui-password-prompt-error-color', '--sd-ui-surface-bg'],
+];
+
 const TEXT_ON_SURFACE: [string, string][] = [
+  ...ERROR_TEXT,
   ...[
     '--sd-ui-comments-delete-text',
     '--sd-ui-comments-insert-text',
@@ -165,6 +181,7 @@ const TEXT_ON_SURFACE: [string, string][] = [
   ['--sd-ui-dialog-selected-text', '--sd-ui-dialog-selected-bg'],
   ['--sd-ui-comments-mention-text', '--sd-ui-comments-mention-bg'],
   ['--sd-ui-comments-field-text', '--sd-ui-comments-field-bg'],
+  ['--sd-ui-ai-writer-submit-text', '--sd-ui-action'],
 ];
 
 const NOT_A_COLOR =
@@ -280,14 +297,18 @@ function expectPageSafe(tokens: World, name: string) {
 
 const themeScopeRule = rulesIn(sheet('theme-scope.css').css, ':where(.sd-theme-scope)');
 
-function scopeWorld(page: World, options: { preset?: string; instance?: Record<string, string> } = {}): World {
+type ScopeOptions = { appearance?: keyof typeof APPEARANCES; instance?: Record<string, string> };
+
+function scopeWorld(page: World, options: ScopeOptions = {}): World {
   const tokens: World = new Map([...page.keys()].map((name) => [name, valueIn(page, name)]));
+  const none = new Map<string, string>();
   const layers = [
     themeScopeRule,
-    options.preset ? rulesIn(themesCss, `.${options.preset}`) : new Map<string, string>(),
+    options.appearance ? rulesIn(themesCss, APPEARANCES[options.appearance]) : none,
     shared,
     scoped,
-    new Map(Object.entries(options.instance ?? {})),
+    options.appearance ? ownDanger : none,
+    new Map(cssRules(buildTheme({ vars: options.instance ?? {} }).css).flatMap(({ declarations }) => declarations)),
   ];
   for (const layer of layers) for (const [name, value] of layer) tokens.set(name, value);
   return tokens;
@@ -317,17 +338,33 @@ function expectReadable(tokens: World, pairs: [string, string][], name: string) 
   }
 }
 
+const ratio = (text: string, background: string) => contrast(color(text), color(background));
+const GREYS = Array.from({ length: 256 }, (_, level) => `#${level.toString(16).padStart(2, '0').repeat(3)}`);
+const SWEEP_BACKGROUNDS = ['#ffffff', '#f5f0e6', '#d4d4d4', '#808080', '#292929', '#1f1f1f', '#0b1120', '#003366'];
+const SWEEP_DANGERS = ['#b42318', '#dc2626', '#ef4444', '#f87171', '#ff5252', '#ff8a80', '#fca5a5', '#7f1d1d'];
+
+const barelyReadableText = (bg: string) =>
+  [GREYS.filter((grey) => grey < bg), GREYS.filter((grey) => grey > bg)].flatMap((side) => {
+    const readable = side.filter((grey) => ratio(grey, bg) >= 4.5);
+    return readable.length ? [readable.reduce((best, grey) => (ratio(grey, bg) < ratio(best, bg) ? grey : best))] : [];
+  });
+
+const SWEEP_CORES = SWEEP_BACKGROUNDS.flatMap((bg) =>
+  barelyReadableText(bg).map((text) => ({ '--sd-ui-bg': bg, '--sd-ui-text': text })),
+);
+const readableDangers = (bg: string) => SWEEP_DANGERS.filter((danger) => ratio(danger, bg) >= 4.5);
+
 describe('opt-in theme cascade', () => {
   it('ships in its own file after the presets, outside the generated sd-theme-* namespace', () => {
     const files = sheets.map(({ file }) => file);
     expect(files.indexOf(cascadeSheet.file)).toBeGreaterThan(files.indexOf(sheet('themes.css').file));
-    expect(cssRules(cascadeSheet.css).map(({ scope }) => scope.join(' '))).toEqual([OWN, SHARED, SCOPE]);
+    expect(cssRules(cascadeSheet.css).map(({ scope }) => scope.join(' '))).toEqual([OWN, SHARED, SCOPE, OWN_DANGER]);
     expect(presets.map(({ className }) => className)).not.toContain('sd-cascade');
   });
 
   it('only sets declared or preset variables, plus private captures of page colors', () => {
-    const unknown = [...own.keys(), ...shared.keys(), ...scoped.keys()].filter(
-      (name) => !knownNames.has(name) && !name.startsWith('--_sd-cascade-'),
+    const unknown = [...own.keys(), ...shared.keys(), ...scoped.keys(), ...ownDanger.keys()].filter(
+      (name) => !knownNames.has(name) && !name.startsWith('--_sd-cascade-') && name !== OWN_DANGER_MARKER,
     );
     expect(unknown).toEqual([]);
   });
@@ -337,12 +374,17 @@ describe('opt-in theme cascade', () => {
     const inputs = [...CORE.filter((name) => name !== '--sd-ui-hover-bg'), RADIUS, '--sd-layout-page-bg'];
     expect(inScope.filter((name) => inputs.includes(name))).toEqual([]);
     for (const name of [...SEMANTIC, '--sd-ui-hover-bg']) expect(shared.has(name), name).toBe(true);
+    const ownDangerText = [OWN_DANGER_MARKER, ...ERROR_TEXT.map(([text]) => text)];
     for (const [name, value] of scoped) {
+      if (ownDangerText.includes(name)) continue;
       const capture = value.match(/^var\((--_sd-cascade-[\w-]+)\)$/)?.[1];
       expect(capture, name).toBeDefined();
       expect(own.get(capture!), `${capture} captures ${name} on the cascade element`).toBe(`var(${name})`);
     }
-    expect([...scoped.keys()].sort()).toEqual(PAGE_PAINT.filter((name) => name !== '--sd-layout-page-bg').sort());
+    expect([...scoped.keys()].sort()).toEqual(
+      [...PAGE_PAINT.filter((name) => name !== '--sd-layout-page-bg'), ...ownDangerText].sort(),
+    );
+    expect([...ownDanger]).toEqual([[OWN_DANGER_MARKER, 'var(--sd-ui-danger)']]);
   });
 
   it('makes every UI chrome color follow the core, or names why it does not', () => {
@@ -417,7 +459,7 @@ describe('opt-in theme cascade', () => {
     const partial = (values: Record<string, string>) => without(values, '--sd-ui-hover-bg', '--sd-ui-danger');
     const cases: [string, World][] = [
       ['default page, editor with an appearance', scopeWorld(world(undefined, true))],
-      ['default page, editor with appearance dark', scopeWorld(world(undefined, true), { preset: 'sd-theme-dark' })],
+      ['default page, editor with appearance dark', scopeWorld(world(undefined, true), { appearance: 'dark' })],
       [
         'light host, dark editor theme',
         scopeWorld(world(undefined, true, new Map(Object.entries(light))), { instance: dark }),
@@ -438,6 +480,49 @@ describe('opt-in theme cascade', () => {
     for (const [name, tokens] of cases) expectReadable(tokens, [...STATE_PAIRS, ...TEXT_ON_SURFACE], name);
   });
 
+  it('checks the readability of every error text it derives from danger', () => {
+    const tokens = world(undefined, true, sentinels);
+    const fromDanger = chromeColors.filter(
+      (name) => /-(?:text|color)$/.test(name) && valueIn(tokens, name).includes(`${HOST}(--sd-ui-danger)`),
+    );
+    const checked = TEXT_ON_SURFACE.map(([text]) => text);
+    expect(fromDanger.filter((name) => !checked.includes(name))).toEqual([]);
+    expect(ERROR_TEXT.map(([text]) => text).filter((name) => !fromDanger.includes(name))).toEqual([]);
+  });
+
+  it('keeps error text at 4.5:1 for any readable text and danger, on the page and in editor scopes', () => {
+    const cases: [string, World][] = [];
+    for (const core of SWEEP_CORES) {
+      const bg = core['--sd-ui-bg'];
+      for (const danger of readableDangers(bg)) {
+        const page = world(undefined, true, new Map(Object.entries({ ...core, '--sd-ui-danger': danger })));
+        cases.push([`page ${bg}/${core['--sd-ui-text']}/${danger}`, page]);
+        for (const instance of SWEEP_CORES) {
+          const editor = `${instance['--sd-ui-bg']}/${instance['--sd-ui-text']}`;
+          cases.push([`page danger ${danger}, editor ${editor}`, scopeWorld(page, { instance })]);
+          for (const own of readableDangers(instance['--sd-ui-bg'])) {
+            const withDanger = { ...instance, '--sd-ui-danger': own };
+            cases.push([`page danger ${danger}, editor ${editor}/${own}`, scopeWorld(page, { instance: withDanger })]);
+          }
+        }
+      }
+    }
+    expect(cases.length).toBeGreaterThan(SWEEP_CORES.length ** 2);
+    for (const [name, tokens] of cases) expectReadable(tokens, ERROR_TEXT, name);
+  });
+
+  it('keeps error text at 4.5:1 when danger and text each pass but their sRGB blend would not', () => {
+    const core = { '--sd-ui-bg': '#292929', '--sd-ui-text': '#929292' };
+    const page = world(undefined, true, new Map(Object.entries({ ...core, '--sd-ui-danger': '#ff5252' })));
+    const light = world(undefined, true, new Map(Object.entries(PALETTES['light host'])));
+    const cases: [string, World][] = [
+      ['page with that core', page],
+      ['editor with that core under a light page', scopeWorld(light, { instance: core })],
+      ['editor with that core and danger', scopeWorld(light, { instance: { ...core, '--sd-ui-danger': '#ff5252' } })],
+    ];
+    for (const [name, tokens] of cases) expectReadable(tokens, ERROR_TEXT, name);
+  });
+
   it('keeps the selection color and page background set on <html> in editor scopes', () => {
     const page = world(
       undefined,
@@ -451,5 +536,34 @@ describe('opt-in theme cascade', () => {
     expect(valueIn(scope, '--sd-ui-selection-color')).toBe('#dc2626');
     expect(valueIn(scope, '--sd-ui-table-resize-guide')).toBe('#dc2626');
     expect(valueIn(scope, '--sd-layout-page-bg')).toBe('#fff4df');
+  });
+
+  it('keeps the danger an editor theme or built-in appearance sets for its error text, at 4.5:1', () => {
+    const light = world(undefined, true, new Map(Object.entries(PALETTES['light host'])));
+    const editorTheme = PALETTES['dark host with a near-white action'];
+    const cases: [string, World, ScopeOptions][] = [
+      ['default page, editor with appearance dark', world(undefined, true), { appearance: 'dark' }],
+      ['light host, editor with appearance dark', light, { appearance: 'dark' }],
+      [
+        'dark page, editor with appearance light',
+        world('sd-theme-dark', true),
+        { appearance: 'light under a dark page' },
+      ],
+      ['light host, dark editor theme with its own danger', light, { instance: editorTheme }],
+    ];
+    for (const [name, page, options] of cases) {
+      const tokens = scopeWorld(page, options);
+      const [text, danger] = ['--sd-ui-text', '--sd-ui-danger'].map((token) => valueIn(tokens, token));
+      expect(danger, `${name}: the editor sets its own danger`).not.toBe(valueIn(page, '--sd-ui-danger'));
+      expect(valueIn(tokens, '--sd-ui-ai-writer-error-text'), name).toBe(danger);
+      for (const [error] of ERROR_TEXT) {
+        const [red, green, blue] = color(valueIn(tokens, error));
+        expect(valueIn(tokens, error), `${name}: ${error}`).not.toBe(text);
+        expect(red - Math.max(green, blue), `${name}: ${error} is red`).toBeGreaterThan(64);
+      }
+      expectReadable(tokens, ERROR_TEXT, name);
+    }
+    const themed = scopeWorld(light, { instance: editorTheme });
+    for (const [error] of ERROR_TEXT) expect(valueIn(themed, error)).toBe(editorTheme['--sd-ui-danger']);
   });
 });

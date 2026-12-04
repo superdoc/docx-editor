@@ -150,6 +150,7 @@ function themeDeclarations(config: ThemeConfig): Declaration[] {
     for (const [varName, value] of Object.entries(vars)) {
       if (value != null) add(varName, value);
     }
+    if (vars['--sd-ui-danger'] != null) add('--_sd-own-danger', 'var(--sd-ui-danger)');
   }
 
   return declarations;

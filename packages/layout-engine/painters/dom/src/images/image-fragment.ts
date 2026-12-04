@@ -126,7 +126,6 @@ export const renderImageFragment = ({
     const imgMetadata = resolvedItem?.metadata;
     if (imgMetadata && !block.attrs?.vmlWatermark) {
       fragmentEl.setAttribute('data-image-metadata', JSON.stringify(imgMetadata));
-      // docPr/@id so the resize overlay can target the Document API (images.setSize).
       if (block.imageId) fragmentEl.setAttribute('data-sd-image-id', String(block.imageId));
       if (block.imageMutationId) fragmentEl.setAttribute('data-sd-image-mutation-id', block.imageMutationId);
     }

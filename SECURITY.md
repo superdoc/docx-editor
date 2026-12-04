@@ -18,11 +18,11 @@ Versions below 1.0 are no longer supported.
 
 If you believe you’ve found a security issue in SuperDoc, please **do not open a public GitHub issue**.
 
-Instead, report it privately through [GitHub’s Security Advisories](https://github.com/superdoc/docx-editor/security/advisories/new).
+Instead, email **security@superdoc.dev** or report it privately through
+[GitHub Security Advisories](https://github.com/superdoc/docx-editor/security/advisories/new).
 
-This ensures the report is only visible to maintainers.
-
-If you prefer email, you can also contact us at: **q@superdoc.dev**
+For how we check dependencies and how to request our SOC 2 report, see
+[Trust & Security](https://docs.superdoc.dev/resources/security).
 
 ## Our Process
 

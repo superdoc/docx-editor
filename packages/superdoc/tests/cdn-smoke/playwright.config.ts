@@ -9,8 +9,6 @@ export default defineConfig({
       url: 'http://localhost:3333',
       timeout: 10_000,
     },
-    // Plays a public CDN such as jsDelivr: another origin that allows
-    // cross-origin reads (see cross-origin-engine.test.ts).
     {
       command: 'npx serve ../.. -l 3334 --no-clipboard --cors',
       url: 'http://localhost:3334',

@@ -12,7 +12,7 @@
   "fields": [
     {
       "name": "level",
-      "type": "\"read\" | \"write\" | \"resolve\"",
+      "type": "\"read\" | \"resolve\" | \"write\"",
       "required": false,
       "description": "The highest comment interaction level this Editor allows (default: `resolve`). `read` allows reading threads only. `write` also allows create, reply, edit, and delete. `resolve` also allows resolve and reopen.",
       "group": "other"

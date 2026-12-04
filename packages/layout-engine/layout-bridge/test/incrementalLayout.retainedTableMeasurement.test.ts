@@ -192,7 +192,6 @@ it('carries the canonical paragraph proof through changing-height measurement an
     for (const row of [0, 1, 4, 5]) {
       expect(currentTable.rows[row]).toBe(previousTable.rows[row]);
     }
-    // The following row may refresh border context while retaining its unchanged paragraph geometry.
     expect(currentTable.rows[3]!.cells[0]!.blocks![0]).toBe(previousTable.rows[3]!.cells[0]!.blocks![0]);
 
     clearIncrementalModuleState();
@@ -326,8 +325,6 @@ it.each([
         scenario === 'missing proof' ? undefined : proof,
         {
           checkpointIfDue: (checkpoint) => {
-            // The existing phase checkpoint ends the cache-admission interval;
-            // subsequent pagination is allowed to read the current table rows.
             if (checkpoint == null) observePostMeasure = false;
             if (!changed && checkpoint?.phase === 'measure:block') {
               changed = true;

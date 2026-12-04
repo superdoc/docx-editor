@@ -2,10 +2,6 @@ import type { TextTarget } from '../types/address.js';
 import type { AdapterMutationFailure } from '../types/adapter-result.js';
 import type { DiscoveryOutput } from '../types/discovery.js';
 
-// ---------------------------------------------------------------------------
-// Address (composite identity)
-// ---------------------------------------------------------------------------
-
 export interface FieldAddress {
   kind: 'field';
   blockId: string;
@@ -30,10 +26,6 @@ export interface FieldAddress {
    */
   fieldId?: string;
 }
-
-// ---------------------------------------------------------------------------
-// Input types
-// ---------------------------------------------------------------------------
 
 export interface FieldListInput {
   type?: string;
@@ -60,7 +52,7 @@ export type FieldUpdatePolicy = 'rebuild' | 'preserveCached';
 export interface FieldInsertInput {
   at: TextTarget;
   instruction: string;
-  mode: 'raw'; // Required gating flag
+  mode: 'raw';
   /**
    * Optional. When `updatePolicy` is `'preserveCached'`, this exact string is
    * written as the field's cached/visible result. Required (must be a string)
@@ -80,12 +72,8 @@ export interface FieldRebuildInput {
 
 export interface FieldRemoveInput {
   target: FieldAddress;
-  mode: 'raw'; // Required gating flag
+  mode: 'raw';
 }
-
-// ---------------------------------------------------------------------------
-// Info / Domain
-// ---------------------------------------------------------------------------
 
 export interface FieldInfo {
   address: FieldAddress;
@@ -103,10 +91,6 @@ export interface FieldDomain {
   resolvedText: string;
   nested: boolean;
 }
-
-// ---------------------------------------------------------------------------
-// Mutation results
-// ---------------------------------------------------------------------------
 
 export interface FieldMutationSuccess {
   success: true;

@@ -55,17 +55,7 @@ Several actions take a batch argument so one call covers many targets. `replace_
 
 ## Narrow the surface
 
-`excludeActions` removes an action from the tool enum, from the system prompt, and from dispatch together. A product that never deletes tables or fills placeholders should say so once:
-
-```ts
-const toolkit = await createAgentToolkit({
-  provider: 'openai',
-  preset: 'core',
-  excludeActions: ['delete_table', 'fill_placeholders'],
-});
-```
-
-A smaller surface is cheaper on every turn and gives the model fewer wrong choices. [Tools and presets](/agents/build/tools#narrow-the-surface) covers the mechanics.
+`excludeActions` removes an action from the tool enum, the system prompt, and dispatch together. A smaller surface is cheaper on every turn and gives the model fewer wrong choices. [Tools and presets](/agents/build/tools#narrow-the-surface) covers the mechanics.
 
 ## Bound the loop and the history
 

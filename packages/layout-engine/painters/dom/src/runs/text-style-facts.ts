@@ -7,7 +7,6 @@ export type ResolvePhysicalFont = (
   face: { weight: '400' | '700'; style: 'normal' | 'italic' },
 ) => string;
 
-/** The same paint-ready typography is consumed by the DOM painter and worker sinks. */
 export function resolveRunTypographyStyles(
   run: TextRun,
   resolvePhysical: ResolvePhysicalFont = resolvePhysicalFamily,

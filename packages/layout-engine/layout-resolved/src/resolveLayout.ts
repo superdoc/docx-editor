@@ -61,17 +61,7 @@ export type ResolveLayoutInput = {
   flowMode: FlowMode;
   blocks: FlowBlock[];
   measures: Measure[];
-  /**
-   * Whether body NUMPAGES / SECTIONPAGES fields may paint computed totals.
-   * `false` is copied onto every resolved page so both dense and page-window
-   * painters preserve the provisional text used during measurement.
-   */
   pageCountFieldsExact?: boolean;
-  /**
-   * The document's font-mapping signature, folded into each block's paint-reuse version so a
-   * runtime `fonts.map` change repaints (the same way a font load busts reuse via the global
-   * epoch). Omitted/'' for default documents, leaving the version unchanged from before.
-   */
   fontSignature?: string;
   bookmarks?: Map<string, number>;
   onProgress?: (stage: ResolveLayoutProgressStage) => void;
@@ -423,10 +413,6 @@ function isAnchoredMediaFragment(fragment: Fragment): fragment is ImageFragment 
   return (fragment.kind === 'image' || fragment.kind === 'drawing') && fragment.isAnchored === true;
 }
 
-/**
- * Resolved layout only serializes wrapper stacking for anchored media.
- * Inline media intentionally keep their legacy DOM-order paint behavior.
- */
 function resolveFragmentZIndex(fragment: Fragment): number | undefined {
   if (!isAnchoredMediaFragment(fragment)) {
     return undefined;
@@ -435,7 +421,6 @@ function resolveFragmentZIndex(fragment: Fragment): number | undefined {
   return fragment.zIndex;
 }
 
-/** Mirrors fragmentKey() from painter-dom renderer.ts for stable identity. */
 function resolveFragmentId(fragment: Fragment): string {
   switch (fragment.kind) {
     case 'para':
@@ -516,11 +501,6 @@ function resolveFragmentSdtContainerKey(fragment: Fragment, blockMap: Map<string
     return getSdtContainerKey(block.attrs?.sdt, block.attrs?.containerSdt);
   }
 
-  // An image/drawing fragment inside a block SDT must join that SDT's
-  // boundary group like any other fragment kind — otherwise its extent is
-  // invisible to computeSdtBoundaries() and the wrapper is sized from text
-  // line heights alone, rendering too short when the image extends past
-  // them (SD-3303).
   if (fragment.kind === 'image' && block.kind === 'image') {
     return getSdtContainerKey(block.attrs?.sdt, block.attrs?.containerSdt);
   }
@@ -546,9 +526,6 @@ export function computeBlockVersion(
     cache.set(blockId, 'missing');
     return 'missing';
   }
-  // Prepend the document's font-mapping signature so a `fonts.map` change busts paint reuse the
-  // same way a font load (getFontConfigVersion, folded inside deriveBlockVersion) does. The cache
-  // is per resolveLayout pass, so the signature is constant here; '' leaves the version unchanged.
   const versioned = deriveFontAwareBlockVersion(entry.block, fontSignature, fontConfigVersion);
   cache.set(blockId, versioned);
   return versioned;
@@ -574,17 +551,8 @@ function applyPaintVersions(
   }
 }
 
-// Interior-pm keys are pure functions of the block's run pm layout; blocks are
-// stable objects within (and usually across) resolves, so a WeakMap keyed on
-// block identity makes the stamp O(1) for retained blocks.
 const pmInteriorCache = new WeakMap<object, string>();
 
-/**
- * Painter plan P5: stamp the interior-pm signature next to the (pm-free)
- * paint stamps. The painter's window remap tier shifts reused DOM in place
- * only when this key matched — equal stamps + equal fragment span + equal
- * interior offsets prove the drift is uniform; anything else rebuilds.
- */
 function stampPmInteriorVersion(
   item: Extract<ResolvedPaintItem, { kind: 'fragment' }>,
   blockMap: Map<string, BlockMapEntry>,
@@ -699,7 +667,6 @@ export function resolveFragmentItem(
   const version = fragmentSignature(fragment, blockVer);
   const layoutSourceIdentity = resolveFragmentLayoutIdentity(fragment, story);
 
-  // Route to kind-specific resolvers for types that carry extracted block/measure data.
   switch (fragment.kind) {
     case 'table': {
       const item = resolveTableItem(fragment as TableFragment, fragmentIndex, pageIndex, blockMap);
@@ -774,7 +741,6 @@ export function resolveFragmentItem(
         entry?.measure,
         listPageRefs?.measure,
       );
-      // para, list-item — existing generic resolution
       const item: ResolvedFragmentItem = {
         kind: 'fragment',
         id: resolveFragmentId(fragment),
@@ -800,8 +766,6 @@ export function resolveFragmentItem(
       if (sdtContainerKey != null) item.sdtContainerKey = sdtContainerKey;
       if (fragment.sourceAnchor != null) item.sourceAnchor = fragment.sourceAnchor;
 
-      // Pre-extract block/measure for para and list-item fragments so the painter
-      // can prefer resolved data over a blockLookup read.
       if (entry) {
         if (fragment.kind === 'para' && entry.block.kind === 'paragraph' && entry.measure.kind === 'paragraph') {
           item.block = paragraphPageRefs?.block ?? (entry.block as ParagraphBlock);
@@ -818,7 +782,6 @@ export function resolveFragmentItem(
         }
       }
 
-      // Pre-compute paragraph border data for between-border grouping
       const borders = resolveFragmentParagraphBorders(fragment, blockMap);
       if (borders) {
         item.paragraphBorders = borders;
@@ -870,7 +833,6 @@ function contiguousFragmentPageRange(
   return { firstPage, lastPage };
 }
 
-/** Resolve one page without scanning or resolving sibling pages. */
 export function resolvePage(input: ResolvePageInput): ResolvedPage {
   const { layout, page, pageIndex, blockMap, blockVersionCache, pageRefAnchorMap } = input;
   const fontSignature = input.fontSignature ?? '';
@@ -882,8 +844,6 @@ export function resolvePage(input: ResolvePageInput): ResolvedPage {
   return {
     id: `page-${pageIndex}`,
     index: pageIndex,
-    // Painter plan P5x: every page carries its resolve pass's epoch so the
-    // window painter can prove packets and extents share one layout pass.
     ...(layout.layoutEpoch != null ? { layoutEpoch: layout.layoutEpoch } : {}),
     columns: page.columns,
     columnRegions: page.columnRegions,

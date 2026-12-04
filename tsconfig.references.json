@@ -42,6 +42,9 @@
     },
     {
       "path": "packages/superdoc/tsconfig.types.json"
+    },
+    {
+      "path": "scripts/tsconfig.json"
     }
   ]
 }

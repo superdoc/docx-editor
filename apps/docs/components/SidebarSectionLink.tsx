@@ -7,7 +7,6 @@ import type { ReactNode } from 'react';
 type SidebarSectionLinkProps = {
   activePrefix: string;
   children: ReactNode;
-  excludeActivePrefix?: string;
   href: string;
 };
 
@@ -15,10 +14,9 @@ function matchesPath(pathname: string, prefix: string) {
   return pathname === prefix || pathname.startsWith(`${prefix}/`);
 }
 
-export function SidebarSectionLink({ activePrefix, children, excludeActivePrefix, href }: SidebarSectionLinkProps) {
+export function SidebarSectionLink({ activePrefix, children, href }: SidebarSectionLinkProps) {
   const pathname = usePathname();
-  const isActive =
-    matchesPath(pathname, activePrefix) && (excludeActivePrefix == null || !matchesPath(pathname, excludeActivePrefix));
+  const isActive = matchesPath(pathname, activePrefix);
 
   return (
     <Link

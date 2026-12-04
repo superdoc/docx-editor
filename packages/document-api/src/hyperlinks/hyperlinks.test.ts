@@ -16,10 +16,6 @@ import type {
   HyperlinkTarget,
 } from './hyperlinks.types.js';
 
-// ---------------------------------------------------------------------------
-// Test helpers
-// ---------------------------------------------------------------------------
-
 function makeAdapter(overrides: Partial<HyperlinksAdapter> = {}): HyperlinksAdapter {
   const defaultResult: HyperlinkMutationResult = {
     success: true,
@@ -80,10 +76,6 @@ function expectValidationError(fn: () => void, code: string, messagePattern?: Re
   }
 }
 
-// ---------------------------------------------------------------------------
-// hyperlinks.list
-// ---------------------------------------------------------------------------
-
 describe('executeHyperlinksList', () => {
   it('projects adapter-only story catalogs while preserving discovery data and future validation visibility', () => {
     const canonical: HyperlinksListResult = {
@@ -129,10 +121,6 @@ describe('executeHyperlinksList', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// hyperlinks.get
-// ---------------------------------------------------------------------------
-
 describe('executeHyperlinksGet', () => {
   it('delegates to adapter.get with valid target', () => {
     const adapter = makeAdapter();
@@ -163,10 +151,6 @@ describe('executeHyperlinksGet', () => {
     expectValidationError(() => executeHyperlinksGet(adapter, { target: badTarget }), 'INVALID_TARGET');
   });
 });
-
-// ---------------------------------------------------------------------------
-// hyperlinks.wrap
-// ---------------------------------------------------------------------------
 
 describe('executeHyperlinksWrap', () => {
   it('delegates to adapter.wrap with valid input', () => {
@@ -210,10 +194,6 @@ describe('executeHyperlinksWrap', () => {
     expect(adapter.wrap).toHaveBeenCalledTimes(1);
   });
 });
-
-// ---------------------------------------------------------------------------
-// hyperlinks.insert
-// ---------------------------------------------------------------------------
 
 describe('executeHyperlinksInsert', () => {
   it('delegates to adapter.insert with valid input and target', () => {
@@ -263,10 +243,6 @@ describe('executeHyperlinksInsert', () => {
     );
   });
 });
-
-// ---------------------------------------------------------------------------
-// hyperlinks.patch
-// ---------------------------------------------------------------------------
 
 describe('executeHyperlinksPatch', () => {
   it('delegates to adapter.patch with valid input', () => {
@@ -324,10 +300,6 @@ describe('executeHyperlinksPatch', () => {
     );
   });
 });
-
-// ---------------------------------------------------------------------------
-// hyperlinks.remove
-// ---------------------------------------------------------------------------
 
 describe('executeHyperlinksRemove', () => {
   it('delegates to adapter.remove with valid input', () => {

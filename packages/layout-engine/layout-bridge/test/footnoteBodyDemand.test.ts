@@ -1,21 +1,3 @@
-/**
- * SD-3049: Body break decisions consult footnote demand for refs anchored on this page.
- *
- * Today the body paginator's only footnote signal is `footnoteReservedByPageIndex`,
- * a uniform per-page bottom-margin add-on derived from the previous pass's plan.
- * On pass 1 this is empty, so the body fills the whole page; a ref + footnote body
- * land near the page bottom; the reserve loop then claws back space, leaving a
- * visible blank gap between the body's last fragment and the footnote separator.
- *
- * After SD-3049, when a fragment carrying a footnote ref is committed the paginator
- * accumulates that footnote's measured body height into a per-page demand counter
- * and uses it in the break decision. Body packs tight to "next-line + cumulative
- * footnote demand exceeds page bottom".
- *
- * Verified target: body→separator gap stays within the legitimate separator overhead
- * (≤ 28px = separatorSpacingBefore 12 + dividerHeight 6 + topPadding 6 + 4px slack).
- */
-
 import { describe, it, expect, vi } from 'vite-plus/test';
 import type { FlowBlock, Measure } from '@superdoc/contracts';
 import { incrementalLayout } from '../src/incrementalLayout';
@@ -43,27 +25,8 @@ const makeMeasure = (lineHeight: number, lineCount: number): Measure => ({
 
 describe('SD-3049: body break consults anchored footnote demand', () => {
   it('packs body tight to the separator when footnote demand is known up-front', async () => {
-    // Page geometry:
-    //   pageHeight = 600 + 144 = 744; margins top=72 bottom=72 → body region = 600px
-    //   line height = 20 → 30 body lines fill the page exactly
-    // Document:
-    //   30 single-line body paragraphs, with a footnote ref in body line 25
-    //   footnote = 5 lines × 12 = 60px, plus ~24px separator overhead
-    // Today (post-hoc reserve, pass 1 with no signal):
-    //   pass 1: body fills 30 lines, ref ends up on page 1
-    //   plan computes ~84px reserve for page 1
-    //   pass 2: body capped at 600 - 84 = 516px → 25 lines (25*20=500, 26 doesn't fit)
-    //   ref still on page 1 (it's at line 25), body bottom ≈ 500 + topMargin
-    //   separator at body-bottom + 12 (separatorSpacingBefore) = ~512 + topMargin
-    //   reserve area ends near page bottom
-    //   GAP between body line 25 bottom and separator: ~12px legit + however much was clawed back
-    //   Actually with all 25 lines fitting, the gap is the legit overhead. So this test may need
-    //   a different shape to expose the bug.
-    //
-    // Better shape: ref in middle of doc with a LONG footnote so capping is sharp.
-
     const BODY_LINES = 25;
-    const FOOTNOTE_LINES = 8; // 96px content + ~24px overhead = ~120px reserve
+    const FOOTNOTE_LINES = 8;
     const LINE_H = 20;
 
     let pos = 0;
@@ -73,7 +36,6 @@ describe('SD-3049: body break consults anchored footnote demand', () => {
       blocks.push(makeParagraph(`body-${i}`, text, pos));
       pos += text.length + 1;
     }
-    // Ref inside body line 5 (early, so its demand is known well before page fills)
     const refBlockIdx = 4;
     const refBlock = blocks[refBlockIdx];
     const refPos = (refBlock.kind === 'paragraph' ? (refBlock.runs?.[0]?.pmStart ?? 0) : 0) + 2;
@@ -105,8 +67,6 @@ describe('SD-3049: body break consults anchored footnote demand', () => {
     const page1 = result.layout.pages[0];
     expect(page1).toBeTruthy();
 
-    // Compute body bottom Y on page 1. ParaFragment doesn't carry an explicit
-    // `height` field — derive from `y + (toLine - fromLine) * lineHeight`.
     const bodyMaxBottom = page1.fragments
       .filter((f) => !String(f.blockId).startsWith('footnote-'))
       .reduce((max, f) => {
@@ -117,7 +77,6 @@ describe('SD-3049: body break consults anchored footnote demand', () => {
         return Math.max(max, y + lineCount * LINE_H);
       }, 0);
 
-    // Find the separator fragment's top Y on page 1.
     const sepFrag = page1.fragments.find((f) => String(f.blockId).startsWith('footnote-separator'));
     const sepTop = (sepFrag as { y?: number } | undefined)?.y ?? Infinity;
 
@@ -275,11 +234,6 @@ describe('SD-3049: body break consults anchored footnote demand', () => {
   });
 
   it('does not double-count demand when the same footnote id is referenced twice on a page', async () => {
-    // Two refs to footnote id `1` on the same page must contribute its body
-    // height once — the rendered footnote band dedupes per page, so the body
-    // paginator must too. Otherwise the page reserves 2× the real demand and
-    // leaves phantom whitespace above the separator.
-
     const BODY_LINES = 25;
     const LINE_H = 20;
     const FOOTNOTE_LINES = 5;
@@ -342,12 +296,6 @@ describe('SD-3049: body break consults anchored footnote demand', () => {
   });
 
   it('does not re-charge block demand on continuation pages of a multi-page paragraph', async () => {
-    // A single long paragraph carries one footnote ref. The footnote band
-    // only renders on the page that holds the ref's line — continuation pages
-    // must not get the demand subtracted from their effective body region, or
-    // they pack 13–15 lines instead of 20 and the document ends up with
-    // unnecessary extra pages.
-
     const PARAGRAPH_LINES = 50;
     const LINE_H = 20;
     const FOOTNOTE_LINES = 5;
@@ -383,23 +331,10 @@ describe('SD-3049: body break consults anchored footnote demand', () => {
       measureBlock,
     );
 
-    // 50 lines × 20 = 1000px. Body region per page = 400px. Footnote band on
-    // page 1 reduces P1 capacity; P2+ are unconstrained.
-    //
-    // Baseline outcome (no preferred-reserve scorer acceptance): 3 pages.
-    // Per-page-recharge bug (now fixed): 4 pages.
-    //
-    // SD-2656: with the +1-page-if-eliminates-split
-    // relaxation, the scorer now accepts a one-page growth to fully fit the
-    // 5-line footnote on the anchor page (previously split). New outcome is 4
-    // pages — the same as the recharge bug numerically but for a different,
-    // intentional reason (split-elimination). This test still guards against
-    // per-page recharge: anything > 4 pages would indicate recharge regression.
     expect(result.layout.pages.length).toBeLessThanOrEqual(4);
   });
 
   it('does not change layout when document has no footnotes (no-op invariant)', async () => {
-    // Regression guard: the new code path must not affect layouts without footnotes.
     const BODY_LINES = 50;
     const LINE_H = 20;
     let pos = 0;
@@ -423,8 +358,6 @@ describe('SD-3049: body break consults anchored footnote demand', () => {
       measureBlock,
     );
 
-    // 50 body lines × 20px = 1000px. Body region per page = 600px → 30 lines per page.
-    // Expect: 2 pages exactly, with no fragment kind starting "footnote-".
     expect(result.layout.pages.length).toBe(2);
     for (const page of result.layout.pages) {
       for (const f of page.fragments) {

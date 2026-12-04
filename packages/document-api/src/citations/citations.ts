@@ -33,10 +33,6 @@ import type {
   BibliographyMutationResult,
 } from './citations.types.js';
 
-// ---------------------------------------------------------------------------
-// Adapter / API interfaces
-// ---------------------------------------------------------------------------
-
 export interface CitationsApi {
   list(query?: CitationListInput): CitationsListResult;
   get(input: CitationGetInput): CitationInfo;
@@ -62,10 +58,6 @@ export interface CitationsApi {
 }
 
 export type CitationsAdapter = CitationsApi;
-
-// ---------------------------------------------------------------------------
-// Validation helpers
-// ---------------------------------------------------------------------------
 
 function validateCitationTarget(target: unknown, operationName: string): asserts target is CitationAddress {
   assertTargetPresent(target, operationName);
@@ -106,10 +98,6 @@ function validateBibliographyTarget(target: unknown, operationName: string): ass
     );
   }
 }
-
-// ---------------------------------------------------------------------------
-// Execute wrappers: Citations (inline references)
-// ---------------------------------------------------------------------------
 
 export function executeCitationsList(adapter: CitationsAdapter, query?: CitationListInput): CitationsListResult {
   return adapter.list(query);
@@ -156,10 +144,6 @@ export function executeCitationsRemove(
   return adapter.remove(input, normalizeMutationOptions(options));
 }
 
-// ---------------------------------------------------------------------------
-// Execute wrappers: Citation Sources
-// ---------------------------------------------------------------------------
-
 export function executeCitationSourcesList(
   adapter: CitationsAdapter,
   query?: CitationSourceListInput,
@@ -203,10 +187,6 @@ export function executeCitationSourcesRemove(
   validateCitationSourceTarget(input.target, 'citations.sources.remove');
   return adapter.sources.remove(input, normalizeMutationOptions(options));
 }
-
-// ---------------------------------------------------------------------------
-// Execute wrappers: Bibliography
-// ---------------------------------------------------------------------------
 
 export function executeBibliographyGet(adapter: CitationsAdapter, input: BibliographyGetInput): BibliographyInfo {
   validateBibliographyTarget(input.target, 'citations.bibliography.get');

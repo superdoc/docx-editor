@@ -3,7 +3,9 @@ import type { PropType, Ref } from 'vue';
 import IconGridRow from './IconGridRow.vue';
 import type { ColorOption } from './IconGridRow.vue';
 import DropIcon from '@superdoc/common/icons/droplet-slash.svg?raw';
+import { useSuperDocI18n } from '../../../composables/use-superdoc-i18n.js';
 const emit = defineEmits(['select', 'clickoutside']);
+const { t } = useSuperDocI18n();
 const props = defineProps({
   icons: {
     type: Array as PropType<ColorOption[][]>,
@@ -34,17 +36,17 @@ const handleSelect = (option: string) => {
       v-if="hasNoneIcon"
       class="none-option"
       role="menuitem"
-      aria-label="Clear color selection"
+      :aria-label="t('toolbar.colorNoneAriaLabel')"
       @click="handleSelect('none')"
     >
       <span v-html="DropIcon" class="none-icon"></span>
-      None
+      {{ t('toolbar.colorNone') }}
     </div>
     <div class="option-grid-ctn">
       <IconGridRow :icons="icons" :active-color="activeColor" @select="handleSelect" />
 
       <template v-if="customIcons?.flat().length">
-        <span class="option-grid-ctn__subtitle">Custom colors</span>
+        <span class="option-grid-ctn__subtitle">{{ t('toolbar.customColors') }}</span>
 
         <IconGridRow :icons="customIcons" :active-color="activeColor" @select="handleSelect" />
       </template>

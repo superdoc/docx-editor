@@ -1,13 +1,5 @@
-// Non-mutating drift check (CI-safe): fails if the committed src/bundled-families.ts no longer
-// matches @superdoc/font-system's runtime curation set (getBundledFamilyNames). Guards the
-// Verdana-bug class - a font-offerings change that regenerates the list in a CI working tree but
-// merges without the committed update, so the published list silently drifts.
-//
-// Inside the monorepo a missing font-system source is a failure, not a skip: skipping there would
-// make this check green while checking nothing. Outside it, absence is expected. See
-// `font-system-source.mjs`.
 import { pathToFileURL } from 'node:url';
-import { FONT_SYSTEM_OFFERINGS, resolveFontSystemPath } from './font-system-source.mjs';
+import { FONT_SYSTEM_OFFERINGS, resolveFontSystemPath } from './font-system-source.mts';
 import { BUNDLED_FAMILY_NAMES } from '../src/bundled-families';
 
 const source = resolveFontSystemPath(FONT_SYSTEM_OFFERINGS, 'source');
@@ -20,9 +12,6 @@ if (!source.ok) {
   process.exit(1);
 }
 
-// The path is resolved above rather than written literally, so a move updates one
-// constant instead of this specifier too. Importing by file URL keeps it working
-// from any cwd.
 const { getBundledFamilyNames } = await import(pathToFileURL(FONT_SYSTEM_OFFERINGS).href);
 const expected = [...getBundledFamilyNames()].sort();
 const committed = [...BUNDLED_FAMILY_NAMES].sort();

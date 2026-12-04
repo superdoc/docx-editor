@@ -1,27 +1,5 @@
-// v2-keyboard-005 — Durable public routes for the v2 shell/session/reference
-// keyboard shortcuts.
-//
-// The keyboard trigger plumbing lives in `@superdoc/v2-host`
-// (`bindV2SessionShortcuts`). This module supplies the SHELL/PUBLIC routes those
-// shortcuts call, so the keyboard layer never reaches V1 editor internals:
-//
-//   • toolbar focus  -> shell chrome (the built-in toolbar container)
-//   • field update   -> the public Document API reference workflow facade
-//   • page-field      -> the built-in page-number command for PAGE; the public
-//                        Document API `fields.insert` workflow for NUMPAGES
-//
-// Header/footer focus and Escape session exit are intentionally NOT provided:
-// the public V2 host exposes no story-focus or session-exit seam yet, so those
-// routes stay absent and the binder fails closed with a stable diagnostic rather
-// than fabricating behavior.
-
 import { isPlainObject } from '../../../helpers/object-guards.js';
 
-/**
- * The narrow slice of the public Document API facade (`activeEditor.doc`) the
- * reference shortcuts route through. Every method is optional so capability is
- * detected per facade rather than assumed.
- */
 interface ReferenceDocumentApi {
   selection?: {
     current?: (input?: unknown) => unknown;
@@ -56,31 +34,25 @@ interface SessionShortcutRoutes {
   insertPageField?: (kind: 'page' | 'numpages') => RouteReturn;
 }
 
-/** The built-in page-number command as the shortcut sees it. */
 interface PageNumberCommandRoute {
-  /** Whether the command can insert at the current selection. */
   isEnabled: () => boolean;
-  /** Run the command as a first-party UI action. */
   execute: () => Promise<unknown>;
 }
 
 interface CreateV2SessionShortcutRoutesDeps {
-  /** Resolve the live toolbar container element for this SuperDoc instance. */
   resolveToolbarElement: () => HTMLElement | null | undefined;
-  /** Resolve the live public Document API facade, or null when unavailable. */
   getDocumentApi: () => ReferenceDocumentApi | null | undefined;
-  /** Scope each first-party mutation after its asynchronous list has resolved. */
-  runReferenceMutation?: (memberPath: 'toc.update' | 'fields.rebuild' | 'index.rebuild', input: unknown) => unknown;
-  /**
-   * The built-in page-number command. When present, the PAGE shortcut runs it,
-   * so the shortcut and the toolbar control insert and place the caret the same way.
-   */
+  refreshFields?: () => Promise<boolean>;
+  runReferenceMutation?: (
+    memberPath: 'toc.update' | 'fields.rebuild' | 'index.rebuild' | 'fields.insert',
+    input: unknown,
+  ) => unknown;
+  captureTotalPageCountContext?: () => (() => boolean) | null;
   pageNumberCommand?: PageNumberCommandRoute;
 }
 
 const TOOLBAR_FOCUS_SELECTOR = '.superdoc-toolbar';
 
-/** Normalize a public list result (`{ items: [...] }` or an array) to an array. */
 function listItems(result: unknown): unknown[] {
   if (Array.isArray(result)) return result;
   if (result && typeof result === 'object' && Array.isArray((result as { items?: unknown[] }).items)) {
@@ -89,10 +61,6 @@ function listItems(result: unknown): unknown[] {
   return [];
 }
 
-/** A best-effort update target derived from a listed reference item. The durable
- *  `address` (carrying the node id that `toc.update` / `fields.rebuild` resolve
- *  against) is preferred over the ephemeral `handle` ref, which those ops cannot
- *  resolve. */
 function targetOf(item: unknown): unknown {
   if (item && typeof item === 'object') {
     const record = item as Record<string, unknown>;
@@ -121,17 +89,9 @@ function isHeaderFooterStory(story: unknown): boolean {
   );
 }
 
-function resolveCurrentHeaderFooterTextTarget(doc: ReferenceDocumentApi): SessionShortcutRouteResult & {
+function resolveHeaderFooterTextTarget(currentSelection: unknown): SessionShortcutRouteResult & {
   target?: { kind: 'text'; segments: unknown[]; story?: unknown };
 } {
-  if (!isFn(doc.selection?.current)) return { handled: false, reason: 'page-field-selection-unavailable' };
-  let currentSelection: unknown;
-  try {
-    currentSelection = doc.selection.current({ includeText: false });
-  } catch {
-    return { handled: false, reason: 'page-field-selection-unavailable' };
-  }
-  if (isPromiseLike(currentSelection)) return { handled: false, reason: 'page-field-selection-async' };
   if (!isPlainObject(currentSelection) || !isTextTarget(currentSelection.target)) {
     return { handled: false, reason: 'page-field-selection-unavailable' };
   }
@@ -141,12 +101,6 @@ function resolveCurrentHeaderFooterTextTarget(doc: ReferenceDocumentApi): Sessio
   return { handled: true, target: currentSelection.target };
 }
 
-/**
- * List reference entries through the facade and rebuild/update each. Runs async
- * and best-effort: list/update may be sync or Promise-returning, and any
- * rejection is swallowed (the durability of the result is proven separately by
- * the Labs reference-workflow rows, not by this keyboard route).
- */
 function runListThenApply(
   list: (() => unknown) | undefined,
   apply: ((input: unknown) => unknown) | undefined,
@@ -158,19 +112,13 @@ function runListThenApply(
       for (const item of listItems(result)) {
         try {
           void Promise.resolve(apply({ target: targetOf(item) })).catch(() => {});
-        } catch {
-          /* best-effort per item */
-        }
+        } catch {}
       }
     })
     .catch(() => {});
   return true;
 }
 
-/**
- * Build the durable session/reference shortcut routes. Returned routes match the
- * `SessionShortcutRoutes` shape consumed by `bindV2SessionShortcuts`.
- */
 export function createV2SessionShortcutRoutes(deps: CreateV2SessionShortcutRoutesDeps): SessionShortcutRoutes {
   const focusToolbar = (): RouteReturn => {
     const container = deps.resolveToolbarElement();
@@ -189,7 +137,6 @@ export function createV2SessionShortcutRoutes(deps: CreateV2SessionShortcutRoute
   const updateFields = (): RouteReturn => {
     const doc = deps.getDocumentApi();
     if (!doc) return { handled: false, reason: 'document-api-unavailable' };
-    // V1 `F9`: update TOCs first, then stat/reference fields, then indexes.
     const apply = (
       memberPath: 'toc.update' | 'fields.rebuild' | 'index.rebuild',
       mutation: ((input: unknown) => unknown) | undefined,
@@ -199,7 +146,12 @@ export function createV2SessionShortcutRoutes(deps: CreateV2SessionShortcutRoute
             deps.runReferenceMutation ? deps.runReferenceMutation(memberPath, input) : mutation(input)
         : undefined;
     let ran = runListThenApply(doc.toc?.list, apply('toc.update', doc.toc?.update));
-    ran = runListThenApply(doc.fields?.list, apply('fields.rebuild', doc.fields?.rebuild)) || ran;
+    if (deps.refreshFields && isFn(doc.fields?.list) && isFn(doc.fields?.rebuild)) {
+      void deps.refreshFields().catch(() => {});
+      ran = true;
+    } else {
+      ran = runListThenApply(doc.fields?.list, apply('fields.rebuild', doc.fields?.rebuild)) || ran;
+    }
     ran = runListThenApply(doc.index?.list, apply('index.rebuild', doc.index?.rebuild)) || ran;
     return ran ? true : { handled: false, reason: 'field-update-workflow-unavailable' };
   };
@@ -213,17 +165,36 @@ export function createV2SessionShortcutRoutes(deps: CreateV2SessionShortcutRoute
     const doc = deps.getDocumentApi();
     if (!doc) return { handled: false, reason: 'document-api-unavailable' };
     if (!isFn(doc.fields?.insert)) return { handled: false, reason: 'page-field-insert-unavailable' };
-    const target = resolveCurrentHeaderFooterTextTarget(doc);
-    if (!target.handled || !target.target) {
-      return { handled: false, reason: target.reason ?? 'page-field-context-unavailable' };
-    }
-    const instruction = kind === 'page' ? 'PAGE' : 'NUMPAGES';
+    if (!isFn(doc.selection?.current)) return { handled: false, reason: 'page-field-selection-unavailable' };
     try {
-      const result = doc.fields!.insert!({
-        at: target.target,
-        instruction,
-        mode: 'raw',
-      });
+      const isCurrent = kind === 'numpages' ? deps.captureTotalPageCountContext?.() : undefined;
+      if (isCurrent === null) return { handled: false, reason: 'page-field-context-unavailable' };
+      const selection = doc.selection.current({ includeText: false });
+      if (isPromiseLike(selection)) {
+        if (!isCurrent) return { handled: false, reason: 'page-field-selection-async' };
+        void selection
+          .then((info) => {
+            if (!isCurrent()) return;
+            const { target } = resolveHeaderFooterTextTarget(info);
+            if (!target) return;
+            const input = { at: target, instruction: 'NUMPAGES', mode: 'raw' };
+            return deps.runReferenceMutation
+              ? deps.runReferenceMutation('fields.insert', input)
+              : doc.fields?.insert?.(input);
+          })
+          .catch(() => {});
+        return true;
+      }
+      const target = resolveHeaderFooterTextTarget(selection);
+      if (!target.handled || !target.target) {
+        return { handled: false, reason: target.reason ?? 'page-field-context-unavailable' };
+      }
+      const instruction = kind === 'page' ? 'PAGE' : 'NUMPAGES';
+      const input = { at: target.target, instruction, mode: 'raw' };
+      const result =
+        kind === 'numpages' && deps.runReferenceMutation
+          ? deps.runReferenceMutation('fields.insert', input)
+          : doc.fields.insert(input);
       if (isPromiseLike(result)) {
         void result.catch(() => {});
       } else if (isPlainObject(result) && result.success === false) {

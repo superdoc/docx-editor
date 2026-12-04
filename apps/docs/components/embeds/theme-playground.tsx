@@ -119,8 +119,6 @@ function toThemeConfig(draft: ThemeDraft): ThemeConfig {
     },
     radius: draft.radius,
     vars: {
-      // Keep the document page independent of the UI surface: `--sd-layout-page-bg` otherwise
-      // inherits `--sd-ui-bg` and a dark Surface token repaints pages behind unchanged text.
       '--sd-layout-page-bg': '#ffffff',
       ...(draft.overrideToolbarBackground ? { '--sd-ui-toolbar-bg': draft.toolbarBackground } : {}),
     },
@@ -128,7 +126,6 @@ function toThemeConfig(draft: ThemeDraft): ThemeConfig {
 }
 
 function renderThemeCode(draft: ThemeDraft) {
-  // The page pin is always emitted: it is what keeps `colors.bg` from repainting document pages.
   const variableOverride = draft.overrideToolbarBackground
     ? `\n  vars: { '--sd-layout-page-bg': '#ffffff', '--sd-ui-toolbar-bg': '${draft.toolbarBackground}' },`
     : `\n  vars: { '--sd-layout-page-bg': '#ffffff' },`;
@@ -286,8 +283,6 @@ export function ThemePlayground() {
         },
         onContentError: () => {
           if (!isCurrent()) return;
-          // Also covers failures while updating, so it can arrive after onReady with the
-          // reader's edits in the session. Only a failure to open justifies destroying it.
           if (readyRef.current) {
             setMessage('The Editor could not apply that change. Your edits are still here.');
             return;
@@ -408,10 +403,6 @@ export function ThemePlayground() {
       },
     });
 
-    // A built-in toolbar dropdown teleports its menu to <body>, above the surface host and
-    // outside the inert regions below, so it would stay interactive over this modal. Dismissing
-    // it after openSurface() is deliberate: the manager assigns activeDialog synchronously, and
-    // SurfaceHost's floating handlers defer once a dialog holds the slot.
     document.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'Escape' }));
 
     dialogRef.current = handle;
@@ -421,16 +412,10 @@ export function ThemePlayground() {
       if (dialogRef.current !== handle) return;
       dialogRef.current = null;
       setIsDialogOpen(false);
-      // SurfaceDialog restores focus while this opener is still inside the inert region, so that
-      // call cannot land. Hand the restore to the layout effect below, which runs after React has
-      // committed the cleared `inert`.
       restoreOpenerFocusRef.current = true;
     });
   }
 
-  // A promise callback's state update renders in a later task, so a microtask queued beside it
-  // still sees the inert region and its focus() is dropped. Restoring here runs after the commit
-  // that clears `inert`.
   useLayoutEffect(() => {
     if (isDialogOpen || !restoreOpenerFocusRef.current) return;
     restoreOpenerFocusRef.current = false;
@@ -459,7 +444,6 @@ export function ThemePlayground() {
     root.dataset.fullscreen = 'true';
     try {
       await document.documentElement.requestFullscreen();
-      // The request can settle after an unmount, which has already run the only cleanup.
       if (!mountedRef.current) {
         void document.exitFullscreen().catch(() => {});
         return;
@@ -490,12 +474,6 @@ export function ThemePlayground() {
         onExpandedChange={setIsPreviewExpanded}
         toggleDisabled={isDialogOpen}
       >
-        {/*
-          SurfaceDialog traps Tab and Escape only on keydowns bubbling through its backdrop,
-          and the teleported backdrop is clipped to the Editor viewport. Everything outside it
-          has to be unreachable while the modal is open, not merely disabled one control at a
-          time.
-        */}
         <div className='sd-theme-playground-controls' inert={isDialogOpen}>
           <div className='sd-theme-playground-presets' role='group' aria-label='Theme preset'>
             {(Object.keys(presets) as ThemePresetId[]).map((presetId) => (
@@ -580,7 +558,6 @@ export function ThemePlayground() {
             zoom={zoom}
           />
         </div>
-        {/* The generated toolbar buttons are focusable siblings of the clipped backdrop. */}
         <div className='sd-theme-playground-toolbar' inert={isDialogOpen} ref={toolbarRef} />
 
         {error ? (
@@ -593,7 +570,6 @@ export function ThemePlayground() {
         ) : null}
 
         <div className='sd-theme-playground-canvas' ref={mountRef} />
-        {/* The generated block renders its own Copy Text button, another focusable sibling. */}
         <div inert={isDialogOpen}>
           <DynamicCodeBlock
             code={generatedCode}

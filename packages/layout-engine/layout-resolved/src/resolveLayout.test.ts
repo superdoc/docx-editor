@@ -868,7 +868,6 @@ describe('resolveLayout', () => {
     const measures: Measure[] = [{ kind: 'paragraph', lines: [{ lineHeight: 20 }] } as any];
 
     it('two documents mapping the same family differently get different paint-reuse versions', () => {
-      // Two real per-document resolvers, same logical family mapped to different physical fonts.
       const docA = createFontResolver();
       docA.map('Georgia', 'Gelasio');
       const docB = createFontResolver();
@@ -877,7 +876,6 @@ describe('resolveLayout', () => {
       const rA = resolveLayout({ layout, flowMode: 'paginated', blocks, measures, fontSignature: docA.signature });
       const rB = resolveLayout({ layout, flowMode: 'paginated', blocks, measures, fontSignature: docB.signature });
 
-      // Identical logical content; different mappings must not reuse each other's painted DOM.
       expect(rA.blockVersions?.p1).not.toBe(rB.blockVersions?.p1);
     });
 
@@ -949,7 +947,6 @@ describe('resolveLayout', () => {
         blockId: 'p1',
         fragmentIndex: 0,
       });
-      // Verify resolved paragraph content is populated
       expect((item as any).content).toBeDefined();
       expect((item as any).content.lines).toHaveLength(2);
     });
@@ -985,7 +982,6 @@ describe('resolveLayout', () => {
       ];
 
       const result = resolveLayout({ layout, flowMode: 'paginated', blocks, measures });
-      // Should use fragment.lines (54) not measure.lines (40)
       expect(result.pages[0].items[0].height).toBe(54);
     });
 
@@ -1017,7 +1013,6 @@ describe('resolveLayout', () => {
         height: 250,
         zIndex: 5,
       });
-      // PR7: verify pre-extracted block
       expect(item.block).toBe(imageBlock);
     });
 
@@ -1056,7 +1051,6 @@ describe('resolveLayout', () => {
         height: 150,
         zIndex: 3,
       });
-      // PR7: verify pre-extracted block
       expect(item.block).toBe(drawingBlock);
     });
 
@@ -1171,9 +1165,7 @@ describe('resolveLayout', () => {
       expect(item.fragmentKind).toBe('table');
       expect(item.block).toBe(tableBlock);
       expect(item.measure).toBe(tableMeasure);
-      // cellSpacingPx: measure has no cellSpacingPx, falls back to getCellSpacingPx(block.attrs.cellSpacing)
       expect(item.cellSpacingPx).toBe(4);
-      // effectiveColumnWidths: no fragment.columnWidths, so uses measure.columnWidths
       expect(item.effectiveColumnWidths).toEqual([200, 268]);
     });
 
@@ -1211,7 +1203,6 @@ describe('resolveLayout', () => {
         measures: [tableMeasure as any],
       });
       const item = result.pages[0].items[0] as import('@superdoc/contracts').ResolvedTableItem;
-      // measure.cellSpacingPx (7) takes precedence over block.attrs.cellSpacing (10)
       expect(item.cellSpacingPx).toBe(7);
     });
 
@@ -1692,8 +1683,6 @@ describe('resolveLayout', () => {
         blocks: [tableBlock as any],
         measures: [tableMeasure as any],
       });
-      // Table items carry block/measure as ResolvedTableItem typed fields.
-      // They should NOT use the optional ResolvedFragmentItem.block path (no fall-through to the default branch).
       const item = result.pages[0].items[0] as import('@superdoc/contracts').ResolvedTableItem;
       expect(item.fragmentKind).toBe('table');
       expect(item.block).toBe(tableBlock);
@@ -2167,9 +2156,7 @@ describe('resolveLayout', () => {
 
       const result = resolveLayout({ layout, flowMode: 'paginated', blocks, measures });
       const content = (result.pages[0].items[0] as any).content;
-      // First line: textIndent = -36 (firstLine(0) - hanging(36))
       expect(content.lines[0].textIndentPx).toBe(-36);
-      // Body line: paddingLeft = hanging value
       expect(content.lines[1].paddingLeftPx).toBe(36);
     });
 
@@ -2201,10 +2188,8 @@ describe('resolveLayout', () => {
 
       const result = resolveLayout({ layout, flowMode: 'paginated', blocks, measures });
       const content = (result.pages[0].items[0] as any).content;
-      // First line: paddingLeft = leftIndent, textIndent = firstLine
       expect(content.lines[0].paddingLeftPx).toBe(36);
       expect(content.lines[0].textIndentPx).toBe(72);
-      // Body line: paddingLeft = leftIndent, no textIndent
       expect(content.lines[1].paddingLeftPx).toBe(36);
       expect(content.lines[1].textIndentPx).toBe(0);
     });
@@ -2237,7 +2222,6 @@ describe('resolveLayout', () => {
 
       const result = resolveLayout({ layout, flowMode: 'paginated', blocks, measures });
       const line0 = (result.pages[0].items[0] as any).content.lines[0];
-      // suppressFirstLineIndent means firstLineOffset = 0, so textIndent = 0
       expect(line0.textIndentPx).toBe(0);
     });
 
@@ -2273,7 +2257,7 @@ describe('resolveLayout', () => {
       const result = resolveLayout({ layout, flowMode: 'paginated', blocks, measures });
       const content = (result.pages[0].items[0] as any).content;
       expect(content.lines[0].skipJustify).toBe(false);
-      expect(content.lines[1].skipJustify).toBe(true); // last line of last fragment
+      expect(content.lines[1].skipJustify).toBe(true);
     });
 
     it('does not skip justify when continuesOnNext', () => {
@@ -2643,11 +2627,6 @@ describe('resolveLayout', () => {
         id,
         runs: [{ kind: 'text', text: 'RTL list item' }],
         attrs: {
-          // SD-2778: use directionContext so this test only passes through the
-          // new helper-driven typed path. The pre-migration code read
-          // attrs.direction directly, so the prior `direction: 'rtl'` fixture
-          // would have passed against the old implementation too and didn't
-          // actually prove the migration.
           directionContext: { inlineDirection: 'rtl', writingMode: 'horizontal-tb' },
           indent: { right, hanging: -24 },
           wordLayout: {
@@ -2811,7 +2790,6 @@ describe('resolveLayout', () => {
 
       const result = resolveLayout({ layout, flowMode: 'paginated', blocks, measures });
       const line0 = (result.pages[0].items[0] as any).content.lines[0];
-      // availableWidth = fragment.width - max(0, left) - max(0, right) = 468 - 36 - 36 = 396
       expect(line0.availableWidth).toBe(396);
     });
 
@@ -2843,12 +2821,8 @@ describe('resolveLayout', () => {
 
       const result = resolveLayout({ layout, flowMode: 'paginated', blocks, measures });
       const content = (result.pages[0].items[0] as any).content;
-      // First line: textIndent = -160 (firstLine(0) - hanging(160))
-      // availableWidth should account for the negative textIndent:
-      // base = 468 - max(0, 160) = 308, then adjusted by -(-160) = 308 + 160 = 468
       expect(content.lines[0].textIndentPx).toBe(-160);
       expect(content.lines[0].availableWidth).toBe(468);
-      // Body line: no textIndent adjustment, availableWidth stays at base
       expect(content.lines[1].textIndentPx).toBe(0);
       expect(content.lines[1].availableWidth).toBe(308);
     });
@@ -2881,11 +2855,8 @@ describe('resolveLayout', () => {
 
       const result = resolveLayout({ layout, flowMode: 'paginated', blocks, measures });
       const content = (result.pages[0].items[0] as any).content;
-      // First line: textIndent = 72 (firstLine(72) - hanging(0))
-      // availableWidth should be reduced: base = 468 - 36 = 432, then 432 - 72 = 360
       expect(content.lines[0].textIndentPx).toBe(72);
       expect(content.lines[0].availableWidth).toBe(360);
-      // Body line: no textIndent, availableWidth = 468 - 36 = 432
       expect(content.lines[1].textIndentPx).toBe(0);
       expect(content.lines[1].availableWidth).toBe(432);
     });
@@ -2908,8 +2879,6 @@ describe('resolveLayout', () => {
           attrs: { indent: { left: 160, hanging: 160 } },
         },
       ];
-      // The measurer sets maxWidth = contentWidth - firstLineOffset = (468-160) - (-160) = 468
-      // but Math.min(468, fallback=308) clamps it to 308. The textIndent adjustment restores it.
       const measures: Measure[] = [
         {
           kind: 'paragraph',
@@ -2920,7 +2889,6 @@ describe('resolveLayout', () => {
 
       const result = resolveLayout({ layout, flowMode: 'paginated', blocks, measures });
       const content = (result.pages[0].items[0] as any).content;
-      // First line: min(468, 308) = 308, then adjusted by -(-160) = 468
       expect(content.lines[0].textIndentPx).toBe(-160);
       expect(content.lines[0].availableWidth).toBe(468);
     });
@@ -3027,10 +2995,7 @@ describe('resolveLayout', () => {
 
       const result = resolveLayout({ layout, flowMode: 'paginated', blocks, measures });
       const content = (result.pages[0].items[0] as any).content;
-      // List first line: textIndentPx should be 0 (list marker occupies the hanging region),
-      // so availableWidth should NOT be adjusted for hanging indent.
       expect(content.lines[0].textIndentPx).toBe(0);
-      // base = 468 - max(0, 36) = 432 — stays at 432, no hanging indent adjustment
       expect(content.lines[0].availableWidth).toBe(432);
     });
 
@@ -3076,16 +3041,12 @@ describe('resolveLayout', () => {
       ];
 
       const result = resolveLayout({ layout, flowMode: 'paginated', blocks, measures });
-      // Page 1: first line of paragraph — gets hanging indent adjustment
       const page1Content = (result.pages[0].items[0] as any).content;
       expect(page1Content.lines[0].textIndentPx).toBe(-160);
       expect(page1Content.lines[0].availableWidth).toBe(468);
 
-      // Page 2: continuation fragment — first line here is NOT the paragraph's first line,
-      // so textIndentPx should be 0 and availableWidth should NOT be adjusted.
       const page2Content = (result.pages[1].items[0] as any).content;
       expect(page2Content.lines[0].textIndentPx).toBe(0);
-      // base = 468 - max(0, 160) = 308 — no adjustment
       expect(page2Content.lines[0].availableWidth).toBe(308);
     });
 
@@ -3117,8 +3078,6 @@ describe('resolveLayout', () => {
 
       const result = resolveLayout({ layout, flowMode: 'paginated', blocks, measures });
       const content = (result.pages[0].items[0] as any).content;
-      // suppressFirstLineIndent zeroes the firstLineOffset, so textIndent = 0
-      // and availableWidth stays at base = 468 - max(0, 160) = 308
       expect(content.lines[0].textIndentPx).toBe(0);
       expect(content.lines[0].availableWidth).toBe(308);
     });
@@ -3141,7 +3100,6 @@ describe('resolveLayout', () => {
           attrs: { indent: { left: 36, firstLine: 72 } },
         },
       ];
-      // The measurer sets maxWidth = contentWidth - firstLineOffset = 432 - 72 = 360
       const measures: Measure[] = [
         {
           kind: 'paragraph',
@@ -3152,7 +3110,6 @@ describe('resolveLayout', () => {
 
       const result = resolveLayout({ layout, flowMode: 'paginated', blocks, measures });
       const content = (result.pages[0].items[0] as any).content;
-      // First line: min(360, 432) = 360 — already correct, should NOT subtract again
       expect(content.lines[0].textIndentPx).toBe(72);
       expect(content.lines[0].availableWidth).toBe(360);
     });
@@ -3635,10 +3592,6 @@ describe('resolveLayout', () => {
     });
 
     it('sets sdtContainerKey for image and drawing fragments inside a block SDT (SD-3303)', () => {
-      // An image/drawing block sitting inside a block SDT must join that
-      // SDT's boundary group like any other fragment kind, or the wrapper is
-      // sized from text alone and renders too short when the image extends
-      // past the surrounding text lines.
       const imageFragment: ImageFragment = {
         kind: 'image',
         blockId: 'img1',
@@ -4694,12 +4647,9 @@ describe('resolveLayout', () => {
       const ver1 = (result.pages[0].items[0] as any).version;
       const ver2 = (result.pages[0].items[1] as any).version;
 
-      // Both versions should be defined
       expect(ver1).toBeDefined();
       expect(ver2).toBeDefined();
-      // They should differ (different line ranges)
       expect(ver1).not.toBe(ver2);
-      // But both share the same block version prefix
       const prefix1 = ver1.split('|')[0];
       const prefix2 = ver2.split('|')[0];
       expect(prefix1).toBe(prefix2);

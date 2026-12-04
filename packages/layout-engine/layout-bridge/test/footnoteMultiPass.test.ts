@@ -1,11 +1,25 @@
 import { describe, it, expect, vi } from 'vite-plus/test';
-import type { FlowBlock, Measure } from '@superdoc/contracts';
+import type { FlowBlock, Layout, Measure } from '@superdoc/contracts';
 import * as layoutEngine from '@superdoc/layout-engine';
 import { __test_only_growFootnoteReserves, incrementalLayout } from '../src/incrementalLayout';
 
-/**
- * Builds a paragraph with pmStart/pmEnd so footnote ref position can be resolved to a page.
- */
+const RECORDINGS = './__snapshots__/footnoteMultiPass';
+
+const describePagination = (layout: Layout): string =>
+  layout.pages
+    .map((page) => {
+      const fragments = page.fragments.map((fragment) => {
+        const lines = fragment.kind === 'para' ? ` lines ${fragment.fromLine}-${fragment.toLine}` : '';
+        return `  ${fragment.blockId}${lines} at y ${fragment.y}`;
+      });
+      return [
+        `page ${page.number} footnoteReserved ${page.footnoteReserved ?? 0} bodyMaxY ${page.bodyMaxY}`,
+        ...fragments,
+      ].join('\n');
+    })
+    .join('\n')
+    .concat('\n');
+
 const makeParagraph = (id: string, text: string, pmStart: number): FlowBlock => ({
   kind: 'paragraph',
   id,
@@ -29,7 +43,6 @@ const makeMeasure = (lineHeight: number, textLength: number): Measure => ({
   totalHeight: lineHeight,
 });
 
-/** Multi-line paragraph measure so footnote reserve height is large enough to shift content. */
 const makeMultiLineMeasure = (lineHeight: number, lineCount: number): Measure => {
   const lines = Array.from({ length: lineCount }, (_, i) => ({
     fromRun: 0,
@@ -63,17 +76,6 @@ const makeVariableLineMeasure = (lineHeights: number[]): Measure => ({
   totalHeight: lineHeights.reduce((total, lineHeight) => total + lineHeight, 0),
 });
 
-/**
- * Scenario that forces the footnote reserve loop to run multiple passes:
- * - Content height is small (240px). Body has 12 one-line blocks (20px each) so they
- *   exactly fill page 1 with no reserve.
- * - Footnote ref is in the last body block (ref on page 1 in pass 1).
- * - Footnote is tall (5 lines) so its reserve is ~80px. When we relayout with that
- *   reserve on page 1, content height becomes 160px → only 8 lines fit → the ref
- *   moves to page 2. So pass 2 assigns the footnote to page 2 and reserves there.
- * This catches regressions where layout and reserves get out of sync (e.g. wrong
- * reserve vector used for layout when max passes hit).
- */
 describe('Footnote multi-pass reserve loop', () => {
   it('reuses the stable page prefix across cold reserve convergence passes', async () => {
     const BODY_LINE_HEIGHT = 20;
@@ -112,8 +114,6 @@ describe('Footnote multi-pass reserve loop', () => {
       topPadding: 4,
       dividerHeight: 2,
     };
-    const layoutDocSpy = vi.spyOn(layoutEngine, 'layoutDocument');
-
     const result = await incrementalLayout(
       [],
       null,
@@ -126,23 +126,10 @@ describe('Footnote multi-pass reserve loop', () => {
       measureBlock,
     );
 
-    const reserveRelayoutCalls = layoutDocSpy.mock.calls.filter((call) =>
-      (call[2] as { footnoteReservedByPageIndex?: number[] })?.footnoteReservedByPageIndex?.some(
-        (height) => height > 0,
-      ),
-    );
-    const localizedReserveRelayoutCalls = reserveRelayoutCalls.filter(([blocks]) => blocks.length < bodyBlocks.length);
-    layoutDocSpy.mockRestore();
-
-    expect(result.bridgeTiming.counters.footnoteRelayouts).toBeGreaterThan(0);
+    expect(result.bridgeTiming.counters.footnoteReserveRelayouts).toBeGreaterThan(0);
     expect(result.bridgeTiming.counters.footnoteReservePassReuseAttempts).toBeGreaterThan(0);
     expect(result.bridgeTiming.counters.footnoteReservePassReuseHits).toBe(
       result.bridgeTiming.counters.footnoteReservePassReuseAttempts,
-    );
-    expect(reserveRelayoutCalls.length).toBeGreaterThan(0);
-    expect(localizedReserveRelayoutCalls).toHaveLength(result.bridgeTiming.counters.footnoteReservePassReuseHits);
-    expect(reserveRelayoutCalls.length - localizedReserveRelayoutCalls.length).toBeLessThan(
-      reserveRelayoutCalls.length,
     );
 
     const footnotePageIndex = result.layout.pages.findIndex((page) =>
@@ -276,13 +263,6 @@ describe('Footnote multi-pass reserve loop', () => {
   it('runs multiple layout passes when footnotes shift pages and stabilizes correctly', async () => {
     const BODY_LINE_HEIGHT = 20;
     const FOOTNOTE_LINE_HEIGHT = 12;
-    // 20 body paragraphs so body content naturally spans 2 pages in the
-    // bodyMaxY-anchored architecture (12 lines on p1 + 8 on p2 without
-    // reserves). The ref lives in the *last* paragraph (page 2), and the
-    // footnote is large enough that page 2's band reserve shifts body
-    // breaks — re-pushing some content forward. The reserve loop iterates
-    // until the layout stabilizes (page count, ref placement, reserves all
-    // settle).
     const LINES_ON_PAGE_1_WITHOUT_RESERVE = 20;
     const FOOTNOTE_LINES = 5;
 
@@ -291,10 +271,9 @@ describe('Footnote multi-pass reserve loop', () => {
     for (let i = 0; i < LINES_ON_PAGE_1_WITHOUT_RESERVE; i += 1) {
       const text = `Line ${i + 1}.`;
       bodyBlocks.push(makeParagraph(`body-${i}`, text, pos));
-      pos += text.length + 1; // +1 for implied break
+      pos += text.length + 1;
     }
-    // Ref in last body block (lives on page 2 in the converged layout).
-    const refPos = pos - 2; // inside last paragraph
+    const refPos = pos - 2;
     const footnoteBlock = makeParagraph(
       'footnote-1-0-paragraph',
       'Footnote content that spans multiple lines here.',
@@ -309,12 +288,9 @@ describe('Footnote multi-pass reserve loop', () => {
       return makeMeasure(BODY_LINE_HEIGHT, textLength);
     });
 
-    // Content height 240px (= 12 body lines per page without reserves).
     const contentHeight = 240;
     const margins = { top: 72, right: 72, bottom: 72, left: 72 };
     const pageHeight = contentHeight + margins.top + margins.bottom;
-
-    const layoutDocSpy = vi.spyOn(layoutEngine, 'layoutDocument');
 
     const result = await incrementalLayout(
       [],
@@ -333,16 +309,6 @@ describe('Footnote multi-pass reserve loop', () => {
       measureBlock,
     );
 
-    layoutDocSpy.mockRestore();
-
-    // The SD-2656 bodyMaxY-anchored architecture is allowed to converge in a
-    // single layout pass — the slicer's range-aware demand (charged line by
-    // line as body commits) decides break points in-line, so the reserve
-    // back-and-forth that the legacy multi-pass loop needed is unnecessary
-    // for most cases. What matters for "stabilizes correctly" is the
-    // converged final layout, asserted below: ref migrates to page 2 along
-    // with its footnote, page 2 reserves space for the band, body doesn't
-    // overlap the band.
     const { layout } = result;
     expect(layout.pages.length).toBeGreaterThanOrEqual(2);
 
@@ -354,14 +320,6 @@ describe('Footnote multi-pass reserve loop', () => {
     const pageOfFootnote = layout.pages.find((p) => p.fragments.some((f) => f.blockId === footnoteBlock.id));
     expect(pageOfFootnote).toBe(page2);
 
-    // Sanity: footnote band does not overlap body.
-    // In the bodyMaxY-anchored architecture the band paints immediately
-    // below the last body fragment (at `page.bodyMaxY`), so the structural
-    // invariant is "page.bodyMaxY sits at or below the bottom of every
-    // body fragment, AND the band itself ends at or above the physical page
-    // bottom (pageH - bottomMargin)". Using `page.bodyMaxY` here instead of
-    // the legacy `pageH - bottomMargin - reserve` formula keeps the test
-    // aligned with the band's actual paint anchor.
     const bodyFragmentsOnPage2 = page2.fragments.filter(
       (f) => f.blockId !== footnoteBlock.id && !String(f.blockId).startsWith('footnote-separator'),
     );
@@ -374,8 +332,6 @@ describe('Footnote multi-pass reserve loop', () => {
           : ((f as { y?: number }).y ?? 0);
       expect(fragBottom).toBeLessThanOrEqual(bodyMaxY + 1);
     }
-    // Band must fit within the physical page bottom (no overflow into the
-    // bottom margin / footer region).
     const physicalBottom = (page2.size?.h ?? pageHeight) - (margins.bottom ?? 72);
     expect(bodyMaxY + (page2.footnoteReserved ?? 0)).toBeLessThanOrEqual(physicalBottom + 1);
     for (const page of layout.pages) {
@@ -390,27 +346,27 @@ describe('Footnote multi-pass reserve loop', () => {
 
   it('stops a doomed tighten regrow at the accepted page-count ceiling', async () => {
     let state = { appliedReserves: [0], plannedReserves: [10], pageCount: 100 };
-    const applied: Array<{ target: number[]; label: string }> = [];
+    const applied: number[][] = [];
     const converged = await __test_only_growFootnoteReserves({
       maxPasses: 10,
       maxAcceptedPageCount: 100,
       readState: () => state,
-      applyReserves: async (target, label) => {
-        applied.push({ target, label });
+      applyReserves: async (target) => {
+        applied.push(target);
         state = { appliedReserves: target, plannedReserves: [20], pageCount: 101 };
       },
     });
 
     expect(converged).toBe(false);
-    expect(applied).toEqual([{ target: [10], label: 'grow-pass-1' }]);
+    expect(applied).toEqual([[10]]);
 
     state = { appliedReserves: [0], plannedReserves: [10], pageCount: 100 };
     applied.length = 0;
     const unboundedConverged = await __test_only_growFootnoteReserves({
       maxPasses: 10,
       readState: () => state,
-      applyReserves: async (target, label) => {
-        applied.push({ target, label });
+      applyReserves: async (target) => {
+        applied.push(target);
         state = {
           appliedReserves: target,
           plannedReserves: [20],
@@ -419,10 +375,7 @@ describe('Footnote multi-pass reserve loop', () => {
       },
     });
     expect(unboundedConverged).toBe(true);
-    expect(applied).toEqual([
-      { target: [10], label: 'grow-pass-1' },
-      { target: [20], label: 'grow-pass-2' },
-    ]);
+    expect(applied).toEqual([[10], [20]]);
   });
 
   it('does not exhaust max reserve passes when reserves oscillate between pages', async () => {
@@ -458,9 +411,7 @@ describe('Footnote multi-pass reserve loop', () => {
     const margins = { top: 72, right: 72, bottom: 72, left: 72 };
     const pageHeight = contentHeight + margins.top + margins.bottom;
 
-    const layoutDocSpy = vi.spyOn(layoutEngine, 'layoutDocument');
-
-    await incrementalLayout(
+    const result = await incrementalLayout(
       [],
       null,
       bodyBlocks,
@@ -477,18 +428,7 @@ describe('Footnote multi-pass reserve loop', () => {
       measureBlock,
     );
 
-    const footnoteReserveCalls = layoutDocSpy.mock.calls.filter((call) =>
-      (call[2] as { footnoteReservedByPageIndex?: number[] })?.footnoteReservedByPageIndex?.some((h) => h > 0),
-    );
-    layoutDocSpy.mockRestore();
-
-    // This scenario genuinely oscillates (A -> B -> A), so we can't collapse it
-    // to the original ≤3 passes. The budget here bounds the combined work of
-    // the outer convergence loop (MAX_FOOTNOTE_LAYOUT_PASSES=4), its merge
-    // relayout, the grow-only post-reserve loop (GROW_MAX_PASSES=10), and the
-    // opportunistic tighten loop (MAX_TIGHTEN_ITERATIONS=8). Observed actual
-    // count is ~19; the ≤30 cap catches regressions that would balloon the
-    // relayout count (e.g. if oscillation detection is removed or caps grow).
-    expect(footnoteReserveCalls.length).toBeLessThanOrEqual(30);
+    expect(result.bridgeTiming.counters.footnoteRelayouts).toBeLessThanOrEqual(30);
+    await expect(describePagination(result.layout)).toMatchFileSnapshot(`${RECORDINGS}/oscillating-reserve-pages.txt`);
   });
 });

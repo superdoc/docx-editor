@@ -1,17 +1,7 @@
-/**
- * JSON Schema generation from the ValueSchema AST.
- *
- * Imports only from registry.ts. Consumed by contract/schemas.ts.
- */
-
 import type { ValueSchema, StylesChannel, StylesScope } from './registry.js';
 import { EXCLUDED_KEYS_BY_SCOPE, PROPERTY_REGISTRY } from './registry.js';
 
 type JsonSchema = Record<string, unknown>;
-
-// ---------------------------------------------------------------------------
-// ValueSchema → JSON Schema conversion (recursive)
-// ---------------------------------------------------------------------------
 
 /** Converts a ValueSchema AST node to a JSON Schema object. */
 export function toJsonSchema(schema: ValueSchema): JsonSchema {
@@ -52,10 +42,6 @@ export function toJsonSchema(schema: ValueSchema): JsonSchema {
       };
   }
 }
-
-// ---------------------------------------------------------------------------
-// Registry → patch schemas (for contract/schemas.ts)
-// ---------------------------------------------------------------------------
 
 /**
  * Builds a JSON Schema for the patch object of a given channel and scope.

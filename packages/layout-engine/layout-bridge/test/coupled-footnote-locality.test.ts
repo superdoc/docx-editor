@@ -23,7 +23,6 @@ const paragraph = (id: string, text = 'x', attrs: ParagraphBlock['attrs'] = {}):
   kind: 'paragraph',
   id,
   attrs,
-  // Native reference ownership must not depend on unique synthetic PM positions.
   runs: [{ text, fontFamily: 'Arial', fontSize: 12, pmStart: 0, pmEnd: 0 }],
 });
 const sectionSeed: FlowBlock = {
@@ -36,8 +35,6 @@ const sectionSeed: FlowBlock = {
   attrs: { source: 'sectPr', sectionIndex: 0, isFirstSection: true },
 };
 
-// One source character per measured line gives the coverage oracle independent,
-// exact run/character ranges without a browser font or platform dependency.
 function sourceMeasure(block: ParagraphBlock): ParagraphMeasure {
   const lineHeight = block.attrs?.spacing?.line ?? (block.id.startsWith('footnote:') ? 10 : 25);
   const lines = block.runs.flatMap((run, runOrdinal) => {
@@ -512,8 +509,6 @@ describe('coupled footnote local edit conservation', () => {
     expect(
       __test_only_shouldAttemptPreparedCoupledConvergenceRetry({
         ...largeSuffix,
-        // The retry can emit 131 pages here, so a retained suffix below
-        // 4 * 131 pages must go directly to the exact EOF pass.
         previousPageCount: 548,
       }),
     ).toBe(false);
@@ -625,8 +620,6 @@ describe('coupled footnote local edit conservation', () => {
       const oldPage = firstPage(previous.layout, dirtyId);
       const resume = previous.layout.blockResumeCheckpoints?.get(dirtyId);
       expect(oldPage).toBe(2);
-      // Keep-next preflight records after the push; keep-lines/widow records
-      // before it. Neither checkpoint may prevent a shortened block pulling back.
       if (keep === 'keepNext') {
         expect(resume?.pageIndex).toBe(oldPage);
         expect(resume?.preflightPageIndex).toBeLessThan(oldPage);
@@ -1095,10 +1088,6 @@ describe('coupled footnote local edit conservation', () => {
       refs: before.refs.filter((reference) => reference.id !== removedReference.id),
       notes: new Map([...before.notes].filter(([id]) => id !== removedReference.id)),
     };
-    // A canonical pass publishes exactly the current note inventory. Undo must
-    // therefore restore both pagination geometry and the missing painter plane
-    // from the history-owned source seed; it cannot rely on stale extras from
-    // the deletion generation still being present.
     const deleted = await incrementalLayout([], null, deletedFixture.blocks, options(deletedFixture), measureBlock);
     const emptyRewrites = {
       previousToCurrent: new Map<string, string>(),

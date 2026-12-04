@@ -8,6 +8,7 @@ import type {
   WatermarkDraft,
   WatermarkPageVariant,
 } from '../../public/ui/watermark-dialog-state.js';
+import { loadSuperDocI18n, type SuperDocI18n } from '../../core/i18n/create-i18n.js';
 
 const wrappers: VueWrapper[] = [];
 afterEach(() => {
@@ -15,7 +16,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function createSurface(overrides: Partial<WatermarkDialogSnapshot> = {}) {
+function createSurface(overrides: Partial<WatermarkDialogSnapshot> = {}, i18n?: SuperDocI18n) {
   let state: WatermarkDialogSnapshot = {
     phase: 'editing',
     draft: {
@@ -76,7 +77,9 @@ function createSurface(overrides: Partial<WatermarkDialogSnapshot> = {}) {
     reload: vi.fn(async () => {}),
   } satisfies WatermarkDialogModel;
   const close = vi.fn();
-  const wrapper = mount(WatermarkSurface, { props: { model, close, surfaceId: 'watermark-test' } });
+  const wrapper = mount(WatermarkSurface, {
+    props: { model, close, surfaceId: 'watermark-test', ...(i18n ? { strings: i18n } : {}) },
+  });
   wrappers.push(wrapper);
   return { wrapper, model, close, update, state: () => state, listeners };
 }
@@ -222,14 +225,21 @@ describe('WatermarkSurface', () => {
     const input = wrapper.get<HTMLInputElement>('input[type="file"]');
     Object.defineProperty(input.element, 'files', {
       configurable: true,
+      value: [new File(['image'], 'logo.png', { type: 'image/png' })],
+    });
+    await input.trigger('change');
+    await vi.waitFor(() => expect(state().draft.src).toBe('data:image/png;base64,aW1hZ2U='));
+    Object.defineProperty(input.element, 'files', {
+      configurable: true,
       value: [new File(['bad'], 'image.svg', { type: 'image/svg+xml' })],
     });
     await input.trigger('change');
     expect(wrapper.get('[role="alert"]').text()).toContain('PNG or JPEG');
-    expect(state().draft.src).toBeUndefined();
+    expect(state().draft).toMatchObject({ src: 'data:image/png;base64,aW1hZ2U=', pictureName: 'logo.png' });
     Object.defineProperty(input.element, 'files', { value: [] });
     await input.trigger('change');
-    expect(state().draft.src).toBeUndefined();
+    await flushPromises();
+    expect(state().draft).toMatchObject({ src: 'data:image/png;base64,aW1hZ2U=', pictureName: 'logo.png' });
   });
 
   it('discards file completion after closing and unsubscribes when unmounted', async () => {
@@ -331,5 +341,28 @@ describe('WatermarkSurface', () => {
     reader!.onload();
     await flushPromises();
     expect(state().draft.src).toBe('data:image/png;base64,aW1hZ2U=');
+  });
+
+  it('shows the automatic font size in the active language and reads it back as auto', async () => {
+    const portuguese = await loadSuperDocI18n({ locale: 'pt-BR' });
+    const { wrapper, state } = createSurface({}, portuguese);
+    const size = control(wrapper, 'Tamanho da Fonte');
+    expect(size.element.value).toBe('Automático');
+    await size.setValue('42');
+    expect(state().draft.fontSize).toBe(42);
+    await size.setValue('automático');
+    expect(state().draft.fontSize).toBe('auto');
+    await size.setValue('42');
+    await size.setValue('auto');
+    expect(state().draft.fontSize).toBe('auto');
+  });
+
+  it('inserts the preset text Word inserts for the active language', async () => {
+    const portuguese = await loadSuperDocI18n({ locale: 'pt-BR' });
+    const { wrapper, model } = createSurface({}, portuguese);
+    const presets = wrapper.findAll('.sd-watermark__presets button');
+    expect(presets.map((preset) => preset.text())).toEqual(['RASCUNHO', 'CONFIDENCIAL', 'NÃO COPIAR']);
+    await presets[2]?.trigger('click');
+    expect(model.patchDraft).toHaveBeenLastCalledWith({ text: 'NÃO COPIAR' });
   });
 });

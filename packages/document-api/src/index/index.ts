@@ -25,10 +25,6 @@ import type {
   IndexEntryMutationResult,
 } from './index.types.js';
 
-// ---------------------------------------------------------------------------
-// Adapter / API interfaces
-// ---------------------------------------------------------------------------
-
 export interface IndexApi {
   list(input?: IndexListInput): IndexListResult;
   get(input: IndexGetInput): IndexInfo;
@@ -46,10 +42,6 @@ export interface IndexApi {
 }
 
 export type IndexAdapter = IndexApi;
-
-// ---------------------------------------------------------------------------
-// Target validation
-// ---------------------------------------------------------------------------
 
 function validateIndexTarget(target: unknown, operationName: string): asserts target is IndexAddress {
   assertTargetPresent(target, operationName);
@@ -85,10 +77,6 @@ function validateIndexEntryTarget(target: unknown, operationName: string): asser
     );
   }
 }
-
-// ---------------------------------------------------------------------------
-// Execute wrappers: INDEX lifecycle
-// ---------------------------------------------------------------------------
 
 export function executeIndexList(adapter: IndexAdapter, input?: IndexListInput): IndexListResult {
   return adapter.list(input);
@@ -134,10 +122,6 @@ export function executeIndexRemove(
   validateIndexTarget(input.target, 'index.remove');
   return adapter.remove(input, normalizeMutationOptions(options));
 }
-
-// ---------------------------------------------------------------------------
-// Execute wrappers: XE entry operations
-// ---------------------------------------------------------------------------
 
 export function executeIndexEntryList(adapter: IndexAdapter, input?: IndexEntryListInput): IndexEntryListResult {
   return adapter.entries.list(input);

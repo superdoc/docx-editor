@@ -55,8 +55,6 @@ export const appendFormattingLineBreakMark = (
     run?.kind === 'lineBreak' || (run?.kind === 'break' && (!run.breakType || run.breakType === 'line'));
   const endRun = runs[line.toRun];
   const endsRun = endRun && (!('text' in endRun) || line.toChar >= endRun.text.length);
-  // Measurement excludes a terminating break from a text line, and keeps
-  // its index for an empty line. A trailing placeholder is the next line.
   const endsWithBreak =
     (isManualBreak(endRun) && (line.fromRun !== line.toRun || lineIndex === 0)) ||
     (endsRun && isManualBreak(runs[line.toRun + 1]));

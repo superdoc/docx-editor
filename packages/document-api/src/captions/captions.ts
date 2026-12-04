@@ -16,10 +16,6 @@ import type {
   CaptionConfigResult,
 } from './captions.types.js';
 
-// ---------------------------------------------------------------------------
-// Adapter / API interfaces
-// ---------------------------------------------------------------------------
-
 export interface CaptionsApi {
   list(input?: CaptionListInput): CaptionsListResult;
   get(input: CaptionGetInput): CaptionInfo;
@@ -30,10 +26,6 @@ export interface CaptionsApi {
 }
 
 export type CaptionsAdapter = CaptionsApi;
-
-// ---------------------------------------------------------------------------
-// Target validation
-// ---------------------------------------------------------------------------
 
 function validateCaptionTarget(target: unknown, operationName: string): asserts target is CaptionAddress {
   assertTargetPresent(target, operationName);
@@ -47,10 +39,6 @@ function validateCaptionTarget(target: unknown, operationName: string): asserts 
     );
   }
 }
-
-// ---------------------------------------------------------------------------
-// Execute wrappers
-// ---------------------------------------------------------------------------
 
 export function executeCaptionsList(adapter: CaptionsAdapter, input?: CaptionListInput): CaptionsListResult {
   return adapter.list(input);

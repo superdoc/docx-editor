@@ -69,9 +69,6 @@ describe('applyTextEffects', () => {
     expect(element.style.backgroundImage).toContain('linear-gradient(180deg');
     expect(element.style.backgroundClip).toBe('text');
     expect(element.style.color).toBe('transparent');
-    // The non-browser test DOM has no Canvas 2D metrics, so reflection paint
-    // fails closed here. Geometry is covered independently below with explicit
-    // glyph bounds; the browser proof exercises the generated paint layer.
     expect(element.style.webkitBoxReflect).toBeUndefined();
     expect(element.style.fontSize).toBe('');
     expect(element.style.letterSpacing).toBe('');

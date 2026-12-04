@@ -1,0 +1,3 @@
+div.link-input-ctn lang="es"
+  div.link-title "Delimitador de página"
+  a "Ir a Toc1"

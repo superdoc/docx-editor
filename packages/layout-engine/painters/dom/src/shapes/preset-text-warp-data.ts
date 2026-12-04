@@ -1,11 +1,3 @@
-/**
- * ECMA-376 preset text-warp geometry data.
- *
- * Generated from the standard's accompanying
- * OfficeOpenXML-DrawingMLGeometries.zip / presetTextWarpDefinitions.xml.
- * Do not hand-edit; regenerate through the evidence-plan script.
- */
-
 export type PresetTextWarpCommand =
   | { kind: 'moveTo' | 'lnTo' | 'quadBezTo' | 'cubicBezTo'; points: Array<{ x: string; y: string }> }
   | { kind: 'arc'; wR: string; hR: string; stAng: string; swAng: string };

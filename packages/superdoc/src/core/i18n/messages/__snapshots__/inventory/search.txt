@@ -1,0 +1,92 @@
+search.findPlaceholder
+  en:    Find
+  pt-BR: Localizar
+  es:    Buscar
+search.findAriaLabel
+  en:    Find text
+  pt-BR: Texto a localizar
+  es:    Buscar texto
+search.replacePlaceholder
+  en:    Replace
+  pt-BR: Substituir
+  es:    Reemplazar
+search.replaceAriaLabel
+  en:    Replace text
+  pt-BR: Texto de substituição
+  es:    Reemplazar texto
+search.noResultsLabel
+  en:    No results
+  pt-BR: Nenhum resultado
+  es:    No hay resultados
+search.matchCount
+  en:    {current} of {total}
+  pt-BR: {current} de {total}
+  es:    {current} de {total}
+search.previousMatchLabel
+  en:    Previous match (Shift+Enter)
+  pt-BR: Ocorrência anterior (Shift+Enter)
+  es:    Resultado anterior (Mayús+Entrar)
+search.previousMatchAriaLabel
+  en:    Previous match
+  pt-BR: Ocorrência anterior
+  es:    Resultado anterior
+search.nextMatchLabel
+  en:    Next match (Enter)
+  pt-BR: Próxima ocorrência (Enter)
+  es:    Resultado siguiente (Entrar)
+search.nextMatchAriaLabel
+  en:    Next match
+  pt-BR: Próxima ocorrência
+  es:    Resultado siguiente
+search.closeLabel
+  en:    Close (Escape)
+  pt-BR: Fechar (Esc)
+  es:    Cerrar (Esc)
+search.closeAriaLabel
+  en:    Close find and replace
+  pt-BR: Fechar localizar e substituir
+  es:    Cerrar buscar y reemplazar
+search.replaceLabel
+  en:    Replace
+  pt-BR: Substituir
+  es:    Reemplazar
+search.replaceAllLabel
+  en:    All
+  pt-BR: Tudo
+  es:    Todos
+search.toggleReplaceLabel
+  en:    Toggle replace
+  pt-BR: Mostrar ou ocultar substituição
+  es:    Mostrar u ocultar reemplazar
+search.toggleReplaceAriaLabel
+  en:    Toggle replace
+  pt-BR: Mostrar ou ocultar substituição
+  es:    Mostrar u ocultar reemplazar
+search.matchCaseLabel
+  en:    Aa
+  pt-BR: Aa
+  es:    Aa
+search.matchCaseAriaLabel
+  en:    Match case
+  pt-BR: Diferenciar maiúsculas de minúsculas
+  es:    Coincidir mayúsculas y minúsculas
+search.regexLabel
+  en:    .*
+  pt-BR: .*
+  es:    .*
+search.regexAriaLabel
+  en:    Use regular expression
+  pt-BR: Usar expressão regular
+  es:    Usar expresión regular
+search.invalidPatternLabel
+  en:    Invalid pattern
+  pt-BR: Padrão inválido
+  es:    Patrón no válido
+search.ignoreDiacriticsLabel
+  en:    ä≡a
+  pt-BR: ä≡a
+  es:    ä≡a
+search.ignoreDiacriticsAriaLabel
+  en:    Ignore diacritics
+  pt-BR: Ignorar acentuação
+  es:    Omitir diacríticos

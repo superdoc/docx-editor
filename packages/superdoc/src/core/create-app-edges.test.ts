@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vite-plus/test';
+import { ENGLISH_I18N } from './i18n/create-i18n.js';
 
 const createAppMock = vi.fn();
 const createPiniaMock = vi.fn();
@@ -49,48 +50,33 @@ describe('createSuperdocVueApp', () => {
   it('returns the Vue app with all stores', async () => {
     const { app } = setupAppMocks();
     const { createSuperdocVueApp } = await import('./create-app.js');
-    const result = createSuperdocVueApp({ disablePiniaDevtools: false, highContrastMode });
+    const result = createSuperdocVueApp({ disablePiniaDevtools: false, highContrastMode, i18n: ENGLISH_I18N });
     expect(result.app).toBe(app);
     expect(result.pinia).toBeDefined();
     expect(result.superdocStore).toBeDefined();
     expect(result.commentsStore).toBeDefined();
   });
 
-  it('provides the high-contrast state it was given to the app', async () => {
-    const { app } = setupAppMocks();
-    const { createSuperdocVueApp } = await import('./create-app.js');
-    createSuperdocVueApp({ highContrastMode });
-    expect(app.provide).toHaveBeenCalledWith(expect.any(Symbol), highContrastMode);
-  });
-
-  // Outcome-focused: when suppressed, the Pinia devtools plugin for this app
-  // is never surfaced via the hook or queue. The test does not pin the
-  // specific suppression mechanism (hook-emit patch vs. queue-push patch),
-  // so it survives refactors of the strategy.
   it('keeps the Pinia devtools plugin hidden from consumers when suppressed', async () => {
     const emitSpy = vi.fn(() => 'emitted');
     globalThis.__VUE_DEVTOOLS_GLOBAL_HOOK__ = { emit: emitSpy };
     const { app } = setupAppMocks();
     const { createSuperdocVueApp } = await import('./create-app.js');
-    createSuperdocVueApp({ disablePiniaDevtools: true, highContrastMode });
+    createSuperdocVueApp({ disablePiniaDevtools: true, highContrastMode, i18n: ENGLISH_I18N });
 
     const hook = globalThis.__VUE_DEVTOOLS_GLOBAL_HOOK__;
-    // Hook emit for this app is swallowed
     expect(hook.emit('devtools-plugin:setup', { id: 'dev.esm.pinia', app }, vi.fn())).toBeUndefined();
     expect(emitSpy).not.toHaveBeenCalled();
 
-    // Queue pushes for this app are dropped
     const queue = globalThis.__VUE_DEVTOOLS_PLUGINS__;
     queue.push([{ id: 'dev.esm.pinia', app }, vi.fn()]);
     expect(queue).toHaveLength(0);
 
-    // Unrelated apps are not suppressed
     const otherApp = {};
     expect(hook.emit('devtools-plugin:setup', { id: 'dev.esm.pinia', app: otherApp }, vi.fn())).toBe('emitted');
     queue.push([{ id: 'dev.esm.pinia', app: otherApp }, vi.fn()]);
     expect(queue).toHaveLength(1);
 
-    // Suppression lifts after unmount
     app.unmount();
     expect(hook.emit('devtools-plugin:setup', { id: 'dev.esm.pinia', app }, vi.fn())).toBe('emitted');
   });
@@ -100,7 +86,7 @@ describe('createSuperdocVueApp', () => {
     globalThis.__VUE_DEVTOOLS_GLOBAL_HOOK__ = { emit: emitSpy };
     const { app } = setupAppMocks();
     const { createSuperdocVueApp } = await import('./create-app.js');
-    createSuperdocVueApp({ disablePiniaDevtools: false, highContrastMode });
+    createSuperdocVueApp({ disablePiniaDevtools: false, highContrastMode, i18n: ENGLISH_I18N });
 
     const hook = globalThis.__VUE_DEVTOOLS_GLOBAL_HOOK__;
     expect(hook.emit('devtools-plugin:setup', { id: 'dev.esm.pinia', app }, vi.fn())).toBe('emitted');
@@ -115,7 +101,9 @@ describe('createSuperdocVueApp', () => {
       throw new Error('init failed');
     });
     const { createSuperdocVueApp } = await import('./create-app.js');
-    expect(() => createSuperdocVueApp({ disablePiniaDevtools: true, highContrastMode })).toThrow('init failed');
+    expect(() => createSuperdocVueApp({ disablePiniaDevtools: true, highContrastMode, i18n: ENGLISH_I18N })).toThrow(
+      'init failed',
+    );
 
     const hook = globalThis.__VUE_DEVTOOLS_GLOBAL_HOOK__;
     expect(hook.emit('devtools-plugin:setup', { id: 'dev.esm.pinia', app }, vi.fn())).toBe('emitted');

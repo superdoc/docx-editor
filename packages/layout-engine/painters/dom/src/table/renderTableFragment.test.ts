@@ -1,7 +1,3 @@
-/**
- * Tests for table fragment rendering and metadata embedding
- */
-
 import { describe, it, expect, beforeEach, vi } from 'vite-plus/test';
 import {
   applyTableFragmentPatchWork,
@@ -24,9 +20,6 @@ import type {
 } from '@superdoc/contracts';
 import type { FragmentRenderContext } from '../renderer.js';
 
-/**
- * Create a minimal table block for testing
- */
 function createTestTableBlock(): TableBlock {
   return {
     kind: 'table',
@@ -49,9 +42,6 @@ function createTestTableBlock(): TableBlock {
   };
 }
 
-/**
- * Create a minimal table measure
- */
 function createTestTableMeasure(): TableMeasure {
   return {
     kind: 'table',
@@ -73,9 +63,6 @@ function createTestTableMeasure(): TableMeasure {
   };
 }
 
-/**
- * Create a test table fragment with metadata
- */
 function createTestTableFragment(
   columnBoundaries?: TableColumnBoundary[],
   rowBoundaries?: TableRowBoundary[],
@@ -546,8 +533,6 @@ describe('renderTableFragment', () => {
         continuesOnNext: false,
       }).querySelector<HTMLElement>('[data-superdoc-table-row-role]')!.style.height,
     ).toBe('80px');
-    // Content taller than the local fragment keeps its existing paint budget
-    // until pagination provides merged-content continuation.
     measure.rows[0].cells[0].height = 60;
     expect(render(first).querySelector<HTMLElement>('[data-superdoc-table-row-role]')!.style.height).toBe('60px');
   });
@@ -588,15 +573,9 @@ describe('renderTableFragment', () => {
       cellSpacingPx: 0,
       effectiveColumnWidths: measure.columnWidths,
       renderLine: () => doc.createElement('div'),
-      applyFragmentFrame: () => {
-        // The table renderer owns PM range metadata for table wrappers.
-      },
-      applySdtDataset: () => {
-        // Not relevant to this metadata test.
-      },
-      applyStyles: () => {
-        // Not relevant to this metadata test.
-      },
+      applyFragmentFrame: () => {},
+      applySdtDataset: () => {},
+      applyStyles: () => {},
     });
 
     expect(element.dataset.pmStart).toBe('12');
@@ -622,15 +601,9 @@ describe('renderTableFragment', () => {
       cellSpacingPx: 0,
       effectiveColumnWidths: [100],
       renderLine: () => doc.createElement('div'),
-      applyFragmentFrame: () => {
-        // Intentionally empty for test mock
-      },
-      applySdtDataset: () => {
-        // Intentionally empty for test mock
-      },
-      applyStyles: () => {
-        // Intentionally empty for test mock
-      },
+      applyFragmentFrame: () => {},
+      applySdtDataset: () => {},
+      applyStyles: () => {},
     });
 
     expect(element.style.borderLeftWidth).toBe('2px');
@@ -861,10 +834,7 @@ describe('renderTableFragment', () => {
       ...(element.classList.contains('superdoc-structured-content-block') ? [element] : []),
       ...Array.from(element.querySelectorAll('.superdoc-structured-content-block')),
     ];
-    // Wrapper is still produced (proves the SDT path ran; host/custom UI and
-    // the geometry APIs depend on it)...
     expect(chromeElements.length).toBeGreaterThanOrEqual(1);
-    // ...but the built-in label is not emitted under chrome: 'none'.
     expect(element.querySelector('.superdoc-structured-content__label')).toBeFalsy();
   });
 
@@ -985,15 +955,9 @@ describe('renderTableFragment', () => {
         cellSpacingPx: 0,
         effectiveColumnWidths: measure.columnWidths,
         renderLine: (_block, _line, _ctx, _lineIndex, _isLastLine) => doc.createElement('div'),
-        applyFragmentFrame: () => {
-          // Intentionally empty for test mock
-        },
-        applySdtDataset: () => {
-          // Intentionally empty for test mock
-        },
-        applyStyles: () => {
-          // Intentionally empty for test mock
-        },
+        applyFragmentFrame: () => {},
+        applySdtDataset: () => {},
+        applyStyles: () => {},
       });
 
       const mergedHeaderCell = element.children[0] as HTMLElement;
@@ -1018,15 +982,9 @@ describe('renderTableFragment', () => {
         cellSpacingPx: 0,
         effectiveColumnWidths: measure.columnWidths,
         renderLine: (_block, _line, _ctx, _lineIndex, _isLastLine) => doc.createElement('div'),
-        applyFragmentFrame: () => {
-          // Intentionally empty for test mock
-        },
-        applySdtDataset: () => {
-          // Intentionally empty for test mock
-        },
-        applyStyles: () => {
-          // Intentionally empty for test mock
-        },
+        applyFragmentFrame: () => {},
+        applySdtDataset: () => {},
+        applyStyles: () => {},
       });
 
       const metadataAttr = element.getAttribute('data-table-boundaries');
@@ -1044,8 +1002,6 @@ describe('renderTableFragment', () => {
       });
     });
 
-    // Build a one-row measure whose single cell occupies only column 0, leaving
-    // the last grid column as an empty trailing gridAfter spacer.
     const spacerMeasure = (spacerWidth: number): TableMeasure => ({
       kind: 'table',
       rows: [
@@ -1086,15 +1042,11 @@ describe('renderTableFragment', () => {
       });
 
     it('omits the resize boundary for a degenerate trailing gridAfter spacer column (SD-3345)', () => {
-      // Spacer is narrower than its own min width → degenerate → its left-edge
-      // resize boundary is suppressed so it does not crowd the table-edge handle.
       const parsed = JSON.parse(renderSpacerTable(7).getAttribute('data-table-boundaries')!);
       expect(parsed.segments[1]).toEqual([]);
     });
 
     it('keeps the resize boundary for a normal-width trailing column (control)', () => {
-      // Same shape but the trailing column meets its min width → not degenerate →
-      // the boundary is kept. Proves the suppression is gated on degeneracy.
       const parsed = JSON.parse(renderSpacerTable(40).getAttribute('data-table-boundaries')!);
       expect(parsed.segments[1].length).toBeGreaterThan(0);
     });
@@ -1115,15 +1067,9 @@ describe('renderTableFragment', () => {
         cellSpacingPx: 0,
         effectiveColumnWidths: measure.columnWidths,
         renderLine: (_block, _line, _ctx, _lineIndex, _isLastLine) => doc.createElement('div'),
-        applyFragmentFrame: () => {
-          // Intentionally empty for test mock
-        },
-        applySdtDataset: () => {
-          // Intentionally empty for test mock
-        },
-        applyStyles: () => {
-          // Intentionally empty for test mock
-        },
+        applyFragmentFrame: () => {},
+        applySdtDataset: () => {},
+        applyStyles: () => {},
       });
 
       const metadataAttr = element.getAttribute('data-table-boundaries');
@@ -1168,15 +1114,9 @@ describe('renderTableFragment', () => {
         cellSpacingPx: 0,
         effectiveColumnWidths: measure.columnWidths,
         renderLine: (_block, _line, _ctx, _lineIndex, _isLastLine) => doc.createElement('div'),
-        applyFragmentFrame: () => {
-          // Intentionally empty for test mock
-        },
-        applySdtDataset: () => {
-          // Intentionally empty for test mock
-        },
-        applyStyles: () => {
-          // Intentionally empty for test mock
-        },
+        applyFragmentFrame: () => {},
+        applySdtDataset: () => {},
+        applyStyles: () => {},
       });
 
       const metadataAttr = element.getAttribute('data-table-boundaries');
@@ -1186,7 +1126,7 @@ describe('renderTableFragment', () => {
       expect(parsed.rows).toHaveLength(1);
       expect(parsed.rows[0]).toMatchObject({
         i: 0,
-        y: 5, // row y (3) + contentTop (2)
+        y: 5,
         h: 20,
         min: 10,
         r: 0,
@@ -1211,21 +1151,14 @@ describe('renderTableFragment', () => {
         cellSpacingPx: 0,
         effectiveColumnWidths: measure.columnWidths,
         renderLine: (_block, _line, _ctx, _lineIndex, _isLastLine) => doc.createElement('div'),
-        applyFragmentFrame: () => {
-          // Intentionally empty for test mock
-        },
-        applySdtDataset: () => {
-          // Intentionally empty for test mock
-        },
-        applyStyles: () => {
-          // Intentionally empty for test mock
-        },
+        applyFragmentFrame: () => {},
+        applySdtDataset: () => {},
+        applyStyles: () => {},
       });
 
       const metadataAttr = element.getAttribute('data-table-boundaries');
       expect(metadataAttr).toBeTruthy();
 
-      // Should not throw when parsing
       expect(() => JSON.parse(metadataAttr!)).not.toThrow();
 
       const parsed = JSON.parse(metadataAttr!);
@@ -1235,7 +1168,7 @@ describe('renderTableFragment', () => {
     it('should handle missing metadata gracefully', () => {
       const block = createTestTableBlock();
       const measure = createTestTableMeasure();
-      const fragment = createTestTableFragment(); // No metadata
+      const fragment = createTestTableFragment();
 
       const element = renderTableFragment({
         doc,
@@ -1246,20 +1179,12 @@ describe('renderTableFragment', () => {
         cellSpacingPx: 0,
         effectiveColumnWidths: measure.columnWidths,
         renderLine: (_block, _line, _ctx, _lineIndex, _isLastLine) => doc.createElement('div'),
-        applyFragmentFrame: () => {
-          // Intentionally empty for test mock
-        },
-        applySdtDataset: () => {
-          // Intentionally empty for test mock
-        },
-        applyStyles: () => {
-          // Intentionally empty for test mock
-        },
+        applyFragmentFrame: () => {},
+        applySdtDataset: () => {},
+        applyStyles: () => {},
       });
 
-      // Should not crash
       expect(element).toBeDefined();
-      // Should not have data-table-boundaries attribute
       expect(element.getAttribute('data-table-boundaries')).toBeNull();
     });
 
@@ -1277,15 +1202,9 @@ describe('renderTableFragment', () => {
         cellSpacingPx: 0,
         effectiveColumnWidths: measure.columnWidths,
         renderLine: (_block, _line, _ctx, _lineIndex, _isLastLine) => doc.createElement('div'),
-        applyFragmentFrame: () => {
-          // Intentionally empty for test mock
-        },
-        applySdtDataset: () => {
-          // Intentionally empty for test mock
-        },
-        applyStyles: () => {
-          // Intentionally empty for test mock
-        },
+        applyFragmentFrame: () => {},
+        applySdtDataset: () => {},
+        applyStyles: () => {},
       });
 
       const metadataAttr = element.getAttribute('data-table-boundaries');
@@ -1313,23 +1232,15 @@ describe('renderTableFragment', () => {
         cellSpacingPx: 0,
         effectiveColumnWidths: measure.columnWidths,
         renderLine: (_block, _line, _ctx, _lineIndex, _isLastLine) => doc.createElement('div'),
-        applyFragmentFrame: () => {
-          // Intentionally empty for test mock
-        },
-        applySdtDataset: () => {
-          // Intentionally empty for test mock
-        },
-        applyStyles: () => {
-          // Intentionally empty for test mock
-        },
+        applyFragmentFrame: () => {},
+        applySdtDataset: () => {},
+        applyStyles: () => {},
       });
 
       const metadataAttr = element.getAttribute('data-table-boundaries');
       const parsed = JSON.parse(metadataAttr!);
 
-      // First column: resizable: true -> r: 1
       expect(parsed.columns[0].r).toBe(1);
-      // Second column: resizable: false -> r: 0
       expect(parsed.columns[1].r).toBe(0);
     });
 
@@ -1347,15 +1258,9 @@ describe('renderTableFragment', () => {
         cellSpacingPx: 0,
         effectiveColumnWidths: measure.columnWidths,
         renderLine: (_block, _line, _ctx, _lineIndex, _isLastLine) => doc.createElement('div'),
-        applyFragmentFrame: () => {
-          // Intentionally empty for test mock
-        },
-        applySdtDataset: () => {
-          // Intentionally empty for test mock
-        },
-        applyStyles: () => {
-          // Intentionally empty for test mock
-        },
+        applyFragmentFrame: () => {},
+        applySdtDataset: () => {},
+        applyStyles: () => {},
       });
 
       expect(element.getAttribute('data-sd-block-id')).toBe('test-table-1');
@@ -1375,15 +1280,9 @@ describe('renderTableFragment', () => {
         cellSpacingPx: 0,
         effectiveColumnWidths: measure.columnWidths,
         renderLine: (_block, _line, _ctx, _lineIndex, _isLastLine) => doc.createElement('div'),
-        applyFragmentFrame: () => {
-          // Intentionally empty for test mock
-        },
-        applySdtDataset: () => {
-          // Intentionally empty for test mock
-        },
-        applyStyles: () => {
-          // Intentionally empty for test mock
-        },
+        applyFragmentFrame: () => {},
+        applySdtDataset: () => {},
+        applyStyles: () => {},
       });
 
       expect(element.classList.contains('superdoc-table-fragment')).toBe(true);
@@ -1396,13 +1295,10 @@ describe('renderTableFragment', () => {
       const measure = createTestTableMeasure();
       const fragment = createTestTableFragment();
 
-      // Spy on console.error to verify logging
-      const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {
-        // Intentionally empty - suppress console output during tests
-      });
+      const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
       const element = renderTableFragment({
-        doc: null as unknown as Document, // Simulate missing doc
+        doc: null as unknown as Document,
         fragment,
         context,
         block,
@@ -1410,21 +1306,14 @@ describe('renderTableFragment', () => {
         cellSpacingPx: 0,
         effectiveColumnWidths: measure.columnWidths,
         renderLine: (_block, _line, _ctx, _lineIndex, _isLastLine) => doc.createElement('div'),
-        applyFragmentFrame: () => {
-          // Intentionally empty for test mock
-        },
-        applySdtDataset: () => {
-          // Intentionally empty for test mock
-        },
-        applyStyles: () => {
-          // Intentionally empty for test mock
-        },
+        applyFragmentFrame: () => {},
+        applySdtDataset: () => {},
+        applyStyles: () => {},
       });
 
       expect(element.classList.contains('superdoc-error-placeholder')).toBe(true);
       expect(element.textContent).toContain('Document not available');
 
-      // Verify error was logged
       expect(consoleErrorSpy).toHaveBeenCalledWith('DomPainter: document is not available');
 
       consoleErrorSpy.mockRestore();
@@ -1447,28 +1336,20 @@ describe('renderTableFragment', () => {
         cellSpacingPx: 0,
         effectiveColumnWidths: measure.columnWidths,
         renderLine: (_block, _line, _ctx, _lineIndex, _isLastLine) => doc.createElement('div'),
-        applyFragmentFrame: () => {
-          // Intentionally empty for test mock
-        },
-        applySdtDataset: () => {
-          // Intentionally empty for test mock
-        },
-        applyStyles: () => {
-          // Intentionally empty for test mock
-        },
+        applyFragmentFrame: () => {},
+        applySdtDataset: () => {},
+        applyStyles: () => {},
       });
 
       const metadataAttr = element.getAttribute('data-table-boundaries');
       const parsed = JSON.parse(metadataAttr!);
 
-      // Should use compact names
       expect(parsed.columns[0]).toHaveProperty('i');
       expect(parsed.columns[0]).toHaveProperty('x');
       expect(parsed.columns[0]).toHaveProperty('w');
       expect(parsed.columns[0]).toHaveProperty('min');
       expect(parsed.columns[0]).toHaveProperty('r');
 
-      // Should not use long names
       expect(parsed.columns[0]).not.toHaveProperty('index');
       expect(parsed.columns[0]).not.toHaveProperty('width');
       expect(parsed.columns[0]).not.toHaveProperty('minWidth');
@@ -1492,15 +1373,9 @@ describe('renderTableFragment', () => {
         cellSpacingPx: 0,
         effectiveColumnWidths: measure.columnWidths,
         renderLine: (_block, _line, _ctx, _lineIndex, _isLastLine) => doc.createElement('div'),
-        applyFragmentFrame: () => {
-          // Intentionally empty for test mock
-        },
-        applySdtDataset: () => {
-          // Intentionally empty for test mock
-        },
-        applyStyles: () => {
-          // Intentionally empty for test mock
-        },
+        applyFragmentFrame: () => {},
+        applySdtDataset: () => {},
+        applyStyles: () => {},
       });
 
       const metadataAttr = element.getAttribute('data-table-boundaries');
@@ -1514,8 +1389,6 @@ describe('renderTableFragment', () => {
 
   describe('cell width rescaling (SD-1859)', () => {
     it('should use fragment.columnWidths for cell widths when present', () => {
-      // Simulates a mixed-orientation doc: table measured at landscape width (432px per col)
-      // but rendered in portrait where fragment.columnWidths rescales to 312px per col.
       const block: TableBlock = {
         kind: 'table',
         id: 'test-table-1' as BlockId,
@@ -1572,7 +1445,6 @@ describe('renderTableFragment', () => {
         totalHeight: 20,
       };
 
-      // Fragment with rescaled column widths (portrait: 624px total)
       const fragment: TableFragment = {
         kind: 'table',
         blockId: 'test-table-1' as BlockId,
@@ -1582,7 +1454,7 @@ describe('renderTableFragment', () => {
         y: 0,
         width: 624,
         height: 20,
-        columnWidths: [312, 312], // rescaled from [432, 432]
+        columnWidths: [312, 312],
       };
 
       const element = renderTableFragment({
@@ -1599,16 +1471,13 @@ describe('renderTableFragment', () => {
         applyStyles: () => {},
       });
 
-      // Find rendered cell elements (absolutely positioned divs inside container)
       const cells = element.querySelectorAll<HTMLElement>('div[style*="position: absolute"]');
       expect(cells.length).toBeGreaterThanOrEqual(2);
 
-      // Cell 1: should be at x=0, width=312 (not 432)
       const cell1 = cells[0];
       expect(cell1.style.left).toBe('0px');
       expect(cell1.style.width).toBe('312px');
 
-      // Cell 2: should be at x=312, width=312 (not 432)
       const cell2 = cells[1];
       expect(cell2.style.left).toBe('312px');
       expect(cell2.style.width).toBe('312px');
@@ -1617,7 +1486,6 @@ describe('renderTableFragment', () => {
     it('should fall back to cellMeasure.width when fragment.columnWidths is absent', () => {
       const block = createTestTableBlock();
       const measure = createTestTableMeasure();
-      // Fragment without columnWidths — should use measure.columnWidths
       const fragment: TableFragment = {
         kind: 'table',
         blockId: 'test-table-1' as BlockId,
@@ -1627,7 +1495,6 @@ describe('renderTableFragment', () => {
         y: 0,
         width: 100,
         height: 20,
-        // no columnWidths
       };
 
       const element = renderTableFragment({
@@ -1647,16 +1514,12 @@ describe('renderTableFragment', () => {
       const cells = element.querySelectorAll<HTMLElement>('div[style*="position: absolute"]');
       expect(cells.length).toBeGreaterThanOrEqual(1);
 
-      // Should use measure.columnWidths[0] = 100
       expect(cells[0].style.width).toBe('100px');
     });
   });
 
   describe('boundary segment logic', () => {
     it('should create segments for cells with varying rowspan', () => {
-      // Create a table with mixed rowspans:
-      // Row 0: [Cell(colspan=1, rowspan=2), Cell(colspan=1, rowspan=1)]
-      // Row 1: [Cell(colspan=1, rowspan=1)] (only one cell due to rowspan above)
       const block: TableBlock = {
         kind: 'table',
         id: 'test-table-segments' as BlockId,
@@ -1762,15 +1625,9 @@ describe('renderTableFragment', () => {
         cellSpacingPx: 0,
         effectiveColumnWidths: measure.columnWidths,
         renderLine: (_block, _line, _ctx, _lineIndex, _isLastLine) => doc.createElement('div'),
-        applyFragmentFrame: () => {
-          // Intentionally empty for test mock
-        },
-        applySdtDataset: () => {
-          // Intentionally empty for test mock
-        },
-        applyStyles: () => {
-          // Intentionally empty for test mock
-        },
+        applyFragmentFrame: () => {},
+        applySdtDataset: () => {},
+        applyStyles: () => {},
       });
 
       const metadataAttr = element.getAttribute('data-table-boundaries');
@@ -1780,15 +1637,11 @@ describe('renderTableFragment', () => {
       expect(parsed.segments).toBeDefined();
       expect(Array.isArray(parsed.segments)).toBe(true);
 
-      // Column 0 should have no segments at boundary (it's the left edge)
-      // Column 1 should have segments where cells end at column 1
       expect(parsed.segments[1]).toBeDefined();
       expect(Array.isArray(parsed.segments[1])).toBe(true);
     });
 
     it('should handle cells spanning multiple rows with boundary detection', () => {
-      // Table with a cell spanning 3 rows in first column
-      // This means column boundary 1 exists only in rows where column 1 has actual cells
       const block: TableBlock = {
         kind: 'table',
         id: 'test-table-rowspan' as BlockId,
@@ -1918,15 +1771,9 @@ describe('renderTableFragment', () => {
         cellSpacingPx: 0,
         effectiveColumnWidths: measure.columnWidths,
         renderLine: (_block, _line, _ctx, _lineIndex, _isLastLine) => doc.createElement('div'),
-        applyFragmentFrame: () => {
-          // Intentionally empty for test mock
-        },
-        applySdtDataset: () => {
-          // Intentionally empty for test mock
-        },
-        applyStyles: () => {
-          // Intentionally empty for test mock
-        },
+        applyFragmentFrame: () => {},
+        applySdtDataset: () => {},
+        applyStyles: () => {},
       });
 
       const metadataAttr = element.getAttribute('data-table-boundaries');
@@ -1935,7 +1782,6 @@ describe('renderTableFragment', () => {
       const parsed = JSON.parse(metadataAttr!);
       expect(parsed.segments).toBeDefined();
 
-      // Verify segments exist for column 1 (where cells actually end)
       expect(parsed.segments[1]).toBeDefined();
       expect(Array.isArray(parsed.segments[1])).toBe(true);
       expect(parsed.segments[1].length).toBeGreaterThan(0);
@@ -1959,7 +1805,6 @@ describe('renderTableFragment', () => {
               },
             ],
           },
-          // Empty row - no cells
           {
             id: 'row-1' as BlockId,
             cells: [],
@@ -2034,25 +1879,17 @@ describe('renderTableFragment', () => {
         cellSpacingPx: 0,
         effectiveColumnWidths: measure.columnWidths,
         renderLine: (_block, _line, _ctx, _lineIndex, _isLastLine) => doc.createElement('div'),
-        applyFragmentFrame: () => {
-          // Intentionally empty for test mock
-        },
-        applySdtDataset: () => {
-          // Intentionally empty for test mock
-        },
-        applyStyles: () => {
-          // Intentionally empty for test mock
-        },
+        applyFragmentFrame: () => {},
+        applySdtDataset: () => {},
+        applyStyles: () => {},
       });
 
-      // Should not crash with empty row
       expect(element).toBeDefined();
       const metadataAttr = element.getAttribute('data-table-boundaries');
       expect(metadataAttr).toBeTruthy();
     });
 
     it('should properly merge adjacent segments', () => {
-      // Table where boundary exists in consecutive rows - should merge into single segment
       const block: TableBlock = {
         kind: 'table',
         id: 'test-table-merge' as BlockId,
@@ -2213,15 +2050,9 @@ describe('renderTableFragment', () => {
         cellSpacingPx: 0,
         effectiveColumnWidths: measure.columnWidths,
         renderLine: (_block, _line, _ctx, _lineIndex, _isLastLine) => doc.createElement('div'),
-        applyFragmentFrame: () => {
-          // Intentionally empty for test mock
-        },
-        applySdtDataset: () => {
-          // Intentionally empty for test mock
-        },
-        applyStyles: () => {
-          // Intentionally empty for test mock
-        },
+        applyFragmentFrame: () => {},
+        applySdtDataset: () => {},
+        applyStyles: () => {},
       });
 
       const metadataAttr = element.getAttribute('data-table-boundaries');
@@ -2230,17 +2061,12 @@ describe('renderTableFragment', () => {
       const parsed = JSON.parse(metadataAttr!);
       expect(parsed.segments).toBeDefined();
 
-      // Column 1 boundary should exist in all three rows
-      // Should be merged into a single segment
       expect(parsed.segments[1]).toBeDefined();
       expect(Array.isArray(parsed.segments[1])).toBe(true);
 
-      // Verify that segments are being created
-      // Since all rows have the boundary at column 1, it should merge into fewer segments
       const col1Segments = parsed.segments[1];
       expect(col1Segments.length).toBeGreaterThan(0);
 
-      // Each segment should have c (column), y (position), h (height)
       col1Segments.forEach((seg: { c: number; y: number; h: number }) => {
         expect(seg).toHaveProperty('c');
         expect(seg).toHaveProperty('y');
@@ -2251,10 +2077,6 @@ describe('renderTableFragment', () => {
     });
 
     it('should scope segments to fragment row range for split tables', () => {
-      // A 3-row table split across two pages:
-      // Fragment 1 (page 1): rows 0-1, height 60
-      // Fragment 2 (page 2): row 2, height 30
-      // Each fragment should only have segments matching its own rows.
       const block: TableBlock = {
         kind: 'table',
         id: 'test-table-split' as BlockId,
@@ -2368,7 +2190,6 @@ describe('renderTableFragment', () => {
         applyStyles: () => {},
       };
 
-      // Fragment 1: rows 0-1 (height = 60)
       const fragment1: TableFragment = {
         kind: 'table',
         blockId: 'test-table-split' as BlockId,
@@ -2385,12 +2206,10 @@ describe('renderTableFragment', () => {
       const el1 = renderTableFragment({ ...renderDeps, fragment: fragment1 });
       const parsed1 = JSON.parse(el1.getAttribute('data-table-boundaries')!);
 
-      // Fragment 1 has 2 rows of height 30 each → segment height should be 60
       expect(parsed1.segments[1]).toHaveLength(1);
       expect(parsed1.segments[1][0].h).toBe(60);
       expect(parsed1.segments[1][0].y).toBe(0);
 
-      // Fragment 2: row 2 only (height = 30)
       const fragment2: TableFragment = {
         kind: 'table',
         blockId: 'test-table-split' as BlockId,
@@ -2407,7 +2226,6 @@ describe('renderTableFragment', () => {
       const el2 = renderTableFragment({ ...renderDeps, fragment: fragment2 });
       const parsed2 = JSON.parse(el2.getAttribute('data-table-boundaries')!);
 
-      // Fragment 2 has 1 row of height 30 → segment height should be 30
       expect(parsed2.segments[1]).toHaveLength(1);
       expect(parsed2.segments[1][0].h).toBe(30);
       expect(parsed2.segments[1][0].y).toBe(0);
@@ -2416,8 +2234,6 @@ describe('renderTableFragment', () => {
 
   describe('RTL table (bidiVisual)', () => {
     it('mirrors ghost cell x positions for RTL tables with rowspan continuations', () => {
-      // 2-column RTL table where col 0 has rowSpan=2.
-      // Fragment 2 continues from fragment 1, so col 0 becomes a ghost cell.
       const block: TableBlock = {
         kind: 'table',
         id: 'rtl-ghost-table' as BlockId,
@@ -2468,7 +2284,6 @@ describe('renderTableFragment', () => {
         totalHeight: 40,
       };
 
-      // Fragment 2: continuation from row 1 (only row 1 body, ghost for col 0)
       const fragment: TableFragment = {
         kind: 'table',
         blockId: 'rtl-ghost-table' as BlockId,
@@ -2495,15 +2310,12 @@ describe('renderTableFragment', () => {
         applySdtDataset: () => {},
       });
 
-      // Ghost cell for col 0 (rowSpan=2, width=100) should be mirrored.
-      // In LTR: ghostX=0. In RTL: ghostX = 300 - 0 - 100 = 200.
       const ghostCells = Array.from(el.querySelectorAll('div')).filter(
         (d) => d.style.position === 'absolute' && d.style.overflow === 'hidden' && d.childElementCount === 0,
       );
 
       expect(ghostCells.length).toBeGreaterThanOrEqual(1);
       const ghostLeft = parseFloat(ghostCells[0].style.left);
-      // Ghost should be on the right side (x=200), not left (x=0)
       expect(ghostLeft).toBe(200);
     });
 
@@ -2564,7 +2376,6 @@ describe('renderTableFragment', () => {
         applySdtDataset: () => {},
       });
 
-      // Cells should be mirrored: col 0 at x=100, col 1 at x=0
       const cells = Array.from(el.querySelectorAll('div')).filter(
         (d) => d.style.position === 'absolute' && d.style.width === '100px',
       );
@@ -2574,10 +2385,6 @@ describe('renderTableFragment', () => {
     });
 
     it('mirrors cells when RTL comes from the typed tableDirectionContext', () => {
-      // v2-rtl-001: the v2 layout adapter carries inline w:bidiVisual through
-      // tableDirectionContext.visualDirection (no painter-side OOXML read). The
-      // painter consumes it via getTableVisualDirection and must mirror exactly
-      // as it does for the legacy tableProperties.rightToLeft carrier.
       const block: TableBlock = {
         kind: 'table',
         id: 'rtl-context-table' as BlockId,
@@ -2657,15 +2464,6 @@ describe('renderTableFragment', () => {
 
   describe('repeated header rowspan crossing the header boundary (SD-1962)', () => {
     it('advances past both header rows before painting the body, when a header rowspan crosses into a non-header row', () => {
-      // Column 0's header cell vertically merges across rows 0-1 (rowSpan=2).
-      // Row 1 is not itself a declared header row, but its own cell (column 1's
-      // second sub-label) is still repeated as part of the header because the
-      // layout engine now extends repeatHeaderCount to 2 to cover the merge
-      // (see computeEffectiveHeaderCount in layout-table.ts). This fragment
-      // simulates the resulting continuation fragment directly: if the y
-      // cursor only advanced past row 0's own height (20) instead of both
-      // header rows (40), the body row painted right after would overlap the
-      // still-visible bottom half of column 0's merged header cell.
       const block: TableBlock = {
         kind: 'table',
         id: 'header-rowspan-table' as BlockId,
@@ -2703,8 +2501,6 @@ describe('renderTableFragment', () => {
             height: 20,
           },
           {
-            // Column 0 has no entry here — it's covered by row 0's rowSpan=2
-            // cell, matching how vMerge continuation cells are represented.
             cells: [{ width: 100, height: 20, gridColumnStart: 1, colSpan: 1, rowSpan: 1 }],
             height: 20,
           },
@@ -2721,8 +2517,6 @@ describe('renderTableFragment', () => {
         totalHeight: 70,
       };
 
-      // The continuation fragment produced by the fixed layout-table.ts: it
-      // repeats both header rows (repeatHeaderCount=2), not just row 0.
       const fragment: TableFragment = {
         kind: 'table',
         blockId: 'header-rowspan-table' as BlockId,
@@ -2754,26 +2548,19 @@ describe('renderTableFragment', () => {
         (d) => d.style.position === 'absolute' && d.style.width === '100px',
       );
 
-      // Column 0's merged header cell: painted once, spanning both header
-      // rows' full height (20 + 20 = 40), starting at the top of the fragment.
       const column0HeaderCell = cellDivs.find((d) => parseFloat(d.style.left) === 0 && parseFloat(d.style.top) === 0);
       expect(column0HeaderCell).toBeDefined();
       expect(parseFloat(column0HeaderCell!.style.height)).toBe(40);
 
-      // Column 1's row-1 header cell: its own single-row height, positioned
-      // after row 0 (top=20).
       const column1Row1Cell = cellDivs.find((d) => parseFloat(d.style.left) === 100 && parseFloat(d.style.top) === 20);
       expect(column1Row1Cell).toBeDefined();
       expect(parseFloat(column1Row1Cell!.style.height)).toBe(20);
 
-      // Body row (row 2) cells must start at y=40 (after BOTH header rows),
-      // not y=20 (which would overlap column 0's merged header cell).
       const bodyCells = cellDivs.filter((d) => parseFloat(d.style.top) === 40);
       expect(bodyCells.length).toBe(2);
       const bodyLefts = bodyCells.map((d) => parseFloat(d.style.left)).sort((a, b) => a - b);
       expect(bodyLefts).toEqual([0, 100]);
 
-      // No cell should start at y=20 on column 0 (the old, buggy overlap point).
       const overlappingColumn0Cell = cellDivs.find(
         (d) => parseFloat(d.style.left) === 0 && parseFloat(d.style.top) === 20,
       );

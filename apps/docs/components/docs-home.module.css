@@ -113,26 +113,6 @@
   text-decoration-color: var(--hero-link-hover-underline);
 }
 
-/* Quieter than the subhead: it speaks to the minority arriving from v1, and
-   should not compete with the primary action. */
-.hero > .heroUpgrade {
-  position: relative;
-  margin: 1.5rem auto 0;
-  color: #5a5a61;
-  font-size: 0.8125rem;
-  line-height: 1.5;
-}
-
-.heroUpgrade a {
-  color: var(--sd-blue);
-  font-weight: 500;
-  text-decoration: none;
-}
-
-.heroUpgrade a:hover {
-  text-decoration: underline;
-}
-
 .heroActions {
   position: relative;
   display: flex;

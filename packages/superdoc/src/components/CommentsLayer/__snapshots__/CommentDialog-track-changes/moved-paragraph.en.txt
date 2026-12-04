@@ -1,0 +1,2 @@
+div.comments-dialog role="dialog" aria-label="Moved up: Oi"
+  span.change-type "Moved up: Oi"

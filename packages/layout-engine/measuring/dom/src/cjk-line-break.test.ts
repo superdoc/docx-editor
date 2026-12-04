@@ -2,22 +2,6 @@ import { describe, it, expect } from 'vite-plus/test';
 import { measureBlock } from './index.js';
 import type { FlowBlock, Measure, ParagraphMeasure, TextRun } from '@superdoc/contracts';
 
-/**
- * CJK line breaking.
- *
- * `segment.split(' ')` only sees ASCII spaces, so a spaceless CJK clause reaches
- * the wrapper as ONE giant "word". These tests pin the two behaviors Word (and
- * CSS `line-break: normal`) produce and SuperDoc previously did not:
- *
- * 1. inter-ideograph break opportunities, including filling the remainder of an
- *    already-started line so a short lead-in run is never stranded alone;
- * 2. kinsoku shori — no line opens with a fullwidth closer, no line ends with a
- *    fullwidth opener.
- *
- * Widths are derived from real measurements (`charWidth`) so the assertions hold
- * regardless of which physical font the host resolves for CJK.
- */
-
 const FORBIDDEN_LINE_START = '、。，．：；！？）］｝〉》」』】〕…‥ー々ゝゞヽヾ';
 const FORBIDDEN_LINE_END = '（［｛〈《「『【〔';
 
@@ -52,20 +36,13 @@ const measureLineTexts = async (block: FlowBlock, width: number): Promise<string
   return measure.lines.map((line) => extractLineText(block, line));
 };
 
-/** Natural advance width of a single character under the test font. */
 const charWidth = async (char: string): Promise<number> => {
   const measure = expectParagraphMeasure(await measureBlock(paragraph([{ text: char }]), 10_000));
   return measure.lines[0].width;
 };
 
-/** Matches a surrogate half that is not part of a complete pair. */
 const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?:^|[^\uD800-\uDBFF])([\uDC00-\uDFFF])/;
 
-/**
- * Line ranges alone can hide a split surrogate pair, because rejoining the
- * lines makes the halves adjacent again. Assert on each line AND each segment
- * so a boundary landing inside a pair actually fails.
- */
 const expectCodePointSafeRanges = (block: FlowBlock, measure: ParagraphMeasure): void => {
   if (block.kind !== 'paragraph') return;
   const runs = (block.runs || []) as Array<{ text?: string }>;
@@ -194,9 +171,6 @@ describe('CJK line breaking', () => {
       const texts = await measureLineTexts(block, perChar * 12);
 
       expect(texts.length).toBeGreaterThan(1);
-      // The lead-in keeps its line AND that line carries ideographs from the
-      // following clause — the pre-fix behavior wrapped the whole clause and
-      // left `甲方：` alone on line 1.
       expect(texts[0].startsWith(lead)).toBe(true);
       expect(texts[0].length).toBeGreaterThan(lead.length + 3);
       expect(texts.join('')).toBe(lead + clause);
@@ -256,8 +230,6 @@ describe('CJK line breaking', () => {
     });
 
     it('hangs a leading closer even when nothing else fits the line remainder', async () => {
-      // `甲` commits the line, leaving well under one glyph of remainder. The
-      // clause opens with `》`, so it must hang here rather than open line 2.
       const perChar = await charWidth('甲');
       const block = paragraph([{ text: '甲' }, { text: '》乙丙丁戊' }]);
 
@@ -269,8 +241,6 @@ describe('CJK line breaking', () => {
     });
 
     it('hangs a closer that arrives as its own single-character run', async () => {
-      // OOXML routinely fragments punctuation into its own run, so the closer
-      // reaches the wrapper as a one-character "word" with no CJK neighbours.
       const perChar = await charWidth('甲');
       const block = paragraph([{ text: '甲乙丙丁' }, { text: '，' }, { text: '戊己' }]);
 
@@ -283,8 +253,6 @@ describe('CJK line breaking', () => {
     });
 
     it('never finalizes a line whose only content is an opener', async () => {
-      // At roughly one glyph per line the naive boundary yields 甲 / （ / 乙,
-      // leaving line 2 ending on an opener.
       const perChar = await charWidth('甲');
       const block = paragraph([{ text: '甲（乙' }]);
 
@@ -297,10 +265,6 @@ describe('CJK line breaking', () => {
     });
 
     it('does not split a Latin head to fill the current line', async () => {
-      // `SuperDoc中文` is chunkable between its ideographs, but its Latin head
-      // moves as a unit. Filling the line with `SuperDo` would cut the word.
-      // Only meaningful while the head fits a line at all — below that width
-      // splitting it is unavoidable, so the sweep starts from its own width.
       const block = paragraph([{ text: '甲 ' }, { text: 'SuperDoc中文说明' }]);
       const latinHeadWidth = await charWidth('SuperDoc');
       const perChar = await charWidth('中');
@@ -331,7 +295,6 @@ describe('CJK line breaking', () => {
 
   describe('astral characters', () => {
     it('never splits a surrogate pair across lines or segments', async () => {
-      // CJK extension B ideographs (U+20000+) are two UTF-16 units each.
       const clause = '\u{20000}\u{20001}\u{20002}\u{20003}\u{20004}\u{20005}\u{20006}\u{20007}';
       const block = paragraph([{ text: clause }]);
       const perChar = await charWidth('\u{20000}');
@@ -344,8 +307,6 @@ describe('CJK line breaking', () => {
     });
 
     it('keeps astral and BMP ideographs together in one clause', async () => {
-      // Mixing widths is what makes a naive fitter overflow at an odd index and
-      // cut a pair in half, so sweep widths rather than trusting one of them.
       const clause = '\u{20000}甲\u{20001}乙\u{20002}丙\u{20003}丁';
       const block = paragraph([{ text: '前言' }, { text: clause }]);
 

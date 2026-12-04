@@ -24,3 +24,20 @@ for (const change of changes.items) {
   }
   void [kind, groupOrigin];
 }
+
+for (const change of changes.items) {
+  const group = change.reviewGroup;
+  if (group?.kind !== 'section-topology') continue;
+  const policy: 'atomic' = group.decisionPolicy;
+  const origin: 'authored-operation' = group.groupOrigin;
+  const role: 'parent' | 'child' = group.role;
+  const parentId: string | undefined = group.parentId;
+  const scope: readonly string[] = [change.revisionGroupId ?? change.id, ...group.childChangeIds];
+  for (const member of group.members) {
+    const full = doc.trackChanges.get({ id: member.id });
+    const receipt = doc.trackChanges.decide({ decision: 'reject', target: { kind: 'id', id: full.id } });
+    const success: boolean = receipt.success;
+    void success;
+  }
+  void [policy, origin, role, parentId, scope];
+}

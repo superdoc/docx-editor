@@ -1,17 +1,5 @@
 import type { BorderSpec, CellBorders, Run, TableBorders, TableBorderValue } from '@superdoc/contracts';
 
-/**
- * Hash helpers for block version computation.
- *
- * Duplicated from painters/dom/src/paragraph-hash-utils.ts to avoid a circular
- * dependency (painter-dom -> layout-resolved is not allowed). Keep the two
- * copies in sync.
- */
-
-// ---------------------------------------------------------------------------
-// Table/Cell border hashing
-// ---------------------------------------------------------------------------
-
 const isNoneBorder = (value: TableBorderValue): value is { none: true } => {
   return typeof value === 'object' && value !== null && 'none' in value && (value as { none: true }).none === true;
 };
@@ -60,10 +48,6 @@ export const hashCellBorders = (borders: CellBorders | undefined): string => {
   if (borders.left) parts.push(`l:[${hashBorderSpec(borders.left)}]`);
   return parts.join(';');
 };
-
-// ---------------------------------------------------------------------------
-// Run property accessors
-// ---------------------------------------------------------------------------
 
 const hasStringProp = (run: Run, prop: string): run is Run & Record<string, string> => {
   return prop in run && typeof (run as Record<string, unknown>)[prop] === 'string';

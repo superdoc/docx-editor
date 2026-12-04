@@ -1,23 +1,3 @@
-/**
- * Plan 10 — note dependency closure at the incremental (m4) admission tier.
- *
- * The footnote PLACEMENT machinery is covered by the footnote* suites; the
- * warm seed chain by footnoteWarmStart. What was unpinned is the affected-
- * frontier admission posture for note-bearing documents:
- *
- *  1. a body edit AWAY from the note page, with the `footnotes` dependency
- *     class admitted by the typed proof, must produce EXACT cold-equal
- *     output after stripping the retained note band and injecting the current
- *     fixed-point band exactly once;
- *  2. an edit that changes the ref-carrying paragraph itself must stay
- *     cold-exact (spill/demand effects included) — on this fixture demand
- *     shifts pagination beyond the convergence budget, so the pinned outcome
- *     is the NAMED exhausted fallback with full-but-exact output;
- *  3. a proof that OMITS the `footnotes` class while footnotes exist must
- *     fail closed to a named full result with cold-exact output;
- *  4. a malformed note relationship (refs without block anchoring) must fail
- *     closed to its NAMED fallback, never a silent partial adoption.
- */
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import type { FlowBlock, Layout, Line, Measure, Page, ParagraphBlock, ParagraphMeasure } from '@superdoc/contracts';
 import { clearIncrementalModuleState, incrementalLayout, type IncrementalLayoutReuseOptions } from '../src/index.js';
@@ -70,7 +50,6 @@ const measureBlock = vi.fn(async (block: FlowBlock): Promise<Measure> => {
   return paragraphMeasure(block);
 });
 
-/** Ref anchored inside p6; footnote body renders as a two-line band. */
 const NOTE_REF_BLOCK = 'p6';
 const NOTE_OPTIONS = {
   pageSize: { w: 240, h: 140 },
@@ -142,9 +121,6 @@ function buildNoteReuse(
     dirtyBlockIds: provedDirtyRegion.changedBlockIds,
     pmShift: { atChar: editPmEnd, delta: 1 },
     provedDirtyRegion,
-    // Mirrors the exact per-block constraint proof supplied by the host. The
-    // note-seed height exception is deliberately reachable only from this
-    // proved dirty-measure lane, never from an ordinary full-scan caller.
     provedDirtyMeasureConstraints: new Map(
       provedDirtyRegion.changedBlockIds.map((id) => [id, { maxWidth: 220, maxHeight: 120 }]),
     ),
@@ -537,10 +513,6 @@ describe('incrementalLayout note dependency closure (plan 10)', () => {
     const previous = await incrementalLayout([], null, previousBlocks, NOTE_OPTIONS, measureBlock);
     previous.layout.layoutEpoch = 1;
     expect(previous.footnoteReserveSeed).not.toBeNull();
-    // The exact dirty-measure path intentionally avoids a whole-document
-    // section scan. Its conservative max-height cache key can therefore
-    // differ from the cold seed even though the retained note blocks and
-    // measures have already been identity-validated.
     const seedFromDocumentWideScan = {
       ...previous.footnoteReserveSeed!,
       measurementHeight: previous.footnoteReserveSeed!.measurementHeight + 80,
@@ -821,8 +793,6 @@ describe('incrementalLayout note dependency closure (plan 10)', () => {
     const previous = await incrementalLayout([], null, blocks, previousOptions, measure);
     previous.layout.layoutEpoch = 1;
     const reuse = buildProvedNoteOnlyReuse(blocks, previous.layout);
-    // The per-document plane must survive eviction from the bounded shared
-    // cache, as it does for the complete 18,104-note customer document.
     clearIncrementalModuleState();
     measureBlock.mockClear();
     const originalIterator = Map.prototype[Symbol.iterator];
@@ -885,8 +855,6 @@ describe('incrementalLayout note dependency closure (plan 10)', () => {
         undefined,
         undefined,
         undefined,
-        // A changed measurement context cannot carry the unchanged-input
-        // body reuse proof from the positive case above.
         { footnoteReserveSeed: incompatibleSeed },
       );
       const measuredNotes = measureBlock.mock.calls.filter(([block]) => block.id.startsWith('footnote-'));

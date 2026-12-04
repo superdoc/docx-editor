@@ -1,0 +1,8 @@
+div.comments-dialog lang="es" role="dialog" aria-label="Fila insertada"
+  span.change-type "Fila insertada"
+  span.tracked-change-text lang="" "\"Alpha\""
+  span.change-type "—"
+  span.change-type "Texto insertado"
+  span.tracked-change-text lang="" "\"Beta\""
+  span.change-type "—"
+  span.change-type "Texto insertado"

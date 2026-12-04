@@ -4,7 +4,6 @@ import type { App } from 'vue';
 
 import { SuperDocEditor } from './SuperDocEditor';
 import type { SuperDocEditorExpose, SuperDocEditorUIBinding } from './types';
-// The Vitest alias makes this the same class the component imports at runtime.
 import { SuperDoc as MockSuperDoc } from 'superdoc';
 
 type MockInstance = InstanceType<typeof MockSuperDoc> & {
@@ -232,7 +231,6 @@ describe('SuperDocEditor', () => {
   });
 
   it('still rebuilds when teardown throws', async () => {
-    // Consumer-owned collaboration cleanup can throw from destroy().
     const error = vi.spyOn(console, 'error').mockImplementation(() => {});
     const destroyed = vi.fn();
     const { props } = mount({ document: 'first.docx', 'onEditor-destroy': destroyed });
@@ -276,6 +274,73 @@ describe('SuperDocEditor', () => {
     await settle();
 
     expect(instances()).toHaveLength(2);
+  });
+
+  it('keeps the live editor when locale or translations change and warns that they apply on the next mount', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const languageWarnings = () =>
+      warn.mock.calls.filter(([message]) => String(message).includes('`locale` and `translations`'));
+    const { props } = mount({
+      document: 'test.docx',
+      locale: ['pt-BR', 'en'],
+      translations: { 'pt-BR': { 'toolbar.bold': 'Negrito (B)' } },
+    });
+    await settle();
+    expect(lastInstance().config.locale).toEqual(['pt-BR', 'en']);
+    expect(lastInstance().config.translations).toEqual({ 'pt-BR': { 'toolbar.bold': 'Negrito (B)' } });
+
+    props.locale = ['pt-BR', 'en'];
+    props.translations = { 'pt-BR': { 'toolbar.bold': 'Negrito (B)' } };
+    await settle();
+    expect(languageWarnings()).toHaveLength(0);
+
+    props.locale = 'en';
+    await settle();
+    expect(languageWarnings()).toHaveLength(1);
+
+    props.translations = { en: { 'toolbar.bold': 'Strong' } };
+    await settle();
+    expect(languageWarnings()).toHaveLength(2);
+    expect(instances()).toHaveLength(1);
+    expect(lastInstance().destroyed).toBe(false);
+    expect(lastInstance().config.locale).toEqual(['pt-BR', 'en']);
+  });
+
+  it('compares later changes with the language read when the editor was created', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const languageWarnings = () =>
+      warn.mock.calls.filter(([message]) => String(message).includes('`locale` and `translations`'));
+    const { props } = mount({ document: 'test.docx', locale: 'en' });
+    props.locale = 'pt-BR';
+    await settle();
+    expect(instances()).toHaveLength(1);
+    expect(lastInstance().config.locale).toBe('pt-BR');
+    expect(languageWarnings()).toHaveLength(0);
+
+    props.locale = 'en';
+    await settle();
+    expect(languageWarnings()).toHaveLength(1);
+    expect(instances()).toHaveLength(1);
+    expect(lastInstance().config.locale).toBe('pt-BR');
+  });
+
+  it('uses the latest locale and translations on a remount or rebuild, without a language warning', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { props } = mount({ document: 'test.docx', locale: 'pt-BR' });
+    await settle();
+
+    props.locale = 'en';
+    props.translations = { en: { 'toolbar.bold': 'Strong' } };
+    props.document = 'other.docx';
+    await settle();
+    expect(instances()).toHaveLength(2);
+    expect(lastInstance().config.locale).toBe('en');
+    expect(lastInstance().config.translations).toEqual({ en: { 'toolbar.bold': 'Strong' } });
+
+    mount({ document: 'test.docx', locale: 'en', translations: { en: { 'toolbar.bold': 'Strong' } } });
+    await settle();
+    expect(lastInstance().config.locale).toBe('en');
+    expect(warn.mock.calls.filter(([message]) => String(message).includes('`locale` and `translations`'))).toEqual([]);
   });
 
   it('treats a null document as omitted, the documented initial state', async () => {

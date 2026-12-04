@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useHighContrastMode } from '../../../composables/use-high-contrast-mode';
+import { useSuperDocI18n } from '../../../composables/use-superdoc-i18n.js';
 const emit = defineEmits(['command']);
 const props = defineProps({
   active: {
@@ -9,6 +10,7 @@ const props = defineProps({
 });
 
 const { isHighContrastMode } = useHighContrastMode();
+const { t } = useSuperDocI18n();
 
 const getSeparatorColor = () => {
   if (isHighContrastMode.value) {
@@ -19,7 +21,7 @@ const getSeparatorColor = () => {
 </script>
 
 <template>
-  <div class="toolbar-separator" role="separator" aria-label="Toolbar separator">
+  <div class="toolbar-separator" :aria-label="t('toolbar.separatorAriaLabel')" role="separator">
     <div class="separator-inner" :style="{ backgroundColor: getSeparatorColor() }"></div>
   </div>
 </template>

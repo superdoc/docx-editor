@@ -1,0 +1,2 @@
+div.comments-dialog lang="es" role="dialog" aria-label="Subido: Oi"
+  span.change-type lang="" "Subido: Oi"

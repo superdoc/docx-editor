@@ -4,6 +4,8 @@ import type { PropType, Ref } from 'vue';
 import { sanitizeHref } from './url-safety.js';
 import { toolbarIcons } from './toolbarIcons.js';
 import { useHighContrastMode } from '../../../composables/use-high-contrast-mode';
+import { useSuperDocI18n } from '../../../composables/use-superdoc-i18n.js';
+import { useUiLang } from '../../../composables/use-ui-lang.js';
 import { executeFirstPartyCommandAsync } from '../../../public/ui/create-super-doc-ui.js';
 import type { CommandExecutionResult, SuperDocUI } from '../../../public/ui/types.js';
 
@@ -23,22 +25,6 @@ interface LinkCommandPayload {
   text?: string;
 }
 
-/**
- * Built-in link editing popover.
- *
- * V2-truthful rewrite of the v1 link popover: instead of reaching into the v1
- * editor (`editor.state`, `editor.view`, `editor.commands.toggleLink`), it reads
- * and drives the shared command controller (`ui`):
- *
- *   - current selected text  → `ui.selection.getSnapshot().quotedText`
- *   - current link href       → `ui.toolbar` snapshot `commands.link.value`
- *   - apply / edit            → `ui.commands.execute('link', { href, text })`
- *   - remove                  → `ui.commands.execute('link', { href: null })`
- *
- * The DOM contract (`.link-input-ctn`, `.link-title`, `btn-link-apply`,
- * `btn-link-remove`, `btn-link-open`, `input[name="link"]`) is preserved so the
- * proof lane and behavior tests keep working.
- */
 const props = defineProps({
   showInput: {
     type: Boolean,
@@ -52,12 +38,10 @@ const props = defineProps({
     type: Function as PropType<(anchorUrl: string) => unknown>,
     default: () => {},
   },
-  /** The shared UI controller (single command-state truth). */
   ui: {
     type: Object as PropType<LinkInputUI | null>,
     default: null,
   },
-  /** The built-in `link` toolbar item, for current-href fallback. */
   linkItem: {
     type: Object as PropType<LinkItem | null>,
     default: null,
@@ -102,13 +86,6 @@ const props = defineProps({
     type: String as PropType<string | null>,
     default: null,
   },
-  /**
-   * Re-applies the toolbar's pre-interaction selection capture before the link
-   * command runs. LinkInput executes the command directly (bypassing Toolbar.vue's
-   * handleCommand → restoreSelection), so without this the command would wrap
-   * whatever selection remains after the dropdown interaction instead of the text
-   * the user highlighted. Supplied by renderLinkDropdown.
-   */
   restoreSelection: {
     type: Function as PropType<() => void>,
     default: () => {},
@@ -119,6 +96,8 @@ const props = defineProps({
   },
 });
 const { isHighContrastMode } = useHighContrastMode();
+const { t } = useSuperDocI18n();
+const uiLang = useUiLang();
 
 const urlError = ref(false);
 const commandError = ref('');
@@ -149,10 +128,6 @@ const isAnchor = ref(false);
 
 const HAS_PROTOCOL = /^[a-z][a-z0-9+.-]*:/i;
 
-// Default to https:// when no scheme is specified. Validation stays centralized in sanitizeHref.
-// Trim first: a pasted URL with surrounding whitespace (e.g. " https://superdoc.dev")
-// would otherwise defeat the scheme check and get "https://" prepended onto a value
-// that already has a scheme, producing "https:// https://..." (rendered as "%20https").
 const url = computed(() => {
   const raw = rawUrl.value.trim();
   if (!raw) return '';
@@ -195,10 +170,6 @@ onMounted(() => {
 const runLinkCommand = async (payload: LinkCommandPayload): Promise<LinkCommandResult> => {
   const ui = props.ui;
   if (!ui?.commands?.executeAsync) return false;
-  // Restore the pre-interaction selection so the command targets the highlighted
-  // text. The explicit `textTarget` payload pins the range too, but restoring keeps
-  // the document selection consistent for follow-up commands and existing-link
-  // routing inside executeLinkCommand.
   props.restoreSelection?.();
   return executeFirstPartyCommandAsync(ui, 'link', payload);
 };
@@ -210,12 +181,12 @@ const applyLinkCommand = async (payload: LinkCommandPayload) => {
   try {
     const result = await runLinkCommand(payload);
     if (result === false || result == null || (typeof result === 'object' && result.success === false)) {
-      commandError.value = 'Could not apply link. Check the selection and try again.';
+      commandError.value = t('linkInput.applyFailed');
       return;
     }
     props.closePopover();
   } catch {
-    commandError.value = 'Could not apply link. Check the selection and try again.';
+    commandError.value = t('linkInput.applyFailed');
   } finally {
     isSubmitting.value = false;
   }
@@ -224,7 +195,6 @@ const applyLinkCommand = async (payload: LinkCommandPayload) => {
 const handleSubmit = async () => {
   if (isViewingMode.value || isSubmitting.value) return;
 
-  // If the URL is cleared, simply remove the link.
   if (!rawUrl.value) {
     await applyLinkCommand({ href: null, hyperlinkTarget: props.hyperlinkTarget });
     return;
@@ -247,7 +217,6 @@ const handleSubmit = async () => {
     hyperlinkTarget: props.hyperlinkTarget,
     textTarget: props.textTarget,
   };
-  // Blank edit text must omit `text`; otherwise the link command would replace the existing label with the URL.
   if (text.value) {
     payload.text = text.value;
   } else if (!isEditing.value && !props.textTarget) {
@@ -265,41 +234,39 @@ const navigationError = ref('');
 const navigateToAnchor = async (anchorUrl: string) => {
   navigationError.value = '';
   try {
-    if ((await props.goToAnchor?.(anchorUrl)) === false) navigationError.value = 'Reference target is unavailable';
+    if ((await props.goToAnchor?.(anchorUrl)) === false) navigationError.value = t('linkInput.anchorUnavailable');
   } catch {
-    navigationError.value = 'Reference target is unavailable';
+    navigationError.value = t('linkInput.anchorUnavailable');
   }
 };
 </script>
 
 <template>
-  <div class="link-input-ctn" :class="{ 'high-contrast': isHighContrastMode }">
-    <div class="link-title" v-if="isAnchor">Page anchor</div>
-    <div class="link-title" v-else-if="isViewingMode">Link details</div>
-    <div class="link-title" v-else-if="isEditing">Edit link</div>
-    <div class="link-title" v-else>Add link</div>
+  <div class="link-input-ctn" :class="{ 'high-contrast': isHighContrastMode }" :lang="uiLang.surface">
+    <div class="link-title" v-if="isAnchor">{{ t('linkInput.pageAnchorTitle') }}</div>
+    <div class="link-title" v-else-if="isViewingMode">{{ t('linkInput.linkDetailsTitle') }}</div>
+    <div class="link-title" v-else-if="isEditing">{{ t('linkInput.editLinkTitle') }}</div>
+    <div class="link-title" v-else>{{ t('linkInput.addLinkTitle') }}</div>
 
     <div v-if="showInput && !isAnchor" class="link-input-wrapper">
-      <!-- Text input -->
       <div class="input-row text-input-row">
         <div class="input-icon text-input-icon">T</div>
         <input
           type="text"
           name="text"
-          placeholder="Text"
+          :placeholder="t('linkInput.textPlaceholder')"
           v-model="text"
           :readonly="isViewingMode"
           @keydown.enter.stop.prevent="handleSubmit"
         />
       </div>
 
-      <!-- URL input -->
       <div class="input-row url-input-row">
         <div class="input-icon" v-html="toolbarIcons.linkInput"></div>
         <input
           type="text"
           name="link"
-          placeholder="Type or paste a link"
+          :placeholder="t('linkInput.urlPlaceholder')"
           :class="{ 'sd-error': urlError }"
           v-model="rawUrl"
           :readonly="isViewingMode"
@@ -325,7 +292,7 @@ const navigateToAnchor = async (anchorUrl: string) => {
           data-item="btn-link-remove"
         >
           <div class="remove-btn__icon" v-html="toolbarIcons.removeLink"></div>
-          Remove
+          {{ t('linkInput.remove') }}
         </button>
         <button
           class="sd-submit-btn"
@@ -334,16 +301,16 @@ const navigateToAnchor = async (anchorUrl: string) => {
           :disabled="isSubmitting"
           data-item="btn-link-apply"
         >
-          Apply
+          {{ t('linkInput.apply') }}
         </button>
       </div>
       <div v-if="commandError" role="alert" class="sd-error">{{ commandError }}</div>
     </div>
 
     <div v-else-if="isAnchor" class="input-row go-to-anchor clickable">
-      <a @click.stop.prevent="navigateToAnchor(rawUrl)"
-        >Go to {{ rawUrl.startsWith('#_') ? rawUrl.substring(2) : rawUrl }}</a
-      >
+      <a @click.stop.prevent="navigateToAnchor(rawUrl)">{{
+        t('linkInput.goToAnchor', { anchor: rawUrl.startsWith('#_') ? rawUrl.substring(2) : rawUrl })
+      }}</a>
     </div>
     <div v-if="navigationError" role="status" class="sd-error">{{ navigationError }}</div>
   </div>

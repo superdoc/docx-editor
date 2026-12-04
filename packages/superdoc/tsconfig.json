@@ -2,8 +2,7 @@
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
     "lib": ["ES2020", "ES2022.Error", "DOM"],
-    "allowJs": true,
-    "checkJs": false,
+    "allowJs": false,
     "declaration": true,
     "emitDeclarationOnly": true,
     "allowImportingTsExtensions": true,
@@ -30,10 +29,8 @@
     "../word-layout/src"
   ],
   "exclude": [
-    "**/*.test.js",
     "**/*.test.ts",
     "**/*.test.tsx",
-    "**/*.spec.js",
     "**/*.spec.ts",
     "**/*.spec.tsx",
     "**/__tests__/**",

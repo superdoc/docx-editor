@@ -7,12 +7,6 @@ import type {
   BorderSpec,
 } from '@superdoc/contracts';
 
-/**
- * Hash helpers are duplicated from layout-bridge to avoid a circular dependency
- * (layout-bridge imports DOM_CLASS_NAMES from painter-dom). Keep these helpers
- * in sync with layout-bridge when formatting changes need cache invalidation.
- */
-
 export const hashParagraphBorder = (border: ParagraphBorder): string => {
   const parts: string[] = [];
   if (border.style !== undefined) parts.push(`s:${border.style}`);

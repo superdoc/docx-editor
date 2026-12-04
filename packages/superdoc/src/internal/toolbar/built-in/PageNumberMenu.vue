@@ -8,6 +8,7 @@ import type {
   SectionPageNumberingFormat,
 } from '@superdoc/document-api';
 import { useHighContrastMode } from '../../../composables/use-high-contrast-mode';
+import { useSuperDocI18n } from '../../../composables/use-superdoc-i18n.js';
 import { isPlainObject } from '../../../helpers/object-guards.js';
 import type { CommandExecutionResult, CommandState } from '../../../public/ui/types.js';
 
@@ -48,51 +49,41 @@ interface PreparedCommit {
 }
 
 const props = defineProps({
-  /** Command state of `page-numbers-apply`, read when the popover opens. */
   pageNumbersState: { type: Object as PropType<PageNumberCommandState | null>, default: null },
-  /** Command state of `page-number-insert` (insert at the header/footer cursor). */
   atCursorState: { type: Object as PropType<PageNumberCommandState | null>, default: null },
-  /** Header/footer structure cannot be suggested, so numbering needs Editing. */
   suggesting: { type: Boolean, default: false },
-  /** The selection is in a header or footer, so a disabled cursor insert needs a collapsed caret. */
   inHeaderFooter: { type: Boolean, default: false },
-  /** Resolves the caret section's page numbers (`headerFooters.pageNumbers.get`), or null. */
   loadCurrent: {
     type: Function as PropType<() => Promise<HeaderFooterPageNumbersInfo | null>>,
     default: null,
   },
-  /** Runs `page-numbers-apply` with `{ position, alignment?, showOnFirstPage?, format?, start? }`. */
   applyPageNumbers: {
     type: Function as PropType<(choice: PageNumberChoice) => Promise<PageNumberCommandResult>>,
     required: true,
   },
-  /** Runs `page-numbers-remove`. */
   removePageNumbers: { type: Function as PropType<() => Promise<PageNumberCommandResult>>, required: true },
-  /** Runs `page-number-insert` at the header/footer cursor. */
   insertAtCursor: { type: Function as PropType<() => Promise<PageNumberCommandResult>>, required: true },
-  /** Closes the popover after a successful action. */
   close: { type: Function as PropType<(outcome: PageNumberMenuOutcome) => void>, required: true },
-  /** Last choice made in this session, used when the section has no numbers yet. */
   initialChoice: { type: Object as PropType<Partial<RememberedChoice> | null>, default: null },
 });
 
+const { t } = useSuperDocI18n();
 const POSITIONS: { value: PagePosition; label: string; kind: HeaderFooterKind }[] = [
-  { value: 'top', label: 'Top of page', kind: 'header' },
-  { value: 'bottom', label: 'Bottom of page', kind: 'footer' },
+  { value: 'top', label: t('pageNumber.topOfPage'), kind: 'header' },
+  { value: 'bottom', label: t('pageNumber.bottomOfPage'), kind: 'footer' },
 ];
 const ALIGNMENTS: { value: HeaderFooterPageNumberAlignment; label: string }[] = [
-  { value: 'left', label: 'left' },
-  { value: 'center', label: 'center' },
-  { value: 'right', label: 'right' },
+  { value: 'left', label: t('pageNumber.alignLeft') },
+  { value: 'center', label: t('pageNumber.alignCenter') },
+  { value: 'right', label: t('pageNumber.alignRight') },
 ];
 const TILES = POSITIONS.flatMap((position) =>
   ALIGNMENTS.map((alignment) => ({
     position: position.value,
     alignment: alignment.value,
-    label: `${position.label}, ${alignment.label}`,
+    label: t('pageNumber.tileLabel', { position: position.label, alignment: alignment.label }),
   })),
 );
-// Word's Format Page Numbers styles. Hebrew styles are listed only when a document uses them.
 const FORMATS: { value: SectionPageNumberingFormat; label: string }[] = [
   { value: 'decimal', label: '1, 2, 3' },
   { value: 'lowerLetter', label: 'a, b, c' },
@@ -103,9 +94,8 @@ const FORMATS: { value: SectionPageNumberingFormat; label: string }[] = [
 ];
 const EXTRA_FORMATS: { value: SectionPageNumberingFormat; label: string }[] = [
   { value: 'hebrew1', label: 'א, ב, ג' },
-  { value: 'hebrew2', label: 'א, ב, ג (alphabet)' },
+  { value: 'hebrew2', label: t('pageNumber.formatHebrewAlphabet') },
 ];
-// Number chip placement inside the 36 x 46 page sketch.
 const CHIP_X: Record<HeaderFooterPageNumberAlignment, number> = { left: 6, center: 14, right: 22 };
 const CHIP_Y: Record<PagePosition, number> = { top: 4, bottom: 37 };
 
@@ -141,16 +131,14 @@ const focusIndex = computed(() => {
   const row = POSITIONS.findIndex((entry) => entry.value === position.value);
   return Math.max(0, row) * ALIGNMENTS.length;
 });
-const primaryLabel = computed(() => (hasNumbers.value ? 'Apply' : 'Add page numbers'));
+const primaryLabel = computed(() => (hasNumbers.value ? t('pageNumber.apply') : t('pageNumber.add')));
 const unavailableNote = computed(() => {
   if (canApply.value) return '';
-  return props.suggesting
-    ? 'Page numbers can’t be changed as a suggestion. Switch to Editing to change them.'
-    : 'Page numbers can’t be changed right now.';
+  return props.suggesting ? t('pageNumber.unavailableSuggesting') : t('pageNumber.unavailable');
 });
 const atCursorHint = computed(() => {
-  if (canInsertAtCursor.value) return 'In the header or footer you’re editing';
-  return props.inHeaderFooter ? 'Place the cursor without selecting text' : 'Click into a header or footer first';
+  if (canInsertAtCursor.value) return t('pageNumber.atCursorReady');
+  return props.inHeaderFooter ? t('pageNumber.atCursorCollapse') : t('pageNumber.atCursorOutside');
 });
 const shortcutLabel = computed(() => {
   const platform = typeof navigator === 'undefined' ? '' : navigator.platform || navigator.userAgent || '';
@@ -210,7 +198,6 @@ function onTileKeydown(event: KeyboardEvent) {
   }
 }
 
-/** Show the section's numbers, unless the user already started choosing. */
 function adoptCurrent(info: HeaderFooterPageNumbersInfo | null) {
   current.value = info && Array.isArray(info.placements) ? info : null;
   if (!current.value || touched.value) return;
@@ -229,7 +216,6 @@ function adoptCurrent(info: HeaderFooterPageNumbersInfo | null) {
   void nextTick(() => tileRefs.value[focusIndex.value]?.focus({ preventScroll: true }));
 }
 
-/** The apply payload: the position always, other options only when they change something. */
 function buildChoice() {
   const info = current.value;
   const kind = position.value === 'top' ? 'header' : 'footer';
@@ -258,19 +244,13 @@ function failureDetails(result: PageNumberCommandResult | null): Record<string, 
 function failureMessage(result: PageNumberCommandResult | null, action: PageNumberAction) {
   const details = failureDetails(result);
   if (details?.reason === 'page-number-has-content') {
-    return `A page number shares its line with other text. Edit the ${details.kind === 'header' ? 'header' : 'footer'} directly to change it.`;
+    return details.kind === 'header' ? t('pageNumber.sharedLineHeader') : t('pageNumber.sharedLineFooter');
   }
-  if (details?.reason === 'page-number-exists') return 'This section already has page numbers.';
-  if (action === 'remove') return 'Page numbers couldn’t be removed. Try again.';
-  return hasNumbers.value
-    ? 'Page numbers couldn’t be changed. Try again.'
-    : 'Page numbers couldn’t be added. Try again.';
+  if (details?.reason === 'page-number-exists') return t('pageNumber.alreadyNumbered');
+  if (action === 'remove') return t('pageNumber.removeFailed');
+  return hasNumbers.value ? t('pageNumber.changeFailed') : t('pageNumber.addFailed');
 }
 
-/**
- * Run an action once the section's numbers are known. A commit made while they
- * load waits for them, so it changes what the section actually has.
- */
 async function commit(action: PageNumberAction, prepare: () => PreparedCommit) {
   if (!canApply.value || busy.value) return;
   busy.value = true;
@@ -314,9 +294,6 @@ function removePageNumbers() {
 function insertAtCursor() {
   if (!canInsertAtCursor.value || busy.value) return;
   busy.value = true;
-  // Start the insert before focus returns to the editor. The field then enters
-  // the editor's command queue first, so keys typed right away land after it,
-  // as they do with the keyboard shortcut.
   let pending: Promise<PageNumberCommandResult> | undefined;
   try {
     pending = props.insertAtCursor();
@@ -349,12 +326,12 @@ onMounted(() => {
     :aria-busy="loading || undefined"
     data-sd-page-number-menu
   >
-    <div id="sd-page-number-menu-title" class="sd-page-number-menu__title">Page numbers</div>
+    <div id="sd-page-number-menu-title" class="sd-page-number-menu__title">{{ t('pageNumber.title') }}</div>
 
     <div
       class="sd-page-number-menu__grid"
       role="radiogroup"
-      aria-label="Position"
+      :aria-label="t('pageNumber.positionAriaLabel')"
       :aria-disabled="!canApply || undefined"
     >
       <template v-for="(row, rowIndex) in POSITIONS" :key="row.value">
@@ -404,12 +381,12 @@ onMounted(() => {
         data-sd-page-number-first-page
         @change="markTouched"
       />
-      <span>Show on first page</span>
+      <span>{{ t('pageNumber.showOnFirstPage') }}</span>
     </label>
 
     <div class="sd-page-number-menu__format">
       <label class="sd-page-number-menu__field">
-        <span>Format</span>
+        <span>{{ t('pageNumber.format') }}</span>
         <select v-model="format" :disabled="!canApply" data-sd-page-number-format @change="markTouched">
           <option v-for="option in formatOptions" :key="option.value" :value="option.value">
             {{ option.label }}
@@ -425,7 +402,7 @@ onMounted(() => {
             data-sd-page-number-restart
             @change="markTouched"
           />
-          <span>Start at</span>
+          <span>{{ t('pageNumber.startAt') }}</span>
         </label>
         <input
           v-model.number="startAt"
@@ -433,7 +410,7 @@ onMounted(() => {
           min="0"
           step="1"
           inputmode="numeric"
-          aria-label="First page number"
+          :aria-label="t('pageNumber.firstPageNumberAriaLabel')"
           :disabled="!canApply || !restart"
           data-sd-page-number-start
           @input="markTouched"
@@ -455,11 +432,11 @@ onMounted(() => {
         type="button"
         class="sd-page-number-menu__remove"
         :disabled="!canApply || busy"
-        aria-label="Remove page numbers"
+        :aria-label="t('pageNumber.removeAriaLabel')"
         data-sd-page-number-remove
         @click="removePageNumbers"
       >
-        Remove
+        {{ t('pageNumber.remove') }}
       </button>
       <button
         type="button"
@@ -482,7 +459,7 @@ onMounted(() => {
       @click="insertAtCursor"
     >
       <span class="sd-page-number-menu__cursor-text">
-        <span>Insert at cursor</span>
+        <span>{{ t('pageNumber.insertAtCursor') }}</span>
         <small>{{ atCursorHint }}</small>
       </span>
       <kbd>{{ shortcutLabel }}</kbd>

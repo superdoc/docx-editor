@@ -18,7 +18,7 @@ const receipt: Awaited<ReturnType<SuperDocDocument['replace']>> = await document
   expectedSnapshotId: 'current-paragraph-snapshot',
   changeMode: 'direct',
 });
-receipt.success satisfies boolean;
+receipt.receipt.success satisfies boolean;
 (await document.selection.releaseSnapshot({ snapshotId: retained.snapshotId! })).released satisfies boolean;
 
 // @ts-expect-error Native mutation fields belong to SDK params, not transport options.

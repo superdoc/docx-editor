@@ -1,13 +1,3 @@
-/**
- * SuperDoc API contract tests for the VS Code extension.
- *
- * Verifies that SuperDoc's source code still exports the public APIs
- * that the webview (webview/main.js) depends on. Uses static analysis
- * of the source to avoid importing the full SuperDoc dependency tree.
- *
- * If any of these fail after a SuperDoc update, the VS Code extension
- * would break in production.
- */
 import { describe, it, expect } from 'vite-plus/test';
 import { readFileSync, existsSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -29,10 +19,9 @@ describe('SuperDoc API contract', () => {
     });
 
     it('has style.css in dist', () => {
-      // dist may not exist locally if build hasn't run — skip gracefully
       const cssPath = resolve(SUPERDOC_PKG, 'dist', 'style.css');
       if (!existsSync(cssPath)) {
-        return; // dist not built locally — CI will catch this
+        return;
       }
       const css = readFileSync(cssPath, 'utf-8');
       expect(css.length).toBeGreaterThan(0);
@@ -45,12 +34,10 @@ describe('SuperDoc API contract', () => {
     });
 
     it('has export() method', () => {
-      // webview/main.js: editor.export({ format: 'docx' })
       expect(superdocClassSrc).toMatch(/async\s+export\s*\(/);
     });
 
     it('has destroy() method', () => {
-      // webview/main.js: editor.destroy()
       expect(superdocClassSrc).toMatch(/destroy\s*\(\s*\)/);
     });
 
@@ -61,22 +48,18 @@ describe('SuperDoc API contract', () => {
 
   describe('constructor config', () => {
     it('accepts selector option', () => {
-      // webview/main.js: new SuperDoc({ selector: '#superdoc', ... })
       expect(superdocClassSrc).toMatch(/config\.selector/);
     });
 
     it('accepts document option', () => {
-      // webview/main.js: new SuperDoc({ document: file, ... })
       expect(superdocClassSrc).toMatch(/config\.document/);
     });
 
     it('accepts documentMode option', () => {
-      // webview/main.js: new SuperDoc({ documentMode: 'editing', ... })
       expect(superdocClassSrc).toMatch(/config\.documentMode/);
     });
 
     it('accepts onReady callback', () => {
-      // webview/main.js: new SuperDoc({ onReady: () => { ... }, ... })
       expect(superdocClassSrc).toMatch(/config\.onReady/);
     });
 
@@ -85,7 +68,6 @@ describe('SuperDoc API contract', () => {
     });
 
     it('accepts onException callback', () => {
-      // webview/main.js: new SuperDoc({ onException: (error) => { ... }, ... })
       expect(superdocClassSrc).toMatch(/config\.onException/);
     });
   });

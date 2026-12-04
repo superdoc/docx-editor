@@ -186,6 +186,14 @@ accepted attribution stamp and advances its Yjs clock. Apply, persist, and relay
 queue as other admitted updates so the writer's next update has all its dependencies. Derive permissions from
 your application's authentication and authorization policy.
 
+A tracked insertion from the typed client also records two revision claim entries for the inserted revision under
+the writer's client ID. The validator accepts them as part of the suggestion when they name that revision and that
+writer. When the session closes, the client sends one more packet that marks its claim entries as retired, so the
+revision ID is no longer reserved for that writer's history. The validator reports this packet as `attribution`
+with the reason `revision-claims-retired`. It accepts only claim entries that the writer itself wrote, whether still
+active or already released by another peer's settlement, each replaced by its retired form, with no other change.
+Admit, persist, and relay it like the attribution refresh.
+
 The validator covers committed typed SuperDoc room schema 2.0, story schema 1.2, and package unit schema 1.0. It
 targets the canonical `/word/document.xml` main story with no table records. A supported target is an ordinary native
 paragraph with unformatted text, empty paragraph properties, no source-run boundaries, and no existing inline or
@@ -224,7 +232,7 @@ updates only the matching story actor entry.
 | `comment`      | `anchored-comment-created`                                                                                                                                                        |
 | `suggestion`   | `tracked-text-inserted`                                                                                                                                                           |
 | `edit`         | `direct-text-inserted` or `mixed-operations`                                                                                                                                      |
-| `attribution`  | `story-attribution-refreshed`. Use the application's room write permission.                                                                                                       |
+| `attribution`  | `story-attribution-refreshed` or `revision-claims-retired`. Use the application's room write permission.                                                                          |
 | `noop`         | `no-new-effects`. Drop an empty packet or replay.                                                                                                                                 |
 | `invalid`      | `malformed-update` or `malformed-structure`. Deny.                                                                                                                                |
 | `unverifiable` | `baseline-has-pending`, `pending-structs`, `pending-deletions`, `overlapping-structs`, `unsupported-baseline`, or `room-mismatch`. Deny and recover from your trusted room state. |
@@ -244,8 +252,13 @@ transient writes that this policy denies. Route administrative changes explicitl
 
 ## Store rooms
 
-The template stores one file of room state per room. It stores a room shortly after edits stop, at least every 10
-seconds during editing, and once more when the last editor leaves.
+The built-in file and SQLite stores append Yjs updates received since the last successful write. The file store
+batches edits shortly after they stop, at least every 10 seconds during continuous editing, and when the last editor
+leaves. A cold open combines the latest checkpoint with the subsequent edits, including deletions.
+
+After 256 pending records the stores seal the edits into one update. A full checkpoint requires at least 8 MiB of
+pending edits and at least half the size of the preceding checkpoint. The file store publishes the replacement
+before removing the records it supersedes. SQLite publishes the checkpoint and retires the records in one transaction.
 
 To use your database or object storage, implement three methods, `load`, `store` and `delete`, and pass them to the
 server. The template's README has copyable Postgres and S3 versions.
@@ -254,14 +267,29 @@ If more than one server process can hold the same room, one can overwrite the ot
 connection for a room to one process, or share rooms between processes with Hocuspocus's Redis extension.
 
 For several server processes on one host, the template also offers a qualified local SQLite mode:
-set `COLLABORATION_SQLITE_FILE` to the same local database path in every process. It merges updates in transactions,
-refreshes connected peers from committed storage, and fences deleted room generations. Its README gives the setup
-and the SDK's `waitForInitialSync` and `waitForStorageCommit` boundaries. This mode requires Node 22.13 or newer;
+set `COLLABORATION_SQLITE_FILE` to the same local database path in every process. It appends updates in transactions,
+refreshes connected peers from committed storage, and fences deleted room generations. Its README gives the setup;
+[Await committed storage](/agents/automation/node-sdk#await-committed-storage-and-cross-instance-initial-state) covers the SDK's `waitForInitialSync` and `waitForStorageCommit` boundaries. This mode requires Node 22.13 or newer;
 it does not support network filesystems or separate hosts. Redis deployment readiness and durability are separate
 integration contracts.
 
 [Save and restore a room](/editor/collaboration/save-and-restore-a-room) explains why room state and DOCX files are
 stored separately.
+
+With bounded transfer enabled, both built-in stores publish a prepared room and its creation receipt together.
+A retry from the same writer with the same attempt and source can recover that receipt after a restart.
+The file store flushes the prepared seed to disk before making it visible to readers.
+
+### Upgrade an existing room store
+
+Schedule a maintenance window and stop every server sharing the store. Back up the complete storage directory,
+including any SQLite WAL files, or use the SQLite backup API. Start the upgraded servers on the original path. The
+first SQLite opener migrates the schema in one transaction and preserves existing generations. A file room imports
+its raw `.yjs` snapshot on the first authorized open. If that import is interrupted, it resumes on reopen.
+
+Earlier binaries require a backup taken before the upgrade. To roll back, stop the servers and restore the backup to
+a separate path. If editing has already resumed, preserve the upgraded store and export the newer edits before switching.
+Keep the whole storage directory together in subsequent backups.
 
 ## Create each room once
 
@@ -286,6 +314,37 @@ scripts.
 add the single-initializer rules in [Recover an interrupted
 initialization](/editor/collaboration/initialize-a-document#recover-an-interrupted-initialization).
 
+### Recover a room creation
+
+File and SQLite stores support recoverable creation with bounded transfers. The server makes the room
+available to editors only after the complete initial document and its creation outcome reach durable storage.
+When both sides support it, the initial author can reuse its verified upload after the server confirms
+publication. Other peers and later recovery opens read the room from the server.
+
+Browser editors use IndexedDB to retry an interrupted creation across page reloads. If browser storage is
+blocked, a new room can still be created and confirmed. Retry the same open in the same page to check whether
+the server committed it. A partial upload can be resumed in a later open when the prepared data was saved
+in IndexedDB. Once the page reloads, a combined open can still join a committed room.
+
+If a Node SDK create loses its reply, retry the same open with the same source, room, credentials, and SDK
+state directory. The SDK can recover the original creation and open the room with any edits made since.
+For an application that records its own create operations, pass a stable `roomCreationKey` in the open
+options and reuse it on every retry of that operation:
+
+```ts
+const doc = await client.open(
+  {
+    doc: './contract.docx',
+    collaboration: { providerType: 'hocuspocus', url: serverUrl, documentId, roomMode: 'create' },
+  },
+  { roomCreationKey: operationId },
+);
+```
+
+Use a unique key for each intended creation and keep it with the application's operation record. This
+also lets you recover if the application exits after the SDK has received the result but before your
+application records it. If the room has since been reset, the previous attempt no longer applies.
+
 ## Delete or reset a room
 
 To throw a room away, call `deleteRoom` with the full room name from code that runs in the server process, for example
@@ -300,12 +359,10 @@ finished, and the room is gone from storage. Joins during the delete are refused
 
 To reset a room to a new file, delete it, then create it again with `createRoom`. Editors join as usual.
 
-With the default file store, a client that was offline during the delete still holds the old content. If it reconnects after the room is created
-again, that content returns to the room. If offline editors are possible, reset to a new document ID instead.
-
-The template's SQLite mode persists a generation for each room and the current SuperDoc Hocuspocus adapter retains
-it on reconnect. In that mode old-generation connections and writes are refused after a reset, including offline
-clients and clients connected through another process. Fresh clients join the new generation normally.
+Both built-in stores persist a new generation when a room is deleted. The current SuperDoc Hocuspocus adapter
+retains that generation on reconnect, so the server refuses stale connections and writes. Fresh clients join the new
+generation normally. If older clients can reconnect without a generation, reset to a new document ID or revoke their
+old room tokens before restoring access.
 
 To load a new file while editors stay connected, call `replaceFile` from an editor or the Node SDK. It replaces the
 content in the same room for everyone and keeps the room's edit history.
@@ -330,8 +387,10 @@ const docxStore: DocxStore = {
 
 What happens to the file next is up to you: overwrite, keep versions, or pass it to another system.
 
-- **Memory.** Each save runs a full SuperDoc engine: roughly 200 MB for a short contract and up to 2 GB for a very
-  large document. Saves run one at a time. Size the server for your largest document.
+- **Memory.** Each save opens a SuperDoc engine and synchronizes the room. Saves run one at a time, but their memory
+  overlaps the server and any other open SDK sessions. Measure your largest representative documents and leave
+  headroom; compressed DOCX size is not a memory budget. Follow the [SDK memory
+  guidance](/agents/automation/node-sdk#plan-memory-for-collaborative-work) when choosing concurrency and limits.
 - **Versions.** Keep `@superdoc/sdk` on the server close to the `superdoc` version in your browsers. Both derive the
   room name from `documentId`, and they must agree.
 - **Extra saves.** Opening a room makes a small write, so an editor who opens and leaves without editing still causes
@@ -340,6 +399,65 @@ What happens to the file next is up to you: overwrite, keep versions, or pass it
   emptying. The save on leave never runs while it is connected; the idle save still does.
 
 Set `COLLABORATION_DOCX=off` to turn DOCX autosave off.
+
+## Use your own Hocuspocus server
+
+For a Node ESM server using Hocuspocus 2.15.3, install the `superdoc` package version qualified with your V2
+client. Import its server extension and register it with your existing Hocuspocus server:
+
+```ts
+import { Hocuspocus } from '@hocuspocus/server';
+import { createHocuspocusBoundedTransport, createHocuspocusRoomCreation } from 'superdoc/collaboration-server';
+
+const creation = createHocuspocusRoomCreation({
+  store: roomCreationStore,
+  refresh: refreshRoomFromStorage,
+  activate: applyCommittedRoomState,
+});
+
+const server = new Hocuspocus({
+  ...existingConfig,
+  extensions: [
+    ...(existingConfig.extensions ?? []),
+    createHocuspocusBoundedTransport({
+      directory: '/var/lib/superdoc/transfers',
+      generation: admittedRoomGeneration,
+      principal: authenticatedUserId,
+      persist: commitRoomToStorage,
+      creation,
+    }),
+  ],
+});
+```
+
+Supply your application's functions for the three callbacks. Return the admitted room's stable generation and
+authenticated principal for each connection. Change the generation when a room is deleted and recreated, and check
+it on writes. Resolve `persist` only after the authoritative store commits the edit. A reconnect may retry `persist`
+for the same update, so the callback must tolerate repeated writes.
+
+Use a private, dedicated transfer directory on a local persistent filesystem with hard-link support. Give it one
+active server owner, and keep it on the same disk when restarting so interrupted transfers can resume. The extension
+removes completed checkpoints and sweeps inactive checkpoints after 24 hours. Give the directory enough space for
+the rooms and reconnects your server supports.
+
+Negotiated frames are limited to 2 MiB including metadata, and each data frame carries at most 1 MiB. The server
+applies backpressure when its snapshot or per-connection queues are full. These limits keep individual WebSocket
+messages bounded while retaining images and other media in the collaboration room.
+
+For atomic creation, implement the exported `RoomCreationStore` on the same authoritative
+room store. Its methods inspect and reserve attempts, publish a complete seed once, and
+admit the first write from an older client. Key attempts by room generation, principal,
+attempt ID and source hash. Repeated requests return the same committed result. The
+`refresh` callback loads the current state before admitting a legacy writer. The
+`activate` callback applies a newly committed seed to the live document. Persistence
+must await `creation.waitForLegacyWrites(document)` before storing that first native
+write, and settle its durable reservation after the write. The example's creation and
+storage hooks show the full integration, including direct server writes. A transfer-only
+host can omit `creation` for bounded joins, edits and ordinary room creation. Clients
+requesting atomic creation require the full capability.
+
+The existing authentication and read-only settings still apply. The template's `src/create-server.ts` shows the
+full integration.
 
 ## Add an agent
 

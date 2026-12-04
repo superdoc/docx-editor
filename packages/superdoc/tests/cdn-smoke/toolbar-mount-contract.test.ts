@@ -1,12 +1,3 @@
-/**
- * Pins the toolbar mount forms `Config.toolbar` documents.
- *
- * The resolver accepts an id selector, a class selector, a bare element id, or
- * an element, and falls back to `getElementById` for anything else. That makes
- * an ordinary-looking CSS selector such as `[data-toolbar]` resolve to nothing
- * and render no toolbar, with no error. The type documents that boundary, so
- * these assertions keep the documentation and the resolver from drifting apart.
- */
 import { expect, test, type Page } from '@playwright/test';
 
 const PAGE = `<!DOCTYPE html><html><head>
@@ -18,12 +9,6 @@ const PAGE = `<!DOCTYPE html><html><head>
 <div id="editor"></div>
 </body></html>`;
 
-/**
- * Mounts with the given `toolbar` value and reports whether a toolbar
- * rendered. `mounted` records whether `onReady` actually fired, so a mount
- * that times out cannot be mistaken for a toolbar that legitimately did not
- * render.
- */
 async function mountToolbar(
   page: Page,
   toolbar: string | { element: true },
@@ -54,7 +39,6 @@ async function mountToolbar(
   }, toolbar);
 }
 
-/** Asserts the editor actually mounted, then reports toolbar presence. */
 async function rendersToolbar(page: Page, toolbar: string | { element: true }): Promise<boolean> {
   const { mounted, rendered } = await mountToolbar(page, toolbar);
   expect(mounted, 'the editor should reach onReady before toolbar presence is meaningful').toBe(true);
@@ -81,8 +65,5 @@ test('renders into an id selector, a class selector, a bare id, and an element',
 
 test('renders nothing for CSS selector syntax the resolver does not support', async ({ page }) => {
   test.setTimeout(120_000);
-  // Documented limitation, not a bug being enshrined: if the resolver ever
-  // learns full `querySelector` support, this expectation should flip and
-  // `Config.toolbar` should stop warning about it.
   expect(await rendersToolbar(page, '[data-toolbar]')).toBe(false);
 });

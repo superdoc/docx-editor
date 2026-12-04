@@ -9,7 +9,7 @@ import {
   executeChangesResolve,
   executeChangesSnapshot,
 } from './changes.js';
-import type { ChangesListResult } from './changes.types.js';
+import type { ChangeRecord, ChangesListResult } from './changes.types.js';
 
 const EMPTY_LIST: ChangesListResult = {
   items: [],
@@ -149,5 +149,70 @@ describe('missing changes adapter', () => {
     await expect(executeChangesActors(undefined)).rejects.toMatchObject({ code: 'CAPABILITY_UNAVAILABLE' });
     await expect(executeChangesSnapshot(undefined)).rejects.toMatchObject({ code: 'CAPABILITY_UNAVAILABLE' });
     await expect(executeChangesList(undefined, { limit: 0 })).rejects.toMatchObject({ code: 'INVALID_INPUT' });
+  });
+});
+
+describe('review actions in retained records', () => {
+  it('passes new and older records through list, get and resolve without inventing action history', async () => {
+    const old: ChangeRecord = {
+      id: 'old',
+      seq: 1,
+      revision: 'r1',
+      origin: 'remote',
+      actor: null,
+      actorType: null,
+      cause: null,
+      provenance: 'unknown',
+      at: { declared: null, observed: 'now' },
+      session: { id: null, clientId: 1 },
+      changes: [],
+    };
+    const action: ChangeRecord = {
+      ...old,
+      id: 'new',
+      seq: 2,
+      actions: [
+        {
+          kind: 'comment',
+          action: 'resolve',
+          targetId: 'c1',
+          actor: { id: 'bob' },
+          at: { declared: '2026-11-19T12:00:00.000Z', observed: '2026-11-19T12:00:01.000Z' },
+          changeTag: 'tag-one',
+        },
+        {
+          kind: 'trackedChange',
+          action: 'reject',
+          targetId: 't1',
+          changeType: 'deletion',
+          actor: null,
+          at: { declared: null, observed: '2026-11-19T12:00:01.000Z' },
+        },
+      ],
+      omittedActions: 1,
+      actionsIncomplete: true,
+    };
+    const page: ChangesListResult = {
+      items: [old, action],
+      cursor: 'session.2',
+      truncated: false,
+      identity: 'missing',
+      collaboration: true,
+    };
+    const adapter = makeAdapter();
+    adapter.list = mock(async () => page);
+    adapter.get = mock(async ({ id }: { id: string }) => (id === 'new' ? action : old));
+    adapter.resolve = mock(async () => ({ blockId: 'p1', lineage: ['p1'], items: [old, action] }));
+    const listed = await executeChangesList(adapter, { after: 'session.0' });
+    expect(listed).toBe(page);
+    const first = listed.items[0];
+    if (!first) throw new Error('Expected the older record');
+    expect(first).toEqual(old);
+    expect('actions' in first).toBe(false);
+    expect(await executeChangesGet(adapter, { id: 'new' })).toBe(action);
+    expect((await executeChangesResolve(adapter, { blockId: 'p1' })).items).toEqual([old, action]);
+    expect(adapter.list).toHaveBeenCalledWith({ after: 'session.0' });
+    expect(adapter.get).toHaveBeenCalledWith({ id: 'new' });
+    expect(adapter.resolve).toHaveBeenCalledWith({ blockId: 'p1' });
   });
 });

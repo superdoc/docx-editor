@@ -1,14 +1,3 @@
-/**
- * SDM/1 canonical node model: content nodes and inline nodes.
- *
- * Every structural node follows the discriminated union pattern:
- *   { kind: '<nodeKind>'; <nodeKind>: { ...payload } }
- *
- * This file defines all concrete node interfaces and the two primary unions:
- *   SDContentNode: block-level document body nodes
- *   SDInlineNode : inline nodes within paragraph-like containers
- */
-
 import type {
   SDRunProps,
   SDParagraphProps,
@@ -32,10 +21,6 @@ import type {
 import type { SDSection } from './sd-sections.js';
 import type { SemanticHeadingLevel } from './paragraph.types.js';
 
-// ---------------------------------------------------------------------------
-// Base interfaces
-// ---------------------------------------------------------------------------
-
 export interface SDNodeBase {
   id?: string;
   ext?: Record<string, unknown>;
@@ -53,14 +38,16 @@ export interface SDParagraphLikeBase extends SDNodeBase {
   paragraphIds?: SDParagraphLikeIds;
 }
 
-// ---------------------------------------------------------------------------
-// Content nodes: block-level
-// ---------------------------------------------------------------------------
+export interface SDParagraphBreak {
+  kind: 'line' | 'page' | 'column';
+  offset: number;
+}
 
 export interface SDParagraph extends SDParagraphLikeBase {
   kind: 'paragraph';
   paragraph: {
     inlines: SDInlineNode[];
+    breaks?: SDParagraphBreak[];
     styleRef?: string;
     props?: SDParagraphProps;
     resolved?: Partial<SDParagraphProps>;
@@ -73,16 +60,13 @@ export interface SDHeading extends SDParagraphLikeBase {
   heading: {
     level: SemanticHeadingLevel;
     inlines: SDInlineNode[];
+    breaks?: SDParagraphBreak[];
     styleRef?: string;
     props?: SDParagraphProps;
     resolved?: Partial<SDParagraphProps>;
     provenance?: SDResolvedProvenance<SDParagraphProps>;
   };
 }
-
-// ---------------------------------------------------------------------------
-// List
-// ---------------------------------------------------------------------------
 
 export interface SDListLevelDef {
   /** Level 0..8. */
@@ -112,10 +96,6 @@ export interface SDList extends SDParagraphLikeBase {
     items: SDListItem[];
   };
 }
-
-// ---------------------------------------------------------------------------
-// Table
-// ---------------------------------------------------------------------------
 
 export interface SDTableColumn {
   /** Preferred/authored grid width in points; omit for auto/unspecified. */
@@ -149,10 +129,6 @@ export interface SDTable extends SDNodeBase {
     rows: SDTableRow[];
   };
 }
-
-// ---------------------------------------------------------------------------
-// TOC
-// ---------------------------------------------------------------------------
 
 export interface SDToc extends SDNodeBase {
   kind: 'toc';
@@ -192,10 +168,6 @@ export interface SDToc extends SDNodeBase {
   };
 }
 
-// ---------------------------------------------------------------------------
-// Index, bibliography, authorities blocks
-// ---------------------------------------------------------------------------
-
 export interface SDDocumentIndex extends SDNodeBase {
   kind: 'index';
   index: {
@@ -219,10 +191,6 @@ export interface SDTableOfAuthorities extends SDNodeBase {
     config?: Record<string, unknown>;
   };
 }
-
-// ---------------------------------------------------------------------------
-// Breaks and section boundaries
-// ---------------------------------------------------------------------------
 
 export interface SDBreak extends SDNodeBase {
   kind: 'break';
@@ -251,10 +219,6 @@ export interface SDSectPr extends SDNodeBase {
     section: SDSection;
   };
 }
-
-// ---------------------------------------------------------------------------
-// Image and drawing
-// ---------------------------------------------------------------------------
 
 export interface SDImage extends SDNodeBase {
   kind: 'image';
@@ -288,10 +252,6 @@ export interface SDDrawing extends SDNodeBase {
   };
 }
 
-// ---------------------------------------------------------------------------
-// SDT and customXml
-// ---------------------------------------------------------------------------
-
 export interface SDSdt extends SDNodeBase {
   kind: 'sdt';
   sdt: {
@@ -319,10 +279,6 @@ export interface SDCustomXml extends SDNodeBase {
     content?: SDContentNode[];
   };
 }
-
-// ---------------------------------------------------------------------------
-// altChunk, math, field
-// ---------------------------------------------------------------------------
 
 export interface SDAltChunk extends SDNodeBase {
   kind: 'altChunk';
@@ -356,10 +312,6 @@ export interface SDField extends SDNodeBase {
     dirty?: boolean;
   };
 }
-
-// ---------------------------------------------------------------------------
-// Inline nodes
-// ---------------------------------------------------------------------------
 
 export interface SDRun extends SDNodeBase {
   kind: 'run';
@@ -470,10 +422,6 @@ export interface SDEndnoteRef extends SDNodeBase {
   endnoteRef: { noteId?: string };
 }
 
-// ---------------------------------------------------------------------------
-// Extension nodes
-// ---------------------------------------------------------------------------
-
 export interface SDExtContentNode extends SDNodeBase {
   kind: `ext.${string}`;
   [key: string]: unknown;
@@ -483,10 +431,6 @@ export interface SDExtInlineNode extends SDNodeBase {
   kind: `ext.${string}`;
   [key: string]: unknown;
 }
-
-// ---------------------------------------------------------------------------
-// Content node union
-// ---------------------------------------------------------------------------
 
 export type SDContentNode =
   | SDParagraph
@@ -509,10 +453,6 @@ export type SDContentNode =
   | SDMath
   | SDField
   | SDExtContentNode;
-
-// ---------------------------------------------------------------------------
-// Inline node union
-// ---------------------------------------------------------------------------
 
 export type SDInlineNode =
   | SDRun

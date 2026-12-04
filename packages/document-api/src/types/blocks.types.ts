@@ -11,9 +11,6 @@ import type {
 import type { StoryLocator } from './story.types.js';
 import type { ParagraphNumbering } from './paragraph.types.js';
 import type { SDProjectionReviewMode } from './content-projection.js';
-// ---------------------------------------------------------------------------
-// blocks.list
-// ---------------------------------------------------------------------------
 export interface BlockListEntry {
   ordinal: number;
   nodeId: string;
@@ -118,9 +115,6 @@ export interface BlocksFindTextResult {
   /** Last successfully read revision, or "unknown" when the first page failed. */
   revision: string;
 }
-// ---------------------------------------------------------------------------
-// blocks.delete
-// ---------------------------------------------------------------------------
 export interface BlocksDeleteInput {
   target: DeletableBlockNodeAddress;
 }
@@ -135,9 +129,6 @@ export interface BlocksDeleteResult {
   textRangeShifts?: TextRangeShift[];
   txId?: string;
 }
-// ---------------------------------------------------------------------------
-// blocks.deleteRange
-// ---------------------------------------------------------------------------
 export interface BlocksDeleteRangeInput {
   start: BlockNodeAddress;
   end: BlockNodeAddress;
@@ -148,15 +139,6 @@ export interface DeletedBlockSummary {
   nodeType: string;
   textPreview: string | null;
 }
-// ---------------------------------------------------------------------------
-// Structural block / paragraph operations.
-//
-// `blocks.split`, `blocks.merge`, and `blocks.move` cover the structural
-// editing surface that `create.paragraph` and `blocks.delete` cannot
-// express. Each operation accepts a `BlockNodeAddress` (or a v2 stable ref
-// where applicable) and returns a structured receipt that mirrors the
-// kernel's semantic delta.
-// ---------------------------------------------------------------------------
 export interface BlocksSplitInput {
   /** Paragraph-shaped block to split. Only `paragraph` / `heading` / `listItem` are supported. */
   target: BlockNodeAddress;
@@ -223,8 +205,10 @@ export interface BlocksMergeFailureResult {
 }
 export type BlocksMergeResult = BlocksMergeSuccessResult | BlocksMergeFailureResult;
 export interface BlocksMoveInput {
-  /** Paragraph to move. */
+  /** Paragraph to move, or the first paragraph of a direct-mode range. */
   source: BlockNodeAddress;
+  /** Inclusive last paragraph of a contiguous top-level body range. Omit for a single-paragraph move. */
+  sourceEnd?: BlockNodeAddress;
   /** Destination anchor paragraph in the same story. */
   destination: BlockNodeAddress;
   /** Whether to place `source` before or after `destination`. */
@@ -251,8 +235,6 @@ export interface BlocksMoveFailureResult {
   failure: ReceiptFailure;
 }
 export type BlocksMoveResult = BlocksMoveSuccessResult | BlocksMoveFailureResult;
-// Re-export Receipt so consumers can reference the union for failure-only
-// shapes without depending on `../types/receipt.js` directly from this file.
 export type { Receipt };
 export interface BlocksDeleteRangeResult {
   success: true;

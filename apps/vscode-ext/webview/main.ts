@@ -1,0 +1,211 @@
+import superdocCss from 'superdoc/style.css';
+
+const vscode = acquireVsCodeApi();
+
+function debug(message: string): void {
+  vscode.postMessage({ type: 'debug', message: `[Webview] - ${message}` });
+}
+
+debug('Webview main.js loading...');
+
+function initializeWebview(): void {
+  debug('DOM ready, initializing webview...');
+
+  if (superdocCss) {
+    const style = document.createElement('style');
+    style.textContent = superdocCss;
+    document.head.appendChild(style);
+    debug('CSS injected');
+  }
+  debug('Done initializing webview');
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', initializeWebview);
+} else {
+  initializeWebview();
+}
+
+debug('VS Code API acquired');
+
+import { SuperDoc } from 'superdoc';
+debug('SuperDoc imported');
+
+let editor: SuperDoc | null = null;
+let saveTimeout: ReturnType<typeof setTimeout> | null = null;
+let isInitialLoad = true;
+
+const AUTO_SAVE_DELAY_MS = 1000;
+
+function messageOf(value: unknown): unknown {
+  return value instanceof Object && 'message' in value ? value.message : undefined;
+}
+
+function byteArrayOf(content: unknown): number[] | null {
+  if (!(content instanceof Object) || !('data' in content)) return null;
+  const { data } = content;
+  return Array.isArray(data) && data.every((byte) => typeof byte === 'number') ? data : null;
+}
+
+function initializeEditor(fileArrayBuffer: ArrayBuffer): void {
+  debug('Initializing editor with file buffer');
+
+  try {
+    const file = new File([fileArrayBuffer], 'document.docx', {
+      type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    });
+
+    debug(`File created: ${file.name}, ${file.size} bytes`);
+
+    if (editor) {
+      debug('Destroying previous editor...');
+      try {
+        if (editor.destroy) {
+          editor.destroy();
+        }
+      } catch (e) {
+        debug(`Error destroying previous editor: ${messageOf(e)}`);
+      }
+      editor = null;
+      debug('Destroyed previous editor');
+    }
+
+    isInitialLoad = true;
+
+    const superdocElement = document.getElementById('superdoc');
+    const toolbarElement = document.getElementById('superdoc-toolbar');
+
+    if (superdocElement) {
+      superdocElement.innerHTML = '';
+    }
+    if (toolbarElement) {
+      toolbarElement.innerHTML = '';
+    }
+
+    if (!superdocElement || !toolbarElement) {
+      throw new Error('Required DOM elements not found (#superdoc or #superdoc-toolbar)');
+    }
+
+    debug('DOM elements found, creating SuperDoc...');
+
+    try {
+      editor = new SuperDoc({
+        selector: '#superdoc',
+        toolbar: '#superdoc-toolbar',
+        document: file,
+        documentMode: 'editing',
+        pagination: true,
+        rulers: true,
+        comments: { visible: true },
+        onReady: () => {
+          debug('SuperDoc is ready');
+          isInitialLoad = false;
+        },
+        onEditorUpdate: () => {
+          if (isInitialLoad) return;
+          scheduleAutoSave();
+        },
+        onEditorCreate: () => {
+          debug('Editor created');
+        },
+        onException: (error) => {
+          debug(`SuperDoc error: ${messageOf(error) || error}`);
+        },
+      });
+
+      debug('SuperDoc init complete');
+    } catch (constructorError) {
+      debug(`SuperDoc constructor failed: ${messageOf(constructorError)}`);
+    }
+  } catch (error) {
+    debug(`Failed to initialize SuperDoc: ${messageOf(error)}`);
+  }
+}
+
+function scheduleAutoSave(): void {
+  if (saveTimeout) {
+    clearTimeout(saveTimeout);
+  }
+
+  saveTimeout = setTimeout(() => {
+    void saveDocument();
+  }, AUTO_SAVE_DELAY_MS);
+}
+
+async function saveDocument(): Promise<void> {
+  if (!editor) {
+    debug('No editor available for saving');
+    return;
+  }
+
+  try {
+    debug('Starting document save...');
+
+    const blob = await editor.export({ format: 'docx' });
+    if (!blob) {
+      debug('Failed to export - no blob returned');
+      return;
+    }
+
+    debug(`Exported blob size: ${blob.size} bytes`);
+
+    const arrayBuffer = await blob.arrayBuffer();
+    const contentArray = Array.from(new Uint8Array(arrayBuffer));
+
+    vscode.postMessage({
+      type: 'update',
+      content: contentArray,
+    });
+
+    debug(`Document sent to VS Code (${contentArray.length} bytes)`);
+  } catch (error) {
+    debug(`Error saving document: ${messageOf(error)}`);
+  }
+}
+
+window.addEventListener('message', async (event) => {
+  if (event.origin !== window.origin) {
+    return;
+  }
+
+  const message: unknown = event.data;
+  if (!(message instanceof Object) || !('type' in message) || !message.type) {
+    return;
+  }
+
+  debug(`Received message: ${message.type}`);
+  const bytes = 'content' in message ? byteArrayOf(message.content) : null;
+
+  switch (message.type) {
+    case 'update':
+      if (bytes) {
+        const fileData = new Uint8Array(bytes).buffer;
+        debug(`Initial file data received: ${fileData.byteLength} bytes`);
+        initializeEditor(fileData);
+      }
+      break;
+
+    case 'reload':
+      if (bytes) {
+        debug('External file change detected - reloading editor');
+        const reloadData = new Uint8Array(bytes).buffer;
+        debug(`Reload data received: ${reloadData.byteLength} bytes`);
+        initializeEditor(reloadData);
+        debug('Editor re-initialized from external change');
+      }
+      break;
+
+    default:
+      break;
+  }
+});
+
+debug('Notifying VS Code that webview is ready');
+vscode.postMessage({ type: 'ready' });
+
+document.addEventListener('keydown', (event) => {
+  if ((event.ctrlKey || event.metaKey) && event.key === 's') {
+    event.preventDefault();
+    void saveDocument();
+  }
+});

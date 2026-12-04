@@ -1,0 +1,172 @@
+comments.addComment
+  en:    Comment
+  pt-BR: Comentar
+  es:    Comentar
+comments.addReply
+  en:    Reply
+  pt-BR: Responder
+  es:    Responder
+comments.cancel
+  en:    Cancel
+  pt-BR: Cancelar
+  es:    Cancelar
+comments.update
+  en:    Update
+  pt-BR: Atualizar
+  es:    Actualizar
+comments.retry
+  en:    Retry
+  pt-BR: Tentar novamente
+  es:    Reintentar
+comments.showMore
+  en:    Show more
+  pt-BR: Mostrar mais
+  es:    Mostrar más
+comments.showLess
+  en:    Show less
+  pt-BR: Mostrar menos
+  es:    Mostrar menos
+comments.inputPlaceholder
+  en:    Add a comment
+  pt-BR: Adicionar um comentário
+  es:    Agregar un comentario
+comments.replyPrompt
+  en:    Reply or add others with @
+  pt-BR: Responda ou mencione outras pessoas com @
+  es:    Responda o agregue a otras personas con @
+comments.resolved
+  en:    Resolved
+  pt-BR: Resolvido
+  es:    Resuelto
+comments.accepted
+  en:    Accepted
+  pt-BR: Aceito
+  es:    Aceptado
+comments.rejected
+  en:    Rejected
+  pt-BR: Rejeitado
+  es:    Rechazado
+comments.resolvedBy
+  en:    by
+  pt-BR: por
+  es:    por
+comments.resolvedSection
+  en:    Resolved
+  pt-BR: Resolvidos
+  es:    Resueltos
+comments.moreReplies
+  en:    {count, plural, one {# more reply} other {# more replies}}
+  pt-BR: {count, plural, one {Mais # resposta} other {Mais # respostas}}
+  es:    {count, plural, one {# respuesta más} other {# respuestas más}}
+comments.saveFailed
+  en:    Your comment could not be saved.
+  pt-BR: Não foi possível salvar o comentário.
+  es:    No se pudo guardar el comentario.
+comments.saveFailedReadOnly
+  en:    Your comment could not be saved because the document or connection is read-only.
+  pt-BR: Não foi possível salvar o comentário porque o documento ou a conexão está somente leitura.
+  es:    No se pudo guardar el comentario porque el documento o la conexión son de solo lectura.
+comments.saveFailedPermission
+  en:    Your comment could not be saved because you do not have permission.
+  pt-BR: Não foi possível salvar o comentário porque você não tem permissão.
+  es:    No se pudo guardar el comentario porque no tiene permiso.
+comments.saveFailedDraftKept
+  en:    Your draft is still here. Try again or cancel.
+  pt-BR: Seu rascunho foi mantido. Tente novamente ou cancele.
+  es:    Su borrador se ha conservado. Inténtelo de nuevo o cancele.
+comments.saveFailedTryAgain
+  en:    Try again.
+  pt-BR: Tente novamente.
+  es:    Inténtelo de nuevo.
+comments.actionCancelled
+  en:    The application cancelled this comment action.
+  pt-BR: O aplicativo cancelou esta ação de comentário.
+  es:    La aplicación canceló esta acción de comentario.
+comments.actionSelectionStale
+  en:    Select the text again before saving the comment.
+  pt-BR: Selecione o texto novamente antes de salvar o comentário.
+  es:    Vuelva a seleccionar el texto antes de guardar el comentario.
+comments.actionSyncing
+  en:    The comment action was saved and is still syncing.
+  pt-BR: A ação de comentário foi salva e ainda está sendo sincronizada.
+  es:    La acción de comentario se guardó y todavía se está sincronizando.
+comments.actionEditUnconfirmed
+  en:    The application acknowledged the edit. The room has not confirmed it. Retry to check the room again or close the draft to review the current comment.
+  pt-BR: O aplicativo confirmou o recebimento da edição. A sala ainda não confirmou a alteração. Tente verificar a sala novamente ou feche o rascunho para revisar o comentário atual.
+  es:    La aplicación confirmó la edición. La sala todavía no la ha confirmado. Vuelva a intentarlo para comprobar la sala de nuevo o cierre el borrador para revisar el comentario actual.
+comments.actionDraftKept
+  en:    Your draft is still here.
+  pt-BR: Seu rascunho foi mantido.
+  es:    Su borrador se ha conservado.
+comments.acceptFailed
+  en:    Couldn't accept this change.
+  pt-BR: Não foi possível aceitar esta alteração.
+  es:    No se pudo aceptar este cambio.
+comments.rejectFailed
+  en:    Couldn't reject this change.
+  pt-BR: Não foi possível rejeitar esta alteração.
+  es:    No se pudo rechazar este cambio.
+comments.acceptFailedStale
+  en:    Couldn't accept this change because the review list is stale.
+  pt-BR: Não foi possível aceitar esta alteração porque a lista de revisão está desatualizada.
+  es:    No se pudo aceptar este cambio porque la lista de revisión no está actualizada.
+comments.rejectFailedStale
+  en:    Couldn't reject this change because the review list is stale.
+  pt-BR: Não foi possível rejeitar esta alteração porque a lista de revisão está desatualizada.
+  es:    No se pudo rechazar este cambio porque la lista de revisión no está actualizada.
+comments.trackedChangeThread
+  en:    Tracked change discussion
+  pt-BR: Discussão sobre alteração controlada
+  es:    Conversación sobre un cambio con seguimiento
+comments.commentThreadBy
+  en:    Comment by {name}
+  pt-BR: Comentário de {name}
+  es:    Comentario de {name}
+comments.commentThread
+  en:    Comment thread
+  pt-BR: Thread de comentários
+  es:    Hilo de comentarios
+comments.edit
+  en:    Edit
+  pt-BR: Editar
+  es:    Editar
+comments.delete
+  en:    Delete
+  pt-BR: Excluir
+  es:    Eliminar
+comments.imported
+  en:    IMPORTED
+  pt-BR: IMPORTADO
+  es:    IMPORTADO
+comments.resolve
+  en:    Resolve comment
+  pt-BR: Resolver Comentário
+  es:    Resolver el comentario
+comments.acceptChange
+  en:    Accept change
+  pt-BR: Aceitar Alteração
+  es:    Aceptar cambio
+comments.rejectChange
+  en:    Reject change
+  pt-BR: Rejeitar Alteração
+  es:    Rechazar cambio
+comments.reopen
+  en:    Reopen comment
+  pt-BR: Reabrir Comentário
+  es:    Volver a abrir el comentario
+comments.internal
+  en:    Internal
+  pt-BR: Interno
+  es:    Interno
+comments.external
+  en:    External
+  pt-BR: Externo
+  es:    Externo
+comments.reviewItem
+  en:    Review item
+  pt-BR: Item de revisão
+  es:    Elemento de revisión
+comments.analysingChanges
+  en:    Analysing changes… {done} of {total}
+  pt-BR: Analisando alterações… {done} de {total}
+  es:    Analizando cambios… {done} de {total}

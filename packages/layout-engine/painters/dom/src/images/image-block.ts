@@ -56,9 +56,6 @@ export const createBlockImageContent = ({
   }
   img.alt = block.alt ?? '';
   const clipPath = resolveBlockImageClipPath(block);
-  // DrawingML a:stretch scales the selected a:srcRect to the target shape.
-  // `contain` would first preserve the full source image's aspect ratio and
-  // therefore shrink a landscape crop taken from a portrait source.
   const sourceCropStretchesToTarget = parseInsetClipPathForScale(clipPath) != null;
   img.style.width = '100%';
   img.style.height = '100%';

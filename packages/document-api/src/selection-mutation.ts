@@ -1,13 +1,3 @@
-/**
- * Selection-based mutation adapter: the single execution interface for
- * `delete`, `replace` (text path), `insert` (target/ref path), and `format.apply` in the new
- * SelectionTarget / ref model.
- *
- * This replaces the WriteAdapter for delete/replace, handles ref/selection-based
- * text insertion, and replaces the legacy format adapter for format.apply.
- * All four request kinds route through the plan engine.
- */
-
 import type { SelectionTarget, DeleteBehavior, TargetLocator } from './types/address.js';
 import type { TextMutationReceipt } from './types/receipt.js';
 import type { TextMutationOptions } from './write/write.js';
@@ -15,10 +5,6 @@ import type { TextReplacementGranularity } from './replace/replace.js';
 import type { InlineRunPatch } from './format/inline-run-patch.js';
 import type { StoryLocator } from './types/story.types.js';
 import type { FormatReadSelectionRequest, FormatReadSelectionResult } from './format/read-selection.js';
-
-// ---------------------------------------------------------------------------
-// Adapter request types
-// ---------------------------------------------------------------------------
 
 export type SelectionDeleteRequest = TargetLocator & {
   kind: 'delete';
@@ -64,10 +50,6 @@ export type SelectionMutationRequest =
   | SelectionReplaceRequest
   | SelectionInsertRequest
   | SelectionFormatRequest;
-
-// ---------------------------------------------------------------------------
-// Adapter interface
-// ---------------------------------------------------------------------------
 
 /**
  * Adapter that the plan engine implements for selection-based mutations.

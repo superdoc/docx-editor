@@ -276,9 +276,7 @@ export function CustomSearchDemo() {
     try {
       if (document.fullscreenElement === node) await document.exitFullscreen();
       else await node.requestFullscreen();
-    } catch {
-      // The inline demo remains usable when the browser refuses fullscreen.
-    }
+    } catch {}
   }
 
   const controlsReady = state === 'ready' && searchSnapshot.available;

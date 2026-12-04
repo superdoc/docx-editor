@@ -127,8 +127,8 @@ describe('incrementalLayout previous-measure reuse', () => {
     };
 
     const intro = makeParagraph('intro', 'Intro paragraph');
-    const sectionBreakBefore = makeSectionBreak('section-1', 60, 140); // 100px content width
-    const sectionBreakAfter = makeSectionBreak('section-1', 80, 140); // 80px content width
+    const sectionBreakBefore = makeSectionBreak('section-1', 60, 140);
+    const sectionBreakAfter = makeSectionBreak('section-1', 80, 140);
     const body = makeParagraph('body', 'Body paragraph');
 
     const previousBlocks: FlowBlock[] = [intro, sectionBreakBefore, body];
@@ -181,10 +181,6 @@ describe('incrementalLayout previous-measure reuse', () => {
       columns: { count: 1, gap: 0 },
     };
 
-    // Ten paragraphs under POSITIONAL ids (the paraId-less occurrence-ordinal
-    // scheme). A structural insert at the front shifts every downstream block
-    // onto the id its neighbor wore last pass: all ids look "known" while
-    // every id-keyed lookup misses on content.
     const texts = Array.from({ length: 10 }, (_, i) => `paragraph text ${i}`);
     const previousBlocks: FlowBlock[] = texts.map((text, i) => makeParagraph(`w:p/${i}/o0`, text));
     const nextBlocks: FlowBlock[] = [
@@ -214,7 +210,7 @@ describe('incrementalLayout previous-measure reuse', () => {
     const firstPass = await incrementalLayout([], null, previousBlocks, options, measureBlock);
     expect(measureBlock).toHaveBeenCalledTimes(10);
     measureBlock.mockClear();
-    measureCache.clear(); // isolate the adoption path from the id-keyed cache
+    measureCache.clear();
 
     const secondPass = await incrementalLayout(
       previousBlocks,
@@ -226,9 +222,6 @@ describe('incrementalLayout previous-measure reuse', () => {
       firstPass.measures,
     );
 
-    // The genuinely-new content plus the pre-threshold misses DOM-measure;
-    // everything past the miss threshold adopts by content. Without the
-    // adoption every one of the 11 blocks would re-measure.
     expect(measureBlock.mock.calls.length).toBeLessThanOrEqual(5);
     expect(secondPass.measures).toHaveLength(11);
     for (const measure of secondPass.measures) {
@@ -245,7 +238,6 @@ describe('incrementalLayout previous-measure reuse', () => {
     const previousBlocks: FlowBlock[] = Array.from({ length: 8 }, (_, i) =>
       makeParagraph(`w:p/${i}/o0`, `original ${i}`),
     );
-    // Every block's content changes AND ids shift — nothing is adoptable.
     const nextBlocks: FlowBlock[] = Array.from({ length: 8 }, (_, i) => makeParagraph(`w:p/${i}/o1`, `rewritten ${i}`));
     const measureBlock = vi.fn(async (_block: FlowBlock, constraints: { maxWidth: number; maxHeight: number }) => {
       return {

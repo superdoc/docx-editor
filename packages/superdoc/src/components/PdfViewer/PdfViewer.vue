@@ -38,11 +38,6 @@ const props = defineProps({
   fileId: {
     type: String,
   },
-  /**
-   * Zoom scale to render the first paint at (1 = 100%). The host seeds
-   * this from `config.zoom.initial` so a PDF never flashes 100% before
-   * a watcher catches up; later changes still arrive via updateScale().
-   */
   initialScale: {
     type: Number,
     default: 1,
@@ -68,8 +63,6 @@ const documentRef = ref<InstanceType<typeof PdfViewerDocument> | null>(null);
 
 const pdf = ref<PdfViewerDocumentData | null>(null);
 const pages = ref<PdfViewerPageData[]>([]);
-// Zoom scale, seeded from the host's initial zoom (rounded the same way
-// updateScale rounds) so the first render already matches getZoom().
 const scale = ref(isFiniteNumber(props.initialScale) && props.initialScale > 0 ? floor(props.initialScale, 2) : 1);
 const totalPages = ref(0);
 const renderedPages = ref(0);

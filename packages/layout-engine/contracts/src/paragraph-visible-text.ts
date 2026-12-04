@@ -20,19 +20,9 @@ export const splitsSurrogatePair = (text: string, offset: number): boolean => {
   return before >= 0xd800 && before <= 0xdbff && after >= 0xdc00 && after <= 0xdfff;
 };
 
-/**
- * Flattens a paragraph into Document API visible-text coordinates.
- *
- * Text is preserved verbatim in UTF-16. Every non-text run contributes one
- * U+FFFC object-replacement character, regardless of its rendered label.
- */
 export const flattenParagraphVisibleText = (block: ParagraphBlock): string =>
   block.runs.map((run) => (isTextRun(run) ? run.text : INLINE_OBJECT_REPLACEMENT_CHARACTER)).join('');
 
-/**
- * Maps a validated visible-text range to slices in the paragraph's run space.
- * Returns null for non-integer, reversed, negative, or out-of-bounds ranges.
- */
 export const mapVisibleRangeToRunSlices = (
   block: ParagraphBlock,
   from: number,

@@ -1,0 +1,4 @@
+div.sd-button-icon role="menuitem" aria-label="Alinhar à Esquerda"
+div.sd-button-icon role="menuitem" aria-label="Centralizar"
+div.sd-button-icon role="menuitem" aria-label="Alinhar à Direita"
+div.sd-button-icon role="menuitem" aria-label="Justificar"

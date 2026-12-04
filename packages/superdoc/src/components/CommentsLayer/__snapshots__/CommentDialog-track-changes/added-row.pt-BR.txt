@@ -1,0 +1,8 @@
+div.comments-dialog lang="pt-BR" role="dialog" aria-label="Linha inserida"
+  span.change-type "Linha inserida"
+  span.tracked-change-text lang="" "\"Alpha\""
+  span.change-type "—"
+  span.change-type "Texto inserido"
+  span.tracked-change-text lang="" "\"Beta\""
+  span.change-type "—"
+  span.change-type "Texto inserido"

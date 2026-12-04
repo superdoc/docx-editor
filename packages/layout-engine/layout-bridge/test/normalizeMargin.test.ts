@@ -1,16 +1,6 @@
 import { describe, it, expect } from 'vite-plus/test';
 import { normalizeMargin } from '../src/incrementalLayout.js';
 
-/**
- * Unit tests for normalizeMargin function.
- *
- * The normalizeMargin function ensures margin values are valid finite numbers,
- * using a fallback value when the input is undefined or non-finite. This prevents
- * NaN values in content size calculations when margin properties are partially defined.
- *
- * Unlike sanitizeIndent, normalizeMargin does NOT reject negative values - it accepts
- * any finite number including negatives, as negative margins are valid in some contexts.
- */
 describe('normalizeMargin', () => {
   describe('valid values', () => {
     it('returns value when finite positive number', () => {
@@ -131,14 +121,12 @@ describe('normalizeMargin', () => {
 
   describe('real-world usage scenarios', () => {
     it('handles typical page margin values', () => {
-      // Common margin values in points (1 inch = 72 points)
-      expect(normalizeMargin(72, 72)).toBe(72); // 1 inch
-      expect(normalizeMargin(36, 72)).toBe(36); // 0.5 inch
-      expect(normalizeMargin(108, 72)).toBe(108); // 1.5 inches
+      expect(normalizeMargin(72, 72)).toBe(72);
+      expect(normalizeMargin(36, 72)).toBe(36);
+      expect(normalizeMargin(108, 72)).toBe(108);
     });
 
     it('handles partial margin object scenarios', () => {
-      // When margins object has some undefined values
       const margins = { top: 72, right: undefined, bottom: 72, left: undefined };
       const DEFAULT_MARGIN = 72;
 
@@ -149,47 +137,38 @@ describe('normalizeMargin', () => {
     });
 
     it('prevents NaN in content width calculation', () => {
-      // This is the primary use case - preventing NaN when calculating content width
-      const pageWidth = 612; // 8.5 inches in points
+      const pageWidth = 612;
       const leftMargin = normalizeMargin(undefined, 72);
       const rightMargin = normalizeMargin(undefined, 72);
       const contentWidth = pageWidth - (leftMargin + rightMargin);
 
-      expect(contentWidth).toBe(468); // Should be valid number, not NaN
+      expect(contentWidth).toBe(468);
       expect(Number.isFinite(contentWidth)).toBe(true);
     });
 
     it('handles asymmetric margins', () => {
-      // Different margins on different sides
-      expect(normalizeMargin(72, 72)).toBe(72); // top
-      expect(normalizeMargin(96, 72)).toBe(96); // right
-      expect(normalizeMargin(72, 72)).toBe(72); // bottom
-      expect(normalizeMargin(144, 72)).toBe(144); // left (wider for binding)
+      expect(normalizeMargin(72, 72)).toBe(72);
+      expect(normalizeMargin(96, 72)).toBe(96);
+      expect(normalizeMargin(72, 72)).toBe(72);
+      expect(normalizeMargin(144, 72)).toBe(144);
     });
   });
 
   describe('comparison with sanitizeIndent', () => {
     it('both preserve negative finite values', () => {
-      // Both functions accept negative values as they are finite
       expect(normalizeMargin(-10, 72)).toBe(-10);
-      // sanitizeIndent would also return -10
     });
 
     it('both return safe value for undefined', () => {
-      // normalizeMargin returns fallback
       expect(normalizeMargin(undefined, 72)).toBe(72);
-      // sanitizeIndent would return 0
     });
 
     it('both reject Infinity', () => {
-      // normalizeMargin returns fallback
       expect(normalizeMargin(Infinity, 72)).toBe(72);
-      // sanitizeIndent would return 0
     });
 
     it('both preserve positive finite values', () => {
       expect(normalizeMargin(100, 72)).toBe(100);
-      // sanitizeIndent would also return 100
     });
   });
 });

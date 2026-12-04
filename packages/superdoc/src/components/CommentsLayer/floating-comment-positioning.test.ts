@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vite-plus/test';
+import type { PageMetricsSnapshot } from '../../public/ui/page-metrics.js';
 import {
   isAnchorOutsideFloatingViewport,
+  resolveFloatingCommentPageOffset,
   resolveRemovedReviewCardContinuityTarget,
   resolveOffscreenFloatingCardTop,
   shouldKeepFloatingCardAtAnchor,
@@ -176,5 +178,88 @@ describe('floating comment positioning', () => {
         removedId: 'tc-1',
       }),
     ).toBeNull();
+  });
+});
+
+const pageMetrics = (widths = [816, 1056, 816], scale = 1): PageMetricsSnapshot =>
+  ({
+    pages: widths.map((widthPx, pageIndex) => ({ pageIndex, base: { widthPx } })),
+    widestPageWidthPx: Math.max(...widths),
+    zoom: { scale },
+  }) as PageMetricsSnapshot;
+
+describe('floating comment page offsets (SD-8406)', () => {
+  const packedPages = () => {
+    const snapshot = pageMetrics(undefined, 0.25);
+    snapshot.pages.forEach((page, index) => {
+      page.viewport = {
+        xPx: 0,
+        yPx: [0, 270, 480][index],
+        widthPx: page.base.widthPx * 0.25,
+        heightPx: index === 1 ? 204 : 264,
+      };
+    });
+    return snapshot;
+  };
+
+  it('clears wider paper crossed by the final packed card without changing its anchor page', () => {
+    const snapshot = packedPages();
+    expect(resolveFloatingCommentPageOffset(snapshot, 0, { top: 248.32, height: 134.2 })).toBe(0);
+    expect(resolveFloatingCommentPageOffset(snapshot, 0, { top: 32.125, height: 201.2 })).toBe(-30);
+    expect(resolveFloatingCommentPageOffset(snapshot, 2, { top: 450, height: 110 })).toBe(0);
+  });
+
+  it('uses exact painted bands rather than a section-boundary distance heuristic', () => {
+    const snapshot = packedPages();
+    expect(resolveFloatingCommentPageOffset(snapshot, 0, { top: 160, height: 110 })).toBe(-30);
+    expect(resolveFloatingCommentPageOffset(snapshot, 0, { top: 160, height: 110.01 })).toBe(0);
+    expect(resolveFloatingCommentPageOffset(snapshot, 2, { top: 474, height: 110 })).toBe(-30);
+    snapshot.pages.splice(1, 0, {
+      ...snapshot.pages[0],
+      pageIndex: 3,
+      viewport: { xPx: 0, yPx: 265, widthPx: 204, heightPx: 4 },
+    });
+    expect(resolveFloatingCommentPageOffset(snapshot, 0, { top: 248.32, height: 134.2 })).toBe(0);
+  });
+
+  it.each([0.25, 0.75, 1, 1.25])('uses the anchor page and coherent snapshot zoom %s', (scale) => {
+    const snapshot = pageMetrics(undefined, scale);
+    expect(resolveFloatingCommentPageOffset(snapshot, 0)).toBe(-120 * scale);
+    expect(resolveFloatingCommentPageOffset(snapshot, 1)).toBe(0);
+    expect(resolveFloatingCommentPageOffset(snapshot, 2)).toBe(-120 * scale);
+  });
+
+  it('preserves uniform and stretched-host placement', () => {
+    expect(resolveFloatingCommentPageOffset(pageMetrics([816, 816]), 0)).toBe(0);
+    expect(resolveFloatingCommentPageOffset(pageMetrics([1056, 1056]), 1)).toBe(0);
+  });
+
+  it('matches the renderer rounding before scaling odd width differences', () => {
+    expect(resolveFloatingCommentPageOffset(pageMetrics([815, 1056], 1.25), 0)).toBe(-150);
+  });
+
+  it.each([undefined, null, -1, 0.5, 3, NaN, Infinity])('keeps unknown page index %s at the shared rail', (index) => {
+    expect(resolveFloatingCommentPageOffset(pageMetrics(), index)).toBe(0);
+  });
+
+  it('uses explicit page identity even when metrics are not array ordered', () => {
+    const snapshot = pageMetrics();
+    snapshot.pages.reverse();
+    expect(resolveFloatingCommentPageOffset(snapshot, 1)).toBe(0);
+    expect(resolveFloatingCommentPageOffset(snapshot, 0)).toBe(-120);
+  });
+
+  it('keeps pending and invalid metrics at the shared rail', () => {
+    expect(resolveFloatingCommentPageOffset(null, 0)).toBe(0);
+    expect(resolveFloatingCommentPageOffset(pageMetrics([]), 0)).toBe(0);
+    expect(resolveFloatingCommentPageOffset(pageMetrics([1, Number.MAX_VALUE], 4), 0)).toBe(0);
+    for (const invalid of [0, -1, NaN, Infinity]) {
+      expect(resolveFloatingCommentPageOffset(pageMetrics(undefined, invalid), 0)).toBe(0);
+      const snapshot = pageMetrics();
+      snapshot.widestPageWidthPx = invalid;
+      expect(resolveFloatingCommentPageOffset(snapshot, 0)).toBe(0);
+      const invalidPage = pageMetrics([invalid, 1056]);
+      expect(resolveFloatingCommentPageOffset(invalidPage, 0)).toBe(0);
+    }
   });
 });

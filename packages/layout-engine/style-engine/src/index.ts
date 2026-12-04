@@ -1,16 +1,3 @@
-/**
- * @superdoc/style-engine
- *
- * Resolves OOXML styles to normalized ComputedStyle objects that engines can consume.
- * This module owns the cascade rules (defaults -> styles -> numbering -> direct formatting).
- *
- * Tab Stops:
- * - Passes through OOXML TabStop values unchanged (positions in twips, val: start/end/etc.)
- * - No unit conversion happens here - preserves exact OOXML values for round-trip fidelity
- * - Conversion to pixels happens at measurement boundary only
- */
-
-// Re-export cascade utilities - these are the SINGLE SOURCE OF TRUTH for property merging
 export { combineProperties, combineRunProperties, combineIndentProperties, type PropertyObject } from './cascade.js';
 import type {
   TabStop,
@@ -40,20 +27,12 @@ export type SdtNodeType =
 export interface ResolveSdtMetadataInput {
   nodeType?: SdtNodeType | string | null;
   attrs?: Record<string, unknown> | null;
-  /**
-   * Optional cache key for reusing normalized metadata between identical SDT nodes.
-   * When omitted, the helper derives a key from attrs.hash/id when available.
-   */
   cacheKey?: string | null;
 }
 
 export interface ResolveStyleOptions {
   sdt?: ResolveSdtMetadataInput | null;
 }
-
-// ---------------------------------------------------------------------------
-// Public interfaces
-// ---------------------------------------------------------------------------
 
 export interface BorderStyle {
   style?: 'none' | 'solid' | 'dashed' | 'dotted' | 'double';
@@ -102,64 +81,12 @@ export interface StyleContext {
   };
 }
 
-// ---------------------------------------------------------------------------
-// Style resolution
-// ---------------------------------------------------------------------------
-
 const sdtMetadataCache = new Map<string, SdtMetadata>();
 
-/**
- * Clears the internal SDT metadata cache.
- *
- * This is primarily useful for testing to ensure a clean state between test runs.
- * In production, the cache persists for the lifetime of the module to maximize performance.
- *
- * @example
- * ```typescript
- * import { clearSdtMetadataCache } from '@superdoc/style-engine';
- *
- * // Before each test
- * beforeEach(() => {
- *   clearSdtMetadataCache();
- * });
- * ```
- */
 export function clearSdtMetadataCache(): void {
   sdtMetadataCache.clear();
 }
 
-/**
- * Normalizes Structured Document Tag (SDT) metadata into a stable contract shape.
- *
- * Supports the following SDT node types:
- * - `fieldAnnotation`: Inline field annotations with display labels, colors, and visibility
- * - `structuredContent` / `structuredContentBlock`: Inline or block-level structured content containers
- * - `documentSection`: Document section metadata with locks and descriptions
- * - `docPartObject`: Document part objects (e.g., TOC, bibliography)
- *
- * Results are cached by hash/id to avoid recomputing metadata for identical SDT instances.
- *
- * @param input - SDT node information including nodeType, attrs, and optional cacheKey
- * @returns Normalized SdtMetadata or undefined if nodeType is unsupported/missing
- *
- * @example
- * ```typescript
- * import { resolveSdtMetadata } from '@superdoc/style-engine';
- *
- * const metadata = resolveSdtMetadata({
- *   nodeType: 'fieldAnnotation',
- *   attrs: {
- *     fieldId: 'CLIENT_NAME',
- *     displayLabel: 'Client Name',
- *     fieldColor: '#980043',
- *     visibility: 'visible'
- *   }
- * });
- *
- * console.log(metadata?.type); // 'fieldAnnotation'
- * console.log(metadata?.fieldColor); // '#980043'
- * ```
- */
 export function resolveSdtMetadata(input?: ResolveSdtMetadataInput | null): SdtMetadata | undefined {
   if (!input) return undefined;
   const { nodeType, attrs, cacheKey: explicitKey } = input;
@@ -195,10 +122,6 @@ export function resolveSdtMetadata(input?: ResolveSdtMetadataInput | null): SdtM
 
   return metadata;
 }
-
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
 
 function normalizeFieldAnnotationMetadata(attrs: Record<string, unknown>): FieldAnnotationMetadata {
   const fieldId = toOptionalString(attrs.fieldId) ?? '';
@@ -253,9 +176,6 @@ function normalizeStructuredContentMetadata(
   };
   const checkbox = normalizeStructuredContentCheckbox(attrs.checkbox);
   if (checkbox) metadata.checkbox = checkbox;
-  // `appearance` comes from the SDT's <w15:appearance> element on import.
-  // Only the three spec-defined values flow through; anything else is
-  // discarded so a bad value doesn't poison rendering decisions.
   const rawAppearance = toOptionalString(attrs.appearance);
   if (rawAppearance === 'boundingBox' || rawAppearance === 'tags' || rawAppearance === 'hidden') {
     metadata.appearance = rawAppearance;
@@ -298,8 +218,6 @@ function normalizeDocPartMetadata(attrs: Record<string, unknown>): DocPartMetada
   return {
     type: 'docPartObject',
     gallery: toOptionalString(attrs.docPartGallery ?? attrs.gallery) ?? null,
-    // Source uniqueId from attrs.id (PM adapter uses getDocPartObjectId which extracts attrs.id)
-    // Fall back to attrs.uniqueId for compatibility
     uniqueId: toOptionalString(attrs.id ?? attrs.uniqueId) ?? null,
     alias: toOptionalString(attrs.alias) ?? null,
     instruction: toOptionalString(attrs.instruction) ?? null,

@@ -1,16 +1,7 @@
 import { describe, it, expect } from 'bun:test';
 import { PROPERTY_REGISTRY, EXCLUDED_KEYS, STYLE_EXCLUDED_KEYS } from './registry.js';
 
-// ---------------------------------------------------------------------------
-// SD-2018 coverage gate — machine-checked completeness assertion
-// ---------------------------------------------------------------------------
-
 describe('SD-2018 coverage gate', () => {
-  // SD-2018 enumerated what docDefaults accepts. The registry now also backs
-  // the `style` scope, which reaches four run properties Word forbids in
-  // docDefaults, so the gate filters to what this scope can actually reach —
-  // the set it was written to pin — and the style-only additions are pinned
-  // separately below.
   const registryKeys = (channel: 'run' | 'paragraph') =>
     PROPERTY_REGISTRY.filter((d) => d.channel === channel && !EXCLUDED_KEYS[channel].has(d.key))
       .map((d) => d.key)

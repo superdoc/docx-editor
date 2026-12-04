@@ -1,12 +1,3 @@
-/**
- * Tests for the remeasureParagraph text-width caches
- * (plans/layout-improvements.md idea 2).
- *
- * The mock width model below is deliberately font-dependent AND non-additive
- * (a pseudo-kerning term for multi-char strings) so these tests catch a cache
- * key that ignores the font or a change in measurement granularity.
- */
-
 import { beforeAll, beforeEach, describe, expect, it } from 'vite-plus/test';
 import type { ParagraphBlock, Run } from '@superdoc/contracts';
 import { clearRemeasureTextCaches, remeasureParagraph } from '../src/remeasure.ts';
@@ -16,13 +7,12 @@ let fontAssignments = 0;
 let canvasCreations = 0;
 let measureContextIds: number[] = [];
 
-/** Font-dependent per-char width plus a non-additive multi-char term. */
 const mockWidth = (text: string, font: string): number => {
   let width = 0;
   for (let i = 0; i < text.length; i += 1) {
     width += ((text.charCodeAt(i) * 7 + font.length * 3) % 11) + 4;
   }
-  if (text.length > 1) width += text.length * 0.5; // pseudo-kerning
+  if (text.length > 1) width += text.length * 0.5;
   return width;
 };
 
@@ -67,7 +57,6 @@ const text = (value: string, overrides: Partial<Extract<Run, { text?: string }>>
     ...overrides,
   }) as Run;
 
-/** Battery of paragraphs exercising every measured code path (no list markers). */
 const makeBattery = (): ParagraphBlock[] => [
   {
     kind: 'paragraph',

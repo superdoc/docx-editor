@@ -3,7 +3,6 @@ import type { BrowserDocumentApi, DocumentApi } from 'superdoc/ui';
 declare const doc: DocumentApi;
 declare const browserDoc: BrowserDocumentApi;
 
-// SD-4786: doc.get() carries the document's style guide and diagnostics.
 const input: Parameters<DocumentApi['get']>[0] = { options: { includeResolved: true, includeProvenance: true } };
 const document: ReturnType<DocumentApi['get']> = doc.get(input);
 
@@ -26,7 +25,6 @@ const bandShading = table?.conditional?.band1Horz?.cell?.shading;
 const rowBandSize: number | undefined = table?.rowBandSize;
 void [topBorderWidth, headerRowRepeats, bandShading, rowBandSize];
 
-// Style-guide borders are structured without changing existing document table border inputs.
 type DocumentTable = Extract<(typeof document.body)[number], { kind: 'table' }>;
 const existingTableProps: NonNullable<DocumentTable['table']['props']> = {
   borders: { top: 'single 1pt #000000', insideH: 'none' },

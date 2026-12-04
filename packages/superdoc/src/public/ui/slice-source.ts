@@ -1,9 +1,3 @@
-/**
- * Shared value-source normalization for the framework bindings
- * (`superdoc/ui/react`, `superdoc/ui/vue`). Framework-free so either binding
- * can import it without dragging in the other framework's module graph.
- */
-
 import type { Subscribable } from './types.js';
 
 /**

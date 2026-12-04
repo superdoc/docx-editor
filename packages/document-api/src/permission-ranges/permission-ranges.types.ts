@@ -4,10 +4,6 @@ import type { AdapterMutationFailure } from '../types/adapter-result.js';
 import type { DiscoveryOutput } from '../types/discovery.js';
 import type { StoryLocator } from '../types/story.types.js';
 
-// ---------------------------------------------------------------------------
-// Principal model
-// ---------------------------------------------------------------------------
-
 export type PermissionRangePrincipal = { kind: 'everyone' } | { kind: 'editor'; id: string };
 
 /** Trusted host roster entry. Names are display labels, never permission identities. */
@@ -26,15 +22,7 @@ export type PermissionRangeEditorResolution =
     }
   | { status: 'unknown' | 'ambiguous'; id: string };
 
-// ---------------------------------------------------------------------------
-// Range kind
-// ---------------------------------------------------------------------------
-
 export type PermissionRangeKind = 'inline' | 'block';
-
-// ---------------------------------------------------------------------------
-// Range info (returned by list / get)
-// ---------------------------------------------------------------------------
 
 export interface PermissionRangeInfo {
   id: string;
@@ -45,10 +33,6 @@ export interface PermissionRangeInfo {
   /** Story containing this range. Omit for body (backward compatible). */
   story?: StoryLocator;
 }
-
-// ---------------------------------------------------------------------------
-// Input types
-// ---------------------------------------------------------------------------
 
 export interface PermissionRangesListInput {
   limit?: number;
@@ -75,10 +59,6 @@ export interface PermissionRangesUpdatePrincipalInput {
   principal: PermissionRangePrincipal;
 }
 
-// ---------------------------------------------------------------------------
-// Mutation results
-// ---------------------------------------------------------------------------
-
 export interface PermissionRangeMutationSuccess {
   success: true;
   range: PermissionRangeInfo;
@@ -91,9 +71,5 @@ export interface PermissionRangeRemoveSuccess {
 
 export type PermissionRangeMutationResult = PermissionRangeMutationSuccess | AdapterMutationFailure;
 export type PermissionRangeRemoveResult = PermissionRangeRemoveSuccess | AdapterMutationFailure;
-
-// ---------------------------------------------------------------------------
-// List result
-// ---------------------------------------------------------------------------
 
 export type PermissionRangesListResult = DiscoveryOutput<PermissionRangeInfo>;

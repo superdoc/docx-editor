@@ -43,8 +43,6 @@ function tablePreparationSnapshot(
   id = block.id,
   rewrites?: ReadonlyMap<string, string> | null,
 ): TableBlock {
-  // Preparation reads row count and shallow floating geometry. Current rows and
-  // PM coordinates are resolved only when this table is actually dispatched.
   const anchorParagraphId = (block.attrs as { anchorParagraphId?: unknown } | undefined)?.anchorParagraphId;
   const currentAnchorId =
     typeof anchorParagraphId === 'string' ? (rewrites?.get(anchorParagraphId) ?? anchorParagraphId) : anchorParagraphId;
@@ -69,11 +67,6 @@ function sourceCurrentness(
   return () => owner.owns(source);
 }
 
-/**
- * Trusted internal dependency injection for the canonical host source issuer.
- * This constructor is intentionally absent from the engine's main exports;
- * opaque tokens offered by generic bridge callers have no authority here.
- */
 export function createCanonicalPaginationSourceReader(
   read: (previous: readonly FlowBlock[], current: readonly FlowBlock[]) => CanonicalPaginationSourceSplice | null,
   owns: (source: readonly FlowBlock[]) => boolean,
@@ -85,7 +78,6 @@ export function createCanonicalPaginationSourceReader(
   return token;
 }
 
-/** Current text and structure with possibly older PM coordinates; never a layout input. */
 export function readCanonicalPaginationTextSource(
   reader: object,
   source: readonly FlowBlock[],
@@ -94,7 +86,6 @@ export function readCanonicalPaginationTextSource(
   return owner?.owns(source) ? (owner.readTextSource?.(source) ?? null) : null;
 }
 
-/** Source-owned metadata survives coordinate-only views and certified structural edits. */
 export function canonicalPaginationSourceContainsCrossReferences(
   reader: object,
   source: readonly FlowBlock[],
@@ -112,7 +103,6 @@ export function isPaginationPreparationCandidate(block: FlowBlock): boolean {
   );
 }
 
-/** Only the engine's completed input validation issues a scan plan. */
 export function retainPaginationSourceScan(
   blocks: FlowBlock[],
   measures: Measure[],
@@ -120,9 +110,6 @@ export function retainPaginationSourceScan(
   candidateIds: readonly string[],
 ): void {
   scans.set(blocks, { blocks, measures, indexById, candidateIds: Object.freeze([...candidateIds]), offset: 0 });
-  // The completed canonical validation knows every preparation candidate.
-  // Capture table membership once, including an empty map, so a later owned
-  // coordinate view need not open clean non-table payloads to rediscover it.
   const tables = new Map<number, { readonly table: TableBlock; readonly reusable: boolean }>();
   for (const id of candidateIds) {
     const index = indexById.get(id);
@@ -142,11 +129,6 @@ export function readPaginationSourceScan(
   return scan?.measures === measures && (!requirePrepared || scan.isCurrent?.() === true) ? scan : null;
 }
 
-/**
- * The canonical owner certifies the exact immutable source recipe. The bridge
- * separately proves its current dirty measures and index rewrites before calling.
- * Foreign/copy tokens and mismatched source or measure vectors lose the shortcut.
- */
 export function prepareCanonicalPaginationSource(input: {
   reader: object;
   previousBlocks: FlowBlock[];
@@ -203,9 +185,6 @@ export function prepareCanonicalPaginationSource(input: {
   const candidateIds = new Set<string>();
   for (const oldId of previous.dependencyIds ?? previous.candidateIds) {
     const id = input.previousToCurrentBlockId?.get(oldId) ?? oldId;
-    // A changed block can cease to be a preparation dependency, or change
-    // kind. Classify its exact replacement below instead of retaining its old
-    // membership indefinitely.
     if (!dirty.has(id) && input.currentIndexById.has(id)) candidateIds.add(id);
   }
   for (const id of dirty) {
@@ -260,7 +239,6 @@ export function prepareCanonicalPaginationSource(input: {
   return true;
 }
 
-/** Only an owned prepared scan may substitute metadata for a clean table preflight read. */
 export function createPreparedPaginationMetadataView(blocks: FlowBlock[], measures: Measure[]): FlowBlock[] {
   const scan = readPaginationSourceScan(blocks, measures);
   const tables = tablePreparationBySource.get(blocks);

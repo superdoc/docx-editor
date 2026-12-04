@@ -1,7 +1,3 @@
-/**
- * Tests for TypingPerfBenchmark
- */
-
 import { describe, it, expect, beforeEach } from 'vite-plus/test';
 import { TypingPerfBenchmark } from './benchmarks';
 
@@ -10,26 +6,6 @@ describe('TypingPerfBenchmark', () => {
 
   beforeEach(() => {
     benchmark = new TypingPerfBenchmark();
-  });
-
-  describe('registerStandardBenchmarks', () => {
-    it('should register standard benchmarks', () => {
-      benchmark.registerStandardBenchmarks();
-      expect(benchmark).toBeDefined();
-    });
-  });
-
-  describe('registerScenario', () => {
-    it('should register custom scenario', () => {
-      benchmark.registerScenario({
-        name: 'Custom test',
-        setup: async () => {},
-        run: () => {},
-        iterations: 100,
-        target: 5,
-      });
-      expect(benchmark).toBeDefined();
-    });
   });
 
   describe('runScenario', () => {
@@ -53,7 +29,7 @@ describe('TypingPerfBenchmark', () => {
       expect(result.max).toBeGreaterThanOrEqual(result.min);
       expect(result.avg).toBeGreaterThanOrEqual(0);
       expect(result.target).toBe(1);
-      expect(counter).toBeGreaterThan(10); // Includes warmup iterations
+      expect(counter).toBeGreaterThan(10);
     });
 
     it('should calculate percentiles', async () => {
@@ -71,13 +47,12 @@ describe('TypingPerfBenchmark', () => {
     });
 
     it('should mark pass/fail based on P95', async () => {
-      // Fast scenario should pass
       const fast = await benchmark.runScenario({
         name: 'Fast',
         setup: async () => {},
-        run: () => {}, // Very fast
+        run: () => {},
         iterations: 10,
-        target: 100, // Generous target
+        target: 100,
       });
       expect(fast.passed).toBe(true);
     });

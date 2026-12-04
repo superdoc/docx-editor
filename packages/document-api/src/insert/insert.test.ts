@@ -4,11 +4,6 @@ import type { SelectionMutationAdapter } from '../selection-mutation.js';
 import type { WriteAdapter } from '../write/write.js';
 import { DocumentApiValidationError } from '../errors.js';
 
-// ---------------------------------------------------------------------------
-// Stub adapters — validation runs before any adapter method is called, so
-// these stubs only need to exist (they should never be invoked in error cases).
-// ---------------------------------------------------------------------------
-
 function createStubSelectionAdapter(): SelectionMutationAdapter {
   return { execute: vi.fn() } as unknown as SelectionMutationAdapter;
 }
@@ -40,10 +35,6 @@ describe('insert history options on adapters without exclusion support', () => {
   }
 });
 
-// ---------------------------------------------------------------------------
-// Input shape discrimination
-// ---------------------------------------------------------------------------
-
 describe('executeInsert: input shape', () => {
   it('rejects non-object input', () => {
     expect(() => exec(null)).toThrow('non-null object');
@@ -59,10 +50,6 @@ describe('executeInsert: input shape', () => {
     expect(() => exec({ value: 'hello', content: { blocks: [] } })).toThrow('not both');
   });
 });
-
-// ---------------------------------------------------------------------------
-// Text insert: ref validation
-// ---------------------------------------------------------------------------
 
 describe('executeInsert: ref validation', () => {
   it('passes the copied author through targeted and append text paths', () => {
@@ -123,10 +110,6 @@ describe('executeInsert: ref validation', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Text insert: target/ref mutual exclusivity
-// ---------------------------------------------------------------------------
-
 describe('executeInsert: target/ref mutual exclusivity', () => {
   it('rejects input with both target and ref', () => {
     const target = {
@@ -137,10 +120,6 @@ describe('executeInsert: target/ref mutual exclusivity', () => {
     expect(() => exec({ value: 'hello', target, ref: 'r1' })).toThrow('either "target" or "ref", not both');
   });
 });
-
-// ---------------------------------------------------------------------------
-// Text insert: content type validation
-// ---------------------------------------------------------------------------
 
 describe('executeInsert: content type validation', () => {
   it('rejects invalid content type', () => {
@@ -177,19 +156,11 @@ describe('executeInsert: content type validation', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Text insert: value validation
-// ---------------------------------------------------------------------------
-
 describe('executeInsert: value validation', () => {
   it('rejects non-string value', () => {
     expect(() => exec({ value: 42 })).toThrow('value must be a string');
   });
 });
-
-// ---------------------------------------------------------------------------
-// Text insert: unknown fields
-// ---------------------------------------------------------------------------
 
 describe('executeInsert: unknown fields', () => {
   it('rejects unknown fields on text input', () => {
@@ -231,10 +202,6 @@ describe('executeInsert: unknown fields', () => {
     }
   });
 });
-
-// ---------------------------------------------------------------------------
-// Structural insert: validation
-// ---------------------------------------------------------------------------
 
 describe('executeInsert: structural input validation', () => {
   it('rejects structural input with text-only "type" field', () => {

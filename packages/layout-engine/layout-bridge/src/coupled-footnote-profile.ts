@@ -41,7 +41,6 @@ export type CoupledFootnoteParagraphUpdate = {
   measure: Measure;
   refs: readonly CoupledFootnoteReference[];
   previousRefs: readonly CoupledFootnoteReference[];
-  /** Immediate CURRENT neighbors; null only at a true story boundary. */
   predecessor: FlowBlock | null;
   successor: FlowBlock | null;
 };
@@ -51,12 +50,6 @@ export type CoupledFootnoteLocalProfileProof = {
   referenceTopologyExact: true;
 };
 
-/**
- * Revalidates only changed paragraphs beneath a bridge-owned retained global
- * profile and exact current note topology. The bridge must prove those owners
- * and supply all affected paragraphs, including referenced neighbors whose
- * skip context changed. These flags do not mint a global/profile certificate.
- */
 export const getCoupledFootnoteParagraphUpdatesUnsupportedReason = (
   updates: readonly CoupledFootnoteParagraphUpdate[],
   proof: CoupledFootnoteLocalProfileProof | null | undefined,
@@ -74,8 +67,6 @@ export const getCoupledFootnoteParagraphUpdatesUnsupportedReason = (
     if (paragraphReason) return paragraphReason;
     if (update.refs.length !== update.previousRefs.length) return 'reference-topology-changed';
 
-    // The canonical omission predicate reads only this paragraph and its
-    // immediate neighbors. No section seed or document-wide scan is required.
     const context: FlowBlock[] = update.predecessor === null ? [block] : [update.predecessor, block];
     const owner: ParagraphReferenceOwner = { block, measure, index: context.length - 1 };
     if (update.successor !== null) context.push(update.successor);
@@ -85,8 +76,6 @@ export const getCoupledFootnoteParagraphUpdatesUnsupportedReason = (
       if (ref.id !== previous.id || ref.blockId !== block.id || previous.blockId !== block.id) {
         return 'reference-topology-changed';
       }
-      // Native carrier/note order is stable under the caller's topology proof;
-      // run ordinals and synthetic PM positions can change after text splitting.
       const referenceReason = getNativeReferenceUnsupportedReason(context, ref, owner, referenceIds);
       if (referenceReason) return referenceReason;
     }
@@ -178,12 +167,8 @@ const getNativeReferenceUnsupportedReason = (
     runOrdinal >= owner.block.runs.length
   )
     return 'missing-native-owner';
-  // The native anchor index preserves per-paragraph reference order. Its
-  // last-anchor minimum must therefore agree with source run order.
   if (owner.lastRunOrdinal !== undefined && runOrdinal < owner.lastRunOrdinal) return 'unordered-native-references';
   owner.lastRunOrdinal = runOrdinal;
-  // Native refs may share synthetic PM positions. Their exact owner is the
-  // paragraph/run pair, using the same first-containing-line rule as layout.
   const lineIndex = findLineIndexForRunOrdinal(owner.measure.lines, runOrdinal);
   if (lineIndex === null) return 'unresolved-reference-line';
   const line = owner.measure.lines[lineIndex];
@@ -198,11 +183,6 @@ const getNativeReferenceUnsupportedReason = (
   return null;
 };
 
-/**
- * Admission for fresh, single-section body/note flow. This does not certify
- * note-content inventories or retained pages; their owners validate those.
- * Rejection codes carry no document text and are suitable for diagnostics.
- */
 export const getCoupledFootnotePaginationUnsupportedReason = (
   blocks: FlowBlock[],
   measures: readonly Measure[],
@@ -238,9 +218,6 @@ export const getCoupledFootnotePaginationUnsupportedReason = (
     if (block.kind === 'sectionBreak') {
       if (hasSectionBreak) return 'multiple-sections';
       hasSectionBreak = true;
-      // The native adapter places its one geometry seed before all body
-      // content. This strict first-section flag at index zero implies the
-      // engine's isInitialSectionBreak(block, false) predicate.
       const isInitialSeed =
         index === 0 &&
         block.attrs?.isFirstSection === true &&

@@ -1,31 +1,7 @@
-/**
- * Anchored metadata — attach a structured payload to a span of text and
- * read it back across DOCX round-trips.
- *
- * Backed by the two-layer pattern (hidden inline content control as
- * anchor + Custom XML Data Storage Part as payload store), but consumers
- * see one operation set: `metadata.attach`, `metadata.list`, `metadata.get`,
- * `metadata.update`, `metadata.remove`, `metadata.resolve`.
- *
- * v1 is opinionated:
- *   - Anchor is a hidden inline SDT (text-range only; same paragraph).
- *   - Payload is JSON, serialized opaquely inside a SuperDoc-owned XML
- *     envelope. VBA/Office.js readers see one escaped text node; use the
- *     SuperDoc API to traverse.
- *   - One Custom XML Data Storage Part per namespace; payload entries
- *     collected inside `<refs xmlns="namespace">` with `<ref id="..." encoding="json">`.
- *   - Schema validation is out of scope (`<ds:schemaRefs>` not written).
- *     Consumers who need schema validation can fall back to
- *     `customXml.parts.patch`.
- */
 import type { AdapterMutationFailure } from '../types/adapter-result.js';
 import type { DiscoveryOutput } from '../types/discovery.js';
 import type { SelectionTarget, TextTarget } from '../types/address.js';
 import type { StoryLocator } from '../types/story.types.js';
-
-// ---------------------------------------------------------------------------
-// Stable identity
-// ---------------------------------------------------------------------------
 
 /**
  * Stable opaque identifier for an anchored-metadata entry. Lives in the
@@ -37,10 +13,6 @@ import type { StoryLocator } from '../types/story.types.js';
  * strings — SuperDoc does not assume GUID or URN shape.
  */
 export type AnchoredMetadataId = string;
-
-// ---------------------------------------------------------------------------
-// Anchor target
-// ---------------------------------------------------------------------------
 
 /**
  * Where to place a new anchored-metadata entry in the document. The
@@ -64,10 +36,6 @@ export type AnchoredMetadataId = string;
  */
 export type MetadataTarget = SelectionTarget | TextTarget;
 
-// ---------------------------------------------------------------------------
-// Payload (JSON)
-// ---------------------------------------------------------------------------
-
 /**
  * Caller-owned JSON payload. Any JSON-serializable value: object, array,
  * string, number, boolean, or null. SuperDoc serializes the payload via
@@ -80,10 +48,6 @@ export type MetadataTarget = SelectionTarget | TextTarget;
  * should use `customXml.parts.*` directly.
  */
 export type AnchoredMetadataPayload = unknown;
-
-// ---------------------------------------------------------------------------
-// Input types
-// ---------------------------------------------------------------------------
 
 export interface AnchoredMetadataAttachInput {
   /**
@@ -160,10 +124,6 @@ export interface AnchoredMetadataRemoveInput {
 
 export type AnchoredMetadataResolveInput = AnchoredMetadataGetInput;
 
-// ---------------------------------------------------------------------------
-// Info / domain
-// ---------------------------------------------------------------------------
-
 /**
  * Light view of an entry returned by `list()`. Carries identity and the
  * package coordinates of its backing storage part, but NOT the payload —
@@ -201,10 +161,6 @@ export interface AnchoredMetadataResolveInfo {
   target: SelectionTarget | TextTarget;
 }
 
-// ---------------------------------------------------------------------------
-// Mutation results
-// ---------------------------------------------------------------------------
-
 export interface AnchoredMetadataAttachSuccess {
   success: true;
   /** The id assigned to the new entry (caller-supplied or generated). */
@@ -238,9 +194,5 @@ export interface AnchoredMetadataMutationSuccess {
 }
 
 export type AnchoredMetadataMutationResult = AnchoredMetadataMutationSuccess | AdapterMutationFailure;
-
-// ---------------------------------------------------------------------------
-// List result
-// ---------------------------------------------------------------------------
 
 export type AnchoredMetadataListResult = DiscoveryOutput<AnchoredMetadataSummary>;

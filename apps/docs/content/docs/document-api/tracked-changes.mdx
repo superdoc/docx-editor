@@ -47,7 +47,7 @@ Undo history belongs to each editing session. Sharing author attribution does no
 
 ### Attribute one tracked edit
 
-Use `author: { name }` and an optional `date` to attribute one tracked insert, delete, replace, inline format, or list edit without changing the session user. Inserts and replacements can be plain text, HTML, Markdown, or a structured fragment:
+Use `author: { name }` and an optional `date` to attribute one tracked insert, delete, replace, inline format, list edit, paragraph creation, or clipboard insertion without changing the session user. Inserts and replacements can be plain text, HTML, Markdown, or a structured fragment:
 
 ```ts
 const author = { name: 'Automated Reviewer' };
@@ -94,6 +94,61 @@ The option also works on `doc.mutations.apply(plan, { addToHistory: false })` fo
 
 Only a non-empty `name` is accepted. This is application-provided display attribution, **not** a verified identity or permission grant: the integration remains responsible for authenticating callers and authorizing edits. `email`, `initials`, and `authorImage` are not accepted in this option. It is not supported for direct edits or `mutations.apply/preview`; those option combinations return `INVALID_INPUT`. To check an HTML or Markdown write with `doc.capabilities.check` first, pass the same `author` and `date` to the check: the returned `supportCheck` guard only accepts a write with the same attribution. Cross-paragraph replacements that restructure the document, cross-cell deletions, and appended control payloads that create paragraphs may be rejected instead of silently changing attribution. In a shared room, presence identifies the session participant, while each surviving tracked revision records the author of its mutation. Concurrent edits can still be rejected by the document's normal conflict rules; the author option does not decide conflicts.
 
+### Supply source provenance
+
+The current Editor, Headless, and SDK interfaces accept `revisionId` with a tracked plain-text insertion, `create.paragraph`, or a single text/paragraph clipboard insertion. It is the exact numeric Word `w:id`, represented as a canonical integer string from `0` through `2147483647`. SuperDoc's logical `trackChanges.id` remains separate; inspect `sourceIds` and `wordRevisionIds` to read the Word provenance.
+
+```ts
+await doc.create.paragraph(
+  { text: 'Restored proposal.' },
+  { changeMode: 'tracked', author: { name: 'External reviewer' }, date: '2024-01-02T03:04:05Z', revisionId: '420001' },
+);
+
+await doc.clipboard.insert(
+  {
+    payload: { items: [{ kind: 'string', type: 'text/plain', data: 'Imported proposal.' }] },
+    target: { kind: 'documentEnd' },
+  },
+  { changeMode: 'tracked', author: { name: 'External reviewer' }, date: '2024-01-02T03:04:05Z', revisionId: '420002' },
+);
+```
+
+In the Node SDK, put `author`, `date`, and `revisionId` in the operation input. These fields are not transport `InvokeOptions`:
+
+```ts
+await document.create.paragraph({
+  text: 'Restored proposal.',
+  changeMode: 'tracked',
+  author: { name: 'External reviewer' },
+  date: '2024-01-02T03:04:05Z',
+  revisionId: '420003',
+});
+```
+
+One requested ID identifies one logical revision, including a paragraph's insertion mark and text carriers. Compound replacements, multiline clipboard content, and insertion inside pending revisions can require distinct revision slots and refuse the single-ID option before changing content. Existing author/date options remain available without an explicit ID. Omitted provenance keeps the ordinary allocator and attribution defaults.
+
+To restore several supplied revisions, use explicit native XML with `preserveRevisionIds: true` on `insert` or `replace`. The supported native fragment retains incoming `w:ins`/`w:del` IDs, authors, dates, and review state while remapping other copied package identities. It uses direct mode because the fragment already contains its revisions. Omit the flag, or set it to `false`, for ordinary fresh copy identities. Portable captures keep their copy semantics.
+
+A whole-paragraph native replacement can retain an unchanged pending revision from its target when the revision ID is unique in the document. The caller can change the surrounding content while keeping that revision's original contents and attribution. A replacement that would add a second tracked insertion while retaining the existing one is rejected in both preview and commit. Use a separate native insertion to add that revision. A source ID that belongs to another carrier stays reserved.
+
+```ts
+await doc.insert({
+  type: 'ooxml',
+  namespaces: { w: 'http://schemas.openxmlformats.org/wordprocessingml/2006/main' },
+  preserveRevisionIds: true,
+  value:
+    '<w:p><w:ins w:id="420010" w:author="External reviewer" w:date="2024-01-02T03:04:05Z"><w:r><w:t>Supplied proposal.</w:t></w:r></w:ins></w:p>',
+});
+```
+
+This creates a new, actor-owned history operation. It does not recover an expired Undo journal or grant review permissions. Normal viewing, protection, and transport permissions still apply, and supplied display attribution never changes the session participant or Undo ownership.
+
+The trusted host must allocate source IDs unique across concurrent writers. An observed live or history-reserved collision rejects the complete operation with `PRECONDITION_FAILED`; dry runs do not claim IDs. Simultaneous reuse before peers observe each other is detected after synchronization. Both edits remain present, and affected review decisions and export fail while distinct live revisions share that ID. An originating actor can undo their operation, or a direct edit can remove a conflicting carrier. Restoring the carrier restores the conflict. This detection does not provide a central, linearizable ID claim service. An older runtime that cannot honor these options reports `CAPABILITY_UNAVAILABLE`.
+
+Historical IDs remain reserved for the originating editor session. Before reinstating a decided ID in a shared room, close that session cleanly, await completion, and let the restoring peer observe the retirement. Live revisions remain protected after close and storage restart. A lost session that cannot retire its journal leaves a conservative reservation.
+
+Exact provenance describes SuperDoc's saved DOCX and its reopen behavior. Microsoft Word can renumber revision IDs and normalize timestamps when it resaves a document; do not use a Word resave as an exact source-ID journal.
+
 ## Review the result in the Editor
 
 The Editor owns document rendering, selection, and human review controls. Follow [Review tracked changes](/editor/track-changes) to open the sample DOCX and accept or reject a proposal visually.
@@ -124,6 +179,31 @@ console.log({
 ```
 
 The list searches the document body by default. Pass `in: 'all'` when the workflow must include supported headers, footers, footnotes, and endnotes.
+
+When SuperDoc synthesizes both first-paint IDs for an imported inline text replacement in the document body,
+pass either span's `data-track-change-id` to `doc.trackChanges.get({ id })`. From `onReady`, the returned
+`id` matches the same `list()` item for both sides when the revision has a unique replacement owner.
+This also works in shared rooms. Revisions with explicitly stored IDs (RSIDs) can resolve to individual
+sides. A legacy `imported:N` alias resolves when it identifies a unique listed change.
+
+For an ordinary bookmark, read its pending logical changes without moving the live selection.
+
+```ts
+const bookmark = await doc.bookmarks.get({ target: bookmarkAddress, includeLogicalChanges: true });
+if (!bookmark.logicalChangeIds) throw new Error('Bookmark review inventory is unavailable');
+const pendingChangeIds = bookmark.logicalChangeIds;
+```
+
+A bookmark’s visible endpoints may be shared by multiple pending deletions. The inventory uses the bookmark
+markers, so it includes deleted text inside the bookmark and excludes deletions just outside. It includes intersecting formatting and structural changes, such as a paragraph mark crossed by the
+bookmark. IDs are the same ones returned by `trackChanges.list()`; a partly covered change appears once.
+An empty bookmark returns an empty array. A table-column bookmark or one with unresolved endpoints reports
+`CAPABILITY_UNAVAILABLE`. Read the inventory again after a document change.
+
+For an explicit text range, [redline projection annotations](/document-api/output-projections#handle-comments-and-tracked-change-annotations)
+describe changes represented in that excerpt. Use tracked coordinates to address deleted text and check the
+projection status before using its annotations. For a complete live-selection inventory, including structural
+and property changes, use [the logical selection inventory](/document-api/selection-ooxml#find-every-selected-revision).
 
 ### Quote a replacement safely
 
@@ -184,3 +264,38 @@ export and sink-save results report numeric normalization as `revision-id-normal
 byte-only save methods return the DOCX bytes without export warnings.
 
 For a complete code-to-human handoff, follow [Review tracked changes](/agents/workflows/review-tracked-changes). The generated [`trackChanges` reference](/document-api/reference/track-changes) covers range, side, bulk, and story-specific targets.
+
+## Finish a review saved with SuperDoc 2.29.0
+
+A paragraph insertion listed as one change in 2.29.0 can appear as several changes after an upgrade. A rewrite can also acquire a different ID. To finish a pending decision on the original file, use the ID, the review-preserving DOCX, and its SHA-256 digest recorded together when the ID was saved. The digest ties the decision to the specific document version the reviewer saw. On that snapshot, the 2.29.0 runtime can resolve a saved member ID such as `imported:5` to the listed change that owns it. Accepting or rejecting that change settles the whole group.
+
+In a separate Node.js project, install the exact runtime shipped with SuperDoc 2.29.0 using `npm install --save-exact @superdoc/docx-engine@0.28.0`. The following function applies one decision to that snapshot and writes a new DOCX. Open the result with the upgraded application and list the remaining changes to obtain their current IDs.
+
+```js
+import { createHash } from 'node:crypto';
+import { readFile, writeFile } from 'node:fs/promises';
+import { openDocumentRuntime } from '@superdoc/docx-engine/document-runtime';
+
+export async function finishSavedDecision({ input, output, sha256, id, decision }) {
+  if (decision !== 'accept' && decision !== 'reject') throw new Error('Choose accept or reject.');
+  const bytes = await readFile(input);
+  if (createHash('sha256').update(bytes).digest('hex') !== sha256) {
+    throw new Error('The file differs from the saved review snapshot.');
+  }
+
+  const runtime = await openDocumentRuntime({ bytes });
+  try {
+    await runtime.runWithDocumentApi(async (doc) => {
+      const change = await doc.trackChanges.get({ id });
+      const result = await doc.trackChanges.decide({ decision, target: { kind: 'id', id: change.id } });
+      if (!result.success) throw new Error(result.failure.message);
+    });
+    const saved = await runtime.save({ mode: 'review-preserving' });
+    await writeFile(output, saved.bytes, { flag: 'wx' });
+  } finally {
+    await runtime.close();
+  }
+}
+```
+
+This produces a separate version based on the saved snapshot. If editing continued elsewhere, keep the newer document and review its current changes there. When the original snapshot or its binding to the saved ID is missing, list the changes in the current document and have the reviewer select the intended change again. Author, list position, and paragraph IDs can coincide across different proposals.

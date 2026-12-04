@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import { nextTick } from 'vue';
+import { DOMWrapper } from '@vue/test-utils';
 import { BuiltInToolbar } from './built-in-toolbar.js';
 import { useToolbarItem } from './built-in/use-toolbar-item.js';
 import { createSuperDocUI, registerFirstPartyCommandMutation } from '../../public/ui/create-super-doc-ui.js';
@@ -10,12 +11,8 @@ import type { SuperDocLike, SuperDocUI } from '../../public/ui/types.js';
 import { normalizeUiConfig } from '../../core/config/normalize-ui-config.js';
 import type { ToolbarConfig } from '../../core/types/index.js';
 import { createHighContrastMode } from '../../composables/use-high-contrast-mode.js';
+import { ENGLISH_I18N } from '../../core/i18n/create-i18n.js';
 
-/**
- * Controllers created by `makeHost`. The toolbar is a pure consumer of
- * `superdoc.ui` — the host owns the controller, exactly as `SuperDoc` does in
- * production — so the suite, not `toolbar.destroy()`, tears them down.
- */
 const hostControllers: SuperDocUI[] = [];
 
 function makeHost(overrides: Record<string, unknown> = {}) {
@@ -45,6 +42,8 @@ function makeHost(overrides: Record<string, unknown> = {}) {
     emit: (event: string) => {
       for (const handler of listeners.get(event) ?? []) handler();
     },
+    registeredListeners: () =>
+      [...listeners].flatMap(([event, handlers]) => [...handlers].map((handler) => ({ event, handler }))),
     toggleRuler: vi.fn(),
     toggleFormattingMarks: vi.fn(),
     setShowFormattingMarks: vi.fn(),
@@ -58,8 +57,6 @@ function makeHost(overrides: Record<string, unknown> = {}) {
     },
   };
 
-  // Mirror `SuperDoc.ui`: one lazily created controller per host, with a
-  // stable identity, owned by the host rather than by its consumers.
   let ui: SuperDocUI | null = null;
   Object.defineProperty(host, 'ui', {
     get() {
@@ -118,7 +115,6 @@ afterEach(() => {
   document.body.innerHTML = '';
 });
 
-/** Wait for an element that an opened toolbar menu renders; menus mount asynchronously. */
 async function waitForElement<T extends Element>(
   find: () => T | null | undefined,
   describeMissing?: () => string,
@@ -128,6 +124,12 @@ async function waitForElement<T extends Element>(
     expect(element, element ? undefined : describeMissing?.()).toBeTruthy();
     return element!;
   });
+}
+
+async function clickInLaterMillisecond(element: HTMLElement): Promise<void> {
+  const renderedBy = Date.now();
+  await vi.waitFor(() => expect(Date.now()).toBeGreaterThan(renderedBy), { interval: 1 });
+  element.click();
 }
 
 describe('BuiltInToolbar', () => {
@@ -141,6 +143,7 @@ describe('BuiltInToolbar', () => {
       }).toolbar;
       const toolbar = new BuiltInToolbar({
         highContrastMode: createHighContrastMode(),
+        i18n: ENGLISH_I18N,
         superdoc: makeHost(),
         selector: normalized.container,
         ...normalized.options,
@@ -303,7 +306,11 @@ describe('BuiltInToolbar', () => {
         },
       },
     });
-    const toolbar = new BuiltInToolbar({ highContrastMode: createHighContrastMode(), superdoc: host });
+    const toolbar = new BuiltInToolbar({
+      highContrastMode: createHighContrastMode(),
+      i18n: ENGLISH_I18N,
+      superdoc: host,
+    });
     try {
       await nextTick();
       await new Promise((resolve) => setTimeout(resolve, 200));
@@ -317,15 +324,20 @@ describe('BuiltInToolbar', () => {
     let layout = { requested: 'sidebar', effective: 'sidebar' };
     const host = makeHost({ getCommentsLayout: () => layout, uiConfig: { comments: { enabled: true } } });
     const emit = host.emit;
-    if (typeof emit !== 'function') throw new Error('Host events are unavailable');
+    const registeredListeners = host.registeredListeners;
+    if (typeof emit !== 'function' || typeof registeredListeners !== 'function') {
+      throw new Error('Host events are unavailable');
+    }
+    expect(host.ui).toBeTruthy();
+    const listenersBeforeToolbar = new Set(registeredListeners().map(({ handler }) => handler));
     const toolbar = new BuiltInToolbar({
       highContrastMode: createHighContrastMode(),
+      i18n: ENGLISH_I18N,
       superdoc: host,
       showCommentsLayoutButton: true,
     });
     const item = toolbar.getToolbarItemByName('commentsLayout');
     if (!item) throw new Error('Comments layout control is unavailable');
-    const update = vi.spyOn(toolbar, 'updateToolbarState');
     try {
       expect(item.selectedValue.value).toBe('sidebar');
       layout = { requested: 'inline', effective: 'inline' };
@@ -340,14 +352,16 @@ describe('BuiltInToolbar', () => {
     } finally {
       toolbar.destroy();
     }
-    update.mockClear();
-    emit('comments-layout-change');
-    expect(update).not.toHaveBeenCalled();
+    const listenersLeftByToolbar = registeredListeners()
+      .filter(({ handler }) => !listenersBeforeToolbar.has(handler))
+      .map(({ event }) => event);
+    expect(listenersLeftByToolbar).toEqual([]);
   });
 
   it('assigns a distinct render identity to every default toolbar slot', () => {
     const toolbar = new BuiltInToolbar({
       highContrastMode: createHighContrastMode(),
+      i18n: ENGLISH_I18N,
       superdoc: makeHost(),
       hideButtons: false,
     });
@@ -370,7 +384,11 @@ describe('BuiltInToolbar', () => {
   it('adds document fonts to the open font list without rebuilding the toolbar', () => {
     let options = [{ label: 'Arial', value: 'Arial', previewFamily: 'Arial' }];
     const host = makeHost({ fonts: { getDocumentFontOptions: () => [], getFontFamilyOptions: () => options } });
-    const toolbar = new BuiltInToolbar({ highContrastMode: createHighContrastMode(), superdoc: host });
+    const toolbar = new BuiltInToolbar({
+      highContrastMode: createHighContrastMode(),
+      i18n: ENGLISH_I18N,
+      superdoc: host,
+    });
     const rebuilt = vi.fn();
     toolbar.on('toolbar-items-changed', rebuilt);
     try {
@@ -394,11 +412,16 @@ describe('BuiltInToolbar', () => {
 
   it('leaves Watermark out of the default toolbar and includes it when requested', () => {
     const host = makeHost();
-    const defaultToolbar = new BuiltInToolbar({ highContrastMode: createHighContrastMode(), superdoc: host });
+    const defaultToolbar = new BuiltInToolbar({
+      highContrastMode: createHighContrastMode(),
+      i18n: ENGLISH_I18N,
+      superdoc: host,
+    });
     expect(defaultToolbar.getToolbarItemByName('watermark')).toBeUndefined();
     const normalized = normalizeUiConfig({ ui: { toolbar: { includeItems: ['watermark'] } } }).toolbar;
     const toolbar = new BuiltInToolbar({
       highContrastMode: createHighContrastMode(),
+      i18n: ENGLISH_I18N,
       superdoc: host,
       ...normalized.options,
     });
@@ -411,6 +434,7 @@ describe('BuiltInToolbar', () => {
     const labelFor = (documentEditingMode: unknown) => {
       const toolbar = new BuiltInToolbar({
         highContrastMode: createHighContrastMode(),
+        i18n: ENGLISH_I18N,
         superdoc: makeHost(),
         texts: { documentEditingMode },
       });
@@ -435,6 +459,7 @@ describe('BuiltInToolbar', () => {
       }).toolbar;
       const toolbar = new BuiltInToolbar({
         highContrastMode: createHighContrastMode(),
+        i18n: ENGLISH_I18N,
         superdoc: host,
         selector: toolbarContainer,
         ...normalized.options,
@@ -456,6 +481,7 @@ describe('BuiltInToolbar', () => {
     const normalized = normalizeUiConfig({ ui: { toolbar: { includeItems: ['watermark'] } } }).toolbar;
     const toolbar = new BuiltInToolbar({
       highContrastMode: createHighContrastMode(),
+      i18n: ENGLISH_I18N,
       superdoc: host,
       ...normalized.options,
     });
@@ -475,6 +501,7 @@ describe('BuiltInToolbar', () => {
       }).toolbar;
       const toolbar = new BuiltInToolbar({
         highContrastMode: createHighContrastMode(),
+        i18n: ENGLISH_I18N,
         superdoc: host,
         selector: toolbarContainer,
         ...normalized.options,
@@ -500,6 +527,7 @@ describe('BuiltInToolbar', () => {
     }).toolbar;
     const toolbar = new BuiltInToolbar({
       highContrastMode: createHighContrastMode(),
+      i18n: ENGLISH_I18N,
       superdoc: host,
       selector: toolbarContainer,
       ...normalized.options,
@@ -511,6 +539,7 @@ describe('BuiltInToolbar', () => {
     }).toolbar;
     const excludedToolbar = new BuiltInToolbar({
       highContrastMode: createHighContrastMode(),
+      i18n: ENGLISH_I18N,
       superdoc: host,
       ...excluded.options,
     });
@@ -611,6 +640,7 @@ describe('BuiltInToolbar', () => {
       }).toolbar;
       const toolbar = new BuiltInToolbar({
         highContrastMode: createHighContrastMode(),
+        i18n: ENGLISH_I18N,
         superdoc: host,
         selector: toolbarContainer,
         ...normalized.options,
@@ -635,6 +665,7 @@ describe('BuiltInToolbar', () => {
       const normalized = normalizeUiConfig({ ui: { toolbar: { responsiveTo: 'container' } } }).toolbar;
       const toolbar = new BuiltInToolbar({
         highContrastMode: createHighContrastMode(),
+        i18n: ENGLISH_I18N,
         superdoc: host,
         selector: toolbarContainer,
         ...normalized.options,
@@ -645,10 +676,15 @@ describe('BuiltInToolbar', () => {
 
     it('adds exactly one control through includeItems without changing the default items', () => {
       const host = makeHost();
-      const defaultToolbar = new BuiltInToolbar({ highContrastMode: createHighContrastMode(), superdoc: host });
+      const defaultToolbar = new BuiltInToolbar({
+        highContrastMode: createHighContrastMode(),
+        i18n: ENGLISH_I18N,
+        superdoc: host,
+      });
       const normalized = normalizeUiConfig({ ui: { toolbar: { includeItems: ['page-number'] } } }).toolbar;
       const toolbar = new BuiltInToolbar({
         highContrastMode: createHighContrastMode(),
+        i18n: ENGLISH_I18N,
         superdoc: host,
         ...normalized.options,
       });
@@ -669,6 +705,7 @@ describe('BuiltInToolbar', () => {
       }).toolbar;
       const toolbar = new BuiltInToolbar({
         highContrastMode: createHighContrastMode(),
+        i18n: ENGLISH_I18N,
         superdoc: makeHost(),
         selector: toolbarContainer,
         ...normalized.options,
@@ -690,6 +727,7 @@ describe('BuiltInToolbar', () => {
       }).toolbar;
       const toolbar = new BuiltInToolbar({
         highContrastMode: createHighContrastMode(),
+        i18n: ENGLISH_I18N,
         superdoc: host,
         selector: toolbarContainer,
         ...normalized.options,
@@ -701,6 +739,7 @@ describe('BuiltInToolbar', () => {
       }).toolbar;
       const excludedToolbar = new BuiltInToolbar({
         highContrastMode: createHighContrastMode(),
+        i18n: ENGLISH_I18N,
         superdoc: host,
         ...excluded.options,
       });
@@ -816,6 +855,7 @@ describe('BuiltInToolbar', () => {
       }).toolbar;
       const toolbar = new BuiltInToolbar({
         highContrastMode: createHighContrastMode(),
+        i18n: ENGLISH_I18N,
         superdoc: host,
         ...normalized.options,
       });
@@ -842,6 +882,7 @@ describe('BuiltInToolbar', () => {
     }).toolbar;
     const toolbar = new BuiltInToolbar({
       highContrastMode: createHighContrastMode(),
+      i18n: ENGLISH_I18N,
       superdoc: host,
       ...normalized.options,
     });
@@ -864,6 +905,7 @@ describe('BuiltInToolbar', () => {
 
     const toolbar = new BuiltInToolbar({
       highContrastMode: createHighContrastMode(),
+      i18n: ENGLISH_I18N,
       superdoc: makeHost(),
       selector: toolbarContainer,
       groups: ['left', 'center', 'right'],
@@ -881,10 +923,12 @@ describe('BuiltInToolbar', () => {
   it('disables Search until the built-in search surface is enabled', () => {
     const disabledToolbar = new BuiltInToolbar({
       highContrastMode: createHighContrastMode(),
+      i18n: ENGLISH_I18N,
       superdoc: makeHost({ uiConfig: { search: { enabled: false } } }),
     });
     const enabledToolbar = new BuiltInToolbar({
       highContrastMode: createHighContrastMode(),
+      i18n: ENGLISH_I18N,
       superdoc: makeHost({ uiConfig: { search: { enabled: true } } }),
     });
 
@@ -898,6 +942,7 @@ describe('BuiltInToolbar', () => {
   it('keeps custom buttons in their configured group even when groups are explicit', () => {
     const toolbar = new BuiltInToolbar({
       highContrastMode: createHighContrastMode(),
+      i18n: ENGLISH_I18N,
       superdoc: makeHost(),
       groups: {
         left: ['undo', 'redo'],
@@ -924,6 +969,7 @@ describe('BuiltInToolbar', () => {
   it('renders composed items in the configured order within a region', () => {
     const toolbar = new BuiltInToolbar({
       highContrastMode: createHighContrastMode(),
+      i18n: ENGLISH_I18N,
       superdoc: makeHost(),
       groups: { center: ['zoom', 'search', 'ruler', 'documentMode'] },
       hideButtons: false,
@@ -956,6 +1002,7 @@ describe('BuiltInToolbar', () => {
     }).toolbar;
     const toolbar = new BuiltInToolbar({
       highContrastMode: createHighContrastMode(),
+      i18n: ENGLISH_I18N,
       superdoc: host,
       selector: normalized.container,
       ...normalized.options,
@@ -994,6 +1041,7 @@ describe('BuiltInToolbar', () => {
     }).toolbar;
     const toolbar = new BuiltInToolbar({
       highContrastMode: createHighContrastMode(),
+      i18n: ENGLISH_I18N,
       superdoc: makeHost(),
       selector: normalized.container,
       ...normalized.options,
@@ -1022,6 +1070,7 @@ describe('BuiltInToolbar', () => {
     }).toolbar;
     const toolbar = new BuiltInToolbar({
       highContrastMode: createHighContrastMode(),
+      i18n: ENGLISH_I18N,
       superdoc: makeHost(),
       selector: normalized.container,
       ...normalized.options,
@@ -1059,6 +1108,7 @@ describe('BuiltInToolbar', () => {
     }).toolbar;
     const toolbar = new BuiltInToolbar({
       highContrastMode: createHighContrastMode(),
+      i18n: ENGLISH_I18N,
       superdoc: makeHost(),
       selector: normalized.container,
       ...normalized.options,
@@ -1112,6 +1162,7 @@ describe('BuiltInToolbar', () => {
       }).toolbar;
       const toolbar = new BuiltInToolbar({
         highContrastMode: createHighContrastMode(),
+        i18n: ENGLISH_I18N,
         superdoc: makeHost(),
         selector: container,
         ...normalized.options,
@@ -1120,14 +1171,17 @@ describe('BuiltInToolbar', () => {
         await nextTick();
         await new Promise<void>((resolve) => setTimeout(resolve, 0));
         if (overflow) {
-          container.querySelector<HTMLElement>('[aria-label="Overflow items"]')!.click();
+          const overflowButton = await waitForElement(() =>
+            container.querySelector<HTMLElement>('[aria-label="Overflow items"]'),
+          );
+          await clickInLaterMillisecond(overflowButton);
           await nextTick();
           await new Promise<void>((resolve) => setTimeout(resolve, 0));
         }
         const trigger = await waitForElement(() =>
           document.querySelector<HTMLElement>('[data-item="btn-layout-probe"]'),
         );
-        trigger.click();
+        await clickInLaterMillisecond(trigger);
         const described = await waitForElement(() =>
           document.querySelector<HTMLElement>('[aria-label="Layout probe - Sidebar"]'),
         );
@@ -1180,6 +1234,7 @@ describe('BuiltInToolbar', () => {
     }).toolbar;
     const toolbar = new BuiltInToolbar({
       highContrastMode: createHighContrastMode(),
+      i18n: ENGLISH_I18N,
       superdoc: makeHost(),
       selector: normalized.container,
       ...normalized.options,
@@ -1218,6 +1273,7 @@ describe('BuiltInToolbar', () => {
     }).toolbar;
     const toolbar = new BuiltInToolbar({
       highContrastMode: createHighContrastMode(),
+      i18n: ENGLISH_I18N,
       superdoc: makeHost(),
       selector: normalized.container,
       ...normalized.options,
@@ -1292,6 +1348,7 @@ describe('BuiltInToolbar', () => {
     }).toolbar;
     const toolbar = new BuiltInToolbar({
       highContrastMode: createHighContrastMode(),
+      i18n: ENGLISH_I18N,
       superdoc: makeHost(),
       ...normalized.options,
     });
@@ -1322,6 +1379,7 @@ describe('BuiltInToolbar', () => {
     }).toolbar;
     const toolbar = new BuiltInToolbar({
       highContrastMode: createHighContrastMode(),
+      i18n: ENGLISH_I18N,
       superdoc: makeHost(),
       ...normalized.options,
     });
@@ -1358,6 +1416,7 @@ describe('BuiltInToolbar', () => {
     }).toolbar;
     const toolbar = new BuiltInToolbar({
       highContrastMode: createHighContrastMode(),
+      i18n: ENGLISH_I18N,
       superdoc: host,
       ...normalized.options,
     });
@@ -1384,6 +1443,7 @@ describe('BuiltInToolbar', () => {
     }).toolbar;
     const toolbar = new BuiltInToolbar({
       highContrastMode: createHighContrastMode(),
+      i18n: ENGLISH_I18N,
       superdoc: makeHost(),
       ...normalized.options,
     });
@@ -1412,6 +1472,7 @@ describe('BuiltInToolbar', () => {
     }).toolbar;
     const toolbar = new BuiltInToolbar({
       highContrastMode: createHighContrastMode(),
+      i18n: ENGLISH_I18N,
       superdoc: makeHost(),
       ...normalized.options,
     });
@@ -1444,6 +1505,7 @@ describe('BuiltInToolbar', () => {
     }).toolbar;
     const toolbar = new BuiltInToolbar({
       highContrastMode: createHighContrastMode(),
+      i18n: ENGLISH_I18N,
       superdoc: makeHost(),
       ...normalized.options,
     });
@@ -1470,6 +1532,7 @@ describe('BuiltInToolbar', () => {
     }).toolbar;
     const toolbar = new BuiltInToolbar({
       highContrastMode: createHighContrastMode(),
+      i18n: ENGLISH_I18N,
       superdoc: makeHost(),
       ...normalized.options,
     });
@@ -1494,6 +1557,7 @@ describe('BuiltInToolbar', () => {
     }).toolbar;
     const toolbar = new BuiltInToolbar({
       highContrastMode: createHighContrastMode(),
+      i18n: ENGLISH_I18N,
       superdoc: makeHost(),
       ...normalized.options,
     });
@@ -1519,6 +1583,7 @@ describe('BuiltInToolbar', () => {
     }).toolbar;
     const toolbar = new BuiltInToolbar({
       highContrastMode: createHighContrastMode(),
+      i18n: ENGLISH_I18N,
       superdoc: makeHost(),
       selector: normalized.container,
       ...normalized.options,
@@ -1537,6 +1602,7 @@ describe('BuiltInToolbar', () => {
 
     const toolbar = new BuiltInToolbar({
       highContrastMode: createHighContrastMode(),
+      i18n: ENGLISH_I18N,
       superdoc: makeHost(),
       selector: toolbarContainer,
       groups: { center: ['bold'] },
@@ -1564,6 +1630,7 @@ describe('BuiltInToolbar', () => {
     }).toolbar;
     const toolbar = new BuiltInToolbar({
       highContrastMode: createHighContrastMode(),
+      i18n: ENGLISH_I18N,
       superdoc: makeHost(),
       selector: normalized.container,
       ...normalized.options,
@@ -1581,6 +1648,7 @@ describe('BuiltInToolbar', () => {
 
     const toolbar = new BuiltInToolbar({
       highContrastMode: createHighContrastMode(),
+      i18n: ENGLISH_I18N,
       superdoc: makeHost(),
       selector: toolbarContainer,
       groups: {
@@ -1602,6 +1670,7 @@ describe('BuiltInToolbar', () => {
 
     const toolbar = new BuiltInToolbar({
       highContrastMode: createHighContrastMode(),
+      i18n: ENGLISH_I18N,
       superdoc: makeHost(),
       selector: toolbarContainer,
       groups: { right: ['measurementUnit', 'zoom'] },
@@ -1619,14 +1688,9 @@ describe('BuiltInToolbar', () => {
 
     const toolbar = new BuiltInToolbar({
       highContrastMode: createHighContrastMode(),
+      i18n: ENGLISH_I18N,
       superdoc: makeHost(),
       selector: toolbarContainer,
-      // `measurementUnit` (52px) is declared far later than `bold`/`italic`
-      // (32px each, and declared first) in the built-in registry, so a
-      // registry-order partition keeps `bold`/`italic` visible and overflows
-      // `measurementUnit` regardless of this configured order. Listing
-      // `measurementUnit` first here means it should win the limited space
-      // instead.
       groups: { right: ['measurementUnit', 'bold', 'italic'] },
       responsiveToContainer: true,
     });
@@ -1643,6 +1707,7 @@ describe('BuiltInToolbar', () => {
 
     const toolbar = new BuiltInToolbar({
       highContrastMode: createHighContrastMode(),
+      i18n: ENGLISH_I18N,
       superdoc: makeHost(),
       selector: toolbarContainer,
       groups: { center: ['linkedStyles'] },
@@ -1661,6 +1726,7 @@ describe('BuiltInToolbar', () => {
 
     const toolbar = new BuiltInToolbar({
       highContrastMode: createHighContrastMode(),
+      i18n: ENGLISH_I18N,
       superdoc: makeHost(),
       selector: toolbarContainer,
       groups: {
@@ -1681,6 +1747,7 @@ describe('BuiltInToolbar', () => {
 
     const toolbar = new BuiltInToolbar({
       highContrastMode: createHighContrastMode(),
+      i18n: ENGLISH_I18N,
       superdoc: makeHost(),
       selector: toolbarContainer,
       groups: {
@@ -1702,6 +1769,7 @@ describe('BuiltInToolbar', () => {
 
     const toolbar = new BuiltInToolbar({
       highContrastMode: createHighContrastMode(),
+      i18n: ENGLISH_I18N,
       superdoc: makeHost(),
       selector: toolbarContainer,
       groups: {
@@ -1723,16 +1791,10 @@ describe('BuiltInToolbar', () => {
 
     const toolbar = new BuiltInToolbar({
       highContrastMode: createHighContrastMode(),
+      i18n: ENGLISH_I18N,
       superdoc: makeHost(),
       selector: toolbarContainer,
       groups: {
-        // `fontFamily` is forced enabled regardless of command/selection
-        // state (`shouldKeepEnabledForV1ToolbarParity` in built-in-toolbar.js)
-        // and is not one of the sticky items that never overflow
-        // (`stickyItemNames` in default-items.js), unlike e.g. `redo`, whose
-        // default-disabled state (no real editor/undo-stack here) would
-        // disable the overflow trigger itself and no-op the click below. It's
-        // also the item the Linear report itself uses as its example.
         left: ['zoom', 'fontFamily'],
       },
       toolbarButtonsExclude: ['zoom'],
@@ -1740,19 +1802,11 @@ describe('BuiltInToolbar', () => {
     });
 
     try {
-      // Model-level: dynamic rebuild (the same path a real resize triggers)
-      // must not let the excluded item back into `overflowItems`.
       expect(toolbarContainer.querySelector('[data-item="btn-zoom"]')).toBeNull();
-      // Very narrow, matching the width the file's other overflow-menu-opening
-      // test uses, so every item -- not just the ones on a forced-hide list --
-      // reliably lands in the overflow menu regardless of exact width math.
       Object.defineProperty(toolbarContainer, 'offsetWidth', { configurable: true, value: 50 });
       toolbar.onToolbarResize();
       expect(toolbar.overflowItems.map((item) => item.name.value)).not.toContain('zoom');
 
-      // DOM-level: the rendered menu content is teleported to `document.body`
-      // (ToolbarDropdown.vue), not `toolbarContainer` -- assert against
-      // `document.body` so a wrong container scope can't produce a false pass.
       window.dispatchEvent(new Event('resize'));
       await vi.waitFor(() => {
         expect(document.body.querySelector('[aria-label="Overflow items"]')).not.toBeNull();
@@ -1761,19 +1815,11 @@ describe('BuiltInToolbar', () => {
       const overflowTrigger = document.body.querySelector('[aria-label="Overflow items"]') as HTMLElement;
       overflowTrigger.click();
 
-      // `.superdoc-toolbar-overflow` (OverflowMenu.vue) only wraps the
-      // teleported menu's own items, never the main bar. The open transition
-      // runs its own async watcher (ToolbarDropdown.vue), so poll for it
-      // instead of assuming a fixed number of microtask ticks -- a single
-      // `nextTick()` here is exactly what made this test flaky in a full
-      // suite run (SD-5050 review).
       await vi.waitFor(() => {
         expect(document.body.querySelector('.superdoc-toolbar-overflow')).not.toBeNull();
       });
 
       const openedMenu = document.body.querySelector('.superdoc-toolbar-overflow')!;
-      // Sanity: the menu actually opened and rendered an allowed item, so an
-      // absent excluded item below isn't just a wrong selector.
       expect(openedMenu.querySelector('[data-item="btn-fontFamily"]')).not.toBeNull();
       expect(openedMenu.querySelector('[data-item="btn-zoom"]')).toBeNull();
     } finally {
@@ -1788,6 +1834,7 @@ describe('BuiltInToolbar', () => {
 
     const toolbar = new BuiltInToolbar({
       highContrastMode: createHighContrastMode(),
+      i18n: ENGLISH_I18N,
       superdoc: makeHost(),
       selector: toolbarContainer,
       groups: {
@@ -1817,6 +1864,7 @@ describe('BuiltInToolbar', () => {
 
     const toolbar = new BuiltInToolbar({
       highContrastMode: createHighContrastMode(),
+      i18n: ENGLISH_I18N,
       superdoc: makeHost(),
       selector: toolbarContainer,
       ...normalized.options,
@@ -1834,6 +1882,7 @@ describe('BuiltInToolbar', () => {
   it('routes string-valued custom commands through the async shared command controller', () => {
     const toolbar = new BuiltInToolbar({
       highContrastMode: createHighContrastMode(),
+      i18n: ENGLISH_I18N,
       superdoc: makeHost(),
       customButtons: [
         {
@@ -1857,24 +1906,21 @@ describe('BuiltInToolbar', () => {
     toolbar.destroy();
   });
 
-  // The Link control keeps its accessible name through the real toolbar sync,
-  // not just through `onActivate`/`onDeactivate`. `updateToolbarState()` has a
-  // dedicated `link` handler that writes `attributes` directly, so a fix applied
-  // only to the item's own handlers would still leave `ToolbarButton.vue`
-  // rendering "undefined …" into its live region on the first snapshot.
   it('keeps the link accessible name across updateToolbarState with and without an href', () => {
-    const toolbar = new BuiltInToolbar({ highContrastMode: createHighContrastMode(), superdoc: makeHost() });
+    const toolbar = new BuiltInToolbar({
+      highContrastMode: createHighContrastMode(),
+      i18n: ENGLISH_I18N,
+      superdoc: makeHost(),
+    });
     const link = toolbar.getToolbarItemByName('link');
     expect(link, 'expected a link item on the built-in toolbar').toBeTruthy();
     expect(link!.attributes.value.ariaLabel).toBe('Link dropdown');
 
-    // A snapshot carrying an href: the control is on a link.
     toolbar.snapshot = { commands: { link: { active: true, disabled: false, value: 'https://example.com' } } };
     toolbar.updateToolbarState();
     expect(link!.attributes.value.href).toBe('https://example.com');
     expect(link!.attributes.value.ariaLabel, 'href sync must not drop the label').toBe('Link dropdown');
 
-    // A snapshot with no href: the caret left the link.
     toolbar.snapshot = { commands: { link: { active: false, disabled: false, value: null } } };
     toolbar.updateToolbarState();
     expect(link!.attributes.value.href).toBeUndefined();
@@ -1884,24 +1930,34 @@ describe('BuiltInToolbar', () => {
   });
 
   it('runs a built-in command and refreshes after settlement', async () => {
-    const bold = vi.fn(() => ({ success: true }));
+    let boldApplied = false;
+    const bold = vi.fn(() => {
+      boldApplied = true;
+      return { success: true };
+    });
+    const doc = makeCommandDoc({ format: { bold } });
+    const current = doc.selection.current;
+    doc.selection.current = () => ({ ...current(), activeMarks: boldApplied ? ['bold'] : [] });
     const toolbar = new BuiltInToolbar({
       highContrastMode: createHighContrastMode(),
-      superdoc: makeHost({ activeEditor: { doc: makeCommandDoc({ format: { bold } }) } }),
+      i18n: ENGLISH_I18N,
+      superdoc: makeHost({ activeEditor: { doc } }),
     });
-    const updateToolbarState = vi.spyOn(toolbar, 'updateToolbarState');
+    const boldItem = toolbar.getToolbarItemByName('bold');
+    await vi.waitFor(() => expect(boldItem?.disabled.value).toBe(false));
+    expect(boldItem?.active.value).toBe(false);
 
-    toolbar.emitCommand({ item: toolbar.getToolbarItemByName('bold') });
+    toolbar.emitCommand({ item: boldItem });
 
-    const callsAfterEmit = updateToolbarState.mock.calls.length;
-    await vi.waitFor(() => expect(bold).toHaveBeenCalled());
-    await vi.waitFor(() => expect(updateToolbarState.mock.calls.length).toBeGreaterThan(callsAfterEmit));
+    await vi.waitFor(() => expect(boldItem?.active.value).toBe(true));
+    expect(bold).toHaveBeenCalledTimes(1);
     toolbar.destroy();
   });
 
   it('does not create a Vue app when no toolbar container resolves', () => {
     const toolbar = new BuiltInToolbar({
       highContrastMode: createHighContrastMode(),
+      i18n: ENGLISH_I18N,
       superdoc: makeHost(),
       selector: '#missing-toolbar',
     });
@@ -1933,6 +1989,7 @@ describe('BuiltInToolbar', () => {
     const setDocumentMode = vi.fn(() => toolbar.setActiveEditor(firstEditor));
     toolbar = new BuiltInToolbar({
       highContrastMode: createHighContrastMode(),
+      i18n: ENGLISH_I18N,
       superdoc: makeHost({ activeEditor: selectedEditor, setDocumentMode }),
       selector: toolbarContainer,
     });
@@ -1969,6 +2026,7 @@ describe('BuiltInToolbar', () => {
     const { editorSurface, focus, host } = makeFocusableHost({ format: { paragraph: { setAlignment } } });
     const toolbar = new BuiltInToolbar({
       highContrastMode: createHighContrastMode(),
+      i18n: ENGLISH_I18N,
       superdoc: host,
       selector: toolbarContainer,
       groups: { center: ['textAlign'] },
@@ -2005,6 +2063,7 @@ describe('BuiltInToolbar', () => {
     const { editorSurface, focus, host } = makeFocusableHost({ format: { paragraph: { setSpacing } } });
     const toolbar = new BuiltInToolbar({
       highContrastMode: createHighContrastMode(),
+      i18n: ENGLISH_I18N,
       superdoc: host,
       selector: toolbarContainer,
       groups: { center: ['lineHeight'] },
@@ -2045,6 +2104,7 @@ describe('BuiltInToolbar', () => {
     const { editorSurface, focus, host } = makeFocusableHost();
     const toolbar = new BuiltInToolbar({
       highContrastMode: createHighContrastMode(),
+      i18n: ENGLISH_I18N,
       superdoc: host,
       selector: toolbarContainer,
       groups: { center: ['link'] },
@@ -2080,9 +2140,14 @@ describe('BuiltInToolbar', () => {
   });
 
   it('shows the AI toolbar item only when modules.ai is configured', () => {
-    const withoutAi = new BuiltInToolbar({ highContrastMode: createHighContrastMode(), superdoc: makeHost() });
+    const withoutAi = new BuiltInToolbar({
+      highContrastMode: createHighContrastMode(),
+      i18n: ENGLISH_I18N,
+      superdoc: makeHost(),
+    });
     const withAi = new BuiltInToolbar({
       highContrastMode: createHighContrastMode(),
+      i18n: ENGLISH_I18N,
       superdoc: makeHost({ config: { modules: { ai: {} } } }),
     });
 
@@ -2094,7 +2159,11 @@ describe('BuiltInToolbar', () => {
   });
 
   it('keeps v1 toolbar controls enabled for missing selection reasons only', () => {
-    const toolbar = new BuiltInToolbar({ highContrastMode: createHighContrastMode(), superdoc: makeHost() });
+    const toolbar = new BuiltInToolbar({
+      highContrastMode: createHighContrastMode(),
+      i18n: ENGLISH_I18N,
+      superdoc: makeHost(),
+    });
 
     toolbar.snapshot = {
       ...toolbar.snapshot,
@@ -2134,7 +2203,11 @@ describe('BuiltInToolbar', () => {
     ['fontFamily', 'font-family'],
     ['fontSize', 'font-size'],
   ])('gates %s for deleted text and restores its caret behavior (SD-5963)', (name, command) => {
-    const toolbar = new BuiltInToolbar({ highContrastMode: createHighContrastMode(), superdoc: makeHost() });
+    const toolbar = new BuiltInToolbar({
+      highContrastMode: createHighContrastMode(),
+      i18n: ENGLISH_I18N,
+      superdoc: makeHost(),
+    });
     toolbar.snapshot = {
       ...toolbar.snapshot,
       commands: {
@@ -2156,8 +2229,159 @@ describe('BuiltInToolbar', () => {
     toolbar.destroy();
   });
 
+  describe('font feedback without a target (SD-8372)', () => {
+    function createToolbar() {
+      return new BuiltInToolbar({
+        highContrastMode: createHighContrastMode(),
+        i18n: ENGLISH_I18N,
+        superdoc: makeHost(),
+      });
+    }
+
+    function applyFonts(toolbar: BuiltInToolbar, family: string | null, size: string | null, noTarget = false) {
+      const state = (value: string | null) => ({
+        disabled: noTarget,
+        value,
+        ...(noTarget ? { reason: 'range-selection-required' } : {}),
+      });
+      toolbar.snapshot = {
+        commands: {
+          'font-family': state(family),
+          'font-size': state(size),
+          'document-mode': { value: 'editing' },
+        },
+      };
+      toolbar.updateToolbarState();
+    }
+
+    function expectFonts(toolbar: BuiltInToolbar, family: string, size: string) {
+      for (const [name, label] of [
+        ['fontFamily', family],
+        ['fontSize', size],
+      ]) {
+        const item = toolbar.getToolbarItemByName(name);
+        expect(item?.label.value).toBe(label);
+        if (!label) expect(item?.selectedValue.value).toBe('');
+        else expect(item?.selectedValue.value).toBeTruthy();
+      }
+    }
+
+    it('starts blank and follows resolved, mixed and no-target snapshots without executing formatting', () => {
+      const toolbar = createToolbar();
+      const execute = vi.spyOn(toolbar.ui.commands, 'execute');
+      expectFonts(toolbar, '', '');
+      applyFonts(toolbar, null, null, true);
+      expectFonts(toolbar, '', '');
+      expect(toolbar.getToolbarItemByName('fontFamily')?.disabled.value).toBe(false);
+      expect(toolbar.getToolbarItemByName('fontSize')?.disabled.value).toBe(false);
+      for (const [family, size] of [
+        ['Calibri', '11'],
+        ['Times New Roman', '14'],
+        ['Calibri', '11'],
+        [null, '11'],
+        ['Times New Roman', null],
+        [null, null],
+        ['Times New Roman', '11'],
+        ['Calibri', '11'],
+      ]) {
+        applyFonts(toolbar, family, size);
+        expectFonts(toolbar, family ?? '', size ?? '');
+      }
+      applyFonts(toolbar, null, null, true);
+      expectFonts(toolbar, '', '');
+      expect(execute).not.toHaveBeenCalled();
+      toolbar.destroy();
+    });
+
+    it.each(['snapshot', 'editor'])('clears stale labels on loss of %s and resolves a replacement target', (lost) => {
+      const toolbar = createToolbar();
+      applyFonts(toolbar, 'Times New Roman', '14');
+      expectFonts(toolbar, 'Times New Roman', '14');
+      const editor = toolbar.activeEditor;
+      if (lost === 'snapshot') toolbar.snapshot = null;
+      else {
+        if (toolbar.superdoc) toolbar.superdoc.activeEditor = null;
+        toolbar.activeEditor = null;
+      }
+      toolbar.updateToolbarState();
+      expectFonts(toolbar, '', '');
+      toolbar.activeEditor = editor;
+      applyFonts(toolbar, null, null, true);
+      expectFonts(toolbar, '', '');
+      applyFonts(toolbar, 'Calibri', '11');
+      expectFonts(toolbar, 'Calibri', '11');
+      applyFonts(toolbar, null, null, true);
+      expectFonts(toolbar, '', '');
+      applyFonts(toolbar, 'Times New Roman', '14');
+      expectFonts(toolbar, 'Times New Roman', '14');
+      toolbar.destroy();
+    });
+
+    it('preserves resolved feedback when entering viewing mode', () => {
+      const toolbar = createToolbar();
+      applyFonts(toolbar, 'Calibri', '11');
+      toolbar.snapshot = {
+        commands: {
+          'document-mode': { value: 'viewing' },
+          'font-family': { disabled: true, value: 'Calibri' },
+          'font-size': { disabled: true, value: '11' },
+        },
+      };
+      toolbar.updateToolbarState();
+      expectFonts(toolbar, 'Calibri', '11');
+      expect(toolbar.getToolbarItemByName('fontFamily')?.disabled.value).toBe(true);
+      expect(toolbar.getToolbarItemByName('fontSize')?.disabled.value).toBe(true);
+      toolbar.destroy();
+    });
+
+    it.each(['resolved', 'missing', 'mixed'])('projects %s font feedback after a viewing-mode resize', (feedback) => {
+      const toolbar = createToolbar();
+      const execute = vi.spyOn(toolbar.ui.commands, 'execute');
+      applyFonts(toolbar, 'Calibri', '11');
+      toolbar.snapshot = {
+        commands: {
+          'document-mode': { value: 'viewing' },
+          ...(feedback === 'missing'
+            ? {}
+            : {
+                'font-family': { disabled: true, value: feedback === 'resolved' ? 'Calibri' : null },
+                'font-size': { disabled: true, value: feedback === 'resolved' ? '11' : null },
+              }),
+        },
+      };
+      toolbar.updateToolbarState();
+      expectFonts(toolbar, feedback === 'resolved' ? 'Calibri' : '', feedback === 'resolved' ? '11' : '');
+      const previousFamily = toolbar.getToolbarItemByName('fontFamily');
+      toolbar.onToolbarResize();
+      expect(toolbar.getToolbarItemByName('fontFamily')).not.toBe(previousFamily);
+      expectFonts(toolbar, feedback === 'resolved' ? 'Calibri' : '', feedback === 'resolved' ? '11' : '');
+      expect(toolbar.getToolbarItemByName('fontFamily')?.disabled.value).toBe(true);
+      expect(toolbar.getToolbarItemByName('fontSize')?.disabled.value).toBe(true);
+      expect(execute).not.toHaveBeenCalled();
+      toolbar.destroy();
+    });
+
+    it('keeps two host font selections independent', () => {
+      const first = createToolbar();
+      const second = createToolbar();
+      applyFonts(first, 'Calibri', '11');
+      expectFonts(second, '', '');
+      applyFonts(second, 'Times New Roman', '14');
+      expectFonts(first, 'Calibri', '11');
+      applyFonts(first, null, null, true);
+      expectFonts(first, '', '');
+      expectFonts(second, 'Times New Roman', '14');
+      first.destroy();
+      second.destroy();
+    });
+  });
+
   it('blanks the font-family field for a mixed (multi-font) selection', () => {
-    const toolbar = new BuiltInToolbar({ highContrastMode: createHighContrastMode(), superdoc: makeHost() });
+    const toolbar = new BuiltInToolbar({
+      highContrastMode: createHighContrastMode(),
+      i18n: ENGLISH_I18N,
+      superdoc: makeHost(),
+    });
 
     const applyFontState = (state: Record<string, unknown>) => {
       toolbar.snapshot = {
@@ -2171,24 +2395,60 @@ describe('BuiltInToolbar', () => {
       toolbar.updateToolbarState();
     };
 
-    // A single resolved family shows that family.
     applyFontState({ disabled: false, value: 'Times New Roman' });
     expect(toolbar.getToolbarItemByName('fontFamily')?.label.value).toBe('Times New Roman');
 
-    // A range selection that resolves to no single family blanks the field.
     applyFontState({ disabled: false, value: null });
     expect(toolbar.getToolbarItemByName('fontFamily')?.label.value).toBe('');
     expect(toolbar.getToolbarItemByName('fontFamily')?.selectedValue.value).toBe('');
 
-    // No usable selection (disabled) falls back to the default family.
     applyFontState({ disabled: true, value: null, reason: 'range-selection-required' });
-    expect(toolbar.getToolbarItemByName('fontFamily')?.label.value).toBe('Arial');
+    expect(toolbar.getToolbarItemByName('fontFamily')?.label.value).toBe('');
+    expect(toolbar.getToolbarItemByName('fontFamily')?.selectedValue.value).toBe('');
 
     toolbar.destroy();
   });
 
+  it('blanks the font-size field when the selected runs have mixed sizes', () => {
+    const toolbar = new BuiltInToolbar({
+      highContrastMode: createHighContrastMode(),
+      i18n: ENGLISH_I18N,
+      superdoc: makeHost(),
+    });
+    const item = toolbar.getToolbarItemByName('fontSize');
+
+    const applyFontSizeState = (state: Record<string, unknown>) => {
+      toolbar.snapshot = {
+        ...toolbar.snapshot,
+        commands: {
+          ...toolbar.snapshot?.commands,
+          'font-size': state,
+          'document-mode': { disabled: false, value: 'editing' },
+        },
+      };
+      toolbar.updateToolbarState();
+    };
+
+    applyFontSizeState({ disabled: false, active: false, value: undefined });
+    expect(item?.label.value).toBe('');
+    expect(item?.selectedValue.value).toBe('');
+
+    applyFontSizeState({ disabled: false, active: false, value: '11' });
+    expect(item?.label.value).toBe('11');
+    expect(item?.selectedValue.value).toBe('11pt');
+
+    applyFontSizeState({ disabled: true, active: false, reason: 'range-selection-required' });
+    expect(item?.label.value).toBe('');
+    expect(item?.selectedValue.value).toBe('');
+    toolbar.destroy();
+  });
+
   it('projects the linked-style dropdown options from the ui.styles quick gallery', () => {
-    const toolbar = new BuiltInToolbar({ highContrastMode: createHighContrastMode(), superdoc: makeHost() });
+    const toolbar = new BuiltInToolbar({
+      highContrastMode: createHighContrastMode(),
+      i18n: ENGLISH_I18N,
+      superdoc: makeHost(),
+    });
     const quickGallery = [
       { id: 'Heading1', name: 'Heading 1', preview: { available: true, css: { fontWeight: 700 } } },
       { id: 'Normal', name: 'Normal' },
@@ -2207,7 +2467,11 @@ describe('BuiltInToolbar', () => {
   });
 
   it('keeps an active named paragraph style available outside the quick gallery', () => {
-    const toolbar = new BuiltInToolbar({ highContrastMode: createHighContrastMode(), superdoc: makeHost() });
+    const toolbar = new BuiltInToolbar({
+      highContrastMode: createHighContrastMode(),
+      i18n: ENGLISH_I18N,
+      superdoc: makeHost(),
+    });
     const active = { id: 'DemoHeading', name: 'Demo Heading', type: 'paragraph' };
     const gallery = [{ id: 'Heading1', name: 'Heading 1', type: 'paragraph' }];
     toolbar.ui.styles.getCatalog = ((input?: { view?: string }) => ({
@@ -2275,6 +2539,7 @@ describe('BuiltInToolbar', () => {
     });
     const toolbar = new BuiltInToolbar({
       highContrastMode: createHighContrastMode(),
+      i18n: ENGLISH_I18N,
       superdoc: host,
       selector: toolbarContainer,
       groups: { center: ['linkedStyles'] },
@@ -2285,7 +2550,7 @@ describe('BuiltInToolbar', () => {
     toolbarContainer.querySelector<HTMLElement>('[data-item="btn-linkedStyles"]')?.click();
     let headingOption: HTMLElement | null = null;
     await vi.waitFor(() => {
-      headingOption = document.querySelector('[aria-label="Linked style - Heading1"]');
+      headingOption = document.querySelector('[data-linked-style-id="Heading1"]');
       expect(headingOption).not.toBeNull();
     });
     expect(document.activeElement).toBe(headingOption);
@@ -2298,10 +2563,128 @@ describe('BuiltInToolbar', () => {
     toolbar.destroy();
   });
 
+  it('shows a loading row in the open linked-styles dropdown until the style catalogue settles', async () => {
+    const toolbarContainer = document.createElement('div');
+    document.body.append(toolbarContainer);
+    const catalogReads: Array<() => void> = [];
+    const getCatalog = vi.fn(
+      (input?: { view?: string }) =>
+        new Promise((resolve) => {
+          catalogReads.push(() =>
+            resolve({
+              version: 'style-catalog/v1',
+              revision: 'rev-1',
+              view: input?.view ?? 'all',
+              defaults: { paragraphStyleId: 'Normal', characterStyleId: null, tableStyleId: null },
+              items: input?.view === 'quickGallery' ? [{ id: 'Heading1', name: 'Heading 1' }] : [],
+              styles: [{ id: 'Heading1', name: 'Heading 1', visibility: { quickGallery: true } }],
+              sourceStatus: null,
+              diagnostics: [],
+            }),
+          );
+        }),
+    );
+    const toolbar = new BuiltInToolbar({
+      i18n: ENGLISH_I18N,
+      highContrastMode: createHighContrastMode(),
+      superdoc: makeHost({
+        activeEditor: {
+          id: 'editor-1',
+          doc: { styles: { getCatalog, paragraph: { setStyle: vi.fn() } } },
+          host: {
+            getDocumentLoadingSnapshot: () => ({ sourceStage: 'complete' }),
+            subscribeDocumentLoading: () => () => {},
+            getForegroundMutationState: () => ({ active: 0, pending: 0 }),
+            events: { subscribe: () => () => {} },
+          },
+        },
+      }),
+      selector: toolbarContainer,
+      groups: { center: ['linkedStyles'] },
+      hideButtons: false,
+    });
+    const toolbarNotifications = vi.fn();
+    const unsubscribe = toolbar.ui?.toolbar.subscribe(toolbarNotifications);
+
+    const trigger = toolbarContainer.querySelector<HTMLElement>('[data-item="btn-linkedStyles"]');
+    expect(trigger).not.toBeNull();
+    if (trigger) await new DOMWrapper(trigger).trigger('click');
+    const loadingRow = await vi.waitFor(() => {
+      const row = document.querySelector<HTMLElement>('[data-item="btn-linkedStyles-loading"]');
+      expect(row?.textContent?.trim()).toBe('Loading styles…');
+      return row;
+    });
+    expect(loadingRow?.closest('.linked-style-buttons')?.getAttribute('aria-busy')).toBe('true');
+    expect(document.querySelector('[data-linked-style-id="Heading1"]')).toBeNull();
+    await vi.waitFor(() => expect(getCatalog).toHaveBeenCalledWith({ includePreview: true }));
+
+    toolbarNotifications.mockClear();
+    for (const settle of catalogReads.splice(0)) settle();
+    await vi.waitFor(() => expect(getCatalog).toHaveBeenCalledWith({ view: 'quickGallery', includePreview: true }));
+    for (const settle of catalogReads.splice(0)) settle();
+
+    await vi.waitFor(() => {
+      expect(document.querySelector('[data-linked-style-id="Heading1"]')).not.toBeNull();
+    });
+    expect(toolbarNotifications).not.toHaveBeenCalled();
+    expect(document.querySelector('[data-item="btn-linkedStyles-loading"]')).toBeNull();
+    expect(document.querySelector('.linked-style-buttons')?.hasAttribute('aria-busy')).toBe(false);
+    unsubscribe?.();
+    const linkedStyles = toolbar.getToolbarItemByName('linkedStyles');
+    if (linkedStyles) linkedStyles.expand.value = false;
+    await nextTick();
+    toolbar.destroy();
+    toolbarContainer.remove();
+  });
+
+  it('shows the empty row instead of loading when the style catalogue read fails', async () => {
+    const toolbarContainer = document.createElement('div');
+    document.body.append(toolbarContainer);
+    const getCatalog = vi.fn(() => Promise.reject(new Error('catalog unavailable')));
+    const toolbar = new BuiltInToolbar({
+      i18n: ENGLISH_I18N,
+      highContrastMode: createHighContrastMode(),
+      superdoc: makeHost({
+        activeEditor: {
+          id: 'editor-1',
+          doc: { styles: { getCatalog, paragraph: { setStyle: vi.fn() } } },
+          host: {
+            getDocumentLoadingSnapshot: () => ({ sourceStage: 'complete' }),
+            subscribeDocumentLoading: () => () => {},
+            getForegroundMutationState: () => ({ active: 0, pending: 0 }),
+            events: { subscribe: () => () => {} },
+          },
+        },
+      }),
+      selector: toolbarContainer,
+      groups: { center: ['linkedStyles'] },
+      hideButtons: false,
+    });
+
+    const trigger = toolbarContainer.querySelector<HTMLElement>('[data-item="btn-linkedStyles"]');
+    expect(trigger).not.toBeNull();
+    if (trigger) await new DOMWrapper(trigger).trigger('click');
+    await vi.waitFor(() => expect(getCatalog).toHaveBeenCalled());
+
+    await vi.waitFor(() => {
+      expect(document.querySelector('[data-item="btn-linkedStyles-empty"]')?.textContent?.trim()).toBe(
+        'No styles available',
+      );
+    });
+    expect(document.querySelector('[data-item="btn-linkedStyles-loading"]')).toBeNull();
+    expect(document.querySelector('.linked-style-buttons')?.hasAttribute('aria-busy')).toBe(false);
+    const linkedStyles = toolbar.getToolbarItemByName('linkedStyles');
+    if (linkedStyles) linkedStyles.expand.value = false;
+    await nextTick();
+    toolbar.destroy();
+    toolbarContainer.remove();
+  });
+
   it('routes a selected linked-style catalogue item through the linked-style command as a style id', async () => {
     const setStyle = vi.fn(() => ({ success: true }));
     const toolbar = new BuiltInToolbar({
       highContrastMode: createHighContrastMode(),
+      i18n: ENGLISH_I18N,
       superdoc: makeHost({ activeEditor: { doc: makeCommandDoc({ styles: { paragraph: { setStyle } } }) } }),
     });
     let activeStyleId: string | null = 'Heading1';
@@ -2344,7 +2727,11 @@ describe('BuiltInToolbar', () => {
   });
 
   it('routes a row "Update to match selection" through ui.styles.updateToMatchSelection', async () => {
-    const toolbar = new BuiltInToolbar({ highContrastMode: createHighContrastMode(), superdoc: makeHost() });
+    const toolbar = new BuiltInToolbar({
+      highContrastMode: createHighContrastMode(),
+      i18n: ENGLISH_I18N,
+      superdoc: makeHost(),
+    });
     const receipt = { success: true, changed: true };
     const updateToMatchSelection = vi.fn(async () => receipt);
     toolbar.ui.styles.updateToMatchSelection = updateToMatchSelection as never;
@@ -2368,7 +2755,11 @@ describe('BuiltInToolbar', () => {
   });
 
   it('shows the active linked-style display name from shared command state', () => {
-    const toolbar = new BuiltInToolbar({ highContrastMode: createHighContrastMode(), superdoc: makeHost() });
+    const toolbar = new BuiltInToolbar({
+      highContrastMode: createHighContrastMode(),
+      i18n: ENGLISH_I18N,
+      superdoc: makeHost(),
+    });
     toolbar.snapshot = {
       commands: {
         'document-mode': { value: 'editing', disabled: false },
@@ -2389,7 +2780,11 @@ describe('BuiltInToolbar', () => {
   });
 
   it('returns an empty linked-style option list when the styles surface is unreachable', () => {
-    const toolbar = new BuiltInToolbar({ highContrastMode: createHighContrastMode(), superdoc: makeHost() });
+    const toolbar = new BuiltInToolbar({
+      highContrastMode: createHighContrastMode(),
+      i18n: ENGLISH_I18N,
+      superdoc: makeHost(),
+    });
     expect(toolbar.getLinkedStyleOptions()).toEqual([]);
     expect(toolbar.getActiveLinkedStyleId()).toBeNull();
     toolbar.destroy();
@@ -2403,13 +2798,6 @@ describe('BuiltInToolbar', () => {
     expect(css).toContain('pointer-events: none');
   });
 
-  /**
-   * `useToolbarItem` throws on three shapes, and until #1098 nothing caught
-   * those throws. One malformed custom entry escaped `#makeToolbarItems` and
-   * the toolbar never finished building, so a consumer lost every built-in
-   * item over one of their own buttons. Observed in the browser too: all 39
-   * rendered items disappeared.
-   */
   describe('a malformed custom button does not take the toolbar with it', () => {
     const invalid = {
       noName: { type: 'button', label: 'Nameless', icon: '<i></i>', command: () => {} },
@@ -2423,24 +2811,20 @@ describe('BuiltInToolbar', () => {
       it(`skips ${key} and keeps the built-in items`, () => {
         const toolbar = new BuiltInToolbar({
           highContrastMode: createHighContrastMode(),
+          i18n: ENGLISH_I18N,
           superdoc: makeHost(),
           customButtons: [item],
           hideButtons: false,
         });
 
-        // The built-ins are all still there, which is the whole point.
         expect(toolbar.getToolbarItemByName('bold')).toBeTruthy();
         expect(toolbar.toolbarItems.length).toBeGreaterThan(10);
-        // And the entry that could not be built is simply absent.
         expect(toolbar.toolbarItems.some((i) => i.name?.value === (item as { name?: string }).name)).toBe(false);
         toolbar.destroy();
       });
     }
 
     it('reports the entry it skipped instead of failing silently', () => {
-      // Items are built during construction, so there is no instance to attach
-      // a listener to yet. Spying on the prototype is what lets the emit be
-      // observed at the only moment it happens.
       const emitted: Array<[string, { error: Error; itemName: string | null }]> = [];
       const spy = vi.spyOn(BuiltInToolbar.prototype, 'emit').mockImplementation(function (
         this: unknown,
@@ -2453,6 +2837,7 @@ describe('BuiltInToolbar', () => {
 
       const toolbar = new BuiltInToolbar({
         highContrastMode: createHighContrastMode(),
+        i18n: ENGLISH_I18N,
         superdoc: makeHost(),
         customButtons: [invalid.noAffordance],
         hideButtons: false,
@@ -2462,20 +2847,11 @@ describe('BuiltInToolbar', () => {
       expect(emitted).toHaveLength(1);
       const [, payload] = emitted[0];
       expect(payload.itemName).toBe('bare');
-      // Actionable: names the entry and the field that would fix it.
       expect(payload.error.message).toContain('bare');
       expect(payload.error.message).toContain('defaultLabel');
       toolbar.destroy();
     });
 
-    /**
-     * Its own case because it fails differently from the others. A `null` or a
-     * bare string in `options` is read unguarded while rendering
-     * (`option.key`, `option.label` in `ToolbarDropdown.vue`), so it threw
-     * inside Vue's render rather than at construction, which the surrounding
-     * catch cannot contain: the app tore down and the toolbar disappeared.
-     * Rejecting it at construction is what moves it into the recoverable path.
-     */
     it('rejects a dropdown whose rows are not all objects', () => {
       const emitted: Array<{ error: Error; itemName: string | null }> = [];
       const spy = vi.spyOn(BuiltInToolbar.prototype, 'emit').mockImplementation(function (
@@ -2489,6 +2865,7 @@ describe('BuiltInToolbar', () => {
 
       const toolbar = new BuiltInToolbar({
         highContrastMode: createHighContrastMode(),
+        i18n: ENGLISH_I18N,
         superdoc: makeHost(),
         customButtons: [
           {
@@ -2504,11 +2881,9 @@ describe('BuiltInToolbar', () => {
       spy.mockRestore();
 
       expect(toolbar.getToolbarItemByName('badRows')).toBeFalsy();
-      // The built-ins and the valid sibling are untouched.
       expect(toolbar.getToolbarItemByName('bold')).toBeTruthy();
       expect(toolbar.getToolbarItemByName('survivor')).toBeTruthy();
 
-      // And it says which entry and how many rows, rather than failing mute.
       expect(emitted).toHaveLength(1);
       expect(emitted[0].itemName).toBe('badRows');
       expect(emitted[0].error.message).toContain('badRows');
@@ -2516,14 +2891,6 @@ describe('BuiltInToolbar', () => {
       toolbar.destroy();
     });
 
-    /**
-     * `#makeToolbarItems` runs on every throttled window resize and on font or
-     * active-editor changes, so reporting from inside it fired once per
-     * rebuild: a static configuration error became unbounded noise in consumer
-     * telemetry for a mistake that cannot change without a reconfigure.
-     * Measured before the fix as 1 exception at construction and 3 after two
-     * resizes.
-     */
     it('reports an unbuildable entry once, not once per rebuild', () => {
       const emitted: Array<{ itemName: string | null }> = [];
       const spy = vi.spyOn(BuiltInToolbar.prototype, 'emit').mockImplementation(function (
@@ -2537,30 +2904,25 @@ describe('BuiltInToolbar', () => {
 
       const toolbar = new BuiltInToolbar({
         highContrastMode: createHighContrastMode(),
+        i18n: ENGLISH_I18N,
         superdoc: makeHost(),
         customButtons: [invalid.noAffordance],
         hideButtons: false,
       });
       expect(emitted).toHaveLength(1);
 
-      // Every rebuild path the toolbar exposes, none of which the consumer
-      // triggered and none of which changes the entry.
       toolbar.onToolbarResize();
       toolbar.onToolbarResize();
       toolbar.setActiveEditor({ id: 'editor-2' });
       spy.mockRestore();
 
       expect(emitted).toHaveLength(1);
-      // Still skipped on each of those rebuilds, which is the half that must
-      // not regress while the reporting is quietened.
       expect(toolbar.getToolbarItemByName('bare')).toBeFalsy();
       expect(toolbar.getToolbarItemByName('bold')).toBeTruthy();
       toolbar.destroy();
     });
 
     it('gives the host its own payload object, not the toolbar one', () => {
-      // Two channels, two audiences: a toolbar listener that mutates what it
-      // receives must not change what the host sees.
       const hostPayloads: Array<Record<string, unknown>> = [];
       const host = makeHost();
       (host as unknown as { emit: (e: string, p: unknown) => void }).emit = (event, p) => {
@@ -2569,31 +2931,24 @@ describe('BuiltInToolbar', () => {
 
       const toolbar = new BuiltInToolbar({
         highContrastMode: createHighContrastMode(),
+        i18n: ENGLISH_I18N,
         superdoc: host,
         customButtons: [invalid.noAffordance],
         hideButtons: false,
       });
 
       expect(hostPayloads).toHaveLength(1);
-      // `itemName` is the discriminator the public union documents for this
-      // variant, so the host can route it without a cast.
       expect(hostPayloads[0].itemName).toBe('bare');
       toolbar.destroy();
     });
 
-    /**
-     * A sparse array is the case the first version of this check missed:
-     * `filter` skips holes, so `new Array(2)` with one row assigned reported
-     * zero unusable rows, and the spread then turned the hole into
-     * `undefined` -- the value `ToolbarDropdown` dereferences while rendering.
-     * Reachable from any JavaScript config that builds its rows by index.
-     */
     it('rejects a dropdown whose rows are a sparse array', () => {
       const sparseRows = new Array(2);
       sparseRows[0] = { label: 'Only', key: 'only' };
 
       const toolbar = new BuiltInToolbar({
         highContrastMode: createHighContrastMode(),
+        i18n: ENGLISH_I18N,
         superdoc: makeHost(),
         customButtons: [
           { type: 'dropdown', name: 'sparse', label: 'Sparse', options: sparseRows },
@@ -2609,9 +2964,6 @@ describe('BuiltInToolbar', () => {
     });
 
     it('reports each nameless entry, not just the first', () => {
-      // Two distinct entries failing the same way are two mistakes. Keying
-      // the report-once set on the name alone collapsed them into one, so a
-      // consumer could not tell how many of their entries were broken.
       const emitted: Array<{ itemName: string | null }> = [];
       const spy = vi.spyOn(BuiltInToolbar.prototype, 'emit').mockImplementation(function (
         this: unknown,
@@ -2624,15 +2976,13 @@ describe('BuiltInToolbar', () => {
 
       const toolbar = new BuiltInToolbar({
         highContrastMode: createHighContrastMode(),
+        i18n: ENGLISH_I18N,
         superdoc: makeHost(),
-        // Neither carries a name, and both fail the affordance check.
         customButtons: [{ type: 'button' }, { type: 'button' }],
         hideButtons: false,
       });
       expect(emitted).toHaveLength(2);
 
-      // Still deduplicated across rebuilds, which is the property that must
-      // survive making the key finer.
       toolbar.onToolbarResize();
       spy.mockRestore();
       expect(emitted).toHaveLength(2);
@@ -2640,10 +2990,6 @@ describe('BuiltInToolbar', () => {
     });
 
     it('shields the host payload from a toolbar listener that mutates it', () => {
-      // The copy has to be taken before the toolbar emit, not at the host
-      // emit: a toolbar listener runs synchronously inside `this.emit`, so a
-      // copy taken afterwards already carries its changes and the isolation
-      // is nominal only.
       const hostPayloads: Array<Record<string, unknown>> = [];
       const host = makeHost();
       (host as unknown as { emit: (e: string, p: unknown) => void }).emit = (event, p) => {
@@ -2652,6 +2998,7 @@ describe('BuiltInToolbar', () => {
 
       const toolbar = new BuiltInToolbar({
         highContrastMode: createHighContrastMode(),
+        i18n: ENGLISH_I18N,
         superdoc: host,
         customButtons: [{ type: 'button', name: 'boom', icon: '<i></i>', command: 'definitelyNotACommand' }],
         hideButtons: false,
@@ -2660,9 +3007,6 @@ describe('BuiltInToolbar', () => {
         payload.itemName = 'mutated-by-listener';
       });
 
-      // A real post-construction failure: an unknown string command throws
-      // inside `emitCommand`, which catches and reports it -- the moment when
-      // toolbar listeners exist and the ordering matters.
       const item = toolbar.getToolbarItemByName('boom');
       expect(item).toBeTruthy();
       toolbar.emitCommand({ item, argument: undefined, option: undefined });
@@ -2675,6 +3019,7 @@ describe('BuiltInToolbar', () => {
     it('keeps the valid entries beside the skipped one', () => {
       const toolbar = new BuiltInToolbar({
         highContrastMode: createHighContrastMode(),
+        i18n: ENGLISH_I18N,
         superdoc: makeHost(),
         customButtons: [invalid.noAffordance, { type: 'button', name: 'good', icon: '<i></i>', command: () => {} }],
         hideButtons: false,
@@ -2687,21 +3032,14 @@ describe('BuiltInToolbar', () => {
   });
 
   it('names defaultLabel rather than label when a button has no affordance', () => {
-    // The check tests `defaultLabel`; the message used to say "label", so a
-    // consumer whose button already had `label: 'Save'` was told to add one.
     expect(() => useToolbarItem({ type: 'button', name: 'liveLabelOnly', label: 'Save' })).toThrow(/defaultLabel/);
   });
 
-  /**
-   * Names have to be unique because `data-item` is derived from them. The
-   * survey showed a duplicate and a built-in collision both rendering a second
-   * control under an existing id, with neither responding: a toolbar that
-   * looks configured and is not.
-   */
   describe('custom button names must be unique', () => {
     it('skips a second entry that reuses a custom name', () => {
       const toolbar = new BuiltInToolbar({
         highContrastMode: createHighContrastMode(),
+        i18n: ENGLISH_I18N,
         superdoc: makeHost(),
         customButtons: [
           { type: 'button', name: 'dup', icon: '<i>1</i>', command: () => {} },
@@ -2717,6 +3055,7 @@ describe('BuiltInToolbar', () => {
     it('skips an entry that collides with a built-in name and keeps the built-in', () => {
       const toolbar = new BuiltInToolbar({
         highContrastMode: createHighContrastMode(),
+        i18n: ENGLISH_I18N,
         superdoc: makeHost(),
         customButtons: [{ type: 'button', name: 'bold', icon: '<i></i>', command: () => {} }],
         hideButtons: false,
@@ -2724,7 +3063,6 @@ describe('BuiltInToolbar', () => {
 
       const bolds = toolbar.toolbarItems.filter((i) => i.name?.value === 'bold');
       expect(bolds).toHaveLength(1);
-      // The surviving one is the built-in, not the replacement.
       expect(bolds[0].isCustomToolbarItem).toBeFalsy();
       toolbar.destroy();
     });
@@ -2749,6 +3087,7 @@ describe('BuiltInToolbar', () => {
       }).toolbar;
       const toolbar = new BuiltInToolbar({
         highContrastMode: createHighContrastMode(),
+        i18n: ENGLISH_I18N,
         superdoc: makeHost(),
         ...normalized.options,
       });

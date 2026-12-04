@@ -1,14 +1,3 @@
-/**
- * The browser shape of the Document API facade (`superdoc.activeEditor.doc`).
- *
- * A leaf module on purpose. Two unrelated type surfaces need this shape — the
- * package's public contract types (`core/types`) and the self-contained
- * `superdoc/ui` controller types — and `core/types` imports the `SuperDoc`
- * class type. Defining it here keeps `superdoc/ui` from pulling that class into
- * its declaration graph, and keeps the mapped type written once rather than
- * once per consumer. Its only dependency is `@superdoc/document-api`.
- */
-
 import type {
   DocumentApi,
   DynamicInvokeRequest,

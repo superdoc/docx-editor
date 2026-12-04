@@ -180,7 +180,6 @@ describe('public table context freshness', () => {
         tableSelection: null,
         cellRange: null,
       });
-      // Add the sentinel after initialization; table context has no dependency on selection.current.
       doc.selection = { current };
       expect(await ui.tables.getContextAsync()).toMatchObject({
         status: 'ready',

@@ -1,0 +1,6 @@
+div.link-title "Edit link"
+div.input-icon "T"
+input placeholder="Text"
+input placeholder="Type or paste a link"
+button.remove-btn "Remove"
+button.sd-submit-btn "Apply"

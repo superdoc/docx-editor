@@ -1,7 +1,7 @@
 {
   "extends": "./tsconfig.vue.json",
   "compilerOptions": {
-    "lib": ["ES2020", "ES2022.Error", "DOM", "DOM.Iterable"]
+    "lib": ["ES2020", "ES2021.WeakRef", "ES2022.Error", "DOM", "DOM.Iterable"]
   },
   "files": ["src/vite-env.d.ts"],
   "include": ["src/**/*.test.ts", "scripts/**/*.test.ts"],

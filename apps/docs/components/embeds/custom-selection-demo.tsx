@@ -94,17 +94,11 @@ function toVisualTargets(target: SelectionTarget | TextTarget): SuperDocVisualTa
   ];
 }
 
-// Restoration must not outrank a deliberate focus move. Hiding the card unmounts the focused
-// control, so the browser parks focus on <body>; anything else holding it means the reader
-// moved on, and keeping their place matters more than returning to the prompt.
 function focusIsUnclaimed() {
   const active = document.activeElement;
   return active === null || active === document.body;
 }
 
-// The card remounts on scroll-back with fresh elements, so the reader's position is recorded
-// as a control name rather than a node. Returning them to the textarea when they were on
-// Close or Ask would make them navigate back to what they had already reached.
 function promptControlName(card: HTMLElement | null): string | null {
   if (!card || !(document.activeElement instanceof HTMLElement)) return null;
   if (!card.contains(document.activeElement)) return null;
@@ -163,8 +157,6 @@ export function CustomSelectionDemo({ reviewFindings = false }: CustomSelectionD
   const mountedRef = useRef(true);
   const composerOpenRef = useRef(false);
   const restoreActionFocusRef = useRef(false);
-  // The composer keeps `isComposerOpen` true across a scroll-away, so visibility alone must
-  // not refocus it: only opening it, or having owned focus when it was hidden, may.
   const restoreComposerFocusRef = useRef<string | null>(null);
   const wasComposerOpenRef = useRef(false);
   const zoomRef = useRef<ZoomSlice>(INITIAL_ZOOM);
@@ -265,8 +257,6 @@ export function CustomSelectionDemo({ reviewFindings = false }: CustomSelectionD
       return true;
     } catch (cause) {
       if (!mountedRef.current || refreshId !== refreshIdRef.current) return false;
-      // The cached targets were resolved before the edit, so keeping them marks unrelated
-      // text until some later refresh happens to succeed. Drop the paint and the rows.
       highlightLayer.replace([]);
       setFindings([]);
       setInteractionMessage(cause instanceof Error ? cause.message : 'The findings could not be refreshed.');
@@ -274,9 +264,6 @@ export function CustomSelectionDemo({ reviewFindings = false }: CustomSelectionD
     }
   }, []);
 
-  // One mutation-driven refresh at a time with at most one queued: a typing burst otherwise
-  // issues a listing plus a get and resolve per finding on every keystroke, and refreshIdRef
-  // stops stale results publishing without cancelling the requests.
   const queueMutationRefresh = useCallback(() => {
     if (mutationRefreshRunningRef.current) {
       refreshIdRef.current += 1;
@@ -507,9 +494,6 @@ export function CustomSelectionDemo({ reviewFindings = false }: CustomSelectionD
     return () => cancelAnimationFrame(frame);
   }, [answer, capture, isComposerOpen, isPromptVisible, positionPrompt]);
 
-  // Record whether any prompt control — textarea, Close, Ask, Show selection — owned focus
-  // just before the card unmounts, so a scroll-back restores it to the reader who had it
-  // rather than pulling it from wherever it moved.
   useLayoutEffect(() => {
     if (!isPromptVisible) return undefined;
     return () => {
@@ -518,7 +502,6 @@ export function CustomSelectionDemo({ reviewFindings = false }: CustomSelectionD
   }, [isPromptVisible]);
 
   useEffect(() => {
-    // Same unmount-on-scroll shape as the documented snippet.
     const composerJustOpened = isComposerOpen && !wasComposerOpenRef.current;
     wasComposerOpenRef.current = isComposerOpen;
     if (!isPromptVisible) return;
@@ -535,9 +518,6 @@ export function CustomSelectionDemo({ reviewFindings = false }: CustomSelectionD
       }
       return;
     }
-    // The capture is card-wide, so the compact action button's ownership lands in the same
-    // record; either signal restores this branch. Closing the composer is deliberate and always
-    // lands focus; a scroll-back only reclaims focus that nobody else took.
     const closedComposer = restoreActionFocusRef.current;
     if (!closedComposer && restoreTarget === null) return;
     restoreActionFocusRef.current = false;
@@ -615,8 +595,6 @@ export function CustomSelectionDemo({ reviewFindings = false }: CustomSelectionD
       setInteractionMessage('Select text inside one paragraph before saving the finding.');
       return;
     }
-    // `ranges.resolve()` truncates its verification preview past 200 UTF-16 units, and
-    // suggestFinding() treats a truncated preview as unverifiable.
     const captureLength =
       target.kind === 'text'
         ? target.segments.reduce((total, segment) => total + (segment.range.end - segment.range.start), 0)
@@ -625,8 +603,6 @@ export function CustomSelectionDemo({ reviewFindings = false }: CustomSelectionD
       setInteractionMessage('Select up to 200 characters so the suggestion can be verified.');
       return;
     }
-    // The capture holds frozen offsets. An edit while the composer was open moves the text
-    // under them, and the post-edit listing would otherwise bless the stale range.
     if (captureEpoch !== mutationEpochRef.current) {
       setInteractionMessage('The document changed after this text was selected. Select the text again.');
       return;
@@ -754,9 +730,6 @@ export function CustomSelectionDemo({ reviewFindings = false }: CustomSelectionD
       const pending = await doc.metadata.get({ id: finding.id });
       const resolved = await doc.metadata.resolve({ id: finding.id });
       if (!mountedRef.current || instanceRef.current !== instance || findingActionRef.current !== action) return;
-      // The reservation only pins status. Another writer can still change the quote before
-      // these reads, and the verification below compares against the pre-reservation quote,
-      // so a mismatch here would apply an edit the stored finding no longer describes.
       if (
         !pending ||
         !isReviewFindingPayload(pending.payload) ||
@@ -764,9 +737,6 @@ export function CustomSelectionDemo({ reviewFindings = false }: CustomSelectionD
         pending.payload.suggestedText !== suggestedText ||
         pending.payload.quote !== record.payload.quote
       ) {
-        // A quote-only change leaves our reservation in place, so clear it or the finding stays
-        // durably pending and its action stays disabled. releaseReservation() no-ops when the
-        // pending row is no longer ours.
         await releaseReservation();
         if (!mountedRef.current || instanceRef.current !== instance || findingActionRef.current !== action) return;
         setInteractionMessage('The finding changed while requesting its suggestion. Check the document.');
@@ -817,8 +787,6 @@ export function CustomSelectionDemo({ reviewFindings = false }: CustomSelectionD
         setInteractionMessage('The edit was added, but its finding is no longer available.');
         return;
       }
-      // Promoting to `created` records which quote the tracked replacement came from, so a quote
-      // rewritten between `doc.replace()` and this read must not be marked as its source.
       if (
         latest.payload.suggestionStatus !== 'pending' ||
         latest.payload.suggestedText !== suggestedText ||
@@ -947,9 +915,7 @@ export function CustomSelectionDemo({ reviewFindings = false }: CustomSelectionD
     try {
       if (document.fullscreenElement === node) await document.exitFullscreen();
       else await node.requestFullscreen();
-    } catch {
-      // The inline demo remains usable when the browser refuses fullscreen.
-    }
+    } catch {}
   }
 
   const controlsReady = state === 'ready';

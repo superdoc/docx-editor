@@ -22,7 +22,6 @@ function makeAdapter(): CrossRefsAdapter {
 const validTarget = { kind: 'inline', nodeType: 'crossRef' };
 
 describe('cross-refs validation', () => {
-  // ── Target validation ───────────────────────────────────────────────
   describe('validateCrossRefTarget', () => {
     it('throws INVALID_TARGET for null target', () => {
       const adapter = makeAdapter();
@@ -58,7 +57,6 @@ describe('cross-refs validation', () => {
     });
   });
 
-  // ── Input validation ────────────────────────────────────────────────
   describe('executeCrossRefsInsert', () => {
     it('throws INVALID_INPUT when target is missing', () => {
       const adapter = makeAdapter();
@@ -92,7 +90,6 @@ describe('cross-refs validation', () => {
     });
   });
 
-  // ── Delegation tests ────────────────────────────────────────────────
   describe('executeCrossRefsList', () => {
     it('delegates to adapter.list', () => {
       const adapter = makeAdapter();
@@ -121,6 +118,19 @@ describe('cross-refs validation', () => {
     it('throws INVALID_TARGET for invalid target', () => {
       const adapter = makeAdapter();
       expect(() => executeCrossRefsRebuild(adapter, { target: null as any })).toThrow(DocumentApiValidationError);
+    });
+
+    it('rejects history exclusion before invoking an adapter without support', () => {
+      const adapter = makeAdapter();
+      const anchor = { start: { blockId: 'b1', offset: 0 }, end: { blockId: 'b1', offset: 1 } };
+      expect(() =>
+        executeCrossRefsRebuild(
+          adapter,
+          { target: { kind: 'inline', nodeType: 'crossRef', anchor } },
+          { addToHistory: false },
+        ),
+      ).toThrow('does not support history exclusion');
+      expect(adapter.rebuild).not.toHaveBeenCalled();
     });
 
     it('delegates to adapter.rebuild with normalized options', () => {

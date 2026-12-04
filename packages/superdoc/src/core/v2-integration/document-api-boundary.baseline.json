@@ -1,8 +1,7 @@
 {
   "components/CommentsLayer/CommentDialog.vue": {
     "host": 1,
-    "reviewBridge": 6,
-    "v1": 6
+    "reviewBridge": 6
   },
   "composables/use-link-popover.ts": {
     "host": 1,
@@ -25,11 +24,11 @@
     "firstParty": 2
   },
   "public/ui/create-super-doc-ui.ts": {
-    "host": 59,
-    "handles": 16,
+    "host": 54,
+    "handles": 14,
     "editCommands": 11,
-    "reviewBridge": 21,
-    "firstParty": 45
+    "reviewBridge": 18,
+    "firstParty": 41
   },
   "public/ui/watermark-controller.ts": {
     "host": 3
@@ -37,15 +36,13 @@
   "stores/comments-store.ts": {
     "host": 1,
     "handles": 1,
-    "reviewBridge": 3,
-    "v1": 9
+    "reviewBridge": 3
   },
   "SuperDoc.vue": {
     "host": 1,
     "handles": 4,
     "editCommands": 3,
     "reviewBridge": 4,
-    "firstParty": 14,
-    "v1": 1
+    "firstParty": 13
   }
 }

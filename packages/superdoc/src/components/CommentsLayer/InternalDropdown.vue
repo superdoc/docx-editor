@@ -4,6 +4,7 @@ import type { CSSProperties } from 'vue';
 import { superdocIcons } from '../../icons.js';
 import { useUiFontFamily } from '../../composables/useUiFontFamily.js';
 import CommentsDropdown from './CommentsDropdown.vue';
+import { useSuperDocI18n } from '../../composables/use-superdoc-i18n.js';
 
 const emit = defineEmits(['select']);
 const props = defineProps({
@@ -18,16 +19,17 @@ const props = defineProps({
 });
 
 const { uiFontFamily } = useUiFontFamily();
+const { t } = useSuperDocI18n();
 
 const options = [
   {
-    label: 'Internal',
+    label: t('comments.internal'),
     key: 'internal',
     iconString: superdocIcons.internal,
     backgroundColor: 'var(--sd-ui-comments-internal-bg, #CDE6E6)',
   },
   {
-    label: 'External',
+    label: t('comments.external'),
     key: 'external',
     iconString: superdocIcons.external,
     backgroundColor: 'var(--sd-ui-comments-external-bg, #F5CFDA)',

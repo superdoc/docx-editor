@@ -14,13 +14,8 @@ const emit = defineEmits(['close']);
 
 const dialogRef = ref<HTMLElement | null>(null);
 const titleId = computed(() => (props.surface.request.title ? `sd-surface-title-${props.surface.id}` : undefined));
-// Precedence: title (via aria-labelledby to shell title) → ariaLabelledBy → ariaLabel
 const labelledBy = computed(() => titleId.value ?? props.surface.request.ariaLabelledBy ?? undefined);
 const ariaLabel = computed(() => (labelledBy.value ? undefined : props.surface.request.ariaLabel));
-
-// ---------------------------------------------------------------------------
-// Focus management
-// ---------------------------------------------------------------------------
 
 let previouslyFocusedElement: (Element & Partial<Pick<HTMLElement, 'focus'>>) | null = null;
 
@@ -53,17 +48,10 @@ function setInitialFocus() {
   }
 }
 
-// ---------------------------------------------------------------------------
-// Scroll lock
-// ---------------------------------------------------------------------------
-
 let scrollLockTarget: HTMLElement | null = null;
 let originalOverflow = '';
 
 function lockScroll() {
-  // Best-effort scroll lock on the actual scroll container (.superdoc__layers),
-  // not the flex root (.superdoc). The viewport-aware fixed host is the primary
-  // correctness mechanism — this just prevents distracting scroll behind the backdrop.
   if (props.scrollLockTarget) {
     scrollLockTarget = props.scrollLockTarget;
   } else {
@@ -82,10 +70,6 @@ function unlockScroll() {
   originalOverflow = '';
 }
 
-// ---------------------------------------------------------------------------
-// Keyboard & backdrop
-// ---------------------------------------------------------------------------
-
 function handleKeydown(event: KeyboardEvent) {
   if (event.key === 'Tab') {
     trapFocus(event);
@@ -99,14 +83,9 @@ function handleKeydown(event: KeyboardEvent) {
 
 function handleBackdropClick(event: MouseEvent) {
   if (event.target !== event.currentTarget) return;
-  // Mousedown must not steal focus from the dialog or its restored opener.
   event.preventDefault();
   if (props.surface.request.closeOnBackdrop !== false) emit('close');
 }
-
-// ---------------------------------------------------------------------------
-// Component props assembly
-// ---------------------------------------------------------------------------
 
 const shellProps = computed(() => ({
   surfaceId: props.surface.id,
@@ -118,18 +97,13 @@ const shellProps = computed(() => ({
 
 const mergedComponentProps = computed(() => {
   const extra = props.surface.props ?? {};
-  // Reserved shell props always win
   return { ...extra, ...shellProps.value };
 });
-
-// ---------------------------------------------------------------------------
-// Styling
-// ---------------------------------------------------------------------------
 
 const maxWidth = computed(() => {
   const reqMax = props.surface.request.dialog?.maxWidth;
   if (reqMax != null) return typeof reqMax === 'number' ? `${reqMax}px` : reqMax;
-  return undefined; // falls back to CSS variable default
+  return undefined;
 });
 
 const cardStyle = computed(() => {
@@ -137,10 +111,6 @@ const cardStyle = computed(() => {
   if (maxWidth.value) style['max-width'] = maxWidth.value;
   return style;
 });
-
-// ---------------------------------------------------------------------------
-// Lifecycle
-// ---------------------------------------------------------------------------
 
 onMounted(async () => {
   previouslyFocusedElement = document.activeElement;
@@ -184,7 +154,6 @@ onBeforeUnmount(() => {
       </div>
 
       <div class="sd-surface-dialog__content">
-        <!-- External renderer -->
         <SurfaceExternalMount
           v-if="surface.render"
           :surface-id="surface.id"
@@ -195,7 +164,6 @@ onBeforeUnmount(() => {
           :close="surface.close"
         />
 
-        <!-- Vue component -->
         <component v-else-if="surface.component" :is="surface.component" v-bind="mergedComponentProps" />
       </div>
     </div>

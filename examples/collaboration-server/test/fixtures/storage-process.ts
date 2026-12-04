@@ -1,3 +1,4 @@
+import type { RoomReadSelection } from '../../src/storage/types.ts';
 import { createSqliteRoomStore } from '../../src/storage/sqlite.ts';
 import { createCollaborationServer } from '../../src/create-server.ts';
 
@@ -10,8 +11,8 @@ let holdNextRead = false;
 let releaseRead = () => {};
 let releaseAuthentication = () => {};
 const authenticationReleased = new Promise<void>(resolve => { releaseAuthentication = resolve; });
-const roomStore = { ...storage, coordination: { ...coordination, async read(roomName: string) {
-  const value = await coordination.read(roomName);
+const roomStore = { ...storage, coordination: { ...coordination, async read(roomName: string, selection?: RoomReadSelection) {
+  const value = await coordination.read(roomName, selection);
   if (holdNextRead) {
     holdNextRead = false;
     await new Promise<void>(resolve => { releaseRead = resolve; process.send?.({ type: 'read-held' }); });
@@ -22,7 +23,7 @@ const server = createCollaborationServer({ port: Number(process.argv[3] ?? 0), h
   if (token === 'held-auth') { process.send?.({ type: 'authentication-held' }); await authenticationReleased; }
   if (token === 'allowed') await new Promise(resolve => setTimeout(resolve, 10));
   return { userId: 'fixture-user' };
-} : null, docxAutosave: null });
+} : null, docxAutosave: null, boundedTransferDirectory: process.argv[5] });
 await server.listen();
 process.send?.({ type: 'ready', url: server.webSocketURL, pid: process.pid });
 process.on('message', async (message: unknown) => {

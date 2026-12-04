@@ -1,0 +1,15 @@
+export const linkInput = {
+  addLinkTitle: 'Add link',
+  editLinkTitle: 'Edit link',
+  textPlaceholder: 'Text',
+  urlPlaceholder: 'Type or paste a link',
+  openLink: 'Open link',
+  remove: 'Remove',
+  apply: 'Apply',
+  multiBlockUnsupported: 'Multi-block link selection is unsupported',
+  pageAnchorTitle: 'Page anchor',
+  linkDetailsTitle: 'Link details',
+  applyFailed: 'Could not apply link. Check the selection and try again.',
+  goToAnchor: 'Go to {anchor}',
+  anchorUnavailable: 'Reference target is unavailable',
+};

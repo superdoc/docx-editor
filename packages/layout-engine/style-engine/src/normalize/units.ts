@@ -1,11 +1,3 @@
-/**
- * Unit helpers used by the editor-neutral normalize layer.
- *
- * Kept tiny and pure so v2 rendering can map twips/half-points/eighth-points
- * into the layout-engine pixel domain without depending on pm-adapter or v1
- * editor runtime.
- */
-
 export const PX_PER_TWIP = 96 / 1440;
 export const PX_PER_POINT = 96 / 72;
 export const PX_PER_EIGHTH_POINT = PX_PER_POINT / 8;

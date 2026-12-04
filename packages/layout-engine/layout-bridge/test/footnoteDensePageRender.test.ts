@@ -1,23 +1,3 @@
-/**
- * SD-3400 (prerequisite): footnotes must still render when the body nearly fills
- * a single (terminal) page.
- *
- * Root cause: the SD-2656 bodyMaxY-anchored reserve (`computeMaxFootnoteReserve`)
- * makes the planner's max reserve equal the leftover body-region space
- * (`pageH - bottomMargin - bodyMaxY`). When the body fills the page that leftover
- * is ~0, so the footnote can't be placed; on a single-page document there is no
- * continuation page to overflow onto, and the footnote is silently dropped.
- *
- * Reproduced live: `Footnote tests.docx` (body fills ~98% of the body region,
- * leaving ~17px) renders 0 of its 6 footnotes. `basic-footnotes.docx` (tiny body)
- * and multi-page docs render fine — so this is specifically the dense terminal-page
- * case.
- *
- * Invariant: a footnote anchored on a page must render its body. The body must
- * yield space (break earlier / grow a page) so the footnote fits on its anchor
- * page, rather than being dropped.
- */
-
 import { describe, it, expect, vi } from 'vite-plus/test';
 import type { FlowBlock, Measure, ParagraphBlock, TableBlock, TableMeasure } from '@superdoc/contracts';
 import { incrementalLayout } from '../src/incrementalLayout';
@@ -136,9 +116,6 @@ describe('SD-3400 prerequisite: footnote render on a dense terminal page', () =>
   });
 
   it('renders the footnote body even when the body nearly fills the only page', async () => {
-    // Page geometry: body region = 600px (h 744, margins 72/72), line height 20.
-    // 30 body lines × 20 = 600px → the body fills the region exactly, leaving ~0
-    // reserve. The footnote ref is mid-body (line 10), so it is anchored on page 1.
     const BODY_LINES = 30;
     const LINE_H = 20;
     const FOOTNOTE_LINES = 5;
@@ -178,11 +155,9 @@ describe('SD-3400 prerequisite: footnote render on a dense terminal page', () =>
       measureBlock,
     );
 
-    // The footnote body must render somewhere (it is currently dropped → 0).
     const noteFragments = countFootnoteFragments(result.layout, 'footnote-1');
     expect(noteFragments).toBeGreaterThan(0);
 
-    // And its separator should render too, confirming the band exists.
     const sepFragments = countFootnoteFragments(result.layout, 'footnote-separator');
     expect(sepFragments).toBeGreaterThan(0);
   });

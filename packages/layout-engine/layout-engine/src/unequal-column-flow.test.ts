@@ -15,7 +15,6 @@ import { remeasureParagraph } from '../../layout-bridge/src/remeasure.js';
 import { layoutDocument } from './index.js';
 import { paragraphContinuation } from './paragraph-continuation.js';
 
-// A fixed 5px glyph and 20px line make column capacity independent of fonts.
 function measureText(block: ParagraphBlock, width: number): ParagraphMeasure {
   const capacity = Math.floor(width / 5);
   const characters = block.runs.flatMap((run, runIndex) =>

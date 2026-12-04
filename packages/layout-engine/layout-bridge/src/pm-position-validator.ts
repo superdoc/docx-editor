@@ -1,69 +1,23 @@
-/**
- * PM Position Validator
- *
- * Validates pmStart/pmEnd continuity across FlowBlocks to ensure proper cursor positioning.
- * Detects gaps, overlaps, and ordering issues in PM position mappings.
- *
- * Validation Strategy:
- * 1. Check for gaps between consecutive blocks
- * 2. Detect overlapping position ranges
- * 3. Verify correct ordering (pmStart < pmEnd)
- * 4. Calculate document coverage
- * 5. Optionally repair common issues
- *
- * @module pm-position-validator
- */
-
 import type { FlowBlock, ParagraphAttrs } from '@superdoc/contracts';
 
-/**
- * Result of PM position validation.
- */
 export interface ValidationResult {
-  /** Whether validation passed */
   valid: boolean;
-  /** Errors found during validation */
   errors: ValidationError[];
-  /** Fraction of document covered by valid PM positions (0-1) */
   coverage: number;
 }
 
-/**
- * An error in PM position continuity.
- */
 export interface ValidationError {
-  /** Type of error */
   type: 'gap' | 'overlap' | 'out_of_order' | 'missing';
-  /** Index of block where error occurred */
   blockIndex: number;
-  /** Expected position range */
   expected: { start: number; end: number };
-  /** Actual position range */
   actual: { start: number; end: number };
 }
 
-/**
- * PmPositionValidator ensures PM position continuity across document blocks.
- */
 export class PmPositionValidator {
-  /**
-   * Validate pmStart/pmEnd continuity across all blocks.
-   *
-   * @param blocks - Array of flow blocks to validate
-   * @returns Validation result with errors and coverage info
-   */
   validate(blocks: FlowBlock[]): ValidationResult {
     return this.validateRange(blocks, 0, blocks.length);
   }
 
-  /**
-   * Validate a subset of blocks for incremental validation.
-   *
-   * @param blocks - Array of flow blocks
-   * @param startIndex - Starting block index (inclusive)
-   * @param endIndex - Ending block index (exclusive)
-   * @returns Validation result
-   */
   validateRange(blocks: FlowBlock[], startIndex: number, endIndex: number): ValidationResult {
     const errors: ValidationError[] = [];
     let coveredPositions = 0;
@@ -74,7 +28,6 @@ export class PmPositionValidator {
       const pmStart = this.getBlockPmStart(block);
       const pmEnd = this.getBlockPmEnd(block);
 
-      // Check for missing PM positions
       if (pmStart === undefined || pmEnd === undefined) {
         errors.push({
           type: 'missing',
@@ -85,7 +38,6 @@ export class PmPositionValidator {
         continue;
       }
 
-      // Check for out-of-order positions
       if (pmStart >= pmEnd) {
         errors.push({
           type: 'out_of_order',
@@ -98,7 +50,6 @@ export class PmPositionValidator {
       coveredPositions += Math.max(0, pmEnd - pmStart);
       totalPositions += pmEnd - pmStart + 1;
 
-      // Check for gaps with next block
       if (i < endIndex - 1) {
         const nextBlock = blocks[i + 1];
         const nextPmStart = this.getBlockPmStart(nextBlock);
@@ -130,19 +81,11 @@ export class PmPositionValidator {
     };
   }
 
-  /**
-   * Attempt to repair gaps in pmStart/pmEnd by interpolating missing positions.
-   *
-   * @param blocks - Array of flow blocks
-   * @param errors - Validation errors to repair
-   * @returns Repaired blocks (new array, original unmodified)
-   */
   repair(blocks: FlowBlock[], errors: ValidationError[]): FlowBlock[] {
     const repaired = [...blocks];
 
     for (const error of errors) {
       if (error.type === 'gap') {
-        // Fill gap by extending the block's pmEnd
         const block = repaired[error.blockIndex];
         if (block.kind === 'paragraph') {
           repaired[error.blockIndex] = {
@@ -154,7 +97,6 @@ export class PmPositionValidator {
           };
         }
       } else if (error.type === 'missing') {
-        // Assign default PM positions based on block index
         const block = repaired[error.blockIndex];
         const prevBlock = error.blockIndex > 0 ? repaired[error.blockIndex - 1] : null;
         const prevPmEnd = prevBlock ? (this.getBlockPmEnd(prevBlock) ?? 0) : 0;
@@ -175,12 +117,6 @@ export class PmPositionValidator {
     return repaired;
   }
 
-  /**
-   * Get coverage report for complex features.
-   *
-   * @param blocks - Array of flow blocks
-   * @returns Coverage statistics for complex features
-   */
   getFeatureCoverage(blocks: FlowBlock[]): {
     trackedChanges: { total: number; covered: number };
     tables: { total: number; covered: number };
@@ -199,25 +135,21 @@ export class PmPositionValidator {
       const pmEnd = this.getBlockPmEnd(block);
       const hasPmPositions = pmStart !== undefined && pmEnd !== undefined;
 
-      // Detect tracked changes (blocks with tracked_change attr)
       if ('attrs' in block && block.attrs && 'tracked_change' in block.attrs) {
         stats.trackedChanges.total++;
         if (hasPmPositions) stats.trackedChanges.covered++;
       }
 
-      // Detect tables
       if (block.kind === 'table') {
         stats.tables.total++;
         if (hasPmPositions) stats.tables.covered++;
       }
 
-      // Detect embeds (images, drawings, etc.)
       if (block.kind === 'drawing' || block.kind === 'image') {
         stats.embeds.total++;
         if (hasPmPositions) stats.embeds.covered++;
       }
 
-      // Detect tokens (placeholders)
       if ('attrs' in block && block.attrs && typeof block.attrs === 'object' && 'token' in block.attrs) {
         stats.tokens.total++;
         if (hasPmPositions) stats.tokens.covered++;
@@ -227,13 +159,6 @@ export class PmPositionValidator {
     return stats;
   }
 
-  /**
-   * Extract pmStart from a block.
-   *
-   * @param block - Flow block
-   * @returns PM start position or undefined
-   * @private
-   */
   private getBlockPmStart(block: FlowBlock): number | undefined {
     if (block.kind === 'paragraph') {
       const attrs = block.attrs as Record<string, unknown> | undefined;
@@ -242,13 +167,6 @@ export class PmPositionValidator {
     return undefined;
   }
 
-  /**
-   * Extract pmEnd from a block.
-   *
-   * @param block - Flow block
-   * @returns PM end position or undefined
-   * @private
-   */
   private getBlockPmEnd(block: FlowBlock): number | undefined {
     if (block.kind === 'paragraph') {
       const attrs = block.attrs as Record<string, unknown> | undefined;

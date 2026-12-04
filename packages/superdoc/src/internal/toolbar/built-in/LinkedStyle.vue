@@ -2,29 +2,22 @@
 import { ref, onMounted, nextTick, watch } from 'vue';
 import type { PropType } from 'vue';
 import { toolbarIcons } from './toolbarIcons.js';
+import { useUiLang } from '../../../composables/use-ui-lang.js';
 import type { StyleCatalogItem } from '../../../public/ui/types.js';
+import { useSuperDocI18n } from '../../../composables/use-superdoc-i18n.js';
+import { isBuiltInStyle, styleDisplayName } from '../../../core/i18n/style-display-name.js';
 
 type LinkedStyleOption = Partial<Pick<StyleCatalogItem, 'id' | 'name' | 'preview'>>;
 
-/**
- * Built-in linked-styles (quick format) dropdown list.
- *
- * Consumes the v2 `superdoc/ui` style catalogue quick-gallery items
- * (`StyleCatalogItem`: `id`, `name`, optional `preview.css`, visibility), passed
- * in via the `styles` array. Selecting a style emits the catalogue item; the
- * toolbar controller normalizes it to a style id and routes the apply through
- * the shared `linked-style` command (`styles.paragraph.setStyle`). Each row also
- * carries an "Update to match selection" action that emits `update` with the
- * item; the toolbar routes it through `ui.styles.updateToMatchSelection`. The rendered
- * control stays faithful to the legacy DOM contract
- * (`data-item="btn-linkedStyles-option"`, keyboard navigation) and makes no
- * v1-only shape assumptions.
- */
+const { t } = useSuperDocI18n();
+
 const emit = defineEmits<{
   select: [style: LinkedStyleOption];
   update: [style: LinkedStyleOption];
 }>();
 const styleRefs = ref<HTMLElement[]>([]);
+const uiLang = useUiLang();
+
 const props = defineProps({
   styles: {
     type: Array as PropType<LinkedStyleOption[]>,
@@ -37,6 +30,18 @@ const props = defineProps({
   updateLabel: {
     type: String,
     default: 'Update to match selection',
+  },
+  loading: {
+    type: Boolean,
+    default: false,
+  },
+  loadingLabel: {
+    type: String,
+    default: 'Loading styles…',
+  },
+  emptyLabel: {
+    type: String,
+    default: 'No styles available',
   },
 });
 
@@ -79,11 +84,8 @@ const handleKeyDown = (event: KeyboardEvent, index: number, style: LinkedStyleOp
   }
 };
 
-const styleLabel = (style: LinkedStyleOption) => style?.name ?? style?.id ?? '';
+const styleLabel = (style: LinkedStyleOption) => styleDisplayName(style, t);
 
-// Optional resolved preview tokens from the v2 catalogue item
-// (`StyleCatalogItem.preview.css`). Absent on documents/passes without preview
-// resolution, in which case the option renders with default styling.
 const previewStyle = (style: LinkedStyleOption) => {
   const css = style?.preview?.css;
   return css && typeof css === 'object' ? css : undefined;
@@ -109,7 +111,14 @@ watch(
 </script>
 
 <template>
-  <div class="linked-style-buttons" data-editor-ui-surface>
+  <div class="linked-style-buttons" data-editor-ui-surface :aria-busy="props.loading || undefined">
+    <div
+      v-if="props.styles.length === 0"
+      class="style-status"
+      :data-item="props.loading ? 'btn-linkedStyles-loading' : 'btn-linkedStyles-empty'"
+    >
+      {{ props.loading ? props.loadingLabel : props.emptyLabel }}
+    </div>
     <div
       v-for="(style, index) in props.styles"
       :key="style.id ?? index"
@@ -117,7 +126,9 @@ watch(
       @click="select(style)"
       @keydown="(event) => handleKeyDown(event, index, style)"
       :class="{ selected: selectedOption === style.id }"
-      :aria-label="`Linked style - ${style.id ?? styleLabel(style)}`"
+      :aria-label="styleLabel(style)"
+      :lang="isBuiltInStyle(style) ? undefined : uiLang.documentText"
+      :data-linked-style-id="style.id"
       ref="styleRefs"
     >
       <div class="style-name" data-item="btn-linkedStyles-option" :style="previewStyle(style)">
@@ -129,6 +140,7 @@ watch(
         data-item="btn-linkedStyles-update"
         :title="props.updateLabel"
         :aria-label="`${props.updateLabel}: ${styleLabel(style)}`"
+        :lang="isBuiltInStyle(style) ? undefined : uiLang.surface"
         @click.stop="update(style)"
         @keydown.stop
       >
@@ -141,6 +153,12 @@ watch(
 <style scoped>
 .style-item {
   position: relative;
+}
+
+.style-status {
+  padding: 16px 10px;
+  color: var(--sd-ui-dropdown-text, #47484a);
+  cursor: default;
 }
 
 .style-name {

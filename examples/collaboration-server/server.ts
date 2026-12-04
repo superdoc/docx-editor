@@ -33,6 +33,7 @@ const server = createCollaborationServer({
   port: config.port,
   host: config.host,
   roomStore,
+  boundedTransferDirectory: config.boundedTransferDirectory,
   authorize: auth.mode === 'none' ? null : createExampleAuthorize(auth.secret),
   docxAutosave,
 });

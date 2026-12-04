@@ -1,16 +1,3 @@
-/**
- * Manifest of the bundled reviewed fallback pack: pure data, no binary
- * imports. The provider ({@link ./bundled}) turns each entry into a `url(...)` face
- * against a runtime base URL, so font bytes are emitted/served as SEPARATE assets and
- * never inlined into the JS bundle. Adding reviewed fallback rows extends the pack without changing
- * the resolver -> registry -> gate -> report flow.
- *
- * The `family` is the physical substitute name (must match the resolver's targets); the
- * `file` is the asset filename under `../assets/`. Family display names with spaces map
- * to space-free file prefixes (e.g. "Liberation Sans" -> `LiberationSans-*.woff2`).
- */
-
-/** License identifier or expression for provenance and diagnostics. */
 export type BundledLicense =
   | 'OFL-1.1'
   | 'Apache-2.0'
@@ -18,23 +5,18 @@ export type BundledLicense =
   | 'GPL-2.0-only WITH Font-exception-2.0'
   | 'LicenseRef-GUST-Font-License-1.0';
 
-/** One shippable face of a bundled family: its style axis + the asset filename. */
 export interface BundledFaceFile {
   weight: 'normal' | 'bold';
   style: 'normal' | 'italic';
-  /** Asset filename under the pack's `assets/` dir, e.g. `Carlito-Regular.woff2`. */
   file: string;
 }
 
-/** A bundled substitute family modeled as its faces. */
 export interface BundledFamilyManifest {
-  /** Physical family name (the substitute), e.g. "Carlito", "Liberation Sans". */
   family: string;
   license: BundledLicense;
   faces: readonly BundledFaceFile[];
 }
 
-/** The standard four faces (regular/bold/italic/bold-italic) for a file prefix. */
 function fourFaces(filePrefix: string): BundledFaceFile[] {
   return [
     { weight: 'normal', style: 'normal', file: `${filePrefix}-Regular.woff2` },
@@ -56,10 +38,6 @@ function familyWithFaces(
   return { family: name, license, faces };
 }
 
-/**
- * The verified bundled substitutes. Adding a row extends the pack without
- * touching the provider, registry, gate, or report.
- */
 export const BUNDLED_MANIFEST: readonly BundledFamilyManifest[] = Object.freeze([
   family('Carlito', 'Carlito', 'OFL-1.1'),
   family('Caladea', 'Caladea', 'Apache-2.0'),

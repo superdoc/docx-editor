@@ -9,8 +9,6 @@ import {
   type CellRenderBlock,
 } from './table-cell-slice.js';
 
-// ─── Test helpers ────────────────────────────────────────────────────────────
-
 function makeLine(height: number) {
   return {
     fromRun: 0,
@@ -54,8 +52,6 @@ function makeCellBlock(blocks: ReturnType<typeof makeParaBlock>[]): TableCell {
 
 const NO_PADDING = { top: 0, bottom: 0 };
 
-// ─── describeCellRenderBlocks ────────────────────────────────────────────────
-
 describe('describeCellRenderBlocks', () => {
   it('handles a single paragraph with no spacing', () => {
     const measure = makeCellMeasure([makeParaMeasure([10, 12])]);
@@ -68,7 +64,7 @@ describe('describeCellRenderBlocks', () => {
     expect(blocks[0].globalEndLine).toBe(2);
     expect(blocks[0].lineHeights).toEqual([10, 12]);
     expect(blocks[0].spacingBefore).toBe(0);
-    expect(blocks[0].spacingAfter).toBe(0); // last block
+    expect(blocks[0].spacingAfter).toBe(0);
     expect(blocks[0].isFirstBlock).toBe(true);
     expect(blocks[0].isLastBlock).toBe(true);
   });
@@ -79,7 +75,6 @@ describe('describeCellRenderBlocks', () => {
     const padding = { top: 5, bottom: 0 };
     const blocks = describeCellRenderBlocks(measure, block, padding);
 
-    // spacing.before=15, padding.top=5 → effective = 15 - 5 = 10
     expect(blocks[0].spacingBefore).toBe(10);
   });
 
@@ -89,7 +84,6 @@ describe('describeCellRenderBlocks', () => {
     const padding = { top: 5, bottom: 0 };
     const blocks = describeCellRenderBlocks(measure, block, padding);
 
-    // spacing.before=3 < padding.top=5 → effective = 0
     expect(blocks[0].spacingBefore).toBe(0);
   });
 
@@ -102,8 +96,8 @@ describe('describeCellRenderBlocks', () => {
     const block = makeCellBlock([b1, b2]);
     const blocks = describeCellRenderBlocks(measure, block, NO_PADDING);
 
-    expect(blocks[0].spacingAfter).toBe(8); // non-last
-    expect(blocks[1].spacingAfter).toBe(0); // last → 0
+    expect(blocks[0].spacingAfter).toBe(8);
+    expect(blocks[1].spacingAfter).toBe(0);
   });
 
   it('sets totalHeight from ParagraphMeasure.totalHeight', () => {
@@ -112,7 +106,7 @@ describe('describeCellRenderBlocks', () => {
     const blocks = describeCellRenderBlocks(measure, block, NO_PADDING);
 
     expect(blocks[0].totalHeight).toBe(30);
-    expect(blocks[0].visibleHeight).toBe(20); // sum of lines
+    expect(blocks[0].visibleHeight).toBe(20);
   });
 
   it('falls back to sum(lineHeights) when totalHeight is not provided', () => {
@@ -126,7 +120,6 @@ describe('describeCellRenderBlocks', () => {
 
   it('degrades to zero spacing when block data is missing', () => {
     const measure = makeCellMeasure([makeParaMeasure([10, 12])]);
-    // No block data at all
     const blocks = describeCellRenderBlocks(measure, undefined, NO_PADDING);
 
     expect(blocks).toHaveLength(1);
@@ -138,16 +131,13 @@ describe('describeCellRenderBlocks', () => {
     const m1 = makeParaMeasure([10]);
     const m2 = makeParaMeasure([12]);
     const measure = makeCellMeasure([m1, m2]);
-    // Only one block data entry
     const block = makeCellBlock([makeParaBlock(5, 3)]);
     const blocks = describeCellRenderBlocks(measure, block, NO_PADDING);
 
     expect(blocks).toHaveLength(2);
-    // First block has spacing from block data
     expect(blocks[0].spacingAfter).toBe(3);
-    // Second block has no block data → zero spacing
     expect(blocks[1].spacingBefore).toBe(0);
-    expect(blocks[1].spacingAfter).toBe(0); // also last block
+    expect(blocks[1].spacingAfter).toBe(0);
   });
 
   it('handles inline image block with positive height', () => {
@@ -179,7 +169,7 @@ describe('describeCellRenderBlocks', () => {
 
     expect(blocks).toHaveLength(1);
     expect(blocks[0].kind).toBe('other');
-    expect(blocks[0].lineHeights).toEqual([30]); // still 1 segment for index alignment
+    expect(blocks[0].lineHeights).toEqual([30]);
     expect(blocks[0].visibleHeight).toBe(0);
     expect(blocks[0].totalHeight).toBe(0);
   });
@@ -187,11 +177,10 @@ describe('describeCellRenderBlocks', () => {
   it('degrades to inline behavior when block data is missing for image', () => {
     const imgMeasure = { kind: 'image' as const, width: 50, height: 30 };
     const measure: TableCellMeasure = { blocks: [imgMeasure], width: 100, height: 100 };
-    // No block data → can't determine anchored status → inline behavior
     const blocks = describeCellRenderBlocks(measure, undefined, NO_PADDING);
 
     expect(blocks).toHaveLength(1);
-    expect(blocks[0].visibleHeight).toBe(30); // inline: includes height
+    expect(blocks[0].visibleHeight).toBe(30);
   });
 
   it('uses single-paragraph fallback for backward-compat cells', () => {
@@ -204,9 +193,8 @@ describe('describeCellRenderBlocks', () => {
     const blocks = describeCellRenderBlocks(cellMeasure, cellBlock, { top: 2, bottom: 0 });
 
     expect(blocks).toHaveLength(1);
-    // First+last block, spacing.before = max(0, 6 - 2) = 4
     expect(blocks[0].spacingBefore).toBe(4);
-    expect(blocks[0].spacingAfter).toBe(0); // last block
+    expect(blocks[0].spacingAfter).toBe(0);
   });
 
   it('handles embedded table block', () => {
@@ -225,14 +213,11 @@ describe('describeCellRenderBlocks', () => {
 
     expect(blocks).toHaveLength(1);
     expect(blocks[0].kind).toBe('table');
-    // Each simple row expands to 1 segment
     expect(blocks[0].lineHeights).toEqual([20, 15]);
     expect(blocks[0].spacingBefore).toBe(0);
     expect(blocks[0].spacingAfter).toBe(0);
   });
 });
-
-// ─── computeCellSliceContentHeight ───────────────────────────────────────────
 
 describe('computeCellSliceContentHeight', () => {
   it('returns full height for a single paragraph full slice', () => {
@@ -251,7 +236,6 @@ describe('computeCellSliceContentHeight', () => {
       },
     ];
 
-    // Full slice: spacingBefore(5) + max(30, 40) + spacingAfter(0) = 45
     expect(computeCellSliceContentHeight(blocks, 0, 3)).toBe(45);
   });
 
@@ -271,7 +255,6 @@ describe('computeCellSliceContentHeight', () => {
       },
     ];
 
-    // Partial from middle: just lines[1..3) = 12 + 14 = 26
     expect(computeCellSliceContentHeight(blocks, 1, 3)).toBe(26);
   });
 
@@ -291,7 +274,6 @@ describe('computeCellSliceContentHeight', () => {
       },
     ];
 
-    // Partial from start: spacingBefore(5) + lines[0..2) = 5 + 10 + 12 = 27
     expect(computeCellSliceContentHeight(blocks, 0, 2)).toBe(27);
   });
 
@@ -323,7 +305,6 @@ describe('computeCellSliceContentHeight', () => {
       },
     ];
 
-    // Full slice: (3 + max(20,20) + 6) + (4 + max(20,20) + 0) = 29 + 24 = 53
     expect(computeCellSliceContentHeight(blocks, 0, 4)).toBe(53);
   });
 
@@ -339,11 +320,10 @@ describe('computeCellSliceContentHeight', () => {
         isFirstBlock: true,
         isLastBlock: true,
         spacingBefore: 0,
-        spacingAfter: 0, // already 0 for last block
+        spacingAfter: 0,
       },
     ];
 
-    // spacingAfter is always 0 for last block
     expect(computeCellSliceContentHeight(blocks, 0, 2)).toBe(20);
   });
 
@@ -354,7 +334,7 @@ describe('computeCellSliceContentHeight', () => {
         globalStartLine: 0,
         globalEndLine: 2,
         lineHeights: [10, 10],
-        totalHeight: 30, // 10 more than sum
+        totalHeight: 30,
         visibleHeight: 20,
         isFirstBlock: true,
         isLastBlock: true,
@@ -363,7 +343,6 @@ describe('computeCellSliceContentHeight', () => {
       },
     ];
 
-    // max(20, 30) = 30
     expect(computeCellSliceContentHeight(blocks, 0, 2)).toBe(30);
   });
 
@@ -383,7 +362,6 @@ describe('computeCellSliceContentHeight', () => {
       },
     ];
 
-    // Partial: just line heights, no promotion
     expect(computeCellSliceContentHeight(blocks, 0, 2)).toBe(20);
   });
 
@@ -427,10 +405,6 @@ describe('computeCellSliceContentHeight', () => {
       },
     ];
 
-    // Block 0: 0 + 20 + 5 = 25
-    // Block 1: anchored, skipped (visibleHeight=0)
-    // Block 2: 4 + 20 + 0 = 24
-    // Total: 49
     expect(computeCellSliceContentHeight(blocks, 0, 5)).toBe(49);
   });
 
@@ -455,8 +429,6 @@ describe('computeCellSliceContentHeight', () => {
   });
 });
 
-// ─── createCellSliceCursor ───────────────────────────────────────────────────
-
 describe('createCellSliceCursor', () => {
   it('returns line cost including spacing.before at block start', () => {
     const blocks: CellRenderBlock[] = [
@@ -475,9 +447,7 @@ describe('createCellSliceCursor', () => {
     ];
 
     const cursor = createCellSliceCursor(blocks, 0);
-    // First line: spacingBefore(5) + lineHeight(10) = 15
     expect(cursor.advanceLine(0)).toBe(15);
-    // Second line: just lineHeight(12) = 12
     expect(cursor.advanceLine(1)).toBe(12);
   });
 
@@ -499,7 +469,6 @@ describe('createCellSliceCursor', () => {
 
     const cursor = createCellSliceCursor(blocks, 0);
     expect(cursor.advanceLine(0)).toBe(10);
-    // Last line: 10 + promotion max(0, 30 - 20) = 20
     expect(cursor.advanceLine(1)).toBe(20);
   });
 
@@ -532,9 +501,7 @@ describe('createCellSliceCursor', () => {
     ];
 
     const cursor = createCellSliceCursor(blocks, 0);
-    // Line 0: block 0 complete → 10 + spacingAfter(6) = 16
     expect(cursor.advanceLine(0)).toBe(16);
-    // Line 1: block 1 enters with spacingBefore(4) → 4 + 10 = 14
     expect(cursor.advanceLine(1)).toBe(14);
   });
 
@@ -554,11 +521,8 @@ describe('createCellSliceCursor', () => {
       },
     ];
 
-    // Start from line 1 (mid-block continuation)
     const cursor = createCellSliceCursor(blocks, 1);
-    // No spacing.before because we didn't start from line 0
     expect(cursor.advanceLine(1)).toBe(10);
-    // No promotion because we didn't start from line 0
     expect(cursor.advanceLine(2)).toBe(10);
   });
 
@@ -580,7 +544,6 @@ describe('createCellSliceCursor', () => {
 
     const cursor = createCellSliceCursor(blocks, 1);
     expect(cursor.advanceLine(1)).toBe(10);
-    // No promotion: block started mid-way
     expect(cursor.advanceLine(2)).toBe(10);
   });
 
@@ -614,9 +577,7 @@ describe('createCellSliceCursor', () => {
 
     const cursor = createCellSliceCursor(blocks, 0);
     expect(cursor.advanceLine(0)).toBe(10);
-    // Line 1 completes block 0: 10 + spacingAfter(5) = 15
     expect(cursor.advanceLine(1)).toBe(15);
-    // Line 2 enters block 1: spacingBefore(3) + 12 = 15
     expect(cursor.advanceLine(2)).toBe(15);
     expect(cursor.advanceLine(3)).toBe(12);
   });
@@ -659,7 +620,6 @@ describe('createCellSliceCursor', () => {
       ];
 
       const cursor = createCellSliceCursor(blocks, 0);
-      // spacingBefore(8) + lineHeight(10) = 18
       expect(cursor.minSegmentCost(0)).toBe(18);
     });
 
@@ -680,7 +640,6 @@ describe('createCellSliceCursor', () => {
       ];
 
       const cursor = createCellSliceCursor(blocks, 0);
-      // spacingBefore(5) + lineHeight(10) + promotion(10) + spacingAfter(3) = 28
       expect(cursor.minSegmentCost(0)).toBe(28);
     });
 
@@ -701,7 +660,7 @@ describe('createCellSliceCursor', () => {
       ];
 
       const cursor = createCellSliceCursor(blocks, 0);
-      expect(cursor.minSegmentCost(1)).toBe(12); // mid-block: just line height
+      expect(cursor.minSegmentCost(1)).toBe(12);
     });
 
     it('does not mutate cursor state', () => {
@@ -721,26 +680,19 @@ describe('createCellSliceCursor', () => {
       ];
 
       const cursor = createCellSliceCursor(blocks, 0);
-      cursor.minSegmentCost(0); // Should not affect state
-      cursor.minSegmentCost(0); // Should return same result
-      // advanceLine should still work from line 0
-      expect(cursor.advanceLine(0)).toBe(15); // spacingBefore(5) + 10
+      cursor.minSegmentCost(0);
+      cursor.minSegmentCost(0);
+      expect(cursor.advanceLine(0)).toBe(15);
     });
   });
 });
 
-// ─── computeFullCellContentHeight ────────────────────────────────────────────
-
 describe('computeFullCellContentHeight', () => {
   it('uses measurement semantics: includes last-block spacing.after', () => {
-    // computeFullCellContentHeight uses measurement semantics (includes
-    // last-block spacing.after) while computeCellSliceContentHeight uses
-    // renderer semantics (skips it). This keeps getRowContentHeight aligned
-    // with rowMeasure.height for hasExplicitRowHeightSlack comparisons.
     const m1 = makeParaMeasure([10, 12], 25);
     const m2 = makeParaMeasure([8, 8]);
     const b1 = makeParaBlock(6, 5);
-    const b2 = makeParaBlock(3, 10); // last block, spacing.after = 10
+    const b2 = makeParaBlock(3, 10);
     const measure = makeCellMeasure([m1, m2]);
     const block = makeCellBlock([b1, b2]);
     const padding = { top: 2, bottom: 0 };
@@ -748,7 +700,6 @@ describe('computeFullCellContentHeight', () => {
     const rendererHeight = computeCellSliceContentHeight(describeCellRenderBlocks(measure, block, padding), 0, 4);
     const measurementHeight = computeFullCellContentHeight(measure, block, padding);
 
-    // Measurement height includes last-block spacing.after (10px excess over 0 bottom padding)
     expect(measurementHeight).toBe(rendererHeight + 10);
   });
 
@@ -756,19 +707,13 @@ describe('computeFullCellContentHeight', () => {
     const pm = makeParaMeasure([10, 12]);
     const cellMeasure: TableCellMeasure = { paragraph: pm, width: 100, height: 100 };
     const cellBlock: TableCell = { id: 'cell' as BlockId, paragraph: makeParaBlock(6, 4) };
-    // spacing.after=4, paddingBottom=5 → absorbed (4 < 5 → excess = 0)
     const padding = { top: 2, bottom: 5 };
 
     const actual = computeFullCellContentHeight(cellMeasure, cellBlock, padding);
-    // spacingBefore = max(0, 6-2) = 4
-    // max(sum(10,12), 22) = 22
-    // spacingAfter = effectiveTableCellSpacing(4, true, 5) = max(0, 4-5) = 0
-    // Total: 4 + 22 + 0 = 26
     expect(actual).toBe(26);
   });
 
   it('matches renderer path for non-last blocks and inline images', () => {
-    // Non-last blocks and inline images behave identically in both semantics
     const m1 = makeParaMeasure([10]);
     const imgMeasure = { kind: 'image' as const, width: 50, height: 30 };
     const m2 = makeParaMeasure([10]);
@@ -776,13 +721,12 @@ describe('computeFullCellContentHeight', () => {
 
     const b1 = makeParaBlock(0, 5);
     const imgBlock = { kind: 'image' as const, id: 'img' as BlockId, src: 'test.png' };
-    const b2 = makeParaBlock(3, 0); // last block, spacing.after = 0
+    const b2 = makeParaBlock(3, 0);
     const block: TableCell = { id: 'cell' as BlockId, blocks: [b1, imgBlock as any, b2] };
 
     const rendererHeight = computeCellSliceContentHeight(describeCellRenderBlocks(measure, block, NO_PADDING), 0, 3);
     const measurementHeight = computeFullCellContentHeight(measure, block, NO_PADDING);
 
-    // Last block has spacing.after = 0, so no difference between semantics
     expect(measurementHeight).toBe(rendererHeight);
   });
 });

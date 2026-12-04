@@ -33,11 +33,11 @@ describe('table border conflict contract', () => {
   it('uses authored width and Word border numbers for adjacent DOCX cell edges', () => {
     const blue = '#1F3864';
     const orange = '#E55A2A';
-    const double = { style: 'double' as const, width: 1, color: blue }; // w:sz=6
-    const dotDash = { style: 'dotDash' as const, width: 1, color: orange }; // w:sz=6
-    const wideSingle = { style: 'single' as const, width: 3, color: blue }; // w:sz=18
-    const thinSingle = { style: 'single' as const, width: 2 / 3, color: blue }; // w:sz=4
-    const triple = { style: 'triple' as const, width: 2 / 3, color: blue }; // w:sz=4
+    const double = { style: 'double' as const, width: 1, color: blue };
+    const dotDash = { style: 'dotDash' as const, width: 1, color: orange };
+    const wideSingle = { style: 'single' as const, width: 3, color: blue };
+    const thinSingle = { style: 'single' as const, width: 2 / 3, color: blue };
+    const triple = { style: 'triple' as const, width: 2 / 3, color: blue };
 
     expect(resolveBorderConflict(double, dotDash)).toEqual(dotDash);
     expect(resolveBorderConflict(wideSingle, thinSingle)).toEqual(wideSingle);

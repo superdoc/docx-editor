@@ -1,15 +1,3 @@
-/**
- * Unit tests for Header/Footer Token Resolution with Digit Bucketing
- *
- * Tests the implementation of:
- * - Digit bucketing strategy (d1, d2, d3, d4)
- * - Per-page and per-bucket header/footer resolution
- * - Page resolver integration with section-aware numbering
- * - Cache key structure with bucket information
- * - No-token fast path optimization
- * - Backward compatibility with legacy API
- */
-
 import { describe, it, expect, vi } from 'vite-plus/test';
 import type { FlowBlock, Measure, ParagraphBlock, TextRun } from '@superdoc/contracts';
 import {
@@ -22,9 +10,6 @@ import {
   type DigitBucket,
 } from '../src/layoutHeaderFooter';
 
-/**
- * Helper: Create a simple paragraph block for testing
- */
 const makeBlock = (id: string, text: string = 'Hello', token?: 'pageNumber' | 'totalPageCount'): FlowBlock => ({
   kind: 'paragraph',
   id,
@@ -38,9 +23,6 @@ const makeBlock = (id: string, text: string = 'Hello', token?: 'pageNumber' | 't
   ],
 });
 
-/**
- * Helper: Create a simple measure for testing
- */
 const makeMeasure = (height: number): Measure => ({
   kind: 'paragraph',
   lines: [
@@ -58,9 +40,6 @@ const makeMeasure = (height: number): Measure => ({
   totalHeight: height,
 });
 
-/**
- * Helper: Create a block with both page number and total page count tokens
- */
 const makePageTokenBlock = (id: string): FlowBlock => ({
   kind: 'paragraph',
   id,
@@ -172,8 +151,8 @@ describe('layoutHeaderFooterWithCache - Backward Compatibility', () => {
       { width: 400, height: 80 },
       measureBlock,
       undefined,
-      10, // totalPages
-      undefined, // no pageResolver
+      10,
+      undefined,
     );
 
     expect(result.default).toBeDefined();
@@ -192,14 +171,14 @@ describe('layoutHeaderFooterWithCache - Backward Compatibility', () => {
       { width: 400, height: 80 },
       measureBlock,
       undefined,
-      25, // totalPages
-      undefined, // no pageResolver
+      25,
+      undefined,
     );
 
     expect(result.default).toBeDefined();
     const blocks = result.default?.blocks as ParagraphBlock[];
-    expect(blocks[0].runs[1].text).toBe('1'); // page 1
-    expect(blocks[0].runs[3].text).toBe('25'); // total 25
+    expect(blocks[0].runs[1].text).toBe('1');
+    expect(blocks[0].runs[3].text).toBe('25');
   });
 });
 
@@ -225,8 +204,8 @@ describe('layoutHeaderFooterWithCache - No-Token Fast Path', () => {
     );
 
     expect(result.default).toBeDefined();
-    expect(result.default?.layout.pages).toHaveLength(1); // Only one page layout
-    expect(measureBlock).toHaveBeenCalledTimes(1); // Measured once
+    expect(result.default?.layout.pages).toHaveLength(1);
+    expect(measureBlock).toHaveBeenCalledTimes(1);
   });
 
   it('should not clone blocks when no tokens present', async () => {
@@ -250,7 +229,6 @@ describe('layoutHeaderFooterWithCache - No-Token Fast Path', () => {
       pageResolver,
     );
 
-    // Should return original blocks without cloning
     expect(result.default?.blocks[0]).toBe(originalBlock);
   });
 });
@@ -315,7 +293,7 @@ describe('layoutHeaderFooterWithCache - Per-Page Resolution (Small Docs)', () =>
 
     const pageResolver: PageResolver = (pageNum) => ({
       displayText: String(pageNum),
-      totalPages: 50, // < 100 pages
+      totalPages: 50,
     });
 
     const measureBlock = vi.fn(async () => makeMeasure(20));
@@ -329,9 +307,7 @@ describe('layoutHeaderFooterWithCache - Per-Page Resolution (Small Docs)', () =>
     );
 
     expect(result.default).toBeDefined();
-    // Should have 50 page entries (one per page)
     expect(result.default?.layout.pages).toHaveLength(50);
-    // Should measure 50 times (once per page)
     expect(measureBlock).toHaveBeenCalledTimes(50);
   });
 
@@ -357,7 +333,6 @@ describe('layoutHeaderFooterWithCache - Per-Page Resolution (Small Docs)', () =>
 
     expect(result.default?.layout.pages).toHaveLength(10);
 
-    // Verify page numbers are sequential
     const pages = result.default?.layout.pages ?? [];
     expect(pages[0].number).toBe(1);
     expect(pages[4].number).toBe(5);
@@ -404,7 +379,7 @@ describe('layoutHeaderFooterWithCache - Digit Bucketing (Large Docs)', () => {
 
     const pageResolver: PageResolver = (pageNum) => ({
       displayText: String(pageNum),
-      totalPages: 150, // >= 100 pages
+      totalPages: 150,
     });
 
     const measureBlock = vi.fn(async () => makeMeasure(20));
@@ -419,12 +394,8 @@ describe('layoutHeaderFooterWithCache - Digit Bucketing (Large Docs)', () => {
 
     expect(result.default).toBeDefined();
 
-    // For 150 pages, we need buckets: d1 (1-9), d2 (10-99), d3 (100-150)
-    // Representatives: 5, 50, 500 (but 500 > 150, so still use 500 for layout)
-    // Should have 3 page entries (one per bucket)
     expect(result.default?.layout.pages).toHaveLength(3);
 
-    // Should measure 3 times (once per bucket)
     expect(measureBlock).toHaveBeenCalledTimes(3);
   });
 
@@ -435,7 +406,7 @@ describe('layoutHeaderFooterWithCache - Digit Bucketing (Large Docs)', () => {
 
     const pageResolver: PageResolver = (pageNum) => ({
       displayText: String(pageNum),
-      totalPages: 1500, // All 4 buckets needed
+      totalPages: 1500,
     });
 
     const measureBlock = vi.fn(async () => makeMeasure(20));
@@ -450,12 +421,10 @@ describe('layoutHeaderFooterWithCache - Digit Bucketing (Large Docs)', () => {
 
     const pages = result.default?.layout.pages ?? [];
 
-    // Should have 4 pages (one per bucket: d1, d2, d3, d4)
     expect(pages).toHaveLength(4);
 
-    // Verify representative page numbers
     const pageNumbers = pages.map((p) => p.number).sort((a, b) => a - b);
-    expect(pageNumbers).toEqual([5, 50, 500, 5000]); // Representatives
+    expect(pageNumbers).toEqual([5, 50, 500, 5000]);
   });
 
   it('should handle documents with only some buckets', async () => {
@@ -465,7 +434,7 @@ describe('layoutHeaderFooterWithCache - Digit Bucketing (Large Docs)', () => {
 
     const pageResolver: PageResolver = (pageNum) => ({
       displayText: String(pageNum),
-      totalPages: 250, // Only d1, d2, d3 needed
+      totalPages: 250,
     });
 
     const measureBlock = vi.fn(async () => makeMeasure(20));
@@ -480,15 +449,13 @@ describe('layoutHeaderFooterWithCache - Digit Bucketing (Large Docs)', () => {
 
     const pages = result.default?.layout.pages ?? [];
 
-    // Should have 3 pages (d1, d2, d3)
     expect(pages).toHaveLength(3);
 
-    // Verify no d4 bucket
     const pageNumbers = pages.map((p) => p.number);
-    expect(pageNumbers).toContain(5); // d1
-    expect(pageNumbers).toContain(50); // d2
-    expect(pageNumbers).toContain(500); // d3
-    expect(pageNumbers).not.toContain(5000); // d4 not needed
+    expect(pageNumbers).toContain(5);
+    expect(pageNumbers).toContain(50);
+    expect(pageNumbers).toContain(500);
+    expect(pageNumbers).not.toContain(5000);
   });
 
   it('should not digit-bucket explicitly formatted page-number tokens', async () => {
@@ -691,7 +658,6 @@ describe('layoutHeaderFooterWithCache - Section-Aware Token Resolution', () => {
       default: [makePageTokenBlock('header-roman')],
     };
 
-    // Simulate roman numeral page numbering
     const pageResolver: PageResolver = (pageNum) => {
       const romanMap: Record<number, string> = {
         1: 'i',
@@ -717,7 +683,6 @@ describe('layoutHeaderFooterWithCache - Section-Aware Token Resolution', () => {
     );
 
     expect(result.default).toBeDefined();
-    // Should create layouts for pages 1-10
     expect(result.default?.layout.pages).toHaveLength(10);
   });
 
@@ -726,9 +691,8 @@ describe('layoutHeaderFooterWithCache - Section-Aware Token Resolution', () => {
       default: [makePageTokenBlock('header-alpha')],
     };
 
-    // Simulate letter-based page numbering (A, B, C, ...)
     const pageResolver: PageResolver = (pageNum) => {
-      const letter = String.fromCharCode(64 + pageNum); // A=65, B=66, ...
+      const letter = String.fromCharCode(64 + pageNum);
       return {
         displayText: letter,
         totalPages: 26,
@@ -795,7 +759,6 @@ describe('layoutHeaderFooterWithCache - Cache Behavior', () => {
 
     const measureBlock = vi.fn(async () => makeMeasure(20));
 
-    // First call
     await layoutHeaderFooterWithCache(
       sections,
       { width: 400, height: 80 },
@@ -807,7 +770,6 @@ describe('layoutHeaderFooterWithCache - Cache Behavior', () => {
 
     const firstCallCount = measureBlock.mock.calls.length;
 
-    // Second call with same data
     await layoutHeaderFooterWithCache(
       sections,
       { width: 400, height: 80 },
@@ -819,7 +781,6 @@ describe('layoutHeaderFooterWithCache - Cache Behavior', () => {
 
     const secondCallCount = measureBlock.mock.calls.length;
 
-    // Should not measure again (all cached)
     expect(secondCallCount).toBe(firstCallCount);
   });
 
@@ -841,7 +802,6 @@ describe('layoutHeaderFooterWithCache - Cache Behavior', () => {
 
     const measureBlock = vi.fn(async () => makeMeasure(20));
 
-    // First call
     await layoutHeaderFooterWithCache(
       sections1,
       { width: 400, height: 80 },
@@ -853,10 +813,8 @@ describe('layoutHeaderFooterWithCache - Cache Behavior', () => {
 
     const firstCallCount = measureBlock.mock.calls.length;
 
-    // Invalidate
     cache.invalidate(['header-1']);
 
-    // Second call with different block
     await layoutHeaderFooterWithCache(
       sections2,
       { width: 400, height: 80 },
@@ -868,7 +826,6 @@ describe('layoutHeaderFooterWithCache - Cache Behavior', () => {
 
     const secondCallCount = measureBlock.mock.calls.length;
 
-    // Should measure again
     expect(secondCallCount).toBeGreaterThan(firstCallCount);
   });
 });
@@ -898,7 +855,6 @@ describe('layoutHeaderFooterWithCache - Per-Variant Cloning', () => {
       pageResolver,
     );
 
-    // Original block should be unchanged
     expect(originalBlock).toEqual(originalBlockCopy);
   });
 
@@ -927,10 +883,8 @@ describe('layoutHeaderFooterWithCache - Per-Variant Cloning', () => {
       pageResolver,
     );
 
-    // Should have measured 3 times (one per page)
     expect(capturedBlocks).toHaveLength(3);
 
-    // Each block should be a different instance
     expect(capturedBlocks[0][0]).not.toBe(capturedBlocks[1][0]);
     expect(capturedBlocks[1][0]).not.toBe(capturedBlocks[2][0]);
   });
@@ -960,12 +914,10 @@ describe('layoutHeaderFooterWithCache - Multiple Variants', () => {
       pageResolver,
     );
 
-    // All three variants should be present
     expect(result.default).toBeDefined();
     expect(result.first).toBeDefined();
     expect(result.even).toBeDefined();
 
-    // Each variant should have layouts
     expect(result.default?.layout.pages).toHaveLength(20);
     expect(result.first?.layout.pages).toHaveLength(20);
     expect(result.even?.layout.pages).toHaveLength(20);
@@ -973,8 +925,8 @@ describe('layoutHeaderFooterWithCache - Multiple Variants', () => {
 
   it('should apply fast path per variant (some with tokens, some without)', async () => {
     const sections = {
-      default: [makePageTokenBlock('has-tokens')], // Has tokens
-      first: [makeBlock('no-tokens', 'Static First Page')], // No tokens
+      default: [makePageTokenBlock('has-tokens')],
+      first: [makeBlock('no-tokens', 'Static First Page')],
     };
 
     const pageResolver: PageResolver = (pageNum) => ({
@@ -993,10 +945,8 @@ describe('layoutHeaderFooterWithCache - Multiple Variants', () => {
       pageResolver,
     );
 
-    // Default should have per-page layouts
     expect(result.default?.layout.pages).toHaveLength(50);
 
-    // First should have single layout (fast path)
     expect(result.first?.layout.pages).toHaveLength(1);
   });
 });
@@ -1057,7 +1007,7 @@ describe('layoutHeaderFooterWithCache - Edge Cases', () => {
 
     const pageResolver: PageResolver = (pageNum) => ({
       displayText: String(pageNum),
-      totalPages: 10000, // Very large document
+      totalPages: 10000,
     });
 
     const measureBlock = vi.fn(async () => makeMeasure(20));
@@ -1071,10 +1021,8 @@ describe('layoutHeaderFooterWithCache - Edge Cases', () => {
       pageResolver,
     );
 
-    // Should only have 4 layouts (one per bucket)
     expect(result.default?.layout.pages).toHaveLength(4);
 
-    // Should only measure 4 times
     expect(measureBlock).toHaveBeenCalledTimes(4);
   });
 
@@ -1100,7 +1048,6 @@ describe('layoutHeaderFooterWithCache - Edge Cases', () => {
       pageResolver,
     );
 
-    // Should only process 'first' variant
     expect(result.default).toBeUndefined();
     expect(result.first).toBeDefined();
   });

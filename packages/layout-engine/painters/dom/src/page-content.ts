@@ -1,15 +1,3 @@
-// Page-content rendering, extracted from the DomPainter class (painter plan
-// P3a, §4.2). `renderPage` / `patchPage` are the parity-proven page-content
-// entry points, parameterized over an explicit `PageContentContext` instead
-// of `this.*` class state, so BOTH the existing DomPainter orchestration and
-// the persistent-page path (and, later, the new paint orchestrator) drive the
-// exact same rendering with the exact same reuse semantics.
-//
-// This extraction is behavior-neutral by construction: the function bodies
-// are the former `DomPainter.createPageState` / `DomPainter.patchPage`
-// verbatim with `this.` replaced by `ctx.`; the painter's existing test
-// battery plus the v2 render-parity suite pin that neutrality.
-
 import type {
   DrawingBlock,
   Fragment,
@@ -203,20 +191,7 @@ export type FragmentDomState = {
   fragment: Fragment;
   element: HTMLElement;
   context: FragmentRenderContext;
-  /**
-   * Interior-pm signature captured from the resolved item at render/rebuild
-   * (painter plan P5). Reuse-with-pm-drift is only provably uniform when the
-   * retained and fresh keys are EQUAL; null (older retained state, missing
-   * stamp) fails closed to a rebuild.
-   */
   pmInteriorVersion: string | null;
-  /**
-   * Whether the rendered DOM carries any `data-pm-*` attribute (root or
-   * descendant), recorded once at render/rebuild. A fragment with pm-bearing
-   * DOM but NO fragment-level pm span cannot prove position freshness and
-   * must never be reused across pm drift (anchored drawings/textboxes whose
-   * blocks lack attrs.pmStart).
-   */
   hasPmDescendants: boolean;
 };
 
@@ -225,52 +200,24 @@ export type PageDomState = {
   fragments: FragmentDomState[];
 };
 
-/** Fragment-level render work performed by one `patchPage` call. */
 export type PatchPageWork = {
   fragmentsRendered: number;
   fragmentsReused: number;
-  /** Table fragments brought current in place instead of rebuilt (counted in neither bucket above). */
   fragmentsPatchedInPlace: number;
-  /** Cells repainted inside in-place table patches. */
   tableCellsRendered: number;
-  /** Cells whose DOM an in-place table patch left untouched. */
   tableCellsReused: number;
 };
 
-/**
- * Painter plan §4.6 (dark observability): work performed by the persistent-page
- * paint path, accumulated across paints until consumed. Fields the path
- * cannot attribute yet are reported as 0/null, never invented:
- * `domNodesCreated` stays null until node counting is instrumented. Since P5,
- * `pagesPositionRemapped` counts pages whose reused DOM had its pm attributes
- * uniformly shifted in place (uniform fresh-shift, proven by the interior-pm
- * signature — no transaction mapping on the window path).
- *
- * The per-page index arrays are populated ONLY when the painter is created
- * with `paintWorkAttribution: true` (the perf harness's repaint oracle needs
- * WHICH pages). Dark by default: counters are O(1) forever, but unconsumed
- * arrays would grow per paint on the product path.
- */
 export type PaintWorkSummary = {
-  /** Persistent page roots newly created for a committed scaffold. */
   persistentPagesCreated: number;
-  /** Persistent page roots reused by index whose exact geometry changed. */
   persistentPagesUpdated: number;
-  /** Persistent page roots removed by a generation commit (never by scroll). */
   persistentPagesRemoved: number;
-  /** Pages whose content hydrated into an existing persistent root. */
   contentHydrated: number;
-  /** Pages whose painter-owned content descendants were removed, root kept. */
   contentDehydrated: number;
-  /** Hydrated pages reconciled through the fragment-keyed patch. */
   contentPatched: number;
-  /** Hydrated pages left completely untouched. */
   contentUntouched: number;
-  /** Hydrated pages whose pm positions were uniformly shifted in place. */
   contentRemapped: number;
-  /** Hydrated pages whose header/footer DOM refreshed without body rebuild. */
   contentDecorationsRefreshed: number;
-  /** Hydrated pages demoted from reuse because position drift was not uniform. */
   contentPmDemoted: number;
   fragmentsRendered: number;
   fragmentsReused: number;
@@ -278,12 +225,6 @@ export type PaintWorkSummary = {
   tableCellsRendered: number;
   tableCellsReused: number;
   domNodesCreated: number | null;
-  /**
-   * Per-page attribution for the counters above (painter plan P5 §4.6): the
-   * repaint oracle's subset gates (`rebuilt ⊆ relevance-changed ∩ window`,
-   * `remapped ⊆ full-changed ∩ window`) need to know WHICH pages, not how
-   * many. Accumulated like the counters, drained on consume.
-   */
   createdPersistentPageIndices: number[];
   removedPersistentPageIndices: number[];
   patchedContentPageIndices: number[];
@@ -325,34 +266,6 @@ export function createEmptyPaintWorkSummary(): PaintWorkSummary {
   };
 }
 
-/**
- * Painter plan P3a: reuse key for one exact page slot on the persistent-page
- * path. Joins everything the painted page DOM depends on for a fixed page
- * index: the resolve-stage version stamp per item (the product paint-reuse
- * mechanism), fragment identity + geometry + column ownership (stamps do not
- * cover these), and, only when body content contains a dynamic field, its
- * page context.
- * Header/footer providers have a separate decoration-only refresh path, so
- * their context must not invalidate otherwise reusable body fragments.
- *
- * Returns null when any fragment item carries NO resolve stamp — reuse
- * cannot be proven safe, so the caller must fall back to a fragment-keyed
- * patch, never to "untouched". Inside that patch, an unstamped fragment is
- * itself fail-closed: `patchPage` force-rebuilds any fragment whose resolve
- * signature is empty (two missing stamps must never compare equal).
- *
- * Deliberately EXCLUDED: pm/story position attributes — positions are
- * coordinates, not content, and a keystroke shifts every downstream one.
- * Since P5 the window path REMAPS instead: a version-key-matched page whose
- * fragment pm drifted gets an in-place uniform shift when the interior-pm
- * signature proves the drift uniform (`planWindowPositionRemap`), and demotes
- * to a real rebuild otherwise (the shared `planPmReuse` decision inside
- * `patchPage`). The
- * pass-level paint-equivalence oracle stays RAW-sha (positions kept): remap
- * is byte-exact, so reused-then-remapped DOM must equal a fresh dense paint
- * attribute-for-attribute — that exactness is the proof, never normalize it
- * away at the pass level (only the §7.7 unit tests use the normalized form).
- */
 export function persistentPageVersionKey(
   page: ResolvedPage,
   totalPages: number,
@@ -398,13 +311,6 @@ export function persistentPageVersionKey(
   return parts.join('|');
 }
 
-/**
- * The class state `renderPage`/`patchPage` consume, made explicit. The
- * DomPainter builds one per call (values like `totalPages`, `layoutEpoch`,
- * and `currentMapping` change between paints); the deep fragment-rendering
- * call graph stays on the painter and is reached through the function
- * members.
- */
 export interface PageContentContext {
   doc: Document;
   layoutEpoch: number;
@@ -412,7 +318,6 @@ export interface PageContentContext {
   currentMapping: PositionMapping | null;
   changedBlocks: ReadonlySet<string>;
   derivedRunTextPlane?: DerivedRunTextPlane | null;
-  /** Record the smallest newly painted subtree for transaction finalization. */
   recordChangedRoot?(root: HTMLElement): void;
   sdtLabelsRendered: Set<string>;
   getEffectivePageStyles(): PageStyles | undefined;
@@ -435,10 +340,6 @@ export interface PageContentContext {
     section?: 'body' | 'header' | 'footer',
     resolvedItem?: ResolvedPaintItem,
   ): void;
-  /**
-   * In-place table patching: true when `current.element` can be brought to
-   * `fragment` by repainting only its changed cells. Pure.
-   */
   canPatchTableFragment?(
     current: FragmentDomState,
     fragment: TableFragment,
@@ -446,7 +347,6 @@ export interface PageContentContext {
     sdtBoundary: SdtBoundaryOptions | undefined,
     resolvedItem: ResolvedPaintItem,
   ): boolean;
-  /** Perform the in-place table patch, or null when it is not provable (the caller then rebuilds). */
   patchTableFragment?(
     current: FragmentDomState,
     fragment: TableFragment,
@@ -456,25 +356,13 @@ export interface PageContentContext {
   ): TableFragmentPatchResult | null;
 }
 
-/**
- * The subset of `PageContentContext` needed to build a canonical page shell —
- * the `.superdoc-page` element with exact geometry, chrome, epoch, and layout
- * boundary stamps, but no content. Persistent scaffold reconciliation builds
- * shells through this context and hydrates content independently.
- */
 export type PageShellContext = Pick<
   PageContentContext,
   'doc' | 'layoutEpoch' | 'getEffectivePageStyles' | 'applySemanticPageOverrides'
 >;
 
-/**
- * The exact page box a shell derives from. `ResolvedPage` satisfies it, and
- * so does a numbers-only scaffold band — the persistent page surface builds
- * shells without materializing resolved packets.
- */
 export type PageShellGeometry = { width: number; height: number };
 
-/** Refresh geometry and document-level presentation without replacing a page. */
 export function refreshPageShell(ctx: PageShellContext, el: HTMLElement, page: PageShellGeometry): void {
   applyStyles(el, pageStyles(page.width, page.height, ctx.getEffectivePageStyles()));
   ctx.applySemanticPageOverrides(el);
@@ -482,11 +370,6 @@ export function refreshPageShell(ctx: PageShellContext, el: HTMLElement, page: P
   el.dataset[DATASET_KEYS.LAYOUT_BOUNDARY_SCHEMA] = LAYOUT_BOUNDARY_SCHEMA;
 }
 
-/**
- * Canonical `.superdoc-page` shell: the one place a paginated page element is
- * created. The persistent scaffold mounts it bare and bounded content
- * reconciliation hydrates the same element in place.
- */
 export function renderPageShell(ctx: PageShellContext, page: PageShellGeometry): HTMLElement {
   const el = ctx.doc.createElement('div');
   el.classList.add(CLASS_NAMES.page);
@@ -494,13 +377,6 @@ export function renderPageShell(ctx: PageShellContext, page: PageShellGeometry):
   return el;
 }
 
-/**
- * Content half of page painting: resolved fragments, decorations (headers,
- * footers, behind-doc sections), and column separators, appended to an
- * existing page shell. Persistent hydration goes through exactly this
- * function, so a hydrated page is byte-equivalent to one painted
- * by the content path from scratch — same element, same append order.
- */
 export function hydratePageContent(
   ctx: PageContentContext,
   el: HTMLElement,
@@ -566,13 +442,6 @@ export function renderPage(ctx: PageContentContext, page: ResolvedPage, pageInde
   return { element: el, fragments };
 }
 
-/**
- * Selector matching every painter-owned non-fragment content descendant a
- * content fill can leave on a page root: decoration containers, behind-doc
- * drawing fragments (direct page children by design), and column separators.
- * Host-owned overlays (selection, caret, interaction chrome) never match —
- * dehydration must remove exactly what hydration created and nothing else.
- */
 const PAINTER_OWNED_CONTENT_SELECTOR = [
   `.${CLASS_NAMES.fragment}`,
   `.${CLASS_NAMES.pageHeader}`,
@@ -582,15 +451,6 @@ const PAINTER_OWNED_CONTENT_SELECTOR = [
   '[data-superdoc-page-border]',
 ].join(', ');
 
-/**
- * Inverse of {@link hydratePageContent} (default persistent page geometry
- * plan, Unit 1): remove the painter-owned content descendants from an
- * existing page root, leaving root identity, root attributes, page order,
- * exact geometry, and the document scroll extent untouched. The tracked
- * fragment list is removed first (authoritative retained state), then any
- * painter-owned straggler matched by class/attribute — a fragment orphaned
- * from the retained list must not survive dehydration.
- */
 export function dehydratePageContent(el: HTMLElement, state: PageDomState): void {
   pageBreakReviewFragments.delete(el);
   for (const fragmentState of state.fragments) {
@@ -620,7 +480,6 @@ export function patchPage(
   ctx.applySemanticPageOverrides(pageEl);
   pageEl.dataset.pageNumber = String(page.number);
   pageEl.dataset.layoutEpoch = String(ctx.layoutEpoch);
-  // pageIndex is already set during creation and doesn't change during patch
 
   const existing = new Map(state.fragments.map((frag) => [frag.key, frag]));
   const nextFragments: FragmentDomState[] = [];
@@ -696,26 +555,12 @@ export function patchPage(
         current.hasPmDescendants = elementHasPmAttributes(replacement);
         fragmentsRendered += 1;
       } else if (isNonBodyStoryBlockId(fragment.blockId)) {
-        // Story fragments (notes, headers/footers) use story-local positions:
-        // the body transaction mapping does not apply, but the resolved item
-        // carries FRESH story positions every paint. Shift the painted
-        // attributes by the fresh-vs-painted delta so reused fragments never
-        // serve stale positions (SD-3400: stale note ranges broke caret,
-        // selection, and arrow navigation downstream).
         ctx.updateStoryPositionAttributes(current.element, resolvedItem);
         fragmentsReused += 1;
       } else if (ctx.currentMapping) {
-        // Fragment NOT rebuilt - update position attributes to reflect document changes
         ctx.updatePositionAttributes(current.element, ctx.currentMapping);
         fragmentsReused += 1;
       } else {
-        // No transaction mapping (persistent-page path): reused fragments still
-        // must not serve stale positions. `planPmReuse` above proved the
-        // drift UNIFORM (equal span length, equal relative interior offsets,
-        // interior base moved by exactly the fragment delta), so shifting
-        // every descendant by `deltaPm` is byte-exact — kind-agnostic.
-        // Painter plan P5 — closes the P3-era gap where the root wrapper got
-        // fresh pm attrs while leaf spans kept pre-edit positions.
         if (pmDecision?.kind === 'shift' || pmDecision?.kind === 'table-shift') {
           applyPmReuseDecision(current.element, pmDecision);
         }
@@ -730,8 +575,6 @@ export function patchPage(
       current.fragment = fragment;
       current.key = key;
       current.context = contextBase;
-      // Track the fresh interior version on every kept path (shift included):
-      // a stale base would demote the NEXT steady-state repaint.
       current.pmInteriorVersion = resolvedPmInteriorVersion(resolvedItem);
       nextFragments.push(current);
 
@@ -767,11 +610,6 @@ export function patchPage(
   return { fragmentsRendered, fragmentsReused, fragmentsPatchedInPlace, tableCellsRendered, tableCellsReused };
 }
 
-/**
- * Rebuild causes an in-place table patch cannot absorb: diagnostics, SDT or
- * between-border chrome changes, page-context changes, and transaction
- * mappings (the patch derives pm shifts from the blocks themselves).
- */
 function fragmentRebuildBlocksTablePatch(
   ctx: PageContentContext,
   current: FragmentDomState,
@@ -799,19 +637,6 @@ function getPageContentFragments(pageEl: HTMLElement): Element[] {
   );
 }
 
-/**
- * OOXML `wp:anchor/@behindDoc` puts the entire anchored object behind document
- * text, independent of where its anchor appears in source order. A zero
- * z-index is not sufficient here: body fragments are sibling stacking-level
- * boxes, so a later anchored image at z-index 0 still paints over earlier
- * text. Negative z-index is also unsafe because it falls behind the opaque
- * page surface.
- *
- * Keep `PageDomState.fragments` in resolved/source order (the persistent-page
- * remap path relies on that lockstep), but reconcile the sibling DOM order so
- * explicit behind-document media paints first. Relative order within each
- * partition remains stable.
- */
 function reconcileBodyFragmentPaintOrder(pageEl: HTMLElement, sourceOrderedStates: readonly FragmentDomState[]): void {
   const behindDocument: FragmentDomState[] = [];
   const remaining: FragmentDomState[] = [];
@@ -835,12 +660,6 @@ function reconcileBodyFragmentPaintOrder(pageEl: HTMLElement, sourceOrderedState
     }
   });
 }
-
-// ---------------------------------------------------------------------------
-// Reuse-decision helpers (moved verbatim from renderer.ts). The dense patch
-// path reaches them only through the renderPage/patchPage entry points above;
-// they are exported for tests and future paint-orchestrator callers.
-// ---------------------------------------------------------------------------
 
 export function pageContextSignature(context: FragmentRenderContext): string {
   return [
@@ -944,16 +763,6 @@ export function needsRebuildForPageContext(
   );
 }
 
-/**
- * Painter plan P5: shift every painted pm attribute in a fragment subtree by
- * a KNOWN uniform delta (fresh-vs-retained fragment pmStart — exact for
- * unchanged content, whose whole span moves together). Fragment-kind
- * agnostic: tables, drawings, and paragraphs all carry data-pm-* on their
- * spans, while the fresh-landmark derivation in
- * `updateStoryPositionAttributes` only understands paragraph-shaped items
- * (block runs / content lines) and silently no-ops for tables — the raw-sha
- * paint-equivalence oracle caught exactly that on real table pages.
- */
 function shiftElementPositionAttributes(element: HTMLElement, deltaPm: number): void {
   if (!Number.isFinite(deltaPm) || deltaPm === 0) return;
   const rawStart = element.dataset.pmStart;
@@ -997,13 +806,11 @@ function shiftTableFragmentPositionAttributes(
   }
 }
 
-/** The resolve stage's interior-pm signature for this item (painter plan P5), null when unstamped. */
 export function resolvedPmInteriorVersion(resolvedItem: ResolvedPaintItem | undefined): string | null {
   if (!resolvedItem) return null;
   return (resolvedItem as { pmInteriorVersion?: string }).pmInteriorVersion ?? null;
 }
 
-/** Fragment-level pm span, or null when either bound is missing. */
 export function fragmentPmSpan(fragment: Fragment): { start: number; end: number } | null {
   const start = (fragment as { pmStart?: number }).pmStart;
   const end = (fragment as { pmEnd?: number }).pmEnd;
@@ -1011,7 +818,6 @@ export function fragmentPmSpan(fragment: Fragment): { start: number; end: number
   return { start, end };
 }
 
-/** Whether the rendered fragment DOM carries any pm attribute (root or descendant). */
 export function elementHasPmAttributes(el: HTMLElement): boolean {
   return (
     el.hasAttribute('data-pm-start') ||
@@ -1020,7 +826,6 @@ export function elementHasPmAttributes(el: HTMLElement): boolean {
   );
 }
 
-/** The `pm:<count>:<hash>@<base>` interior version, split for uniformity checks. */
 export function pmInteriorParts(version: string | null): { relative: string; base: number | null } | null {
   if (version == null) return null;
   const at = version.lastIndexOf('@');
@@ -1074,22 +879,6 @@ export function applyPmReuseDecision(fragmentEl: HTMLElement, decision: PmReuseD
   }
 }
 
-/**
- * Painter plan P5 (review fix): THE single soundness decision for reusing a
- * stamp-equal fragment across pm drift without a transaction mapping —
- * consumed by both the window remap planner and `patchPage` so the two paths
- * can never diverge (a planner "demote" lands on a patch that applies the
- * SAME rule and rebuilds).
- *
- * - `clean`: nothing to do (no pm anywhere, or absolutely identical pm).
- * - `shift`: drift proven UNIFORM — equal span length, equal relative
- *   interior offsets, and the interior base moved by exactly the fragment
- *   delta. Shifting every pm attribute by `deltaPm` is byte-exact.
- * - `rebuild`: anything unprovable — one-sided pm, span-length change,
- *   interior redistribution (a moved PM node emits no run), a missing
- *   interior stamp, interior drift under an equal span, or pm-bearing DOM
- *   under a fragment with no fragment-level anchor whose interior moved.
- */
 export function planPmReuse(
   current: Pick<FragmentDomState, 'fragment' | 'pmInteriorVersion' | 'hasPmDescendants'>,
   freshFragment: Fragment,
@@ -1100,8 +889,6 @@ export function planPmReuse(
   if ((previousSpan == null) !== (freshSpan == null)) return PM_REUSE_REBUILD;
   if (previousSpan == null || freshSpan == null) {
     if (!current.hasPmDescendants) return PM_REUSE_CLEAN;
-    // No fragment-level anchor: reuse is only provable when the interior pm
-    // layout is ABSOLUTELY identical (the interior version embeds its base).
     if (current.pmInteriorVersion == null || freshInteriorVersion == null) return PM_REUSE_REBUILD;
     return current.pmInteriorVersion === freshInteriorVersion ? PM_REUSE_CLEAN : PM_REUSE_REBUILD;
   }
@@ -1137,8 +924,6 @@ export function planPmReuse(
   if (previousParts.relative !== freshParts.relative) return PM_REUSE_REBUILD;
   if ((previousParts.base == null) !== (freshParts.base == null)) return PM_REUSE_REBUILD;
   if (previousParts.base != null && freshParts.base != null && freshParts.base - previousParts.base !== deltaPm) {
-    // Interior runs moved by a DIFFERENT delta than the fragment span — the
-    // drift is not uniform; a fragment-delta shift would write wrong values.
     return PM_REUSE_REBUILD;
   }
   return deltaPm === 0 ? PM_REUSE_CLEAN : { kind: 'shift', deltaPm };
@@ -1164,8 +949,6 @@ export const fragmentKey = (fragment: Fragment): string => {
     case 'drawing':
       return `drawing:${fragment.blockId}:${fragment.x}:${fragment.y}`;
     case 'table': {
-      // Include row range and partial row info to uniquely identify table fragments
-      // This is critical for mid-row splitting where multiple fragments can exist for the same table
       const partialKey = fragment.partialRow
         ? `:${fragment.partialRow.fromLineByCell.join(',')}-${fragment.partialRow.toLineByCell.join(',')}`
         : '';
@@ -1195,7 +978,6 @@ export const isNonBodyStoryBlockId = (blockId: string | undefined): boolean =>
     blockId.startsWith('__sd_semantic_footnote-') ||
     blockId.startsWith('__sd_semantic_endnote-'));
 
-/** Order-insensitive equality over two SDT label key sets. */
 export function sdtLabelSetsEqual(a: ReadonlySet<string>, b: ReadonlySet<string>): boolean {
   if (a.size !== b.size) return false;
   for (const label of a) {
@@ -1215,24 +997,6 @@ export type WindowPositionRemapPlan = { kind: 'none' | 'remap' | 'demote'; drift
 const REMAP_DEMOTE: WindowPositionRemapPlan = { kind: 'demote', drifted: [] };
 const REMAP_NONE: WindowPositionRemapPlan = { kind: 'none', drifted: [] };
 
-/**
- * Painter plan P5: decide whether a version-key-matched page is reusable
- * untouched (`none`), needs an in-place uniform position remap (`remap` —
- * resolve stamps are pm-insensitive, so unchanged content legitimately
- * drifts), or must be demoted to the fragment-keyed patch (`demote`, where
- * `pmReuseUnsound` forces a REAL rebuild of the offending fragment).
- *
- * Fail-closed: one-sided pm, a span-LENGTH change, an interior-pm signature
- * mismatch (a PM node inserted/moved inside the block emits no run, so
- * stamps stay equal while interior offsets move), a missing interior key, or
- * pm-bearing DOM under a fragment with no fragment-level pm all demote —
- * only a PROVABLY uniform drift is shifted in place.
- *
- * Pairing is lockstep by index (review fix): this only runs under versionKey
- * EQUALITY, and the key is an order-sensitive join of every fragment's
- * key+geometry+stamp, so equal keys imply identical ordered fragment
- * sequences — no per-paint key strings or Maps on the steady-state path.
- */
 export function planWindowPositionRemap(state: PageDomState, resolvedPage: ResolvedPage): WindowPositionRemapPlan {
   const fragments = state.fragments;
   let drifted: WindowPositionRemapEntry[] | null = null;
@@ -1243,8 +1007,6 @@ export function planWindowPositionRemap(state: PageDomState, resolvedPage: Resol
     cursor += 1;
     if (!fragmentState) return REMAP_DEMOTE;
     const fresh = item as ResolvedPaintItem & { fragment: Fragment };
-    // ONE soundness decision shared with patchPage (review fix): a demote
-    // here lands on a patch applying the SAME rule, so it rebuilds for real.
     const decision = planPmReuse(fragmentState, fresh.fragment, resolvedPmInteriorVersion(fresh));
     if (decision.kind === 'rebuild') return REMAP_DEMOTE;
     if (decision.kind === 'shift' || decision.kind === 'table-shift') {
@@ -1267,26 +1029,17 @@ function fragmentNeedsRebuild(
   const resolvedSig = resolvedPaintCacheSignature(resolvedItem);
   const geometryChanged = hasFragmentGeometryChanged(current.fragment, fragment);
   const sdtBoundaryMismatch = shouldRebuildForSdtBoundary(current.element, sdtBoundary);
-  // Detect mismatch in any between-border property
   const betweenBorderMismatch =
     (current.element.dataset.betweenBorder === 'true') !== (betweenInfo?.showBetweenBorder ?? false) ||
     (current.element.dataset.suppressTopBorder === 'true') !== (betweenInfo?.suppressTopBorder ?? false) ||
     (current.element.dataset.gapBelow ?? '') !== (betweenInfo?.gapBelow ? String(betweenInfo.gapBelow) : '');
   const pageContextChanged = needsRebuildForPageContext(current.context, contextBase, resolvedItem);
-  // Verify the position mapping is reliable: if mapping the old pmStart doesn't produce
-  // the expected new pmStart, the mapping is degenerate (e.g. full-document paste) and
-  // we must rebuild to get correct span position attributes.
   const newPmStart = (fragment as { pmStart?: number }).pmStart;
   const mappingUnreliable =
     ctx.currentMapping != null &&
     newPmStart != null &&
     current.element.dataset.pmStart != null &&
     ctx.currentMapping.map(Number(current.element.dataset.pmStart)) !== newPmStart;
-  // Painter plan P5 (review fix): with no transaction mapping, reuse
-  // across pm drift is only sound when provably UNIFORM — the SAME
-  // `planPmReuse` decision the window remap planner uses, so a planner
-  // demote lands on a real fail-closed rebuild here. Story fragments are
-  // exempt (their story-local updater below handles them).
   const pmDecision =
     ctx.currentMapping == null && !isNonBodyStoryBlockId(fragment.blockId)
       ? planPmReuse(current, fragment, resolvedPmInteriorVersion(resolvedItem))
@@ -1296,9 +1049,6 @@ function fragmentNeedsRebuild(
     ctx.changedBlocks.has(fragment.blockId) ||
     current.element.dataset.v2RenderDiagnostic === 'true' ||
     current.signature !== resolvedSig ||
-    // Fail closed on missing resolve stamps: two unstamped fragments
-    // compare '' === '' above, which proves nothing — content could have
-    // changed without geometry moving. Rebuild instead of reusing.
     resolvedSig === '' ||
     sdtBoundaryMismatch ||
     betweenBorderMismatch ||
@@ -1360,7 +1110,6 @@ export function* planDetachedPageFragments(
         !fragmentRebuildBlocksTablePatch(ctx, current, item.fragment, contextBase, item, sdtBoundary, betweenInfo) &&
         ctx.canPatchTableFragment(current, item.fragment, contextBase, sdtBoundary, item)
       ) {
-        // `patchPage` brings this fragment current in place.
         continue;
       }
       result.push({ item, context: contextBase, sdtBoundary, betweenInfo });

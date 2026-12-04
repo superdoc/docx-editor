@@ -19,6 +19,7 @@
     "custom-ui",
     "dialogs-and-surfaces",
     "theming",
+    "localization",
     "accessibility",
     "---Features---",
     "comments",
@@ -28,11 +29,6 @@
     "content-controls",
     "collaboration",
     "version-history",
-    "...platform",
-    "---",
-    "performance-and-large-documents",
-    "secure-integration",
-    "telemetry",
-    "license"
+    "...platform"
   ]
 }

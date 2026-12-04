@@ -94,15 +94,13 @@ describe('cascade - combineProperties', () => {
 
   it('handles special handler receiving both target and source', () => {
     const handlerSpy = (target: Record<string, unknown>, source: Record<string, unknown>) => {
-      // First merge has empty target, so target.prop is undefined
-      // This correctly tests the handler signature
       const targetVal = target.prop ?? 'empty';
       return `${targetVal}-${source.prop}`;
     };
     const result = combineProperties([{ prop: 'base' }, { prop: 'override' }], {
       specialHandling: { prop: handlerSpy },
     });
-    expect(result.prop).toBe('empty-base-override'); // Handler is called twice: first with empty target
+    expect(result.prop).toBe('empty-base-override');
   });
 
   it('does not mutate original objects', () => {
@@ -175,16 +173,6 @@ describe('cascade - combineRunProperties', () => {
     });
   });
 
-  // SD-2894: each `<w:rFonts>` script slot has both a concrete form (`w:ascii`,
-  // `w:hAnsi`, `w:eastAsia`, `w:cs`) and a theme form (`w:asciiTheme`,
-  // `w:hAnsiTheme`, `w:eastAsiaTheme`, `w:cstheme` — note `cstheme` lowercase).
-  // When a higher-priority source supplies one form for a slot, the cascade must
-  // drop the other form from lower-priority sources, or Word resolves the concrete
-  // name as an override and defeats per-script theme resolution.
-  //
-  // The original SD-2894 bug was that only the (ascii, asciiTheme) pair was
-  // dropping correctly; hAnsi/eastAsia/cs leaked through. These tests pin the
-  // full 4-slot dedup so the bug cannot regress for any single slot.
   describe('SD-2894 four-slot theme/concrete dedup', () => {
     it('drops concrete `ascii` from lower when higher supplies `asciiTheme`', () => {
       const result = combineRunProperties([
@@ -245,10 +233,6 @@ describe('cascade - combineRunProperties', () => {
     });
 
     it('drops all four concrete defaults when inline themes take precedence', () => {
-      // Regression shape: docDefaults supply concrete fonts (Arial),
-      // inline rPr supplies theme refs on ascii/hAnsi/cs (no eastAsiaTheme). The
-      // cascade must keep only the theme refs on those three slots; eastAsia
-      // concrete from defaults is independent.
       const result = combineRunProperties([
         { fontFamily: { ascii: 'Arial', hAnsi: 'Arial', cs: 'Arial', eastAsia: 'Arial' } },
         { fontFamily: { asciiTheme: 'majorBidi', hAnsiTheme: 'majorBidi', cstheme: 'majorBidi' } },
@@ -286,7 +270,6 @@ describe('cascade - combineIndentProperties', () => {
     expect(result).toEqual({
       indent: { left: 720, firstLine: 432 },
     });
-    // hanging should be removed due to special handler
     expect(result.indent?.hanging).toBeUndefined();
   });
 
@@ -295,7 +278,6 @@ describe('cascade - combineIndentProperties', () => {
     expect(result).toEqual({
       indent: { left: 720, hanging: 360 },
     });
-    // firstLine should be removed due to special handler
     expect(result.indent?.firstLine).toBeUndefined();
   });
 

@@ -4,10 +4,6 @@ import { BUNDLED_MANIFEST } from './bundled-manifest';
 import { createFontResolver, resolveFontFamily } from './resolver';
 import { SUBSTITUTION_EVIDENCE } from './substitution-evidence';
 
-/**
- * The logical -> physical substitutions the resolver activates from DocFonts evidence and bundled
- * assets. Adding a substitute is a deliberate, reviewed edit to this list.
- */
 const EXPECTED_SUBSTITUTES: ReadonlyArray<readonly [logical: string, physical: string]> = [
   ['Calibri', 'Carlito'],
   ['Cambria', 'Caladea'],
@@ -34,8 +30,6 @@ describe('substitution evidence -> resolver derivation', () => {
     for (const [logical, physical] of EXPECTED_SUBSTITUTES) {
       expect(resolver.resolvePrimaryPhysicalFamily(logical)).toBe(physical);
     }
-    // Asset-gated input: the registry carries more substitute rows than SuperDoc ships, so count only
-    // the ones whose clone is bundled (the resolver's actual input).
     const bundled = new Set(BUNDLED_MANIFEST.map((f) => f.family));
     const activeSubstitutes = SUBSTITUTION_EVIDENCE.filter(
       (r) => r.policyAction === 'substitute' && r.physicalFamily && bundled.has(r.physicalFamily),
@@ -44,7 +38,6 @@ describe('substitution evidence -> resolver derivation', () => {
   });
 
   it('does not substitute a family with no evidence row (the map did not grow)', () => {
-    // Aptos has a registry row but no open substitute (customer_supplied), so it passes through unchanged.
     expect(resolveFontFamily('Aptos')).toEqual({
       logicalFamily: 'Aptos',
       physicalFamily: 'Aptos',
@@ -54,10 +47,8 @@ describe('substitution evidence -> resolver derivation', () => {
 
   it('keeps a QUALIFIED substitute mapped: Cambria -> Caladea (verdict does not gate inclusion)', () => {
     const cambria = SUBSTITUTION_EVIDENCE.find((r) => r.evidenceId === 'cambria');
-    expect(cambria?.verdict).toBe('visual_only'); // worst-face verdict (Bold Italic U+0060)
-    expect(cambria?.policyAction).toBe('substitute'); // ...but still the recommended substitute
-    // So the resolver maps it like any other bundled substitute; reporting stays bundled_substitute
-    // until the verdict-aware reporting pass.
+    expect(cambria?.verdict).toBe('visual_only');
+    expect(cambria?.policyAction).toBe('substitute');
     expect(resolveFontFamily('Cambria')).toEqual({
       logicalFamily: 'Cambria',
       physicalFamily: 'Caladea',
@@ -73,7 +64,6 @@ describe('substitution evidence -> resolver derivation', () => {
   });
 
   it('keeps an un-bundled substitute inert until its asset ships (the asset gate, not just the policy)', () => {
-    // All substitute rows are currently bundled. Prove the gate itself by denying one shipped asset.
     const denyBonum = (family: string) => family !== 'TeX Gyre Bonum';
 
     expect(getRenderableFallback('Bookman Old Style', { canRenderFamily: denyBonum })).toBeNull();
@@ -90,7 +80,6 @@ describe('substitution evidence -> resolver derivation', () => {
   });
 
   it('a QUALIFIED row carries the authoritative per-face breakdown its top-level verdict hides', () => {
-    // The whole point of the evidence layer: visual_only at the top, but three faces are metric_safe.
     const cambria = SUBSTITUTION_EVIDENCE.find((r) => r.evidenceId === 'cambria');
     expect(cambria?.faceVerdicts).toEqual({
       regular: 'metric_safe',
@@ -112,12 +101,9 @@ describe('substitution evidence -> resolver derivation', () => {
   it('Calibri Light is a category_fallback (visual_only), not a metric substitute', () => {
     const cl = SUBSTITUTION_EVIDENCE.find((r) => r.evidenceId === 'calibri-light');
     expect(cl).toMatchObject({ policyAction: 'category_fallback', verdict: 'visual_only', physicalFamily: 'Carlito' });
-    // NOT among the metric substitutes, so the reviewed-substitute guard above is unaffected; the resolver maps it
-    // with reason category_fallback, never bundled_substitute.
     const substituteRows = SUBSTITUTION_EVIDENCE.filter((r) => r.policyAction === 'substitute' && r.physicalFamily);
     expect(substituteRows.some((r) => r.evidenceId === 'calibri-light')).toBe(false);
     expect(resolveFontFamily('Calibri Light').reason).toBe('category_fallback');
-    // Its Carlito target still ships in the bundled pack, so the runtime can render the fallback.
     expect(new Set(BUNDLED_MANIFEST.map((f) => f.family)).has('Carlito')).toBe(true);
   });
 

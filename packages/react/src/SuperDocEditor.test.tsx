@@ -7,7 +7,6 @@ import type { SuperDocEditorProps, SuperDocRef } from './types';
 const SUPERDOC_READY_WAIT_TIMEOUT = 10000;
 const SUPERDOC_READY_TEST_TIMEOUT = 15000;
 
-/** Capture the config the component hands to the SuperDoc constructor. */
 const captureConfig = async (element: React.ReactElement): Promise<Record<string, unknown>> => {
   const superdocModule = await import('superdoc');
   const seen: Record<string, unknown>[] = [];
@@ -34,6 +33,7 @@ describe('SuperDocEditor', () => {
 
   afterEach(() => {
     cleanup();
+    vi.restoreAllMocks();
   });
 
   describe('mounting and unmounting', () => {
@@ -52,8 +52,6 @@ describe('SuperDocEditor', () => {
     });
 
     it('should hide toolbar when ui={false}', () => {
-      // The application owns the interface, so React must not render a
-      // toolbar container the core config says nothing should mount into.
       const { container } = render(<SuperDocEditor ui={false} />);
 
       expect(container.querySelector('.superdoc-toolbar-container')).toBeFalsy();
@@ -66,9 +64,6 @@ describe('SuperDocEditor', () => {
     });
 
     it('should suppress a consumer toolbar container when hideToolbar is set', async () => {
-      // Withholding React's own container is not enough: an external
-      // `ui.toolbar.container` would still give the core somewhere to mount,
-      // so `hideToolbar` has to rewrite the forwarded config.
       const config = await captureConfig(
         <SuperDocEditor hideToolbar ui={{ toolbar: { container: '#external' }, comments: false }} />,
       );
@@ -78,24 +73,18 @@ describe('SuperDocEditor', () => {
     });
 
     it('should not render its own container when the consumer names one', () => {
-      // Core mounts the toolbar into the consumer's container, so an internal
-      // host would sit empty in the layout.
       const { container } = render(<SuperDocEditor ui={{ toolbar: { container: '#mine' } }} />);
 
       expect(container.querySelector('.superdoc-toolbar-container')).toBeFalsy();
     });
 
     it('should keep the toolbar when ui disables a different surface', () => {
-      // Per-surface config is additive: turning comments off says nothing
-      // about the toolbar.
       const { container } = render(<SuperDocEditor ui={{ comments: false }} />);
 
       expect(container.querySelector('.superdoc-toolbar-container')).toBeTruthy();
     });
 
     it('should keep rendering the toolbar by default', () => {
-      // React's default experience is unchanged: no ui prop still means a
-      // toolbar container.
       const { container } = render(<SuperDocEditor />);
 
       expect(container.querySelector('.superdoc-toolbar-container')).toBeTruthy();
@@ -121,7 +110,6 @@ describe('SuperDocEditor', () => {
       const ref = createRef<SuperDocRef>();
       render(<SuperDocEditor ref={ref} />);
 
-      // Ref should be available immediately with getInstance
       expect(ref.current).not.toBeNull();
       expect(typeof ref.current?.getInstance).toBe('function');
     });
@@ -130,7 +118,6 @@ describe('SuperDocEditor', () => {
       const ref = createRef<SuperDocRef>();
       render(<SuperDocEditor ref={ref} />);
 
-      // Before async init completes, getInstance returns null
       const instance = ref.current?.getInstance();
       expect(instance).toBeNull();
     });
@@ -139,7 +126,6 @@ describe('SuperDocEditor', () => {
       const ref = createRef<SuperDocRef>();
       render(<SuperDocEditor ref={ref} />);
 
-      // Using optional chaining through getInstance is safe
       expect(() => ref.current?.getInstance()?.focus()).not.toThrow();
       expect(() => ref.current?.getInstance()?.setDocumentMode('viewing')).not.toThrow();
       expect(() => ref.current?.getInstance()?.toggleRuler()).not.toThrow();
@@ -289,8 +275,6 @@ describe('SuperDocEditor', () => {
 
         rerender(<SuperDocEditor ref={ref} onReady={onReady} onZoomChange={secondOnZoomChange} />);
 
-        // Same instance (callback identity changes must not rebuild) and the
-        // fresh callback receives the event.
         expect(ref.current?.getInstance()).toBe(instance);
         instance?.setZoom(80);
 
@@ -382,7 +366,6 @@ describe('SuperDocEditor', () => {
     it(
       'should show error container when initialization fails',
       async () => {
-        // Force an error by providing an invalid document
         const onException = vi.fn();
         const { container } = render(
           <SuperDocEditor document={'not-a-valid-doc' as unknown as File} onException={onException} />,
@@ -391,8 +374,6 @@ describe('SuperDocEditor', () => {
         await waitFor(
           () => {
             const errorContainer = container.querySelector('.superdoc-error-container');
-            // If SuperDoc throws on invalid input, error UI shows
-            // If SuperDoc handles it gracefully, onException may be called instead
             expect(errorContainer || onException.mock.calls.length > 0).toBeTruthy();
           },
           { timeout: SUPERDOC_READY_WAIT_TIMEOUT },
@@ -489,9 +470,6 @@ describe('SuperDocEditor', () => {
         const instanceBefore = ref.current?.getInstance();
         expect(instanceBefore).toBeTruthy();
 
-        // Re-render with a *new* object literal carrying the same content —
-        // this is the idiomatic React pattern that used to trigger a full
-        // destroy + re-init loop before SD-2635.
         rerender(
           <SuperDocEditor
             ref={ref}
@@ -501,7 +479,6 @@ describe('SuperDocEditor', () => {
           />,
         );
 
-        // Same underlying instance proves no destroy+rebuild happened.
         expect(ref.current?.getInstance()).toBe(instanceBefore);
         expect(onEditorDestroy).not.toHaveBeenCalled();
       },
@@ -676,9 +653,6 @@ describe('SuperDocEditor', () => {
     it(
       'switches the user without rebuilding under StrictMode when the user prop value changes',
       async () => {
-        // The same-content StrictMode test above proves memoization survives
-        // double-invocation. This test proves a real value change under
-        // StrictMode switches the user on the same instance.
         const ref = createRef<SuperDocRef>();
         const onReady = vi.fn();
         const onEditorDestroy = vi.fn();
@@ -719,11 +693,6 @@ describe('SuperDocEditor', () => {
     it(
       'rebuilds when a new modules object is passed, even if content looks equal',
       async () => {
-        // `modules` is intentionally kept on reference identity in the dep
-        // array because it can carry functions and live objects that a
-        // structural compare would miss. This test pins that contract —
-        // if a future refactor wraps `modules` in useStructuralMemo, this
-        // test will fail and flag the regression.
         const ref = createRef<SuperDocRef>();
         const onReady = vi.fn();
         const onEditorDestroy = vi.fn();
@@ -778,6 +747,108 @@ describe('SuperDocEditor', () => {
         await waitFor(() => expect(onEditorDestroy).toHaveBeenCalled(), { timeout: SUPERDOC_READY_WAIT_TIMEOUT });
         await waitFor(() => expect(onReady).toHaveBeenCalledTimes(2), { timeout: SUPERDOC_READY_WAIT_TIMEOUT });
         expect(ref.current?.getInstance()).not.toBe(instanceBefore);
+      },
+      SUPERDOC_READY_TEST_TIMEOUT,
+    );
+
+    it(
+      'keeps the live editor when locale or translations change and warns that they apply on the next mount',
+      async () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        const ref = createRef<SuperDocRef>();
+        const onReady = vi.fn();
+        const onEditorDestroy = vi.fn();
+        const translations = { 'pt-BR': { 'toolbar.bold': 'Negrito (B)' } };
+        const languageWarnings = () =>
+          warn.mock.calls.filter(([message]) => String(message).includes('`locale` and `translations`'));
+
+        const { rerender, unmount } = render(
+          <SuperDocEditor
+            ref={ref}
+            locale={['pt-BR', 'en']}
+            translations={translations}
+            onReady={onReady}
+            onEditorDestroy={onEditorDestroy}
+          />,
+        );
+
+        await waitFor(() => expect(onReady).toHaveBeenCalled(), { timeout: SUPERDOC_READY_WAIT_TIMEOUT });
+        const instanceBefore = ref.current?.getInstance();
+        expect(instanceBefore?.config.locale).toEqual(['pt-BR', 'en']);
+        expect(instanceBefore?.config.translations).toEqual(translations);
+
+        rerender(
+          <SuperDocEditor
+            ref={ref}
+            locale={['pt-BR', 'en']}
+            translations={{ 'pt-BR': { 'toolbar.bold': 'Negrito (B)' } }}
+            onReady={onReady}
+            onEditorDestroy={onEditorDestroy}
+          />,
+        );
+        expect(languageWarnings()).toHaveLength(0);
+
+        rerender(
+          <SuperDocEditor
+            ref={ref}
+            locale='en'
+            translations={translations}
+            onReady={onReady}
+            onEditorDestroy={onEditorDestroy}
+          />,
+        );
+        expect(languageWarnings()).toHaveLength(1);
+
+        rerender(
+          <SuperDocEditor
+            ref={ref}
+            locale='en'
+            translations={{ en: { 'toolbar.bold': 'Strong' } }}
+            onReady={onReady}
+            onEditorDestroy={onEditorDestroy}
+          />,
+        );
+        expect(languageWarnings()).toHaveLength(2);
+        expect(onEditorDestroy).not.toHaveBeenCalled();
+        expect(onReady).toHaveBeenCalledTimes(1);
+        expect(ref.current?.getInstance()).toBe(instanceBefore);
+        expect(ref.current?.getInstance()?.config.locale).toEqual(['pt-BR', 'en']);
+        unmount();
+
+        const remountedRef = createRef<SuperDocRef>();
+        const onRemountReady = vi.fn();
+        render(
+          <SuperDocEditor
+            ref={remountedRef}
+            locale='en'
+            translations={{ en: { 'toolbar.bold': 'Strong' } }}
+            onReady={onRemountReady}
+          />,
+        );
+        await waitFor(() => expect(onRemountReady).toHaveBeenCalled(), { timeout: SUPERDOC_READY_WAIT_TIMEOUT });
+        expect(remountedRef.current?.getInstance()?.config.locale).toBe('en');
+        expect(remountedRef.current?.getInstance()?.config.translations).toEqual({ en: { 'toolbar.bold': 'Strong' } });
+        expect(languageWarnings()).toHaveLength(2);
+      },
+      SUPERDOC_READY_TEST_TIMEOUT,
+    );
+
+    it(
+      'rebuilds with the latest locale when a rebuilding prop changes, without a language warning',
+      async () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        const ref = createRef<SuperDocRef>();
+        const onReady = vi.fn();
+
+        const { rerender } = render(<SuperDocEditor ref={ref} role='editor' locale='pt-BR' onReady={onReady} />);
+        await waitFor(() => expect(onReady).toHaveBeenCalled(), { timeout: SUPERDOC_READY_WAIT_TIMEOUT });
+
+        rerender(<SuperDocEditor ref={ref} role='viewer' locale='en' onReady={onReady} />);
+        await waitFor(() => expect(onReady).toHaveBeenCalledTimes(2), { timeout: SUPERDOC_READY_WAIT_TIMEOUT });
+        expect(ref.current?.getInstance()?.config.locale).toBe('en');
+        expect(warn.mock.calls.filter(([message]) => String(message).includes('`locale` and `translations`'))).toEqual(
+          [],
+        );
       },
       SUPERDOC_READY_TEST_TIMEOUT,
     );

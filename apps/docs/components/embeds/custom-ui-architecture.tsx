@@ -1,22 +1,3 @@
-/**
- * The custom UI ownership boundary, drawn as an editor rather than a box diagram.
- *
- * Deliberately a server component: it holds no state and ships no JavaScript.
- * The live Bold demo below it on the page provides the interaction; this one's
- * only job is orientation.
- *
- * Two things the visual has to get right, both of which earlier drafts did not:
- *
- *   - The Editor owns its controller. `superdoc.ui` is published *by* the
- *     instance, so the diagram must not wrap the Editor in the controller.
- *   - `editor.doc` is a real second path. Document reads and mutations do not
- *     travel through the controller, so "everything goes through one surface"
- *     would be wrong.
- *
- * Solid borders are what SuperDoc renders; dashed blue is what the application
- * renders. That distinction carries the explanation, which is why the labels
- * stay short — the surrounding prose does the rest.
- */
 export function CustomUiArchitecture() {
   return (
     <figure aria-labelledby='sd-cui-arch-title' className='sd-cui-arch' role='img'>

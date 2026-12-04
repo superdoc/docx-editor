@@ -11,6 +11,13 @@
   ],
   "fields": [
     {
+      "name": "onAction",
+      "type": "(action: CommentAction) => Promise<CommentActionResult> | CommentActionResult",
+      "required": false,
+      "description": "",
+      "group": "other"
+    },
+    {
       "name": "panel",
       "type": "boolean",
       "required": false,
@@ -26,7 +33,7 @@
     },
     {
       "name": "layout",
-      "type": "\"auto\" | \"sidebar\" | \"inline\"",
+      "type": "\"auto\" | \"inline\" | \"sidebar\"",
       "required": false,
       "description": "Where comment threads render (default: `'sidebar'`). `auto` uses the available width to choose between sidebar and inline.",
       "group": "other"

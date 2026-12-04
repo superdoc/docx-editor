@@ -17,6 +17,8 @@
     "./list-numbering/*": "./list-numbering/*.ts",
     "./list-rendering": "./list-rendering.ts",
     "./layout-constants": "./layout-constants.ts",
+    "./ui-strings": "./ui-strings/index.ts",
+    "./ui-strings/*": "./ui-strings/*.ts",
     "./list-marker-utils": "./list-marker-utils.ts",
     "./*.ts": "./*.ts",
     "./*": {
@@ -31,20 +33,18 @@
     "components",
     "collaboration",
     "helpers",
-    "list-numbering"
+    "list-numbering",
+    "ui-strings"
   ],
   "scripts": {
     "build": "tsc --project tsconfig.json --emitDeclarationOnly",
     "test": "bun test",
-    "test:watch": "vp test",
+    "test:watch": "bun test --watch",
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
     "@types/node": "catalog:",
-    "@vitejs/plugin-vue": "catalog:",
     "typescript": "catalog:",
-    "vite": "catalog:",
-    "vue": "catalog:",
-    "vite-plus": "catalog:"
+    "vue": "catalog:"
   }
 }

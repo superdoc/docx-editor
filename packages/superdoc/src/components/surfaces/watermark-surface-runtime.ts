@@ -1,12 +1,11 @@
 import { nextTick } from 'vue';
 import WatermarkSurface from './WatermarkSurface.vue';
 
-/** Keeps Vue rendering and post-dismissal announcements outside the public type graph. */
 export function createWatermarkSurfaceRuntime(getContainer?: () => HTMLElement | null): {
   component: unknown;
   captureFocusReturn(): (isCurrent: () => boolean) => Promise<void>;
   mount(): void;
-  announce(message: string): void;
+  announce(message: string, lang?: string): void;
   destroy(): void;
 } {
   let status: HTMLDivElement | null = null;
@@ -22,7 +21,6 @@ export function createWatermarkSurfaceRuntime(getContainer?: () => HTMLElement |
       const container = toolbar?.parentElement;
       const isWatermarkEntry = item?.querySelector('[data-item="btn-watermark"], [data-item="btn-overflow"]');
       return async (isCurrent: () => boolean) => {
-        // Let the dialog shell restore focus before recovering a detached toolbar opener.
         await nextTick();
         if (disposed || !isCurrent() || !isWatermarkEntry || opener?.isConnected || !container?.isConnected) return;
         if (document?.activeElement !== document?.body) return;
@@ -59,8 +57,11 @@ export function createWatermarkSurfaceRuntime(getContainer?: () => HTMLElement |
       });
       container.appendChild(status);
     },
-    announce(message: string) {
-      if (!disposed && status) status.textContent = message;
+    announce(message: string, lang?: string) {
+      if (disposed || !status) return;
+      if (lang) status.setAttribute('lang', lang);
+      else status.removeAttribute('lang');
+      status.textContent = message;
     },
     destroy() {
       disposed = true;

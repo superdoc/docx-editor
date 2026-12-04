@@ -74,17 +74,9 @@ export type {
   HeaderFooterPageNumbersInfo,
 } from './header-footers.types.js';
 
-// ---------------------------------------------------------------------------
-// Constants
-// ---------------------------------------------------------------------------
-
 const HEADER_FOOTER_KINDS: readonly HeaderFooterKind[] = ['header', 'footer'] as const;
 const HEADER_FOOTER_VARIANTS: readonly HeaderFooterVariant[] = ['default', 'first', 'even'] as const;
 const PAGE_NUMBER_ALIGNMENTS: readonly HeaderFooterPageNumberAlignment[] = ['left', 'center', 'right'] as const;
-
-// ---------------------------------------------------------------------------
-// Adapter interface
-// ---------------------------------------------------------------------------
 
 export interface HeaderFootersAdapter {
   list(query?: HeaderFootersListQuery): HeaderFootersListResult;
@@ -115,10 +107,6 @@ export interface HeaderFootersAdapter {
 export type HeaderFootersApi = Omit<HeaderFootersAdapter, 'pageNumbers'> & {
   pageNumbers: NonNullable<HeaderFootersAdapter['pageNumbers']>;
 };
-
-// ---------------------------------------------------------------------------
-// Validation helpers
-// ---------------------------------------------------------------------------
 
 function assertOneOf<T extends string>(value: unknown, fieldName: string, allowed: readonly T[]): asserts value is T {
   if (typeof value !== 'string' || !(allowed as readonly string[]).includes(value)) {
@@ -209,10 +197,6 @@ export function assertHeaderFooterPartTarget(
 
   assertNonEmptyString(target.refId, `${operationName}.target.refId`);
 }
-
-// ---------------------------------------------------------------------------
-// Execute wrappers
-// ---------------------------------------------------------------------------
 
 export function executeHeaderFootersList(
   adapter: HeaderFootersAdapter,

@@ -33,13 +33,13 @@ function isDiagnostic(value: unknown): value is Diagnostic {
   return typeof value === 'object' && value !== null && 'code' in value && 'filename' in value && 'labels' in value;
 }
 
-function runOxlint(cwd: string, paths: string[], plugin = PLUGIN): Diagnostic[] {
+function runOxlint(cwd: string, paths: string[], plugin = PLUGIN, rule: unknown = 'warn'): Diagnostic[] {
   writeFileSync(
     join(cwd, 'oxlintrc.json'),
     JSON.stringify({
       jsPlugins: [{ name: 'superdoc', specifier: plugin }],
       categories: { correctness: 'off' },
-      rules: { 'superdoc/no-comments': 'warn' },
+      rules: { 'superdoc/no-comments': rule },
     }),
   );
   const output = execFileSync(process.execPath, [OXLINT, '-c', 'oxlintrc.json', '--format=json', ...paths], {
@@ -58,7 +58,7 @@ function runOxlint(cwd: string, paths: string[], plugin = PLUGIN): Diagnostic[] 
   return parsed.diagnostics.filter(isDiagnostic);
 }
 
-function lintFiles(files: Record<string, string>): Map<string, number> {
+function lintFiles(files: Record<string, string>, rule: unknown = 'warn'): Map<string, number> {
   const dir = mkdtempSync(join(os.tmpdir(), 'oxlint-no-comments-'));
   try {
     for (const [name, source] of Object.entries(files)) {
@@ -66,7 +66,7 @@ function lintFiles(files: Record<string, string>): Map<string, number> {
       writeFileSync(join(dir, name), source);
     }
     const lines = new Map<string, number>(Object.keys(files).map((name) => [name, 0]));
-    for (const { code, filename, labels } of runOxlint(dir, Object.keys(files))) {
+    for (const { code, filename, labels } of runOxlint(dir, Object.keys(files), PLUGIN, rule)) {
       assert.equal(code, 'superdoc(no-comments)');
       const [label] = labels;
       if (label === undefined) throw new Error(`No span for ${filename}`);
@@ -81,9 +81,9 @@ function lintFiles(files: Record<string, string>): Map<string, number> {
   }
 }
 
-function countLines(cases: readonly (readonly [string, string, number])[]): void {
+function countLines(cases: readonly (readonly [string, string, number])[], rule: unknown = 'warn'): void {
   const files = Object.fromEntries(cases.map(([source, extension], index) => [`case-${index}.${extension}`, source]));
-  const lines = lintFiles(files);
+  const lines = lintFiles(files, rule);
   cases.forEach(([source, extension, expected], index) => {
     assert.equal(lines.get(`case-${index}.${extension}`), expected, JSON.stringify(source));
   });
@@ -376,4 +376,75 @@ test('JSDoc outside the public type surfaces still counts', () => {
   for (const file of ['a.ts', 'packages/superdoc/src/core/types/other.ts', 'packages/superdoc/src/core/SuperDoc.ts']) {
     assert.deepEqual(lintInPublicLayout(file, [source]), [2], file);
   }
+});
+
+test('isAllowedComment keeps comments that tools read: licenses, deprecations, coverage markers, and test environments', () => {
+  for (const text of [
+    '/*! @license MIT */',
+    '// Copyright 2026 Example',
+    '/** @deprecated Use g instead. */',
+    '/** @internal */',
+    '/* istanbul ignore next */',
+    '/* c8 ignore start */',
+    '/**\n * Runs in a browser.\n * @vitest-environment jsdom\n */',
+    '//# sourceMappingURL=index.js.map',
+  ]) {
+    assert.equal(isAllowedComment(facts(text, { standalone: false })), true, text);
+  }
+});
+
+test('isAllowedComment keeps typed JSDoc only in JavaScript', () => {
+  const typed = '/** @param {string} name */';
+  assert.equal(isAllowedComment(facts(typed, { inJavaScript: true })), true);
+  assert.equal(isAllowedComment(facts(typed, { inJavaScript: false })), false);
+  assert.equal(isAllowedComment(facts('/** Prose only. */', { inJavaScript: true })), false);
+});
+
+test('isAllowedComment keeps JSDoc on an export only when the option is on', () => {
+  assert.equal(isAllowedComment(facts('/** Public. */', { documentsPublicApi: true, publicApiJsdoc: true })), true);
+  assert.equal(isAllowedComment(facts('/** Public. */', { documentsPublicApi: true, publicApiJsdoc: false })), false);
+  assert.equal(isAllowedComment(facts('// Public.', { documentsPublicApi: true, publicApiJsdoc: true })), false);
+});
+
+test('publicApiJsdoc allows JSDoc on exports, type declarations, and their members, and nothing else', () => {
+  const rule = ['warn', { publicApiJsdoc: true }];
+  countLines(
+    [
+      ['/** Doc. */\nexport function f() {}\n', 'ts', 0],
+      ['/** Doc. */\nexport class A {\n  /** Doc. */\n  run(): void {}\n  /** Doc. */\n  value = 1;\n}\n', 'ts', 0],
+      ['/** Doc. */\nexport interface I {\n  /** Doc. */\n  a: string;\n}\n', 'ts', 0],
+      ['export const options = {\n  /** Doc. */\n  a: 1,\n};\n', 'ts', 0],
+      ['export enum E {\n  /** Doc. */\n  A,\n}\n', 'ts', 0],
+      ['/** Doc. */\nexport default function f() {}\n', 'ts', 0],
+      ['/** Doc. */\nfunction f() {}\nexport { f };\n', 'ts', 1],
+      ['export function f() {\n  /** Doc. */\n  const local = { a: 1 };\n  return local;\n}\n', 'ts', 1],
+      ['// Doc.\nexport function f() {}\n', 'ts', 1],
+      ['/** Doc. */\ninterface Events {\n  /** Doc. */\n  ready: () => void;\n}\nexport class A {}\n', 'ts', 0],
+      ['/** Doc. */\nconst local = 1;\nexport default local;\n', 'ts', 1],
+      ['/** File header. */\nimport { a } from "a";\nexport const b = a;\n', 'ts', 1],
+      [
+        'export function f() {\n  /** Doc. */\n  type Local = {\n    /** Doc. */\n    a: number;\n  };\n  return 1;\n}\n',
+        'ts',
+        2,
+      ],
+      ['export const f = () => ({\n  /** Doc. */\n  a: 1,\n});\n', 'ts', 1],
+      ['export const f = (x = {\n  /** Doc. */\n  b: 2,\n}) => x;\n', 'ts', 1],
+      ['export class K {\n  handler = () => ({\n    /** Doc. */\n    c: 3,\n  });\n}\n', 'ts', 1],
+      ['export const api = {\n  /** Doc. */\n  run() {\n    return 1;\n  },\n};\n', 'ts', 0],
+      ['export function f(options: {\n  /** Doc. */\n  a: number;\n}) {\n  return options;\n}\n', 'ts', 0],
+      ['/** Doc. */\nexport { f } from "./f";\n', 'ts', 0],
+    ],
+    rule,
+  );
+  countLines([['/** Doc. */\nexport function f() {}\n', 'ts', 1]]);
+});
+
+test('typed JSDoc is free in JavaScript files and counts in TypeScript files', () => {
+  countLines([
+    ['/** @param {string} a */\nexport function f(a) {}\n', 'mjs', 0],
+    ['/** @type {number} */\nconst n = 1;\nexport default n;\n', 'js', 0],
+    ['/** Prose only. */\nexport function f(a) {}\n', 'mjs', 1],
+    ['/** @param a The name. */\nexport function f(a: string) {}\n', 'ts', 1],
+    ['<script setup lang="ts">\n/** @type {number} */\nconst n = 1;\n</script>\n', 'vue', 1],
+  ]);
 });

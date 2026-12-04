@@ -1,13 +1,3 @@
-/**
- * Types for the `query.match` operation: deterministic matching with
- * strict cardinality semantics for mutation targeting and agent planning.
- *
- * Canonical hierarchy: match → blocks → runs.
- * Every run includes explicit styles. Every level has a scoped ref.
- *
- * See plans/query-match-blocks-runs-plan.md for design decisions D1–D20.
- */
-
 import type { BlockNodeAddress, BlockNodeType, NodeAddress } from './base.js';
 import type { SelectionTarget, TextCoordinateSpace } from './address.js';
 import type { TextSelector, NodeSelector } from './query.js';
@@ -17,10 +7,6 @@ import type { StoryLocator } from './story.types.js';
 import type { StyleCatalogPreviewSources } from '../styles/catalog.js';
 
 export type CardinalityRequirement = 'any' | 'first' | 'last' | 'exactlyOne' | 'all';
-
-// ---------------------------------------------------------------------------
-// Snippet context
-// ---------------------------------------------------------------------------
 
 /** Maximum total length for a match snippet (D11). */
 export const SNIPPET_MAX_LENGTH = 500;
@@ -39,10 +25,6 @@ export interface HighlightRange {
   start: number;
   end: number;
 }
-
-// ---------------------------------------------------------------------------
-// Match styles (D1, D15)
-// ---------------------------------------------------------------------------
 
 /** Direct toggle states: what the run explicitly declares at run level. */
 export interface MatchDirectStyles {
@@ -101,10 +83,6 @@ export interface MatchStyle {
   fontSizePt?: number;
 }
 
-// ---------------------------------------------------------------------------
-// Run (D1, D4, D10a)
-// ---------------------------------------------------------------------------
-
 /**
  * A contiguous span of text within a block sharing identical mark-signature.
  *
@@ -128,10 +106,6 @@ export interface MatchRun {
   /** Run-scoped ephemeral ref (V3, scope: 'run'). */
   ref: string;
 }
-
-// ---------------------------------------------------------------------------
-// Block (D1, D5, D10)
-// ---------------------------------------------------------------------------
 
 /**
  * A single block's participation in a logical match.
@@ -166,10 +140,6 @@ export interface MatchBlock {
    */
   runs: MatchRun[];
 }
-
-// ---------------------------------------------------------------------------
-// Match domain types: discovery-standardized (C1)
-// ---------------------------------------------------------------------------
 
 /**
  * Domain fields for a text-selector match.
@@ -233,10 +203,6 @@ export type TextMatchItem = DiscoveryItem<TextMatchDomain>;
 /** Node match item (blocks.length === 0). */
 export type NodeMatchItem = DiscoveryItem<NodeMatchDomain>;
 
-// ---------------------------------------------------------------------------
-// Query-level metadata (§4.3)
-// ---------------------------------------------------------------------------
-
 /**
  * Why `styles.effective` could not be fully resolved for a match result.
  *
@@ -271,10 +237,6 @@ export interface QueryMatchMeta {
   /** Reasons the result is not fully resolved. Absent when there are none. */
   diagnostics?: QueryMatchDiagnostic[];
 }
-
-// ---------------------------------------------------------------------------
-// Input / Output
-// ---------------------------------------------------------------------------
 
 export interface QueryMatchInput {
   /** Selector for query.match. Text selectors may opt into deleted tracked text via `includeDeletedText`. */

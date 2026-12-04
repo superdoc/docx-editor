@@ -71,3 +71,22 @@ flow from [Load and save](/editor/load-and-save-documents) to persist them.
 
 Use [custom search controls](/editor/custom-ui/search) when your application should render the search surface. Use
 [Document API queries](/document-api/query-content) when code needs document targets instead of a visual search session.
+
+## Change search text
+
+Set `locale` to choose the reader's language. To replace a built-in label from your version's translation catalog, pass
+`translations` to `new SuperDoc()`.
+
+These entries set the Search button's toolbar label in English and Portuguese:
+
+<include>../../../../snippets/editor/search-translations.ts</include>
+
+Pass `translations` next to `ui`, not inside it: `new SuperDoc({ translations, ui: { search: true } })`. In React, pass it as
+the `translations` prop.
+
+Use `ui.search.strings` to customize the Search dialog text. For example, `ui: { search: { strings: { noResults: 'No matches' } } }`
+sets the no-results text for every reader. To vary that text by language, pass the value from your application's
+translations for the reader's language. If `SuperDocTranslations` in your version includes a key for the same label,
+remove the corresponding `ui.search.strings` entry before moving the label to `translations`.
+
+See [Localization reference](/editor/localization/reference#which-value-wins) for the order SuperDoc uses to choose a label.

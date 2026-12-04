@@ -1,10 +1,3 @@
-// Editor runtime registry + active routing unit tests.
-//
-// Uses fake v2 runtimes from the editor runtime boundary conformance fixtures so
-// the registry is exercised against real contract shapes WITHOUT importing any
-// concrete editor implementation. Real adapter wiring is owned by the editor
-// runtime boundary.
-
 import { describe, expect, it, vi } from 'vite-plus/test';
 import { EditorRuntimeRegistry } from './editor-runtime-registry.js';
 import type { EditorRuntimeRegistryActiveChange } from './editor-runtime-registry.js';
@@ -55,7 +48,6 @@ describe('EditorRuntimeRegistry  -  register / unregister', () => {
     registry.register(createFakeV2Runtime({ id: 'a', root }));
     expect(registry.unregister('a')).toBe(true);
     expect(registry.get('a')).toBeNull();
-    // id + root are free again
     expect(() => registry.register(createFakeV2Runtime({ id: 'a', root }))).not.toThrow();
   });
 });
@@ -124,7 +116,6 @@ describe('EditorRuntimeRegistry  -  active routing', () => {
     registry.register(a);
     registry.register(b);
 
-    // Simulate a focus landing inside root B (e.g. a descendant element).
     const innerB = document.createElement('span');
     rootB.appendChild(innerB);
     const resolved = registry.resolveFromEventTarget(innerB);
@@ -164,7 +155,6 @@ describe('EditorRuntimeRegistry  -  active routing', () => {
 
     registry.unregister('a');
 
-    // Active is cleared, NOT promoted to the remaining runtime b.
     expect(registry.getActive()).toBeNull();
     expect(registry.getActiveId()).toBeNull();
     expect(changes).toEqual([
@@ -212,7 +202,6 @@ describe('EditorRuntimeRegistry  -  compatibility projection on active change', 
     registry.subscribe((c) => (change = c));
     registry.setActive('a', 'focus');
     expect(change).not.toBeNull();
-    // The fake v2 runtime returns an inert facade marker.
     expect(change!.legacyEditorProjection).toEqual(a.getLegacyEditorProjection!());
     expect(change!.legacyEditorProjection).not.toBeNull();
   });
@@ -317,7 +306,6 @@ describe('EditorRuntimeRegistry  -  subscription lifecycle', () => {
     registry.clear();
     expect(registry.getAll()).toEqual([]);
     expect(registry.getActive()).toBeNull();
-    // After clear, the old subscriber receives nothing because the set was cleared.
     registry.register(createFakeV2Runtime({ id: 'b' }));
     registry.setActive('b', 'focus');
     expect(listener).not.toHaveBeenCalled();

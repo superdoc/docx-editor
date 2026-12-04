@@ -18,7 +18,6 @@ type SaveFilePickerWindow = Window & {
   }>;
 };
 
-// Renders native font selectors backed by the active SuperDoc selection.
 function FontControls() {
   const ui = useSuperDocUI();
   const fontState = useSuperDocCommand('font-family');
@@ -31,7 +30,6 @@ function FontControls() {
     sizeState.value ?? sizes.find((size) => size.value === '12')?.value ?? sizes[0]?.value ?? '12',
   );
 
-  // Preserves the editor selection while focus moves into a native select.
   const preserveSelection = () => {
     selectionCapture.current = ui?.selection.capture() ?? null;
   };
@@ -73,7 +71,6 @@ function FontControls() {
   );
 }
 
-// Hosts document actions, naming, mode selection, and formatting controls.
 export function Topbar({
   documentName,
   onNewDocument,
@@ -97,7 +94,6 @@ export function Topbar({
 
   useEffect(() => setNameDraft(documentName), [documentName]);
 
-  // Persists a non-empty inline document-name edit.
   const saveName = async () => {
     const nextName = nameDraft.trim();
     if (!nextName) {
@@ -112,13 +108,11 @@ export function Topbar({
     }
   };
 
-  // Exports the active document through the SuperDoc host.
   const exportDocument = async (exportedName = documentName.replace(/\.docx$/i, '')) => {
     if (!host || !('export' in host) || typeof host.export !== 'function') return;
     await host.export({ exportType: ['docx'], exportedName });
   };
 
-  // Validates a native file selection before creating an uploaded room.
   const uploadDocument = (file: File | undefined) => {
     if (!file) return;
     if (!file.name.toLowerCase().endsWith('.docx')) {
@@ -130,7 +124,6 @@ export function Topbar({
     if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
-  // Uses the native save picker when available and falls back to a download.
   const saveDocumentAs = async () => {
     if (!ui) return;
     const picker = (window as SaveFilePickerWindow).showSaveFilePicker;
@@ -169,7 +162,6 @@ export function Topbar({
     'save-as': () => void saveDocumentAs(),
   };
 
-  // Dispatches the selected File menu command.
   const chooseFileAction = (action: string) => fileActions[action]?.();
 
   return (

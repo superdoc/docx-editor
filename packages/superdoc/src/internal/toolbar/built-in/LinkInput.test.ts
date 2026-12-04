@@ -325,7 +325,6 @@ describe('LinkInput', () => {
 
     expect(restoreSelection).toHaveBeenCalledTimes(1);
     expect(execute).toHaveBeenCalledTimes(1);
-    // Restore must run first so the command targets the highlighted text.
     expect(calls).toEqual(['restore', 'execute']);
   });
 
@@ -347,8 +346,6 @@ describe('LinkInput', () => {
     });
 
     await wrapper.vm.$nextTick();
-    // A pasted URL with a leading space must not get "https://" prepended onto a
-    // value that already carries a scheme.
     await wrapper.get('input[name="link"]').setValue(' https://superdoc.dev');
     await wrapper.get('[data-item="btn-link-apply"]').trigger('click');
 

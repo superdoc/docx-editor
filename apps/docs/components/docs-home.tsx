@@ -27,14 +27,6 @@ export function DocsHome() {
         <div className={styles.heroActions}>
           <CopyCommand command='npm install superdoc' />
         </div>
-        {/* A v1 reader arrives here from an archived link or an old bookmark and
-            needs a different first page than someone starting fresh. */}
-        <p className={styles.heroUpgrade}>
-          Upgrading from v1?{' '}
-          <Link href='/editor/migrate-from-v1/overview'>
-            Read the migration guide <span aria-hidden='true'>→</span>
-          </Link>
-        </p>
       </header>
 
       <div className={styles.content}>

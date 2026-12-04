@@ -48,7 +48,7 @@ describe('pm-range', () => {
           fontFamily: 'Arial',
           fontSize: 14,
           pmStart: 10,
-          pmEnd: 12, // stale/incorrect; should be pmStart + text.length
+          pmEnd: 12,
         },
       ],
     };
@@ -98,7 +98,6 @@ describe('pm-range', () => {
           variant: 'text',
           displayLabel: 'Field',
           pmStart: 5,
-          // pmEnd intentionally omitted
         },
       ],
     };
@@ -126,7 +125,6 @@ describe('pm-range', () => {
           width: 10,
           height: 10,
           pmStart: 2,
-          // pmEnd intentionally omitted
         } as unknown as ParagraphBlock['runs'][number],
       ],
     };
@@ -154,7 +152,6 @@ describe('pm-range', () => {
           variant: 'text',
           displayLabel: 'Field',
           pmStart: 6,
-          // pmEnd intentionally omitted
         },
       ],
     };
@@ -167,7 +164,6 @@ describe('pm-range', () => {
     expect(computeFragmentPmRange(block, lines, 0, 2)).toEqual({ pmStart: 1, pmEnd: 7 });
   });
 
-  // Edge case tests
   it('returns empty range for empty lines', () => {
     const block: ParagraphBlock = {
       kind: 'paragraph',
@@ -196,7 +192,6 @@ describe('pm-range', () => {
       ],
     };
 
-    // Line references non-existent run
     const line = makeLine({ fromRun: 5, fromChar: 0, toRun: 10, toChar: 0 });
     const result = computeLinePmRange(block, line);
 
@@ -212,7 +207,6 @@ describe('pm-range', () => {
           text: 'Hello',
           fontFamily: 'Arial',
           fontSize: 14,
-          // pmStart intentionally omitted
         } as ParagraphBlock['runs'][number],
       ],
     };
@@ -262,7 +256,6 @@ describe('pm-range', () => {
     const line = makeLine({ fromRun: 0, fromChar: 0, toRun: 2, toChar: 0 });
     const result = computeLinePmRange(block, line);
 
-    // Should span from first atomic run to last
     expect(result.pmStart).toBe(1);
     expect(result.pmEnd).toBe(4);
   });
@@ -283,7 +276,7 @@ describe('pm-range', () => {
     };
 
     const lines: Line[] = [
-      makeLine({ fromRun: 0, fromChar: 0, toRun: 0, toChar: 0 }), // empty line
+      makeLine({ fromRun: 0, fromChar: 0, toRun: 0, toChar: 0 }),
       makeLine({ fromRun: 0, fromChar: 0, toRun: 0, toChar: 11 }),
     ];
 
@@ -313,7 +306,7 @@ describe('pm-range', () => {
       const result = computeLinePmRange(block, line);
 
       expect(result.pmStart).toBe(5);
-      expect(result.pmEnd).toBe(6); // atomic runs have size 1
+      expect(result.pmEnd).toBe(6);
     });
   });
 

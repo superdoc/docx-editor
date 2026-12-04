@@ -1,4 +1,4 @@
-# Build artifact: written per-scenario by typecheck-matrix.mjs
+# Build artifact: written per-scenario by typecheck-matrix.mts
 tsconfig.matrix.json
 src/docs-snippets/
 

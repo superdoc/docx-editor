@@ -1,28 +1,11 @@
-/**
- * Body-canonical parity contract tests.
- *
- * Rule: This file contains ONLY assertions that must match between body
- * and table-cell rendering. If a test reveals a difference, it belongs in
- * renderer-known-divergences.test.ts, not here.
- *
- * Comparison is at line level (both paths call renderLine). Fragment-level
- * DOM structure is intentionally different.
- */
-
 import { describe, it, expect, beforeEach } from 'vite-plus/test';
 import { createTestPainter as createDomPainter } from './_test-utils.js';
 import type { FlowBlock, Measure, Layout, ParagraphMeasure, Line, Run } from '@superdoc/contracts';
 import { normalizeLines, type NormalizedLine } from './test-utils/normalize-line.js';
 
-// ---------------------------------------------------------------------------
-// Shared fixture builders
-// ---------------------------------------------------------------------------
-
-/** Multi-word text for justify tests — multiple spaces so wordSpacing is non-zero. */
 const JUSTIFY_TEXT = 'The quick brown fox jumps over';
 const JUSTIFY_TEXT_LEN = JUSTIFY_TEXT.length;
 
-/** Line width intentionally smaller than fragment width to force word-spacing. */
 const LINE_WIDTH = 150;
 const FRAGMENT_WIDTH = 300;
 
@@ -49,9 +32,6 @@ function makeLine(fromChar: number, toChar: number, overrides?: Partial<Line>): 
   };
 }
 
-/**
- * Create body paragraph block + measure + layout.
- */
 function bodyFixtures(opts: {
   text?: string;
   runs?: Run[];
@@ -102,10 +82,6 @@ function bodyFixtures(opts: {
   return { blocks: [block], measures: [measure], layout };
 }
 
-/**
- * Create table-cell paragraph with identical content.
- * The paragraph is nested inside a table cell.
- */
 function tableCellFixtures(opts: { text?: string; runs?: Run[]; attrs?: Record<string, unknown>; lines?: Line[] }) {
   const text = opts.text ?? 'Hello world';
   const runs = opts.runs ?? makeRuns(text);
@@ -191,10 +167,6 @@ function renderAndNormalize(fixtures: { blocks: FlowBlock[]; measures: Measure[]
   painter.paint(fixtures.layout, container);
   return normalizeLines(container);
 }
-
-// ---------------------------------------------------------------------------
-// Tests
-// ---------------------------------------------------------------------------
 
 describe('body vs table-cell line-level parity', () => {
   describe('run style equivalence', () => {
@@ -293,7 +265,6 @@ describe('body vs table-cell line-level parity', () => {
       const tableLines = renderAndNormalize(tableCellFixtures(opts));
 
       expect(bodyLines.length).toBe(tableLines.length);
-      // Guard against vacuous pass: both paths must produce at least one run with an href
       expect(bodyLines[0]!.runs.length).toBeGreaterThan(0);
       expect(bodyLines[0]!.runs[0]!.href).toBe('https://example.com');
       for (let i = 0; i < bodyLines.length; i++) {
@@ -308,9 +279,6 @@ describe('body vs table-cell line-level parity', () => {
   });
 
   describe('justify last-line matrix — body vs table-cell must match', () => {
-    // All justify tests use multi-word text with line.width < fragment.width
-    // so wordSpacing is forced non-zero when justify is active.
-
     it('single-line justify paragraph: last line skips justify in both', () => {
       const opts = {
         text: JUSTIFY_TEXT,
@@ -322,7 +290,6 @@ describe('body vs table-cell line-level parity', () => {
 
       expect(bodyLines.length).toBe(1);
       expect(tableLines.length).toBe(1);
-      // Single line = last line → no justify
       expect(bodyLines[0]!.wordSpacing).toBe('');
       expect(tableLines[0]!.wordSpacing).toBe('');
     });
@@ -340,7 +307,6 @@ describe('body vs table-cell line-level parity', () => {
 
       expect(bodyLines.length).toBe(2);
       expect(tableLines.length).toBe(2);
-      // Non-last line should be justified with matching wordSpacing
       expect(bodyLines[0]!.wordSpacing).not.toBe('');
       expect(tableLines[0]!.wordSpacing).not.toBe('');
       expect(bodyLines[0]!.wordSpacing).toBe(tableLines[0]!.wordSpacing);
@@ -357,7 +323,6 @@ describe('body vs table-cell line-level parity', () => {
       const bodyLines = renderAndNormalize(bodyFixtures(opts));
       const tableLines = renderAndNormalize(tableCellFixtures(opts));
 
-      // Last line → no justify in both
       expect(bodyLines[1]!.wordSpacing).toBe('');
       expect(tableLines[1]!.wordSpacing).toBe('');
     });
@@ -380,7 +345,6 @@ describe('body vs table-cell line-level parity', () => {
 
       expect(bodyLines.length).toBe(2);
       expect(tableLines.length).toBe(2);
-      // lineBreak ending means last line IS justified
       expect(bodyLines[1]!.wordSpacing).not.toBe('');
       expect(tableLines[1]!.wordSpacing).not.toBe('');
       expect(bodyLines[1]!.wordSpacing).toBe(tableLines[1]!.wordSpacing);
@@ -389,10 +353,6 @@ describe('body vs table-cell line-level parity', () => {
 
   describe('continuation fragment justify (body-only baseline)', () => {
     it('body continuation fragment: all lines justified when continuesOnNext=true', () => {
-      // Body-only: fragment with continuesOnNext=true, alignment: 'justify'
-      // NOT a cross-context parity assertion. Table-cell uses isLastLine (passed by
-      // table cell renderer) instead of fragment.continuesOnNext, so multi-fragment
-      // continuation is not directly comparable between contexts.
       const halfLen = Math.floor(JUSTIFY_TEXT_LEN / 2);
       const lines = [makeLine(0, halfLen), makeLine(halfLen, JUSTIFY_TEXT_LEN)];
       const opts = {
@@ -404,7 +364,6 @@ describe('body vs table-cell line-level parity', () => {
       const bodyLines = renderAndNormalize(bodyFixtures(opts));
 
       expect(bodyLines.length).toBe(2);
-      // When continuesOnNext=true, even the last line of this fragment is justified
       expect(bodyLines[0]!.wordSpacing).not.toBe('');
       expect(bodyLines[1]!.wordSpacing).not.toBe('');
     });

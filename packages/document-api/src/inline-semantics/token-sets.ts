@@ -1,16 +1,4 @@
 /**
- * OOXML token acceptance sets: strict, case-sensitive, per-property.
- *
- * These are the exhaustive sets of accepted values for inline property tokens.
- * Any value not in these sets is an invalid token and must produce a structured
- * diagnostic (import) or error (runtime).
- */
-
-// ---------------------------------------------------------------------------
-// ST_OnOff (bold, italic, strike)
-// ---------------------------------------------------------------------------
-
-/**
  * Accepted `w:val` values for ST_OnOff properties (case-sensitive, per OOXML spec).
  * Absent `w:val` (bare element like `<w:b/>`) normalizes to ON: handled by parsers, not here.
  */
@@ -25,10 +13,6 @@ export const ST_ON_OFF_ON_VALUES: ReadonlySet<string> = new Set(['true', '1', 'o
 
 /** ST_OnOff values that normalize to OFF. */
 export const ST_ON_OFF_OFF_VALUES: ReadonlySet<string> = new Set(['false', '0', 'off']);
-
-// ---------------------------------------------------------------------------
-// ST_Underline (underline w:val)
-// ---------------------------------------------------------------------------
 
 /**
  * Accepted `w:val` values for ST_Underline (exhaustive, case-sensitive).
@@ -60,10 +44,6 @@ export type StUnderlineValue = (typeof ST_UNDERLINE_VALUES)[number];
 /** Runtime set for O(1) ST_Underline validation. */
 export const ST_UNDERLINE_VALUE_SET: ReadonlySet<string> = new Set(ST_UNDERLINE_VALUES);
 
-// ---------------------------------------------------------------------------
-// ST_ThemeColor (underline rich attrs: w:themeColor)
-// ---------------------------------------------------------------------------
-
 /**
  * Accepted values for ST_ThemeColor (exhaustive, case-sensitive, per ECMA-376 §17.18.97).
  */
@@ -91,10 +71,6 @@ export type StThemeColorValue = (typeof ST_THEME_COLOR_VALUES)[number];
 
 /** Runtime set for O(1) ST_ThemeColor validation. */
 export const ST_THEME_COLOR_VALUE_SET: ReadonlySet<string> = new Set(ST_THEME_COLOR_VALUES);
-
-// ---------------------------------------------------------------------------
-// ST_HighlightColor (w:highlight)
-// ---------------------------------------------------------------------------
 
 /**
  * Accepted `w:val` values for `w:highlight`. A closed enumeration, unlike a

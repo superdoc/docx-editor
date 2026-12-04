@@ -17,7 +17,7 @@
  * When a new TYPE-ONLY root export lands (inDts true, inEsm/inCjs false
  * in the classification), add a corresponding
  * `import { X } from 'superdoc';` + `const _real_X: AssertNotAny<X> = true;`
- * line below. The `check-all-public-types-fixture.mjs` gate derives the
+ * line below. The `check-all-public-types-fixture.mts` gate derives the
  * expected assertion set from the classification artifact and fails CI
  * if any type-only export is missing here, so you cannot silently land a
  * new root type without any-collapse coverage. The SD-2842 matrix
@@ -44,6 +44,9 @@ import type {
   CanPerformPermissionParams,
   CollaborationConfig,
   V2CollaborationConfig,
+  CommentAction,
+  CommentActionResult,
+  CommentActionSelection,
   CommentAddress,
   CommentInteractionConfig,
   CommentInteractionLevel,
@@ -135,6 +138,10 @@ import type {
   ToolbarCustomItemSelectContext,
   ToolbarCustomItemSelectHandler,
   BuiltInCommandId,
+  BuiltInKeyboardShortcut,
+  BuiltInKeyboardShortcutBindingId,
+  BuiltInKeyboardShortcutCommandId,
+  KeyboardShortcutsConfig,
   ToolbarCommandId,
   ToolbarCustomButtonContext,
   ToolbarCustomButtonCommand,
@@ -145,6 +152,9 @@ import type {
   ToolbarDropdownOption,
   ToolbarFontOption,
   TrackChangeHighlightColors,
+  ContentControlBlockBoxOptions,
+  ContentControlInlineBoxOptions,
+  ContentControlPresentation,
   ContentControlsConfig,
   LinkPopoverConfig,
   LinkPopoverContext,
@@ -198,6 +208,9 @@ import type {
   SuperDocCollaborationConnectionChangePayload,
   SuperDocCollaborationConnectionKind,
   SuperDocCollaborationConnectionState,
+  SuperDocCollaborationScope,
+  SuperDocCollaborationSessionState,
+  SuperDocCollaborationSessionChangePayload,
   SuperDocCommandApi,
   SuperDocCommandExecuteContext,
   SuperDocCommandState,
@@ -273,6 +286,7 @@ import type {
   SuperDocTelemetryConfig,
   SuperDocTextAddress,
   SuperDocTextTarget,
+  SuperDocTranslations,
   SuperDocUI,
   SuperDocViewportChangePayload,
   SuperDocViewportMetrics,
@@ -417,7 +431,24 @@ const _real_LayoutFragment: AssertNotAny<LayoutFragment> = true;
 const _real_LayoutMetrics: AssertNotAny<LayoutMetrics> = true;
 const _real_LayoutMode: AssertNotAny<LayoutMode> = true;
 const _real_LayoutPage: AssertNotAny<LayoutPage> = true;
+const _real_CommentAction: AssertNotAny<CommentAction> = true;
+const _real_CommentActionResult: AssertNotAny<CommentActionResult> = true;
+const _real_CommentActionSelection: AssertNotAny<CommentActionSelection> = true;
 const _real_CommentsConfig: AssertNotAny<CommentsConfig> = true;
+type ConfiguredCommentAction = NonNullable<CommentsConfig['onAction']>;
+const _commentActionHandler: ConfiguredCommentAction = async (action: CommentAction): Promise<CommentActionResult> => {
+  if (action.type === 'create') {
+    const selection: CommentActionSelection = action.selection;
+    if ('trackedChangeId' in selection.target) return { status: 'allow' };
+    const proof: string | undefined = selection.target.captureState;
+    return proof ? { status: 'handled', commentId: action.actionId } : { status: 'cancel' };
+  }
+  return { status: 'allow' };
+};
+const _handlerReceivesPublicAction: CommentAction extends Parameters<ConfiguredCommentAction>[0] ? true : never = true;
+const _handlerReturnsPublicDecision: Awaited<ReturnType<ConfiguredCommentAction>> extends CommentActionResult
+  ? true
+  : never = true;
 const _real_ToolbarCustomButton: AssertNotAny<ToolbarCustomButton> = true;
 const _real_ToolbarCustomButtonCommandId: AssertNotAny<ToolbarCustomButtonCommandId> = true;
 const _real_ToolbarConfig: AssertNotAny<ToolbarConfig> = true;
@@ -445,6 +476,9 @@ const _real_ToolbarCustomSeparatorItem: AssertNotAny<ToolbarCustomSeparatorItem>
 const _real_ToolbarDropdownOption: AssertNotAny<ToolbarDropdownOption> = true;
 const _real_ToolbarFontOption: AssertNotAny<ToolbarFontOption> = true;
 const _real_TrackChangeHighlightColors: AssertNotAny<TrackChangeHighlightColors> = true;
+const _real_ContentControlBlockBoxOptions: AssertNotAny<ContentControlBlockBoxOptions> = true;
+const _real_ContentControlInlineBoxOptions: AssertNotAny<ContentControlInlineBoxOptions> = true;
+const _real_ContentControlPresentation: AssertNotAny<ContentControlPresentation> = true;
 const _real_ContentControlsConfig: AssertNotAny<ContentControlsConfig> = true;
 const _real_LinkPopoverConfig: AssertNotAny<LinkPopoverConfig> = true;
 const _real_LinkPopoverContext: AssertNotAny<LinkPopoverContext> = true;
@@ -573,6 +607,7 @@ const _real_SuperDocInlineBoxOptions: AssertNotAny<SuperDocInlineBoxOptions> = t
 const _real_SuperDocTelemetryConfig: AssertNotAny<SuperDocTelemetryConfig> = true;
 const _real_SuperDocTextAddress: AssertNotAny<SuperDocTextAddress> = true;
 const _real_SuperDocTextTarget: AssertNotAny<SuperDocTextTarget> = true;
+const _real_SuperDocTranslations: AssertNotAny<SuperDocTranslations> = true;
 const _real_SuperDocUI: AssertNotAny<SuperDocUI> = true;
 const _real_SuperDocViewportChangePayload: AssertNotAny<SuperDocViewportChangePayload> = true;
 const _real_SuperDocViewportMetrics: AssertNotAny<SuperDocViewportMetrics> = true;
@@ -645,6 +680,9 @@ const _real_PageMetricsSnapshot: AssertNotAny<PageMetricsSnapshot> = true;
 
 import type {
   BlockChange,
+  ChangeAction,
+  ChangeActionData,
+  ChangeActionScope,
   ChangeActor,
   ChangeCause,
   ChangeProvenance,
@@ -654,6 +692,9 @@ import type {
   UserClaimContext,
 } from 'superdoc';
 const _real_BlockChange: AssertNotAny<BlockChange> = true;
+const _real_ChangeAction: AssertNotAny<ChangeAction> = true;
+const _real_ChangeActionData: AssertNotAny<ChangeActionData> = true;
+const _real_ChangeActionScope: AssertNotAny<ChangeActionScope> = true;
 const _real_ChangeActor: AssertNotAny<ChangeActor> = true;
 const _real_ChangeCause: AssertNotAny<ChangeCause> = true;
 const _real_ChangeProvenance: AssertNotAny<ChangeProvenance> = true;
@@ -661,3 +702,16 @@ const _real_ChangeRecord: AssertNotAny<ChangeRecord> = true;
 const _real_ChangesConfig: AssertNotAny<ChangesConfig> = true;
 const _real_UserClaim: AssertNotAny<UserClaim> = true;
 const _real_UserClaimContext: AssertNotAny<UserClaimContext> = true;
+
+import type { EditorRendering, RenderHealthSnapshot, RenderHealthStatus } from 'superdoc';
+const _real_EditorRendering: AssertNotAny<EditorRendering> = true;
+const _real_RenderHealthSnapshot: AssertNotAny<RenderHealthSnapshot> = true;
+const _real_RenderHealthStatus: AssertNotAny<RenderHealthStatus> = true;
+
+const _real_SuperDocCollaborationScope: AssertNotAny<SuperDocCollaborationScope> = true;
+const _real_SuperDocCollaborationSessionState: AssertNotAny<SuperDocCollaborationSessionState> = true;
+const _real_SuperDocCollaborationSessionChangePayload: AssertNotAny<SuperDocCollaborationSessionChangePayload> = true;
+const _real_BuiltInKeyboardShortcut: AssertNotAny<BuiltInKeyboardShortcut> = true;
+const _real_BuiltInKeyboardShortcutBindingId: AssertNotAny<BuiltInKeyboardShortcutBindingId> = true;
+const _real_BuiltInKeyboardShortcutCommandId: AssertNotAny<BuiltInKeyboardShortcutCommandId> = true;
+const _real_KeyboardShortcutsConfig: AssertNotAny<KeyboardShortcutsConfig> = true;

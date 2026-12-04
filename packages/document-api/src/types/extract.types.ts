@@ -1,9 +1,5 @@
 import type { CommentStatus, TrackChangeType, TrackChangeWordRevisionIds } from './index.js';
 
-// ---------------------------------------------------------------------------
-// extract
-// ---------------------------------------------------------------------------
-
 /**
  * Table coordinates for an {@link ExtractBlock} that lives inside a table cell.
  *

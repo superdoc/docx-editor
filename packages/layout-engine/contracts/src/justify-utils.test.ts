@@ -233,8 +233,6 @@ describe('calculateJustifySpacing', () => {
       spaceCount: 5,
       shouldJustify: true,
     };
-    // slack = 500 - 400 = 100
-    // spacing = 100 / 5 = 20
     expect(calculateJustifySpacing(params)).toBe(20);
   });
 
@@ -245,8 +243,6 @@ describe('calculateJustifySpacing', () => {
       spaceCount: 5,
       shouldJustify: true,
     };
-    // slack = 500 - 510 = -10
-    // spacing = -10 / 5 = -2
     expect(calculateJustifySpacing(params)).toBe(-2);
   });
 
@@ -257,8 +253,6 @@ describe('calculateJustifySpacing', () => {
       spaceCount: 1,
       shouldJustify: true,
     };
-    // slack = 500 - 450 = 50
-    // spacing = 50 / 1 = 50
     expect(calculateJustifySpacing(params)).toBe(50);
   });
 
@@ -269,8 +263,6 @@ describe('calculateJustifySpacing', () => {
       spaceCount: 5,
       shouldJustify: true,
     };
-    // slack = 500 - 500 = 0
-    // spacing = 0 / 5 = 0
     expect(calculateJustifySpacing(params)).toBe(0);
   });
 
@@ -281,8 +273,6 @@ describe('calculateJustifySpacing', () => {
       spaceCount: 7,
       shouldJustify: true,
     };
-    // slack = 500 - 400 = 100
-    // spacing = 100 / 7 = 14.285714...
     expect(calculateJustifySpacing(params)).toBeCloseTo(14.285714, 5);
   });
 
@@ -293,8 +283,6 @@ describe('calculateJustifySpacing', () => {
       spaceCount: 2,
       shouldJustify: true,
     };
-    // slack = 500 - 100 = 400
-    // spacing = 400 / 2 = 200
     expect(calculateJustifySpacing(params)).toBe(200);
   });
 
@@ -305,8 +293,6 @@ describe('calculateJustifySpacing', () => {
       spaceCount: 10,
       shouldJustify: true,
     };
-    // slack = 500 - 498 = 2
-    // spacing = 2 / 10 = 0.2
     expect(calculateJustifySpacing(params)).toBe(0.2);
   });
 
@@ -317,22 +303,16 @@ describe('calculateJustifySpacing', () => {
       spaceCount: 25,
       shouldJustify: true,
     };
-    // slack = 500 - 495 = 5
-    // spacing = 5 / 25 = 0.2
     expect(calculateJustifySpacing(params)).toBe(0.2);
   });
 
   it('calculates spacing correctly with realistic values', () => {
-    // Realistic example: 468px available (8.5" - 1" margins at 72dpi)
-    // Line is 450px wide with 8 spaces
     const params: CalculateJustifySpacingParams = {
       lineWidth: 450,
       availableWidth: 468,
       spaceCount: 8,
       shouldJustify: true,
     };
-    // slack = 468 - 450 = 18
-    // spacing = 18 / 8 = 2.25
     expect(calculateJustifySpacing(params)).toBe(2.25);
   });
 
@@ -419,7 +399,6 @@ describe('getFirstLineIndentOffset', () => {
 
 describe('adjustAvailableWidthForTextIndent', () => {
   it('widens for negative offset (hanging indent) regardless of maxWidth', () => {
-    // offset=-160 means hanging indent: availableWidth should increase
     expect(adjustAvailableWidthForTextIndent(308, -160, 468)).toBe(468);
   });
 

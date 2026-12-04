@@ -52,7 +52,6 @@ const fragment = {
   },
 };
 
-// Parameter and return proofs for the synchronous public Document API.
 const htmlInput: Parameters<DocumentApi['htmlToFragment']>[0] = { html: '<p>Canonical content</p>' };
 const markdownInput: Parameters<DocumentApi['markdownToFragment']>[0] = { markdown: 'Canonical content' };
 const htmlResult: ReturnType<DocumentApi['htmlToFragment']> = doc.htmlToFragment(htmlInput);
@@ -119,7 +118,6 @@ const richReplace = doc.replace(
 const fragmentReplace = doc.replace({ content: fragment, target: paragraph });
 const refReplace = doc.replace({ type: 'html', value: '<p>Ref replacement</p>', ref: 'v2-text:opaque' });
 
-// Every phase-1 result shape exposes the effective mode without requiring it.
 const modeOf = (result: { appliedChangeMode?: 'direct' | 'tracked' }) => result.appliedChangeMode;
 const deleteReceipt = doc.delete({ target: selection });
 const formatReceipt = doc.format.apply({ target: selection, inline: { bold: true } });
@@ -158,8 +156,6 @@ const invokedTrackedInsert: ReturnType<DocumentApi['invoke']> = doc.invoke({
   options: { changeMode: 'tracked' },
 });
 
-// A parsed rich clipboard fragment is a reusable transport value, including
-// every block and inline shape emitted by the shared HTML converter.
 const parsedClipboard = doc.clipboard.parse({
   source: 'api',
   items: [
@@ -223,7 +219,6 @@ for (const receipt of [
   void [txId, entityId, sourcePath, conversionFormat, receipt.affectedStories, receipt.textRangeShifts];
 }
 
-// BrowserDocumentApi recursively maps the same calls and result shapes to MaybePromise leaves.
 const browserHtml: ReturnType<BrowserDocumentApi['htmlToFragment']> = browserDoc.htmlToFragment(htmlInput);
 const browserMarkdown: ReturnType<BrowserDocumentApi['markdownToFragment']> =
   browserDoc.markdownToFragment(markdownInput);
@@ -242,7 +237,6 @@ const browserInvoke: ReturnType<BrowserDocumentApi['invoke']> = browserDoc.invok
 const browserHtmlPromise: Promise<Awaited<ReturnType<DocumentApi['htmlToFragment']>>> = Promise.resolve(browserHtml);
 const browserInsertPromise: Promise<Awaited<ReturnType<DocumentApi['insert']>>> = Promise.resolve(browserInsert);
 
-// Existing plain-text and named Markdown calls remain source-compatible.
 const oldInsert = doc.insert({ value: 'Plain text' });
 const oldReplace = doc.replace({ target: selection, text: 'Plain replacement' });
 const oldMarkdown = doc.markdownToFragment({ markdown: '# Existing call' });
@@ -269,7 +263,6 @@ const alignmentResult = doc.format.paragraph.setAlignment(
 );
 if (alignmentResult.success) {
   const alignmentMode: 'direct' | 'tracked' | undefined = alignmentResult.appliedChangeMode;
-  // Existing callers can still construct a successful result without the additive field.
   const oldAlignmentResult: typeof alignmentResult = {
     success: true,
     target: paragraph,
@@ -295,7 +288,6 @@ if (hyperlinkReceipt.success) {
   void hyperlinkMode;
 }
 
-// Every success-family interface supports additive mode reads through emitted public declarations.
 type SuccessMode<T> = 'appliedChangeMode' extends keyof Extract<Awaited<T>, { success: true }> ? true : false;
 const additionalModeTypes: [
   SuccessMode<ReturnType<DocumentApi['bookmarks']['insert']>>,
@@ -315,7 +307,6 @@ const additionalModeTypes: [
 ] = [true, true, true, true, true, true, true, true, true, true, true, true, true, true];
 void additionalModeTypes;
 
-// A row covered entirely by a vertical merge has no new source cells.
 const verticallyMergedFragment: Parameters<DocumentApi['insert']>[0] = {
   target: paragraph,
   content: {

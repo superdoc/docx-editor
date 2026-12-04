@@ -1,23 +1,7 @@
-/**
- * `editor.ui` through the classic CDN bundle.
- *
- * The classic script tag has no package subpaths, so `editor.ui` is the only
- * way a CDN consumer can build custom UI. These tests run it the way that
- * consumer does: one `<script>`, `new SuperDoc(...)`, then the controller off
- * the instance — no factory import and no reach into `toolbar.ui`.
- *
- * The fixture contains real DOCX comments rather than an empty document. Two
- * tests keep the built-in path honest: a control that
- * proves SuperDoc's own comments UI really does render for this fixture (so
- * asserting its absence means something), and a check that adopting the
- * singleton did not break toolbar Search.
- */
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 
-// This directory runs as CJS under Playwright, so `__dirname` is the way to
-// reach repository files (`import.meta.url` is unavailable).
 const SAMPLE = path.resolve(__dirname, 'fixtures/sample-review.docx');
 
 const PAGE = `<!DOCTYPE html><html><head>
@@ -74,7 +58,6 @@ const PAGE = `<!DOCTYPE html><html><head>
 </script>
 </body></html>`;
 
-/** Serve the page and the commented fixture, then wait for the global. */
 async function open(page: Page): Promise<void> {
   const sample = await readFile(SAMPLE);
   await page.route('**/sample-review.docx', (route) =>
@@ -108,16 +91,6 @@ interface Evidence {
   };
 }
 
-/**
- * The bits of the CDN instance the comment-mutation tests drive. The classic
- * bundle has no exported types at the script-tag boundary, so this names only
- * what is called rather than reaching for the full public surface.
- *
- * Every member of `SuperDocUIReceipt` discriminates on `success`, and failures
- * carry `failure.message` — there is no `{ ok, reason }` receipt (that shape is
- * `WorkflowActionResult`, a different type). Reading the message means a failed
- * assertion reports why, instead of just "expected true".
- */
 type LooseReceipt = { success?: boolean; failure?: { message?: string }; txId?: string } | undefined;
 
 interface LooseEditor {
@@ -186,7 +159,6 @@ async function runCommentMutation(
   });
 }
 
-/** Mount, wait for readiness (or a load failure), and report the evidence. */
 async function mount(
   page: Page,
   options: { toolbar?: boolean; noBuiltInComments?: boolean; findReplace?: boolean } = {},
@@ -210,10 +182,8 @@ test('a bare constructor exposes a usable editor.ui before the document is ready
 
   expect(evidence.exceptions).toEqual([]);
   expect(evidence.ready).toBe(true);
-  // No toolbar was requested, so this is the singleton itself, not a toolbar alias.
   expect(evidence.beforeReady.type).toBe('object');
   expect(evidence.beforeReady.stableIdentity).toBe(true);
-  // Pre-ready reads answer with pending state rather than throwing.
   expect(evidence.beforeReady.documentReady).toBe(false);
   expect(evidence.beforeReady.boldEnabled).toBe(false);
   expect(typeof evidence.beforeReady.commentsStatus).toBe('string');
@@ -224,29 +194,9 @@ test('editor.ui.commands.get("bold") becomes enabled once a selection exists', a
   await open(page);
   await mount(page);
 
-  // Real input, not a synthetic selection: click into the document, then
-  // select its text.
   await page.click('#editor');
   await page.keyboard.press('ControlOrMeta+a');
 
-  // Wait for a selection that STAYS, and assert on the state captured at that
-  // moment rather than re-reading afterwards.
-  //
-  // Both halves matter. A select-all pressed while the editor is still
-  // rendering does take effect, then a later render collapses it, and bold
-  // correctly reports `range-selection-required` for about a second before the
-  // selection re-establishes. So a single `enabled === true` poll can match the
-  // brief first spike, and a separate read afterwards then lands in the
-  // disabled window. That is timing-dependent: it passes on a fast machine and
-  // fails on a loaded CI runner. Requiring the state to hold across
-  // consecutive polls waits out the render instead of racing it, and returning
-  // the observed state removes the second read entirely.
-  //
-  // Checked against both controls so this cannot pass vacuously: with no input
-  // at all bold never holds enabled and the test fails, and with the click but
-  // no select-all it passes, because a collapsed cursor is enough to toggle
-  // bold for subsequent typing. The select-all is kept so the assertion covers
-  // a real text range rather than only a caret.
   const observed = await page
     .waitForFunction(
       () => {
@@ -270,11 +220,6 @@ test('editor.ui.commands.get("bold") becomes enabled once a selection exists', a
   expect(observed.enabled).toBe(true);
 });
 
-/**
- * Selectors SuperDoc's own comments UI renders. Asserted absent below, and
- * asserted PRESENT in the control test that follows, so "absent" is a measured
- * result rather than a stale selector that matches nothing.
- */
 const BUILT_IN_COMMENTS = ['.superdoc__right-sidebar', '.floating-comments', '.comments-dialog'] as const;
 
 async function builtInCommentsNodes(page: Page): Promise<number> {
@@ -305,25 +250,10 @@ test('the controller reports comments with no built-in comments UI mounted', asy
   expect(evidence.comments.length).toBe(3);
   expect(evidence.comments.map((comment) => comment.text)).toContain('Please confirm the correct recipient title.');
 
-  // The point of the test: the controller is an independent data source, not a
-  // side effect of SuperDoc's comments UI being mounted. With `comments: false`
-  // nothing SuperDoc-owned rendered a comment, and the application still has
-  // every thread.
   expect(await builtInCommentsNodes(page)).toBe(0);
   expect(await page.locator('#toolbar .superdoc-toolbar').count()).toBe(0);
 });
 
-/**
- * Whether the controller can still MUTATE comments once SuperDoc's own comments
- * module is off — the question the docs must answer, and one that reading the
- * list cannot settle. `modules.comments: false` is documented as removing the
- * built-in comments presentation; if it also silently disabled resolve/reopen,
- * an application owning its own comments panel would be building on sand.
- *
- * This asserts the measured outcome rather than a hoped-for one: it records
- * what the receipt actually reports so the documentation can describe the real
- * capability boundary instead of guessing at it.
- */
 test('the controller can resolve and reopen a comment with no built-in comments module', async ({ page }) => {
   test.setTimeout(180_000);
   await open(page);
@@ -342,17 +272,10 @@ test('the controller can resolve and reopen a comment with no built-in comments 
     resolved: await runCommentMutation(page, 'resolve', firstCommentId),
   };
 
-  // Measured: comment mutations route through the Document API, which the
-  // presentation switch does not gate. The documentation's capability boundary
-  // depends on this staying true.
   expect(receipts.resolved.failureMessage).toBeNull();
   expect(receipts.resolved.succeeded).toBe(true);
   expect(receipts.resolved.txId).toBeTruthy();
 
-  // A committed transaction is not the same as a changed thread, so assert the
-  // lifecycle the docs describe actually moved — a successful no-op must not
-  // pass. The list republishes asynchronously after the mutation settles, hence
-  // polling rather than reading straight back.
   const statusIs = (id: string, expected: string) =>
     page.waitForFunction(
       ({ id: target, expected: want }) =>
@@ -369,22 +292,11 @@ test('the controller can resolve and reopen a comment with no built-in comments 
   expect(reopened.succeeded).toBe(true);
   expect(reopened.txId).toBeTruthy();
 
-  // Require the documented reopened status rather than "not resolved". A
-  // negated check also passes when the item is missing entirely — `undefined
-  // !== 'resolved'` — so a regression that dropped reopened threads from the
-  // snapshot would satisfy it without the lifecycle ever completing.
   await statusIs(receipts.commentId, 'open');
 
-  // Still no SuperDoc-owned comments UI: the mutation did not quietly mount one.
   expect(await builtInCommentsNodes(page)).toBe(0);
 });
 
-/**
- * Creation is the other half of the custom-comments story, and the half the
- * docs example leans on hardest (`createFromCapture`). It takes a different
- * route from `resolve`/`reopen` — it needs a live selection capture — so it is
- * measured separately rather than assumed to follow.
- */
 test('the controller can create a comment from a capture with no built-in comments module', async ({ page }) => {
   test.setTimeout(180_000);
   await open(page);
@@ -394,15 +306,6 @@ test('the controller can create a comment from a capture with no built-in commen
 
   const before = await page.evaluate(() => (window as never as { __evidence: Evidence }).__evidence.commentsTotal ?? 0);
 
-  // Drive a real selection through the browser rather than fabricating a Range,
-  // then wait for the controller to actually report a capture. A fixed sleep
-  // here races the editor on a loaded runner: `capture()` returns null while the
-  // controller's selection snapshot is still empty, and the failure would look
-  // like a product bug rather than a test that measured too early.
-  //
-  // A double-click selects one word. Select-all spans the whole body and the
-  // Document API rejects the resulting anchor with `unsupported-context`, which
-  // would test the harness rather than the capability.
   const glyphPoint = await page.evaluate(() => {
     const root = document.querySelector('#editor');
     if (!root) return null;
@@ -437,7 +340,6 @@ test('the controller can create a comment from a capture with no built-in commen
   expect(receipt.failureMessage).toBeNull();
   expect(receipt.succeeded).toBe(true);
 
-  // Poll for the new thread instead of sleeping: the list settles asynchronously.
   await page.waitForFunction(
     (expected) => (window as never as { __evidence: Evidence }).__evidence.commentsTotal === expected,
     before + 1,
@@ -448,8 +350,6 @@ test('the controller can create a comment from a capture with no built-in commen
 });
 
 test('control: the same fixture does render built-in comments UI by default', async ({ page }) => {
-  // Keeps the assertion above honest. If SuperDoc renames these classes this
-  // test fails first, instead of the one above passing for the wrong reason.
   test.setTimeout(180_000);
   await open(page);
   await mount(page);
@@ -460,12 +360,6 @@ test('control: the same fixture does render built-in comments UI by default', as
 });
 
 test('Search still opens from the built-in toolbar', async ({ page }) => {
-  // The find bar is opt-in via `modules.surfaces.findReplace`; without it the
-  // Search button is rendered but does nothing, which would make this test pass
-  // vacuously in the other direction. The point here is that routing the
-  // toolbar through the shared controller did not break the one toolbar button
-  // that does NOT go through it: Search emits `search:open` on the instance and
-  // the shell opens the surface.
   test.setTimeout(180_000);
   await open(page);
   await mount(page, { toolbar: true, findReplace: true });

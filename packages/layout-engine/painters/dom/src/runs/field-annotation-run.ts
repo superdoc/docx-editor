@@ -6,19 +6,7 @@ import type { RunRenderContext } from './types.js';
 import { BROWSER_DEFAULT_FONT_SIZE } from './text-run.js';
 import { allowFontSynthesis } from './font-synthesis.js';
 
-/**
- * Renders a FieldAnnotationRun as an inline "pill" element matching SuperDoc's
- * visual appearance.
- *
- * Field annotations are styled inline elements that display form fields with:
- * - Outer span with border, border-radius, padding, and background color
- * - Inner span containing the displayLabel or type-specific content (image, link, etc.)
- *
- * @param run - The FieldAnnotationRun to render containing field configuration and styling
- * @returns HTMLElement (span) or null if document is not available
- */
 export const renderFieldAnnotationRun = (run: FieldAnnotationRun, context: RunRenderContext): HTMLElement | null => {
-  // Handle hidden fields
   if (run.hidden) {
     const hidden = context.doc.createElement('span');
     hidden.style.display = 'none';
@@ -28,16 +16,13 @@ export const renderFieldAnnotationRun = (run: FieldAnnotationRun, context: RunRe
     return hidden;
   }
 
-  // Default styling values for SuperDoc field annotations.
   const defaultBorderColor = '#b015b3';
   const defaultFieldColor = '#980043';
 
-  // Create outer annotation wrapper
   const annotation = context.doc.createElement('span');
   annotation.classList.add(DOM_CLASS_NAMES.ANNOTATION);
   annotation.setAttribute('aria-label', 'Field annotation');
 
-  // Apply pill styling (unless highlighted is explicitly false)
   const showHighlight = run.highlighted !== false;
   if (showHighlight) {
     const borderColor = run.borderColor || defaultBorderColor;
@@ -46,11 +31,8 @@ export const renderFieldAnnotationRun = (run: FieldAnnotationRun, context: RunRe
     annotation.style.padding = '1px 2px';
     annotation.style.boxSizing = 'border-box';
 
-    // Apply background color with alpha
     const fieldColor = run.fieldColor || defaultFieldColor;
-    // Add alpha to make it semi-transparent.
     const bgColor = fieldColor.length === 7 ? `${fieldColor}33` : fieldColor;
-    // textHighlight takes precedence over fieldColor
     if (run.textHighlight) {
       annotation.style.backgroundColor = run.textHighlight;
     } else {
@@ -58,12 +40,10 @@ export const renderFieldAnnotationRun = (run: FieldAnnotationRun, context: RunRe
     }
   }
 
-  // Apply visibility
   if (run.visibility === 'hidden') {
     annotation.style.visibility = 'hidden';
   }
 
-  // Apply explicit size if present
   if (run.size) {
     if (run.size.width) {
       const requiresImage = run.variant === 'image' || run.variant === 'signature';
@@ -81,17 +61,7 @@ export const renderFieldAnnotationRun = (run: FieldAnnotationRun, context: RunRe
     }
   }
 
-  // Apply typography to the annotation element.
-  // Always set a font-size so the annotation never inherits fontSize: 0 from
-  // the line container (which zeroes it to eliminate the CSS strut). When the
-  // run has no explicit fontSize, fall back to BROWSER_DEFAULT_FONT_SIZE (the
-  // browser default that was previously inherited before the strut fix).
   {
-    // Paint the physical render family (a per-document fonts.map or the bundled substitute) - the
-    // same family measurement uses - so pill glyphs match the measured width. Set unconditionally:
-    // a fontless annotation falls back to the SAME 'Arial, sans-serif' default the measure path
-    // resolves (measuring/dom field-annotation measure), so the pill paints one deterministic family
-    // instead of inheriting host CSS and disagreeing with its measured width. Falls back to the
     // global resolver when the render context has none (e.g. context-free paint in tests).
     const resolvePhysical = context.resolvePhysical ?? resolvePhysicalFamily;
     annotation.style.fontFamily = resolvePhysical(run.fontFamily || 'Arial, sans-serif', {
@@ -121,28 +91,23 @@ export const renderFieldAnnotationRun = (run: FieldAnnotationRun, context: RunRe
     annotation.style.textDecoration = 'underline';
   }
 
-  // Apply z-index for proper layering
   annotation.style.zIndex = '1';
 
-  // Create inner content wrapper
   const content = context.doc.createElement('span');
   content.classList.add(DOM_CLASS_NAMES.ANNOTATION_CONTENT);
   content.style.pointerEvents = 'none';
   content.setAttribute('contenteditable', 'false');
 
-  // Render type-specific content
   switch (run.variant) {
     case 'image':
     case 'signature': {
       if (run.imageSrc) {
         const img = context.doc.createElement('img');
-        // SECURITY: Validate data URLs
         const isDataUrl = run.imageSrc.startsWith('data:');
         if (isDataUrl) {
           if (isValidImageDataUrl(run.imageSrc)) {
             img.src = run.imageSrc;
           } else {
-            // Invalid data URL - fall back to displayLabel
             content.textContent = run.displayLabel;
             break;
           }
@@ -166,7 +131,6 @@ export const renderFieldAnnotationRun = (run: FieldAnnotationRun, context: RunRe
         content.appendChild(img);
         annotation.style.display = 'inline-block';
         content.style.display = 'inline-block';
-        // Prevent line-height inheritance from the line container from breaking image layout.
         annotation.style.lineHeight = 'normal';
         content.style.lineHeight = 'normal';
       } else {
@@ -198,11 +162,9 @@ export const renderFieldAnnotationRun = (run: FieldAnnotationRun, context: RunRe
 
     case 'html': {
       if (run.rawHtml && typeof run.rawHtml === 'string') {
-        // Note: rawHtml is expected to be sanitized upstream.
         content.innerHTML = run.rawHtml.trim();
         annotation.style.display = 'inline-block';
         content.style.display = 'inline-block';
-        // Prevent line-height inheritance from the line container from affecting HTML layout.
         annotation.style.lineHeight = 'normal';
         content.style.lineHeight = 'normal';
       } else {
@@ -221,7 +183,6 @@ export const renderFieldAnnotationRun = (run: FieldAnnotationRun, context: RunRe
 
   annotation.appendChild(content);
 
-  // Apply data attributes for field tracking
   annotation.dataset.type = run.variant;
   annotation.dataset.displayLabel = run.displayLabel;
   if (run.fieldId) {
@@ -231,7 +192,6 @@ export const renderFieldAnnotationRun = (run: FieldAnnotationRun, context: RunRe
     annotation.dataset.fieldType = run.fieldType;
   }
 
-  // Apply PM position tracking
   if (run.pmStart != null) {
     annotation.dataset.pmStart = String(run.pmStart);
   }
@@ -240,7 +200,6 @@ export const renderFieldAnnotationRun = (run: FieldAnnotationRun, context: RunRe
   }
   annotation.dataset.layoutEpoch = String(context.layoutEpoch);
 
-  // Apply SDT metadata
   context.applySdtDataset(annotation, run.sdt);
 
   return annotation;

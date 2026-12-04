@@ -36,16 +36,6 @@ describe('receipt-bridge: failure code mapping', () => {
       expect(receipt).toMatchObject({ success: false, failure: { code: projected } });
     }
   });
-  // Reproduces a real bug (reported against a live two-peer room on
-  // superdoc@2.20.0, re-localized here): root `doc.replace`/`doc.insert`
-  // under enforced document protection returned `INTERNAL_ERROR` instead of
-  // `PERMISSION_DENIED` — not because anything threw, but because
-  // `PERMISSION_DENIED` was simply absent from both `SDErrorCode` and this
-  // file's `CODE_MAP`, so the `?? 'INTERNAL_ERROR'` fallback silently caught
-  // it. `text.replace` (which returns the raw TextMutationReceipt directly,
-  // bypassing this bridge) was unaffected — only the root member paths that
-  // go through `textReceiptToSDReceipt` (`insert`, `replace`, and `delete`,
-  // which is implemented via `replace`) ever hit this translation.
   it('maps a PERMISSION_DENIED text-mutation failure to PERMISSION_DENIED, not INTERNAL_ERROR', () => {
     const textReceipt: TextMutationReceipt = {
       success: false,
@@ -88,9 +78,7 @@ describe('receipt-bridge: created-content effects', () => {
     };
     const sdReceipt = textReceiptToSDReceipt(textReceipt);
     expect(sdReceipt.success).toBe(true);
-    // resolution.target stays the collapsed insertion point.
     expect(sdReceipt.resolution?.target).toMatchObject({ blockId: 'B1', range: { start: 4, end: 4 } });
-    // effects carries the created span (nonzero base offset).
     expect(sdReceipt.effects?.insertedText?.[0]).toMatchObject({
       kind: 'insertedText',
       target: { blockId: 'B1', range: { start: 4, end: 7 } },

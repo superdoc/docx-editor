@@ -4,10 +4,6 @@ import type { AdapterMutationFailure } from '../types/adapter-result.js';
 import type { DiscoveryOutput } from '../types/discovery.js';
 import type { TocCreateLocation } from '../toc/toc.types.js';
 
-// ---------------------------------------------------------------------------
-// Address types
-// ---------------------------------------------------------------------------
-
 export interface AuthoritiesAddress {
   kind: 'block';
   nodeType: 'tableOfAuthorities';
@@ -20,10 +16,6 @@ export interface AuthorityEntryAddress {
   anchor: InlineAnchor;
 }
 
-// ---------------------------------------------------------------------------
-// Category type
-// ---------------------------------------------------------------------------
-
 export type AuthorityCategory =
   | 'cases'
   | 'statutes'
@@ -34,10 +26,6 @@ export type AuthorityCategory =
   | 'constitutional'
   | number;
 
-// ---------------------------------------------------------------------------
-// TOA config
-// ---------------------------------------------------------------------------
-
 export interface AuthoritiesConfig {
   category?: number;
   entryPageSeparator?: string;
@@ -46,10 +34,6 @@ export interface AuthoritiesConfig {
   tabLeader?: 'none' | 'dot' | 'hyphen' | 'underscore';
   pageRangeSeparator?: string;
 }
-
-// ---------------------------------------------------------------------------
-// TOA inputs
-// ---------------------------------------------------------------------------
 
 export interface AuthoritiesListInput {
   limit?: number;
@@ -75,10 +59,6 @@ export interface AuthoritiesConfigureInput {
   patch: AuthoritiesConfig;
 }
 
-// ---------------------------------------------------------------------------
-// TOA info / domain
-// ---------------------------------------------------------------------------
-
 export interface AuthoritiesInfo {
   address: AuthoritiesAddress;
   instruction: string;
@@ -93,10 +73,6 @@ export interface AuthoritiesDomain {
   entryCount: number;
 }
 
-// ---------------------------------------------------------------------------
-// TA entry data
-// ---------------------------------------------------------------------------
-
 export interface AuthorityEntryData {
   longCitation: string;
   shortCitation?: string;
@@ -104,10 +80,6 @@ export interface AuthorityEntryData {
   bold?: boolean;
   italic?: boolean;
 }
-
-// ---------------------------------------------------------------------------
-// TA entry inputs
-// ---------------------------------------------------------------------------
 
 export interface AuthorityEntryListInput {
   category?: AuthorityCategory;
@@ -131,10 +103,6 @@ export interface AuthorityEntryUpdateInput {
   patch: Partial<AuthorityEntryData>;
 }
 
-// ---------------------------------------------------------------------------
-// TA entry info / domain
-// ---------------------------------------------------------------------------
-
 export interface AuthorityEntryInfo {
   address: AuthorityEntryAddress;
   longCitation: string;
@@ -155,10 +123,6 @@ export interface AuthorityEntryDomain {
   instruction: string;
 }
 
-// ---------------------------------------------------------------------------
-// Mutation results
-// ---------------------------------------------------------------------------
-
 export interface AuthoritiesMutationSuccess {
   success: true;
   appliedChangeMode?: 'direct' | 'tracked';
@@ -172,10 +136,6 @@ export interface AuthorityEntryMutationSuccess {
   entry: AuthorityEntryAddress;
 }
 export type AuthorityEntryMutationResult = AuthorityEntryMutationSuccess | AdapterMutationFailure;
-
-// ---------------------------------------------------------------------------
-// List results
-// ---------------------------------------------------------------------------
 
 export type AuthoritiesListResult = DiscoveryOutput<AuthoritiesDomain>;
 export type AuthorityEntryListResult = DiscoveryOutput<AuthorityEntryDomain>;

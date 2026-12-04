@@ -311,9 +311,7 @@ export function CustomCommentsDemo() {
     try {
       if (document.fullscreenElement === node) await document.exitFullscreen();
       else await node.requestFullscreen();
-    } catch {
-      // The inline demo remains usable when the browser refuses fullscreen.
-    }
+    } catch {}
   }
 
   const threads = commentState.items.filter((comment) => !comment.parentCommentId);

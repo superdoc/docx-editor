@@ -36,53 +36,6 @@ SuperDoc loads only the faces the document uses. Allow their served origin in
 your Content Security Policy, and configure CORS when you serve them from
 another origin.
 
-## Common tasks
-
-### Load only some substitutes
-
-Use Word family names. An unknown name throws instead of being ignored.
-
-```js
-import { createSuperDocFonts } from '@superdoc/fonts';
-
-const fonts = createSuperDocFonts({ include: ['Calibri', 'Cambria'] });
-// or: createSuperDocFonts({ exclude: ['Cooper Black', 'Brush Script MT'] })
-```
-
-`BUNDLED_FAMILY_NAMES` lists every family the pack covers.
-
-### Check how fonts resolved
-
-```js
-const report = superdoc.fonts.getReport();
-```
-
-The report shows which document fonts were substituted or missing. Compare
-line and page breaks against Word for the documents you care about.
-
-### Use your own licensed fonts
-
-The pack supplies substitutes, not Microsoft font files. When you need the
-originals and their license permits web delivery, register them through
-`fonts.families`. See
-[host a proprietary font](https://docs.superdoc.dev/editor/fonts).
-
-### Load without a bundler
-
-Load the version-pinned `dist/superdoc-fonts.min.js` browser build and pass
-`SuperDocFonts.superdocFonts`. When self-hosting, keep the package's `assets/`
-directory beside `dist/` so the relative font URLs resolve.
-
-## Common mistakes
-
-| Wrong | Right |
-| --- | --- |
-| Expecting identical Word rendering | Substitutes match metrics, not every glyph. Check the font report |
-| Copying font files into `public/` by hand | Let your bundler resolve the package's URLs |
-| Blocking the font origin in your CSP | Allow the origin that serves the fonts |
-| Loading both `@superdoc-dev/fonts` and `@superdoc/fonts` | Use only `@superdoc/fonts` |
-| Expecting fonts like Aptos to be covered | The pack does not cover every family. Host licensed files for the rest |
-
 ## Migrating from @superdoc-dev/fonts
 
 ```sh

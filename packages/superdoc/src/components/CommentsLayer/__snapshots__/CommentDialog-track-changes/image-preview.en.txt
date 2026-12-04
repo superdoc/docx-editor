@@ -1,0 +1,3 @@
+div.comments-dialog role="dialog" aria-label="Added image"
+  span.change-type "Added image"
+  img.tracked-change-image-preview__image alt="Tracked image preview"

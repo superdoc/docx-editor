@@ -34,6 +34,8 @@ const fieldsByGroup = {
   ],
   interface: [
     'ui',
+    'locale',
+    'translations',
     'interaction',
     'surfaces',
     'toolbar',
@@ -46,6 +48,7 @@ const fieldsByGroup = {
     'rulers',
     'rulerContainer',
     'disableContextMenu',
+    'keyboardShortcuts',
   ],
   behavior: [
     'fieldUpdatePolicy',
@@ -64,6 +67,7 @@ const fieldsByGroup = {
   integrations: [
     'modules',
     'permissionResolver',
+    'collaborationRecoveryKey',
     'editorExtensions',
     'extensions',
     'handleImageUpload',
@@ -95,6 +99,7 @@ const fieldsByGroup = {
     'onSidebarToggle',
     'onCollaborationReady',
     'onCollaborationConnectionChange',
+    'onCollaborationSessionChange',
     'onEditorUpdate',
     'onTrackedChangesBulkDecision',
     'onCommentsListChange',
@@ -138,7 +143,10 @@ const summaries = {
   users: 'Provide the people available for mentions.',
   colors: 'Provide awareness colors for users.',
   ui: 'Choose which built-in interface parts SuperDoc renders.',
+  locale: 'Set the language of the built-in interface for this viewer.',
+  translations: 'Replace individual built-in interface strings for each language.',
   interaction: 'Set what people can do through Editor interactions.',
+  keyboardShortcuts: 'Disable or rebind built-in keyboard shortcuts.',
   surfaces: 'Configure dialogs and floating overlays.',
   modules: 'Configure document features that do not belong to the built-in interface.',
   permissionResolver: 'Customize client-side permission decisions.',
@@ -170,6 +178,7 @@ const summaries = {
   onSidebarToggle: 'React when the sidebar opens or closes.',
   onCollaborationReady: 'Enable shared-document actions when collaboration is ready.',
   onCollaborationConnectionChange: 'React when the collaboration connection is lost, retries, recovers, or fails.',
+  onCollaborationSessionChange: 'Observe current collaboration permission and synchronization before enabling editing.',
   onEditorUpdate: 'React after document content changes.',
   onTrackedChangesBulkDecision: 'React after Accept All or Reject All finishes, including permission-denied counts.',
   onException: 'Handle SuperDoc runtime exceptions.',
@@ -209,6 +218,7 @@ const summaries = {
   telemetry: 'Configure telemetry sent when a DOCX becomes ready.',
   proofing: 'Configure spelling and grammar checks.',
   fonts: 'Configure document fonts and font asset loading.',
+  collaborationRecoveryKey: 'Enable browser recovery copies with an opaque key scoped to the current account and room.',
   workerUrls: 'Set the provider-extension collaboration worker URL.',
   workerStartupTimeoutMs: 'Set how long the provider-extension collaboration worker may take to start.',
   useLayoutEngine: 'Pass or omit layout engine options when a DOCX editor opens.',
@@ -245,12 +255,16 @@ const presentation = {
     },
     guide: { label: 'Document modes', href: '/editor/document-modes' },
   },
+  keyboardShortcuts: {
+    guide: { label: 'Built-in keyboard shortcuts', href: '/editor/configuration#built-in-keyboard-shortcuts' },
+  },
   allowSelectionInViewMode: {
     default: 'false',
     guide: { label: 'Document modes', href: '/editor/document-modes' },
   },
   user: {
     kind: 'starter',
+    default: "{ id: null, name: 'Default SuperDoc user', email: null }",
     example: {
       value: "{ id: 'jordan', name: 'Jordan Lee', … }",
       code: "user: {\n  id: 'jordan',\n  name: 'Jordan Lee',\n  email: 'jordan@example.com',\n}",
@@ -263,6 +277,16 @@ const presentation = {
     },
     guide: { label: 'Choose your interface', href: '/editor/who-renders-the-ui' },
   },
+  locale: {
+    default: "'en'",
+    example: { value: "'pt-BR'", code: "locale: 'pt-BR'" },
+  },
+  translations: {
+    example: {
+      value: "{ 'pt-BR': … }",
+      code: "translations: {\n  'pt-BR': { 'toolbar.search': 'Buscar no contrato' },\n}",
+    },
+  },
   interaction: {
     type: `{
   comments?: { level?: CommentInteractionLevel; };
@@ -273,6 +297,9 @@ const presentation = {
   },
   permissionResolver: {
     guide: { label: 'Interaction and permissions', href: '/editor/interaction-permissions' },
+  },
+  collaborationRecoveryKey: {
+    guide: { label: 'Run a collaboration server', href: '/editor/collaboration/run-a-server' },
   },
   surfaces: {
     example: { value: '{ dialog: … }', code: 'surfaces: { dialog: { closeOnEscape: true } }' },

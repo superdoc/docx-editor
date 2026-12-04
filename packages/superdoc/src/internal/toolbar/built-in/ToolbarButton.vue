@@ -4,6 +4,7 @@ import { ref, computed, nextTick, watch, getCurrentInstance } from 'vue';
 import type { ComponentPublicInstance, MaybeRef, PropType, Ref, StyleValue } from 'vue';
 import { toolbarIcons } from './toolbarIcons.js';
 import { useHighContrastMode } from '../../../composables/use-high-contrast-mode';
+import { useSuperDocI18n } from '../../../composables/use-superdoc-i18n.js';
 import type { BuiltInToolbar } from '../built-in-toolbar.js';
 
 interface ToolbarButtonItem {
@@ -22,6 +23,7 @@ interface ToolbarButtonItem {
   style: Ref<StyleValue | undefined>;
   attributes: Ref<{ className?: unknown; ariaLabel?: string; ariaBusy?: boolean }>;
   nestedOptions?: Ref<{ label?: string }[]>;
+  pressable?: boolean;
 }
 
 type ToolbarHost = Pick<BuiltInToolbar, 'ui' | 'superdoc' | 'pendingSelectionCapture'>;
@@ -34,6 +36,7 @@ const emit = defineEmits<{
   mainClick: [];
 }>();
 const proxy: ToolbarButtonProxy | null | undefined = getCurrentInstance()?.proxy;
+const { t } = useSuperDocI18n();
 
 const props = defineProps({
   iconColor: {
@@ -64,14 +67,6 @@ const props = defineProps({
     type: Boolean,
     default: false,
   },
-  // When true, Enter does not stopPropagation at this button - the event
-  // bubbles up to whatever parent listens for keyboard activation (e.g.
-  // ButtonGroup's roving-tabindex handler when this button is the visual
-  // trigger inside a ToolbarDropdown). Plain-button uses keep the default
-  // (false) so the parent does not double-fire the command emission.
-  // Note: split buttons stop propagation internally inside
-  // handleSplitMainClick, so this prop has no effect for them - Enter still
-  // runs the main command on a split button regardless.
   allowEnterPropagation: {
     type: Boolean,
     default: false,
@@ -93,6 +88,7 @@ const {
   hasInlineTextInput,
   style,
   attributes,
+  pressable,
 } = props.toolbarItem;
 
 const isSplit = computed(() => Boolean(splitButton?.value) && Boolean(hasCaret?.value));
@@ -141,7 +137,6 @@ const handleOuterEnter = (event: KeyboardEvent) => {
 };
 
 const onEnterKeydown = (event: KeyboardEvent) => {
-  // Opening a dialog can focus a native button before Enter's default action runs.
   event.preventDefault();
   if (!props.allowEnterPropagation) event.stopPropagation();
   handleOuterEnter(event);
@@ -226,8 +221,6 @@ const handleInlineInputTab = (event: KeyboardEvent) => {
   handleInputSubmit();
 
   if (event.shiftKey) {
-    // Word-style reverse chain: Shift+Tab from the font-size field returns to the
-    // font-family control. Other inline inputs keep the browser default.
     if (itemName.value === 'fontSize') {
       event.preventDefault();
       nextTick(() => focusInlineInput('fontFamily'));
@@ -256,8 +249,9 @@ const caretIcon = computed(() => {
   <div
     :class="['sd-toolbar-item', attributes.className]"
     :style="style"
-    :role="isOverflowItem ? 'menuitem' : 'button'"
+    :role="isOverflowItem && !pressable ? 'menuitem' : 'button'"
     :aria-label="attributes.ariaLabel"
+    :aria-pressed="pressable ? Boolean(active) : undefined"
     :aria-disabled="disabled ? 'true' : undefined"
     :aria-busy="attributes.ariaBusy || undefined"
     data-sd-part="toolbar-item"
@@ -284,7 +278,11 @@ const caretIcon = computed(() => {
         :data-item="`btn-${name || ''}-main`"
         @click="handleSplitMainClick($event)"
       >
-        <span v-if="attributes.ariaBusy && isSplit" role="status" aria-label="Applying list" style="font-weight: 700"
+        <span
+          v-if="attributes.ariaBusy && isSplit"
+          role="status"
+          :aria-label="t('toolbar.applyingListAriaLabel')"
+          style="font-weight: 700"
           >…</span
         >
         <ToolbarButtonIcon v-if="icon" :color="iconColor" class="sd-toolbar-icon" :icon="icon" :name="name">
@@ -297,14 +295,20 @@ const caretIcon = computed(() => {
         v-if="isSplit"
         class="sd-toolbar-button__caret"
         :data-item="`btn-${name || ''}-caret`"
-        :aria-label="`${attributes.ariaLabel} options`"
+        :aria-label="t('toolbar.optionsAriaLabel', { label: attributes.ariaLabel ?? '' })"
         role="button"
       >
         <div class="sd-dropdown-caret" v-html="caretIcon" :style="{ opacity: disabled ? 0.6 : 1 }"></div>
       </div>
 
       <template v-else>
-        <span v-if="attributes.ariaBusy" role="status" aria-label="Applying list" style="font-weight: 700">…</span>
+        <span
+          v-if="attributes.ariaBusy"
+          role="status"
+          :aria-label="t('toolbar.applyingListAriaLabel')"
+          style="font-weight: 700"
+          >…</span
+        >
         <ToolbarButtonIcon v-if="icon" :color="iconColor" class="sd-toolbar-icon" :icon="icon" :name="name">
         </ToolbarButtonIcon>
 
@@ -360,10 +364,6 @@ const caretIcon = computed(() => {
           :style="{ opacity: disabled ? 0.6 : 1 }"
         ></div>
       </template>
-
-      <div aria-live="polite" class="sd-visually-hidden">
-        {{ `${attributes.ariaLabel} ${active ? 'selected' : 'unset'}` }}
-      </div>
     </div>
   </div>
 </template>

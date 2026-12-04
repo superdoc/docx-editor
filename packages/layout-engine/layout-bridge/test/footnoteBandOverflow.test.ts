@@ -1,10 +1,3 @@
-/**
- * SD-1680: Footnotes render past the bottom page margin when multiple footnotes
- * need more total height than the reserved band allows. Verifies that the plan
- * output is internally consistent with the body layout's bottom margin — i.e.,
- * no footnote fragment's bottom-Y exceeds the top of the physical bottom margin.
- */
-
 import { describe, it, expect, vi } from 'vite-plus/test';
 import type { FlowBlock, Measure, Fragment } from '@superdoc/contracts';
 import { incrementalLayout } from '../src/incrementalLayout';
@@ -51,18 +44,7 @@ const BODY_LINE_HEIGHT = 20;
 const FOOTNOTE_LINE_HEIGHT = 12;
 
 describe('SD-1680: Footnote band must not overflow the reserved area', () => {
-  /**
-   * Scenario: multiple medium-size footnotes compete for a single page's band.
-   * Page body fills to have all 4 refs on page 1. Each footnote is long enough that
-   * the total needed reserve exceeds what a single pass' body layout anticipated.
-   * Before the fix, footnotes stacked past the reserved band and rendered past the
-   * page's physical bottom margin. After the fix, excess footnotes must be
-   * pushed to a later page (or split) and the band must stay within its reserve.
-   */
   it('keeps every footnote fragment within the band on multi-footnote pages', async () => {
-    // Realistic-ish scenario: ~20 body paragraphs across 2-3 pages, with 2 footnote
-    // refs per page. Each footnote is medium-sized (4 lines). Ample body slack so
-    // the layout converges within MAX_FOOTNOTE_LAYOUT_PASSES.
     const BODY_PARAS = 20;
     const FOOTNOTE_LINES = 4;
     const FOOTNOTE_COUNT = 4;
@@ -77,7 +59,6 @@ describe('SD-1680: Footnote band must not overflow the reserved area', () => {
       const para = makeParagraph(`body-${i}`, text, pos);
       bodyBlocks.push(para);
 
-      // Spread refs so 2 land on each page
       if (refs.length < FOOTNOTE_COUNT && i % 3 === 1) {
         const refId = String(refs.length + 1);
         refs.push({ id: refId, pos: pos + 2 });
@@ -99,9 +80,7 @@ describe('SD-1680: Footnote band must not overflow the reserved area', () => {
       return makeSingleLineMeasure(BODY_LINE_HEIGHT, 20);
     });
 
-    // Page holds ~10 body paragraphs (200px). With footnote reserve, body shrinks
-    // enough that refs can move between pages, but everything must stay bounded.
-    const contentHeight = 10 * BODY_LINE_HEIGHT; // 200px
+    const contentHeight = 10 * BODY_LINE_HEIGHT;
     const pageHeight = contentHeight + 72 + PAGE_PHYSICAL_BOTTOM_MARGIN;
 
     const result = await incrementalLayout(
@@ -124,10 +103,6 @@ describe('SD-1680: Footnote band must not overflow the reserved area', () => {
     const { layout } = result;
     const pageH = pageHeight;
 
-    // INVARIANT: on every page, every footnote fragment's bottom edge must be ≤ the
-    // top of the physical bottom margin (pageH - PAGE_PHYSICAL_BOTTOM_MARGIN).
-    // Anything below that point has rendered past the reserved band into the
-    // footer area — the core SD-1680 bug.
     const overflows: string[] = [];
     for (const page of layout.pages) {
       const pageBottomLimit = (page.size?.h ?? pageH) - PAGE_PHYSICAL_BOTTOM_MARGIN;
@@ -136,8 +111,6 @@ describe('SD-1680: Footnote band must not overflow the reserved area', () => {
           typeof f.blockId === 'string' && f.blockId.startsWith('footnote-') && !f.blockId.includes('separator'),
       );
       for (const f of footnoteFragments) {
-        // For paragraph fragments, height is computed from fromLine/toLine * lineHeight.
-        // The footnote measure's totalHeight is FOOTNOTE_LINES * FOOTNOTE_LINE_HEIGHT.
         let fragHeight = 0;
         if (f.kind === 'para' && typeof f.toLine === 'number' && typeof f.fromLine === 'number') {
           fragHeight = (f.toLine - f.fromLine) * FOOTNOTE_LINE_HEIGHT;
@@ -156,13 +129,8 @@ describe('SD-1680: Footnote band must not overflow the reserved area', () => {
     expect(overflows).toEqual([]);
   });
 
-  /**
-   * A single huge footnote (taller than the page's max reserve) must be split
-   * across pages with a continuation on the next page — never rendered as one
-   * monolithic block that extends off the page.
-   */
   it('splits an oversized footnote across pages rather than overflowing', async () => {
-    const BIG_FOOTNOTE_LINES = 30; // way bigger than a single page's band
+    const BIG_FOOTNOTE_LINES = 30;
     const refPos = 5;
 
     const bodyBlocks: FlowBlock[] = [makeParagraph('body-0', 'Body before footnote ref.', 0)];
@@ -202,7 +170,6 @@ describe('SD-1680: Footnote band must not overflow the reserved area', () => {
     const { layout } = result;
     const pageBottomLimit = pageHeight - PAGE_PHYSICAL_BOTTOM_MARGIN;
 
-    // No single fragment may extend past the page's bottom limit.
     for (const page of layout.pages) {
       const pageBottomThisPage = (page.size?.h ?? pageHeight) - PAGE_PHYSICAL_BOTTOM_MARGIN;
       const footnoteFragments = page.fragments.filter(

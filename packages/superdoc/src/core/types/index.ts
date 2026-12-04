@@ -1,3 +1,5 @@
+import type { EditorRendering } from '../../public/rendering.js';
+import type { KeyboardShortcutsConfig } from '../config/keyboard-shortcuts.js';
 import type { PageMetricsHandle } from '../../public/ui/page-metrics.js';
 import type { DiagnosticsConfig } from './diagnostics.js';
 // Public-contract type definitions for the `superdoc` package.
@@ -16,7 +18,13 @@ import type { DiagnosticsConfig } from './diagnostics.js';
 import type { Doc as YDoc } from 'yjs';
 import type { HocuspocusProviderWebsocket } from '@hocuspocus/provider';
 import type { Ref, ComputedRef } from 'vue';
-import type { HyperlinkTarget, SelectionInfo } from '@superdoc/document-api';
+import type {
+  HyperlinkTarget,
+  SelectionInfo,
+  SelectionTarget,
+  TextTarget,
+  TrackedChangeCommentTarget,
+} from '@superdoc/document-api';
 
 import type {
   DocumentFontOption,
@@ -46,6 +54,7 @@ export type { BrowserDocumentApi } from '../../public/browser-document-api.js';
 import type { ContentControlClickPayload, ContentControlRef } from '../../public/content-control-ref.js';
 
 import type { CustomCommandContext, FontFamilyOption as ToolbarFontFamilyOption } from '../../public/ui/types.js';
+import type { SuperDocTranslations } from '../i18n/create-i18n.js';
 export type { CommentsType, ExportParams, ExportType } from '../../public/export-types.js';
 
 /**
@@ -469,14 +478,10 @@ export interface V2AuthoringFacade {
 /**
  * The current user of this superdoc.
  *
- * Every field is optional on input. `SuperDoc.#init` normalizes a
- * missing or partial `user` by spreading `DEFAULT_USER` over consumer
- * input, so `name` and `email` always have a value at runtime even
- * when the consumer omits them.
- *
- * `User` does NOT carry the collab-awareness `color` field; that is on
- * the internal `AwarenessUser` (see below), assigned by SuperDoc's
- * `#assignUserColor()` after `#init`.
+ * Every field is optional on input. Construction and `setUser` trim `name`.
+ * A supplied user with a missing or blank `name` gets `Default SuperDoc user`,
+ * keeps its other fields, and logs one warning per instance. An omitted user
+ * gets `Default SuperDoc user` without a warning.
  */
 export interface User {
   commentIdentity?: { providerId: string; userId: string } | null;
@@ -485,11 +490,16 @@ export interface User {
   name?: string | null;
   email?: string | null;
   image?: string | null;
+  /** Initials written with this user's comments and tracked changes. */
+  initials?: string | null;
+  /** Collaboration cursor color. SuperDoc assigns one from `colors` when omitted. */
+  color?: string;
   /**
    * Opaque identity claim published with this session's change records, such as
    * a JWT your server signs. SuperDoc never verifies it.
    */
   claim?: UserClaim;
+  /** @deprecated Unknown keys will be a type error. removeIn=v3.0 */
   [key: string]: unknown;
 }
 
@@ -541,6 +551,7 @@ export interface Editor {
    */
   doc?: BrowserDocumentApi | null;
   authoring?: V2AuthoringFacade | null;
+  rendering?: EditorRendering | null;
   /** Existing per-editor page geometry, zoom and navigation facade. */
   pageMetrics?: PageMetricsHandle | null;
   /**
@@ -679,7 +690,7 @@ export interface V2YWebsocketCollaborationConfig {
   /** Maximum initial synchronization wait in milliseconds. Defaults to 30,000. */
   syncTimeoutMs?: number;
   /** Explicit room operation. Defaults to `'join'`; `'create'` never joins an existing room. */
-  roomMode?: 'join' | 'create';
+  roomMode?: 'join' | 'create' | 'create-or-join';
 }
 
 export interface HocuspocusRetryOptions {
@@ -709,7 +720,7 @@ export interface V2HocuspocusCollaborationConfig {
   /** Maximum initial synchronization wait in milliseconds. Defaults to 30,000. */
   syncTimeoutMs?: number;
   /** Explicit room operation. Defaults to `'join'`; `'create'` never joins an existing room. */
-  roomMode?: 'join' | 'create';
+  roomMode?: 'join' | 'create' | 'create-or-join';
   /**
    * Where writes that carry `expectedRevision` are checked. `'session'` (default) compares this
    * editor's own revision. `'room'` makes the Hocuspocus server admit them one at a time, so a stale
@@ -744,7 +755,7 @@ export interface V2LiveblocksCollaborationConfig {
   /** Maximum initial synchronization wait in milliseconds. Defaults to 30,000. */
   syncTimeoutMs?: number;
   /** Explicit room operation. Defaults to `'join'`; `'create'` never joins an existing room. */
-  roomMode?: 'join' | 'create';
+  roomMode?: 'join' | 'create' | 'create-or-join';
 }
 
 /** Named provider adapter implemented by the configured collaboration Worker. */
@@ -761,7 +772,7 @@ export interface V2ProviderExtensionCollaborationConfig {
   /** Maximum initial synchronization wait in milliseconds. Defaults to 30,000. */
   syncTimeoutMs?: number;
   /** Explicit room operation. Defaults to `'join'`; `'create'` never joins an existing room. */
-  roomMode?: 'join' | 'create';
+  roomMode?: 'join' | 'create' | 'create-or-join';
 }
 
 export interface Comment {
@@ -1033,12 +1044,8 @@ export interface SuperDocFontsApi {
 }
 
 /**
- * Internal post-`#init` shape of the active user. Extends the public
- * `User` with the collab-awareness `color` field assigned by
- * `SuperDoc.#assignUserColor()` and read by the presence system. Not
- * part of the consumer-facing surface; consumers continue to pass
- * `User` via `Config.user`, and SuperDoc widens to `AwarenessUser`
- * internally once it has computed the color.
+ * The active user after SuperDoc has assigned its collaboration `color`.
+ * It has the same fields as {@link User}.
  */
 export interface AwarenessUser extends User {
   /**
@@ -1425,6 +1432,42 @@ export type CommentsLayout = 'auto' | 'sidebar' | 'inline';
 export type EffectiveCommentsLayout = 'sidebar' | 'inline';
 export type CommentsLayoutState = Readonly<{ requested: CommentsLayout; effective: EffectiveCommentsLayout }>;
 
+export type CommentActionSelection = Readonly<{
+  target: TextTarget | SelectionTarget | TrackedChangeCommentTarget;
+  text: string;
+  expectedText?: string;
+}>;
+
+type CommentActionContext = {
+  actionId: string;
+  documentId: string | null;
+  author: Readonly<{ id?: string; name?: string; email?: string }>;
+};
+
+type CommentActionBody = {
+  text: string;
+  mentions: readonly Readonly<{ id?: string | null; name?: string | null; email?: string | null }>[];
+};
+
+export type CommentAction = Readonly<
+  CommentActionContext &
+    (
+      | (CommentActionBody & { type: 'create'; selection: CommentActionSelection })
+      | (CommentActionBody & {
+          type: 'reply';
+          parentCommentId: string;
+          trackedChangeTarget?: TrackedChangeCommentTarget;
+        })
+      | { type: 'edit'; commentId: string; text: string }
+      | { type: 'delete'; commentId: string }
+    )
+>;
+
+export type CommentActionResult =
+  | { status: 'allow' }
+  | { status: 'cancel' }
+  | { status: 'handled'; commentId?: string };
+
 /** Width settings used when `ui.comments.layout` is `auto`. */
 export interface CommentsResponsiveConfig {
   /**
@@ -1450,6 +1493,7 @@ export interface CommentsResponsiveConfig {
  * `ui.viewport.entityAt` comment hits keep working either way.
  */
 export interface CommentsConfig {
+  onAction?: (action: CommentAction) => CommentActionResult | Promise<CommentActionResult>;
   panel?: boolean;
   highlights?: boolean;
   /**
@@ -1540,11 +1584,52 @@ export interface TrackChangeHighlightColors {
   formatBorder?: string;
 }
 
-/**
- * Previous object form for content-control chrome.
- * @deprecated replaceWith=`boolean ui.contentControls` compat-indefinitely=v2 configuration compatibility
- */
+export interface ContentControlInlineBoxOptions {
+  layout?: {
+    paddingInline?: number | { start: number; end: number };
+    paddingBlock?: number | { start: number; end: number };
+    gapBefore?: number;
+    gapAfter?: number;
+    borderWidth?: number;
+  };
+  appearance?: {
+    backgroundColor?: string;
+    borderColor?: string;
+    borderStyle?: 'solid' | 'dashed' | 'dotted';
+    borderRadius?: number;
+    color?: string;
+  };
+  icon?: { src: string; size: number; gap?: number };
+  className?: string;
+  data?: Record<string, string | number | boolean>;
+}
+
+export interface ContentControlBlockBoxOptions {
+  /** Fit each frame to its painted content while preserving paragraph wrapping and layout. Defaults to the available width. */
+  width?: 'fit-content';
+  layout?: {
+    paddingInline?: number | { start: number; end: number };
+    paddingBlock?: number | { start: number; end: number };
+    borderWidth?: number;
+  };
+  appearance?: {
+    backgroundColor?: string;
+    borderColor?: string;
+    borderStyle?: 'solid' | 'dashed' | 'dotted';
+    borderRadius?: number;
+  };
+  className?: string;
+}
+
+export interface ContentControlPresentation {
+  match: { tagPrefix: string };
+  inlineBox?: ContentControlInlineBoxOptions;
+  blockBox?: ContentControlBlockBoxOptions;
+}
+
 export interface ContentControlsConfig {
+  enabled?: boolean;
+  presentations?: ContentControlPresentation[];
   /**
    * Previous spelling for enabling or disabling SuperDoc's content-control chrome.
    * @deprecated replaceWith=`boolean ui.contentControls` compat-indefinitely=v2 configuration compatibility
@@ -3215,6 +3300,26 @@ export type SuperDocCollaborationConnectionState = 'connecting' | 'synced' | 'de
  */
 export type SuperDocCollaborationConnectionKind = 'initial' | 'lost' | 'reconnecting' | 'recovered' | 'failed';
 
+export type SuperDocCollaborationScope = 'unknown' | 'read-write' | 'readonly';
+
+export interface SuperDocCollaborationRecovery {
+  id: string;
+  createdAt: number;
+  file: Blob;
+}
+
+export interface SuperDocCollaborationSessionState {
+  documentId: string;
+  connectionId: string;
+  state: SuperDocCollaborationConnectionState;
+  scope: SuperDocCollaborationScope;
+}
+
+export interface SuperDocCollaborationSessionChangePayload {
+  session: SuperDocCollaborationSessionState | null;
+  superdoc: SuperDoc;
+}
+
 /**
  * Payload emitted with the `collaboration-connection-change` event and passed to
  * `Config.onCollaborationConnectionChange`. Emitted for v2 collaboration sessions
@@ -3226,7 +3331,7 @@ export interface SuperDocCollaborationConnectionChangePayload {
   state: SuperDocCollaborationConnectionState;
   previousState: SuperDocCollaborationConnectionState | null;
   kind: SuperDocCollaborationConnectionKind;
-  /** Extra transport detail, e.g. `reconnecting` or `transport-disconnected`. */
+  /** Extra transport detail, e.g. `reconnecting`, `transport-disconnected`, `payload-too-large` when the server rejects an oversized message, or `bounded-transfer-unavailable` when the server lacks bounded transfer support. */
   detail: string | null;
   superdoc: SuperDoc;
 }
@@ -4272,13 +4377,6 @@ export interface UIConfig {
   linkPopover?: boolean | LinkPopoverConfig;
   /** Built-in ruler. Disabled by default. */
   ruler?: boolean | RulerConfig;
-  /**
-   * Built-in chrome drawn around content controls (default: `true`). Set to
-   * `false` to hide the chrome.
-   *
-   * The previous `{ chrome: 'default' | 'none' }` form remains accepted for
-   * v2 compatibility. New integrations should use the boolean form.
-   */
   contentControls?: boolean | ContentControlsConfig;
 }
 
@@ -4446,6 +4544,32 @@ export interface Config {
   selector: string | HTMLElement;
   /** The mode of the document (default: 'editing'). */
   documentMode?: DocumentMode;
+  /**
+   * Language of the built-in interface for this viewer: a BCP 47 tag, or tags
+   * in order of preference, as accepted by `Intl` (so `navigator.languages`
+   * works). Each tag is matched to a bundled language or a `translations`
+   * language by exact tag, then without its region, then by language and
+   * script; invalid or unmatched tags are skipped. Bundled languages: `en`,
+   * `pt-BR` and `es`. Defaults to `'en'`.
+   *
+   * The locale belongs to this viewer only. It is not shared with
+   * collaborators and never changes the document.
+   */
+  locale?: string | readonly string[];
+  /**
+   * Built-in interface strings per language, keyed like `'toolbar.bold'`:
+   * `{ 'pt-BR': { 'toolbar.search': 'Buscar no contrato' } }`. A language
+   * SuperDoc does not bundle, such as `fr`, becomes one `locale` can choose;
+   * its missing strings show the language SuperDoc would otherwise choose for
+   * that tag (English for `fr`) and log a warning. For a bundled language,
+   * only the entry for the language `locale` resolves to is used; with no
+   * `locale`, or when that language cannot load, the `en` entry is used. A
+   * string here wins over the bundled language and English; surface options
+   * such as `ui.toolbar.strings` still win over it. `{name}` placeholders are
+   * filled as in the built-in string, and an `undefined` value keeps the
+   * built-in string.
+   */
+  translations?: SuperDocTranslations;
   /** What review information is shown when `documentMode` is `viewing`. */
   viewing?: ViewingOptions;
   /**
@@ -4467,11 +4591,22 @@ export interface Config {
   /** Documents to load. */
   documents?: Document[];
   /**
-   * The current user of this SuperDoc. Typed as `AwarenessUser` (an
-   * extension of `User` with the optional `color` field) so consumers
-   * can pass an explicit awareness color and have the runtime honor it
-   * as an override - `SuperDoc#assignUserColor()` skips its hash-based
-   * assignment when `user.color` is already set.
+   * The current user of this SuperDoc. An explicit `color` overrides the
+   * collaboration color SuperDoc would assign.
+   *
+   * Set `user` to the signed-in person, with a non-empty `name`. SuperDoc
+   * trims the name. If you omit `user`, SuperDoc uses
+   * `{ id: null, name: 'Default SuperDoc user', email: null }`. If you
+   * give it no `name` (left out, `null`, `undefined`, or blank), SuperDoc
+   * uses the name `Default SuperDoc user`, keeps any other fields you
+   * passed, and logs one console warning. `setUser` follows the same rule.
+   * New comments, replies, resolved comments
+   * and tracked changes are then credited to `Default SuperDoc user`,
+   * collaborators see that name on those comments and changes, and
+   * exported DOCX files store it as the comment and tracked-change author.
+   * Give each person their own email, or their own name if you don't set
+   * emails. People who share an email, or who share a name and have no
+   * email, count as one author of tracked changes.
    */
   user?: AwarenessUser;
   /** All users of this SuperDoc (can be used for "@"-mentions). */
@@ -4692,6 +4827,12 @@ export interface Config {
   onSidebarToggle?: (isOpened: boolean) => void;
   /** Callback when collaboration is ready. Receives a wrapper carrying the editor. */
   onCollaborationReady?: (params: SuperDocEditorPayload) => void;
+  onCollaborationSessionChange?: (params: SuperDocCollaborationSessionChangePayload) => void;
+  /**
+   * Opt in to browser DOCX recovery after the collaboration server rejects an oversized change.
+   * Supply an opaque key specific to the current account and room. Use a different key when either changes.
+   */
+  collaborationRecoveryKey?: string;
   /** Callback when the v2 collaboration connection is lost, retries, recovers, or fails. */
   onCollaborationConnectionChange?: (params: SuperDocCollaborationConnectionChangePayload) => void;
   /** Callback when document is updated. */
@@ -4835,6 +4976,9 @@ export interface Config {
    * @deprecated replaceWith=`ui.contextMenu` removeIn=v3.0
    */
   disableContextMenu?: boolean;
+
+  /** Disable or rebind built-in keyboard shortcuts for this instance at startup. */
+  keyboardShortcuts?: KeyboardShortcutsConfig;
   /**
    * Previous HTML initialization field.
    * @deprecated replaceWith=`doc.replace({ target: { kind: 'story', storyType: 'body' }, type: 'html', value }) after onReady` removeIn=v3.0

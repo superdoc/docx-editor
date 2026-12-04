@@ -1,24 +1,3 @@
-/**
- * Browser / `<script>` (IIFE) entry for `@superdoc/fonts`, built to
- * `dist/superdoc-fonts.min.js` and exposed as the `SuperDocFonts` global.
- *
- * Unlike the bundler entry ({@link "./index"}), it resolves the `.woff2` relative to its OWN
- * `<script>` (`document.currentScript`) instead of `import.meta.url`, so a plain CDN / self-host
- * `<script>` tag works with no bundler:
- *
- *     <script src="https://cdn.jsdelivr.net/npm/superdoc@next/dist-cdn/superdoc.min.js"></script>
- *     <script src="https://cdn.jsdelivr.net/npm/@superdoc/fonts/dist/superdoc-fonts.min.js"></script>
- *     <script>
- *       new SuperDoc({ selector: '#editor', document: 'contract.docx', fonts: SuperDocFonts.superdocFonts });
- *     </script>
- *
- * The faces ship in the package's `assets/` dir and this bundle in `dist/`, so a face resolves to
- * `../assets/<file>` relative to the script. On a public CDN (jsDelivr / unpkg) the whole package
- * is served, so that resolves with no setup; self-hosting requires the `dist/` and `assets/` dirs
- * to keep their relative layout.
- *
- * @beta
- */
 import { BUNDLED_FONT_FILES } from './bundled-files.js';
 import {
   resolveCuration,
@@ -27,10 +6,6 @@ import {
   type SuperDocFontsOptions,
 } from './curation.js';
 
-// Capture the executing <script> src at load. `document.currentScript` is valid while this
-// top-level IIFE runs and null later (e.g. in async callbacks), so it MUST be read here, at module
-// eval, not inside the resolver. Duck-typed (no `instanceof HTMLScriptElement`) so the module also
-// evaluates under a non-DOM test environment where that constructor is absent.
 const currentScript = typeof document !== 'undefined' ? (document.currentScript as { src?: string } | null) : null;
 const SCRIPT_SRC: string = currentScript?.src ?? '';
 

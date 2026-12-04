@@ -1,17 +1,4 @@
-/**
- * Typed error/diagnostic records for inline formatting.
- *
- * Three frozen schemas:
- * - `INVALID_INLINE_TOKEN`: shared (runtime: thrown; import: collected as diagnostic)
- * - `STYLE_RESOLUTION_FAILED`: runtime-only (thrown)
- * - `INVALID_TARGET`: runtime-only (thrown)
- */
-
 import type { CorePropertyId, CoreTogglePropertyId } from './property-ids.js';
-
-// ---------------------------------------------------------------------------
-// INVALID_INLINE_TOKEN: discriminated union by `property`
-// ---------------------------------------------------------------------------
 
 interface InvalidInlineTokenBase {
   code: 'INVALID_INLINE_TOKEN';
@@ -47,10 +34,6 @@ export type InvalidInlineTokenError = InvalidInlineTokenToggle | InvalidInlineTo
  */
 export type InlineTokenDiagnostic = InvalidInlineTokenError;
 
-// ---------------------------------------------------------------------------
-// STYLE_RESOLUTION_FAILED: runtime-only
-// ---------------------------------------------------------------------------
-
 /** Required resolution input fields (§4.1 applicability matrix). */
 export const REQUIRED_RESOLUTION_FIELDS = ['defaults', 'paragraph', 'run', 'revision'] as const;
 export type RequiredResolutionField = (typeof REQUIRED_RESOLUTION_FIELDS)[number];
@@ -66,10 +49,6 @@ export interface StyleResolutionFailedError {
   /** Optional human-readable context. */
   context?: string;
 }
-
-// ---------------------------------------------------------------------------
-// INVALID_TARGET: discriminated union by `reason`
-// ---------------------------------------------------------------------------
 
 interface InvalidTargetBase {
   code: 'INVALID_TARGET';

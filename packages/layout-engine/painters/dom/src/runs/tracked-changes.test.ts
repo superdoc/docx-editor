@@ -1,9 +1,3 @@
-// IT-1250: painted tracked-change carriers must fail closed on an unknown
-// owning story. The projector stamps `storyKey` for every known story
-// (including 'body'); when it is missing the painter must NOT default the
-// `data-story-key` dataset to 'body', or a header/footer carrier with missing
-// story metadata would win body-scoped carrier searches in the host.
-
 import { describe, expect, it } from 'vite-plus/test';
 import type { TrackedChangeMeta } from '@superdoc/contracts';
 import type { TextRun } from '@superdoc/contracts';

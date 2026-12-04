@@ -1,12 +1,3 @@
-/**
- * Direct unit tests for the now-public helpers `resolveTableFrame` and
- * `resolveRenderedTableWidth`. These functions decide whether a table extends
- * past its column (wide-table overflow, SD-2544) and where the fragment lives
- * inside that column. The broader `layoutTableBlock` tests cover them via
- * full table layout; these focus the contract for direct callers like
- * `incrementalLayout`.
- */
-
 import type { TableAttrs } from '@superdoc/contracts';
 import { describe, expect, it } from 'bun:test';
 import { resolveRenderedTableWidth, resolveTableFrame } from './layout-table.js';
@@ -138,9 +129,6 @@ describe('resolveTableFrame', () => {
     });
 
     it('defaults bidiVisual tables to right alignment via the typed direction context', () => {
-      // v2-rtl-001: the v2 layout adapter carries inline w:bidiVisual through
-      // tableDirectionContext.visualDirection, which must activate the same RTL
-      // frame behavior as the legacy tableProperties.rightToLeft carrier.
       const result = resolveTableFrame(0, 500, 300, {
         tableDirectionContext: { visualDirection: 'rtl' },
       } as TableAttrs);

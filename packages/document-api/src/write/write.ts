@@ -16,6 +16,20 @@ export const HISTORY_EXCLUSION_UNSUPPORTED_OPERATIONS: ReadonlySet<OperationId> 
   'replace',
 ]);
 
+export function validateContentControlLockHistory(input: unknown): void {
+  const value =
+    isRecord(input) || Array.isArray(input) || typeof input === 'function'
+      ? Reflect.get(input, 'addToHistory')
+      : undefined;
+  if (value !== undefined && typeof value !== 'boolean') {
+    throw new DocumentApiValidationError(
+      'INVALID_INPUT',
+      'contentControls.setLockMode addToHistory must be a boolean.',
+      { field: 'addToHistory', value },
+    );
+  }
+}
+
 export function validateContentWriteHistoryOptions(operation: string, input: unknown, options: unknown): void {
   if (isRecord(input) && 'addToHistory' in input) {
     throw new DocumentApiValidationError(
@@ -42,7 +56,6 @@ export function validateContentWriteHistoryOptions(operation: string, input: unk
 
 export type ChangeMode = 'direct' | 'tracked';
 
-/** The canonical set of accepted `changeMode` values. */
 const CHANGE_MODE_VALUES: ReadonlySet<string> = new Set<ChangeMode>(['direct', 'tracked']);
 
 /**
@@ -99,6 +112,10 @@ export interface MutationOptions extends RevisionGuardOptions {
   dryRun?: boolean;
 }
 
+export interface FieldRebuildOptions extends MutationOptions {
+  addToHistory?: boolean;
+}
+
 /** Display-only attribution for one tracked mutation. */
 export interface TrackedAttribution {
   author?: { name: string };
@@ -121,6 +138,51 @@ export type TrackedRichContentMutationOptions = TrackedTextMutationOptions &
   Pick<RichContentMutationOptions, 'supportCheck'> & { addToHistory?: boolean };
 
 export type TextMutationOptions = (MutationOptions & { author?: never; date?: never }) | TrackedTextMutationOptions;
+
+export type TrackedInsertionMutationOptions = TrackedRichContentMutationOptions & { revisionId?: string };
+export type InsertionMutationOptions = TextMutationOptions | TrackedInsertionMutationOptions;
+
+export function assertTrackedInsertionSupported(
+  adapter: { readonly supportsTrackedInsertionProvenance?: boolean },
+  options: unknown,
+  includeAttribution = false,
+): void {
+  if (!isRecord(options)) return;
+  const requested =
+    options.revisionId !== undefined ||
+    (includeAttribution && (options.author !== undefined || options.date !== undefined));
+  if (requested && !adapter.supportsTrackedInsertionProvenance)
+    throw new DocumentApiValidationError(
+      'CAPABILITY_UNAVAILABLE',
+      'This runtime does not support explicit tracked insertion provenance.',
+    );
+}
+
+export function normalizeTrackedInsertionOptions(
+  options?: unknown,
+  supportCheckOperation?: 'insert',
+): RichContentMutationOptions | TrackedInsertionMutationOptions {
+  if (options !== undefined && !isRecord(options))
+    throw new DocumentApiValidationError('INVALID_INPUT', 'Mutation options must be an object.');
+  const { revisionId, ...rest } = options ?? {};
+  validateChangeMode(rest.changeMode);
+  const changeMode = rest.changeMode === 'tracked' ? 'tracked' : 'direct';
+  const normalized = normalizeRichMutationOptions({ ...rest, changeMode }, supportCheckOperation);
+  if (revisionId === undefined) return normalized;
+  if (
+    changeMode !== 'tracked' ||
+    typeof revisionId !== 'string' ||
+    !/^(0|[1-9]\d*)$/.test(revisionId) ||
+    !Number.isSafeInteger(Number(revisionId)) ||
+    Number(revisionId) > 2147483647
+  ) {
+    throw new DocumentApiValidationError(
+      'INVALID_INPUT',
+      'revisionId requires tracked insertion and a canonical non-negative 32-bit Word revision ID string.',
+    );
+  }
+  return { ...normalized, changeMode: 'tracked', revisionId };
+}
 
 export function normalizeTextMutationOptions(
   options?: RichContentMutationOptions | TextMutationOptions,
@@ -197,9 +259,11 @@ export type WriteRequest = InsertWriteRequest;
  * `SelectionMutationAdapter` instead.
  */
 export interface WriteAdapter {
+  readonly supportsTrackedInsertionProvenance?: boolean;
+  readonly supportsPreservedRevisionIds?: boolean;
   readonly supportsParagraphContents?: boolean;
   readonly supportsNativeOoxml?: boolean;
-  write(request: InsertWriteRequest, options?: TextMutationOptions): TextMutationReceipt;
+  write(request: InsertWriteRequest, options?: InsertionMutationOptions): TextMutationReceipt;
   /** Structured insert for SDFragment or markdown/html content. Returns SDMutationReceipt. */
   insertStructured(
     input: InsertInput,
@@ -219,7 +283,9 @@ export function normalizeMutationOptions(
   if (
     options &&
     typeof options === 'object' &&
-    ((options as { author?: unknown }).author !== undefined || (options as { date?: unknown }).date !== undefined)
+    ((options as { author?: unknown }).author !== undefined ||
+      (options as { date?: unknown }).date !== undefined ||
+      ('revisionId' in options && options.revisionId !== undefined))
   ) {
     throw new DocumentApiValidationError(
       'INVALID_INPUT',
@@ -243,10 +309,6 @@ export function normalizeMutationOptions(
       );
     }
   }
-  // `offsetSpace` is a PRIVATE V2 adapter extension (browser editable
-  // selections count an inline object as one caret position). It is not part
-  // of the public MutationOptions contract; normalization forwards it opaquely
-  // so internal callers that cast it in do not lose it at the dispatch seam.
   const offsetSpace = (options as { offsetSpace?: unknown } | undefined)?.offsetSpace;
   const tableCellSelection = (
     options as { tableCellSelection?: { anchorBlockId?: unknown; focusBlockId?: unknown } } | undefined
@@ -297,7 +359,7 @@ function validateSupportCheckGuard(value: unknown, operation: 'insert' | 'replac
 export function executeWrite(
   adapter: WriteAdapter,
   request: InsertWriteRequest,
-  options?: TextMutationOptions,
+  options?: InsertionMutationOptions,
 ): TextMutationReceipt {
-  return adapter.write(request, normalizeTextMutationOptions(options));
+  return adapter.write(request, normalizeTrackedInsertionOptions(options));
 }

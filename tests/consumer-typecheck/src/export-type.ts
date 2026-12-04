@@ -1,6 +1,3 @@
-/**
- * Consumer typecheck: the browser editor exports exactly one DOCX format.
- */
 import type { ExportParams, ExportType } from 'superdoc';
 
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;

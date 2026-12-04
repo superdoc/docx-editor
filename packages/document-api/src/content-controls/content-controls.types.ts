@@ -1,10 +1,3 @@
-/**
- * Types for the `contentControls` namespace.
- *
- * Canonical shapes for content control (SDT) discovery, mutation, and
- * typed-control operations. All downstream types reference these definitions.
- */
-
 import type { BlockNodeAddress, NodeKind } from '../types/base.js';
 import type { SelectionTarget } from '../types/address.js';
 import type { SDFragment } from '../types/fragment.js';
@@ -20,10 +13,6 @@ export const CONTENT_CONTROL_INLINE_FORMAT_KEYS = [
   'underline',
   'strike',
 ] as const;
-
-// ---------------------------------------------------------------------------
-// Enums and constants
-// ---------------------------------------------------------------------------
 
 /**
  * Semantic SDT subtype derived from `w:sdtPr` children.
@@ -76,10 +65,6 @@ export const CONTENT_CONTROL_APPEARANCES = [
   'hidden',
 ] as const satisfies readonly ContentControlAppearance[];
 
-// ---------------------------------------------------------------------------
-// Shared sub-shapes
-// ---------------------------------------------------------------------------
-
 /** Symbol specification for checkbox checked/unchecked glyphs. */
 export interface ContentControlSymbol {
   font: string;
@@ -98,10 +83,6 @@ export interface ContentControlBinding {
   xpath: string;
   prefixMappings?: string;
 }
-
-// ---------------------------------------------------------------------------
-// Subtype-specific property bags
-// ---------------------------------------------------------------------------
 
 export interface TextControlProperties {
   multiline?: boolean;
@@ -128,10 +109,6 @@ export interface ChoiceControlProperties {
 export interface RepeatingSectionControlProperties {
   allowInsertDelete?: boolean;
 }
-
-// ---------------------------------------------------------------------------
-// ContentControlProperties: the typed property bag
-// ---------------------------------------------------------------------------
 
 export interface ContentControlProperties {
   tag?: string;
@@ -172,7 +149,6 @@ export interface ContentControlProperties {
   temporary?: boolean;
   tabIndex?: number;
 
-  // Subtype-specific (populated when matching controlType)
   multiline?: boolean;
   dateFormat?: string;
   dateLocale?: string;
@@ -185,10 +161,6 @@ export interface ContentControlProperties {
   selectedValue?: string;
   allowInsertDelete?: boolean;
 }
-
-// ---------------------------------------------------------------------------
-// ContentControlInfo: the canonical read shape
-// ---------------------------------------------------------------------------
 
 export interface ContentControlTarget {
   kind: NodeKind;
@@ -204,13 +176,6 @@ export type ContentControlMoveDestination =
   | { kind: 'documentEnd' }
   | { kind: 'before'; target: ContentControlTarget }
   | { kind: 'after'; target: ContentControlTarget }
-  /**
-   * Drop the control at an arbitrary caret inside a paragraph (SD-3779). `target`
-   * addresses the destination paragraph and `offset` is a text-character offset
-   * within it (0 = paragraph start). Mirrors `ImageCreateLocation`'s `inParagraph`
-   * variant so drag-and-drop can land a content control anywhere in the body, not
-   * just relative to another SDT. Direct-mode only.
-   */
   | { kind: 'inParagraph'; target: BlockNodeAddress; offset?: number };
 
 /**
@@ -233,10 +198,6 @@ export interface ContentControlInfo {
   isEmpty?: boolean;
 }
 
-// ---------------------------------------------------------------------------
-// Mutation result envelope
-// ---------------------------------------------------------------------------
-
 export interface ContentControlMutationSuccess extends ReceiptSuccess {
   success: true;
   appliedChangeMode?: 'direct' | 'tracked';
@@ -255,27 +216,15 @@ export interface ContentControlMutationFailure {
 
 export type ContentControlMutationResult = ContentControlMutationSuccess | ContentControlMutationFailure;
 
-// ---------------------------------------------------------------------------
-// Discovery list result
-// ---------------------------------------------------------------------------
-
 export interface ContentControlsListResult {
   items: ContentControlInfo[];
   total: number;
 }
 
-// ---------------------------------------------------------------------------
-// Pagination options (shared across list/select operations)
-// ---------------------------------------------------------------------------
-
 export interface ContentControlsPaginationOptions {
   offset?: number;
   limit?: number;
 }
-
-// ---------------------------------------------------------------------------
-// A. Core CRUD + Discovery: Input types
-// ---------------------------------------------------------------------------
 
 interface CreateContentControlCommonInput {
   controlType?: ContentControlType;
@@ -286,10 +235,6 @@ interface CreateContentControlCommonInput {
 
 type CreateContentControlPlacement =
   | {
-      /**
-       * Text range to wrap in the new content control. When `content` is also
-       * provided, it replaces the selected text inside the new SDT.
-       */
       at?: SelectionTarget;
       target?: never;
     }
@@ -426,11 +371,25 @@ export interface ContentControlsSetTypeInput {
 
 export interface ContentControlsGetContentInput {
   target: ContentControlTarget;
+  includeRuns?: boolean;
+}
+
+export interface ContentControlRun {
+  text: string;
+  direct: InlineRunPatch;
+  paragraphIndex: number;
+  nestedControlIds: string[];
+  nestedControlPath?: Array<string | number>;
+  source: {
+    xml: string;
+    namespaces: Readonly<Record<string, string>>;
+  };
 }
 
 export interface ContentControlsGetContentResult {
   content: string;
   format: 'text' | 'html';
+  runs?: ContentControlRun[];
 }
 
 export interface ContentControlsReplaceContentInput {
@@ -471,10 +430,6 @@ export interface ContentControlsInsertAfterInput {
   content: string;
   format?: 'text' | 'html';
 }
-
-// ---------------------------------------------------------------------------
-// B. Data Binding + Raw/Compatibility: Input types
-// ---------------------------------------------------------------------------
 
 export interface ContentControlsGetBindingInput {
   target: ContentControlTarget;
@@ -533,11 +488,6 @@ export interface ContentControlsNormalizeTagPayloadInput {
   target: ContentControlTarget;
 }
 
-// ---------------------------------------------------------------------------
-// C. Typed Controls: Input types
-// ---------------------------------------------------------------------------
-
-// Text
 export interface ContentControlsTextSetMultilineInput {
   target: ContentControlTarget;
   multiline: boolean;
@@ -552,7 +502,6 @@ export interface ContentControlsTextClearValueInput {
   target: ContentControlTarget;
 }
 
-// Date
 export interface ContentControlsDateSetValueInput {
   target: ContentControlTarget;
   value: string;
@@ -582,7 +531,6 @@ export interface ContentControlsDateSetCalendarInput {
   calendar: string;
 }
 
-// Checkbox
 export interface ContentControlsCheckboxGetStateInput {
   target: ContentControlTarget;
 }
@@ -606,7 +554,6 @@ export interface ContentControlsCheckboxSetSymbolPairInput {
   uncheckedSymbol: ContentControlSymbol;
 }
 
-// Choice list (comboBox + dropDownList)
 export interface ContentControlsChoiceListGetItemsInput {
   target: ContentControlTarget;
 }
@@ -625,10 +572,6 @@ export interface ContentControlsChoiceListSetSelectedInput {
   target: ContentControlTarget;
   value: string;
 }
-
-// ---------------------------------------------------------------------------
-// D. Repeating Section + Group: Input types
-// ---------------------------------------------------------------------------
 
 export interface ContentControlsRepeatingSectionListItemsInput {
   target: ContentControlTarget;

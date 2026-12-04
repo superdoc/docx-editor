@@ -20,23 +20,14 @@ import type {
   TablesSetLayoutInput,
   TablesSetTableOptionsInput,
   TablesSortInput,
+  TableBorderPatch,
   TableBorderSpec,
   TableStyleOptionsPatch,
 } from '../types/table-operations.types.js';
 import { isRecord } from '../object-guards.js';
 
-// ---------------------------------------------------------------------------
-// Locator validation
-// ---------------------------------------------------------------------------
-
 type RowLocatorInput = { target?: unknown; nodeId?: unknown; rowIndex?: unknown };
 
-/**
- * Validates that a table locator has exactly one of `target` or `nodeId`.
- *
- * This is the single validation function for all table operations.
- * Every table operation uses the same `target`/`nodeId` locator vocabulary.
- */
 function validateTableLocator(input: { target?: unknown; nodeId?: unknown }, operationName: string): void {
   const hasTarget = input.target !== undefined;
   const hasNodeId = input.nodeId !== undefined;
@@ -125,7 +116,8 @@ function validateRowLocator(input: RowLocatorInput, operationName: string, optio
   if (input.target.nodeType === 'table' && !hasRowIndex && !isAppendShorthand) {
     throw new DocumentApiValidationError(
       'INVALID_TARGET',
-      `${operationName}: rowIndex is required when target is a table.`,
+      `${operationName}: rowIndex is required when target is a table. ` +
+        `Pass rowIndex (0-based) with the table target, or a tableRow target; to change every row, make one call per row.`,
     );
   }
 
@@ -158,16 +150,6 @@ export function hasTableScopedCellCoordinates(input: CellOrTableScopedCellLocato
   return input.rowIndex != null && input.columnIndex != null;
 }
 
-/**
- * Validates a mixed cell locator: either a direct cell locator (target/nodeId
- * pointing at a cell, no coordinates) or a table-scoped cell locator
- * (target/nodeId pointing at a table + rowIndex + columnIndex).
- *
- * Rejects:
- * - table target without both coordinates
- * - only one of rowIndex / columnIndex
- * - cell target plus coordinates
- */
 function validateCellOrTableScopedCellLocator(input: CellOrTableScopedCellLocatorInput, operationName: string): void {
   validateTableLocator(input, operationName);
 
@@ -185,7 +167,6 @@ function validateCellOrTableScopedCellLocator(input: CellOrTableScopedCellLocato
 
   const hasCoordinates = hasTableScopedCellCoordinates(input);
 
-  // When target is a block address, check that coordinates match the node type.
   if (isRecord(input.target) && input.target.kind === 'block') {
     if (input.target.nodeType === 'tableCell' && hasCoordinates) {
       throw new DocumentApiValidationError(
@@ -206,9 +187,15 @@ function validateCellOrTableScopedCellLocator(input: CellOrTableScopedCellLocato
   }
 }
 
-// ---------------------------------------------------------------------------
-// tables.split input normalization
-// ---------------------------------------------------------------------------
+export function normalizeInsertRowAtTableEdge<T extends { target?: unknown; rowIndex?: unknown; position?: unknown }>(
+  input: T,
+): T {
+  if (input == null || input.rowIndex != null || !isRecord(input.target)) return input;
+  if (input.target.kind !== 'block' || input.target.nodeType !== 'table') return input;
+  if (input.position === 'above') return { ...input, rowIndex: 0 };
+  if (input.position === 'below') return { ...input, position: undefined };
+  return input;
+}
 
 /**
  * Normalizes legacy `atRowIndex` to canonical `rowIndex` for tables.split.
@@ -232,10 +219,6 @@ export function normalizeTablesSplitInput<T extends { rowIndex?: number }>(input
   const { atRowIndex: _legacy, ...rest } = input as Record<string, unknown>;
   return { ...rest, rowIndex: legacy } as T;
 }
-
-// ---------------------------------------------------------------------------
-// Typed execute helpers
-// ---------------------------------------------------------------------------
 
 /**
  * Execute a table operation that uses the standard locator (target/nodeId).
@@ -308,10 +291,6 @@ export function executeDocumentLevelTableOp<TInput, TResult>(
   return adapter(input, normalizeMutationOptions(options));
 }
 
-// ---------------------------------------------------------------------------
-// Convenience operation validation helpers
-// ---------------------------------------------------------------------------
-
 const VALID_STYLE_OPTION_FLAGS = new Set([
   'headerRow',
   'lastRow',
@@ -342,17 +321,24 @@ function validateStyleOptionsPatch(options: TableStyleOptionsPatch, operationNam
   }
 }
 
+const BORDER_SPEC_SHAPE =
+  'A border is {lineStyle:"single", lineWeightPt:0.5, color:"000000"} with lineWeightPt in points; null or lineStyle "none" removes the border.';
+
+function receivedKeys(spec: object): string {
+  return `Received keys: ${Object.keys(spec).join(', ') || 'none'}.`;
+}
+
 function validateBorderSpec(spec: TableBorderSpec, fieldPath: string, operationName: string): void {
   if (typeof spec !== 'object' || spec === null) {
     throw new DocumentApiValidationError(
       'INVALID_INPUT',
-      `${operationName}: ${fieldPath} must be a border spec object.`,
+      `${operationName}: ${fieldPath} must be a border spec object or null. ${BORDER_SPEC_SHAPE}`,
     );
   }
   if (typeof spec.lineStyle !== 'string' || spec.lineStyle.length === 0) {
     throw new DocumentApiValidationError(
       'INVALID_INPUT',
-      `${operationName}: ${fieldPath}.lineStyle must be a non-empty string.`,
+      `${operationName}: ${fieldPath}.lineStyle must be a non-empty string. ${BORDER_SPEC_SHAPE} ${receivedKeys(spec)}`,
       {
         field: `${fieldPath}.lineStyle`,
       },
@@ -361,7 +347,7 @@ function validateBorderSpec(spec: TableBorderSpec, fieldPath: string, operationN
   if (typeof spec.lineWeightPt !== 'number' || !Number.isFinite(spec.lineWeightPt) || spec.lineWeightPt <= 0) {
     throw new DocumentApiValidationError(
       'INVALID_INPUT',
-      `${operationName}: ${fieldPath}.lineWeightPt must be a positive number.`,
+      `${operationName}: ${fieldPath}.lineWeightPt must be a positive number. ${BORDER_SPEC_SHAPE} ${receivedKeys(spec)}`,
       { field: `${fieldPath}.lineWeightPt` },
     );
   }
@@ -394,9 +380,6 @@ function validateBorderPatchEdge(
   validateBorderSpec(value, `edges.${edgeName}`, operationName);
 }
 
-// TABLE_BORDER_COLOR_PATTERN imported above from ./color-formats.js — single
-// source of truth shared with the schema validator in contract/schemas.ts.
-
 const VALID_APPLY_TO_VALUES = new Set([
   'all',
   'outside',
@@ -411,9 +394,39 @@ const VALID_APPLY_TO_VALUES = new Set([
 
 const VALID_BORDER_EDGE_KEYS = new Set(['top', 'bottom', 'left', 'right', 'insideH', 'insideV']);
 
-// ---------------------------------------------------------------------------
-// Convenience operation execute wrappers
-// ---------------------------------------------------------------------------
+const BORDER_PATCH_EDGES = ['top', 'bottom', 'left', 'right', 'insideH', 'insideV'] as const;
+
+const NO_BORDER_LINE_STYLES = new Set(['none', 'nil']);
+
+function isNoBorderSpec(value: unknown): boolean {
+  return (
+    isRecord(value) && typeof value.lineStyle === 'string' && NO_BORDER_LINE_STYLES.has(value.lineStyle.toLowerCase())
+  );
+}
+
+function isTableBorderSpec(value: unknown): value is TableBorderSpec {
+  return (
+    isRecord(value) &&
+    typeof value.lineStyle === 'string' &&
+    typeof value.lineWeightPt === 'number' &&
+    typeof value.color === 'string'
+  );
+}
+
+export function normalizeTablesSetBordersInput(input: TablesSetBordersInput): TablesSetBordersInput {
+  if (!isRecord(input)) return input;
+  if (input.mode === 'applyTo') return isNoBorderSpec(input.border) ? { ...input, border: null } : input;
+  if (input.mode !== 'edges' || !isRecord(input.edges)) return input;
+  const shared = input.border;
+  const edges: TableBorderPatch = { ...input.edges };
+  for (const edge of BORDER_PATCH_EDGES) {
+    const value: unknown = input.edges[edge];
+    if (isNoBorderSpec(value)) edges[edge] = null;
+    else if (value === true && isNoBorderSpec(shared)) edges[edge] = null;
+    else if (value === true && isTableBorderSpec(shared)) edges[edge] = shared;
+  }
+  return { ...input, edges };
+}
 
 /**
  * Validate and execute `tables.applyStyle`.
@@ -481,12 +494,15 @@ export function executeTablesSetBorders<TResult>(
   input: TablesSetBordersInput,
   options?: MutationOptions,
 ): TResult {
+  input = normalizeTablesSetBordersInput(input);
   validateTableLocator(input, operationName);
 
   if (!('mode' in input) || (input.mode !== 'applyTo' && input.mode !== 'edges')) {
-    throw new DocumentApiValidationError('INVALID_INPUT', `${operationName}: mode must be "applyTo" or "edges".`, {
-      field: 'mode',
-    });
+    throw new DocumentApiValidationError(
+      'INVALID_INPUT',
+      `${operationName}: mode must be "applyTo" (with applyTo and border) or "edges" (with edges:{top?, bottom?, left?, right?, insideH?, insideV?}). ${BORDER_SPEC_SHAPE}`,
+      { field: 'mode' },
+    );
   }
 
   if (input.mode === 'applyTo') {

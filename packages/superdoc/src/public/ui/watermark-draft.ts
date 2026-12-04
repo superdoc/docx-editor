@@ -5,6 +5,7 @@ import type {
   WatermarkPlacement,
 } from '@superdoc/document-api';
 import type { WatermarkDraft } from './watermark-dialog-state.js';
+import { ENGLISH_WATERMARK_STRINGS, type WatermarkStrings } from './watermark-strings.js';
 
 function placementState(placement?: WatermarkPlacement) {
   const customOrientation = placement?.rotationDegrees != null && ![0, 315].includes(placement.rotationDegrees);
@@ -19,7 +20,10 @@ function placementState(placement?: WatermarkPlacement) {
   };
 }
 
-export function createWatermarkDraft(item?: WatermarkInfo): WatermarkDraft {
+export function createWatermarkDraft(
+  item?: WatermarkInfo,
+  t: WatermarkStrings['t'] = ENGLISH_WATERMARK_STRINGS.t,
+): WatermarkDraft {
   const value = item?.watermark;
   const placement = value?.placement ? structuredClone(value.placement) : undefined;
   const picture = value?.kind === 'picture' ? value : undefined;
@@ -39,7 +43,7 @@ export function createWatermarkDraft(item?: WatermarkInfo): WatermarkDraft {
     scalePercent: picture?.scalePercent ?? 'auto',
     washout: picture?.washout ?? true,
     lockAspectRatio: picture?.lockAspectRatio ?? true,
-    pictureName: picture ? 'Image in this document' : '',
+    pictureName: picture ? t('watermark.pictureInDocument') : '',
     sourceWatermarkId: picture ? item?.watermarkId : undefined,
     widthPt: picture?.widthPt,
     heightPt: picture?.heightPt,
@@ -74,18 +78,21 @@ export function patchWatermarkDraft(draft: WatermarkDraft, patch: Partial<Waterm
   return { ...next, ...placementState(next.placement) };
 }
 
-export function getWatermarkDraftError(draft: WatermarkDraft): string | null {
+export function getWatermarkDraftError(
+  draft: WatermarkDraft,
+  t: WatermarkStrings['t'] = ENGLISH_WATERMARK_STRINGS.t,
+): string | null {
   if (draft.kind === 'none') return null;
   if (!Number.isFinite(draft.transparency) || draft.transparency < 0 || draft.transparency > 100) {
-    return 'Transparency must be between 0 and 100%.';
+    return t('watermark.errorTransparencyRange');
   }
-  if (draft.kind === 'picture') return draft.src || draft.sourceWatermarkId ? null : 'Choose a picture.';
-  if (!draft.text.trim()) return 'Enter watermark text.';
+  if (draft.kind === 'picture') return draft.src || draft.sourceWatermarkId ? null : t('watermark.errorChoosePicture');
+  if (!draft.text.trim()) return t('watermark.errorEnterText');
   if (draft.fontSize !== 'auto' && (!Number.isFinite(draft.fontSize) || draft.fontSize <= 0)) {
-    return 'Enter a positive font size or choose Auto.';
+    return t('watermark.errorFontSize');
   }
-  if (!/^#[\da-f]{6}$/i.test(draft.color)) return 'Enter a six-digit hex color.';
-  if (!draft.fontFamily.trim()) return 'Choose a font.';
+  if (!/^#[\da-f]{6}$/i.test(draft.color)) return t('watermark.errorColor');
+  if (!draft.fontFamily.trim()) return t('watermark.errorFont');
   return null;
 }
 

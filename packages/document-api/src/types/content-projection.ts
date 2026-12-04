@@ -87,10 +87,13 @@ export interface SDProjectionReadInput {
 }
 
 export interface ProjectHtmlInput extends SDProjectionReadInput {
+  includeTextboxes?: boolean;
+  styling?: 'inline';
   includeSourceMap?: boolean;
 }
 
 export interface ProjectMarkdownInput extends SDProjectionReadInput {
+  includeTextboxes?: boolean;
   includeSourceMap?: boolean;
 }
 
@@ -100,6 +103,7 @@ export type SDResolvedProjectionScope =
   | { kind: 'range'; target: SelectionTarget & { coordinateSpace: 'tracked' } };
 
 export type SDProjectionBlockMapEntry = {
+  story?: StoryLocator;
   nodeType: BlockNodeType;
   output: Range;
   parentBlockId?: string;
@@ -151,6 +155,7 @@ export type SDProjectionSourceMapEntry =
     }
   | ({
       kind: 'synthetic';
+      story?: StoryLocator;
       output: Range;
       role: 'listLabel' | 'placeholder';
       changeIds?: string[];
@@ -165,6 +170,7 @@ export type SDProjectionSourceMapEntry =
     ));
 
 export interface SDProjectionAnnotation {
+  story?: StoryLocator;
   kind: 'trackedChange' | 'comment';
   id: string;
   blockIds: string[];

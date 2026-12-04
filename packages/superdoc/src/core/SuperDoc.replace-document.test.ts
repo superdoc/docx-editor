@@ -42,6 +42,9 @@ const mountReplace = () => {
     reset() {
       store.documents = [];
     },
+    release() {
+      store.documents = [];
+    },
   };
   Reflect.set(instance.config, 'documents', [configDoc]);
   Reflect.set(instance, 'superdocStore', store);

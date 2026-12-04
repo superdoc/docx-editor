@@ -1,10 +1,3 @@
-/**
- * Consumer typecheck: v2 root "superdoc" entry point.
- *
- * Exercises the supported runtime values and representative public types
- * exposed by the root facade. Removed v1 subpaths are covered by the
- * v2-only resolution snapshot family, not by positive imports here.
- */
 import {
   BlankDOCX,
   DOCX,
@@ -61,23 +54,16 @@ const config: Config = {
   documentMode: 'editing',
 };
 
-// Both documented mount forms must typecheck for `selector` and `toolbar`.
-// The runtime toolbar resolver accepts a selector string or an element
-// (`internal/toolbar/built-in/general.js`), so the public type must too.
 declare const toolbarElement: HTMLElement;
 const _mountBySelector: Config = { selector: '#editor', toolbar: '#toolbar' };
 const _mountByElement: Config = { selector: toolbarElement, toolbar: toolbarElement };
 
-// The nested selector is deliberately narrower: `findElementBySelector` is
-// only reached with a string there. Widening the top-level `toolbar` must not
-// silently widen this one.
 const _nestedSelectorRejectsElement: Config = {
   selector: '#editor',
   // @ts-expect-error modules.toolbar.selector accepts a string selector only
   modules: { toolbar: { selector: toolbarElement } },
 };
 
-// Omitting `document` is supported: SuperDoc seeds a blank DOCX.
 const _blankDocument: Config = { selector: '#editor' };
 
 const instance = new SuperDoc(config);
@@ -87,23 +73,14 @@ const exportParams: ExportParams = { exportType: ['docx'] };
 const state: SuperDocState = instance.state;
 const viewingVisibility: ViewingVisibilityConfig = { visible: true };
 
-// `instance.ui` is the documented custom-UI entry point, so it must resolve
-// from the root entry alone — no `superdoc/ui` import and no `any` collapse.
-// It is the *borrowed* handle: the instance owns teardown.
 const ui: BorrowedSuperDocUI = instance.ui;
 
-// The ownership rule is enforced by the type, not by documentation. A consumer
-// destroying the instance's controller would freeze command state for the
-// built-in toolbar and every other reader, so the method is not on this type.
 // @ts-expect-error `destroy()` belongs to the owner; `superdoc.destroy()` does it.
 instance.ui.destroy();
 
-// The owned form still has it, because `createSuperDocUI()` hands over ownership.
 declare const ownedController: SuperDocUI;
 ownedController.destroy();
 
-// The canonical first thing an application does with it: observe comments.
-// `observe` hands back an unsubscribe function.
 const stopObservingComments: () => void = ui.comments.observe((comments) => {
   const total: number = comments.total;
   const status: 'ready' | 'pending' | 'stale' = comments.listStatus;
@@ -116,20 +93,12 @@ const stopObservingChanges: () => void = ui.trackChanges.observe((changes) => {
   void [total, listStatus, status];
 });
 
-// A command handle carries state, an unsubscribe-returning observer, and
-// execution. Annotating each member is the point: a collapsed handle type
-// would still satisfy a bare `void ui.commands.get('bold')`.
 const bold = ui.commands.get('bold');
 const boldEnabled: boolean = bold.getState().enabled;
 const boldActive: boolean = bold.getState().active;
 const stopObservingBold: () => void = bold.observe((commandState) => void commandState.enabled);
 const boldExecution: Promise<unknown> = ui.commands.executeAsync('bold');
 
-// The exact shape the custom-UI docs teach: bind in `onReady` and read the
-// controller off the payload's instance. This is a separate assertion from
-// `instance.ui` above because the payload is a different type; if `onReady`
-// ever stops carrying a fully typed instance, the published example breaks and
-// this is what catches it.
 new SuperDoc({
   selector: '#editor',
   onReady: ({ superdoc: readySuperDoc }) => {
@@ -151,9 +120,6 @@ declare const visibleRange: SuperDocVisibleRange;
 declare const surfaceRequest: SurfaceRequest;
 declare const upgradeOptions: UpgradeToCollaborationOptions;
 
-// The headline beginner path: one query + one `replace(...)` builds a search
-// highlight. Also exercises per-target overrides and the advanced low-level
-// `ctx.decorations.register(...)` provider, which must remain compatible.
 const searchHighlights: SuperDocExtension = defineSuperDocExtension({
   id: 'acme.search',
   activate(ctx) {
@@ -167,14 +133,12 @@ const searchHighlights: SuperDocExtension = defineSuperDocExtension({
         const result = await doc.query.match({ select: { type: 'text', pattern: 'ACME' } });
         const targets: SuperDocVisualTarget[] = result.items.map((item) => item.target);
         highlights.replace(targets);
-        // Per-target override layered through the same handle.
         highlights.add([{ target: result.items[0]!.target, className: 'acme-hl-strong' }]);
       },
     });
 
     ctx.onMutation({ affects: ['text'] }, () => highlights.invalidate());
 
-    // Advanced escape hatch still type-checks.
     ctx.decorations.register({
       id: 'acme.search.lowlevel',
       provide: ({ visible }) =>

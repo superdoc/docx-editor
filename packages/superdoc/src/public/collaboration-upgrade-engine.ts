@@ -1,11 +1,3 @@
-/**
- * SuperDoc public facade: `superdoc/collaboration-upgrade-engine`.
- *
- * This is a Node-only bridge used by the public v2 collaboration upgrade package.
- * It deliberately exposes data-only inputs and outputs: no live Y.Doc, editor,
- * provider, browser, UI, or private workspace type crosses this boundary.
- */
-
 import {
   buildV2CollaborationUpgradeArtifactFromBundle as buildPrivateV2CollaborationUpgradeArtifactFromBundle,
   getCollaborationUpgradeEngineInfo as getPrivateCollaborationUpgradeEngineInfo,

@@ -117,8 +117,6 @@ describe('deriveBlockVersion - bidi', () => {
     ],
   });
 
-  // SD-3098: flipping only run.bidi must invalidate the cached block hash,
-  // otherwise an edit that toggles <w:rtl/> reuses stale DOM in DomPainter.
   it('produces a different version when bidi.rtl is added', () => {
     const versionPlain = deriveBlockVersion(makeParagraph());
     const versionRtl = deriveBlockVersion(makeParagraph({ rtl: true }));
@@ -600,9 +598,6 @@ describe('deriveBlockVersion - tab underline', () => {
     runs: [{ kind: 'tab', text: '\t', pmStart: 1, pmEnd: 2, ...(underline ? { underline } : {}) } as TabRun],
   });
 
-  // SD-3330: toggling underline on a tab must change the block version, otherwise the
-  // DomPainter reuses the cached (non-underlined) fragment and the underline does not
-  // appear until an unrelated edit forces a rebuild.
   it('produces a different version when a tab gains an underline', () => {
     const plain = deriveBlockVersion(makeTabParagraph());
     const underlined = deriveBlockVersion(makeTabParagraph({ style: 'single', color: '#000000' }));
@@ -621,9 +616,6 @@ describe('deriveBlockVersion - tab underline', () => {
     expect(a).toBe(b);
   });
 
-  // SD-3330: the painter's tab underline thickness comes from fontSize, and its offset/color
-  // come from measured line metrics fed by fontFamily and the run color. Each must change the
-  // block version, or a font-size/family/color edit leaves a stale tab underline cached.
   const makeStyledTabParagraph = (
     overrides: Partial<{ fontSize: number; fontFamily: string; color: string; bold: boolean; italic: boolean }>,
   ): FlowBlock => ({
@@ -660,8 +652,6 @@ describe('deriveBlockVersion - tab underline', () => {
     expect(red).not.toBe(black);
   });
 
-  // SD-3330 review: tab-only line metrics now come from the tab's font via getFontInfoFromRun, which
-  // feeds bold/italic into the measured ascent/descent, so toggling them must change the version.
   it('produces a different version when the tab bold changes', () => {
     const plain = deriveBlockVersion(makeStyledTabParagraph({ bold: false }));
     const bold = deriveBlockVersion(makeStyledTabParagraph({ bold: true }));
@@ -1096,9 +1086,6 @@ describe('pm positions and paint stamps (painter plan P5)', () => {
     }) as unknown as TableBlock;
 
   it('table stamps are pm-free: a pm-only drift keeps deriveBlockVersion byte-equal', () => {
-    // The stamp is the product reuse mechanism; positions are coordinates,
-    // not content. Re-adding any pm-derived term here reintroduces the
-    // rebuild-every-keystroke storm on downstream table pages (P5).
     expect(deriveBlockVersion(tableWithCellPm(100))).toBe(deriveBlockVersion(tableWithCellPm(140)));
   });
 
@@ -1108,12 +1095,8 @@ describe('pm positions and paint stamps (painter plan P5)', () => {
   it('derivePmInteriorVersion: relative part is drift-insensitive, base tracks the shift, redistribution changes the relative part', () => {
     const at100 = derivePmInteriorVersion(tableWithCellPm(100));
     const at140 = derivePmInteriorVersion(tableWithCellPm(140));
-    // Uniform shift: relative offsets unchanged (the remap proof) while the
-    // absolute base moves by exactly the drift (the uniformity witness).
     expect(relativePart(at100)).toBe(relativePart(at140));
     expect(basePart(at140) - basePart(at100)).toBe(40);
-    // Interior redistribution (a moved PM node emits no run): second run
-    // shifts within the block -> relative part differs (rebuild).
     expect(relativePart(at100)).not.toBe(relativePart(derivePmInteriorVersion(tableWithCellPm(100, 106))));
   });
 

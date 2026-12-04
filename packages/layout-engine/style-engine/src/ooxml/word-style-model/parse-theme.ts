@@ -1,8 +1,3 @@
-/**
- * Editor-neutral translator for `word/theme/theme1.xml`. Produces a
- * concrete color palette, major/minor font scheme, and DrawingML format
- * matrix entries needed by downstream style references.
- */
 import { js2xml } from 'xml-js';
 
 import { findChildren, type OoxmlElement } from './parse-xml.js';
@@ -22,7 +17,6 @@ export interface WordThemeFontFamily {
   readonly cs?: string;
 }
 
-/** Authored DrawingML format definitions, indexed by the matching style reference. */
 export interface WordThemeFormatScheme {
   readonly fillStyles: readonly string[];
   readonly backgroundFillStyles: readonly string[];
@@ -104,8 +98,6 @@ function parseColorPalette(
       (el) => reader.name(el) && el.attributes && (el.attributes.val || el.attributes.lastClr),
     );
     if (!valueNode) continue;
-    // For a:sysClr, `val` is a logical name like "windowText" and `lastClr`
-    // carries the actual hex. Prefer the hex when present.
     const valAttr = valueNode.attributes?.val;
     const lastClr = valueNode.attributes?.lastClr;
     const looksHex = valAttr ? /^[0-9A-Fa-f]{6}$/.test(String(valAttr).trim()) : false;
@@ -181,14 +173,9 @@ export interface ThemeParseResult {
   formatScheme?: WordThemeFormatScheme;
 }
 
-/**
- * Parse the theme root (`a:theme`) into colors + font scheme. Returns an
- * empty object when the part is absent or unreadable.
- */
 export function compileThemeFromRoot(root: OoxmlElement | null | undefined): ThemeParseResult {
   if (!root) return {};
   const reader = createThemeReader(root);
-  // Accept either the `a:theme` root directly or a wrapper.
   let themeRoot: OoxmlElement | null | undefined = root;
   if (reader.name(root) !== 'theme') {
     themeRoot = reader.child(root, 'theme') ?? root;
@@ -203,16 +190,8 @@ export function compileThemeFromRoot(root: OoxmlElement | null | undefined): The
   return out;
 }
 
-/**
- * Build the v1-shaped `docx[word/theme/theme1.xml]` object that
- * existing helpers like `resolveDocxFontFamily(...)` know how to walk.
- * Preserves the original xml-js element tree so callers needing legacy
- * compatibility do not have to reimplement font resolution.
- */
 export function buildLegacyThemeShape(root: OoxmlElement | null | undefined): Record<string, unknown> | undefined {
   if (!root) return undefined;
-  // The v1 helper expects the file root with `.elements = [a:theme]`.
-  // xml-js gives us the top element; wrap it so `theme.elements[0]` is a:theme.
   return { elements: [root] };
 }
 
@@ -315,5 +294,4 @@ export function buildFallbackThemeShape(
   };
 }
 
-// Re-export findChildren so test code can introspect.
 export { findChildren };

@@ -1,16 +1,4 @@
-/**
- * Ownership contract for the `superdoc/ui/vue` provider.
- *
- * The provider binds to the controller the SuperDoc instance already owns
- * (`superdoc.ui`). It must not create one — two controllers would give Vue a
- * divergent copy of command state — and it must not destroy one, because
- * disposing a provider scope would otherwise freeze the built-in toolbar and
- * every other consumer of the same instance.
- *
- * Unlike the React twin (`react-provider-ownership.test.ts`), no framework
- * mock is needed: `vue` is a real dependency of this package, so the provider
- * runs inside genuine mounted apps and `onScopeDispose` fires on unmount.
- */
+import { ENGLISH_I18N } from '../../core/i18n/create-i18n.js';
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import { createApp, defineComponent, reactive } from 'vue';
 import type { App } from 'vue';
@@ -24,10 +12,8 @@ import { SuperDoc } from '../../core/SuperDoc.js';
 import { BuiltInToolbar } from '../../internal/toolbar/built-in-toolbar.js';
 import { createHighContrastMode } from '../../composables/use-high-contrast-mode.js';
 
-/** Mounted apps torn down together after each test. */
 const apps: App[] = [];
 
-/** Mount a root component that provides the binding, and capture it. */
 function mountProvider(): { binding: SuperDocUIBinding; unmount: () => void } {
   let binding!: SuperDocUIBinding;
   const app = createApp(
@@ -45,7 +31,6 @@ function mountProvider(): { binding: SuperDocUIBinding; unmount: () => void } {
   return { binding, unmount: () => app.unmount() };
 }
 
-/** A structural host that owns one controller, the way `SuperDoc` does. */
 function makeHost(): { host: SuperDocLike; controller: SuperDocUI } {
   const host: Record<string, unknown> = {
     activeEditor: null,
@@ -66,24 +51,12 @@ function host(): SuperDocLike {
   return made.host;
 }
 
-/**
- * A structural host with no `ui`. `SuperDocHost` aliases `SuperDocLike`, whose
- * `ui` is optional, so custom adapters and test hosts can legitimately look
- * like this. A real `SuperDoc` never does.
- */
 function hostWithoutUi(): SuperDocLike {
   return { activeEditor: null, config: {}, on: () => {}, off: () => {} } as unknown as SuperDocLike;
 }
 
-/** Real `SuperDoc` instances created by a test, torn down together. */
 const instances: Array<{ destroy: () => void }> = [];
 
-/**
- * A real `SuperDoc`, not a structural stand-in. The ownership tests below use
- * stubs on purpose, to isolate what the provider does. This one exists because
- * a stub cannot show that the provider and the built-in toolbar end up on the
- * same live controller, which is the thing an application actually depends on.
- */
 function realSuperDoc() {
   const selector = document.createElement('div');
   document.body.append(selector);
@@ -157,11 +130,6 @@ describe('provideSuperDocUI — ownership', () => {
   });
 
   it('stops reporting a torn-down editor while the provider stays mounted', () => {
-    // Why the unbind exists. A `v-if`'d or replaced editor destroys its
-    // instance while the provider above it stays mounted, so neither rebinding
-    // nor scope disposal runs. Without an explicit unbind the host ref keeps
-    // reporting the dead instance until something else binds, and if the
-    // replacement never becomes ready, indefinitely.
     const torn = host();
     const { binding } = mountProvider();
     binding.setSuperDoc(torn);
@@ -171,12 +139,10 @@ describe('provideSuperDocUI — ownership', () => {
 
     expect(binding.host.value).toBeNull();
     expect(binding.ui.value).toBeNull();
-    // Idempotent: a second teardown pass reports it was already unbound.
     expect(binding.clearSuperDoc(torn)).toBe(false);
   });
 
   it('builds a controller for a structural host that carries none', () => {
-    // Regression: binding such a host must not leave every composable unbound.
     const { binding } = mountProvider();
 
     binding.setSuperDoc(hostWithoutUi());
@@ -196,11 +162,6 @@ describe('provideSuperDocUI — ownership', () => {
   });
 
   it('ignores a setter call that arrives after the scope is disposed', () => {
-    // The documented pattern captures the setter in `setup()` and calls it
-    // from the editor's ready callback, so unmounting during a slow document
-    // load lands a call here after `onScopeDispose` has run. Building a
-    // fallback controller at that point leaks it: the cleanup that would
-    // destroy it has already gone.
     const { binding, unmount } = mountProvider();
 
     unmount();
@@ -251,13 +212,15 @@ describe('provideSuperDocUI — against a real SuperDoc', () => {
 
   it('publishes the same controller the built-in toolbar reads', () => {
     const superdoc = realSuperDoc();
-    const toolbar = new BuiltInToolbar({ highContrastMode: createHighContrastMode(), superdoc: superdoc as never });
+    const toolbar = new BuiltInToolbar({
+      highContrastMode: createHighContrastMode(),
+      i18n: ENGLISH_I18N,
+      superdoc: superdoc as never,
+    });
     const { binding } = mountProvider();
 
     binding.setSuperDoc(superdoc as unknown as SuperDocLike);
 
-    // One controller, two consumers. A stub host cannot demonstrate this
-    // because it has no toolbar to disagree with.
     expect(binding.ui.value).toBe(superdoc.ui);
     expect((toolbar as unknown as { ui: unknown }).ui).toBe(superdoc.ui);
 
@@ -266,18 +229,19 @@ describe('provideSuperDocUI — against a real SuperDoc', () => {
 
   it('leaves the toolbar working when the provider unmounts and remounts', () => {
     const superdoc = realSuperDoc();
-    const toolbar = new BuiltInToolbar({ highContrastMode: createHighContrastMode(), superdoc: superdoc as never });
+    const toolbar = new BuiltInToolbar({
+      highContrastMode: createHighContrastMode(),
+      i18n: ENGLISH_I18N,
+      superdoc: superdoc as never,
+    });
     const { binding, unmount } = mountProvider();
 
     binding.setSuperDoc(superdoc as unknown as SuperDocLike);
     unmount();
 
-    // Disposing a Vue tree must not disturb the instance's controller, which
-    // the toolbar is still bound to.
     expect((toolbar as unknown as { ui: unknown }).ui).toBe(superdoc.ui);
     expect(() => superdoc.ui.commands.get('bold').getState()).not.toThrow();
 
-    // And a fresh provider can bind again to the same live controller.
     const second = mountProvider();
     second.binding.setSuperDoc(superdoc as unknown as SuperDocLike);
     expect(second.binding.ui.value).toBe(superdoc.ui);
@@ -293,8 +257,6 @@ describe('provideSuperDocUI — against a real SuperDoc', () => {
 
     superdoc.destroy();
 
-    // The composables keep their reference; it has to answer rather than
-    // throw, and report the document as gone rather than the last one it saw.
     expect(published.document.getSnapshot().ready).toBe(false);
     expect(published.commands.get('bold').getState().enabled).toBe(false);
   });

@@ -1,0 +1,23 @@
+---
+title: Font support
+description: A document-aware font picker, editable font controls, and reviewed fallback fonts in an optional package.
+date: '2026-06-12'
+version: 'superdoc@1.41.0'
+cover: /changelog/covers/font-picker-and-fallback-fonts.webp
+---
+
+<Callout>This announcement predates SuperDoc 2.0, so its package names and APIs may no longer apply.</Callout>
+
+The core `superdoc` package stopped shipping fallback font files. The built-in toolbar showed a small baseline (Arial,
+Times New Roman, and Courier New), and the document kept the Word font name it was given.
+
+Reviewed fallback faces moved to an optional package, then published as `@superdoc-dev/fonts`. Passing it as the
+`fonts` option let your bundler emit the WOFF2 files, and `createSuperDocFonts({ include, exclude })` limited the
+active set by Word font name (`Calibri`, not its fallback family `Carlito`). Licensed fonts loaded by the host page
+with `@font-face` stayed available to the editor.
+
+The font family field became editable, with autocomplete, Enter to apply, and Tab to move to font size.
+
+## Current guide
+
+- [Resolve document fonts](/editor/fonts)

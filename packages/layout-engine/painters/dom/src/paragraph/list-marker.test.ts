@@ -236,9 +236,6 @@ describe('createListMarkerElement per-document paint isolation', () => {
   it('paints the marker through the document resolver, so two documents with different Calibri maps do not share paint', () => {
     const run = { fontFamily: 'Calibri', fontSize: 16 };
 
-    // Same BUILT-IN logical family, DIFFERENT per-document physical mappings -> non-empty, DISTINCT
-    // signatures. (Plain Calibri with an empty signature would only exercise the bundled default and
-    // would not prove isolation - the whole point of keying paint by the document resolver.)
     const docA = createFontResolver();
     docA.map('Calibri', 'Liberation Sans');
     const docB = createFontResolver();
@@ -249,15 +246,12 @@ describe('createListMarkerElement per-document paint isolation', () => {
     const markerA = createListMarkerElement(makeDoc(), '1.', run, undefined, (f) => docA.resolvePhysicalFamily(f));
     const markerB = createListMarkerElement(makeDoc(), '1.', run, undefined, (f) => docB.resolvePhysicalFamily(f));
 
-    // The marker glyph paints each document's mapped physical family, so the two documents differ.
     expect(markerFontFamily(markerA)).toContain('Liberation Sans');
     expect(markerFontFamily(markerB)).toContain('Tinos');
     expect(markerFontFamily(markerA)).not.toBe(markerFontFamily(markerB));
   });
 
   it('paints the bundled substitute (Calibri -> Carlito) when the document has no override', () => {
-    // No per-document override (empty signature): the marker still paints the bundled physical clone,
-    // matching the text and the measured advance - the visible consistency fix for built-in families.
     const run = { fontFamily: 'Calibri', fontSize: 16 };
     const marker = createListMarkerElement(makeDoc(), '1.', run, undefined, resolvePhysicalFamily);
     expect(markerFontFamily(marker)).toContain('Carlito');
@@ -282,13 +276,42 @@ describe('createListMarkerElement tracked-change marker review (Plan 5)', () => 
   const glyph = (container: HTMLElement): HTMLElement =>
     container.querySelector('.superdoc-paragraph-marker') as HTMLElement;
 
+  it('preserves spaces in renumbered markers and keeps revision metadata on the marker itself', () => {
+    const trackedChange: MarkerTrackedChangeView = { id: 'tc-renumbered', kind: 'format' };
+    const markerEl = glyph(
+      createListMarkerElement(
+        makeDoc(),
+        'ARTICLE I ARTICLE II',
+        run,
+        undefined,
+        resolvePhysicalFamily,
+        trackedChange,
+        undefined,
+        'ARTICLE I'.length,
+      ),
+    );
+    const original = markerEl.querySelector('.superdoc-list-marker-original');
+    const current = markerEl.querySelector('.superdoc-list-marker-current');
+    expect(markerEl.textContent).toBe('ARTICLE I ARTICLE II');
+    expect(original?.textContent).toBe('ARTICLE I');
+    expect(current?.textContent).toBe('ARTICLE II');
+    expect(original?.nextSibling?.textContent).toBe(' ');
+    expect(markerEl.dataset.trackChangeId).toBe('tc-renumbered');
+    expect(markerEl.querySelector('[data-track-change-id], [data-track-change-kind]')).toBeNull();
+  });
+
+  it('preserves authored marker text containing spaces in a single text node', () => {
+    const markerEl = glyph(createListMarkerElement(makeDoc(), 'ARTICLE I', run, undefined, resolvePhysicalFamily));
+    expect(markerEl.textContent).toBe('ARTICLE I');
+    expect(markerEl.children.length).toBe(0);
+  });
+
   it('leaves normal markers free of review metadata, classes, and styling when no tracked change is present', () => {
     const markerEl = glyph(createListMarkerElement(makeDoc(), '1.', run, undefined, resolvePhysicalFamily));
     expect(markerEl.dataset.trackChangeId).toBeUndefined();
     expect(markerEl.dataset.trackChangeKind).toBeUndefined();
     expect(markerEl.classList.contains('track-insert-dec')).toBe(false);
     expect(markerEl.classList.contains('track-list-marker-dec')).toBe(false);
-    // Critical: no review color/underline leaks onto the normal marker glyph.
     expect(markerEl.style.color).toBe('');
     expect(markerEl.style.textDecorationLine).toBe('');
   });
@@ -314,11 +337,9 @@ describe('createListMarkerElement tracked-change marker review (Plan 5)', () => 
     expect(markerEl.dataset.trackChangeMarker).toBe('list');
     expect(markerEl.classList.contains('track-insert-dec')).toBe(true);
     expect(markerEl.classList.contains('track-list-marker-dec')).toBe(true);
-    // Word-like marker glyph styling: paragraph foreground + review underline.
     expect(markerEl.style.color).toBe('');
     expect(markerEl.style.textDecorationLine).toBe('underline');
     expect(markerEl.style.textDecorationColor).toBe('currentColor');
-    // Shared element-scoped CSS variable family (consistent with run path).
     expect(markerEl.style.getPropertyValue('--sd-tracked-changes-insert-border')).toBe('#00853d');
   });
 

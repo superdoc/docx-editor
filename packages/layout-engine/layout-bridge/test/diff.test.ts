@@ -501,13 +501,6 @@ describe('computeDirtyRegions', () => {
     expect(geometryResult.changedBlockIds).toEqual(['table-0']);
   });
 
-  // ============================================================================
-  // Paragraph Attribute Change Detection Tests
-  // These tests verify that changes to paragraph-level attributes trigger
-  // proper cache invalidation (the fix for alignment toolbar commands not
-  // updating immediately).
-  // ============================================================================
-
   describe('paragraph attribute changes', () => {
     const paragraphWithAttrs = (id: string, text: string, attrs: Record<string, unknown> = {}) => ({
       kind: 'paragraph' as const,
@@ -803,7 +796,6 @@ describe('computeDirtyRegions', () => {
         const prev = [paragraphWithAttrs('p1', 'Hello', { sdt: { id: '1', tag: 'field1' } })];
         const next = [paragraphWithAttrs('p1', 'Hello', { sdt: { id: '2', tag: 'field2' } })];
         const result = computeDirtyRegions(prev, next);
-        // sdt is non-visual metadata, should not trigger invalidation
         expect(result.firstDirtyIndex).toBe(next.length);
       });
 
@@ -811,7 +803,6 @@ describe('computeDirtyRegions', () => {
         const prev = [paragraphWithAttrs('p1', 'Hello', { wordLayout: { lines: 1 } })];
         const next = [paragraphWithAttrs('p1', 'Hello', { wordLayout: { lines: 2 } })];
         const result = computeDirtyRegions(prev, next);
-        // wordLayout is computed output, should not trigger invalidation
         expect(result.firstDirtyIndex).toBe(next.length);
       });
 
@@ -819,7 +810,6 @@ describe('computeDirtyRegions', () => {
         const prev = [paragraphWithAttrs('p1', 'Hello', { styleId: 'Heading1' })];
         const next = [paragraphWithAttrs('p1', 'Hello', { styleId: 'Heading2' })];
         const result = computeDirtyRegions(prev, next);
-        // styleId is resolved before FlowBlock, should not trigger invalidation
         expect(result.firstDirtyIndex).toBe(next.length);
       });
     });

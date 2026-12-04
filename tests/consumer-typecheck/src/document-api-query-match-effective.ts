@@ -3,7 +3,6 @@ import type { BrowserDocumentApi, DocumentApi } from 'superdoc/ui';
 declare const doc: DocumentApi;
 declare const browserDoc: BrowserDocumentApi;
 
-// SD-4789: query.match reports cascade-resolved values under `effective`, with their origin.
 const result: ReturnType<DocumentApi['query']['match']> = doc.query.match({
   select: { type: 'text', pattern: 'Agreement' },
 });

@@ -9,6 +9,7 @@ test('defaults to loopback, local storage, token checks and DOCX autosave', () =
     port: 1234,
     host: '127.0.0.1',
     storageDirectory: './collaboration-data',
+    boundedTransferDirectory: 'collaboration-data/.bounded-transfers',
     auth: { mode: 'example-token', secret: SECRET },
     docx: { mode: 'autosave', directory: './collaboration-docx', idleMs: 10000 },
   });
@@ -48,4 +49,15 @@ test('the autosave connects to loopback in the address family the server listens
   assert.equal(autosaveUrl({ host: '::', port: 1234 }), 'ws://[::1]:1234');
   assert.equal(autosaveUrl({ host: 'collab.internal', port: 1234 }), 'ws://collab.internal:1234');
   assert.doesNotThrow(() => new URL(websocketUrl('::1', 1234)));
+});
+
+test('SQLite endpoints own stable transfer spools and can designate the previous spool on restart', () => {
+  const env = { COLLABORATION_AUTH: 'none', COLLABORATION_SQLITE_FILE: '/data/rooms.sqlite', COLLABORATION_STORAGE_DIR: '/data' };
+  const first = loadConfig({ ...env, PORT: '1234' });
+  const second = loadConfig({ ...env, PORT: '1235' });
+  assert.equal(first.storageDirectory, second.storageDirectory);
+  assert.equal(first.boundedTransferDirectory, '/data/.bounded-transfers-127.0.0.1-1234');
+  assert.equal(second.boundedTransferDirectory, '/data/.bounded-transfers-127.0.0.1-1235');
+  const legacy = loadConfig({ ...env, COLLABORATION_TRANSFER_DIR: '/data/.bounded-transfers' });
+  assert.equal(legacy.boundedTransferDirectory, '/data/.bounded-transfers');
 });

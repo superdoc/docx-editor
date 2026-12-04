@@ -1,28 +1,12 @@
-/**
- * Validation functions for `styles.apply` input.
- *
- * Walks the ValueSchema AST recursively: one function handles all depths.
- * Imports only from registry.ts.
- */
-
 import { DocumentApiValidationError } from '../errors.js';
 import { isRecord } from '../object-guards.js';
 import type { ValueSchema, StylesChannel, StylesScope } from './registry.js';
 import { ALLOWED_KEYS_BY_CHANNEL, EXCLUDED_KEYS_BY_SCOPE, SCOPE_LABEL, getPropertyDefinition } from './registry.js';
 
-/**
- * Error-detail code per scope. `docDefaults` keeps the code it has always
- * emitted; callers switching on it must not have to learn a new one because a
- * second scope appeared.
- */
 const EXCLUSION_REASON_CODE: Record<StylesScope, string> = {
   docDefaults: 'excluded_docdefaults_key',
   style: 'excluded_style_key',
 };
-
-// ---------------------------------------------------------------------------
-// Recursive ValueSchema validation
-// ---------------------------------------------------------------------------
 
 /**
  * Validates a value against a ValueSchema AST node.
@@ -132,15 +116,10 @@ function validateArrayValue(path: string, value: unknown, itemSchema: ValueSchem
     });
   }
 
-  // Empty arrays are legal (e.g. tabStops: [] means "clear all")
   for (let i = 0; i < value.length; i++) {
     validateValue(`${path}[${i}]`, value[i], itemSchema);
   }
 }
-
-// ---------------------------------------------------------------------------
-// Top-level input / options validation
-// ---------------------------------------------------------------------------
 
 export type StylesApplyInputShape =
   | { target: { scope: 'docDefaults'; channel: StylesChannel }; patch: Record<string, unknown> }
@@ -161,7 +140,6 @@ export function validateStylesApplyInput(input: unknown): asserts input is Style
 
   assertNoUnknownFields(input, INPUT_ALLOWED_KEYS);
 
-  // --- Target ---
   const { target, patch } = input;
 
   if (target === undefined || target === null) {
@@ -211,7 +189,6 @@ export function validateStylesApplyInput(input: unknown): asserts input is Style
 
   const channel = target.channel as StylesChannel;
 
-  // --- Patch ---
   if (patch === undefined || patch === null) {
     throw new DocumentApiValidationError('INVALID_INPUT', 'styles.apply requires a patch object.');
   }
@@ -262,10 +239,6 @@ export function validateStylesApplyOptions(options: unknown): void {
   }
 }
 
-// ---------------------------------------------------------------------------
-// Patch key classification
-// ---------------------------------------------------------------------------
-
 /** Discriminated union returned by `classifyPatchKey`. */
 export type PatchKeyClassification =
   | { status: 'valid' }
@@ -287,34 +260,25 @@ export function classifyPatchKey(
 ): PatchKeyClassification {
   const excluded = EXCLUDED_KEYS_BY_SCOPE[scope];
 
-  // 1. Excluded on the requested channel
   const excludedReason = excluded[channel].get(key);
   if (excludedReason !== undefined) {
     return { status: 'excluded', reason: excludedReason };
   }
 
-  // 2. Valid for the requested channel
   if (ALLOWED_KEYS_BY_CHANNEL[channel].has(key)) {
     return { status: 'valid' };
   }
 
-  // 3. Belongs to the other channel — and is reachable there in this scope.
-  //    The scope test is what keeps the ordering honest: `highlight` is a run
-  //    property, but in docDefaults it is excluded from the run channel too, so
-  //    "you sent a run property to the paragraph channel" would be the wrong
-  //    answer. It is excluded outright, and step 4 says so with a reason.
   const otherChannel: StylesChannel = channel === 'run' ? 'paragraph' : 'run';
   if (ALLOWED_KEYS_BY_CHANNEL[otherChannel].has(key) && !excluded[otherChannel].has(key)) {
     return { status: 'cross_channel', ownerChannel: otherChannel };
   }
 
-  // 4. Excluded on the other channel (still an exclusion, not "unknown")
   const otherExcludedReason = excluded[otherChannel].get(key);
   if (otherExcludedReason !== undefined) {
     return { status: 'excluded', reason: otherExcludedReason };
   }
 
-  // 5. Not in any registry
   return { status: 'unknown' };
 }
 
@@ -363,10 +327,6 @@ export function validatePatchObject(
     if (def) validateValue(`${field}.${key}`, patch[key], def.schema);
   }
 }
-
-// ---------------------------------------------------------------------------
-// Internal helpers
-// ---------------------------------------------------------------------------
 
 function assertNoUnknownFields(obj: Record<string, unknown>, allowlist: ReadonlySet<string>, prefix?: string): void {
   for (const key of Object.keys(obj)) {

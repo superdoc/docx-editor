@@ -1,4 +1,3 @@
-/** Consumer typecheck: document font generics appear in getters and report payloads. */
 import type { SuperDoc } from 'superdoc';
 
 type GetOptions = SuperDoc['fonts']['getDocumentFontOptions'];

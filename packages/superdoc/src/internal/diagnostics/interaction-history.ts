@@ -110,7 +110,6 @@ const contentFields = ['text', 'data', 'message', 'errorMessage', 'quotedText', 
 
 function own(value: unknown, key: string): unknown {
   if (!value || typeof value !== 'object') return undefined;
-  // Do not execute customer getters/toJSON while observing an operation.
   return Object.getOwnPropertyDescriptor(value, key)?.value;
 }
 function limit(value: unknown, fallback: number, ceiling: number): number {
@@ -145,9 +144,7 @@ class InteractionRecorder {
     if (isWorkflowRecordingEnabled(config)) {
       try {
         this.workflow = new WorkflowRecorder(root, version);
-      } catch {
-        /* Recording setup must not disable rolling history. */
-      }
+      } catch {}
     }
     const history = own(own(config, 'diagnostics'), 'history');
     this.enabled = own(history, 'enabled') !== false;
@@ -209,7 +206,6 @@ class InteractionRecorder {
         truncated,
       };
       let serialized = JSON.stringify(event);
-      // One large receipt must not allocate or evict an entire session's history.
       if (serialized.length * 2 > Math.min(8192, this.maxBytes)) {
         event.data = {};
         event.truncated = true;
@@ -302,7 +298,6 @@ class InteractionRecorder {
               isComposing: keyboard.isComposing,
             };
           }
-          // Only read text already carried by the event; never fetch clipboard or DOM content.
           return {
             inputType: input.inputType,
             dataLength: input.data?.length,
@@ -368,9 +363,7 @@ export function createInteractionHistory(
       clear: () => {
         try {
           recorder.clear();
-        } catch {
-          /* Optional capture cannot interrupt the host. */
-        }
+        } catch {}
       },
     });
     recorder.record('instance:created', () => ({}));
@@ -380,13 +373,10 @@ export function createInteractionHistory(
   }
 }
 
-/** Every producer crosses this guard before reading or retaining diagnostic data. */
 export function recordInteraction(owner: object | null | undefined, type: string, read: () => unknown): void {
   try {
     if (owner) recorders.get(owner)?.record(type, read);
-  } catch {
-    /* Never forward recorder failures to onException. */
-  }
+  } catch {}
 }
 export function beginInteraction(owner: object, type: string, read: () => Record<string, unknown>): string | undefined {
   try {
@@ -402,9 +392,7 @@ export function closeInteractionHistory(owner: object): void {
   try {
     recorders.get(owner)?.close();
     recorders.delete(owner);
-  } catch {
-    /* Teardown must continue. */
-  }
+  } catch {}
 }
 
 export function getWorkflowRecording(owner: object): WorkflowRecording | undefined {

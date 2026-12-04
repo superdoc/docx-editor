@@ -37,11 +37,6 @@ type RenderParagraphFragmentParams = {
   ) => void;
   createErrorPlaceholder: (blockId: string, error: unknown) => HTMLElement;
   contentControlsChrome?: 'default' | 'none';
-  /**
-   * Per-document logical->physical font resolver for the drop cap and list markers. Threaded from
-   * the renderer's per-document resolver so they paint the same physical family they were measured
-   * in. Undefined falls back to the global resolver, matching text runs and field annotations.
-   */
   resolvePhysical?: ResolvePhysicalFamily;
 };
 
@@ -171,10 +166,6 @@ const renderDropCap = (
   dropCapEl.classList.add('superdoc-drop-cap');
   dropCapEl.textContent = run.text;
 
-  // Paint the physical render family (a per-document fonts.map or the bundled substitute) - the
-  // same family the drop cap was measured in, so its box matches the laid-out geometry. Resolve for
-  // the drop cap's ACTUAL face so a single-face substitute is not mis-mapped. Defaults to the global
-  // resolver when no per-document resolver is present (e.g. tests).
   dropCapEl.style.fontFamily = resolvePhysical(run.fontFamily, {
     weight: run.bold ? '700' : '400',
     style: run.italic ? 'italic' : 'normal',

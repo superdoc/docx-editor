@@ -1,7 +1,3 @@
-/**
- * Tests for DirtyTracker
- */
-
 import { describe, it, expect, beforeEach } from 'vite-plus/test';
 import { DirtyTracker, type DirtyRange } from '../src/dirty-tracker';
 
@@ -106,7 +102,6 @@ describe('DirtyTracker', () => {
       const ranges = tracker.getDirtyRanges();
       const editRanges = ranges.filter((r) => r.reason === 'edit' && r.startBlock >= 0);
 
-      // Should merge into single range [0, 8]
       expect(editRanges.length).toBe(1);
       expect(editRanges[0].startBlock).toBe(0);
       expect(editRanges[0].endBlock).toBe(8);
@@ -126,7 +121,6 @@ describe('DirtyTracker', () => {
       tracker.markDirtyFrom(5, 'pagination');
 
       const dirtyPages = tracker.getDirtyPagesInViewport(0, 100);
-      // Should include pages from 5 onwards within viewport
       expect(dirtyPages.length).toBeGreaterThan(0);
       expect(Math.min(...dirtyPages)).toBeGreaterThanOrEqual(5);
     });
@@ -212,7 +206,6 @@ describe('DirtyTracker', () => {
       tracker.markDirtyFrom(7, 'pagination');
 
       const dirtyPages = tracker.getDirtyPagesInViewport(5, 10);
-      // Should include pages 7, 8, 9, 10
       expect(dirtyPages).toEqual([7, 8, 9, 10]);
     });
 
@@ -253,7 +246,7 @@ describe('DirtyTracker', () => {
       const ranges2 = tracker.getDirtyRanges();
 
       expect(ranges1).toEqual(ranges2);
-      expect(ranges1).not.toBe(ranges2); // Different array instances
+      expect(ranges1).not.toBe(ranges2);
     });
 
     it('should include all dirty ranges', () => {
@@ -355,9 +348,6 @@ describe('DirtyTracker', () => {
       tracker.markPageDirty(1, 'edit');
 
       tracker.clearDirty([0, 1]);
-
-      // Might still have ranges or blocks
-      // This tests the specific implementation behavior
     });
   });
 
@@ -404,7 +394,6 @@ describe('DirtyTracker', () => {
       tracker.markDirtyFrom(2, 'pagination');
 
       const viewport = tracker.getDirtyPagesInViewport(0, 10);
-      // Should include pages 0, 1, and pages from 2 onwards
       expect(viewport).toContain(0);
       expect(viewport).toContain(1);
       expect(viewport.filter((p) => p >= 2).length).toBeGreaterThan(0);
@@ -456,7 +445,7 @@ describe('DirtyTracker', () => {
       tracker.markDirtyFrom(0, 'pagination');
 
       const dirtyPages = tracker.getDirtyPagesInViewport(0, 10);
-      expect(dirtyPages.length).toBe(11); // Pages 0-10 inclusive
+      expect(dirtyPages.length).toBe(11);
     });
 
     it('should handle multiple trackers independently', () => {

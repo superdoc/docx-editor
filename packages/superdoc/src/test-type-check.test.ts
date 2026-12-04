@@ -63,9 +63,10 @@ describe('tsconfig.test.json', () => {
     expect(config.extends).toBe('./tsconfig.vue.json');
   });
 
-  it('uses the Vue config lib plus DOM.Iterable, so the test lib cannot drift from the package lib', () => {
+  it('uses exactly the Vue config libraries plus DOM.Iterable and ES2021.WeakRef', () => {
     const vueConfig = JSON.parse(readFileSync(path.join(packageRoot, 'tsconfig.vue.json'), 'utf8'));
-    expect(config.compilerOptions.lib).toEqual([...vueConfig.compilerOptions.lib, 'DOM.Iterable']);
+    const expectedLibraries = [...vueConfig.compilerOptions.lib, 'DOM.Iterable', 'ES2021.WeakRef'];
+    expect([...config.compilerOptions.lib].sort()).toEqual(expectedLibraries.sort());
   });
 
   it('includes every test by glob, so a new test is checked unless it is excluded by name', () => {

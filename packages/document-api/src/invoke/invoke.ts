@@ -1,4 +1,3 @@
-/** Runtime dispatch for the generic invoke API. */
 import { OPERATION_DEFINITIONS } from '../contract/operation-definitions.js';
 import type { OperationRegistry } from '../contract/operation-registry.js';
 import { OPERATION_IDS, type OperationId } from '../contract/types.js';

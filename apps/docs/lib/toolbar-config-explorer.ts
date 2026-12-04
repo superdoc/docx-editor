@@ -55,7 +55,11 @@ const presentation = {
     'Replace built-in toolbar icons with trusted inline SVG markup.',
     `{ bold: '<svg viewBox="0 0 24 24"><path d="M7 5h6v14H7z"/></svg>' }`,
   ),
-  strings: option('appearance', 'Replace built-in toolbar labels and tooltips.', "{ bold: 'Strong' }"),
+  strings: option(
+    'appearance',
+    'Replace toolbar labels and tooltips. Wins over translations, which covers every surface.',
+    "{ bold: 'Strong' }",
+  ),
 } satisfies Record<ToolbarField, ToolbarPresentation>;
 
 const generated = generatedToolbarConfig as ConfigExplorerData;

@@ -30,6 +30,30 @@ instead of replacing the date directly.
 The `user` value identifies the author of the tracked change. This example uses a fixed user so it runs without
 authentication. `satisfies` checks the field names and values during typechecking.
 
+## Set the user
+
+In your application, set `user` from the signed-in person and give it a non-empty `name`. SuperDoc trims the name. If
+you omit `user`, SuperDoc uses `{ id: null, name: 'Default SuperDoc user', email: null }`. If you pass a `user` with no
+`name` (left out, `null`, `undefined`, or blank), SuperDoc uses the name `Default SuperDoc user`, keeps your `id` and
+other fields, and logs one warning in the console. `setUser` follows the same rule.
+
+SuperDoc then credits new comments, replies, resolved comments, and tracked changes to `Default SuperDoc user`. Other
+people in a collaboration room see that name on those comments and changes. Their built-in cursor label shows your
+`email` instead, or `Anonymous` without one. An exported DOCX stores the name as the author of comments and tracked
+changes. The DOCX does not store who resolved a comment.
+
+If the profile is still loading, omit `user`, then call `setUser` once SuperDoc is ready and the profile has arrived.
+Until then, new changes are credited to `Default SuperDoc user`:
+
+```ts
+const superdoc = new SuperDoc({ selector: '#editor', document });
+// After onReady, once the profile loads:
+await superdoc.setUser({ id: session.userId, name: profile.name });
+```
+
+Give each person their own email, or their own name if you don't set emails. People who share an email, or who share a
+name and have no email, count as one author of tracked changes.
+
 ## Find an option
 
 Choose a group, then choose a field. Each entry shows what it changes, its type, and its default. Some fields link to a
@@ -38,7 +62,101 @@ guide with a complete example. Expand **API details** for the generated descript
 <ConfigReference />
 
 Use [Interaction and permissions](/editor/interaction-permissions) to choose between instance capabilities,
-per-action client checks, and trusted backend authorization.
+per-action client checks, and trusted backend authorization. Use [Localization](/editor/localization) to set the
+language of the built-in UI with `locale` and replace its labels with `translations`.
+
+## Built-in keyboard shortcuts
+
+Pass `keyboardShortcuts` when you create the Editor. Use `getBuiltInKeyboardShortcuts()` to list the stable binding and
+command IDs, default chords, platforms, and eligible editor contexts. Each row describes one binding. A row with a
+`null` default starts unbound and includes a suggested chord.
+
+```ts
+import { SuperDoc, getBuiltInKeyboardShortcuts } from 'superdoc';
+
+const catalog = getBuiltInKeyboardShortcuts();
+
+const editor = new SuperDoc({
+  selector: '#editor',
+  document: '/sample.docx',
+  keyboardShortcuts: {
+    disabledCommands: ['linked-style'],
+    bindings: {
+      'clear-formatting': false,
+      'insert-page-break': 'F8',
+      'collapse-selection': 'Escape',
+    },
+  },
+});
+```
+
+Set a binding to `false` to release its chord, or give it a replacement chord to move that same action. For example,
+changing `text-align-left` still aligns to the left. `disabledCommands` wins over binding overrides and disables every
+binding with that command ID. The page-break example moves `Mod+Enter`. To turn off every page-break shortcut, include
+`insert-page-break` in `disabledCommands`.
+
+SuperDoc takes a snapshot at construction. A document replacement uses that instance's keyboard configuration. To
+change the configuration, create a new instance or remount the React component. Instances, including peers in one
+collaboration room, can use different bindings. Document changes from shortcuts still synchronize through the normal
+editing paths. Direct command calls and the `shortcut` label for custom commands can be used independently of the
+built-in keymap. [Custom commands](/editor/custom-ui/custom-commands)
+
+### Chords and conflicts
+
+- Separate modifiers and one key with `+`. Names are case-insensitive and modifier order is flexible. Use
+  `Ctrl`, `Meta`, `Alt`, `Shift`, `Mod`, or `AlternateMod`. `Mod` is Command on macOS and Ctrl on Windows and Linux.
+  `AlternateMod` resolves to the other modifier. A chord needs the exact listed modifiers.
+- Use A–Z, 0–9, F1–F24, Ctrl and/or Meta with Enter, or `ContextMenu` with optional Shift. Letter and digit
+  replacements require Ctrl, Meta or Alt and use physical key positions when the browser supplies them. Some
+  defaults use the event's logical key. If a keyboard layout makes those matches coincide, the logical-key
+  binding normally takes precedence. With the default bindings, eligible Highlight takes precedence over
+  Paste Matching Destination and the fallback `Mod+Shift+Y` Redo. Find opens first when available, and the
+  physical Center Align shortcut can run when Find leaves the key unhandled.
+- Unmodified `Escape` is reserved for `collapse-selection`. Text and IME input, plain or Shift+Enter,
+  Tab, navigation, deletion, and unmodified printables use the editor's contextual input handling. Native
+  `Mod+C`, `Mod+X`, and `Mod+V` use browser clipboard events and take precedence over overlapping
+  physical replacements. The slash menu keeps its
+  `ui.contextMenu.openOnSlash` setting. Link and control interaction, dialog keys, and dismissal of open menus
+  keep their existing context rules.
+- SuperDoc rejects unknown IDs, invalid effective chords, and conflicts between enabled bindings at startup. It checks both
+  platform mappings after applying all overrides, so two bindings can swap chords in a single configuration.
+  Composing keys, dead keys, AltGraph combinations, and already canceled key events are ignored.
+- A shortcut requires its usual editor context. Browser and OS shortcuts can intercept keys before they reach
+  SuperDoc. For example, a host may receive a function key only when the user holds an additional hardware modifier.
+
+### Default bindings and opt-in actions
+
+The catalog lists each alias individually. `AlternateMod`, both modifiers, and the Shift and Alt aliases shown
+below preserve legacy editor handling. History bindings depend on where the editor has focus.
+
+| Action                             | Default chord or chords                                                                                                                                                                |
+| ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Bold, italic, underline            | Mod+B, Mod+I, Mod+U                                                                                                                                                                    |
+| Strikethrough, highlight           | Mod+Shift+X, Mod+Shift+H                                                                                                                                                               |
+| Numbered list, bullet list         | Mod+Shift+7, Mod+Shift+8                                                                                                                                                               |
+| Clear formatting, headings 1–6     | Mod+Alt+C, Mod+Alt+1 through Mod+Alt+6                                                                                                                                                 |
+| Align left, center, right, justify | Mod+Shift+L, E, R, J                                                                                                                                                                   |
+| Open the link workflow             | Mod+K when the link workflow is available                                                                                                                                              |
+| Undo and redo                      | Mod+Z and Mod+Shift+Z. The document surface also accepts the other modifier, both modifiers and optional Alt.                                                                          |
+| Redo with Y                        | Mod+Y and its other-modifier, both-modifier, Shift and Alt aliases on the document surface. In editor chrome, Mod+Y is available on Windows and Linux.                                 |
+| Select all                         | Mod+A, the other modifier or both modifiers                                                                                                                                            |
+| Increase and decrease indentation  | Mod+M and Mod+Shift+M, including the other modifier and both modifiers. Changes list level within a list.                                                                              |
+| Page break                         | Mod+Enter, the other modifier or both modifiers                                                                                                                                        |
+| Paste matching destination         | Mod+Shift+V, the other modifier or both modifiers                                                                                                                                      |
+| Focus the built-in toolbar         | Mod+Alt+Shift+M when the toolbar is available                                                                                                                                          |
+| Update fields, TOCs and indexes    | F9                                                                                                                                                                                     |
+| Insert a PAGE field                | Mod+Alt+Shift+P in editable header or footer text                                                                                                                                      |
+| Find                               | Mod+F, the other modifier or both modifiers, each with optional Shift. Requires enabled Find and takes focus or ambient ownership into account.                                        |
+| Open the context menu              | ContextMenu with optional Shift, and Shift+F10                                                                                                                                         |
+| Focus header or footer             | Unbound. Bind `header-focus` or `footer-focus` to Ctrl+Alt+H or Ctrl+Alt+F to enter an existing story on the current page.                                                             |
+| Insert NUMPAGES                    | Unbound. Bind `total-page-count-insert` to Mod+Alt+Shift+C to insert in editable header or footer text.                                                                                |
+| Collapse a text selection          | Unbound. Bind `collapse-selection` to Escape to collapse an ordinary text range to its focus end after existing overlays get their dismissal key. This leaves document history intact. |
+
+A native paste chord uses the clipboard payload the browser delivers. A replacement chord without a native paste
+gesture reads through the Clipboard API. That requires support, a secure context, and browser permission for the
+trusted key gesture. If the read is unavailable or denied, the replacement does not insert content. Disabling or
+moving a binding releases SuperDoc's match-destination behavior for that chord, and the browser can still deliver a
+native paste with the data it supplies.
 
 ## Update a running Editor
 

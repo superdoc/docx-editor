@@ -14,18 +14,15 @@
  * private v2 runtime packages are imported. SDK/headless document automation
  * remains synchronous on its own surface.
  */
-
 export { createSuperDocUI } from './ui/create-super-doc-ui.js';
 export { getDocumentApiRejectionReason } from './ui/rejection-reasons.js';
 export { shallowEqual } from './ui/equality.js';
 export { BUILT_IN_COMMAND_IDS } from './ui/commands.js';
 
 export type {
-  // Reactive substrate
   EqualityFn,
   SelectorFn,
   Subscribable,
-  // Controller
   SuperDocUI,
   BorrowedSuperDocUI,
   SuperDocUIOptions,
@@ -33,7 +30,6 @@ export type {
   SuperDocUIScope,
   SuperDocLike,
   SuperDocEditorLike,
-  // Command surface
   CommandHandle,
   CommandState,
   CommandExecutionResult,
@@ -50,19 +46,12 @@ export type {
   SearchController,
   SearchHandle,
   SearchQueryOptions,
-  // The argument a custom command receives. Exported so the callback can be
-  // extracted into a named function or stored in a typed variable; without it
-  // the only way to annotate one is to leave it inline and rely on contextual
-  // typing. `CustomCommandRegistration` names it in both `execute` and
-  // `getState`, so a consumer implementing that interface is required to name a
-  // type they could not import.
   CustomCommandContext,
   CustomCommandHandle,
   CustomCommandHandleState,
   CustomCommandRegistration,
   CustomCommandRegistrationResult,
   MetadataHandle,
-  // Handles
   SelectionHandle,
   TablesHandle,
   TableContextInfo,
@@ -96,7 +85,6 @@ export type {
   StylesHandle,
   StylesUpdateToMatchSelectionInput,
   ActiveParagraphStyle,
-  // Slices
   SliceStatus,
   SelectionSlice,
   SelectionCapture,
@@ -112,7 +100,6 @@ export type {
   StylesSlice,
   SearchSnapshot,
   SearchSlice,
-  // Style catalogue shapes (re-surfaced from @superdoc/document-api)
   StyleCatalogView,
   StyleCatalogItemType,
   StyleCatalogFilterType,
@@ -126,7 +113,6 @@ export type {
   StyleCatalogSourceStatus,
   StylesGetCatalogInput,
   StylesGetCatalogResult,
-  // Item / option shapes
   CommentInfo,
   CommentsListQuery,
   TrackChangeInfo,
@@ -134,14 +120,12 @@ export type {
   TrackChangesItem,
   FontFamilyOption,
   FontSizeOption,
-  // Addresses
   CommentAddress,
   TrackedChangeAddress,
   ContentControlViewportAddress,
   ViewportEntityAddress,
   ViewportEntityHit,
   ViewportContext,
-  // Viewport geometry
   ViewportRect,
   ViewportGetRectInput,
   ViewportGetRectTarget,
@@ -150,11 +134,6 @@ export type {
   ViewportPositionAtInput,
   ViewportPositionAtResult,
   ViewportRectResult,
-  // Re-surfaced public Document API shapes. `BrowserDocumentApi` is what the
-  // controller hands back on `CustomCommandContext.doc`, so a consumer writing
-  // a custom command needs to be able to name it. `PartialBrowserDocumentApi`
-  // is the input side: what a duck-typed host may supply as `activeEditor.doc`.
-  // `DocumentApi` is the synchronous SDK counterpart.
   BrowserDocumentApi,
   PartialBrowserDocumentApi,
   HistoryGroupHandle,
@@ -200,6 +179,9 @@ export type {
   TemporaryMutationReceipt,
   DocumentStoryLocator,
   ChangeRecord,
+  ChangeAction,
+  ChangeActionData,
+  ChangeActionScope,
   ChangeActor,
   ChangeCause,
   ChangeProvenance,

@@ -21,7 +21,6 @@ export function layoutImageBlock({
   advanceColumn,
   columnX,
 }: ImageLayoutContext): void {
-  // Anchored images are handled via paragraph anchoring pre-pass and paragraph processing.
   if (block.anchor?.isAnchored) {
     return;
   }
@@ -55,7 +54,6 @@ export function layoutImageBlock({
     breakParagraphAdjacency(state);
   }
 
-  // Inline/block images advance cursor normally
   if (state.cursorY + requiredHeight > state.contentBottom && state.cursorY > state.topMargin) {
     state = advanceColumn(state);
   }

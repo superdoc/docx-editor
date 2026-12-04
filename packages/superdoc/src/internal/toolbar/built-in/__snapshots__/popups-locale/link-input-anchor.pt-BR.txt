@@ -1,0 +1,3 @@
+div.link-input-ctn lang="pt-BR"
+  div.link-title "Âncora da página"
+  a "Ir para Toc1"

@@ -1,11 +1,8 @@
-/**
- * Content Controls API: interface, adapter, and execute functions.
- *
- * Each public method delegates to an `execute*` function that validates input
- * before calling the adapter. The adapter is implemented by the engine layer.
- */
-
-import { validateContentWriteHistoryOptions, type MutationOptions } from '../write/write.js';
+import {
+  validateContentControlLockHistory,
+  validateContentWriteHistoryOptions,
+  type MutationOptions,
+} from '../write/write.js';
 import { DocumentApiValidationError } from '../errors.js';
 import { isInteger } from '../validation-primitives.js';
 import { isRecord } from '../object-guards.js';
@@ -90,10 +87,6 @@ import type {
   CreateContentControlInput,
 } from './content-controls.types.js';
 
-// ---------------------------------------------------------------------------
-// Public API interface
-// ---------------------------------------------------------------------------
-
 export interface ContentControlsTextApi {
   setMultiline(input: ContentControlsTextSetMultilineInput, options?: MutationOptions): ContentControlMutationResult;
   setValue(input: ContentControlsTextSetValueInput, options?: MutationOptions): ContentControlMutationResult;
@@ -167,7 +160,6 @@ export interface ContentControlsGroupApi {
 }
 
 export interface ContentControlsApi {
-  // A. Core CRUD + Discovery
   list(query?: ContentControlsListQuery): ContentControlsListResult;
   get(input: ContentControlsGetInput): ContentControlInfo;
   listInRange(input: ContentControlsListInRangeInput): ContentControlsListResult;
@@ -191,7 +183,6 @@ export interface ContentControlsApi {
   insertBefore(input: ContentControlsInsertBeforeInput, options?: MutationOptions): ContentControlMutationResult;
   insertAfter(input: ContentControlsInsertAfterInput, options?: MutationOptions): ContentControlMutationResult;
 
-  // B. Data Binding + Raw/Compatibility
   getBinding(input: ContentControlsGetBindingInput): ContentControlBinding | null;
   setBinding(input: ContentControlsSetBindingInput, options?: MutationOptions): ContentControlMutationResult;
   clearBinding(input: ContentControlsClearBindingInput, options?: MutationOptions): ContentControlMutationResult;
@@ -212,26 +203,16 @@ export interface ContentControlsApi {
     options?: MutationOptions,
   ): ContentControlMutationResult;
 
-  // C. Typed Controls (nested sub-APIs)
   text: ContentControlsTextApi;
   date: ContentControlsDateApi;
   checkbox: ContentControlsCheckboxApi;
   choiceList: ContentControlsChoiceListApi;
 
-  // D. Repeating Section + Group (nested sub-APIs)
   repeatingSection: ContentControlsRepeatingSectionApi;
   group: ContentControlsGroupApi;
 }
 
-// ---------------------------------------------------------------------------
-// Adapter interface: implemented by the engine layer
-// ---------------------------------------------------------------------------
-
 export type ContentControlsAdapter = ContentControlsApi;
-
-// ---------------------------------------------------------------------------
-// Shared validation helpers
-// ---------------------------------------------------------------------------
 
 const VALID_NODE_KINDS: ReadonlySet<string> = new Set(NODE_KINDS);
 const VALID_LOCK_MODES: ReadonlySet<string> = new Set(LOCK_MODES);
@@ -383,10 +364,6 @@ function validateSymbol(value: unknown, field: string, operationName: string): v
     );
   }
 }
-
-// ---------------------------------------------------------------------------
-// Execute functions: validation + delegation
-// ---------------------------------------------------------------------------
 
 export function executeContentControlsList(
   adapter: ContentControlsAdapter,
@@ -565,13 +542,7 @@ export function executeContentControlsSetLockMode(
 ): ContentControlMutationResult {
   validateCCInput(input, 'contentControls.setLockMode');
   validateCCTarget(input.target, 'contentControls.setLockMode');
-  if (input.addToHistory !== undefined && typeof input.addToHistory !== 'boolean') {
-    throw new DocumentApiValidationError(
-      'INVALID_INPUT',
-      'contentControls.setLockMode addToHistory must be a boolean.',
-      { field: 'addToHistory', value: input.addToHistory },
-    );
-  }
+  validateContentControlLockHistory(input);
   if (!VALID_LOCK_MODES.has(input.lockMode as string)) {
     throw new DocumentApiValidationError(
       'INVALID_INPUT',
@@ -600,11 +571,12 @@ export function executeContentControlsSetType(
 }
 
 export function executeContentControlsGetContent(
-  adapter: ContentControlsAdapter,
+  adapter: Pick<ContentControlsAdapter, 'getContent'>,
   input: ContentControlsGetContentInput,
 ): ContentControlsGetContentResult {
   validateCCInput(input, 'contentControls.getContent');
   validateCCTarget(input.target, 'contentControls.getContent');
+  if (input.includeRuns !== undefined) requireBoolean(input.includeRuns, 'includeRuns', 'contentControls.getContent');
   return adapter.getContent(input);
 }
 
@@ -789,7 +761,6 @@ export function executeContentControlsNormalizeTagPayload(
   return adapter.normalizeTagPayload(input, options);
 }
 
-// Typed controls: Text
 export function executeContentControlsTextSetMultiline(
   adapter: ContentControlsAdapter,
   input: ContentControlsTextSetMultilineInput,
@@ -828,7 +799,6 @@ export function executeContentControlsTextClearValue(
   return adapter.text.clearValue(input, options);
 }
 
-// Typed controls: Date
 export function executeContentControlsDateSetValue(
   adapter: ContentControlsAdapter,
   input: ContentControlsDateSetValueInput,
@@ -899,7 +869,6 @@ export function executeContentControlsDateSetCalendar(
   return adapter.date.setCalendar(input, options);
 }
 
-// Typed controls: Checkbox
 export function executeContentControlsCheckboxGetState(
   adapter: ContentControlsAdapter,
   input: ContentControlsCheckboxGetStateInput,
@@ -942,7 +911,6 @@ export function executeContentControlsCheckboxSetSymbolPair(
   return adapter.checkbox.setSymbolPair(input, options);
 }
 
-// Typed controls: Choice List
 export function executeContentControlsChoiceListGetItems(
   adapter: ContentControlsAdapter,
   input: ContentControlsChoiceListGetItemsInput,
@@ -996,7 +964,6 @@ export function executeContentControlsChoiceListSetSelected(
   return adapter.choiceList.setSelected(input, options);
 }
 
-// Typed controls: Repeating Section
 export function executeContentControlsRepeatingSectionListItems(
   adapter: ContentControlsAdapter,
   input: ContentControlsRepeatingSectionListItemsInput,
@@ -1061,7 +1028,6 @@ export function executeContentControlsRepeatingSectionSetAllowInsertDelete(
   return adapter.repeatingSection.setAllowInsertDelete(input, options);
 }
 
-// Typed controls: Group
 export function executeContentControlsGroupWrap(
   adapter: ContentControlsAdapter,
   input: ContentControlsGroupWrapInput,
@@ -1082,7 +1048,6 @@ export function executeContentControlsGroupUngroup(
   return adapter.group.ungroup(input, options);
 }
 
-// Create (lives under create.* namespace, not contentControls.*)
 export function executeCreateContentControl(
   adapter: ContentControlsCreateAdapter,
   input: CreateContentControlInput,

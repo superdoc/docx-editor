@@ -1,30 +1,6 @@
-/**
- * `styles.getCatalog`: read-only style catalogue projection.
- *
- * The catalogue is the stable, normalized, editor-neutral view of the styles
- * available in a document. It is the SDK / CLI / MCP / custom-UI integration
- * point for style discovery, and the source the built-in toolbar and the
- * future Styles pane consume.
- *
- * This module owns only the public contract types, input validation, and the
- * execution entry point. The runtime projection is produced by the v2 adapter
- * (which compiles a Word style model from package parts and calls the shared
- * style-model projector); the raw style-engine shapes never reach this public
- * surface.
- *
- * `DocumentInfo.styles` is a usage summary and intentionally stays separate
- * from this available-style catalogue.
- *
- * Engine-agnostic: no ProseMirror, Yjs, or converter imports.
- */
-
 import { DocumentApiValidationError } from '../errors.js';
 import type { SDThemeColorName, SDThemeFontRef } from '../types/sd-props.js';
 import { isRecord } from '../object-guards.js';
-
-// ---------------------------------------------------------------------------
-// Enumerations
-// ---------------------------------------------------------------------------
 
 /** Catalogue view selector. `inUse` lists styles referenced by document content. */
 export type StyleCatalogView = 'quickGallery' | 'recommended' | 'currentDocument' | 'all' | 'inUse';
@@ -74,10 +50,6 @@ export const STYLE_CATALOG_FILTER_TYPES: readonly StyleCatalogFilterType[] = [
   'numbering',
 ];
 
-// ---------------------------------------------------------------------------
-// Item shape
-// ---------------------------------------------------------------------------
-
 export interface StyleCatalogItemVisibility {
   /** Belongs in the Word-style quick gallery (Home-tab Styles gallery). */
   quickGallery: boolean;
@@ -109,12 +81,13 @@ export type StyleCatalogPreviewFontSource =
 
 /**
  * Where a preview color came from. `theme` names the theme color and the
- * tint/shade bytes (0-255) applied to it, as in `SDColorRef`.
+ * tint/shade bytes (0-255) applied to it, as in `SDColorRef`. `default` means
+ * the document sets no color (Word's automatic color), and the value is the
+ * black the text renders with, not an authored black.
  */
 export type StyleCatalogPreviewColorSource =
   | { origin: 'literal' }
   | { origin: 'theme'; themeColor: SDThemeColorName; tint?: number; shade?: number; fallback?: true }
-  /** The document sets no color (Word's automatic color); the value is the black text renders with. */
   | { origin: 'default' };
 
 /** Origin of the theme-capable preview tokens. A token without a source is absent from `css`. */
@@ -185,10 +158,6 @@ export interface StyleCatalogSourceStatus {
   view: StyleCatalogViewStatus;
 }
 
-// ---------------------------------------------------------------------------
-// Input / Output
-// ---------------------------------------------------------------------------
-
 export interface StylesGetCatalogInput {
   /** Which list to return as `items`. Defaults to `all`. */
   view?: StyleCatalogView;
@@ -220,10 +189,6 @@ export interface StylesGetCatalogResult {
   sourceStatus: StyleCatalogSourceStatus;
   diagnostics: StyleCatalogDiagnostic[];
 }
-
-// ---------------------------------------------------------------------------
-// Adapter + execution
-// ---------------------------------------------------------------------------
 
 export interface StylesGetCatalogAdapter {
   getCatalog(input?: StylesGetCatalogInput): StylesGetCatalogResult;

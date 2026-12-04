@@ -59,7 +59,6 @@ function table(texts: string[]): { block: TableBlock; measure: TableMeasure } {
   return { block, measure };
 }
 
-/** The table after editing one row: unchanged rows keep their cell objects, later rows carry fresh pm clones. */
 function editedTable(previous: { block: TableBlock; measure: TableMeasure }, row: number, text: string) {
   const texts = previous.block.rows.map((candidate, index) =>
     index === row ? text : ((candidate.cells[0]!.blocks![0] as ParagraphBlock).runs[0] as { text: string }).text,
@@ -71,7 +70,6 @@ function editedTable(previous: { block: TableBlock; measure: TableMeasure }, row
     ...fresh.measure,
     rows: fresh.measure.rows.map((freshRow, index) => (index === row ? freshRow : previous.measure.rows[index]!)),
   };
-  // Source identity: every row except the edited one maps to the previous row's cell.
   const source = Object.freeze({
     ...fresh.block,
     rows: Object.freeze(

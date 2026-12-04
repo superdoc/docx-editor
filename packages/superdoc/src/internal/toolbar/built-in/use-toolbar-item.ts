@@ -41,6 +41,7 @@ export interface UseToolbarItemOptions {
   layoutWidth?: number;
   overflowPriority?: number;
   suppressActiveHighlight?: boolean;
+  pressable?: boolean;
   argument?: unknown;
   iconColor?: string;
   hasCaret?: boolean;
@@ -77,6 +78,7 @@ export interface ToolbarItem {
   attributes: Ref<ToolbarItemAttributes>;
   disabled: Ref<boolean | undefined>;
   active: Ref<boolean>;
+  pressable: boolean;
   expand: Ref<boolean>;
   nestedOptions: Ref<ToolbarItemOption[]>;
   label: Ref<string | undefined>;
@@ -277,6 +279,7 @@ export const useToolbarItem = (options: UseToolbarItemOptions): ToolbarItem => {
     ...refs,
     overflowPriority: typeof overflowPriority === 'number' && Number.isFinite(overflowPriority) ? overflowPriority : 0,
     initiallyDisabled,
+    pressable: Boolean(options.pressable),
     activate,
     deactivate,
     setDisabled,

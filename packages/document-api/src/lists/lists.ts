@@ -139,9 +139,6 @@ export type {
   ListsRestartV2Input,
   ListsRemoveV2Input,
 } from './lists.types.js';
-// ---------------------------------------------------------------------------
-// Validation enum sets
-// ---------------------------------------------------------------------------
 const VALID_BLOCK_NODE_TYPES: ReadonlySet<string> = new Set(BLOCK_NODE_TYPES);
 const VALID_LIST_KINDS: ReadonlySet<string> = new Set(LIST_KINDS);
 const VALID_INSERT_POSITIONS: ReadonlySet<string> = new Set(LIST_INSERT_POSITIONS);
@@ -151,18 +148,11 @@ const VALID_LEVEL_ALIGNMENTS: ReadonlySet<string> = new Set(LEVEL_ALIGNMENTS);
 const VALID_TRAILING_CHARACTERS: ReadonlySet<string> = new Set(TRAILING_CHARACTERS);
 const VALID_LIST_PRESETS: ReadonlySet<string> = new Set(LIST_PRESET_IDS);
 const VALID_CONTINUITY_VALUES: ReadonlySet<string> = new Set(['preserve', 'none']);
-// ---------------------------------------------------------------------------
-// Shared validators
-// ---------------------------------------------------------------------------
 function validateListInput(input: unknown, operationName: string): asserts input is Record<string, unknown> {
   if (!isRecord(input)) {
     throw new DocumentApiValidationError('INVALID_INPUT', `${operationName} input must be a non-null object.`);
   }
 }
-/**
- * Validates a ListItemAddress shape at the given field name.
- * Strict: nodeType must be 'listItem'.
- */
 function validateListItemAddress(value: unknown, field: string, operationName: string): void {
   if (value === undefined || value === null) {
     throw new DocumentApiValidationError('INVALID_TARGET', `${operationName} requires a ${field}.`);
@@ -197,14 +187,9 @@ function validateListItemAddress(value: unknown, field: string, operationName: s
   }
   if (t.story !== undefined) validateStoryLocator(t.story, `${operationName}.${field}.story`);
 }
-/** Convenience: validates input.target as a ListItemAddress. */
 function validateListItemTarget(input: { target?: unknown }, operationName: string): void {
   validateListItemAddress(input.target, 'target', operationName);
 }
-/**
- * Validates a BlockAddress shape: { kind: 'block', nodeType: 'paragraph', nodeId: string }.
- * In the lists namespace, BlockAddress always means a paragraph block.
- */
 function validateBlockAddress(value: unknown, field: string, operationName: string): void {
   if (!isRecord(value)) {
     throw new DocumentApiValidationError('INVALID_TARGET', `${operationName} ${field} must be an object.`, {
@@ -235,9 +220,6 @@ function validateBlockAddress(value: unknown, field: string, operationName: stri
     );
   }
 }
-/**
- * Validates BlockAddress | BlockRange target shape.
- */
 function validateBlockAddressOrRange(value: unknown, field: string, operationName: string): void {
   if (!isRecord(value)) {
     throw new DocumentApiValidationError('INVALID_TARGET', `${operationName} ${field} must be an object.`, {
@@ -247,11 +229,9 @@ function validateBlockAddressOrRange(value: unknown, field: string, operationNam
   }
   const v = value as Record<string, unknown>;
   if (v.from !== undefined) {
-    // BlockRange
     validateBlockAddress(v.from, `${field}.from`, operationName);
     validateBlockAddress(v.to, `${field}.to`, operationName);
   } else {
-    // BlockAddress
     validateBlockAddress(value, field, operationName);
   }
 }
@@ -377,7 +357,6 @@ function validateListLevelTemplate(entry: unknown, path: string, operationName: 
     });
   }
   optionalInteger(e.pictureBulletId, `${path}.pictureBulletId`, operationName);
-  // tabStopAt allows number | null
   if (e.tabStopAt !== undefined && e.tabStopAt !== null) {
     optionalNumber(e.tabStopAt, `${path}.tabStopAt`, operationName);
   }
@@ -434,7 +413,6 @@ function validateListsCreateFields(raw: Record<string, unknown>): void {
       );
     }
   }
-  // Validate sequence
   if (raw.sequence !== undefined) {
     if (!isRecord(raw.sequence)) {
       throw new DocumentApiValidationError('INVALID_INPUT', `${op} sequence must be an object.`, {
@@ -445,7 +423,6 @@ function validateListsCreateFields(raw: Record<string, unknown>): void {
     const seq = raw.sequence as Record<string, unknown>;
     requireEnum(seq.mode, 'sequence.mode', VALID_SEQUENCE_MODES, op);
     if (seq.mode === 'continuePrevious') {
-      // Union rule: continuePrevious forbids preset, style, and startAt
       if (raw.preset !== undefined) {
         throw new DocumentApiValidationError(
           'INVALID_INPUT',
@@ -472,27 +449,19 @@ function validateListsCreateFields(raw: Record<string, unknown>): void {
       optionalInteger(seq.startAt, 'sequence.startAt', op);
     }
   }
-  // Validate preset
   if (raw.preset !== undefined) {
     requireEnum(raw.preset, 'preset', VALID_LIST_PRESETS, op);
   }
-  // Validate style
   if (raw.style !== undefined) {
     validateListTemplate(raw.style, 'style', op);
   }
 }
-// ---------------------------------------------------------------------------
-// Adapter interface
-// ---------------------------------------------------------------------------
 export interface ListsAdapter {
-  // Discovery
   list(query?: ListsListQuery): ListsListResult;
   get(input: ListsGetInput): ListItemInfo;
-  // Kept operations
   insert(input: ListInsertInput, options?: TextMutationOptions): ListsInsertResult;
   indent(input: ListTargetInput, options?: TextMutationOptions): ListsMutateItemResult;
   outdent(input: ListTargetInput, options?: TextMutationOptions): ListsMutateItemResult;
-  // SD-1272 operations
   create(input: ListsCreateInput, options?: TextMutationOptions): ListsCreateResult;
   attach(input: ListsAttachInput, options?: TextMutationOptions): ListsMutateItemResult;
   detach(input: ListsDetachInput, options?: TextMutationOptions): ListsDetachResult;
@@ -508,7 +477,6 @@ export interface ListsAdapter {
   canContinuePrevious(input: ListsCanContinuePreviousInput): ListsCanContinuePreviousResult;
   setLevelRestart(input: ListsSetLevelRestartInput, options?: TextMutationOptions): ListsMutateItemResult;
   convertToText(input: ListsConvertToTextInput, options?: TextMutationOptions): ListsConvertToTextResult;
-  // SD-1973 formatting operations
   applyTemplate(input: ListsApplyTemplateInput, options?: TextMutationOptions): ListsMutateItemResult;
   applyPreset(input: ListsApplyPresetInput, options?: TextMutationOptions): ListsMutateItemResult;
   captureTemplate(input: ListsCaptureTemplateInput): ListsCaptureTemplateResult;
@@ -523,9 +491,7 @@ export interface ListsAdapter {
   ): ListsMutateItemResult;
   setLevelMarkerFont(input: ListsSetLevelMarkerFontInput, options?: TextMutationOptions): ListsMutateItemResult;
   clearLevelOverrides(input: ListsClearLevelOverridesInput, options?: TextMutationOptions): ListsMutateItemResult;
-  // SD-2052 compound operation
   setType(input: ListsSetTypeInput, options?: TextMutationOptions): ListsMutateItemResult;
-  // SD-2025 user-facing operations
   getStyle(input: ListsGetStyleInput): ListsGetStyleResult;
   applyStyle(input: ListsApplyStyleInput, options?: TextMutationOptions): ListsMutateItemResult;
   restartAt(input: ListsRestartAtInput, options?: TextMutationOptions): ListsMutateItemResult;
@@ -533,7 +499,6 @@ export interface ListsAdapter {
   setLevelText(input: ListsSetLevelTextInput, options?: TextMutationOptions): ListsMutateItemResult;
   setLevelStart(input: ListsSetLevelStartInput, options?: TextMutationOptions): ListsMutateItemResult;
   setLevelLayout(input: ListsSetLevelLayoutInput, options?: TextMutationOptions): ListsMutateItemResult;
-  // v2 numbering-aware list operations.
   getState?(input: ListsGetStateInput): ListsGetStateResult;
   apply?(input: ListsApplyInput, options?: TextMutationOptions): ListsMutateItemResult;
   continue?(input: ListsContinueV2Input, options?: TextMutationOptions): ListsMutateItemResult;
@@ -547,9 +512,6 @@ export interface ListsApi extends ListsAdapter {
   restart(input: ListsRestartV2Input, options?: TextMutationOptions): ListsMutateItemResult;
   remove(input: ListsRemoveV2Input, options?: TextMutationOptions): ListsMutateItemResult;
 }
-// ---------------------------------------------------------------------------
-// Execute wrappers: discovery
-// ---------------------------------------------------------------------------
 export function executeListsList(adapter: ListsAdapter, query?: ListsListQuery): ListsListResult {
   if (query !== undefined) {
     if (!isRecord(query as unknown)) {
@@ -601,9 +563,6 @@ export function executeListsGet(adapter: ListsAdapter, input: ListsGetInput): Li
   validateListItemAddress(input.address, 'address', 'lists.get');
   return adapter.get(input);
 }
-// ---------------------------------------------------------------------------
-// Execute wrappers: kept operations
-// ---------------------------------------------------------------------------
 export function executeListsInsert(
   adapter: ListsAdapter,
   input: ListInsertInput,
@@ -642,9 +601,6 @@ export function executeListsOutdent(
   validateListItemTarget(input, 'lists.outdent');
   return adapter.outdent(input, normalizeTextMutationOptions(options));
 }
-// ---------------------------------------------------------------------------
-// Execute wrappers: SD-1272 operations
-// ---------------------------------------------------------------------------
 const VALID_LIST_CREATE_MODES: ReadonlySet<string> = new Set(['empty', 'fromParagraphs']);
 export function executeListsCreate(
   adapter: ListsAdapter,
@@ -812,9 +768,6 @@ export function executeListsConvertToText(
   optionalBoolean(input.includeMarker, 'includeMarker', 'lists.convertToText');
   return adapter.convertToText(input, normalizeTextMutationOptions(options));
 }
-// ---------------------------------------------------------------------------
-// Execute wrappers: SD-1973 formatting operations
-// ---------------------------------------------------------------------------
 export function executeListsApplyTemplate(
   adapter: ListsAdapter,
   input: ListsApplyTemplateInput,
@@ -971,9 +924,6 @@ export function executeListsSetType(
   }
   return adapter.setType(input, normalizeTextMutationOptions(options));
 }
-// ---------------------------------------------------------------------------
-// Execute wrappers: SD-2025 user-facing operations
-// ---------------------------------------------------------------------------
 export function executeListsGetStyle(adapter: ListsAdapter, input: ListsGetStyleInput): ListsGetStyleResult {
   validateListItemTarget(input, 'lists.getStyle');
   optionalLevelsArray(input.levels, 'levels', 'lists.getStyle');
@@ -1072,15 +1022,11 @@ export function executeListsSetLevelLayout(
   }
   optionalNumber(layout.alignedAt, 'layout.alignedAt', 'lists.setLevelLayout');
   optionalNumber(layout.textIndentAt, 'layout.textIndentAt', 'lists.setLevelLayout');
-  // tabStopAt allows null (to clear) or number
   if (layout.tabStopAt !== undefined && layout.tabStopAt !== null) {
     optionalNumber(layout.tabStopAt, 'layout.tabStopAt', 'lists.setLevelLayout');
   }
   return adapter.setLevelLayout(input, normalizeTextMutationOptions(options));
 }
-// ---------------------------------------------------------------------------
-// Execute wrappers: v2 operations
-// ---------------------------------------------------------------------------
 const VALID_V2_LIST_BLOCK_NODE_TYPES: ReadonlySet<string> = new Set(['paragraph', 'listItem']);
 function validateV2BlockTarget(value: unknown, field: string, operationName: string): void {
   if (!isRecord(value)) {

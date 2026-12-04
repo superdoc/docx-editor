@@ -20,10 +20,6 @@ export type { FloatingTableAnchorResolution } from './floating-table-anchor.js';
 export { resolveFloatingTableAnchorResolution };
 export { isPageRelativeAnchor };
 
-/**
- * Represents an anchored image or drawing block with its measurements.
- * Used to bundle block and measure data for anchor processing.
- */
 export type AnchoredDrawing = {
   block: ImageBlock | DrawingBlock;
   measure: ImageMeasure | DrawingMeasure;
@@ -40,9 +36,7 @@ export type AnchoredDrawingCollection = {
 export type AnchoredTable = {
   block: TableBlock;
   measure: TableMeasure;
-  /** Raw w:tblpY offset from the resolved anchor paragraph. */
   layoutOffsetV?: number;
-  /** True when raw w:tblpY is line-scoped on the anchor paragraph (Word centers tall form fields). */
   lineScopedOnAnchor?: boolean;
 };
 
@@ -144,14 +138,6 @@ function drainAnchorSteps<T>(steps: Generator<LayoutWorkCheckpoint, T, void>): T
   }
 }
 
-/**
- * Collect anchored images that should be pre-registered before the layout loop.
- * These are images with vRelativeFrom='margin' or 'page' that affect all paragraphs.
- *
- * @param blocks - Array of flow blocks to scan for anchored images
- * @param measures - Corresponding measures for each block
- * @returns Array of anchored drawings that should be pre-registered
- */
 export function* collectPreRegisteredAnchorsSteps(
   blocks: FlowBlock[],
   measures: Measure[],
@@ -178,7 +164,6 @@ export function* collectPreRegisteredAnchorsSteps(
       continue;
     }
 
-    // Only pre-register page/margin-relative anchors
     if (isPageRelativeAnchor(drawingBlock)) {
       result.push({ block: drawingBlock, measure: drawingMeasure });
     }
@@ -191,7 +176,6 @@ export function collectPreRegisteredAnchors(blocks: FlowBlock[], measures: Measu
   return drainAnchorSteps(collectPreRegisteredAnchorsSteps(blocks, measures));
 }
 
-/** Collect page- or margin-relative floating tables before paragraph layout. */
 export function* collectPreRegisteredTablesSteps(
   blocks: FlowBlock[],
   measures: Measure[],
@@ -218,10 +202,6 @@ export function* collectPreRegisteredTablesSteps(
   return result;
 }
 
-/**
- * Collect anchored drawings (images/drawings) mapped to their anchor paragraph index.
- * Map of paragraph block index -> anchored images/drawings associated with that paragraph.
- */
 export function* collectAnchoredDrawingsSteps(
   blocks: FlowBlock[],
   measures: Measure[],
@@ -252,12 +232,10 @@ export function* collectAnchoredDrawingsSteps(
       continue;
     }
 
-    // Skip page/margin-relative anchors - they're handled by collectPreRegisteredAnchors
     if (isPageRelativeAnchor(drawingBlock)) {
       continue;
     }
 
-    // Heuristic: anchor to nearest preceding paragraph, else nearest next paragraph
     const anchorParagraphId =
       typeof drawingBlock.attrs === 'object' && drawingBlock.attrs
         ? (drawingBlock.attrs as { anchorParagraphId?: unknown }).anchorParagraphId
@@ -296,10 +274,6 @@ export function collectAnchoredDrawings(blocks: FlowBlock[], measures: Measure[]
   return drainAnchorSteps(collectAnchoredDrawingsSteps(blocks, measures));
 }
 
-/**
- * Collect anchored/floating tables mapped to their anchor paragraph index.
- * Also returns anchored tables that have no paragraph to attach to.
- */
 export function* collectAnchoredTablesSteps(
   blocks: FlowBlock[],
   measures: Measure[],
@@ -325,7 +299,6 @@ export function* collectAnchoredTablesSteps(
     const tableBlock = block as TableBlock;
     const tableMeasure = measure as TableMeasure;
 
-    // Check if the table is anchored/floating
     if (!tableBlock.anchor?.isAnchored) continue;
 
     const resolution = yield* resolveFloatingTableAnchorResolutionSteps(

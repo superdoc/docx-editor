@@ -257,10 +257,6 @@ export function CustomContentControlsDemo() {
     setMessage(messageText);
   }
 
-  // The pinned 2.11 embed predates observer lease renewal. The source examples
-  // rely on that fix; this compatibility read can go when the pin advances. A
-  // refresh failure is not a mutation failure: the document already changed,
-  // so the panel reports that and retries on the next observer emission.
   async function refreshPinnedRuntimeCatalog(instance: SuperDocInstance, mutation: PendingMutation) {
     let result:
       | Awaited<ReturnType<NonNullable<NonNullable<typeof instance.activeEditor>['doc']>['contentControls']['list']>>
@@ -387,9 +383,7 @@ export function CustomContentControlsDemo() {
     try {
       if (document.fullscreenElement === node) await document.exitFullscreen();
       else await node.requestFullscreen();
-    } catch {
-      // The inline demo remains usable when the browser refuses fullscreen.
-    }
+    } catch {}
   }
 
   const controlsReady = state === 'ready';

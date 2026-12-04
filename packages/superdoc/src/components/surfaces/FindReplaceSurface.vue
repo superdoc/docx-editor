@@ -2,23 +2,20 @@
 import { ref, onMounted, computed } from 'vue';
 import type { PropType } from 'vue';
 import type { FindReplaceHandle, SurfaceComponentProps, SurfaceMode, SurfaceRequest } from '../../core/types/index.js';
+import { useUiLang } from '../../composables/use-ui-lang.js';
 
 const props = defineProps({
-  // Reserved surface props (injected by SurfaceFloating)
   surfaceId: { type: String, default: '' },
   mode: { type: String as PropType<SurfaceMode>, default: 'floating' },
   request: { type: Object as PropType<SurfaceRequest>, default: () => ({}) },
   resolve: { type: Function as PropType<SurfaceComponentProps['resolve']>, default: () => {} },
   close: { type: Function as PropType<SurfaceComponentProps['close']>, default: () => {} },
-  // Feature-specific: the find/replace handle
   findReplace: { type: Object as PropType<FindReplaceHandle>, required: true },
 });
 
+const uiLang = useUiLang();
 const findInputRef = ref<HTMLInputElement | null>(null);
 
-// Replace controls are disabled when there are no matches, a replace is in
-// flight, or the active session cannot mutate (V2 read-only/viewing mode).
-// Optional-chaining keeps older handles (no canReplace/replacePending) working.
 const replaceDisabled = computed(() => {
   const fr = props.findReplace;
   if (!fr.hasMatches?.value) return true;
@@ -26,8 +23,6 @@ const replaceDisabled = computed(() => {
   if (fr.canReplace && fr.canReplace.value === false) return true;
   return false;
 });
-// Replace all is gated separately: a truncated session can replace the active
-// match but not every match. Older handles without the ref follow `canReplace`.
 const replaceAllDisabled = computed(() => {
   if (replaceDisabled.value) return true;
   const fr = props.findReplace;
@@ -35,12 +30,7 @@ const replaceAllDisabled = computed(() => {
   return false;
 });
 
-// The V2 driver marks ignore-diacritics unsupported; hide the toggle rather
-// than shipping a no-op control. Undefined (V1 / custom handles) shows it.
 const showIgnoreDiacritics = computed(() => props.findReplace.ignoreDiacriticsSupported?.value !== false);
-// Replace controls are HIDDEN (not just disabled) when the session cannot
-// mutate at all (viewing/read-only mode); `replaceEnabled` stays the static
-// config gate. Older handles without the ref keep the controls visible.
 const showReplaceControls = computed(
   () => props.findReplace.replaceEnabled && props.findReplace.replaceCanMutate?.value !== false,
 );
@@ -57,12 +47,6 @@ function handleFindKeydown(e: KeyboardEvent) {
   }
 }
 
-// Single path for advancing a match. Both the Enter key and the next/prev
-// buttons must route through here so the focus restore — which preserves the
-// goNext / DocumentRendererRuntime.scrollToPosition we just performed — runs in
-// every navigation case. Clicking a button without restoring focus lets the
-// button keep focus, and the browser scrolls the (off-screen) find bar back
-// into view, undoing the navigation scroll on cross-page matches.
 function handleGoNext() {
   props.findReplace.goNext();
   focusFindInput();
@@ -104,17 +88,9 @@ function collectScrollableAncestors(element: HTMLElement) {
 }
 
 function focusFindInput() {
-  // The surface lives in the document's normal flow. After goNext, the
-  // DocumentRendererRuntime has scrolled the SuperDoc container to the active
-  // match — which can be on a different page. Anything that gives focus to a
-  // descendant of the (now off-screen) find bar can trigger the browser's
-  // "scroll element into view" behaviour and snap that scroll back, hiding
-  // the match. `preventScroll: true` covers `.focus()`; we additionally pin
-  // every scrollable ancestor's scroll position across the call as a belt
-  // for `.focus()` implementations or related side effects that ignore
-  // preventScroll (SD-3045 review — match on different page never appeared).
   const input = findInputRef.value;
   if (!input) return;
+  // SD-3045: Focusing an off-screen element makes the browser scroll it back into view.
   const scrollables = collectScrollableAncestors(input);
   const saved = scrollables.map((el) => ({ el, top: el.scrollTop, left: el.scrollLeft }));
   input.focus({ preventScroll: true });
@@ -125,19 +101,12 @@ function focusFindInput() {
 }
 
 onMounted(() => {
-  // Initial focus is the wrapper's job, not this component's. `SurfaceFloating`
-  // focuses the element marked `data-sd-autofocus` — the find input below — and
-  // skips it when the surface was opened with `floating.autoFocus: false`.
-  // Focusing here as well took that decision away from the consumer: the option
-  // suppressed the wrapper's focus and this ran anyway, so the find bar still
-  // stole focus from whatever opened it.
   props.findReplace.registerFocusFn(focusFindInput);
 });
 </script>
 
 <template>
-  <div class="sd-find-replace" @keydown.esc.stop="handleClose">
-    <!-- Find row -->
+  <div class="sd-find-replace" :lang="uiLang.surface" @keydown.esc.stop="handleClose">
     <div class="sd-find-replace__row">
       <button
         v-if="showReplaceControls"
@@ -174,6 +143,7 @@ onMounted(() => {
           @input="handleFindInput"
           type="text"
           class="sd-find-replace__input sd-find-replace__input--search"
+          spellcheck="false"
           data-sd-autofocus
           :placeholder="findReplace.texts.findPlaceholder"
           :aria-label="findReplace.texts.findAriaLabel"
@@ -182,8 +152,6 @@ onMounted(() => {
         <span v-if="findReplace.findQuery.value && !searchErrorText" class="sd-find-replace__count">{{
           findReplace.matchLabel.value
         }}</span>
-        <!-- Query-scoped toggles live inside the field so they read as
-             properties of the query, and the popover stays one row tall. -->
         <button
           type="button"
           class="sd-find-replace__btn sd-find-replace__btn--toggle"
@@ -284,7 +252,6 @@ onMounted(() => {
       </div>
     </div>
 
-    <!-- Replace row -->
     <div v-if="findReplace.showReplace.value && showReplaceControls" class="sd-find-replace__row">
       <span class="sd-find-replace__row-indent" aria-hidden="true"></span>
       <div class="sd-find-replace__field">
@@ -293,6 +260,7 @@ onMounted(() => {
           @input="handleReplaceInput"
           type="text"
           class="sd-find-replace__input"
+          spellcheck="false"
           :placeholder="findReplace.texts.replacePlaceholder"
           :aria-label="findReplace.texts.replaceAriaLabel"
           @keydown.enter.prevent="findReplace.replaceCurrent()"
@@ -321,7 +289,6 @@ onMounted(() => {
       </div>
     </div>
 
-    <!-- Inline invalid-pattern error -->
     <div v-if="searchErrorText" class="sd-find-replace__error" role="alert">
       <span v-if="showReplaceControls" class="sd-find-replace__row-indent" aria-hidden="true"></span>
       <span class="sd-find-replace__error-text">{{ searchErrorText }}</span>

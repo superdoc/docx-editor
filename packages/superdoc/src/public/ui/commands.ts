@@ -1,34 +1,3 @@
-/**
- * Built-in command catalog for the v2-native UI controller.
- *
- * This module is the SINGLE SOURCE OF TRUTH for the controller's built-in
- * command ids, their aliases, how each one routes (public Document API
- * operation, public SuperDoc-instance method, tracked-change decision, or no
- * supported route yet), whether it mutates the document, how v1-style payloads
- * are normalized, and the stable fail-closed reason a recognized-but-unrouted
- * command reports. `create-super-doc-ui.ts` reads these descriptors; it no
- * longer carries an ad hoc route map.
- *
- * Posture (migration-only): every v1 headless-toolbar command id is present
- * here with an explicit disposition —
- *
- *   - `routed`      → backed by a public surface today (Document API operation,
- *                     SuperDoc-instance method, or tracked-change decision) and
- *                     browser-proven through `ui.commands.execute`;
- *   - `context-gap` → a real v2 operation whose required document context (the
- *                     current table / row / column / cell) cannot be resolved
- *                     from public custom-UI state; reports the precise, named
- *                     `table-context-unavailable` reason and fails closed;
- *   - `unsupported` → no clear public v2 equivalent (product decision) or an
- *                     unknown id; reports `command-unsupported` and fails closed.
- *
- * No routeable v1 toolbar command remains `command-deferred` (that disposition
- * stays in the type for migration scaffolding but is unused by the catalog).
- *
- * No descriptor imports a v1 editor internal or a private v2 runtime package,
- * and no routed command mutates while the document is read-only / viewing.
- *
- */
 import type { OperationId } from '@superdoc/document-api';
 import { SUPERDOC_UI_REASONS, type SuperDocUIReason } from './reasons.js';
 import { isFiniteNumber } from '../../helpers/is-finite-number.js';
@@ -48,7 +17,7 @@ export type UiDocRoute = OperationId | DocumentApiAliasRoute | InternalUiDocRout
  * The original v2-native command ids. These are the historically stable
  * `superdoc/ui` built-ins; the broader catalog below adds v1 headless-toolbar
  * coverage. Kept as a named export because it is part of the public `superdoc/ui`
- * surface (`verify-public-facade-emit.cjs`, consumer typechecks).
+ * surface (`verify-public-facade-emit.mts`, consumer typechecks).
  */
 export const BUILT_IN_COMMAND_IDS = {
   bold: 'bold',
@@ -57,6 +26,9 @@ export const BUILT_IN_COMMAND_IDS = {
   strikethrough: 'strikethrough',
   fontFamily: 'font-family',
   fontSize: 'font-size',
+  growFont: 'grow-font',
+  shrinkFont: 'shrink-font',
+  applyFormat: 'apply-format',
   setFontFamily: 'setFontFamily',
   setFontSize: 'setFontSize',
   undo: 'undo',
@@ -65,8 +37,6 @@ export const BUILT_IN_COMMAND_IDS = {
   rejectChange: 'rejectChange',
   acceptAllChanges: 'acceptAllChanges',
   rejectAllChanges: 'rejectAllChanges',
-  // row-862 — list apply/toggle. These keep the familiar v1 toolbar ids while
-  // routing through the v2 editor host edit-command path (`editCommands.lists.apply`).
   bulletList: 'bullet-list',
   numberedList: 'numbered-list',
 } as const;
@@ -230,24 +200,17 @@ interface PageNumbersRemoveCommandInput {
  * snapshot — never from private editor internals. A command with no resolvable
  * table context fails closed with `table-context-unavailable`.
  */
-export interface TableCommandSpec {
-  /** Which table operation this command performs against the current context. */
-  action:
-    | 'insert-row-before'
-    | 'insert-row-after'
-    | 'delete-row'
-    | 'insert-column-before'
-    | 'insert-column-after'
-    | 'delete-column'
-    | 'delete-table'
-    | 'merge-cells'
-    | 'split-cell'
-    | 'remove-borders';
-  /** Document API operation member invoked on `activeEditor.doc.tables`. */
-  op: string;
-  /** Whether this action needs a resolved cell node (split) rather than table + index. */
-  requiresCell?: boolean;
-}
+export type TableCommandAction =
+  | 'insert-row-before'
+  | 'insert-row-after'
+  | 'delete-row'
+  | 'insert-column-before'
+  | 'insert-column-after'
+  | 'delete-column'
+  | 'delete-table'
+  | 'merge-cells'
+  | 'split-cell'
+  | 'remove-borders';
 
 /**
  * Declarative descriptor for a built-in command id. Pure data plus pure
@@ -286,6 +249,7 @@ export interface CommandDescriptor {
    * forwarding the raw payload, and requires a non-empty range selection.
    */
   inline?: InlineFormatSpec;
+  fontStep?: 'grow' | 'shrink';
   /**
    * Block-level paragraph routing spec. When present, the command resolves the
    * current paragraph block(s) from the selection and routes a
@@ -307,7 +271,7 @@ export interface CommandDescriptor {
    */
   pageNumbers?: 'set' | 'remove';
   /** Table cell-context routing spec (`tables.*` against the live table context). */
-  table?: TableCommandSpec;
+  table?: TableCommandAction;
   /** Controller state slice the command's `value` is read from. */
   valueFrom?: 'zoom' | 'documentMode' | 'ruler' | 'formattingMarks' | 'measurementUnit';
   /** Pure normalizer applied to the payload before routing. */
@@ -316,11 +280,6 @@ export interface CommandDescriptor {
   reason?: SuperDocUIReason;
 }
 
-// ---------------------------------------------------------------------------
-// Payload normalizers (pure)
-// ---------------------------------------------------------------------------
-
-/** Strip a trailing `pt` unit from v1-style font sizes (`"12pt"` → `"12"`). */
 function normalizeFontSizePayload(payload: unknown): unknown {
   const strip = (value: unknown): unknown => (typeof value === 'string' ? value.replace(/\s*pt$/i, '').trim() : value);
   if (typeof payload === 'string') return strip(payload);
@@ -331,12 +290,6 @@ function normalizeFontSizePayload(payload: unknown): unknown {
   return payload;
 }
 
-/**
- * Normalize v1-style zoom payloads to the percentage `SuperDoc.setZoom`
- * expects (`100 === 100%`). Accepts `150`, `"150%"`, `"1.5"`, or `1.5`.
- * Percentages pass through as numbers; legacy fraction-style values in the
- * `0..5` range are converted to percentages (`1.5` → `150`).
- */
 function normalizeZoomPayload(payload: unknown): unknown {
   const normalizeNumber = (value: number, percentLiteral: boolean): number => {
     if (!percentLiteral && value > 0 && value <= 5) return value * 100;
@@ -354,12 +307,6 @@ function normalizeZoomPayload(payload: unknown): unknown {
   return payload;
 }
 
-/**
- * Normalize a measurement-unit payload to the `'in'` / `'cm'` form
- * `SuperDoc.setMeasurementUnit` expects. Accepts the canonical `'in'` / `'cm'`,
- * a `{ value }` wrapper, or common long forms (`"inches"`, `"centimeters"`).
- * An unrecognized value passes through so the instance method can reject it.
- */
 function normalizeMeasurementUnitPayload(payload: unknown): unknown {
   const raw =
     payload && typeof payload === 'object' && 'value' in (payload as Record<string, unknown>)
@@ -382,12 +329,6 @@ function normalizeMeasurementUnitPayload(payload: unknown): unknown {
   return raw;
 }
 
-/**
- * Normalize a v1-style color payload to the `#RRGGBB` form the inline
- * `format.color` / `format.highlight` operations expect. Accepts `"#RRGGBB"`,
- * `"RRGGBB"`, or `{ value }`. `null` (clear) passes through unchanged; an
- * unrecognized value is returned as-is so the operation can reject it.
- */
 function normalizeColorPayload(payload: unknown): unknown {
   const coerce = (value: unknown): unknown => {
     if (value === null) return null;
@@ -405,7 +346,6 @@ function normalizeColorPayload(payload: unknown): unknown {
   return coerce(payload);
 }
 
-/** Unwrap a `{ value }` / `{ alignment } ` / `{ styleId }` wrapper to its scalar. */
 function unwrapScalar(payload: unknown, keys: readonly string[]): unknown {
   if (payload && typeof payload === 'object') {
     const record = payload as Record<string, unknown>;
@@ -416,7 +356,6 @@ function unwrapScalar(payload: unknown, keys: readonly string[]): unknown {
   return payload;
 }
 
-/** Normalize a v1 alignment payload (`"left"`, `{ value }`, `"justified"`) to a `ParagraphAlignment`. */
 function normalizeAlignmentPayload(payload: unknown): unknown {
   const raw = unwrapScalar(payload, ['alignment', 'value']);
   if (typeof raw !== 'string') return raw;
@@ -425,11 +364,6 @@ function normalizeAlignmentPayload(payload: unknown): unknown {
   return v;
 }
 
-/**
- * Normalize a v1 line-height payload to OOXML auto line spacing (240ths of a
- * line: 240 = single, 360 = 1.5×, 480 = double). A multiplier in the `0..10`
- * range is converted (`1.5` → `360`); a larger raw value passes through.
- */
 const PAGE_NUMBER_ALIGNMENTS = new Set(['left', 'center', 'right']);
 const PAGE_NUMBER_FORMATS = new Set<string>([
   'decimal',
@@ -455,12 +389,6 @@ function readPageNumbersRecord(payload: unknown): Record<string, unknown> | null
   return (payload ?? {}) as Record<string, unknown>;
 }
 
-/**
- * Normalize a page-numbers-apply payload. `position` takes 'top' or 'bottom';
- * `kind` takes 'header' or 'footer'; without either the numbers go at the bottom
- * of the page, as in Word. Other omitted options keep the section's settings.
- * Returns null for a value it does not recognize, so the command fails closed.
- */
 function normalizePageNumbersApplyPayload(payload: unknown): PageNumbersApplyCommandInput | null {
   const input = readPageNumbersRecord(payload);
   if (!input) return null;
@@ -487,7 +415,6 @@ function normalizePageNumbersApplyPayload(payload: unknown): PageNumbersApplyCom
   };
 }
 
-/** Normalize a page-numbers-remove payload: an optional `position` or `kind`. */
 function normalizePageNumbersRemovePayload(payload: unknown): PageNumbersRemoveCommandInput | null {
   const input = readPageNumbersRecord(payload);
   if (!input) return null;
@@ -503,7 +430,6 @@ function normalizeLineHeightPayload(payload: unknown): unknown {
   return num <= 10 ? Math.round(num * 240) : Math.round(num);
 }
 
-/** Preserve semantic style intent; normalize legacy linked-style payloads to a concrete ID. */
 function normalizeStyleIdPayload(payload: unknown): unknown {
   if (payload && typeof payload === 'object' && 'role' in (payload as Record<string, unknown>)) {
     return payload;
@@ -512,7 +438,6 @@ function normalizeStyleIdPayload(payload: unknown): unknown {
   return typeof raw === 'string' ? raw.trim() : raw;
 }
 
-/** Resolve a document-mode payload (`"viewing"` or `{ mode }`) to the mode string. */
 function normalizeDocumentModePayload(payload: unknown): unknown {
   if (typeof payload === 'string') return payload;
   if (payload && typeof payload === 'object') {
@@ -522,12 +447,21 @@ function normalizeDocumentModePayload(payload: unknown): unknown {
   return payload;
 }
 
-// ---------------------------------------------------------------------------
-// Catalog
-// ---------------------------------------------------------------------------
-
 const UNSUPPORTED = SUPERDOC_UI_REASONS.commandUnsupported;
-const TABLE_CONTEXT = SUPERDOC_UI_REASONS.tableContextUnavailable;
+function tableCommand<const Id extends string>(
+  id: Id,
+  docRoute: UiDocRoute,
+  action: TableCommandAction,
+): CommandDescriptor & { id: Id } {
+  return {
+    id,
+    family: 'tables',
+    disposition: 'routed',
+    mutates: true,
+    docRoute,
+    table: action,
+  };
+}
 
 /**
  * The built-in command catalog. Order is documentation-only. Every v1
@@ -537,7 +471,6 @@ const TABLE_CONTEXT = SUPERDOC_UI_REASONS.tableContextUnavailable;
  * workflows are deferred or marked product-unsupported with a stable reason.
  */
 export const COMMAND_CATALOG = [
-  // --- inline marks (routed; selection-target) -----------------------------
   {
     id: 'bold',
     family: 'inline marks',
@@ -575,7 +508,6 @@ export const COMMAND_CATALOG = [
     inline: { key: 'strike', kind: 'toggle' },
   },
 
-  // --- fonts (routed; selection-target) ------------------------------------
   {
     id: 'font-family',
     family: 'fonts',
@@ -605,6 +537,24 @@ export const COMMAND_CATALOG = [
     inline: { key: 'fontFamily', kind: 'value-string' },
   },
   {
+    id: 'grow-font',
+    family: 'fonts',
+    disposition: 'routed',
+    mutates: true,
+    docRoute: 'format.fontSize',
+    inline: { key: 'fontSize', kind: 'value-number' },
+    fontStep: 'grow',
+  },
+  {
+    id: 'shrink-font',
+    family: 'fonts',
+    disposition: 'routed',
+    mutates: true,
+    docRoute: 'format.fontSize',
+    inline: { key: 'fontSize', kind: 'value-number' },
+    fontStep: 'shrink',
+  },
+  {
     id: 'setFontSize',
     family: 'fonts',
     disposition: 'routed',
@@ -615,11 +565,9 @@ export const COMMAND_CATALOG = [
     inline: { key: 'fontSize', kind: 'value-number' },
   },
 
-  // --- history (routed) ----------------------------------------------------
   { id: 'undo', family: 'history', disposition: 'routed', mutates: true, docRoute: 'history.undo' },
   { id: 'redo', family: 'history', disposition: 'routed', mutates: true, docRoute: 'history.redo' },
 
-  // --- tracked changes (routed) -------------------------------------------
   {
     id: 'acceptChange',
     family: 'tracked changes',
@@ -651,7 +599,6 @@ export const COMMAND_CATALOG = [
     trackDecision: { kind: 'reject', scope: 'all' },
   },
 
-  // --- tracked-change selection aliases (v1 kebab ids, newly routed) -------
   {
     id: 'track-changes-accept-selection',
     family: 'tracked changes',
@@ -669,7 +616,6 @@ export const COMMAND_CATALOG = [
     aliasOf: 'rejectChange',
   },
 
-  // --- zoom + document mode (routed via public SuperDoc-instance methods) --
   {
     id: 'zoom',
     family: 'zoom',
@@ -707,7 +653,6 @@ export const COMMAND_CATALOG = [
     normalizePayload: normalizeMeasurementUnitPayload,
   },
 
-  // --- color (routed; selection-target) -----------------------------------
   {
     id: 'text-color',
     family: 'color',
@@ -727,8 +672,6 @@ export const COMMAND_CATALOG = [
     normalizePayload: normalizeColorPayload,
   },
 
-  // --- links (routed: hyperlinks.wrap/insert/patch/remove against the selection
-  //     text-target + current-link state) ------------------------------------
   {
     id: 'link',
     family: 'links',
@@ -739,8 +682,6 @@ export const COMMAND_CATALOG = [
     link: { kind: 'link' },
   },
 
-  // --- paragraph (routed: format.paragraph.* / styles.paragraph.* against the
-  //     current paragraph block(s), resolved from the selection block id) -----
   {
     id: 'text-align',
     family: 'paragraph',
@@ -769,9 +710,6 @@ export const COMMAND_CATALOG = [
     normalizePayload: normalizeStyleIdPayload,
   },
 
-  // --- lists + indent (lists apply/remove stay list-only; indent/outdent are
-  //     hybrid and switch between list-level and paragraph-level indentation
-  //     based on the current block context) ----------------------------------
   {
     id: 'bullet-list',
     family: 'lists',
@@ -805,7 +743,6 @@ export const COMMAND_CATALOG = [
     list: { mode: 'outdent' },
   },
 
-  // --- direction (routed: format.paragraph.setDirection on the current block) -
   {
     id: 'direction-ltr',
     family: 'direction',
@@ -823,7 +760,6 @@ export const COMMAND_CATALOG = [
     blockParagraph: { kind: 'direction', fixedValue: 'rtl' },
   },
 
-  // --- formatting (routed; selection-target inline clear) ------------------
   {
     id: 'clear-formatting',
     family: 'formatting',
@@ -833,7 +769,6 @@ export const COMMAND_CATALOG = [
     inline: { key: '*', kind: 'clear' },
   },
 
-  // --- media / structure (routed: create.* at the current block / doc end) -
   {
     id: 'image',
     family: 'media',
@@ -859,7 +794,6 @@ export const COMMAND_CATALOG = [
     create: { kind: 'table' },
   },
 
-  // --- header/footer fields (routed: fields.insert at the active caret) ----
   {
     id: 'page-number-insert',
     family: 'fields',
@@ -868,7 +802,6 @@ export const COMMAND_CATALOG = [
     docRoute: 'fields.insert',
     field: { instruction: 'PAGE' },
   },
-  // --- page numbering (routed: headerFooters.pageNumbers.* for the caret's section)
   {
     id: 'page-numbers-apply',
     family: 'fields',
@@ -888,113 +821,17 @@ export const COMMAND_CATALOG = [
     normalizePayload: normalizePageNumbersRemovePayload,
   },
 
-  // --- table cell-context operations: routed via the shared table-context
-  //     facade (phase 2). Each is a real v2 `tables.*` operation that needs a
-  //     `TableLocator` (the current table / row / column / cell). The current
-  //     table context is now resolved from the shared V2 table-context surface
-  //     (`host.getTableContext()`, exposed as `ui.tables.getContext()`) instead
-  //     of being a permanent context gap. The controller derives the locator
-  //     inputs from that snapshot and routes the operation. With no resolvable
-  //     table context they still fail closed with the precise, named
-  //     `table-context-unavailable` reason (unit + browser coverage).
-  {
-    id: 'table-add-row-before',
-    family: 'tables',
-    disposition: 'routed',
-    mutates: true,
-    docRoute: 'tables.insertRow',
-    table: { action: 'insert-row-before', op: 'insertRow' },
-    reason: TABLE_CONTEXT,
-  },
-  {
-    id: 'table-add-row-after',
-    family: 'tables',
-    disposition: 'routed',
-    mutates: true,
-    docRoute: 'tables.insertRow',
-    table: { action: 'insert-row-after', op: 'insertRow' },
-    reason: TABLE_CONTEXT,
-  },
-  {
-    id: 'table-delete-row',
-    family: 'tables',
-    disposition: 'routed',
-    mutates: true,
-    docRoute: 'tables.deleteRow',
-    table: { action: 'delete-row', op: 'deleteRow' },
-    reason: TABLE_CONTEXT,
-  },
-  {
-    id: 'table-add-column-before',
-    family: 'tables',
-    disposition: 'routed',
-    mutates: true,
-    docRoute: 'tables.insertColumn',
-    table: { action: 'insert-column-before', op: 'insertColumn' },
-    reason: TABLE_CONTEXT,
-  },
-  {
-    id: 'table-add-column-after',
-    family: 'tables',
-    disposition: 'routed',
-    mutates: true,
-    docRoute: 'tables.insertColumn',
-    table: { action: 'insert-column-after', op: 'insertColumn' },
-    reason: TABLE_CONTEXT,
-  },
-  {
-    id: 'table-delete-column',
-    family: 'tables',
-    disposition: 'routed',
-    mutates: true,
-    docRoute: 'tables.deleteColumn',
-    table: { action: 'delete-column', op: 'deleteColumn' },
-    reason: TABLE_CONTEXT,
-  },
-  {
-    id: 'table-delete',
-    family: 'tables',
-    disposition: 'routed',
-    mutates: true,
-    docRoute: 'tables.delete',
-    table: { action: 'delete-table', op: 'delete' },
-    reason: TABLE_CONTEXT,
-  },
-  {
-    id: 'table-merge-cells',
-    family: 'tables',
-    disposition: 'routed',
-    mutates: true,
-    docRoute: 'tables.mergeCells',
-    table: { action: 'merge-cells', op: 'mergeCells' },
-    reason: TABLE_CONTEXT,
-  },
-  {
-    id: 'table-split-cell',
-    family: 'tables',
-    disposition: 'routed',
-    mutates: true,
-    docRoute: 'tables.splitCell',
-    table: { action: 'split-cell', op: 'splitCell', requiresCell: true },
-    reason: TABLE_CONTEXT,
-  },
-  {
-    id: 'table-remove-borders',
-    family: 'tables',
-    disposition: 'routed',
-    mutates: true,
-    docRoute: 'tables.setBorders',
-    table: { action: 'remove-borders', op: 'setBorders' },
-    reason: TABLE_CONTEXT,
-  },
+  tableCommand('table-add-row-before', 'tables.insertRow', 'insert-row-before'),
+  tableCommand('table-add-row-after', 'tables.insertRow', 'insert-row-after'),
+  tableCommand('table-delete-row', 'tables.deleteRow', 'delete-row'),
+  tableCommand('table-add-column-before', 'tables.insertColumn', 'insert-column-before'),
+  tableCommand('table-add-column-after', 'tables.insertColumn', 'insert-column-after'),
+  tableCommand('table-delete-column', 'tables.deleteColumn', 'delete-column'),
+  tableCommand('table-delete', 'tables.delete', 'delete-table'),
+  tableCommand('table-merge-cells', 'tables.mergeCells', 'merge-cells'),
+  tableCommand('table-split-cell', 'tables.splitCell', 'split-cell'),
+  tableCommand('table-remove-borders', 'tables.setBorders', 'remove-borders'),
 
-  // --- host-owned UI chrome (phase 2 ownership decision) -------------------
-  // `ruler` and `formatting-marks` are built-in / host-owned chrome backed by
-  // stable public `SuperDoc`-instance methods (`toggleRuler`,
-  // `toggleFormattingMarks` / `setShowFormattingMarks`). They are routed
-  // through those methods so a custom UI drives the same chrome the built-in
-  // toolbar does. They are non-mutating controls (enabled in viewing mode) and
-  // expose live active state from the SuperDoc config.
   {
     id: 'ruler',
     family: 'UI chrome',
@@ -1012,12 +849,8 @@ export const COMMAND_CATALOG = [
     valueFrom: 'formattingMarks',
   },
 
-  // `copy-format` is a controller-backed format-painter interaction: it is a
-  // routed custom-UI command, but not a single public Document API verb.
-  // `table-fix` remains the signed v2 product exception with no public
-  // functional-parity surface and therefore fails closed with the stable
-  // `command-unsupported` reason.
   { id: 'copy-format', family: 'formatting', disposition: 'routed', mutates: false },
+  { id: 'apply-format', family: 'formatting', disposition: 'routed', mutates: true },
   { id: 'table-fix', family: 'tables', disposition: 'unsupported', mutates: true, reason: UNSUPPORTED },
 ] as const satisfies readonly CommandDescriptor[];
 

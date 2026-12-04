@@ -9,14 +9,12 @@ export type WordArtWarpPoint = { x: number; y: number };
 
 export type WordArtWarpGeometry = {
   paths: WordArtWarpPoint[][];
-  /** One boundary bends a baseline; two or more boundaries define a glyph envelope. */
   kind: 'baseline' | 'envelope';
 };
 
 export type WordArtWarpPath = {
   d: string;
   fidelity: 'baseline' | 'envelope';
-  /** Polyline length of the evaluated preset path in layout coordinates. */
   length: number;
 };
 
@@ -256,9 +254,6 @@ export function resolveWordArtWarpGeometry(
   height: number,
   top = 0,
 ): WordArtWarpGeometry | null {
-  // textNoShape explicitly preserves the ordinary text bounding box. In
-  // contrast, textPlain is a real two-boundary preset: its default guides form
-  // a rectangle and its adjustment values form a quadrilateral envelope.
   if (warp.preset === 'textNoShape') return null;
   const definition = PRESET_TEXT_WARP_DEFINITIONS[warp.preset];
   if (!definition) return null;
@@ -284,14 +279,6 @@ function pathLength(points: readonly WordArtWarpPoint[]): number {
   return length;
 }
 
-/**
- * Resolve the centerline between two adjacent authored warp boundaries.
- *
- * A small family of DrawingML presets uses shared boundaries to compose
- * successive text bands (for example textButton's upper/center/lower paths).
- * Word lays each line on the corresponding band centerline and preserves the
- * glyph outlines instead of stretching the ink through the whole envelope.
- */
 export function resolveWordArtAdjacentBandBaseline(
   geometry: WordArtWarpGeometry,
   bandIndex: number,
@@ -314,7 +301,6 @@ export function resolveWordArtAdjacentBandBaseline(
   };
 }
 
-/** Baseline compatibility surface used by the SVG textPath renderer and diagnostics. */
 export function resolveWordArtWarpPath(
   warp: ShapeTextWarp,
   width: number,
@@ -355,11 +341,6 @@ export function pointAtPath(points: readonly WordArtWarpPoint[], progress: numbe
   return { x: start.x + (end.x - start.x) * local, y: start.y + (end.y - start.y) * local };
 }
 
-/**
- * Resolve the DrawingML text-warp percentage on a flattened boundary path.
- * ECMA-376 §20.1.9.19 steps 6–8 require travelled distance after flattening,
- * not the curve's command, sample, or angle parameter.
- */
 export function pointAtWarpParameter(points: readonly WordArtWarpPoint[], progress: number): WordArtWarpPoint {
   return pointAtPath(points, progress);
 }

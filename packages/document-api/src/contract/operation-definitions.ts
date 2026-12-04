@@ -1,20 +1,3 @@
-/**
- * Canonical operation definitions: single source of truth for keys, metadata, and paths.
- *
- * Every operation in the Document API is defined exactly once here.
- * All downstream artifacts (COMMAND_CATALOG, OPERATION_MEMBER_PATH_MAP,
- * OPERATION_REFERENCE_DOC_PATH_MAP, REFERENCE_OPERATION_GROUPS) are
- * projected from this object.
- *
- * ## Adding a new operation
- *
- * 1. **Here** (`operation-definitions.ts`): add an entry to `OPERATION_DEFINITIONS`
- *    with `memberPath`, `description`, `expectedResult`, `metadata`, `referenceDocPath`, and `referenceGroup`.
- * 2. **Implement** the API method on `DocumentApiSurface` and its adapter.
- *
- * The invoke types and dispatch, catalog, maps, and reference docs derive from
- * those two declarations. An invalid member path fails the contract build.
- */
 import type { ReceiptFailureCode } from '../types/receipt.js';
 import type {
   CommandStaticMetadata,
@@ -23,9 +6,6 @@ import type {
   PreApplyThrowCode,
 } from './metadata-types.js';
 import { INLINE_PROPERTY_REGISTRY, type InlineRunPatchKey } from '../format/inline-run-patch.js';
-// ---------------------------------------------------------------------------
-// Reference group key
-// ---------------------------------------------------------------------------
 export type ReferenceGroupKey =
   | 'core'
   | 'blocks'
@@ -64,13 +44,11 @@ export type ReferenceGroupKey =
   | 'selection'
   | 'diff'
   | 'export'
+  | 'documentProperties'
   | 'protection'
   | 'permissionRanges'
   | 'customXml'
   | 'metadata';
-// ---------------------------------------------------------------------------
-// Entry shape
-// ---------------------------------------------------------------------------
 export interface OperationDefinitionEntry {
   memberPath: string;
   description: string;
@@ -89,9 +67,6 @@ export interface OperationDefinitionEntry {
   /** Stable transport aliases, keyed by external name and pointing to the canonical input field. */
   inputAliases?: Readonly<Record<string, string>>;
 }
-// ---------------------------------------------------------------------------
-// Intent group metadata: tool-level names and descriptions
-// ---------------------------------------------------------------------------
 export interface IntentGroupMeta {
   toolName: string;
   description: string;
@@ -104,6 +79,8 @@ export interface IntentGroupMeta {
 }
 
 export const V1_RUNTIME_UNAVAILABLE_OPERATION_IDS = [
+  'documentProperties.get',
+  'documentProperties.update',
   'format.paragraph.applyBatch',
   'selection.releaseSnapshot',
   'blocks.split',
@@ -356,25 +333,17 @@ export const INTENT_GROUP_META: Record<string, IntentGroupMeta> = {
       'LIST-TO-TABLE:\n' +
       '(1) superdoc_create action:"table" with the desired rows/columns. (2) Populate cells with set_cell_text using rowIndex/columnIndex (one call per cell). (3) DELETE THE WHOLE LIST in one call: superdoc_list({action:"delete", target:{kind:"block", nodeType:"listItem", nodeId:"<any-item-id>"}}). The op walks the contiguous list and removes all items.\n' +
       'Wrong paths for list deletion (all leave bullets/empty paragraphs behind): text.delete, superdoc_edit action:"delete" on text refs, lists.detach, lists.convertToText.',
-    // One canonical example per non-obvious shape. Other actions follow the
-    // same {action, nodeId, ...args} pattern documented in the prose above.
     inputExamples: [
-      // Append a row at the end (no rowIndex/position needed).
       { action: 'insert_row', nodeId: '<tableNodeId>' },
-      // Insert a column at the end (use 'first' / 'last' to skip columnIndex).
       { action: 'insert_column', nodeId: '<tableNodeId>', position: 'last' },
-      // Merge a rectangular range.
       {
         action: 'merge_cells',
         nodeId: '<tableNodeId>',
         start: { rowIndex: 0, columnIndex: 0 },
         end: { rowIndex: 1, columnIndex: 1 },
       },
-      // Fill a cell with text using table+row+col coordinates.
       { action: 'set_cell_text', nodeId: '<tableNodeId>', rowIndex: 0, columnIndex: 0, text: 'Q1 Revenue' },
-      // Set row height (rule: atLeast | exact | auto).
       { action: 'set_row', nodeId: '<tableNodeId>', rowIndex: 0, heightPt: 24, rule: 'atLeast' },
-      // Border with a hex color (accepts #RRGGBB, RRGGBB, #RGB, RGB, or 'auto').
       {
         action: 'set_borders',
         nodeId: '<tableNodeId>',
@@ -382,13 +351,11 @@ export const INTENT_GROUP_META: Record<string, IntentGroupMeta> = {
         applyTo: 'all',
         border: { lineStyle: 'single', lineWeightPt: 1, color: '#000000' },
       },
-      // Shade a single cell (use color: null to clear, or apply to a table nodeId for whole-table fill).
       {
         action: 'set_shading',
         target: { kind: 'block', nodeType: 'tableCell', nodeId: '<cellNodeId>' },
         color: '#E3F2FD',
       },
-      // Toggle one or more cnf flags in a single call.
       {
         action: 'set_style_options',
         nodeId: '<tableNodeId>',
@@ -565,9 +532,6 @@ export const INTENT_GROUP_META: Record<string, IntentGroupMeta> = {
     ],
   },
 };
-// ---------------------------------------------------------------------------
-// Metadata helpers (moved from command-catalog.ts)
-// ---------------------------------------------------------------------------
 const NONE_FAILURES: readonly ReceiptFailureCode[] = [];
 const NONE_THROWS: readonly PreApplyThrowCode[] = [];
 const FOOTNOTE_MUTATION_FAILURES: readonly ReceiptFailureCode[] = ['INVALID_FRAGMENT', 'CAPABILITY_UNAVAILABLE'];
@@ -632,10 +596,8 @@ function mutationOperation(options: {
     returnsReceipt: options.returnsReceipt,
   };
 }
-// Throw-code shorthand arrays
 const T_NOT_FOUND = ['TARGET_NOT_FOUND'] as const;
 const T_NOT_FOUND_CAPABLE = ['TARGET_NOT_FOUND', 'CAPABILITY_UNAVAILABLE'] as const;
-// Plan-engine throw-code arrays
 const T_PLAN_ENGINE = [
   'REVISION_MISMATCH',
   'MATCH_NOT_FOUND',
@@ -653,13 +615,8 @@ const T_PLAN_ENGINE = [
   'DOCUMENT_IDENTITY_CONFLICT',
   'CAPABILITY_UNAVAILABLE',
 ] as const;
-// Table-command throw-code arrays.
-// All mutation operations include CAPABILITY_UNAVAILABLE (contract invariant).
-// _TRACKED suffix signals the operation also supports tracked change mode.
 const T_NOT_FOUND_COMMAND = ['TARGET_NOT_FOUND', 'INVALID_TARGET', 'CAPABILITY_UNAVAILABLE'] as const;
-// Image operations can throw AMBIGUOUS_TARGET when multiple images share an sdImageId.
 const T_IMAGE_COMMAND = ['TARGET_NOT_FOUND', 'AMBIGUOUS_TARGET', 'INVALID_TARGET', 'CAPABILITY_UNAVAILABLE'] as const;
-// Content controls throw-code families
 const T_CC_READ = ['TARGET_NOT_FOUND', 'INVALID_INPUT', 'CAPABILITY_UNAVAILABLE'] as const;
 const T_CC_MUTATION = [
   'TARGET_NOT_FOUND',
@@ -699,7 +656,6 @@ const T_HEADER_FOOTER_MUTATION = [
   'CAPABILITY_UNAVAILABLE',
   'INTERNAL_ERROR',
 ] as const;
-// Story-scoped throw-code arrays
 const T_STORY = [
   'STORY_NOT_FOUND',
   'STORY_MISMATCH',
@@ -707,12 +663,10 @@ const T_STORY = [
   'CROSS_STORY_PLAN',
   'MATERIALIZATION_FAILED',
 ] as const;
-// Reference-namespace throw-code shorthand arrays
 const T_REF_READ_LIST = ['CAPABILITY_UNAVAILABLE', 'INVALID_INPUT'] as const;
 const T_REF_MUTATION = ['TARGET_NOT_FOUND', 'INVALID_TARGET', 'INVALID_INPUT', 'CAPABILITY_UNAVAILABLE'] as const;
 const T_REF_MUTATION_REMOVE = ['TARGET_NOT_FOUND', 'INVALID_TARGET', 'CAPABILITY_UNAVAILABLE'] as const;
 const T_REF_INSERT = ['TARGET_NOT_FOUND', 'INVALID_TARGET', 'INVALID_INPUT', 'CAPABILITY_UNAVAILABLE'] as const;
-// Protection / permission-range throw-code arrays
 const T_PROTECTION_READ = ['CAPABILITY_UNAVAILABLE'] as const;
 const T_PROTECTION_MUTATION = ['INVALID_INPUT', 'CAPABILITY_UNAVAILABLE'] as const;
 const T_PERM_RANGE_READ = ['TARGET_NOT_FOUND', 'CAPABILITY_UNAVAILABLE'] as const;
@@ -764,9 +718,6 @@ const FORMAT_INLINE_ALIAS_OPERATION_DEFINITIONS: FormatInlineAliasOperationDefin
     return [operationId, definition];
   }),
 ) as FormatInlineAliasOperationDefinitions;
-// ---------------------------------------------------------------------------
-// Canonical definitions
-// ---------------------------------------------------------------------------
 export const OPERATION_DEFINITIONS = {
   get: {
     memberPath: 'get',
@@ -960,7 +911,7 @@ export const OPERATION_DEFINITIONS = {
       'text-based (value + type) inserts inline content at a SelectionTarget or ref position within an existing block; ' +
       'structural SDFragment (content) inserts one or more blocks as siblings relative to a BlockNodeAddress target. ' +
       'When target/ref is omitted, content appends at the end of the document, except in a mounted browser when content is a single {kind:"break", break:{type:"page"}} node or a one-element array containing it, with target, ref, placement, and in all omitted. That page break inserts at the current collapsed text caret in an ordinary body paragraph, preserves surrounding text, and leaves the caret after the native Word page break. ' +
-      'Text mode supports text (default), markdown, and html. Native type:ooxml accepts namespaces and dependency manifests, or capture accepts a portable selection.extractOoxml result. Native copies remap package and review identities and require direct mode. ' +
+      'Text mode supports text (default), markdown, and html. Tracked plain text accepts per-call display author, ISO date, and an exact revisionId for one independent insertion. Native type:ooxml accepts namespaces and dependency manifests, or capture accepts a portable selection.extractOoxml result. Native copies remap package and review identities and require direct mode; optional preserveRevisionIds:true on raw OOXML preserves incoming revision IDs and attribution subject to collision checks. ' +
       'Rich markdown/html and structural modes use `placement` (before/after/insideStart/insideEnd) to position relative to a block target.',
     expectedResult:
       'Returns an SDMutationReceipt with applied status for ordinary inserts; resolution reports the resolved insertion point/target. Created visible text and structural blocks are reported through effects.insertedText and effects.insertedBlocks when available. Receipt reports NO_OP if the insertion point is invalid or content is empty. For the mounted-browser current-caret page-break path, a committed mutation returns a public receipt with success:true, outcome:"preserved", txId, and the evaluated revisions; a successful dryRun leaves the evaluated revisions unchanged and omits txId. A range, table selection, or unavailable text caret returns a failure.',
@@ -1017,7 +968,7 @@ export const OPERATION_DEFINITIONS = {
       'For explicit single-paragraph text selections, expectedText rejects mismatches with PRECONDITION_FAILED before mutation. ' +
       'Tracked text replacements accept replacementGranularity: word (default), phrase (join neighboring edits separated only by spaces), or range (replace the complete selection). This requires an explicit single-paragraph text selection. ' +
       'Rich string path accepts HTML or Markdown plus a BlockNodeAddress, SelectionTarget, or ref. ' +
-      'Structural path accepts the same locator forms plus SDFragment content. ' +
+      'Structural path accepts the same locator forms plus SDFragment content. Native raw OOXML accepts preserveRevisionIds:true to retain incoming revision IDs and attribution subject to collision checks. ' +
       "A single-paragraph rich replacement may overlap pending insertions: tracked mode drops the covered part of your own insertion, nests a deletion inside another author's insertion, and adds the content as a new insertion; direct mode removes the covered part and leaves the rest pending. " +
       'A tracked rich replacement spanning paragraphs that crosses a pending insertion, or a range that mixes pending insertions with comment, bookmark, field, or content-control markup, rejects without changes; capabilities.check reports the same result. ' +
       "An explicit {kind:'story', storyType:'body'} target replaces the complete main body in direct mode while preserving the destination DOCX package.",
@@ -1242,9 +1193,9 @@ export const OPERATION_DEFINITIONS = {
   'blocks.move': {
     memberPath: 'blocks.move',
     description:
-      'Move a paragraph within the same story to a new anchor paragraph (before or after). Cross-story and relationship-bearing moves reject with named reasons. Tracked-mode authoring emits paired `<w:moveFrom>` / `<w:moveTo>` review state with explicit move range marker identity; safe content (no comment/bookmark/permission anchors and no pre-existing tracked wrappers) is required for tracked authoring.',
+      'Move a paragraph within the same story to a new anchor paragraph (before or after). Direct-mode calls can supply an inclusive sourceEnd to move contiguous top-level body paragraphs in one edit. The destination must be outside the range. Ranges that would disturb structural markup or cross-paragraph anchors reject. An already-in-place range does not create a transaction. Cross-story and relationship-bearing moves reject with named reasons. Tracked-mode authoring emits paired `<w:moveFrom>` / `<w:moveTo>` review state with explicit move range marker identity; safe content (no comment/bookmark/permission anchors and no pre-existing tracked wrappers) is required for tracked authoring.',
     expectedResult:
-      'Returns a BlocksMoveResult; on success carries the moved paragraph address plus affectedStories and a txId. Tracked-mode results include `trackedChangeRefs` pointing at the paired move review entity.',
+      'Returns a BlocksMoveResult; `moved` is the original source address. A committed edit carries affectedStories and a txId. Tracked-mode results include `trackedChangeRefs` pointing at the paired move review entity.',
     requiresDocumentContext: true,
     metadata: mutationOperation({
       idempotency: 'non-idempotent',
@@ -1256,6 +1207,8 @@ export const OPERATION_DEFINITIONS = {
         'CAPABILITY_UNAVAILABLE',
         'INVALID_CONTEXT',
         'INVALID_INPUT',
+        'PERMISSION_DENIED',
+        'REVISION_MISMATCH',
       ],
       throws: [...T_NOT_FOUND_CAPABLE, 'INVALID_TARGET', 'INVALID_INPUT'],
       returnsReceipt: true,
@@ -1322,22 +1275,11 @@ export const OPERATION_DEFINITIONS = {
       'Returns a StylesCreateReceipt reporting whether the style was created or redefined, with per-channel before/after state for the paragraph and run properties.',
     requiresDocumentContext: true,
     metadata: mutationOperation({
-      // Conditional, not idempotent: under the default conflictPolicy 'fail' a
-      // second identical call fails, and only 'replace' makes it repeatable.
-      // Publishing 'idempotent' would invite an orchestrator to replay the call
-      // after a transport timeout and take a hard conflict, or clobber a style
-      // edited in between.
       idempotency: 'conditional',
       supportsDryRun: true,
       trackedSupport: 'never',
-      // DUPLICATE_ID: the id exists under conflictPolicy 'fail'. STYLE_CONFLICT:
-      // another style (or, under 'fail', a latent style) has the name.
-      // PRECONDITION_FAILED: unresolved or wrong-type basedOn/next, a basedOn
-      // cycle, a type change or linked style on redefinition, or no styles part.
       possibleFailureCodes: ['DUPLICATE_ID', 'STYLE_CONFLICT', 'PRECONDITION_FAILED'],
       throws: ['INVALID_INPUT', 'CAPABILITY_UNAVAILABLE', 'REVISION_MISMATCH'],
-      // Writes word/styles.xml outside the document history, exactly as
-      // styles.apply does.
       historyUnsafe: true,
     }),
     referenceDocPath: 'styles/create.mdx',
@@ -1376,9 +1318,6 @@ export const OPERATION_DEFINITIONS = {
       idempotency: 'conditional',
       supportsDryRun: true,
       trackedSupport: 'never',
-      // The adapter bridges runtime engine failures into receipt failures, so
-      // possibleFailureCodes must list every code that can appear in a returned
-      // { success: false, failure } receipt (see contract.test.ts parity test).
       possibleFailureCodes: [
         'UNSUPPORTED_SOURCE',
         'INVALID_PACKAGE',
@@ -1387,9 +1326,6 @@ export const OPERATION_DEFINITIONS = {
       ],
       throws: ['INVALID_INPUT', 'CAPABILITY_UNAVAILABLE', 'REVISION_MISMATCH'],
       historyUnsafe: true,
-      // First async Document API operation (SD-3247): the receipt-returning path
-      // resolves a Promise (async OPC/ZIP source loading). Pre-apply throws above
-      // still fire synchronously. Callers must await editor.doc.templates.apply().
       returnsPromise: true,
     }),
     referenceDocPath: 'templates/apply.mdx',
@@ -1398,14 +1334,15 @@ export const OPERATION_DEFINITIONS = {
   },
   'create.paragraph': {
     memberPath: 'create.paragraph',
-    description: 'Create a standalone paragraph at the target position. To add a list item, use lists.insert instead.',
+    description:
+      'Create a standalone paragraph at the target position. Tracked creation accepts per-call display author, ISO date, and one exact revisionId. To add a list item, use lists.insert instead.',
     expectedResult: 'Returns a CreateParagraphResult with the new paragraph block ID and address.',
     requiresDocumentContext: true,
     metadata: mutationOperation({
       idempotency: 'non-idempotent',
       supportsDryRun: true,
       trackedSupport: 'always',
-      possibleFailureCodes: ['INVALID_TARGET'],
+      possibleFailureCodes: ['INVALID_TARGET', 'PRECONDITION_FAILED', 'CAPABILITY_UNAVAILABLE'],
       throws: [...T_NOT_FOUND_CAPABLE, 'INVALID_TARGET', 'AMBIGUOUS_TARGET', ...T_STORY],
     }),
     referenceDocPath: 'create/paragraph.mdx',
@@ -1432,14 +1369,15 @@ export const OPERATION_DEFINITIONS = {
   },
   'create.sectionBreak': {
     memberPath: 'create.sectionBreak',
-    description: 'Create a section break at the target location with optional initial section properties.',
+    description:
+      'Create a section break at the target location with optional initial section properties. Page margins are in inches. In V2 the resulting sections must have positive usable width and height.',
     expectedResult: 'Returns a CreateSectionBreakResult with the new section break position and section address.',
     requiresDocumentContext: true,
     metadata: mutationOperation({
       idempotency: 'non-idempotent',
       supportsDryRun: true,
       trackedSupport: 'always',
-      possibleFailureCodes: ['INVALID_TARGET', 'CAPABILITY_UNAVAILABLE'],
+      possibleFailureCodes: ['INVALID_TARGET', 'INVALID_INPUT', 'CAPABILITY_UNAVAILABLE'],
       throws: T_SECTION_CREATE,
     }),
     referenceDocPath: 'create/section-break.mdx',
@@ -1459,13 +1397,14 @@ export const OPERATION_DEFINITIONS = {
   },
   'sections.get': {
     memberPath: 'sections.get',
-    description: 'Retrieve full section information by section address.',
+    description:
+      'Retrieve full section information by section address. In V2, sections with invalid page geometry raise PRECONDITION_FAILED. Use sections.list to find the section address and correct its geometry.',
     expectedResult:
       'Returns a SectionInfo object with full section properties including margins, columns, and header/footer refs.',
     requiresDocumentContext: true,
     metadata: readOperation({
       idempotency: 'idempotent',
-      throws: T_SECTION_READ,
+      throws: [...T_SECTION_READ, 'PRECONDITION_FAILED'],
     }),
     referenceDocPath: 'sections/get.mdx',
     referenceGroup: 'sections',
@@ -1489,7 +1428,8 @@ export const OPERATION_DEFINITIONS = {
   },
   'sections.setPageMargins': {
     memberPath: 'sections.setPageMargins',
-    description: 'Set page-edge margins for a section.',
+    description:
+      'Set page-edge margins in inches (1 inch = 1440 twips). Omitted margins keep their current values. In V2, usable page width and height must both stay positive after rounding to twips. Gutter counts toward the horizontal margins unless document settings place it at the top. To recover existing invalid margins, supply all needed corrections together.',
     expectedResult:
       'Returns a SectionMutationResult receipt; reports NO_OP if margins already match the requested values.',
     requiresDocumentContext: true,
@@ -1497,9 +1437,8 @@ export const OPERATION_DEFINITIONS = {
       idempotency: 'conditional',
       supportsDryRun: true,
       trackedSupport: 'always',
-      possibleFailureCodes: ['NO_OP', 'INVALID_TARGET', 'CAPABILITY_UNAVAILABLE'],
+      possibleFailureCodes: ['NO_OP', 'INVALID_TARGET', 'INVALID_INPUT', 'CAPABILITY_UNAVAILABLE'],
       throws: T_SECTION_MUTATION,
-      historyUnsafe: true,
     }),
     referenceDocPath: 'sections/set-page-margins.mdx',
     referenceGroup: 'sections',
@@ -1524,7 +1463,7 @@ export const OPERATION_DEFINITIONS = {
   'sections.setPageSetup': {
     memberPath: 'sections.setPageSetup',
     description:
-      'Set page size/orientation properties for a section. Changing orientation writes only the page size: width and height swap so the long side matches the orientation, unless width or height is given. Page margins stay as they are; to change them with the orientation, call sections.setPageMargins. Portrait is written without an orient attribute, as Word does. No named paper sizes are defined, so a paperSize other than the paper code the section already has (as sections.get reports it) is rejected with INVALID_INPUT; set width and height instead.',
+      'Set page size/orientation properties for a section. Changing orientation writes only the page size: width and height swap so the long side matches the orientation, unless width or height is given. Page margins stay as they are; to change them with the orientation, call sections.setPageMargins. Portrait is written without an orient attribute, as Word does. No named paper sizes are defined, so a paperSize other than the paper code the section already has (as sections.get reports it) is rejected with INVALID_INPUT; set width and height instead. In V2, the resulting page size must leave positive area with the current margins.',
     expectedResult:
       'Returns a SectionMutationResult receipt; reports NO_OP if page size and orientation already match the requested values.',
     requiresDocumentContext: true,
@@ -1532,7 +1471,7 @@ export const OPERATION_DEFINITIONS = {
       idempotency: 'conditional',
       supportsDryRun: true,
       trackedSupport: 'always',
-      possibleFailureCodes: ['NO_OP', 'INVALID_TARGET', 'CAPABILITY_UNAVAILABLE'],
+      possibleFailureCodes: ['NO_OP', 'INVALID_TARGET', 'INVALID_INPUT', 'CAPABILITY_UNAVAILABLE'],
       throws: T_SECTION_MUTATION,
       historyUnsafe: true,
     }),
@@ -1557,7 +1496,12 @@ export const OPERATION_DEFINITIONS = {
   },
   'sections.setLineNumbering': {
     memberPath: 'sections.setLineNumbering',
-    description: 'Enable or configure line numbering for a section.',
+    description:
+      'Enable, configure, or disable line numbering for a section. Enabling with no countBy stores 1. ' +
+      'The start value is the one-based Word Start at value (default 1), stored as start minus one. ' +
+      'The distance is in inches. Omitting distance or setting it to zero uses automatic placement. ' +
+      'Mounted SuperDoc v2 print layout shows multiples of countBy on eligible body lines and approximates automatic spacing from the physical columns. ' +
+      'Section reads can report enabled for imported numbering markup that has no positive integer countBy. Those settings produce no labels.',
     expectedResult: 'Returns a SectionMutationResult receipt; reports NO_OP if line numbering settings already match.',
     requiresDocumentContext: true,
     metadata: mutationOperation({
@@ -1737,7 +1681,6 @@ export const OPERATION_DEFINITIONS = {
     referenceDocPath: 'sections/clear-page-borders.mdx',
     referenceGroup: 'sections',
   },
-  // --- styles.paragraph.* ---
   'styles.paragraph.setStyle': {
     memberPath: 'styles.paragraph.setStyle',
     description:
@@ -1790,7 +1733,6 @@ export const OPERATION_DEFINITIONS = {
     referenceDocPath: 'styles/paragraph/clear-style.mdx',
     referenceGroup: 'styles.paragraph',
   },
-  // --- format.paragraph.* ---
   'format.paragraph.resetDirectFormatting': {
     memberPath: 'format.paragraph.resetDirectFormatting',
     description:
@@ -2218,13 +2160,7 @@ export const OPERATION_DEFINITIONS = {
     metadata: mutationOperation({
       idempotency: 'conditional',
       supportsDryRun: true,
-      // The v2 adapter authors tracked attach via
-      // prepareTrackedListDefinitionMutation (pPrChange-backed numPr revision);
-      // the catalog flag was lagging the adapter and blocked CLI-transport hosts.
       trackedSupport: 'always',
-      // PRECONDITION_FAILED is reachable in tracked mode:
-      // prepareTrackedListDefinitionMutation returns it when no author is
-      // configured or the target paragraph carries a conflicting pPrChange.
       possibleFailureCodes: ['INVALID_TARGET', 'NO_OP', 'PRECONDITION_FAILED'],
       throws: [...T_NOT_FOUND_CAPABLE, 'INVALID_TARGET'],
     }),
@@ -2828,7 +2764,6 @@ export const OPERATION_DEFINITIONS = {
     referenceDocPath: 'lists/set-level-layout.mdx',
     referenceGroup: 'lists',
   },
-  // v2 numbering-aware list operation surface.
   'lists.getState': {
     memberPath: 'lists.getState',
     description:
@@ -3384,9 +3319,6 @@ export const OPERATION_DEFINITIONS = {
     referenceGroup: 'capabilities',
     skipAsATool: true,
   },
-  // -------------------------------------------------------------------------
-  // Create: table
-  // -------------------------------------------------------------------------
   'create.table': {
     memberPath: 'create.table',
     description: 'Create a new table at the target position.',
@@ -3404,9 +3336,6 @@ export const OPERATION_DEFINITIONS = {
     intentGroup: 'create',
     intentAction: 'table',
   },
-  // -------------------------------------------------------------------------
-  // Tables: lifecycle
-  // -------------------------------------------------------------------------
   'tables.convertFromText': {
     memberPath: 'tables.convertFromText',
     description:
@@ -3501,12 +3430,10 @@ export const OPERATION_DEFINITIONS = {
     referenceDocPath: 'tables/convert-to-text.mdx',
     referenceGroup: 'tables',
   },
-  // -------------------------------------------------------------------------
-  // Tables: layout
-  // -------------------------------------------------------------------------
   'tables.setLayout': {
     memberPath: 'tables.setLayout',
-    description: 'Set the layout mode of the target table.',
+    description:
+      'Set the layout mode, preferred width, alignment and direction of the target table. Use autoFitMode "fitWindow" to make the table fill the page width.',
     expectedResult:
       'Returns a TableMutationResult receipt; reports NO_OP if the table already uses the requested layout mode.',
     requiresDocumentContext: true,
@@ -3522,9 +3449,6 @@ export const OPERATION_DEFINITIONS = {
     intentGroup: 'table',
     intentAction: 'set_layout',
   },
-  // -------------------------------------------------------------------------
-  // Tables: row structure
-  // -------------------------------------------------------------------------
   'tables.insertRow': {
     memberPath: 'tables.insertRow',
     description:
@@ -3627,9 +3551,6 @@ export const OPERATION_DEFINITIONS = {
     intentGroup: 'table',
     intentAction: 'set_row_options',
   },
-  // -------------------------------------------------------------------------
-  // Tables: column structure
-  // -------------------------------------------------------------------------
   'tables.insertColumn': {
     memberPath: 'tables.insertColumn',
     description:
@@ -3722,9 +3643,6 @@ export const OPERATION_DEFINITIONS = {
     referenceDocPath: 'tables/distribute-columns.mdx',
     referenceGroup: 'tables',
   },
-  // -------------------------------------------------------------------------
-  // Tables: cell structure
-  // -------------------------------------------------------------------------
   'tables.insertCell': {
     memberPath: 'tables.insertCell',
     description: 'Insert a new cell into a table row.',
@@ -3757,7 +3675,8 @@ export const OPERATION_DEFINITIONS = {
   },
   'tables.mergeCells': {
     memberPath: 'tables.mergeCells',
-    description: 'Merge a range of table cells into one.',
+    description:
+      'Merge a range of table cells into one. When every cell in the range holds the same plain text (compared after trimming whitespace), the merged cell keeps the first cell only, so the value appears once. Otherwise the merged cell keeps the content of every cell in the range, one paragraph after another, as Word does. The same holds for tracked merges, for tables that contain a nested table, for header and footer tables, when a cell in the range continues a vertical merge and holds content, and when a repeated cell carries review marks, comments or bookmarks. Some hosts do not apply the rule and always keep the content of every cell. To be certain of a single value, empty the other cells first with tables.setCellText and text "". Pass keepAllContent true to keep the content of every cell even when all cells hold the same text. The paragraphs of an empty cell are dropped either way.',
     expectedResult: 'Returns a TableMutationResult receipt; reports NO_OP if the cells are already merged.',
     requiresDocumentContext: true,
     metadata: mutationOperation({
@@ -3837,17 +3756,7 @@ export const OPERATION_DEFINITIONS = {
     metadata: mutationOperation({
       idempotency: 'idempotent',
       supportsDryRun: true,
-      // Cell text is authored as a structural replacement of the cell body, so
-      // this operation cannot emit its own reviewable revision and must not
-      // advertise unconditional tracked support.
       trackedSupport: 'conditional',
-      // It is nonetheless permitted for one target class: a cell whose row was
-      // tracked-inserted by the same author. That row's `<w:ins>` already owns
-      // the accept/reject fate of everything inside it, so filling the cell
-      // directly is what the editor does when you type into such a row, and
-      // rejecting the row removes the text with it. Only the adapter can tell
-      // whether a given cell qualifies, so transports must forward the tracked
-      // call and let it decide instead of rejecting on metadata alone.
       possibleFailureCodes: ['INVALID_TARGET', 'NO_OP'],
       throws: T_NOT_FOUND_COMMAND,
     }),
@@ -3856,9 +3765,6 @@ export const OPERATION_DEFINITIONS = {
     intentGroup: 'table',
     intentAction: 'set_cell_text',
   },
-  // -------------------------------------------------------------------------
-  // Tables: data + accessibility
-  // -------------------------------------------------------------------------
   'tables.sort': {
     memberPath: 'tables.sort',
     description:
@@ -3890,9 +3796,6 @@ export const OPERATION_DEFINITIONS = {
     referenceDocPath: 'tables/set-alt-text.mdx',
     referenceGroup: 'tables',
   },
-  // -------------------------------------------------------------------------
-  // Tables: style
-  // -------------------------------------------------------------------------
   'tables.setStyle': {
     memberPath: 'tables.setStyle',
     description: 'Apply a named table style to the target table, or clear the style when styleId is omitted.',
@@ -4076,9 +3979,6 @@ export const OPERATION_DEFINITIONS = {
     referenceDocPath: 'tables/clear-cell-spacing.mdx',
     referenceGroup: 'tables',
   },
-  // -------------------------------------------------------------------------
-  // Tables: convenience operations (SD-2129)
-  // -------------------------------------------------------------------------
   'tables.applyStyle': {
     memberPath: 'tables.applyStyle',
     description:
@@ -4173,9 +4073,6 @@ export const OPERATION_DEFINITIONS = {
     referenceDocPath: 'tables/list-presets.mdx',
     referenceGroup: 'tables',
   },
-  // -------------------------------------------------------------------------
-  // Tables: read operations (B4 ref handoff)
-  // -------------------------------------------------------------------------
   'tables.get': {
     memberPath: 'tables.get',
     description: 'Retrieve table structure and dimensions by locator.',
@@ -4254,9 +4151,6 @@ export const OPERATION_DEFINITIONS = {
     referenceDocPath: 'tables/clear-default-style.mdx',
     referenceGroup: 'tables',
   },
-  // -------------------------------------------------------------------------
-  // Create: table of contents
-  // -------------------------------------------------------------------------
   'create.tableOfContents': {
     memberPath: 'create.tableOfContents',
     description: 'Insert a new table of contents at the target position.',
@@ -4272,9 +4166,6 @@ export const OPERATION_DEFINITIONS = {
     referenceDocPath: 'create/table-of-contents.mdx',
     referenceGroup: 'create',
   },
-  // -------------------------------------------------------------------------
-  // TOC: lifecycle + configuration
-  // -------------------------------------------------------------------------
   'toc.list': {
     memberPath: 'toc.list',
     description: 'List all tables of contents in the document.',
@@ -4344,9 +4235,6 @@ export const OPERATION_DEFINITIONS = {
     referenceDocPath: 'toc/remove.mdx',
     referenceGroup: 'toc',
   },
-  // -------------------------------------------------------------------------
-  // TOC: TC entry management (SD-1977)
-  // -------------------------------------------------------------------------
   'toc.markEntry': {
     memberPath: 'toc.markEntry',
     description: 'Insert a TC (table of contents entry) field at the target paragraph.',
@@ -4416,9 +4304,6 @@ export const OPERATION_DEFINITIONS = {
     referenceDocPath: 'toc/edit-entry.mdx',
     referenceGroup: 'toc',
   },
-  // -------------------------------------------------------------------------
-  // History
-  // -------------------------------------------------------------------------
   'history.beginGroup': {
     memberPath: 'history.beginGroup',
     description:
@@ -4574,9 +4459,6 @@ export const OPERATION_DEFINITIONS = {
     referenceGroup: 'changes',
     batchable: false,
   },
-  // -------------------------------------------------------------------------
-  // Create: image
-  // -------------------------------------------------------------------------
   'create.image': {
     memberPath: 'create.image',
     description:
@@ -4594,9 +4476,6 @@ export const OPERATION_DEFINITIONS = {
     referenceDocPath: 'create/image.mdx',
     referenceGroup: 'create',
   },
-  // -------------------------------------------------------------------------
-  // Images: lifecycle + placement
-  // -------------------------------------------------------------------------
   'images.list': {
     memberPath: 'images.list',
     description: 'List all images in the document.',
@@ -4786,7 +4665,6 @@ export const OPERATION_DEFINITIONS = {
     referenceDocPath: 'images/set-z-order.mdx',
     referenceGroup: 'images',
   },
-  // --- SD-2100: Geometry ---
   'images.scale': {
     memberPath: 'images.scale',
     description: 'Scale an image by a uniform factor applied to both dimensions.',
@@ -4877,7 +4755,6 @@ export const OPERATION_DEFINITIONS = {
     referenceDocPath: 'images/reset-crop.mdx',
     referenceGroup: 'images',
   },
-  // --- SD-2100: Content replacement ---
   'images.replaceSource': {
     memberPath: 'images.replaceSource',
     description: 'Replace the image source while preserving identity and placement.',
@@ -4893,7 +4770,6 @@ export const OPERATION_DEFINITIONS = {
     referenceDocPath: 'images/replace-source.mdx',
     referenceGroup: 'images',
   },
-  // --- SD-2100: Semantic metadata ---
   'images.setAltText': {
     memberPath: 'images.setAltText',
     description: 'Set the accessibility description (alt text) for an image.',
@@ -4954,7 +4830,6 @@ export const OPERATION_DEFINITIONS = {
     referenceDocPath: 'images/set-hyperlink.mdx',
     referenceGroup: 'images',
   },
-  // --- SD-2100: Caption lifecycle ---
   'images.insertCaption': {
     memberPath: 'images.insertCaption',
     description: 'Insert a caption paragraph below the image.',
@@ -5000,9 +4875,6 @@ export const OPERATION_DEFINITIONS = {
     referenceDocPath: 'images/remove-caption.mdx',
     referenceGroup: 'images',
   },
-  // -------------------------------------------------------------------------
-  // Hyperlinks: discovery + CRUD
-  // -------------------------------------------------------------------------
   'hyperlinks.list': {
     memberPath: 'hyperlinks.list',
     description:
@@ -5109,9 +4981,6 @@ export const OPERATION_DEFINITIONS = {
     referenceDocPath: 'hyperlinks/remove.mdx',
     referenceGroup: 'hyperlinks',
   },
-  // =========================================================================
-  // headerFooters.*
-  // =========================================================================
   'headerFooters.list': {
     memberPath: 'headerFooters.list',
     description: 'List header/footer slot entries across sections.',
@@ -5309,9 +5178,6 @@ export const OPERATION_DEFINITIONS = {
     referenceDocPath: 'header-footers/page-numbers/remove.mdx',
     referenceGroup: 'headerFooters',
   },
-  // =========================================================================
-  // watermarks.*
-  // =========================================================================
   'watermarks.apply': {
     memberPath: 'watermarks.apply',
     description:
@@ -5393,10 +5259,6 @@ export const OPERATION_DEFINITIONS = {
     referenceDocPath: 'watermarks/remove.mdx',
     referenceGroup: 'watermarks',
   },
-  // =========================================================================
-  // Content Controls (SD-2070)
-  // =========================================================================
-  // --- A. Core CRUD + Discovery ---
   'create.contentControl': {
     memberPath: 'create.contentControl',
     description:
@@ -5608,10 +5470,11 @@ export const OPERATION_DEFINITIONS = {
   },
   'contentControls.getContent': {
     memberPath: 'contentControls.getContent',
-    description: 'Get the text content of a content control.',
-    expectedResult: 'Returns a ContentControlsGetContentResult with the content string and format.',
+    description:
+      'Get the text content of a content control and optionally its ordered source runs and direct formatting.',
+    expectedResult: 'Returns content and format, with source runs when includeRuns is true.',
     requiresDocumentContext: true,
-    metadata: readOperation({ throws: T_CC_READ }),
+    metadata: readOperation({ throws: [...T_CC_READ, 'INVALID_TARGET', 'AMBIGUOUS_TARGET', 'PRECONDITION_FAILED'] }),
     referenceDocPath: 'content-controls/get-content.mdx',
     referenceGroup: 'contentControls',
   },
@@ -5706,7 +5569,6 @@ export const OPERATION_DEFINITIONS = {
     referenceDocPath: 'content-controls/insert-after.mdx',
     referenceGroup: 'contentControls',
   },
-  // --- B. Data Binding + Raw/Compatibility ---
   'contentControls.getBinding': {
     memberPath: 'contentControls.getBinding',
     description: 'Get the data binding metadata (w:dataBinding) of a content control.',
@@ -5810,7 +5672,6 @@ export const OPERATION_DEFINITIONS = {
     referenceDocPath: 'content-controls/normalize-tag-payload.mdx',
     referenceGroup: 'contentControls',
   },
-  // --- C. Typed Controls ---
   'contentControls.text.setMultiline': {
     memberPath: 'contentControls.text.setMultiline',
     description: 'Set or clear the multiline attribute on a plain-text content control.',
@@ -6039,7 +5900,6 @@ export const OPERATION_DEFINITIONS = {
     referenceDocPath: 'content-controls/choice-list/set-selected.mdx',
     referenceGroup: 'contentControls',
   },
-  // --- D. Repeating Section + Group ---
   'contentControls.repeatingSection.listItems': {
     memberPath: 'contentControls.repeatingSection.listItems',
     description: 'List the repeating section items inside a repeating section content control.',
@@ -6154,8 +6014,6 @@ export const OPERATION_DEFINITIONS = {
     referenceDocPath: 'content-controls/group/ungroup.mdx',
     referenceGroup: 'contentControls',
   },
-  // Bookmarks
-  // -------------------------------------------------------------------------
   'bookmarks.list': {
     memberPath: 'bookmarks.list',
     description: 'List all bookmarks in the document.',
@@ -6171,10 +6029,11 @@ export const OPERATION_DEFINITIONS = {
   'bookmarks.get': {
     memberPath: 'bookmarks.get',
     description: 'Get detailed information about a specific bookmark.',
-    expectedResult: "Returns a BookmarkInfo object with the bookmark's name, range, and optional table-column data.",
+    expectedResult:
+      "Returns a BookmarkInfo object with the bookmark's name, range, optional table-column data and, when requested, the logical pending change IDs within an ordinary bookmark.",
     requiresDocumentContext: true,
     metadata: readOperation({
-      throws: T_NOT_FOUND_CAPABLE,
+      throws: ['INVALID_INPUT', ...T_NOT_FOUND_CAPABLE],
     }),
     referenceDocPath: 'bookmarks/get.mdx',
     referenceGroup: 'bookmarks',
@@ -6226,9 +6085,6 @@ export const OPERATION_DEFINITIONS = {
     referenceDocPath: 'bookmarks/remove.mdx',
     referenceGroup: 'bookmarks',
   },
-  // -------------------------------------------------------------------------
-  // Footnotes
-  // -------------------------------------------------------------------------
   'footnotes.list': {
     memberPath: 'footnotes.list',
     description: 'List all footnotes and endnotes in the document.',
@@ -6320,9 +6176,6 @@ export const OPERATION_DEFINITIONS = {
     referenceDocPath: 'footnotes/configure.mdx',
     referenceGroup: 'footnotes',
   },
-  // -------------------------------------------------------------------------
-  // Clipboard
-  // -------------------------------------------------------------------------
   'clipboard.parse': {
     memberPath: 'clipboard.parse',
     description:
@@ -6345,7 +6198,7 @@ export const OPERATION_DEFINITIONS = {
   'clipboard.insert': {
     memberPath: 'clipboard.insert',
     description:
-      'Insert a parsed clipboard plan, v2 fragment, or raw ClipboardPayload through the v2 pasteFragment kernel operation.',
+      'Insert a parsed clipboard plan, v2 fragment, or raw ClipboardPayload through the v2 pasteFragment kernel operation. Tracked insertion accepts per-call display author and ISO date; one independent text insertion also accepts an exact revisionId.',
     expectedResult:
       'Returns a ClipboardInsertResult with inserted refs, diagnostics, and one paste transaction receipt, or a named fail-closed reason.',
     requiresDocumentContext: true,
@@ -6356,6 +6209,7 @@ export const OPERATION_DEFINITIONS = {
       possibleFailureCodes: [
         'INVALID_INPUT',
         'INVALID_TARGET',
+        'INVALID_CONTEXT',
         'INVALID_PAYLOAD',
         'EMPTY_FRAGMENT',
         'INVALID_FRAGMENT',
@@ -6381,9 +6235,6 @@ export const OPERATION_DEFINITIONS = {
     referenceDocPath: 'clipboard/serialize-selection.mdx',
     referenceGroup: 'clipboard',
   },
-  // -------------------------------------------------------------------------
-  // Cross-References
-  // -------------------------------------------------------------------------
   'crossRefs.list': {
     memberPath: 'crossRefs.list',
     description: 'List all cross-reference fields in the document.',
@@ -6454,9 +6305,6 @@ export const OPERATION_DEFINITIONS = {
     referenceDocPath: 'cross-refs/remove.mdx',
     referenceGroup: 'crossRefs',
   },
-  // -------------------------------------------------------------------------
-  // Index
-  // -------------------------------------------------------------------------
   'index.list': {
     memberPath: 'index.list',
     description: 'List all index blocks in the document.',
@@ -6540,9 +6388,6 @@ export const OPERATION_DEFINITIONS = {
     referenceDocPath: 'index/remove.mdx',
     referenceGroup: 'index',
   },
-  // -------------------------------------------------------------------------
-  // Index: XE entry management
-  // -------------------------------------------------------------------------
   'index.entries.list': {
     memberPath: 'index.entries.list',
     description: 'List all XE (index entry) fields in the document.',
@@ -6611,9 +6456,6 @@ export const OPERATION_DEFINITIONS = {
     referenceDocPath: 'index/entries-remove.mdx',
     referenceGroup: 'index',
   },
-  // -------------------------------------------------------------------------
-  // Captions
-  // -------------------------------------------------------------------------
   'captions.list': {
     memberPath: 'captions.list',
     description: 'List all caption paragraphs in the document.',
@@ -6698,9 +6540,6 @@ export const OPERATION_DEFINITIONS = {
     referenceDocPath: 'captions/configure.mdx',
     referenceGroup: 'captions',
   },
-  // -------------------------------------------------------------------------
-  // Fields
-  // -------------------------------------------------------------------------
   'fields.list': {
     memberPath: 'fields.list',
     description: 'List all fields in the document.',
@@ -6769,9 +6608,6 @@ export const OPERATION_DEFINITIONS = {
     referenceDocPath: 'fields/remove.mdx',
     referenceGroup: 'fields',
   },
-  // -------------------------------------------------------------------------
-  // Citations
-  // -------------------------------------------------------------------------
   'citations.list': {
     memberPath: 'citations.list',
     description: 'List all citation marks in the document.',
@@ -6840,9 +6676,6 @@ export const OPERATION_DEFINITIONS = {
     referenceDocPath: 'citations/remove.mdx',
     referenceGroup: 'citations',
   },
-  // -------------------------------------------------------------------------
-  // Citations: sources
-  // -------------------------------------------------------------------------
   'citations.sources.list': {
     memberPath: 'citations.sources.list',
     description: 'List all citation sources in the document store.',
@@ -6911,9 +6744,6 @@ export const OPERATION_DEFINITIONS = {
     referenceDocPath: 'citations/sources-remove.mdx',
     referenceGroup: 'citations',
   },
-  // -------------------------------------------------------------------------
-  // Citations: bibliography
-  // -------------------------------------------------------------------------
   'citations.bibliography.get': {
     memberPath: 'citations.bibliography.get',
     description: 'Get information about the bibliography block.',
@@ -6986,9 +6816,6 @@ export const OPERATION_DEFINITIONS = {
     referenceDocPath: 'citations/bibliography-remove.mdx',
     referenceGroup: 'citations',
   },
-  // -------------------------------------------------------------------------
-  // Authorities
-  // -------------------------------------------------------------------------
   'authorities.list': {
     memberPath: 'authorities.list',
     description: 'List all table-of-authorities blocks in the document.',
@@ -7072,9 +6899,6 @@ export const OPERATION_DEFINITIONS = {
     referenceDocPath: 'authorities/remove.mdx',
     referenceGroup: 'authorities',
   },
-  // -------------------------------------------------------------------------
-  // Authorities: TA entry management
-  // -------------------------------------------------------------------------
   'authorities.entries.list': {
     memberPath: 'authorities.entries.list',
     description: 'List all TA (authority entry) fields in the document.',
@@ -7143,9 +6967,6 @@ export const OPERATION_DEFINITIONS = {
     referenceDocPath: 'authorities/entries-remove.mdx',
     referenceGroup: 'authorities',
   },
-  // ---------------------------------------------------------------------------
-  // diff.*
-  // ---------------------------------------------------------------------------
   'diff.capture': {
     memberPath: 'diff.capture',
     description:
@@ -7201,9 +7022,6 @@ export const OPERATION_DEFINITIONS = {
     referenceGroup: 'diff',
     skipAsATool: true,
   },
-  // =========================================================================
-  // export.*
-  // =========================================================================
   'export.toDocx': {
     memberPath: 'export.toDocx',
     description:
@@ -7213,21 +7031,45 @@ export const OPERATION_DEFINITIONS = {
       'The mode alias selects trackedChanges; conflicting values and unknown policies reject with INVALID_INPUT. ' +
       'Unsupported revision semantics, loss of preserved comment anchors, and collaborative Document API export ' +
       'reject with CAPABILITY_UNSUPPORTED before returning bytes. Use browser export for collaborative sessions. ' +
+      'A section with invalid page geometry raises PRECONDITION_FAILED. Correct the section before retrying. ' +
       'Returns exported bytes and a structured report of allowed warnings without changing the live document.',
     expectedResult:
       'Returns an ExportToDocxResult with the resolved mode, base64 DOCX bytes, byte length, and a report.warnings array.',
     requiresDocumentContext: true,
     metadata: readOperation({
       idempotency: 'idempotent',
-      throws: ['INVALID_INPUT', 'CAPABILITY_UNSUPPORTED'],
+      throws: ['INVALID_INPUT', 'CAPABILITY_UNSUPPORTED', 'PRECONDITION_FAILED'],
     }),
     referenceDocPath: 'export/to-docx.mdx',
     referenceGroup: 'export',
     skipAsATool: true,
   },
-  // =========================================================================
-  // protection.*
-  // =========================================================================
+  'documentProperties.get': {
+    memberPath: 'documentProperties.get',
+    description: 'Read the five core document properties. Author is the document creator.',
+    expectedResult: 'Returns property values, with null for absent elements.',
+    requiresDocumentContext: true,
+    metadata: readOperation({ throws: ['CAPABILITY_UNAVAILABLE', 'PRECONDITION_FAILED'] }),
+    referenceDocPath: 'document-properties/get.mdx',
+    referenceGroup: 'documentProperties',
+    skipAsATool: true,
+  },
+  'documentProperties.update': {
+    memberPath: 'documentProperties.update',
+    description: 'Patch core properties. Null removes a property; an empty string retains an empty element.',
+    expectedResult: 'Returns the updated property values.',
+    requiresDocumentContext: true,
+    metadata: mutationOperation({
+      idempotency: 'idempotent',
+      supportsDryRun: true,
+      trackedSupport: 'never',
+      possibleFailureCodes: ['REVISION_MISMATCH', 'PERMISSION_DENIED'],
+      throws: ['INVALID_INPUT', 'CAPABILITY_UNAVAILABLE', 'PRECONDITION_FAILED'],
+    }),
+    referenceDocPath: 'document-properties/update.mdx',
+    referenceGroup: 'documentProperties',
+    skipAsATool: true,
+  },
   'protection.get': {
     memberPath: 'protection.get',
     description:
@@ -7274,9 +7116,6 @@ export const OPERATION_DEFINITIONS = {
     referenceGroup: 'protection',
     skipAsATool: true,
   },
-  // =========================================================================
-  // permissionRanges.*
-  // =========================================================================
   'permissionRanges.list': {
     memberPath: 'permissionRanges.list',
     description:
@@ -7350,9 +7189,6 @@ export const OPERATION_DEFINITIONS = {
     referenceGroup: 'permissionRanges',
     skipAsATool: true,
   },
-  // -------------------------------------------------------------------------
-  // Custom XML Parts (ECMA-376 Part 1 §15.2.5, §15.2.6, §22.5)
-  // -------------------------------------------------------------------------
   'customXml.parts.list': {
     memberPath: 'customXml.parts.list',
     description:
@@ -7431,9 +7267,6 @@ export const OPERATION_DEFINITIONS = {
     referenceDocPath: 'custom-xml/parts/remove.mdx',
     referenceGroup: 'customXml',
   },
-  // -------------------------------------------------------------------------
-  // Anchored metadata (composition over customXml.parts + contentControls)
-  // -------------------------------------------------------------------------
   'metadata.attach': {
     memberPath: 'metadata.attach',
     description:
@@ -7523,9 +7356,6 @@ export const OPERATION_DEFINITIONS = {
     referenceGroup: 'metadata',
   },
 } as const satisfies Record<string, OperationDefinitionEntry>;
-// ---------------------------------------------------------------------------
-// Derived identities (immutable)
-// ---------------------------------------------------------------------------
 export type OperationId = keyof typeof OPERATION_DEFINITIONS;
 export const OPERATION_IDS: readonly OperationId[] = Object.freeze(Object.keys(OPERATION_DEFINITIONS) as OperationId[]);
 export const SINGLETON_OPERATION_IDS: readonly OperationId[] = Object.freeze(
@@ -7534,9 +7364,6 @@ export const SINGLETON_OPERATION_IDS: readonly OperationId[] = Object.freeze(
 export const NAMESPACED_OPERATION_IDS: readonly OperationId[] = Object.freeze(
   OPERATION_IDS.filter((id) => id.includes('.')),
 );
-// ---------------------------------------------------------------------------
-// Typed projection helper (single contained cast)
-// ---------------------------------------------------------------------------
 /**
  * Projects a value from each operation definition entry into a keyed record.
  *

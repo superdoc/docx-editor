@@ -1,7 +1,6 @@
 import { columnRenderLayoutsEqual, resolveColumnCount } from '@superdoc/contracts';
 import type { Page } from '@superdoc/contracts';
 
-/** Inputs already fenced by exact note-source, render-input and same-index tail proofs. */
 export interface RetainedFootnoteBandInput {
   previous: Page;
   current: Page;
@@ -15,11 +14,6 @@ export interface RetainedFootnoteBandInput {
   retainedExtraIds: ReadonlySet<string>;
 }
 
-/**
- * Reattach a complete, bottom-anchored note band to a freshly paginated body
- * page. No note is re-sliced: changed assignments, continuations, geometry or
- * insufficient body clearance must go through canonical footnote planning.
- */
 export function retainUnchangedFootnoteBand(input: RetainedFootnoteBandInput): Page | null {
   const { previous, current, anchorIds, appliedReserve } = input;
   const ledger = previous.footnoteLedger;
@@ -62,8 +56,6 @@ export function retainUnchangedFootnoteBand(input: RetainedFootnoteBandInput): P
   )
     return null;
 
-  // A locally paginated body must not already contain retained note output.
-  // Source body ids and current body ids can differ after a structural edit.
   if (current.fragments.some((fragment) => !input.currentBodyIndex.has(fragment.blockId))) return null;
   const noteFragments = previous.fragments.filter((fragment) => !input.previousBodyIndex.has(fragment.blockId));
   if (noteFragments.some((fragment) => !input.retainedExtraIds.has(fragment.blockId))) return null;

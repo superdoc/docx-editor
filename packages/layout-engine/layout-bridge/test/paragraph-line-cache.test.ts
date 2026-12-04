@@ -1,16 +1,10 @@
-/**
- * Tests for ParagraphLineCache
- */
-
 import { describe, it, expect, beforeEach } from 'vite-plus/test';
 import { ParagraphLineCache, type ParagraphLines, type LineInfo } from '../src/paragraph-line-cache';
 
-// Helper to create line info
 function createLine(localStart: number, localEnd: number, width: number = 100, height: number = 20): LineInfo {
   return { localStart, localEnd, width, height };
 }
 
-// Helper to create paragraph lines
 function createParagraphLines(lines: LineInfo[], version: number = 1): ParagraphLines {
   const totalHeight = lines.reduce((sum, line) => sum + line.height, 0);
   return {
@@ -372,11 +366,11 @@ describe('ParagraphLineCache', () => {
     it('should mark entries with mismatched versions as dirty', () => {
       const markedDirty = cache.validateVersion(2);
 
-      expect(markedDirty).toBe(3); // indices 0, 2, 4 have version 1
+      expect(markedDirty).toBe(3);
       expect(cache.getLines(0)?.dirty).toBe(true);
-      expect(cache.getLines(1)?.dirty).toBe(false); // version 2
+      expect(cache.getLines(1)?.dirty).toBe(false);
       expect(cache.getLines(2)?.dirty).toBe(true);
-      expect(cache.getLines(3)?.dirty).toBe(false); // version 2
+      expect(cache.getLines(3)?.dirty).toBe(false);
       expect(cache.getLines(4)?.dirty).toBe(true);
     });
 
@@ -385,15 +379,13 @@ describe('ParagraphLineCache', () => {
 
       const markedDirty = cache.validateVersion(2);
 
-      // Should only count newly marked entries
-      expect(markedDirty).toBe(2); // indices 2, 4 (0 was already dirty)
+      expect(markedDirty).toBe(2);
     });
 
     it('should return 0 when all versions match', () => {
       const markedDirty = cache.validateVersion(1);
 
-      // Only entries with version 1 match, version 2 entries get marked
-      expect(markedDirty).toBe(2); // indices 1, 3 have version 2
+      expect(markedDirty).toBe(2);
     });
   });
 

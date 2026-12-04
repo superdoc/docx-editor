@@ -1,9 +1,3 @@
-/**
- * Hyperlink activation is behavior, not a built-in UI surface. This profile
- * gives the top-level `hyperlinks` API precedence while preserving the
- * existing link-popover spellings.
- */
-
 import { isPlainObject } from '../../helpers/object-guards.js';
 import type {
   Config,
@@ -18,13 +12,6 @@ type HyperlinkHandler = HyperlinkActivationHandler | LinkPopoverResolver;
 type HyperlinkHandlerSource = 'hyperlinks.onActivate' | 'compatibility';
 type HyperlinkHandlerCandidate = { value: HyperlinkHandler | undefined; source: HyperlinkHandlerSource };
 
-/**
- * Resolve hyperlink activation behavior.
- *
- * A canonical handler remains active under `ui: false` because an application
- * may navigate or render its own interface. Without a canonical handler, the
- * existing UI suppression rules keep their current behavior.
- */
 export function normalizeHyperlinksConfig(config: Pick<Config, 'hyperlinks' | 'ui' | 'modules'> = {}): {
   handler: HyperlinkHandler | undefined;
   handlerSource: HyperlinkHandlerSource | undefined;

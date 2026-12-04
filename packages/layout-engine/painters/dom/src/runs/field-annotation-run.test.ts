@@ -3,11 +3,6 @@ import type { FieldAnnotationRun } from '@superdoc/contracts';
 import { renderFieldAnnotationRun } from './field-annotation-run.js';
 import type { RunRenderContext } from './types.js';
 
-/**
- * Minimal render context for the field-annotation paint path. The text variant only reads
- * `doc`, `layoutEpoch`, `resolvePhysical`, and `applySdtDataset`; the rest are stubbed so the
- * unit stays focused on font resolution.
- */
 function makeContext(
   resolvePhysical: (cssFontFamily: string, face: { weight: '400' | '700'; style: 'normal' | 'italic' }) => string,
 ): RunRenderContext {
@@ -33,8 +28,6 @@ function makeContext(
 
 describe('renderFieldAnnotationRun font resolution', () => {
   it('paints a fontless annotation through the same fallback the measure path resolves', () => {
-    // The measure path resolves `run.fontFamily || 'Arial, sans-serif'`; paint must resolve the SAME
-    // fallback (not inherit host CSS) so the pill's painted glyphs match its measured width.
     const resolvePhysical = vi.fn((family: string, _face: { weight: '400' | '700'; style: 'normal' | 'italic' }) =>
       family === 'Arial, sans-serif' ? 'Liberation Sans, sans-serif' : family,
     );

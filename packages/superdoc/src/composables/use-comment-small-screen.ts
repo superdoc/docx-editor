@@ -38,8 +38,6 @@ export function useCommentSmallScreen({
   let documentWidthResizeObserver: ResizeObserver | null = null;
   let documentWidthTargets: HTMLElement[] = [];
 
-  // A measurement target is valid only if it can provide a meaningful width.
-  // `display: contents` is skipped because it has no own box to measure.
   const isValidMeasurementTarget = (element: unknown): element is HTMLElement => {
     if (!(element instanceof HTMLElement)) return false;
     const computed = typeof window !== 'undefined' ? window.getComputedStyle(element) : null;
@@ -49,8 +47,6 @@ export function useCommentSmallScreen({
     return (Number.isFinite(clientWidth) && clientWidth > 0) || (Number.isFinite(rectWidth) && rectWidth > 0);
   };
 
-  // Resolve where "available width" should be read from:
-  // explicit target -> nearest measurable ancestor -> superdoc root.
   const resolveCompactMeasurementTarget = (): HTMLElement | null => {
     const root: Element | null = superdocRoot.value;
     const target = commentsModuleConfig.value?.responsive?.target;
@@ -74,8 +70,6 @@ export function useCommentSmallScreen({
     return null;
   };
 
-  // Keep one ResizeObserver bound to the effective target. Rebind it when the
-  // configured target or surrounding DOM changes.
   const ensureCompactMeasurementObserver = (): void => {
     const ResizeObserverClass = typeof window !== 'undefined' ? window.ResizeObserver : undefined;
     if (typeof ResizeObserverClass === 'undefined') return;
@@ -109,13 +103,6 @@ export function useCommentSmallScreen({
     return 0;
   };
 
-  // `.superdoc__layers` sizes to its content by default, but while the v2
-  // loading overlay is present it's forced to fill the container (see
-  // V2DocumentLoadingOverlay.vue); `.superdoc__document` is 100% of it. That
-  // forced width goes away once the overlay unmounts, which is a resize of a
-  // descendant the container observer above never sees. Observe both
-  // directly so the compact-mode decision re-evaluates once the real page
-  // width settles, instead of only on an incidental container/window resize.
   const ensureDocumentWidthObserver = (): void => {
     const ResizeObserverClass = typeof window !== 'undefined' ? window.ResizeObserver : undefined;
     if (typeof ResizeObserverClass === 'undefined') return;
@@ -165,8 +152,6 @@ export function useCommentSmallScreen({
     return DEFAULT_DOCUMENT_VISIBLE_MIN_WIDTH_PX;
   };
 
-  // For `auto`, prefer an explicit breakpoint and otherwise derive one from
-  // the measured document and sidebar widths.
   const resolveCompactCommentsMode = (
     requestedLayout?: CommentsLayout,
     fallback = isCompactCommentsMode.value,

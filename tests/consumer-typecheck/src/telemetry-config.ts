@@ -23,7 +23,6 @@ const _invalidMetadata: SuperDocTelemetryConfig = {
   metadata: 'production',
 };
 
-// The deprecated nested key remains typed until v3. New integrations use Config.licenseKey.
 const _nestedLicenseKey: SuperDocTelemetryConfig = { enabled: true, licenseKey: 'license-key' };
 
 void [_config, _disabled, _invalidMetadata, _nestedLicenseKey];

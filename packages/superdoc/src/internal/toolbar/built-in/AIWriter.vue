@@ -3,6 +3,7 @@ import { computed, nextTick, onMounted, ref } from 'vue';
 import type { PropType } from 'vue';
 import type { SelectionTarget } from '@superdoc/document-api';
 import { isPlainObject } from '../../../helpers/object-guards.js';
+import { useSuperDocI18n } from '../../../composables/use-superdoc-i18n.js';
 
 interface AiWriterDocument {
   replace?: (input: { target: SelectionTarget; text: string }) => unknown;
@@ -44,13 +45,16 @@ const props = defineProps({
   },
 });
 
+class AiWriterFailure extends Error {}
+
+const { t } = useSuperDocI18n();
 const promptText = ref('');
 const isLoading = ref(false);
 const errorMessage = ref('');
 const textareaRef = ref<HTMLTextAreaElement | null>(null);
 
 const placeholderText = computed(() =>
-  props.selectedText ? 'Insert prompt to update text' : 'Insert prompt to generate text',
+  props.selectedText ? t('toolbar.aiPromptUpdate') : t('toolbar.aiPromptGenerate'),
 );
 const canSubmit = computed(() => promptText.value.trim().length > 0 && !isLoading.value);
 
@@ -104,14 +108,14 @@ async function requestAiText(prompt: string) {
   });
 
   if (!response.ok) {
-    const body = await response.text().catch(() => '');
-    throw new Error(body || `AI request failed with ${response.status}`);
+    console.warn(`[SuperDoc] AI Writer request failed with status ${response.status}.`);
+    throw new AiWriterFailure(t('toolbar.aiRequestFailed', { status: response.status }));
   }
 
   const contentType = response.headers.get('content-type') || '';
   const payload = contentType.includes('application/json') ? await response.json() : await response.text();
   const generated = extractGeneratedText(payload).trim();
-  if (!generated) throw new Error('AI returned no text.');
+  if (!generated) throw new AiWriterFailure(t('toolbar.aiNoText'));
   return generated;
 }
 
@@ -123,7 +127,7 @@ function receiptSucceeded(receipt: unknown) {
 
 function insertGeneratedText(text: string) {
   const doc = props.doc;
-  if (!doc) throw new Error('Document API is unavailable.');
+  if (!doc) throw new AiWriterFailure(t('toolbar.aiDocumentUnavailable'));
 
   props.restoreSelection?.();
 
@@ -140,8 +144,18 @@ function insertGeneratedText(text: string) {
     handled = true;
   }
 
-  if (!handled) throw new Error('Document text insertion is unavailable.');
-  if (!receiptSucceeded(receipt)) throw new Error('Unable to insert generated text.');
+  if (!handled) throw new AiWriterFailure(t('toolbar.aiInsertUnavailable'));
+  if (!receiptSucceeded(receipt)) throw new AiWriterFailure(t('toolbar.aiInsertFailed'));
+}
+
+function insertOrReport(text: string) {
+  try {
+    insertGeneratedText(text);
+  } catch (error) {
+    if (error instanceof AiWriterFailure) throw error;
+    console.warn('[SuperDoc] AI Writer could not insert the generated text.', error);
+    throw new AiWriterFailure(t('toolbar.aiInsertFailed'));
+  }
 }
 
 async function handleSubmit() {
@@ -150,10 +164,15 @@ async function handleSubmit() {
   isLoading.value = true;
   try {
     const generatedText = await requestAiText(promptText.value.trim());
-    insertGeneratedText(generatedText);
+    insertOrReport(generatedText);
     props.handleClose();
   } catch (error) {
-    errorMessage.value = error instanceof Error ? error.message : String(error);
+    if (error instanceof AiWriterFailure) {
+      errorMessage.value = error.message;
+    } else {
+      console.warn('[SuperDoc] AI Writer failed.', error);
+      errorMessage.value = t('toolbar.aiFailed');
+    }
   } finally {
     isLoading.value = false;
   }
@@ -179,7 +198,7 @@ function handleKeydown(event: KeyboardEvent) {
     <div class="sd-ai-writer__footer">
       <p v-if="errorMessage" class="sd-ai-writer__error" role="alert">{{ errorMessage }}</p>
       <button class="sd-ai-writer__submit" type="submit" :disabled="!canSubmit">
-        {{ isLoading ? 'Generating' : 'Generate' }}
+        {{ isLoading ? t('toolbar.aiGenerating') : t('toolbar.aiGenerate') }}
       </button>
     </div>
   </form>

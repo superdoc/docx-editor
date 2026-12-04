@@ -29,8 +29,6 @@ function makeAdapter(): TemplatesAdapter & {
   apply: ReturnType<typeof mock>;
 } {
   return {
-    // The adapter is async (SD-3247): it resolves the receipt after loading the
-    // source package. The mock mirrors that by returning a Promise.
     apply: mock((_input: TemplatesApplyInput, options: NormalizedTemplatesApplyOptions) =>
       Promise.resolve(okReceipt(options.dryRun)),
     ),
@@ -51,12 +49,10 @@ describe('executeTemplatesApply contract', () => {
     const input: TemplatesApplyInput = { source: { kind: 'path', path: '/tmp/template.docx' } };
     const pending = executeTemplatesApply(adapter, input, { expectedRevision: 7 });
 
-    // The adapter is invoked synchronously with normalized options...
     expect(adapter.apply).toHaveBeenCalledTimes(1);
     const [, options] = adapter.apply.mock.calls[0];
     expect(options).toEqual({ dryRun: false, expectedRevision: '7' });
 
-    // ...but the receipt resolves asynchronously (await required).
     expect(pending).toBeInstanceOf(Promise);
     const receipt = await pending;
     expect(receipt.success).toBe(true);

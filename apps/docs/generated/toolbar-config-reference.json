@@ -19,7 +19,7 @@
     },
     {
       "name": "items",
-      "type": "{\n  left?: readonly ToolbarItemId[];\n  right?: readonly ToolbarItemId[];\n  center?: readonly ToolbarItemId[];\n}",
+      "type": "{\n  center?: readonly ToolbarItemId[];\n  left?: readonly ToolbarItemId[];\n  right?: readonly ToolbarItemId[];\n}",
       "typeName": "Readonly<Partial<Record<ToolbarRegion, readonly ToolbarItemId[]>>>",
       "required": false,
       "description": "Built-in controls to render by region. Each region's controls render in the array order given. Omit to use the default toolbar.",

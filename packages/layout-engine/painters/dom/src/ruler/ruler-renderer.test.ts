@@ -1,8 +1,4 @@
 import { describe, it, expect, beforeEach, vi } from 'vite-plus/test';
-// Fresh isolated documents from the happy-dom test environment (see
-// vitest.config.mjs) - the painter package deliberately has no jsdom
-// dependency, so a direct `import "jsdom"` fails vite's transform here
-// (persistent-page rendering preflight plan, workstream 8).
 const createTestDocument = (): Document => document.implementation.createHTMLDocument('painter-test');
 
 import {
@@ -22,7 +18,6 @@ describe('createRulerElement', () => {
   beforeEach(() => {
     doc = createTestDocument();
 
-    // Standard ruler definition for 8.5 inch page
     definition = {
       widthPx: 816,
       heightPx: 25,
@@ -64,7 +59,7 @@ describe('createRulerElement', () => {
       const ruler = createRulerElement({ definition, doc });
 
       const mainTicks = ruler.querySelectorAll(`.${RULER_CLASS_NAMES.tickMain}`);
-      expect(mainTicks.length).toBe(2); // Two main ticks in our definition
+      expect(mainTicks.length).toBe(2);
     });
 
     it('creates half tick with correct classes', () => {
@@ -89,14 +84,14 @@ describe('createRulerElement', () => {
 
       const allTicks = ruler.querySelectorAll(`.${RULER_CLASS_NAMES.tick}`) as NodeListOf<HTMLElement>;
       expect(allTicks[1].style.left).toBe('12px');
-      expect(allTicks[4].style.left).toBe('48px'); // Half tick
+      expect(allTicks[4].style.left).toBe('48px');
     });
 
     it('adds labels to main ticks but skips the leading zero', () => {
       const ruler = createRulerElement({ definition, doc });
 
       const labels = ruler.querySelectorAll(`.${RULER_CLASS_NAMES.label}`);
-      expect(labels.length).toBe(1); // Label 0 is hidden to prevent overflow clipping
+      expect(labels.length).toBe(1);
 
       expect(labels[0].textContent).toBe('1');
     });
@@ -186,7 +181,6 @@ describe('createRulerElement', () => {
       const leftHandle = ruler.querySelector(`.${RULER_CLASS_NAMES.handleLeft}`) as HTMLElement;
       expect(leftHandle).not.toBeNull();
 
-      // Verify handle exists and has drag cursor
       expect(leftHandle.style.cursor).toBe('grab');
     });
 
@@ -195,18 +189,14 @@ describe('createRulerElement', () => {
 
       const leftHandle = ruler.querySelector(`.${RULER_CLASS_NAMES.handleLeft}`) as HTMLElement;
 
-      // Trigger mouseenter
       const enterEvent = new MouseEvent('mouseenter');
       leftHandle.dispatchEvent(enterEvent);
 
       expect(leftHandle.style.backgroundColor).toBe('rgba(37, 99, 235, 0.4)');
 
-      // Trigger mouseleave
       const leaveEvent = new MouseEvent('mouseleave');
       leftHandle.dispatchEvent(leaveEvent);
 
-      // The renderer sets '#ccc'; jsdom normalizes the readback to rgb() while
-      // happy-dom returns the raw value — accept both (VITEST_DOM switch).
       expect(['#ccc', 'rgb(204, 204, 204)']).toContain(leftHandle.style.backgroundColor);
     });
   });
@@ -219,7 +209,7 @@ describe('createRulerElement', () => {
       const ruler = createRulerElement({ definition: invalidDefinition, doc });
 
       expect(consoleWarnSpy).toHaveBeenCalledWith(expect.stringContaining('[createRulerElement] Invalid ruler width'));
-      expect(ruler.style.width).toBe('1px'); // Fallback to 1px
+      expect(ruler.style.width).toBe('1px');
 
       consoleWarnSpy.mockRestore();
     });
@@ -364,7 +354,6 @@ describe('updateHandlePosition', () => {
   it('does nothing if handle is not found', () => {
     const emptyRuler = doc.createElement('div');
 
-    // Should not throw
     expect(() => {
       updateHandlePosition(emptyRuler, 'left', 100);
     }).not.toThrow();

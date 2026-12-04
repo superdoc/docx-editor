@@ -47,6 +47,12 @@ Draft changes stay in the dialog until Apply. Closing after Apply has started do
 Text controls include the text, font, automatic or explicit point size, bold, italic, color, transparency, and horizontal
 or diagonal orientation. Presets change the text without replacing the other settings.
 
+Each preset inserts the text its button shows. As in Word, that text is in the active `locale`: with `pt-BR`, the presets
+insert `RASCUNHO`, `CONFIDENCIAL` and `NÃO COPIAR`. A `translations` value for `watermark.presetDraft`,
+`watermark.presetConfidential` or `watermark.presetDoNotCopy` in the active language changes both the button and the
+inserted text. Once inserted,
+the text is document content, and every collaborator sees it unchanged whatever their own locale.
+
 Picture controls include image replacement, Auto or 50%, 100%, 150%, 200%, and 500% scaling, aspect-ratio preservation,
 washout, and transparency. Washout lightens the picture's colors; transparency controls visibility. Settings edits retain
 an existing embedded picture without requiring another upload.

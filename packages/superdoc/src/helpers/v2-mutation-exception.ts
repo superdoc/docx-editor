@@ -17,8 +17,6 @@ export function createV2MutationRejectionCause(event: unknown): V2MutationReject
   if (!isPlainObject(event)) return {};
   const failure = isPlainObject(event.failure) ? event.failure : undefined;
   const reason = event.reason ?? (event.failureSource === 'receipt' ? failure?.code : undefined);
-  // These are normalized code fields. Receipt messages/details can contain
-  // document content and must never be copied into exception diagnostics.
   return {
     ...(typeof event.failureSource === 'string' && FAILURE_SOURCES.has(event.failureSource)
       ? { failureSource: event.failureSource }

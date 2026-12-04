@@ -40,8 +40,6 @@ function preparedFixture(dirtyIndex = 0, replacement?: FlowBlock, replacementMea
   const measures: Measure[] = previousMeasures.slice();
   measures[dirtyIndex] = replacementMeasure ?? measure();
   let revoked = false;
-  // Canonical issuer admission, copied vectors, revocation and immutable
-  // coordinate-clone validation are independently covered by the host suite.
   const reader = createCanonicalPaginationSourceReader(
     (old, value) =>
       !revoked && old === previous && value === current

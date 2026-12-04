@@ -1,6 +1,6 @@
 import { DocumentApiValidationError } from '../errors.js';
-import type { MutationOptions } from '../write/write.js';
-import { normalizeMutationOptions } from '../write/write.js';
+import type { InsertionMutationOptions } from '../write/write.js';
+import { normalizeTrackedInsertionOptions, assertTrackedInsertionSupported } from '../write/write.js';
 import type {
   ClipboardInsertInput,
   ClipboardInsertResult,
@@ -13,11 +13,11 @@ import type {
 
 export interface ClipboardApi {
   parse(payload: ClipboardPayload, options?: ClipboardParseOptions): ClipboardParseResult;
-  insert(input: ClipboardInsertInput, options?: MutationOptions): ClipboardInsertResult;
+  insert(input: ClipboardInsertInput, options?: InsertionMutationOptions): ClipboardInsertResult;
   serializeSelection(input?: ClipboardSerializeInput): ClipboardSerializeResult;
 }
 
-export type ClipboardAdapter = ClipboardApi;
+export type ClipboardAdapter = ClipboardApi & { readonly supportsTrackedInsertionProvenance?: boolean };
 
 export function executeClipboardParse(
   adapter: ClipboardAdapter,
@@ -31,7 +31,7 @@ export function executeClipboardParse(
 export function executeClipboardInsert(
   adapter: ClipboardAdapter,
   input: ClipboardInsertInput,
-  options?: MutationOptions,
+  options?: InsertionMutationOptions,
 ): ClipboardInsertResult {
   if (!input || typeof input !== 'object') {
     throw new DocumentApiValidationError('INVALID_INPUT', 'clipboard.insert requires an input object.');
@@ -47,7 +47,12 @@ export function executeClipboardInsert(
   if (input.payload !== undefined) validateClipboardPayload(input.payload, 'clipboard.insert');
   if (input.plan !== undefined) validateClipboardPlan(input.plan, 'clipboard.insert');
   if (input.fragment !== undefined) validatePasteFragment(input.fragment, 'clipboard.insert');
-  return adapter.insert(input, normalizeMutationOptions(options));
+  const normalizedOptions = normalizeTrackedInsertionOptions({
+    ...options,
+    changeMode: input.changeMode ?? options?.changeMode,
+  });
+  assertTrackedInsertionSupported(adapter, normalizedOptions, true);
+  return adapter.insert(input, normalizedOptions);
 }
 
 export function executeClipboardSerializeSelection(

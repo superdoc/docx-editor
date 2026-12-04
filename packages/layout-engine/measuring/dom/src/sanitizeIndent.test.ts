@@ -1,14 +1,6 @@
 import { describe, it, expect } from 'vite-plus/test';
 import { sanitizeIndent } from './index.js';
 
-/**
- * Unit tests for sanitizeIndent function.
- *
- * The sanitizeIndent function validates and sanitizes paragraph indent values,
- * preserving negative values (which represent text extending into page margins
- * per OOXML specification) while filtering out invalid values like NaN, Infinity,
- * and undefined.
- */
 describe('sanitizeIndent', () => {
   describe('valid values', () => {
     it('preserves negative values', () => {
@@ -97,21 +89,16 @@ describe('sanitizeIndent', () => {
 
   describe('comparison with sanitizePositive behavior', () => {
     it('differs from sanitizePositive for negative values', () => {
-      // sanitizeIndent preserves negatives, sanitizePositive would clamp to 0
       const negativeValue = -48;
       expect(sanitizeIndent(negativeValue)).toBe(negativeValue);
-      // Note: We don't test sanitizePositive directly as it's not exported,
-      // but this documents the intentional difference in behavior
     });
 
     it('matches sanitizePositive for positive values', () => {
-      // Both should preserve positive values
       const positiveValue = 48;
       expect(sanitizeIndent(positiveValue)).toBe(positiveValue);
     });
 
     it('matches sanitizePositive for invalid values', () => {
-      // Both should return 0 for undefined
       expect(sanitizeIndent(undefined)).toBe(0);
       expect(sanitizeIndent(NaN)).toBe(0);
       expect(sanitizeIndent(Infinity)).toBe(0);

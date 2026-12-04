@@ -4,16 +4,8 @@ import type { DiscoveryOutput } from '../types/discovery.js';
 import type { ReceiptFailure, ReceiptSuccess } from '../types/receipt.js';
 import type { StoryLocator } from '../types/story.types.js';
 
-// ---------------------------------------------------------------------------
-// Addressing
-// ---------------------------------------------------------------------------
-
 /** Narrowed inline address for hyperlink targets. */
 export type HyperlinkTarget = InlineNodeAddress & { nodeType: 'hyperlink' };
-
-// ---------------------------------------------------------------------------
-// Destination model
-// ---------------------------------------------------------------------------
 
 /**
  * Canonical hyperlink destination specification for write operations.
@@ -36,10 +28,6 @@ export interface HyperlinkDestination {
   /** Location within target document (w:docLocation). */
   docLocation?: string;
 }
-
-// ---------------------------------------------------------------------------
-// Write specs
-// ---------------------------------------------------------------------------
 
 /** Full hyperlink specification for write operations (wrap/insert). */
 export interface HyperlinkSpec {
@@ -68,10 +56,6 @@ export interface HyperlinkPatch {
   rel?: string | null;
 }
 
-// ---------------------------------------------------------------------------
-// Read types
-// ---------------------------------------------------------------------------
-
 /** Native hyperlink properties and browser metadata for the current editing session. */
 export interface HyperlinkReadProperties {
   href?: string;
@@ -97,10 +81,6 @@ export interface HyperlinkInfo {
   text?: string;
 }
 
-// ---------------------------------------------------------------------------
-// Mutation results
-// ---------------------------------------------------------------------------
-
 export interface HyperlinkMutationSuccess extends ReceiptSuccess {
   success: true;
   appliedChangeMode?: 'direct' | 'tracked';
@@ -121,15 +101,7 @@ export interface HyperlinkMutationFailure {
 
 export type HyperlinkMutationResult = HyperlinkMutationSuccess | HyperlinkMutationFailure;
 
-// ---------------------------------------------------------------------------
-// Discovery result alias
-// ---------------------------------------------------------------------------
-
 export type HyperlinksListResult = DiscoveryOutput<HyperlinkDomain>;
-
-// ---------------------------------------------------------------------------
-// Operation inputs
-// ---------------------------------------------------------------------------
 
 export interface HyperlinksListQuery {
   in?: StoryLocator;

@@ -9,7 +9,6 @@ describe('createBundledActivation', () => {
     expect(a.packConfigured).toBe(false);
     expect(a.isActive('Calibri')).toBe(false);
     expect(a.isActive('Arial')).toBe(false);
-    // Non-empty so a no-pack document never shares a full-pack document's measure cache.
     expect(a.signature).not.toBe('');
   });
 
@@ -58,22 +57,18 @@ describe('createBundledActivation', () => {
     const inc = createBundledActivation({ packConfigured: true, include: ['Calibri'] }).signature;
     const exc = createBundledActivation({ packConfigured: true, exclude: ['Calibri'] }).signature;
     expect(new Set([baseline, full, inc, exc]).size).toBe(4);
-    // Order-independent and de-duplicated, so the same curation is the same signature.
     expect(
       createBundledActivation({ packConfigured: true, include: ['Cambria', 'Calibri', 'Calibri'] }).signature,
     ).toBe(createBundledActivation({ packConfigured: true, include: ['Calibri', 'Cambria'] }).signature);
   });
 
   it('ignores malformed (non-array) curation instead of crashing - falls back to the full pack', () => {
-    // Raw JS config can hand-write a bare string; deriving activation must never throw at init.
     const a = createBundledActivation({ packConfigured: true, include: 'Calibri' as unknown as string[] });
     expect(a).toBe(FULLY_ACTIVE_BUNDLED);
     expect(a.isActive('Calibri')).toBe(true);
   });
 
   it('a provided-but-unusable include wins over exclude (a malformed/empty include never inverts to exclude)', () => {
-    // include was PROVIDED (even malformed), so exclude must not take effect - it falls back to the
-    // full pack instead of silently becoming "everything except Arial".
     const malformed = createBundledActivation({
       packConfigured: true,
       include: 'Calibri' as unknown as string[],
@@ -81,7 +76,6 @@ describe('createBundledActivation', () => {
     });
     expect(malformed).toBe(FULLY_ACTIVE_BUNDLED);
     expect(malformed.isActive('Arial')).toBe(true);
-    // An empty include + exclude behaves the same way (include provided, nothing usable -> full pack).
     expect(createBundledActivation({ packConfigured: true, include: [], exclude: ['Arial'] })).toBe(
       FULLY_ACTIVE_BUNDLED,
     );
@@ -132,6 +126,6 @@ describe('deriveBundledActivation', () => {
       bundled: { include: 'Calibri' as unknown as string[] },
     });
     expect(a.packConfigured).toBe(true);
-    expect(a.isActive('Calibri')).toBe(true); // malformed curation ignored -> full pack
+    expect(a.isActive('Calibri')).toBe(true);
   });
 });

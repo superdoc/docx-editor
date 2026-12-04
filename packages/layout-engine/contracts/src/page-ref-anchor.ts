@@ -17,9 +17,6 @@ import type {
 import { PARTIAL_ROW_RENDERS_TO_CELL_END } from './partial-row.js';
 import { computeFragmentPmRange } from './pm-range.js';
 
-// Bookmark start/end markers are inline PM leaf nodes. A bookmark can legally sit
-// immediately before visible text, and with start+end plus one wrapper/offset
-// boundary the visible fragment may begin up to three PM positions later.
 const MAX_BOOKMARK_MARKER_LEAD_DISTANCE = 3;
 
 export function buildPageRefAnchorMap(
@@ -71,10 +68,6 @@ export function buildPageRefAnchorMap(
     }
   };
 
-  // Containment is resolved in layout order, exactly like the former
-  // bookmark-at-a-time scan. The disjoint-set skips bookmarks already claimed
-  // by an earlier fragment, making this O(fragments + bookmarks) apart from
-  // range lookup rather than O(fragments * bookmarks).
   const fallbackCandidates: FallbackCandidate[] = [];
   let fragmentOrdinal = 0;
   let minimumPriorRangeEnd = Number.POSITIVE_INFINITY;
@@ -93,9 +86,6 @@ export function buildPageRefAnchorMap(
 
       const fallbackRange = fragmentPositionRange(fragment, block);
       if (fallbackRange) {
-        // The legacy scan updated its prior-range flag before considering this
-        // fragment as a fallback candidate. For valid ranges this ordering is
-        // immaterial; retaining it also preserves malformed-range behavior.
         minimumPriorRangeEnd = Math.min(minimumPriorRangeEnd, fallbackRange.end);
         fallbackCandidates.push({
           start: fallbackRange.start,
@@ -109,8 +99,6 @@ export function buildPageRefAnchorMap(
   }
 
   resolveFallbackBookmarks(sortedBookmarks, resolvedByName, fallbackCandidates);
-  // Preserve the caller's bookmark iteration order even though the batched
-  // resolver processes positions in numeric order.
   for (const bookmark of orderedBookmarks) {
     const location = resolvedByName.get(bookmark.name);
     if (location) anchors.set(bookmark.name, location);
@@ -123,7 +111,6 @@ type PositionRange = { start: number; end: number };
 
 type FallbackCandidate = {
   start: number;
-  /** Minimum visible-range end observed through this fragment in layout order. */
   noPriorBefore: number;
   ordinal: number;
   page: Page;
@@ -151,7 +138,6 @@ function upperBoundCandidate(candidates: readonly FallbackCandidate[], target: n
   return low;
 }
 
-/** Resolve marker-leading and pre-document fallbacks without rescanning the layout per bookmark. */
 function resolveFallbackBookmarks(
   bookmarks: readonly { name: string; pmPosition: number }[],
   resolvedByName: Map<string, PageRefLocation>,

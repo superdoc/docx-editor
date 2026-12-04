@@ -21,10 +21,10 @@ describe('generateRulerDefinition', () => {
 
     const ruler = generateRulerDefinition(config);
 
-    expect(ruler.widthPx).toBe(8.5 * 96); // 816px
-    expect(ruler.heightPx).toBe(25); // default height
-    expect(ruler.leftMarginPx).toBe(96); // 1 inch * 96 PPI
-    expect(ruler.rightMarginPx).toBe(720); // 816 - 96
+    expect(ruler.widthPx).toBe(8.5 * 96);
+    expect(ruler.heightPx).toBe(25);
+    expect(ruler.leftMarginPx).toBe(96);
+    expect(ruler.rightMarginPx).toBe(720);
     expect(ruler.pageWidthInches).toBe(8.5);
     expect(ruler.ticks.length).toBeGreaterThan(0);
   });
@@ -37,11 +37,6 @@ describe('generateRulerDefinition', () => {
 
     const ruler = generateRulerDefinition(config);
 
-    // For 8.5 inches: 8 full inches + 1 half inch
-    // Per inch: 1 main + 3 eighth + 1 half + 3 eighth = 8 ticks
-    // 8 full inches: 8 * 8 = 64 ticks
-    // Last half inch: 1 main + 3 eighth + 1 half = 5 ticks
-    // Total: 64 + 5 = 69 ticks
     expect(ruler.ticks.length).toBe(69);
   });
 
@@ -53,16 +48,13 @@ describe('generateRulerDefinition', () => {
 
     const ruler = generateRulerDefinition(config);
 
-    // First tick should be at x=0
     expect(ruler.ticks[0].x).toBe(0);
     expect(ruler.ticks[0].size).toBe('main');
     expect(ruler.ticks[0].label).toBe(0);
 
-    // Ticks are spaced 12px apart (96/8)
     expect(ruler.ticks[1].x).toBe(12);
     expect(ruler.ticks[1].size).toBe('eighth');
 
-    // Half tick at position 4 (index 4)
     expect(ruler.ticks[4].x).toBe(48);
     expect(ruler.ticks[4].size).toBe('half');
   });
@@ -108,9 +100,9 @@ describe('generateRulerDefinition', () => {
 
     const ruler = generateRulerDefinition(config);
 
-    expect(ruler.widthPx).toBe(8.5 * 72); // 612px
-    expect(ruler.leftMarginPx).toBe(72); // 1 inch * 72 PPI
-    expect(ruler.rightMarginPx).toBe(540); // 612 - 72
+    expect(ruler.widthPx).toBe(8.5 * 72);
+    expect(ruler.leftMarginPx).toBe(72);
+    expect(ruler.rightMarginPx).toBe(540);
   });
 
   it('uses custom ruler height when provided', () => {
@@ -134,7 +126,7 @@ describe('generateRulerDefinition', () => {
     const ruler = generateRulerDefinition(config);
 
     expect(ruler.leftMarginPx).toBe(0);
-    expect(ruler.rightMarginPx).toBe(8.5 * 96); // Full width
+    expect(ruler.rightMarginPx).toBe(8.5 * 96);
   });
 
   it('handles asymmetric margins', () => {
@@ -145,8 +137,8 @@ describe('generateRulerDefinition', () => {
 
     const ruler = generateRulerDefinition(config);
 
-    expect(ruler.leftMarginPx).toBe(48); // 0.5 * 96
-    expect(ruler.rightMarginPx).toBe(672); // 816 - 144
+    expect(ruler.leftMarginPx).toBe(48);
+    expect(ruler.rightMarginPx).toBe(672);
   });
 
   it('handles A4 page size', () => {
@@ -169,10 +161,9 @@ describe('generateRulerDefinition', () => {
 
     const ruler = generateRulerDefinition(config);
 
-    // Last tick should be the half-inch tick at 8 inches
     const lastTick = ruler.ticks[ruler.ticks.length - 1];
     expect(lastTick.size).toBe('half');
-    expect(lastTick.x).toBe(8 * 96 + 48); // 8 inches + half inch
+    expect(lastTick.x).toBe(8 * 96 + 48);
   });
 
   describe('input validation', () => {
@@ -286,28 +277,28 @@ describe('generateRulerDefinition', () => {
 describe('generateRulerDefinitionFromPx', () => {
   it('generates correct ruler for pixel-based input', () => {
     const config: RulerConfigPx = {
-      pageWidthPx: 816, // 8.5 inches * 96
-      pageHeightPx: 1056, // 11 inches * 96
-      leftMarginPx: 96, // 1 inch * 96
-      rightMarginPx: 96, // 1 inch * 96
+      pageWidthPx: 816,
+      pageHeightPx: 1056,
+      leftMarginPx: 96,
+      rightMarginPx: 96,
     };
 
     const ruler = generateRulerDefinitionFromPx(config);
 
     expect(ruler.widthPx).toBe(816);
-    expect(ruler.heightPx).toBe(25); // default
+    expect(ruler.heightPx).toBe(25);
     expect(ruler.leftMarginPx).toBe(96);
-    expect(ruler.rightMarginPx).toBe(720); // 816 - 96
+    expect(ruler.rightMarginPx).toBe(720);
     expect(ruler.pageWidthInches).toBeCloseTo(8.5, 2);
-    expect(ruler.ticks.length).toBe(69); // Same as 8.5 inch page
+    expect(ruler.ticks.length).toBe(69);
   });
 
   it('uses custom PPI for tick spacing', () => {
     const config: RulerConfigPx = {
-      pageWidthPx: 612, // 8.5 inches * 72
-      pageHeightPx: 792, // 11 inches * 72
-      leftMarginPx: 72, // 1 inch * 72
-      rightMarginPx: 72, // 1 inch * 72
+      pageWidthPx: 612,
+      pageHeightPx: 792,
+      leftMarginPx: 72,
+      rightMarginPx: 72,
       ppi: 72,
     };
 
@@ -315,7 +306,6 @@ describe('generateRulerDefinitionFromPx', () => {
 
     expect(ruler.widthPx).toBe(612);
     expect(ruler.pageWidthInches).toBeCloseTo(8.5, 2);
-    // Ticks should still be based on inch divisions
     expect(ruler.ticks.length).toBe(69);
   });
 
@@ -352,13 +342,12 @@ describe('generateRulerDefinitionFromPx', () => {
       pageWidthPx: 816,
       pageHeightPx: 1056,
       leftMarginPx: 96,
-      rightMarginPx: 144, // 1.5 inches from right edge
+      rightMarginPx: 144,
     };
 
     const ruler = generateRulerDefinitionFromPx(config);
 
-    // rightMarginPx in output is position from left, not from right
-    expect(ruler.rightMarginPx).toBe(672); // 816 - 144
+    expect(ruler.rightMarginPx).toBe(672);
   });
 
   describe('input validation', () => {
@@ -451,8 +440,8 @@ describe('pxToInches', () => {
   });
 
   it('handles fractional pixels', () => {
-    expect(pxToInches(12)).toBeCloseTo(0.125, 3); // 1/8 inch
-    expect(pxToInches(24)).toBeCloseTo(0.25, 3); // 1/4 inch
+    expect(pxToInches(12)).toBeCloseTo(0.125, 3);
+    expect(pxToInches(24)).toBeCloseTo(0.25, 3);
   });
 
   it('handles negative pixels', () => {
@@ -482,8 +471,8 @@ describe('inchesToPx', () => {
   });
 
   it('handles fractional inches', () => {
-    expect(inchesToPx(0.125)).toBe(12); // 1/8 inch
-    expect(inchesToPx(0.25)).toBe(24); // 1/4 inch
+    expect(inchesToPx(0.125)).toBe(12);
+    expect(inchesToPx(0.25)).toBe(24);
   });
 
   it('handles negative inches', () => {
@@ -498,30 +487,30 @@ describe('inchesToPx', () => {
 
 describe('calculateMarginFromHandle', () => {
   it('calculates left margin from handle position', () => {
-    const handleX = 96; // 1 inch
+    const handleX = 96;
     const margin = calculateMarginFromHandle(handleX, 'left', 816);
 
     expect(margin).toBe(1);
   });
 
   it('calculates right margin from handle position', () => {
-    const pageWidthPx = 816; // 8.5 inches
-    const handleX = 720; // 7.5 inches from left = 1 inch from right
+    const pageWidthPx = 816;
+    const handleX = 720;
     const margin = calculateMarginFromHandle(handleX, 'right', pageWidthPx);
 
     expect(margin).toBe(1);
   });
 
   it('uses custom PPI for left margin', () => {
-    const handleX = 72; // 1 inch at 72 PPI
+    const handleX = 72;
     const margin = calculateMarginFromHandle(handleX, 'left', 612, 72);
 
     expect(margin).toBe(1);
   });
 
   it('uses custom PPI for right margin', () => {
-    const pageWidthPx = 612; // 8.5 inches at 72 PPI
-    const handleX = 540; // 7.5 inches from left = 1 inch from right
+    const pageWidthPx = 612;
+    const handleX = 540;
     const margin = calculateMarginFromHandle(handleX, 'right', pageWidthPx, 72);
 
     expect(margin).toBe(1);
@@ -539,14 +528,14 @@ describe('calculateMarginFromHandle', () => {
   });
 
   it('handles fractional positions', () => {
-    const handleX = 48; // 0.5 inches
+    const handleX = 48;
     const margin = calculateMarginFromHandle(handleX, 'left', 816);
     expect(margin).toBe(0.5);
   });
 });
 
 describe('clampHandlePosition', () => {
-  const pageWidthPx = 816; // 8.5 inches
+  const pageWidthPx = 816;
 
   describe('left handle', () => {
     it('clamps to minimum of 0', () => {
@@ -559,7 +548,6 @@ describe('clampHandlePosition', () => {
       const minContentWidthPx = 200;
       const clamped = clampHandlePosition(500, 'left', rightHandleX, pageWidthPx, minContentWidthPx);
 
-      // Max for left handle = rightHandleX - minContentWidthPx = 600 - 200 = 400
       expect(clamped).toBe(400);
     });
 
@@ -576,7 +564,6 @@ describe('clampHandlePosition', () => {
       const minContentWidthPx = 200;
       const clamped = clampHandlePosition(200, 'left', rightHandleX, pageWidthPx, minContentWidthPx);
 
-      // Max for left handle = 300 - 200 = 100
       expect(clamped).toBe(100);
     });
   });
@@ -587,7 +574,6 @@ describe('clampHandlePosition', () => {
       const minContentWidthPx = 200;
       const clamped = clampHandlePosition(300, 'right', leftHandleX, pageWidthPx, minContentWidthPx);
 
-      // Min for right handle = leftHandleX + minContentWidthPx = 200 + 200 = 400
       expect(clamped).toBe(400);
     });
 
@@ -611,7 +597,6 @@ describe('clampHandlePosition', () => {
       const minContentWidthPx = 200;
       const clamped = clampHandlePosition(650, 'right', leftHandleX, pageWidthPx, minContentWidthPx);
 
-      // Min for right handle = 500 + 200 = 700
       expect(clamped).toBe(700);
     });
   });
@@ -623,10 +608,10 @@ describe('clampHandlePosition', () => {
       const minContentWidthPx = 100;
 
       const clampedLeft = clampHandlePosition(400, 'left', rightHandleX, pageWidthPx, minContentWidthPx);
-      expect(clampedLeft).toBe(350); // 450 - 100
+      expect(clampedLeft).toBe(350);
 
       const clampedRight = clampHandlePosition(350, 'right', leftHandleX, pageWidthPx, minContentWidthPx);
-      expect(clampedRight).toBe(400); // 300 + 100
+      expect(clampedRight).toBe(400);
     });
 
     it('respects default minimum content width of 200px', () => {
@@ -634,10 +619,10 @@ describe('clampHandlePosition', () => {
       const rightHandleX = 600;
 
       const clampedLeft = clampHandlePosition(500, 'left', rightHandleX, pageWidthPx);
-      expect(clampedLeft).toBe(400); // 600 - 200
+      expect(clampedLeft).toBe(400);
 
       const clampedRight = clampHandlePosition(400, 'right', leftHandleX, pageWidthPx);
-      expect(clampedRight).toBe(500); // 300 + 200
+      expect(clampedRight).toBe(500);
     });
   });
 
@@ -758,14 +743,13 @@ describe('measurement unit (cm)', () => {
       rightMarginPx: 96,
       unit: 'in',
     });
-    // 8 full inches (8 ticks each) + last half inch (5 ticks) = 69, as in inch mode.
     expect(inchDefault.ticks.length).toBe(69);
     expect(inchDefault.ticks).toEqual(inchExplicit.ticks);
   });
 
   it('labels main ticks in whole centimetres, spaced ppi/2.54 apart', () => {
     const ruler = generateRulerDefinitionFromPx({
-      pageWidthPx: 8.5 * 96, // 816px ≈ 21.59 cm
+      pageWidthPx: 8.5 * 96,
       pageHeightPx: 11 * 96,
       leftMarginPx: 96,
       rightMarginPx: 96,
@@ -773,24 +757,19 @@ describe('measurement unit (cm)', () => {
     });
     const cmPx = 96 / 2.54;
     const mainTicks = ruler.ticks.filter((t) => t.size === 'main');
-    // 816px / (96/2.54) ≈ 21.59 → main ticks at 0..21 cm = 22 labels.
     expect(mainTicks.length).toBe(22);
     expect(mainTicks[0]).toMatchObject({ label: 0, x: 0 });
     expect(mainTicks[1].label).toBe(1);
     expect(mainTicks[1].x).toBeCloseTo(cmPx, 6);
     expect(mainTicks[2].x).toBeCloseTo(2 * cmPx, 6);
-    // Half-cm ticks fall between the whole-cm mains.
     const halfTicks = ruler.ticks.filter((t) => t.size === 'half');
     expect(halfTicks[0].x).toBeCloseTo(cmPx / 2, 6);
-    // cm mode never emits the inch-only eighth ticks.
     expect(ruler.ticks.some((t) => t.size === 'eighth')).toBe(false);
   });
 
   it('spaces inch ticks by ppi/8 for a non-96 ppi', () => {
-    // At ppi=144 the eighth-inch spacing is 144/8 = 18px, so main ticks land
-    // on multiples of 144 and eighth ticks on multiples of 18.
     const ppi = 144;
-    const eighthPx = ppi / 8; // 18
+    const eighthPx = ppi / 8;
     const ruler = generateRulerDefinition({
       pageSize: { width: 3, height: 11 },
       pageMargins: { left: 0, right: 0, top: 0, bottom: 0 },
@@ -798,24 +777,18 @@ describe('measurement unit (cm)', () => {
       unit: 'in',
     });
 
-    // First tick at the origin.
     expect(ruler.ticks[0]).toMatchObject({ size: 'main', label: 0, x: 0 });
-    // Eighth tick immediately after the first main tick sits at one eighth.
     expect(ruler.ticks[1]).toMatchObject({ size: 'eighth', x: eighthPx });
 
-    // Main ticks fall on whole-inch multiples of ppi (0, 144, 288...).
     const mainTicks = ruler.ticks.filter((t) => t.size === 'main');
     expect(mainTicks.map((t) => t.x)).toEqual([0, ppi, 2 * ppi]);
     expect(mainTicks.map((t) => t.label)).toEqual([0, 1, 2]);
 
-    // Half ticks fall exactly midway between the whole-inch mains.
     const halfTicks = ruler.ticks.filter((t) => t.size === 'half');
     expect(halfTicks.map((t) => t.x)).toEqual([ppi / 2, ppi + ppi / 2, 2 * ppi + ppi / 2]);
   });
 
   it('keeps inch tick positions byte-identical to the historical 12px spacing at ppi=96', () => {
-    // Guards that the ppi-aware inch spacing reproduces the old fixed 12px
-    // spacing (96/8) exactly when no custom ppi is supplied.
     const config: RulerConfig = {
       pageSize: { width: 2, height: 11 },
       pageMargins: { left: 0, right: 0, top: 0, bottom: 0 },
@@ -824,7 +797,6 @@ describe('measurement unit (cm)', () => {
     const defaultPpi = generateRulerDefinition(config);
 
     expect(defaultPpi.ticks).toEqual(explicit96.ticks);
-    // Spot-check the first few positions against the literal 12px grid.
     expect(defaultPpi.ticks.slice(0, 5).map((t) => t.x)).toEqual([0, 12, 24, 36, 48]);
   });
 });

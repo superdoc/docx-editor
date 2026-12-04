@@ -12,15 +12,6 @@ import {
 import type { MigrationDisposition, MigrationFailureMode } from '@/lib/migration/types';
 import styles from './migration-explorer.module.css';
 
-/**
- * Searchable view of the v1 → v2 migration catalog.
- *
- * AIDEV-NOTE: This is a progressive enhancement, not the source of truth. The
- * generated Markdown table in `removed-apis.mdx` remains the fallback for
- * no-JS readers, search engines, and agents, and `lib/llm-markdown.ts` renders
- * a machine-readable form. Never move a fact into this component that does not
- * also reach those surfaces.
- */
 export function MigrationExplorer() {
   const [search, setSearch] = useState('');
   const [failureMode, setFailureMode] = useState<MigrationFailureMode | null>(null);
@@ -29,11 +20,6 @@ export function MigrationExplorer() {
 
   const facets = useMemo(() => buildFacets(EXPLORER_ROWS), []);
 
-  // AIDEV-NOTE: Results render only once a query is active. Showing all 46 rows
-  // on load put 92 rows on the page, because the canonical Markdown tables below
-  // list the same entries. It also meant a no-JS reader saw inert controls above
-  // a result set they could not affect; now they see the prompt and scroll to the
-  // tables, which is the correct fallback.
   const hasQuery = search.trim().length > 0 || failureMode !== null || disposition !== null;
   const rows = useMemo(
     () => (hasQuery ? filterRows(EXPLORER_ROWS, { search, failureMode, disposition }) : []),
@@ -99,8 +85,6 @@ export function MigrationExplorer() {
         </div>
       </div>
 
-      {/* Announced politely so a screen-reader user hears the result count
-          change without the focus leaving the search field. */}
       <p className={styles.status} role='status' aria-live='polite'>
         {hasQuery
           ? `${rows.length} of ${EXPLORER_META.total} entries`
@@ -154,11 +138,7 @@ function ExplorerTableRow({ row }: { row: ExplorerRow }) {
     <tr>
       <td data-label='v1'>
         <code>{row.v1}</code>
-        {row.v1Symbols.length > 0 && (
-          // Grouped rows exist because one v2 change removed many names at once.
-          // Listing them keeps the row findable by the name a compiler printed.
-          <span className={styles.symbols}>{row.v1Symbols.join(', ')}</span>
-        )}
+        {row.v1Symbols.length > 0 && <span className={styles.symbols}>{row.v1Symbols.join(', ')}</span>}
       </td>
       <td data-label='v2' className={styles.v2}>
         {row.v2 ? <code>{row.v2}</code> : <span className={styles.none}>None</span>}

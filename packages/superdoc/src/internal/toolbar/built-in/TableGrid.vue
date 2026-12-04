@@ -58,7 +58,6 @@ const handleKeyDown = (event: KeyboardEvent, cols: number, rows: number) => {
         return;
       }
 
-      // Move to the next column
       const currentRow = normalizedRows * ROW_SIZE;
       tableGridItems.value[currentRow + normalizedCols + 1].setAttribute('tabindex', '0');
       tableGridItems.value[currentRow + normalizedCols + 1].focus();
@@ -71,7 +70,6 @@ const handleKeyDown = (event: KeyboardEvent, cols: number, rows: number) => {
         return;
       }
 
-      // Move to the previous column
       const currentRow = normalizedRows * ROW_SIZE;
       tableGridItems.value[currentRow + normalizedCols - 1].setAttribute('tabindex', '0');
       tableGridItems.value[currentRow + normalizedCols - 1].focus();
@@ -84,7 +82,6 @@ const handleKeyDown = (event: KeyboardEvent, cols: number, rows: number) => {
         return;
       }
 
-      // Move to the next row
       const nextRow = (normalizedRows + 1) * ROW_SIZE;
       tableGridItems.value[nextRow + normalizedCols].setAttribute('tabindex', '0');
       tableGridItems.value[nextRow + normalizedCols].focus();
@@ -96,7 +93,6 @@ const handleKeyDown = (event: KeyboardEvent, cols: number, rows: number) => {
         return;
       }
 
-      // Move to the previous row
       const previousRow = (normalizedRows - 1) * ROW_SIZE;
       tableGridItems.value[previousRow + normalizedCols].setAttribute('tabindex', '0');
       tableGridItems.value[previousRow + normalizedCols].focus();
@@ -114,7 +110,6 @@ const handleKeyDown = (event: KeyboardEvent, cols: number, rows: number) => {
 };
 
 onMounted(() => {
-  // Focus on the first item
   tableGridItems.value[0].setAttribute('tabindex', '0');
   tableGridItems.value[0].focus();
 

@@ -9,7 +9,6 @@ export type FootnotePageLedgerDraft = Omit<FootnotePageLedger, 'pageIndex' | 'ap
 export type FootnotePagePlanInput = {
   pageIndex: number;
   columnCount: number;
-  /** Physical capacity for this page's note band, including separator, padding, and gaps. */
   availableHeight: number;
   idsByColumn: ReadonlyMap<number, readonly string[]>;
   rangesByFootnoteId: ReadonlyMap<string, readonly FootnoteRange[]>;
@@ -31,15 +30,12 @@ export type FootnotePagePlan = {
   slices: FootnoteSlice[];
   pendingByColumn: Map<number, PendingFootnote[]>;
   ledger: FootnotePageLedgerDraft;
-  /** Rounded reserve capped at the supplied capacity; not a proof that every slice fits. */
   reserve: number;
-  /** Unrounded, uncapped height of the tallest placed column. */
   actualReserve: number;
   hasContinuationByColumn: Map<number, boolean>;
   capped: boolean;
   overflowHeightPx: number;
   overflowHeightByColumn: Map<number, number>;
-  /** Outgoing ranges or physical overflow still require a controller decision. */
   hasUnresolvedContent: boolean;
 };
 
@@ -65,10 +61,6 @@ const continuationEntries = (pending: ReadonlyMap<number, readonly IncomingFootn
   return entries;
 };
 
-/**
- * Places one page from exact incoming ranges. Global inventories are lookup-only;
- * body placement and any future-page capacity decision belong to the caller.
- */
 export const planFootnotePage = (input: FootnotePagePlanInput): FootnotePagePlan => {
   const columnCount = Math.max(1, Math.floor(input.columnCount));
   const placementCeiling = Math.max(0, input.availableHeight);
@@ -226,8 +218,6 @@ export const planFootnotePage = (input: FootnotePagePlanInput): FootnotePagePlan
     }
     actualBandHeight += slice.totalHeight;
   }
-  // Keep the existing ledger's cross-column diagnostic arithmetic. Physical
-  // admission uses actualReserve/overflowHeightByColumn, never this sum.
   if (slices.length > 0) actualBandHeight += overheadBase + safeGap * Math.max(0, slices.length - 1);
 
   let mandatoryReserve = 0;

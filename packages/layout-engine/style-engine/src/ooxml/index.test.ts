@@ -283,12 +283,6 @@ describe('ooxml - resolveRunProperties', () => {
   });
 
   it('resolves an explicit styleId:"Normal" the same way as an unspecified paragraph style (SD-4886)', () => {
-    // SD-4886: create.paragraph now writes an explicit <w:pStyle w:val="Normal"/>
-    // on an edge-of-document paragraph that previously had none. This proves the
-    // cascade resolves that literal shape to Normal's own run properties (here,
-    // a distinct font from docDefaults), not docDefaults' — i.e. the fix's output
-    // shape renders identically to the already-covered implicit-no-style case
-    // above, closing the font-mismatch concern from the ticket for this cascade.
     const params = buildParams({
       translatedLinkedStyles: {
         ...emptyStyles,
@@ -800,7 +794,6 @@ describe('ooxml - resolveTableCellProperties', () => {
       numCells: 4,
     };
     const result = resolveTableCellProperties(null, tableInfo, gridTable4Styles);
-    // band1Horz overrides wholeTable
     expect(result.shading).toEqual({ val: 'clear', color: 'auto', fill: 'C1E4F5' });
   });
 
@@ -1091,15 +1084,10 @@ describe('ooxml - resolveTableCellProperties', () => {
     };
     const inlineProps = { borders: { bottom: { val: 'double', color: '000000', size: 8 } } };
     const result = resolveTableCellProperties(inlineProps, tableInfo, gridTable4Styles);
-    // firstRow style provides top border, inline provides bottom border - both should be present
     expect(result.borders?.top).toEqual({ val: 'single', color: '156082', size: 4 });
     expect(result.borders?.bottom).toEqual({ val: 'double', color: '000000', size: 8 });
   });
 });
-
-// ──────────────────────────────────────────────────────────────────────────────
-// resolveStyleChain – cycle detection
-// ──────────────────────────────────────────────────────────────────────────────
 
 describe('ooxml - resolveStyleChain cycle detection', () => {
   it('handles direct cycle: A → B → A', () => {
@@ -1112,7 +1100,6 @@ describe('ooxml - resolveStyleChain cycle detection', () => {
         },
       },
     });
-    // Should not infinite loop — returns combined properties from the partial chain
     const result = resolveStyleChain('runProperties', params, 'A');
     expect(result).toEqual({ bold: true, italic: true });
   });
@@ -1147,10 +1134,6 @@ describe('ooxml - resolveStyleChain cycle detection', () => {
     expect(result).toEqual({ bold: true });
   });
 });
-
-// ──────────────────────────────────────────────────────────────────────────────
-// resolveTableProperties
-// ──────────────────────────────────────────────────────────────────────────────
 
 describe('ooxml - resolveTableProperties', () => {
   it('returns empty object for null/undefined style ID', () => {
@@ -1201,9 +1184,7 @@ describe('ooxml - resolveTableProperties', () => {
       },
     };
     const result = resolveTableProperties('TableGrid', styles);
-    // From TableGrid
     expect(result.borders).toEqual({ top: { val: 'single', size: 4 } });
-    // Inherited from TableNormal
     expect(result.cellMargins).toEqual({ marginLeft: { value: 108, type: 'dxa' } });
     expect(result.justification).toBe('left');
   });
@@ -1250,9 +1231,7 @@ describe('ooxml - resolveTableProperties', () => {
       },
     };
     const result = resolveTableProperties('Derived', styles);
-    // Overridden
     expect(result.justification).toBe('center');
-    // Inherited
     expect(result.tableCellSpacing).toEqual({ value: 10, type: 'dxa' });
   });
 
@@ -1280,10 +1259,6 @@ describe('ooxml - resolveTableProperties', () => {
     expect(result.cellMargins?.marginEnd).toEqual({ value: 200, type: 'dxa' });
   });
 });
-
-// ──────────────────────────────────────────────────────────────────────────────
-// basedOn inheritance for tblStylePr (conditional table style properties)
-// ──────────────────────────────────────────────────────────────────────────────
 
 describe('ooxml - resolveTableCellProperties basedOn tblStylePr inheritance', () => {
   it('inherits firstRow shading from base style when child has no firstRow entry', () => {
@@ -1396,7 +1371,6 @@ describe('ooxml - resolveTableCellProperties basedOn tblStylePr inheritance', ()
       numCells: 2,
     };
     const result = resolveTableCellProperties(null, tableInfo, styles);
-    // Parent overrides Grandparent; Leaf has no firstRow so Parent wins
     expect(result.shading).toEqual({ val: 'clear', fill: 'BBBBBB' });
   });
 
@@ -1419,7 +1393,6 @@ describe('ooxml - resolveTableCellProperties basedOn tblStylePr inheritance', ()
         },
       },
     };
-    // With bandSize=2, rows 0-1 are band1, rows 2-3 are band2
     const tableInfoRow2 = {
       tableProperties: { tableStyleId: 'ChildTable', tblLook: { noVBand: true } },
       rowIndex: 2,
@@ -1431,10 +1404,6 @@ describe('ooxml - resolveTableCellProperties basedOn tblStylePr inheritance', ()
     expect(result.shading).toEqual({ fill: 'BBB' });
   });
 });
-
-// ──────────────────────────────────────────────────────────────────────────────
-// cnfStyle supplementing index-based conditional type detection
-// ──────────────────────────────────────────────────────────────────────────────
 
 describe('ooxml - resolveCellStyles cnfStyle flags', () => {
   it('includes firstRow properties when cellCnfStyle.firstRow is true at non-zero rowIndex', () => {
@@ -1453,20 +1422,17 @@ describe('ooxml - resolveCellStyles cnfStyle flags', () => {
     };
     const tableInfo = {
       tableProperties: { tableStyleId: 'TestTable', tblLook: { firstRow: true, noHBand: true, noVBand: true } },
-      rowIndex: 2, // Not row 0, but cnfStyle says firstRow
+      rowIndex: 2,
       cellIndex: 0,
       numRows: 4,
       numCells: 3,
       cellCnfStyle: { firstRow: true },
     };
     const result = resolveCellStyles('tableCellProperties', tableInfo, styles);
-    // Should contain both wholeTable and firstRow (from cnfStyle)
     expect(result).toEqual([{ shading: { fill: 'DEFAULT' } }, { shading: { fill: 'HEADER' } }]);
   });
 
   it('firstRow wins over cnfStyle-added band1Horz (ECMA-376 precedence)', () => {
-    // Regression: cnfStyle-added bands must not override row/corner types.
-    // ECMA-376 §17.7.6 precedence: wholeTable < bands < firstCol/lastCol < firstRow/lastRow < corners
     const styles = {
       ...emptyStyles,
       styles: {
@@ -1486,15 +1452,13 @@ describe('ooxml - resolveCellStyles cnfStyle flags', () => {
         tableStyleId: 'TestTable',
         tblLook: { firstRow: true, noHBand: true, noVBand: true },
       },
-      rowIndex: 0, // row 0 = firstRow
+      rowIndex: 0,
       cellIndex: 0,
       numRows: 4,
       numCells: 3,
-      // cnfStyle adds band1Horz even though noHBand suppressed it from index logic
       rowCnfStyle: { firstRow: true, oddHBand: true },
     };
     const result = resolveCellStyles('tableCellProperties', tableInfo, styles);
-    // Order must be: wholeTable → band1Horz → firstRow (last wins in combineProperties)
     expect(result).toEqual([
       { shading: { fill: 'DEFAULT' } },
       { shading: { fill: 'BAND' } },
@@ -1527,10 +1491,6 @@ describe('ooxml - resolveCellStyles cnfStyle flags', () => {
   });
 });
 
-// ──────────────────────────────────────────────────────────────────────────────
-// DEFAULT_TBL_LOOK fallback when tblLook is absent (SD-2086)
-// ──────────────────────────────────────────────────────────────────────────────
-
 describe('ooxml - DEFAULT_TBL_LOOK fallback when tblLook is absent', () => {
   it('applies firstRow shading when tblLook is absent (SD-2086)', () => {
     const styles = {
@@ -1558,7 +1518,6 @@ describe('ooxml - DEFAULT_TBL_LOOK fallback when tblLook is absent', () => {
       numCells: 4,
     };
     const result = resolveTableCellProperties(null, tableInfo, styles);
-    // DEFAULT_TBL_LOOK has firstRow: true, so row 0 gets firstRow shading
     expect(result.shading).toEqual({ val: 'clear', fill: 'HEADER' });
   });
 
@@ -1591,7 +1550,6 @@ describe('ooxml - DEFAULT_TBL_LOOK fallback when tblLook is absent', () => {
       numCells: 4,
     };
     const result = resolveTableCellProperties(null, tableInfo, styles);
-    // Explicit tblLook overrides the default — firstRow is suppressed
     expect(result.shading).toEqual({ val: 'clear', fill: 'DEFAULT' });
   });
 
@@ -1628,7 +1586,6 @@ describe('ooxml - DEFAULT_TBL_LOOK fallback when tblLook is absent', () => {
       numCells: 4,
     };
     const result = resolveTableCellProperties(null, tableInfo, styles);
-    // firstRow inherited from BaseTable, enabled by DEFAULT_TBL_LOOK
     expect(result.shading).toEqual({ val: 'clear', fill: 'INHERITED_HEADER' });
   });
 
@@ -1658,7 +1615,6 @@ describe('ooxml - DEFAULT_TBL_LOOK fallback when tblLook is absent', () => {
       numCells: 4,
     };
     const result = resolveTableCellProperties(null, tableInfo, styles);
-    // DEFAULT_TBL_LOOK has noVBand: true, so band1Vert should NOT appear
     expect(result.shading).toEqual({ val: 'clear', fill: 'DEFAULT' });
   });
 
@@ -1682,23 +1638,15 @@ describe('ooxml - DEFAULT_TBL_LOOK fallback when tblLook is absent', () => {
     };
     const tableInfo = {
       tableProperties: { tableStyleId: 'BandTable', tblLook: undefined },
-      // Row 1 is the first data row (row 0 is firstRow with DEFAULT_TBL_LOOK).
-      // band1Horz applies to the first banding group after the header.
       rowIndex: 1,
       cellIndex: 0,
       numRows: 4,
       numCells: 4,
     };
     const result = resolveTableCellProperties(null, tableInfo, styles);
-    // DEFAULT_TBL_LOOK has noHBand: false, so band1Horz IS applied
     expect(result.shading).toEqual({ val: 'clear', fill: 'HBAND' });
   });
 });
-
-// ──────────────────────────────────────────────────────────────────────────────
-// Corner gating: corners only apply when both row and column toggles are on
-// (Word / Office behavior per MS-OI29500 §2.1.1310)
-// ──────────────────────────────────────────────────────────────────────────────
 
 describe('ooxml - corner cell gating matches Word behavior', () => {
   const cornerStyles = {

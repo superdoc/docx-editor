@@ -284,7 +284,5 @@ describe('Measuring to Layout ownership contracts', () => {
     ).toThrow(/expected paragraph measure/);
   });
 
-  // Today layoutDocument throws for ListBlock; when list layout lands, implement real
-  // assertions (e.g. list-item fragments, marker metrics) and drop this todo.
   it.todo('consumes ListBlock + ListMeasure in layoutDocument (list-item fragments, marker widths, pagination)');
 });

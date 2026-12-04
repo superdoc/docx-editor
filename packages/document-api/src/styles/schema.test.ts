@@ -9,14 +9,6 @@ function schemaKeys(channel: StylesChannel, scope?: 'docDefaults' | 'style'): st
   return Object.keys(schema.properties as Record<string, unknown>).sort();
 }
 
-/**
- * The published schema and the validator have to accept the same set.
- *
- * The registry backs two destinations now, so "in the registry" no longer means
- * "accepted here". Without this gate a patch schema would advertise properties
- * its own validator rejects, and the mismatch is invisible: nothing else in the
- * contract compares the two.
- */
 describe('buildPatchSchema: scope filtering', () => {
   for (const channel of CHANNELS) {
     it(`omits every docDefaults-excluded key from the ${channel} schema`, () => {
@@ -38,9 +30,6 @@ describe('buildPatchSchema: scope filtering', () => {
     });
 
     it(`defaults the ${channel} schema to docDefaults when no scope is given`, () => {
-      // schemas.ts calls buildPatchSchema(channel) with no scope for
-      // styles.apply. If the default flipped, styles.apply would publish the
-      // wider style-scope surface.
       expect(schemaKeys(channel)).toEqual(schemaKeys(channel, 'docDefaults'));
     });
   }
@@ -55,12 +44,6 @@ describe('buildPatchSchema: scope filtering', () => {
   });
 });
 
-/**
- * The receipt state map is scoped for the same reason the patch schema is.
- * These objects carry `additionalProperties: false`, so an unscoped state
- * schema does not merely mislead — it loosens receipt validation for every
- * contract-driven consumer.
- */
 describe('buildStateSchema: scope filtering', () => {
   const stateKeys = (scope?: 'docDefaults' | 'style') =>
     Object.keys((scope ? buildStateSchema(scope) : buildStateSchema()).properties as Record<string, unknown>).sort();
@@ -87,9 +70,6 @@ describe('buildStateSchema: channel narrowing', () => {
     Object.keys(buildStateSchema(scope, channel).properties as Record<string, unknown>).sort();
 
   it('reports one channel only when a channel is given', () => {
-    // The whole reason styles.create splits before/after per channel: three
-    // keys exist on both, and `borders` means w:bdr on one and w:pBdr on the
-    // other. A folded map cannot say which it described.
     expect(keys('style', 'run')).not.toContain('keepNext');
     expect(keys('style', 'paragraph')).not.toContain('rtl');
     expect(keys('style', 'run')).toContain('rtl');

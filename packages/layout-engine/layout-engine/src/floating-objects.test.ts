@@ -52,8 +52,8 @@ describe('FloatingObjectManager', () => {
         pageNumber: 1,
         columnIndex: 0,
         bounds: {
-          x: 0, // left-aligned
-          y: 100, // anchor Y + offsetV(0)
+          x: 0,
+          y: 100,
           width: 200,
           height: 150,
         },
@@ -63,7 +63,7 @@ describe('FloatingObjectManager', () => {
           left: 0,
           right: 10,
         },
-        wrapMode: 'left', // wrapText='right' → image on left
+        wrapMode: 'left',
       });
     });
 
@@ -113,7 +113,7 @@ describe('FloatingObjectManager', () => {
       manager.registerDrawing(imageBlock, createMockMeasure(), 100, 0, 1);
 
       const zones = manager.getAllFloatsForPage(1);
-      expect(zones[0].bounds.x).toBe(600 - 200 - 20); // columnWidth - imageWidth - offsetH
+      expect(zones[0].bounds.x).toBe(600 - 200 - 20);
     });
 
     it('computes correct X position for center-aligned image', () => {
@@ -129,7 +129,7 @@ describe('FloatingObjectManager', () => {
       manager.registerDrawing(imageBlock, createMockMeasure(), 100, 0, 1);
 
       const zones = manager.getAllFloatsForPage(1);
-      expect(zones[0].bounds.x).toBe((600 - 200) / 2 + 10); // (columnWidth - imageWidth) / 2 + offsetH
+      expect(zones[0].bounds.x).toBe((600 - 200) / 2 + 10);
     });
 
     it('uses fully resolved anchor Y for exclusion bounds (offset applied upstream)', () => {
@@ -141,7 +141,6 @@ describe('FloatingObjectManager', () => {
         },
       });
 
-      // resolvedAnchorY already includes offsetV from resolveAnchoredGraphicY
       manager.registerDrawing(imageBlock, createMockMeasure(), 150, 0, 1);
 
       const zones = manager.getAllFloatsForPage(1);
@@ -225,7 +224,6 @@ describe('FloatingObjectManager', () => {
 
       manager.registerDrawing(imageBlock, createMockMeasure(), 100, 0, 1);
 
-      // Line at Y=120 with height=20 overlaps image at Y=100-250
       const exclusions = manager.getExclusionsForLine(120, 20, 0, 1);
       expect(exclusions).toHaveLength(1);
     });
@@ -236,7 +234,6 @@ describe('FloatingObjectManager', () => {
 
       manager.registerDrawing(imageBlock, createMockMeasure(), 100, 0, 1);
 
-      // Line at Y=300 (below image ending at Y=250)
       const exclusions = manager.getExclusionsForLine(300, 20, 0, 1);
       expect(exclusions).toHaveLength(0);
     });
@@ -254,11 +251,9 @@ describe('FloatingObjectManager', () => {
 
       manager.registerDrawing(imageBlock, createMockMeasure(), 100, 0, 1);
 
-      // Line at Y=95 overlaps distTop margin (image at 100-10=90)
       const exclusions = manager.getExclusionsForLine(95, 5, 0, 1);
       expect(exclusions).toHaveLength(1);
 
-      // Line at Y=255 overlaps distBottom margin (image ends at 250+10=260)
       const exclusions2 = manager.getExclusionsForLine(255, 5, 0, 1);
       expect(exclusions2).toHaveLength(1);
     });
@@ -269,7 +264,7 @@ describe('FloatingObjectManager', () => {
 
       manager.registerDrawing(imageBlock, createMockMeasure(), 100, 0, 1);
 
-      const exclusions = manager.getExclusionsForLine(120, 20, 0, 2); // Wrong page
+      const exclusions = manager.getExclusionsForLine(120, 20, 0, 2);
       expect(exclusions).toHaveLength(0);
     });
 
@@ -279,7 +274,7 @@ describe('FloatingObjectManager', () => {
 
       manager.registerDrawing(imageBlock, createMockMeasure(), 100, 0, 1);
 
-      const exclusions = manager.getExclusionsForLine(120, 20, 1, 1); // Wrong column
+      const exclusions = manager.getExclusionsForLine(120, 20, 1, 1);
       expect(exclusions).toHaveLength(0);
     });
   });
@@ -297,7 +292,7 @@ describe('FloatingObjectManager', () => {
       const imageBlock = createMockImageBlock({
         wrap: {
           type: 'Square',
-          wrapText: 'right', // Image on left
+          wrapText: 'right',
           distLeft: 5,
           distRight: 10,
         },
@@ -306,8 +301,8 @@ describe('FloatingObjectManager', () => {
       manager.registerDrawing(imageBlock, createMockMeasure(), 100, 0, 1);
 
       const result = manager.computeAvailableWidth(120, 20, 600, 0, 1);
-      expect(result.width).toBe(600 - 200 - 10); // baseWidth - imageWidth - distRight
-      expect(result.offsetX).toBe(200 + 10); // Image width + right-side text gap
+      expect(result.width).toBe(600 - 200 - 10);
+      expect(result.offsetX).toBe(200 + 10);
     });
 
     it('reduces width for right-side image (wrapText=left)', () => {
@@ -319,7 +314,7 @@ describe('FloatingObjectManager', () => {
         },
         wrap: {
           type: 'Square',
-          wrapText: 'left', // Image on right
+          wrapText: 'left',
           distLeft: 5,
           distRight: 10,
         },
@@ -328,8 +323,8 @@ describe('FloatingObjectManager', () => {
       manager.registerDrawing(imageBlock, createMockMeasure(), 100, 0, 1);
 
       const result = manager.computeAvailableWidth(120, 20, 600, 0, 1);
-      expect(result.width).toBe(600 - 200 - 5); // baseWidth - imageWidth - distLeft
-      expect(result.offsetX).toBe(0); // No offset for right-side image
+      expect(result.width).toBe(600 - 200 - 5);
+      expect(result.offsetX).toBe(0);
     });
 
     it('returns full width for TopAndBottom wrap', () => {
@@ -349,7 +344,7 @@ describe('FloatingObjectManager', () => {
     it('ensures minimum width of 1px', () => {
       const manager = createFloatingObjectManager(mockColumns);
       const imageBlock = createMockImageBlock({
-        width: 700, // Wider than column
+        width: 700,
         wrap: {
           type: 'Square',
           wrapText: 'right',
@@ -500,7 +495,6 @@ describe('FloatingObjectManager', () => {
     it('handles multiple floats on same side (left)', () => {
       const manager = createFloatingObjectManager(mockColumns);
 
-      // First float on left at X=0, width=100
       const float1 = createMockImageBlock({
         id: 'float-1',
         width: 100,
@@ -512,7 +506,6 @@ describe('FloatingObjectManager', () => {
         },
       });
 
-      // Second float on left at X=0, width=150 (wider, more intrusive)
       const float2 = createMockImageBlock({
         id: 'float-2',
         width: 150,
@@ -529,7 +522,6 @@ describe('FloatingObjectManager', () => {
 
       const result = manager.computeAvailableWidth(120, 20, 600, 0, 1);
 
-      // Should use the most intrusive float (float2: 150 + 5 = 155)
       expect(result.width).toBe(600 - 155);
       expect(result.offsetX).toBe(155);
     });
@@ -537,7 +529,6 @@ describe('FloatingObjectManager', () => {
     it('handles multiple floats on same side (right)', () => {
       const manager = createFloatingObjectManager(mockColumns);
 
-      // First float on right
       const float1 = createMockImageBlock({
         id: 'float-1',
         width: 100,
@@ -553,7 +544,6 @@ describe('FloatingObjectManager', () => {
         },
       });
 
-      // Second float on right (more intrusive)
       const float2 = createMockImageBlock({
         id: 'float-2',
         width: 120,
@@ -574,9 +564,6 @@ describe('FloatingObjectManager', () => {
 
       const result = manager.computeAvailableWidth(120, 20, 600, 0, 1);
 
-      // Should use the most intrusive float (float2)
-      // float2 is at X = 600 - 120 = 480
-      // Left boundary = 480 - 15 = 465
       expect(result.width).toBe(465);
       expect(result.offsetX).toBe(0);
     });
@@ -584,7 +571,6 @@ describe('FloatingObjectManager', () => {
     it('handles floats on both sides', () => {
       const manager = createFloatingObjectManager(mockColumns);
 
-      // Float on left
       const leftFloat = createMockImageBlock({
         id: 'left-float',
         width: 100,
@@ -596,7 +582,6 @@ describe('FloatingObjectManager', () => {
         },
       });
 
-      // Float on right
       const rightFloat = createMockImageBlock({
         id: 'right-float',
         width: 150,
@@ -617,9 +602,6 @@ describe('FloatingObjectManager', () => {
 
       const result = manager.computeAvailableWidth(120, 20, 600, 0, 1);
 
-      // Left boundary: 0 + 100 + 10 = 110
-      // Right boundary: (600 - 150) - 10 = 440
-      // Available width: 440 - 110 = 330
       expect(result.width).toBe(330);
       expect(result.offsetX).toBe(110);
     });
@@ -627,7 +609,6 @@ describe('FloatingObjectManager', () => {
     it('returns minimal width when floats completely overlap', () => {
       const manager = createFloatingObjectManager(mockColumns);
 
-      // Two very wide floats that completely overlap the line
       const leftFloat = createMockImageBlock({
         id: 'left-float',
         width: 400,
@@ -659,8 +640,6 @@ describe('FloatingObjectManager', () => {
 
       const result = manager.computeAvailableWidth(120, 20, 600, 0, 1);
 
-      // Floats overlap (leftBoundary=400, rightBoundary=300)
-      // Should return minimal width
       expect(result.width).toBe(1);
       expect(result.offsetX).toBe(0);
     });
@@ -668,7 +647,6 @@ describe('FloatingObjectManager', () => {
     it('handles mix of wrapping and non-wrapping floats', () => {
       const manager = createFloatingObjectManager(mockColumns);
 
-      // TopAndBottom wrap (no horizontal wrapping)
       const nonWrappingFloat = createMockImageBlock({
         id: 'non-wrapping',
         width: 200,
@@ -677,7 +655,6 @@ describe('FloatingObjectManager', () => {
         },
       });
 
-      // Square wrap (wrapping)
       const wrappingFloat = createMockImageBlock({
         id: 'wrapping',
         width: 100,
@@ -694,7 +671,6 @@ describe('FloatingObjectManager', () => {
 
       const result = manager.computeAvailableWidth(120, 20, 600, 0, 1);
 
-      // Should only consider the wrapping float
       expect(result.width).toBe(600 - 110);
       expect(result.offsetX).toBe(110);
     });
@@ -702,7 +678,6 @@ describe('FloatingObjectManager', () => {
     it('handles bothSides wrapText for float on left', () => {
       const manager = createFloatingObjectManager(mockColumns);
 
-      // Float with bothSides wrap positioned on left
       const float = createMockImageBlock({
         id: 'both-float',
         width: 100,
@@ -722,8 +697,6 @@ describe('FloatingObjectManager', () => {
 
       const result = manager.computeAvailableWidth(120, 20, 600, 0, 1);
 
-      // Float center is at 50, which is < 300 (baseWidth/2), so it's a left float
-      // Boundary: 0 + 100 + 10 = 110 (image width + distRight)
       expect(result.width).toBe(600 - 110);
       expect(result.offsetX).toBe(110);
     });
@@ -731,7 +704,6 @@ describe('FloatingObjectManager', () => {
     it('handles bothSides wrapText for float on right', () => {
       const manager = createFloatingObjectManager(mockColumns);
 
-      // Float with bothSides wrap positioned on right
       const float = createMockImageBlock({
         id: 'both-float',
         width: 100,
@@ -751,8 +723,6 @@ describe('FloatingObjectManager', () => {
 
       const result = manager.computeAvailableWidth(120, 20, 600, 0, 1);
 
-      // Float is at X = 600 - 100 = 500, center at 550 > 300, so it's a right float
-      // Boundary: 500 - 10 = 490 (image left edge - distLeft)
       expect(result.width).toBe(490);
       expect(result.offsetX).toBe(0);
     });
@@ -760,7 +730,6 @@ describe('FloatingObjectManager', () => {
     it('handles largest wrapText mode', () => {
       const manager = createFloatingObjectManager(mockColumns);
 
-      // Float with largest wrap mode - should determine side by position
       const float = createMockImageBlock({
         id: 'largest-float',
         width: 100,
@@ -780,8 +749,6 @@ describe('FloatingObjectManager', () => {
 
       const result = manager.computeAvailableWidth(120, 20, 600, 0, 1);
 
-      // Float on left side (center < baseWidth/2)
-      // Exclusion width: 0 + 100 + 10 = 110
       expect(result.width).toBe(600 - 110);
       expect(result.offsetX).toBe(110);
     });
@@ -814,7 +781,6 @@ describe('FloatingObjectManager', () => {
       const initialColumns = { width: 400, gap: 20, count: 1 };
       const manager = createFloatingObjectManager(initialColumns, { left: 50, right: 50 }, 500);
 
-      // Register an image with initial context
       const imageBlock = createMockImageBlock({
         anchor: {
           isAnchored: true,
@@ -833,16 +799,13 @@ describe('FloatingObjectManager', () => {
 
       manager.registerDrawing(imageBlock, createMockMeasure(), 100, 0, 1);
 
-      // Initial wrapping calculation
       const initialResult = manager.computeAvailableWidth(120, 20, 400, 0, 1);
-      expect(initialResult.width).toBe(400 - 200 - 10); // 190
-      expect(initialResult.offsetX).toBe(210); // 200 + 10
+      expect(initialResult.width).toBe(400 - 200 - 10);
+      expect(initialResult.offsetX).toBe(210);
 
-      // Update context to multi-column layout
       const newColumns = { width: 200, gap: 24, count: 2 };
       manager.setLayoutContext(newColumns, { left: 36, right: 36 }, 612);
 
-      // Register another image with new context
       const imageBlock2 = createMockImageBlock({
         id: 'test-image-2',
         anchor: {
@@ -862,9 +825,7 @@ describe('FloatingObjectManager', () => {
 
       manager.registerDrawing(imageBlock2, createMockMeasure(), 200, 1, 1);
 
-      // New wrapping calculation should use updated column width
       const newResult = manager.computeAvailableWidth(220, 20, 200, 1, 1);
-      // Column 1 boundary calculation uses new margins
       expect(newResult.width).toBeLessThanOrEqual(200);
     });
 
@@ -873,7 +834,6 @@ describe('FloatingObjectManager', () => {
       const initialColumns = { width: 468, gap: 0, count: 1 };
       const manager = createFloatingObjectManager(initialColumns, initialMargins, 612);
 
-      // Register image with margin-relative positioning
       const imageBlock = createMockImageBlock({
         anchor: {
           isAnchored: true,
@@ -887,14 +847,12 @@ describe('FloatingObjectManager', () => {
       manager.registerDrawing(imageBlock, createMockMeasure(), 100, 0, 1);
 
       const zones = manager.getAllFloatsForPage(1);
-      expect(zones[0].bounds.x).toBe(72); // Initial left margin
+      expect(zones[0].bounds.x).toBe(72);
 
-      // Update context with narrower margins
       const newMargins = { left: 36, right: 36 };
       const newColumns = { width: 540, gap: 0, count: 1 };
       manager.setLayoutContext(newColumns, newMargins, 612);
 
-      // Register new image with updated context
       const imageBlock2 = createMockImageBlock({
         id: 'test-image-2',
         anchor: {
@@ -910,14 +868,13 @@ describe('FloatingObjectManager', () => {
 
       const newZones = manager.getAllFloatsForPage(1);
       const newImageZone = newZones.find((z) => z.imageBlockId === 'test-image-2');
-      expect(newImageZone?.bounds.x).toBe(36); // Updated left margin
+      expect(newImageZone?.bounds.x).toBe(36);
     });
 
     it('updates page width for page-relative positioning', () => {
       const initialColumns = { width: 468, gap: 0, count: 1 };
       const manager = createFloatingObjectManager(initialColumns, { left: 72, right: 72 }, 612);
 
-      // Register image with page-relative positioning (origin at physical page edge)
       const imageBlock = createMockImageBlock({
         anchor: {
           isAnchored: true,
@@ -931,10 +888,8 @@ describe('FloatingObjectManager', () => {
       manager.registerDrawing(imageBlock, createMockMeasure(), 100, 0, 1);
 
       const zones = manager.getAllFloatsForPage(1);
-      // Right-aligned relative to the page edge: 0 + 612 - 200 = 412
       expect(zones[0].bounds.x).toBe(412);
 
-      // Update to A4 page size
       const newColumns = { width: 698, gap: 0, count: 1 };
       manager.setLayoutContext(newColumns, { left: 72, right: 72 }, 842);
 
@@ -953,7 +908,6 @@ describe('FloatingObjectManager', () => {
 
       const newZones = manager.getAllFloatsForPage(1);
       const newImageZone = newZones.find((z) => z.imageBlockId === 'test-image-2');
-      // Right-aligned relative to the new page width: 0 + 842 - 200 = 642
       expect(newImageZone?.bounds.x).toBe(642);
     });
 
@@ -961,7 +915,6 @@ describe('FloatingObjectManager', () => {
       const initialColumns = { width: 234, gap: 48, count: 2 };
       const manager = createFloatingObjectManager(initialColumns, { left: 36, right: 36 }, 612);
 
-      // Register image in column 1
       const imageBlock = createMockImageBlock({
         anchor: {
           isAnchored: true,
@@ -975,10 +928,8 @@ describe('FloatingObjectManager', () => {
       manager.registerDrawing(imageBlock, createMockMeasure(), 100, 1, 1);
 
       const zones = manager.getAllFloatsForPage(1);
-      // Column 1 starts at: marginLeft + columnIndex * (width + gap) = 36 + 1 * (234 + 48) = 318
       expect(zones[0].bounds.x).toBe(318);
 
-      // Transition to single column with wider margins
       const newColumns = { width: 468, gap: 0, count: 1 };
       manager.setLayoutContext(newColumns, { left: 72, right: 72 }, 612);
 
@@ -997,7 +948,6 @@ describe('FloatingObjectManager', () => {
 
       const newZones = manager.getAllFloatsForPage(1);
       const newImageZone = newZones.find((z) => z.imageBlockId === 'test-image-2');
-      // Single column starts at left margin: 72
       expect(newImageZone?.bounds.x).toBe(72);
     });
 
@@ -1005,11 +955,9 @@ describe('FloatingObjectManager', () => {
       const initialColumns = { width: 200, gap: 20, count: 2 };
       const manager = createFloatingObjectManager(initialColumns, { left: 50, right: 50 }, 500);
 
-      // Update to wider gap
       const newColumns = { width: 200, gap: 40, count: 2 };
       manager.setLayoutContext(newColumns, { left: 50, right: 50 }, 500);
 
-      // Register image in second column
       const imageBlock = createMockImageBlock({
         anchor: {
           isAnchored: true,
@@ -1028,12 +976,8 @@ describe('FloatingObjectManager', () => {
 
       manager.registerDrawing(imageBlock, createMockMeasure(), 100, 1, 1);
 
-      // The image is positioned at the start of column 1: 50 + 1 * (200 + 40) = 290
-      // For text in column 1, the offsetX is column-relative (not absolute)
-      // So the offsetX from the column start = image width + distances = 200 + 10 = 210
       const result = manager.computeAvailableWidth(120, 20, 200, 1, 1);
 
-      // The image blocks text, reducing available width
       expect(result.width).toBeLessThanOrEqual(200);
       expect(result.offsetX).toBeGreaterThanOrEqual(0);
     });
@@ -1042,7 +986,6 @@ describe('FloatingObjectManager', () => {
       const initialColumns = { width: 400, gap: 0, count: 1 };
       const manager = createFloatingObjectManager(initialColumns, { left: 50, right: 50 }, 500);
 
-      // Register two images before context update
       const imageBlock1 = createMockImageBlock({ id: 'image-1' });
       const imageBlock2 = createMockImageBlock({ id: 'image-2' });
 
@@ -1051,14 +994,11 @@ describe('FloatingObjectManager', () => {
 
       expect(manager.getAllFloatsForPage(1)).toHaveLength(2);
 
-      // Update context
       const newColumns = { width: 500, gap: 0, count: 1 };
       manager.setLayoutContext(newColumns, { left: 40, right: 40 }, 600);
 
-      // Existing floats should still be present
       expect(manager.getAllFloatsForPage(1)).toHaveLength(2);
 
-      // New float should use updated context
       const imageBlock3 = createMockImageBlock({ id: 'image-3' });
       manager.registerDrawing(imageBlock3, createMockMeasure(), 300, 0, 1);
 

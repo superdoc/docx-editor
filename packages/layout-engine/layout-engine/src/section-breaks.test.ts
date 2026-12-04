@@ -3,9 +3,6 @@ import { describe, expect, it } from 'bun:test';
 
 import { scheduleSectionBreak, applyPendingToActive, type SectionState } from './section-breaks';
 
-/**
- * Creates a minimal SectionState for testing with sensible defaults.
- */
 function createSectionState(overrides: Partial<SectionState> = {}): SectionState {
   return {
     activeTopMargin: 72,
@@ -31,9 +28,6 @@ function createSectionState(overrides: Partial<SectionState> = {}): SectionState
   };
 }
 
-/**
- * Creates a SectionBreakBlock for testing.
- */
 function createSectionBreak(overrides: Partial<SectionBreakBlock> = {}): SectionBreakBlock {
   return {
     kind: 'sectionBreak',
@@ -317,14 +311,12 @@ describe('scheduleSectionBreak', () => {
 
   describe('real-world scenario: mixed-column document', () => {
     it('handles transition from single -> 2-column -> single column sections', () => {
-      // Section 0: Single column (first section, no columns defined)
       let state = createSectionState({ hasAnyPages: false });
       let block = createSectionBreak({ attrs: { isFirstSection: true, sectionIndex: 0 } });
       let result = scheduleSectionBreak(block, state, BASE_MARGINS);
 
       expect(result.state.activeColumns).toEqual({ count: 1, gap: 0 });
 
-      // Section 1: Change to 2 columns (continuous)
       state = createSectionState({
         ...result.state,
         hasAnyPages: true,
@@ -339,11 +331,9 @@ describe('scheduleSectionBreak', () => {
       expect(result.decision.forceMidPageRegion).toBe(true);
       expect(result.state.pendingColumns).toEqual({ count: 2, gap: 48 });
 
-      // Apply pending to simulate page boundary
       state = applyPendingToActive(result.state);
       expect(state.activeColumns).toEqual({ count: 2, gap: 48 });
 
-      // Section 2: Stay at 2 columns (continuous, same config)
       block = createSectionBreak({
         type: 'continuous',
         columns: { count: 2, gap: 48 },
@@ -354,12 +344,9 @@ describe('scheduleSectionBreak', () => {
       expect(result.decision.forceMidPageRegion).toBe(false);
       expect(result.state.pendingColumns).toEqual({ count: 2, gap: 48 });
 
-      // Section 3: Reset to single column (continuous, columns undefined)
-      // This is the key fix - absence of columns means reset to single column
       block = createSectionBreak({
         type: 'continuous',
         attrs: { sectionIndex: 3 },
-        // Note: no columns property = reset to single column per OOXML spec
       });
       result = scheduleSectionBreak(block, state, BASE_MARGINS);
 

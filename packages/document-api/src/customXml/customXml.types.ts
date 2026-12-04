@@ -1,10 +1,6 @@
 import type { AdapterMutationFailure } from '../types/adapter-result.js';
 import type { DiscoveryOutput } from '../types/discovery.js';
 
-// ---------------------------------------------------------------------------
-// Custom XML Part targeting
-// ---------------------------------------------------------------------------
-
 /**
  * Stable identifier for a Custom XML Data Storage Part.
  *
@@ -33,10 +29,6 @@ export type CustomXmlPartId = string;
  * *Properties Parts* paired via rels are fully supported on the read side.
  */
 export type CustomXmlPartTarget = { id: CustomXmlPartId } | { partName: string };
-
-// ---------------------------------------------------------------------------
-// Input types
-// ---------------------------------------------------------------------------
 
 export interface CustomXmlPartsListInput {
   /**
@@ -105,10 +97,6 @@ export interface CustomXmlPartsRemoveInput {
   target: CustomXmlPartTarget;
 }
 
-// ---------------------------------------------------------------------------
-// Info / domain
-// ---------------------------------------------------------------------------
-
 /**
  * Lightweight view of a Custom XML Part returned by `list()`. Does NOT
  * carry `content` — parts can be large; fetch the full record via `get()`
@@ -138,10 +126,6 @@ export type CustomXmlPartInfo = CustomXmlPartSummary & {
   content: string;
 };
 
-// ---------------------------------------------------------------------------
-// Mutation results
-// ---------------------------------------------------------------------------
-
 export interface CustomXmlPartsCreateSuccess {
   success: true;
   /** Generated itemID GUID for the newly created part. */
@@ -170,9 +154,5 @@ export interface CustomXmlPartsMutationSuccess {
 }
 
 export type CustomXmlPartsMutationResult = CustomXmlPartsMutationSuccess | AdapterMutationFailure;
-
-// ---------------------------------------------------------------------------
-// List result
-// ---------------------------------------------------------------------------
 
 export type CustomXmlPartsListResult = DiscoveryOutput<CustomXmlPartSummary>;

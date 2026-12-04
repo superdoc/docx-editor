@@ -13,12 +13,10 @@ export type {
   TemporaryMutationReceipt,
   TemporaryMutationMetadata,
   TemporaryMutationOperation,
+  TemporaryBlockInsertInput,
   TemporaryOperationResultTarget,
   TemporaryOperationEffects,
 } from './types/temporary-mutation.js';
-/**
- * Engine-agnostic Document API surface.
- */
 import { DocumentApiValidationError } from './errors.js';
 export * from './types/index.js';
 export * from './contract/index.js';
@@ -140,6 +138,7 @@ import type { CommentInfo, CommentsListQuery, CommentsListResult } from './comme
 import type {
   CommentsAdapter,
   CommentsCreateReceipt,
+  CommentsPatchReceipt,
   CommentsApi,
   CommentsCreateInput,
   CommentsPatchInput,
@@ -230,7 +229,7 @@ import {
   type ClearContentAdapter,
   type ClearContentInput,
 } from './clear-content/clear-content.js';
-import type { InsertInput } from './insert/insert.js';
+import type { InsertInput, PlainTextInsertInput } from './insert/insert.js';
 import { executeDelete } from './delete/delete.js';
 import { executeResolveRange } from './ranges/resolve.js';
 import type { ResolveRangeInput, ResolveRangeOutput } from './ranges/ranges.types.js';
@@ -461,13 +460,17 @@ import {
   executeTrackChangesList,
   executeTrackChangesDecide,
 } from './track-changes/track-changes.js';
+export { normalizeTrackedInsertionOptions } from './write/write.js';
 export {
   executeTrackChangesGet,
   executeTrackChangesList,
   executeTrackChangesDecide,
 } from './track-changes/track-changes.js';
 import type {
+  FieldRebuildOptions,
   MutationOptions,
+  InsertionMutationOptions,
+  TrackedInsertionMutationOptions,
   RevisionGuardOptions,
   RichContentMutationOptions,
   TrackedRichContentMutationOptions,
@@ -576,6 +579,7 @@ import {
   executeTablesSortOp,
   executeRowLocatorOp,
   executeCellOrTableScopedCellLocatorOp,
+  normalizeInsertRowAtTableEdge,
   executeDocumentLevelTableOp,
   normalizeTablesSplitInput,
   executeTablesApplyStyle,
@@ -997,6 +1001,16 @@ import type {
   AnchoredMetadataMutationResult,
   AnchoredMetadataResolveInfo,
 } from './metadata/anchored-metadata.types.js';
+import type { DocumentPropertiesApi, DocumentPropertiesAdapter } from './document-properties/document-properties.js';
+import {
+  executeDocumentPropertiesGet,
+  executeDocumentPropertiesUpdate,
+} from './document-properties/document-properties.js';
+import type {
+  DocumentProperties,
+  DocumentPropertiesUpdateInput,
+  DocumentPropertiesUpdateResult,
+} from './document-properties/document-properties.types.js';
 import type { ProtectionApi, ProtectionAdapter } from './protection/protection.js';
 import {
   executeProtectionGet,
@@ -1242,14 +1256,21 @@ export type { ExtractAdapter, ExtractInput } from './extract/extract.js';
 export type {
   WriteAdapter,
   WriteRequest,
+  FieldRebuildOptions,
   RichContentMutationOptions,
   TrackedAttribution,
   TrackedRichContentMutationOptions,
   TrackedTextMutationOptions,
+  TrackedInsertionMutationOptions,
+  InsertionMutationOptions,
   TextMutationOptions,
 } from './write/write.js';
 export type { OperationCancellation, OperationCancellationCode } from './write/operation-cancellation.js';
-export { HISTORY_EXCLUSION_UNSUPPORTED_OPERATIONS, validateContentWriteHistoryOptions } from './write/write.js';
+export {
+  HISTORY_EXCLUSION_UNSUPPORTED_OPERATIONS,
+  validateContentControlLockHistory,
+  validateContentWriteHistoryOptions,
+} from './write/write.js';
 export {
   OperationCancellationError,
   assertOperationCanStart,
@@ -1505,6 +1526,12 @@ export type {
   CustomXmlPartsAdapter,
 } from './customXml/customXml.js';
 export type { AnchoredMetadataApi, AnchoredMetadataAdapter } from './metadata/anchored-metadata.js';
+export {
+  snapshotDocumentPropertiesUpdateInput,
+  validateDocumentPropertiesUpdateInput,
+} from './document-properties/document-properties.js';
+export type { DocumentPropertiesApi, DocumentPropertiesAdapter } from './document-properties/document-properties.js';
+export type * from './document-properties/document-properties.types.js';
 export type { ProtectionApi, ProtectionAdapter } from './protection/protection.js';
 export * from './protection/protection.types.js';
 export type { PermissionRangesApi, PermissionRangesAdapter } from './permission-ranges/permission-ranges.js';
@@ -1517,8 +1544,6 @@ export {
   executeClipboardInsert,
   executeClipboardSerializeSelection,
 } from './clipboard/clipboard.js';
-// Clipboard types are already re-exported via `./types/index.js` above; a
-// second `export * from './types/clipboard.js'` duplicates every name.
 export type { CrossRefsApi, CrossRefsAdapter } from './cross-refs/cross-refs.js';
 export type { IndexApi, IndexAdapter } from './index/index.js';
 export type { CaptionsApi, CaptionsAdapter } from './captions/captions.js';
@@ -1548,7 +1573,6 @@ export type {
   CreateTableOfContentsResult,
   CreateTableOfContentsSuccess,
   CreateTableOfContentsFailure,
-  // TC entry types
   TocEntryAddress,
   TocEntryInsertionTarget,
   TocMarkEntryInput,
@@ -1594,6 +1618,7 @@ export type {
   ContentControlsPatchInput,
   ContentControlsSetLockModeInput,
   ContentControlsSetTypeInput,
+  ContentControlRun,
   ContentControlsGetContentInput,
   ContentControlsGetContentResult,
   ContentControlsReplaceContentInput,
@@ -1905,6 +1930,7 @@ export type {
 } from './sections/sections.types.js';
 export type {
   CommentsCreateReceipt,
+  CommentsPatchReceipt,
   CommentsCreateInput,
   CommentCreateAttributionInput,
   CommentsPatchInput,
@@ -1912,11 +1938,9 @@ export type {
   CommentsAdapter,
   CommentsApi,
   GetCommentInput,
-  // Tracked-change comment target convenience.
   TrackedChangeCommentTarget,
   TrackedChangeCommentTargetSide,
   TextSearchCommentTarget,
-  // Legacy input types: exported for internal adapter use, not part of the contract.
   AddCommentInput,
   EditCommentInput,
   ReplyToCommentInput,
@@ -1956,7 +1980,6 @@ export {
   executeBlocksMerge,
   executeBlocksMove,
 } from './blocks/blocks.js';
-// v2 list operation execute wrappers + v1 indent / outdent.
 export {
   executeListsIndent,
   executeListsOutdent,
@@ -1967,6 +1990,7 @@ export {
   executeListsRemoveV2,
 } from './lists/lists.js';
 export { DocumentApiValidationError } from './errors.js';
+export { executeContentControlsGetContent } from './content-controls/content-controls.js';
 export { textReceiptToSDReceipt, buildStructuralReceipt } from './receipt-bridge.js';
 export type { MutationReceiptBridgeContext, StructuralReceiptParams } from './receipt-bridge.js';
 export { isBlockNodeAddress } from './validation-primitives.js';
@@ -1979,7 +2003,13 @@ export type {
   NativeOoxmlInsertInput,
   LegacyInsertInput,
 } from './insert/insert.js';
-export { isStructuralInsertInput } from './insert/insert.js';
+export {
+  isStructuralInsertInput,
+  isTemporaryBlockInsertInput,
+  isTemporaryPlainTextInsertInput,
+  TEMPORARY_OPERATION_SUPPORT_MESSAGE,
+  temporaryBlockInsertNativeEditConflict,
+} from './insert/insert.js';
 export type {
   ReplaceInput,
   TextReplaceInput,
@@ -2083,7 +2113,10 @@ export interface MutationsApi {
    * Apply an atomic plan. `options` configures cancellation or supported history
    * exclusion and is not part of the plan payload.
    */
-  apply(input: MutationsApplyInput, options?: OperationCancellation & { addToHistory?: boolean }): Promise<PlanReceipt>;
+  apply(
+    input: MutationsApplyInput,
+    options?: OperationCancellation & Pick<RevisionGuardOptions, 'changeTag'> & { addToHistory?: boolean },
+  ): Promise<PlanReceipt>;
 }
 export interface RangesApi {
   resolve(input: ResolveRangeInput): ResolveRangeOutput;
@@ -2176,6 +2209,10 @@ export interface DocumentApiSurface {
    * Insert content at a target location.
    * If target is omitted, inserts at the end of the document.
    */
+  insert(
+    input: PlainTextInsertInput,
+    options: TrackedInsertionMutationOptions & OperationCancellation,
+  ): SDMutationReceipt;
   insert(input: InsertInput, options: TrackedRichContentMutationOptions & OperationCancellation): SDMutationReceipt;
   insert(input: InsertInput, options?: RichContentMutationOptions & OperationCancellation): SDMutationReceipt;
   /**
@@ -2328,6 +2365,7 @@ export interface DocumentApiSurface {
    */
   history: HistoryApi;
   changes: ChangesApi;
+  documentProperties: DocumentPropertiesApi;
   /**
    * Document-level protection state and editing restriction operations.
    */
@@ -2431,6 +2469,7 @@ export interface DocumentApiAdapters {
   export?: ExportAdapter;
   history: HistoryAdapter;
   changes?: ChangesAdapter;
+  documentProperties?: DocumentPropertiesAdapter;
   protection: ProtectionAdapter;
   permissionRanges: PermissionRangesAdapter;
   /** Custom XML Data Storage Part operations. Optional; not all engines support custom XML. */
@@ -2441,32 +2480,6 @@ export interface DocumentApiAdapters {
    */
   metadata?: AnchoredMetadataAdapter;
 }
-/**
- * Creates a Document API instance from the provided adapters.
- *
- * @param adapters - Engine-specific adapters (find, getNode, comments, write, format, trackChanges, create, lists, tables).
- * @returns A {@link DocumentApi} instance.
- *
- * @example
- * ```ts
- * const api = createDocumentApi(adapters);
- *
- * const match = api.query.match({
- *   select: { type: 'node', nodeType: 'heading' },
- *   require: 'first',
- * });
- *
- * const address = match.items?.[0]?.address;
- * if (address) {
- *   const nodeResult = api.getNode(address);
- *   console.log(nodeResult.node.kind);
- * }
- * ```
- */
-/**
- * Validates and normalizes query.match input: accepts canonical QueryMatchInput
- * or a flat TextSelector/NodeSelector shorthand.
- */
 function executeQueryMatch(
   adapter: { match(input: QueryMatchInput): QueryMatchOutput },
   input: QueryMatchInput | TextSelector | NodeSelector,
@@ -2564,7 +2577,6 @@ function buildFormatInlineAliasApi(adapter: SelectionMutationAdapter): FormatInl
     }),
   ) as FormatInlineAliasApi;
 }
-/** Namespace prefixes whose operations are gated on optional adapter presence. */
 const ADAPTER_GATED_PREFIXES = [
   'bookmarks',
   'footnotes',
@@ -2580,22 +2592,12 @@ const ADAPTER_GATED_PREFIXES = [
   'changes',
 ] as const;
 
-/**
- * Operations gated on one optional *method* of a namespace adapter that is
- * itself present, so {@link ADAPTER_GATED_PREFIXES} cannot reach them.
- *
- * Without this the snapshot advertises an operation whose only possible answer
- * is `CAPABILITY_UNAVAILABLE`, and a caller selecting capabilities from it
- * picks an operation that cannot run. Only operations this package adds are
- * listed: changing what an already-shipped operation advertises is a separate
- * change, not a side effect of this one.
- */
 const HOOK_GATED_OPERATIONS: ReadonlyArray<{
   readonly operationId: OperationId;
   readonly hasHook: (adapters: DocumentApiAdapters) => boolean;
-  // Optional chaining despite the required type: the namespace loop above
-  // tolerates a missing adapter, and a JavaScript host can pass one.
 }> = [
+  { operationId: 'documentProperties.get', hasHook: (a) => typeof a.documentProperties?.get === 'function' },
+  { operationId: 'documentProperties.update', hasHook: (a) => typeof a.documentProperties?.update === 'function' },
   { operationId: 'format.paragraph.applyBatch', hasHook: (adapters) => !!adapters.paragraphs?.applyBatch },
   { operationId: 'styles.create', hasHook: (a) => typeof a.styles?.create === 'function' },
   { operationId: 'format.readSelection', hasHook: (a) => typeof a.selectionMutation?.readSelection === 'function' },
@@ -2675,7 +2677,6 @@ function installCapabilityPreflight(api: DocumentApi, adapter: CapabilitiesAdapt
   }
 }
 
-/** Capture tags in each call closure, including asynchronous calls that settle out of order. */
 function installMutationCorrelation(api: DocumentApi): void {
   for (const operationId of OPERATION_IDS) {
     if (!OPERATION_DEFINITIONS[operationId].metadata.mutates || operationId.startsWith('history.')) continue;
@@ -2706,7 +2707,6 @@ function installMutationCorrelation(api: DocumentApi): void {
           typeof result.txId === 'string' &&
           !('changed' in result && result.changed === false)
         ) {
-          // Retain the original receipt identity and its private render sidecar.
           (result as { changeTag?: string }).changeTag = tag;
         }
         return result;
@@ -2723,7 +2723,6 @@ export function createDocumentApi(adapters: DocumentApiAdapters): DocumentApi {
   const rawCapFn = () => executeCapabilities(adapters.capabilities);
   const capFn = (): DocumentApiCapabilities => {
     const caps = rawCapFn();
-    // Gate operations on adapter presence: mark unavailable when namespace adapter is missing.
     for (const ns of ADAPTER_GATED_PREFIXES) {
       if (adapters[ns]) continue;
       const prefix = `${ns}.`;
@@ -2736,11 +2735,8 @@ export function createDocumentApi(adapters: DocumentApiAdapters): DocumentApi {
         cap.reasons = [...(cap.reasons ?? []), 'NAMESPACE_UNAVAILABLE'];
       }
     }
-    // Then the same gate one level down, for a hook rather than a namespace.
     for (const { operationId, hasHook } of HOOK_GATED_OPERATIONS) {
       if (hasHook(adapters)) continue;
-      // An engine older than the operation reports no entry for it at all,
-      // which already says unavailable; there is nothing to correct.
       const cap = caps.operations[operationId];
       if (!cap) continue;
       cap.available = false;
@@ -2816,7 +2812,7 @@ export function createDocumentApi(adapters: DocumentApiAdapters): DocumentApi {
       create(input: CommentsCreateInput, options?: RevisionGuardOptions): CommentsCreateReceipt {
         return executeCommentsCreate(adapters.comments, input, options);
       },
-      patch(input: CommentsPatchInput, options?: RevisionGuardOptions): Receipt {
+      patch(input: CommentsPatchInput, options?: RevisionGuardOptions): CommentsPatchReceipt {
         return executeCommentsPatch(adapters.comments, input, options);
       },
       delete(input: CommentsDeleteInput, options?: RevisionGuardOptions): Receipt {
@@ -2831,7 +2827,7 @@ export function createDocumentApi(adapters: DocumentApiAdapters): DocumentApi {
     },
     insert(
       input: InsertInput,
-      options?: (RichContentMutationOptions | TrackedRichContentMutationOptions) & OperationCancellation,
+      options?: (RichContentMutationOptions | TrackedInsertionMutationOptions) & OperationCancellation,
     ): SDMutationReceipt {
       return executeInsert(adapters.selectionMutation, adapters.write, input, options);
     },
@@ -3005,7 +3001,7 @@ export function createDocumentApi(adapters: DocumentApiAdapters): DocumentApi {
       },
     },
     create: {
-      paragraph(input: CreateParagraphInput, options?: MutationOptions): CreateParagraphResult {
+      paragraph(input: CreateParagraphInput, options?: InsertionMutationOptions): CreateParagraphResult {
         return executeCreateParagraph(adapters.create, input, options);
       },
       heading(input: CreateHeadingInput, options?: MutationOptions): CreateHeadingResult {
@@ -3176,7 +3172,6 @@ export function createDocumentApi(adapters: DocumentApiAdapters): DocumentApi {
       convertToText(input: ListsConvertToTextInput, options?: MutationOptions): ListsConvertToTextResult {
         return executeListsConvertToText(adapters.lists, input, options);
       },
-      // SD-1973 formatting operations
       applyTemplate(input: ListsApplyTemplateInput, options?: MutationOptions): ListsMutateItemResult {
         return executeListsApplyTemplate(adapters.lists, input, options);
       },
@@ -3216,7 +3211,6 @@ export function createDocumentApi(adapters: DocumentApiAdapters): DocumentApi {
       setType(input: ListsSetTypeInput, options?: MutationOptions): ListsMutateItemResult {
         return executeListsSetType(adapters.lists, input, options);
       },
-      // SD-2025 user-facing operations
       getStyle(input: ListsGetStyleInput): ListsGetStyleResult {
         return executeListsGetStyle(adapters.lists, input);
       },
@@ -3238,7 +3232,6 @@ export function createDocumentApi(adapters: DocumentApiAdapters): DocumentApi {
       setLevelLayout(input: ListsSetLevelLayoutInput, options?: MutationOptions): ListsMutateItemResult {
         return executeListsSetLevelLayout(adapters.lists, input, options);
       },
-      // v2 numbering-aware list operations.
       getState(input: ListsGetStateInput): ListsGetStateResult {
         return executeListsGetState(adapters.lists, input);
       },
@@ -3359,7 +3352,7 @@ export function createDocumentApi(adapters: DocumentApiAdapters): DocumentApi {
         return executeRowLocatorOp(
           'tables.insertRow',
           adapters.tables.insertRow.bind(adapters.tables),
-          input,
+          normalizeInsertRowAtTableEdge(input),
           options,
           { allowAppendShorthand: true },
         );
@@ -3983,7 +3976,7 @@ export function createDocumentApi(adapters: DocumentApiAdapters): DocumentApi {
       parse(payload: ClipboardPayload, options?: ClipboardParseOptions): ClipboardParseResult {
         return executeClipboardParse(requireAdapter(adapters.clipboard, 'clipboard'), payload, options);
       },
-      insert(input: ClipboardInsertInput, options?: MutationOptions): ClipboardInsertResult {
+      insert(input: ClipboardInsertInput, options?: InsertionMutationOptions): ClipboardInsertResult {
         return executeClipboardInsert(requireAdapter(adapters.clipboard, 'clipboard'), input, options);
       },
       serializeSelection(input?: ClipboardSerializeInput): ClipboardSerializeResult {
@@ -4000,7 +3993,7 @@ export function createDocumentApi(adapters: DocumentApiAdapters): DocumentApi {
       insert(input: CrossRefInsertInput, options?: MutationOptions): CrossRefMutationResult {
         return executeCrossRefsInsert(requireAdapter(adapters.crossRefs, 'crossRefs'), input, options);
       },
-      rebuild(input: CrossRefRebuildInput, options?: MutationOptions): CrossRefMutationResult {
+      rebuild(input: CrossRefRebuildInput, options?: FieldRebuildOptions): CrossRefMutationResult {
         return executeCrossRefsRebuild(requireAdapter(adapters.crossRefs, 'crossRefs'), input, options);
       },
       remove(input: CrossRefRemoveInput, options?: MutationOptions): CrossRefMutationResult {
@@ -4074,7 +4067,7 @@ export function createDocumentApi(adapters: DocumentApiAdapters): DocumentApi {
       insert(input: FieldInsertInput, options?: MutationOptions): FieldMutationResult {
         return executeFieldsInsert(requireAdapter(adapters.fields, 'fields'), input, options);
       },
-      rebuild(input: FieldRebuildInput, options?: MutationOptions): FieldMutationResult {
+      rebuild(input: FieldRebuildInput, options?: FieldRebuildOptions): FieldMutationResult {
         return executeFieldsRebuild(requireAdapter(adapters.fields, 'fields'), input, options);
       },
       remove(input: FieldRemoveInput, options?: MutationOptions): FieldMutationResult {
@@ -4242,7 +4235,7 @@ export function createDocumentApi(adapters: DocumentApiAdapters): DocumentApi {
       },
       apply(
         input: MutationsApplyInput,
-        options?: OperationCancellation & { addToHistory?: boolean },
+        options?: OperationCancellation & Pick<RevisionGuardOptions, 'changeTag'> & { addToHistory?: boolean },
       ): Promise<PlanReceipt> {
         rejectMutationPlanAuthorOptions(options);
         assertOperationCanStart(options);
@@ -4302,6 +4295,18 @@ export function createDocumentApi(adapters: DocumentApiAdapters): DocumentApi {
       },
       snapshot(input?: ChangesSnapshotInput): Promise<ChangesSnapshotResult> {
         return executeChangesSnapshot(adapters.changes, input);
+      },
+    },
+    documentProperties: {
+      get(): DocumentProperties {
+        return executeDocumentPropertiesGet(requireAdapter(adapters.documentProperties, 'documentProperties'));
+      },
+      update(input: DocumentPropertiesUpdateInput, options?: MutationOptions): DocumentPropertiesUpdateResult {
+        return executeDocumentPropertiesUpdate(
+          requireAdapter(adapters.documentProperties, 'documentProperties'),
+          input,
+          options,
+        );
       },
     },
     protection: {
@@ -4381,8 +4386,6 @@ export function createDocumentApi(adapters: DocumentApiAdapters): DocumentApi {
       if (!Object.prototype.hasOwnProperty.call(dispatch, request.operationId)) {
         throw new Error(`Unknown operationId: "${request.operationId}"`);
       }
-      // Safe: InvokeRequest<T> provides caller-side type safety.
-      // Dynamic callers accept adapter-level validation.
       const handler = dispatch[request.operationId] as unknown as (input: unknown, options?: unknown) => unknown;
       return handler(request.input, request.options);
     },

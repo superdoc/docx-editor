@@ -99,9 +99,6 @@ describe('RTL date parity', () => {
     expect(span?.textContent).toBe(runText);
   });
 
-  // Mixed runs remain separate spans. In RTL paragraphs we now avoid forcing
-  // per-run dir="rtl" for plain Latin/digit tokens, so numeric rtl-tagged runs
-  // can inherit paragraph direction without isolated run reordering.
   it('paints mixed rtl + ltr runs on the same line as separate spans with date-only ltr override', () => {
     const blockId = 'mixed';
     const ltrText = '-03-23';
@@ -146,8 +143,6 @@ describe('RTL date parity', () => {
     expect(spans[1].textContent).toBe(rtlText);
   });
 
-  // Rtl-tagged numeric runs in RTL paragraphs do not force dir="rtl" anymore.
-  // This avoids undesired token inversion in mixed header/footer runs like "copy 2".
   it('does not force per-run rtl dir for non-date numeric runs in RTL paragraphs', () => {
     const blockId = 'rtl-numeric';
     const runText = '2026';
@@ -170,9 +165,6 @@ describe('RTL date parity', () => {
     expect(span?.textContent).not.toContain('\u200F');
   });
 
-  // SD-3098: non-rtl plain text in RTL paragraphs must NOT get dir="ltr"
-  // (only date-like non-rtl runs get the LTR force). Otherwise we'd override
-  // browser bidi everywhere and break legitimate Hebrew/Arabic-only paragraphs.
   it('leaves non-rtl plain text runs without a dir attribute', () => {
     const blockId = 'plain';
     const runText = 'Hello world';

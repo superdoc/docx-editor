@@ -1,10 +1,3 @@
-/**
- * Shared leaf types for operation metadata.
- *
- * This file is the bottom of the contract import DAG: it imports only
- * from `../types/receipt.js` and has no contract-internal dependencies.
- */
-
 import type { ReceiptFailureCode } from '../types/receipt.js';
 
 export const OPERATION_IDEMPOTENCY_VALUES = ['idempotent', 'conditional', 'non-idempotent'] as const;
@@ -34,17 +27,14 @@ export const PRE_APPLY_THROW_CODES = [
   'INVALID_INSERTION_CONTEXT',
   'DOCUMENT_IDENTITY_CONFLICT',
   'INTERNAL_ERROR',
-  // SDM/1 structural throw codes
   'ADDRESS_STALE',
   'DUPLICATE_ID',
   'INVALID_CONTEXT',
   'RAW_MODE_REQUIRED',
   'PRESERVE_ONLY_VIOLATION',
   'CAPABILITY_UNSUPPORTED',
-  // SD-2070 content controls throw codes
   'LOCK_VIOLATION',
   'TYPE_MISMATCH',
-  // Story-scoped throw codes
   'STORY_NOT_FOUND',
   'STORY_MISMATCH',
   'STORY_NOT_SUPPORTED',
@@ -68,23 +58,6 @@ export interface CommandStaticMetadata {
   trackedSupport: OperationTrackedSupport;
   /** @deprecated Use `trackedSupport === 'always'`. */
   supportsTrackedMode: boolean;
-  /**
-   * Tracked mode is permitted for *some* targets of this operation but cannot
-   * be promised statically, because whether it applies depends on the document
-   * state at the target — not on the operation itself.
-   *
-   * Set this only when `supportsTrackedMode` is `false`. It does not advertise
-   * tracked support: capability reporting still reports `tracked: false`,
-   * because the operation cannot guarantee a reviewable revision. What it does
-   * is stop transports from rejecting a tracked call on static metadata alone,
-   * so the engine adapter gets to resolve the target and make the real
-   * decision — succeeding where the context allows it and otherwise failing
-   * closed with `CAPABILITY_UNAVAILABLE`, exactly as an unsupported operation
-   * would.
-   *
-   * Without this, an adapter-level contextual allowance is unreachable from
-   * any transport that gates on the contract (see `tables.setCellText`).
-   */
   /** @deprecated Use `trackedSupport === 'conditional'`. */
   supportsConditionalTrackedMode?: boolean;
   possibleFailureCodes: readonly ReceiptFailureCode[];

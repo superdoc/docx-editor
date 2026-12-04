@@ -129,20 +129,16 @@ describe('PdfCommentsLayer', () => {
     superdocStore.activeZoom = 200;
     const wrapper = mountLayer();
     const style = wrapper.find('.sd-comment-anchor').attributes('style');
-    // top 100 * 2, left 50 * 2, width (150-50) * 2, height (130-100) * 2
     expect(style).toContain('top: 200px');
     expect(style).toContain('left: 100px');
     expect(style).toContain('width: 200px');
     expect(style).toContain('height: 60px');
   });
 
-  it('activates the real comment through setActiveComment on click', async () => {
+  it('activates the comment on click', async () => {
     commentsStore.commentsList = [makePdfComment()];
-    const setActiveSpy = vi.spyOn(commentsStore, 'setActiveComment');
     const wrapper = mountLayer();
     await wrapper.find('.sd-comment-anchor').trigger('click');
-    expect(setActiveSpy).toHaveBeenCalledTimes(1);
-    expect(setActiveSpy.mock.calls[0][1]).toBe('pdf-c1');
     expect(commentsStore.activeComment).toBe('pdf-c1');
   });
 

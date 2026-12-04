@@ -1,12 +1,3 @@
-/**
- * Editor-neutral normalize layer.
- *
- * Maps the typed style-engine `ParagraphProperties` / `RunProperties` into
- * the visual subset of `@superdoc/contracts` `ParagraphAttrs` / `TextRun`
- * that the v2 review-layout adapter can safely emit without depending on
- * ProseMirror or v1 editor runtime.
- */
-
 export { normalizeParagraphAttrsFromOoxml } from './paragraph-attrs.js';
 export { normalizeRunAttrsFromOoxml, splitEastAsianFontSegments, type NormalizeRunAttrsContext } from './run-attrs.js';
 export type { TextRunStyleAttrs, ParagraphAttrs } from './types.js';

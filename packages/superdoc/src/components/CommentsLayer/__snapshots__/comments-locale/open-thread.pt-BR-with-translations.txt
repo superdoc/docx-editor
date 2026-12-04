@@ -1,0 +1,3 @@
+div.comments-dialog lang="pt-BR" role="dialog" aria-label="Comentário de Alice"
+  div.comment lang="" "Revisar a cláusula 4"
+  button.reply-pill "Escreva uma resposta"

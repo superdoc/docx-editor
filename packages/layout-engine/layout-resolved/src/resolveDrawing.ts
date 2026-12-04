@@ -1,14 +1,10 @@
 import type { DrawingFragment, ResolvedDrawingItem } from '@superdoc/contracts';
 import { requireResolvedBlockAndMeasure, type BlockMapEntry } from './resolvedBlockLookup.js';
 
-/** Mirrors fragmentKey() for drawing fragments. */
 function resolveDrawingFragmentId(fragment: DrawingFragment): string {
   return `drawing:${fragment.blockId}:${fragment.x}:${fragment.y}`;
 }
 
-/**
- * Resolves a drawing fragment into a ResolvedDrawingItem with the pre-extracted DrawingBlock.
- */
 export function resolveDrawingItem(
   fragment: DrawingFragment,
   fragmentIndex: number,

@@ -61,6 +61,22 @@
   max-width: 41.25rem;
 }
 
+.page:has(:global(.sd-wordcompat)) {
+  --fd-page-width: 100%;
+}
+
+.page:has(:global(.sd-wordcompat)) .header {
+  margin-bottom: 1.25rem;
+}
+
+.body:has(:global(.sd-wordcompat)) {
+  max-width: none;
+}
+
+.body:has(:global(.sd-wordcompat)) > :not(:global(.sd-wordcompat)) {
+  max-width: 41.25rem;
+}
+
 .body :global(h2) {
   margin-top: 2.75rem;
   font-size: 1.375rem;
@@ -78,6 +94,18 @@
 .body :global(a) {
   text-decoration-color: var(--sd-blue-200);
   text-underline-offset: 0.2em;
+}
+
+.description a {
+  color: inherit;
+  text-decoration-line: underline;
+  text-decoration-color: var(--sd-blue-200);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 0.2em;
+}
+
+.description a:hover {
+  text-decoration-color: var(--sd-blue);
 }
 
 .body :global(:not(pre) > code) {

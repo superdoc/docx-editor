@@ -1,10 +1,3 @@
-/**
- * Consumer typecheck: canonical Editor interaction capabilities.
- *
- * The input keeps comment actions separate from tracked-change decisions. The
- * resolved getter exposes the canonical fields and the deprecated booleans
- * retained for existing custom interfaces.
- */
 import type {
   CommentInteractionConfig,
   CommentInteractionLevel,

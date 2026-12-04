@@ -1,9 +1,3 @@
-/**
- * Helper to patch a jsdom document with a node-canvas powered context.
- * Call once during headless bootstrap so downstream measurer code can
- * rely on `document.createElement('canvas')`.
- */
-
 type CanvasConstructor = new (
   width?: number,
   height?: number,
@@ -39,7 +33,7 @@ export function installNodeCanvasPolyfill({
   };
 
   if (proto[PATCHED_FLAG]) {
-    return; // already patched
+    return;
   }
 
   const originalGetContext = proto.getContext;

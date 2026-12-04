@@ -1,10 +1,3 @@
-/**
- * Editor-neutral layout identity primitives (prep-001) — contract tests.
- *
- * These tests pin the additive substrate so v1 fixtures cannot quietly
- * lose `pmStart`/`pmEnd` fields and future producers cannot break the
- * editor-neutral shape used by downstream surfaces.
- */
 import { describe, expect, it } from 'vite-plus/test';
 import {
   LAYOUT_BOUNDARY_SCHEMA,
@@ -28,8 +21,6 @@ describe('layout-identity (prep-001)', () => {
   });
 
   it('falls back to unknown when a named story has no id', () => {
-    // Empty id is not a useful story handle; reject rather than silently
-    // shipping `{kind:'header', id:''}` to consumers.
     expect(namedStoryLocator('header', '')).toEqual({ kind: 'unknown' });
   });
 
@@ -139,9 +130,6 @@ describe('layout-identity (prep-001)', () => {
   });
 
   it('keeps neutral identity optional on Fragment shapes', () => {
-    // Compile-time intent: ParaFragment / TableFragment should still type-check
-    // without `layoutSourceIdentity` so v1 fixtures (and existing tests) stay
-    // valid.
     const para: ParaFragment = {
       kind: 'para',
       blockId: '0-paragraph',
@@ -164,7 +152,6 @@ describe('layout-identity (prep-001)', () => {
 
     expect(para.layoutSourceIdentity).toBeUndefined();
     expect(table.layoutSourceIdentity).toBeUndefined();
-    // pmStart / pmEnd remain available alongside the neutral substrate.
     expect('pmStart' in para).toBe(false);
     expect('pmEnd' in para).toBe(false);
   });

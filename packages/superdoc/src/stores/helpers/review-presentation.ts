@@ -54,7 +54,7 @@ export type ReviewContextInput = {
   retainedThreadIds: string[];
   visibility: { comments: boolean; trackedChanges: boolean };
   viewport: ReviewViewport;
-  pending: { anchorTop: number | null; height: number } | null;
+  pending: { anchorTop: number | null; height: number; pageIndex?: number | null } | null;
   measurements: { instanceId: string; rowVersion: number; height: number; fontRevision?: number }[];
 };
 

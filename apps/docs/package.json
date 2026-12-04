@@ -14,6 +14,9 @@
     "generate:routes": "pnpm generate:reference && node scripts/redirects.mts routes",
     "generate:fixtures": "node scripts/build-getting-started-fixture.mts && node scripts/build-quickstart-fixture.mts && node scripts/build-demo-fixtures.mts",
     "check:fixtures": "node scripts/check-fixtures.mts",
+    "check:generated": "node scripts/check-generated.mts",
+    "check:format": "pnpm -w exec vp fmt --check apps/docs",
+    "lint": "pnpm -w exec vp lint apps/docs",
     "generate:migration-catalog": "tsx scripts/generate-migration-catalog.ts",
     "sync:runtime": "node scripts/sync-editor-demo-runtime.mts",
     "check:runtime": "node scripts/sync-editor-demo-runtime.mts --check",
@@ -28,6 +31,8 @@
     "test:fixtures": "node --test tests/fixtures.test.mts",
     "test:links": "node --test tests/link-checker.test.mts",
     "test:redirects": "node --test tests/redirects.test.mts tests/deployed-redirects.test.mts",
+    "test:collaboration": "node scripts/test-collaboration-server.mts",
+    "test:verify-tools": "node --test tests/check-generated.test.mts tests/test-collaboration-server.test.mts",
     "test:migration-snippets:contract": "node scripts/verify-migration-snippets.mts && MIGRATION_SNIPPETS_CONTRACT_ONLY=1 node scripts/execute-migration-snippets.mts",
     "typecheck": "pnpm sync:runtime && pnpm generate:reference && fumadocs-mdx && tsc --noEmit && tsc -p tsconfig.scripts.json && tsc -p tsconfig.headless-snippets.json && pnpm typecheck:rust",
     "typecheck:rust": "node scripts/check-rust-snippets.mts",
@@ -36,7 +41,9 @@
     "generate:v1-redirects": "node scripts/v1-routes.mts generate",
     "verify:v1-routes": "node scripts/verify-route-matrix.mts",
     "verify:not-found": "node scripts/verify-not-found.mts",
-    "verify:demos": "node scripts/verify-demos.mts"
+    "verify:demos": "node scripts/verify-demos.mts",
+    "verify": "pnpm check:generated && pnpm test:verify-tools && pnpm check:fixtures && pnpm typecheck && pnpm test:collaboration && pnpm test:content && pnpm test:fixtures && pnpm test:migration-catalog && pnpm test:migration-explorer && pnpm test:migration-explorer-contrast && pnpm test:migration-snippets:contract && pnpm test:links && pnpm test:redirects && pnpm test:github-stars && pnpm check:v1-routes && pnpm test:v1-routes && pnpm lint && pnpm check:format",
+    "verify:site": "pnpm build && pnpm check:links && pnpm check:redirects && pnpm test:export && pnpm test:migration-agent-prompt"
   },
   "dependencies": {
     "@fontsource/inter": "catalog:",

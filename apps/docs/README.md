@@ -10,6 +10,6 @@ Documentation published before it is served by a frozen archive at
 toolchain. This checks the examples against workspace types; running them against
 the published crate and its native runtime is separate verification.
 
-Generated reference pages, schemas, and models are not committed. Development, build, content-test, and typecheck commands regenerate them before use.
+`generated/` is committed, and `check:generated` fails, naming each file, when `generate:reference` changes one or stops writing one; `theme-token-index.json` there comes from outside this app. The Document API reference pages, schemas, and model are not committed; development, build, test, and typecheck commands regenerate them. `pnpm --filter @superdoc/docs verify` runs every check that needs no build, and `verify:site` builds the site and checks it.
 
 Read `DESIGN.md` before changing the visual system and `V1-ARCHIVE.md` before touching route dispositions.

@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import type { TestContext } from 'node:test';
 import { Window, type HTMLButtonElement, type HTMLElement } from 'happy-dom';
 import { createElement, type ReactNode } from 'react';
-import { importWithFakes, setGlobals, type Fakes } from './snippet-modules.mts';
+import { importWithFakes, setGlobals } from './snippet-modules.mts';
+import type { FakeModules, RuntimeStub } from './superdoc-fakes.mts';
 import { htmlElement, interact } from './selection-prompt.mts';
 
 export type DemoPage = {
@@ -18,8 +19,8 @@ const waitDeadlineMs = 5000;
 export type DemoOptions = {
   url: URL;
   component: string;
-  runtime: (window: Window) => unknown;
-  fakes?: Fakes;
+  runtime: (window: Window) => RuntimeStub;
+  fakes?: FakeModules;
   props?: Record<string, unknown>;
 };
 

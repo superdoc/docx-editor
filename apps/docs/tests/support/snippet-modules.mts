@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 import type { TestContext } from 'node:test';
+import type { FakeModules } from './superdoc-fakes.mts';
 
 export type ModuleExports = Record<string, unknown>;
-export type Fakes = Record<string, ModuleExports>;
 export type Callable = (...args: unknown[]) => unknown;
 
 const FAKE_SCHEME = 'docs-test-fake:';
@@ -50,16 +50,17 @@ registerHooks({
   },
 });
 
-export async function importWithFakes(url: URL, fakes: Fakes = {}): Promise<ModuleExports> {
+export async function importWithFakes(url: URL, fakes: FakeModules = {}): Promise<ModuleExports> {
   generation += 1;
   const instance = String(generation);
   fakesByInstance.set(
     instance,
     new Map(
-      Object.entries(fakes).map(([specifier, exports]) => {
+      Object.entries(fakes).flatMap(([specifier, exports]) => {
+        if (exports === undefined) return [];
         const id = `${instance}/${specifier}`;
         registry.set(id, exports);
-        return [specifier, id];
+        return [[specifier, id]];
       }),
     ),
   );

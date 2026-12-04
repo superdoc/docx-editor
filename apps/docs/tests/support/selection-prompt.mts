@@ -4,11 +4,28 @@ import type { TestContext } from 'node:test';
 import { Window, type Element, type HTMLElement } from 'happy-dom';
 import { act, createElement, useSyncExternalStore, type ReactNode } from 'react';
 import { importWithFakes, setGlobals } from './snippet-modules.mts';
+import { runtimeStub, type RuntimeStubUi, type SuperDocOptions } from './superdoc-fakes.mts';
 
 export type Rect = { left: number; top: number; right: number; bottom: number; width: number; height: number };
-export type SelectionAddress = { selectionTarget: unknown } | { target: unknown };
+type SelectionHandle = RuntimeStubUi['selection'];
+type Slice = ReturnType<SelectionHandle['getSnapshot']>;
+type Capture = Exclude<ReturnType<SelectionHandle['capture']>, null>;
+type SelectionListener = Parameters<SelectionHandle['observe']>[0];
+export type SelectionAddress = Required<Pick<Capture, 'selectionTarget'>> | Required<Pick<Capture, 'target'>>;
 export type SelectionPromptSurface = 'Vanilla' | 'React' | 'Demo';
 export type PromptControl = 'action' | 'close' | 'question';
+
+export function selectionRange(from: number, to: number): Exclude<Capture['selectionTarget'], undefined> {
+  return {
+    kind: 'selection',
+    start: { kind: 'text', blockId: 'p1', offset: from },
+    end: { kind: 'text', blockId: 'p1', offset: to },
+  };
+}
+
+export function textRange(from: number, to: number): Exclude<Capture['target'], undefined> {
+  return { kind: 'text', segments: [{ blockId: 'p1', range: { start: from, end: to } }] };
+}
 
 export function rect(left: number, top: number, width = 20, height = 20): Rect {
   return { left, top, right: left + width, bottom: top + height, width, height };
@@ -22,32 +39,30 @@ const vanillaControls: Record<PromptControl, string> = {
   question: '#selection-question',
 };
 
-type Slice = { status: 'ready'; empty: boolean; quotedText: string };
-type Capture = SelectionAddress & { quotedText: string; capturedAt: number };
-
 export function createFakeSelectionUi(host: Element) {
   let slice: Slice = { status: 'ready', empty: true, quotedText: '' };
   let capture: Capture | null = null;
   let painted: Rect[] = [rect(200, 200)];
   let capturedAt = 0;
-  const selectionListeners = new Set<(slice: Slice) => void>();
+  const selectionListeners = new Set<SelectionListener>();
   const viewportListeners = new Set<() => void>();
-  const ui = {
+  const ui: Pick<RuntimeStubUi, 'selection' | 'viewport'> = {
     selection: {
       getSnapshot: () => slice,
-      observe(listener: (slice: Slice) => void) {
+      observe(listener) {
         selectionListeners.add(listener);
         return () => selectionListeners.delete(listener);
       },
       capture: () => capture,
       restore: () => ({ success: true }),
+      apply: () => ({ ok: true }),
     },
     viewport: {
       getRect: () =>
         painted.length > 0
           ? { found: true, rect: painted[0], rects: painted }
-          : { found: false, rect: null, rects: [], reason: 'The selection is not currently painted.' },
-      observe(listener: () => void) {
+          : { found: false, rects: [], reason: 'The selection is not currently painted.' },
+      observe(listener) {
         viewportListeners.add(listener);
         return () => viewportListeners.delete(listener);
       },
@@ -162,9 +177,9 @@ export async function openSelectionPromptApp(
     await importWithFakes(new URL('../../snippets/editor/selection-and-viewport.ts', import.meta.url), {
       superdoc: {
         SuperDoc: class {
-          constructor(options: { onReady?: unknown }) {
+          constructor(options: SuperDocOptions) {
             const ready = options.onReady;
-            assert.ok(typeof ready === 'function', 'the example must wait for onReady');
+            assert.ok(ready, 'the example must wait for onReady');
             onReady = () => ready({ superdoc: { ui: fake.ui } });
           }
           destroy() {}
@@ -217,7 +232,7 @@ export async function openSelectionPromptApp(
       {
         '@superdoc/react': { SuperDocEditor: () => null },
         'superdoc/ui/react': {
-          SuperDocUIProvider: ({ children }: { children: ReactNode }) => children,
+          SuperDocUIProvider: ({ children }) => children,
           useSetSuperDoc: () => () => {},
           useSuperDocUI: () => reactFake.ui,
           useSuperDocSelection: () => useSyncExternalStore(reactFake.subscribeSelection, reactFake.snapshot),
@@ -237,18 +252,12 @@ export async function openSelectionPromptApp(
     });
     Object.defineProperty(window, 'SuperDoc', {
       configurable: true,
-      value: class {
-        ui = { ...demoFake.ui, zoom: { observe: () => () => {}, set() {} } };
-        activeEditor = null;
-        constructor(options: { onReady?: unknown }) {
-          const ready = options.onReady;
-          assert.ok(typeof ready === 'function', 'the demo must wait for onReady');
-          queueMicrotask(() => ready({ superdoc: this }));
+      value: class extends runtimeStub() {
+        constructor(options: SuperDocOptions) {
+          super(options);
+          assert.ok(options.onReady, 'the demo must wait for onReady');
+          this.ui = { ...this.ui, ...demoFake.ui };
         }
-        getViewportMetrics() {
-          return null;
-        }
-        destroy() {}
       },
     });
     const demo = await importWithFakes(new URL('../../components/embeds/custom-selection-demo.tsx', import.meta.url));

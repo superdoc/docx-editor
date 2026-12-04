@@ -9,13 +9,28 @@ import { test, type TestContext } from 'node:test';
 import ts from 'typescript';
 import { loader, type MetaData, type VirtualFile } from 'fumadocs-core/source';
 import type { ReactNode } from 'react';
-import type { PermissionResolverParams, ProofingSegment } from 'superdoc';
+import type { PermissionResolverParams, ProofingSegment, SuperDocMutationAffect } from 'superdoc';
 import type { SelectionSlice, SelectionTarget, SliceStatus } from 'superdoc/ui';
 import type { DocumentApiReferenceModel } from '../lib/document-api-reference/types.ts';
 import { isRecord } from '../lib/object-guards.ts';
-import { callable, importWithFakes, setGlobals } from './support/snippet-modules.mts';
-import { openSelectionPromptApp, rect, type Rect, type SelectionPromptSurface } from './support/selection-prompt.mts';
+import { importWithFakes, setGlobals } from './support/snippet-modules.mts';
+import {
+  openSelectionPromptApp,
+  rect,
+  selectionRange,
+  textRange,
+  type Rect,
+  type SelectionPromptSurface,
+} from './support/selection-prompt.mts';
 import { openDemo } from './support/demo-runtime.mts';
+import {
+  runtimeStub,
+  uiModuleStub,
+  type FakeDocumentApi,
+  type FakeSuperDoc,
+  type SuperDocOptions,
+  type ZoomListener,
+} from './support/superdoc-fakes.mts';
 import { openReviewFindingsDemo } from './support/review-findings-demo.mts';
 
 type JsonRecord = Record<string, unknown>;
@@ -512,7 +527,7 @@ async function readContractOperationIds() {
 const selectionPromptSurfaces: SelectionPromptSurface[] = ['Vanilla', 'React', 'Demo'];
 
 const reviewHighlights: object = await importWithFakes(reviewHighlightsExampleUrl, {
-  superdoc: { defineSuperDocExtension: (extension: unknown) => extension },
+  superdoc: { defineSuperDocExtension: (extension) => extension },
 });
 const createReviewFindings = Reflect.get(reviewHighlights, 'createReviewFindings');
 
@@ -525,7 +540,23 @@ type FindingPayload = {
   suggestionStatus?: unknown;
 };
 
-type MutationHandler = (event: { affects: Set<string> }) => void;
+function isFindingPayload(value: unknown): value is FindingPayload {
+  return (
+    isRecord(value) &&
+    typeof value.kind === 'string' &&
+    typeof value.question === 'string' &&
+    typeof value.quote === 'string' &&
+    typeof value.summary === 'string' &&
+    (value.suggestedText === undefined || typeof value.suggestedText === 'string')
+  );
+}
+
+function findingPayload(value: unknown): FindingPayload {
+  assert.ok(isFindingPayload(value), 'the review finding payload must keep its fields');
+  return structuredClone(value);
+}
+
+type MutationHandler = (event: { affects: Set<SuperDocMutationAffect> }) => void;
 
 function createReviewFindingsContext(onReplace: (targets: unknown) => unknown = () => {}) {
   const mutationHandlers: MutationHandler[] = [];
@@ -547,7 +578,7 @@ function createReviewFindingsContext(onReplace: (targets: unknown) => unknown = 
       };
     },
     emitMutation() {
-      for (const handler of [...mutationHandlers]) handler({ affects: new Set(['text']) });
+      for (const handler of [...mutationHandlers]) handler({ affects: new Set<SuperDocMutationAffect>(['text']) });
     },
   };
 }
@@ -943,7 +974,7 @@ async function focusedToolbarSurfaces(t: TestContext): Promise<Array<[string, To
   await importWithFakes(focusedToolbarExampleUrl, {
     superdoc: {
       SuperDoc: class {
-        constructor(options: { handleImageUpload?: unknown; ui?: unknown }) {
+        constructor(options: SuperDocOptions) {
           captureVanilla(options);
         }
       },
@@ -952,7 +983,7 @@ async function focusedToolbarSurfaces(t: TestContext): Promise<Array<[string, To
   const captureReact = capture('React');
   const reactExample = await importWithFakes(focusedReactToolbarExampleUrl, {
     '@superdoc/react': {
-      SuperDocEditor: (props: { handleImageUpload?: unknown; ui?: unknown }) => {
+      SuperDocEditor: (props) => {
         captureReact(props);
         return null;
       },
@@ -1263,29 +1294,28 @@ test('the review app serializes actions and recovers after a failure', async (t)
   setGlobals(t, { window: browserWindow, document: browserWindow.document });
 
   const exports: Array<{ release: () => void; fail: (error: Error) => void }> = [];
-  let onReady: () => void = () => {};
+  let onReady = () => {};
   await importWithFakes(new URL('../snippets/editor/review-findings-app.ts', import.meta.url), {
     superdoc: {
-      defineSuperDocExtension: (extension: unknown) => extension,
+      defineSuperDocExtension: (extension) => extension,
       SuperDoc: class {
         activeEditor = {
-          doc: { metadata: { list: async () => ({ evaluatedRevision: 1, items: [] }), get: async () => null } },
+          doc: { metadata: { list: async () => ({ evaluatedRevision: '1', items: [] }), get: async () => null } },
         };
         ui = {
           selection: { getSnapshot: () => ({ empty: true }), observe: () => () => {}, capture: () => null },
         };
-        constructor(options: { extensions?: unknown; onReady?: unknown }) {
-          for (const extension of list(options.extensions, 'extensions')) {
-            const activate = at(extension, 'activate');
-            assert.ok(typeof activate === 'function', 'the review extension must activate');
-            activate.call(extension, createReviewFindingsContext());
-          }
+        constructor(options: SuperDocOptions) {
+          assert.ok(options.extensions, 'the app must register its review extension');
+          for (const extension of options.extensions) void extension.activate(createReviewFindingsContext());
           const ready = options.onReady;
-          assert.ok(typeof ready === 'function', 'the app must wait for onReady');
-          onReady = () => ready();
+          assert.ok(ready, 'the app must wait for onReady');
+          onReady = () => ready({ superdoc: this });
         }
         export() {
-          return new Promise<void>((release, fail) => exports.push({ release: () => release(), fail }));
+          return new Promise<Blob>((release, fail) =>
+            exports.push({ release: () => release(new Blob(['docx'])), fail }),
+          );
         }
         destroy() {}
       },
@@ -1380,11 +1410,15 @@ test('each snippet import loads its shared review controller with its own superd
     renderFindingPanel: () => {},
     showError: () => {},
   });
+  const definedBy = new Map<unknown, string>();
   const fakeSuperdoc = (name: string, registered: unknown[]) => ({
-    defineSuperDocExtension: (extension: object) => ({ ...extension, fake: name }),
+    defineSuperDocExtension: <T,>(extension: T) => {
+      definedBy.set(extension, name);
+      return extension;
+    },
     SuperDoc: class {
-      constructor(options: { extensions?: unknown }) {
-        registered.push(...list(options.extensions, 'extensions'));
+      constructor(options: SuperDocOptions) {
+        registered.push(...(options.extensions ?? []));
       }
     },
   });
@@ -1397,7 +1431,7 @@ test('each snippet import loads its shared review controller with its own superd
   });
 
   assert.deepEqual(
-    [...setupExtensions, ...appExtensions].map((extension) => at(extension, 'fake')),
+    [...setupExtensions, ...appExtensions].map((extension) => definedBy.get(extension)),
     ['setup', 'app'],
   );
 });
@@ -1701,13 +1735,13 @@ test('the Vanilla custom Search example runs a query typed before the document o
   );
   setGlobals(t, { window: browserWindow, document: browserWindow.document });
 
-  let onReady: (superdoc: unknown) => void = () => {};
+  let onReady: (superdoc: FakeSuperDoc) => void = () => {};
   await importWithFakes(customSearchExampleUrl, {
     superdoc: {
       SuperDoc: class {
-        constructor(options: { onReady?: unknown }) {
+        constructor(options: SuperDocOptions) {
           const ready = options.onReady;
-          assert.ok(typeof ready === 'function', 'the example must wait for onReady');
+          assert.ok(ready, 'the example must wait for onReady');
           onReady = (superdoc) => ready({ superdoc });
         }
       },
@@ -1722,11 +1756,14 @@ test('the Vanilla custom Search example runs a query typed before the document o
   includeDeletions.checked = true;
 
   const finds: unknown[][] = [];
-  const snapshot = { total: 0, activeIndex: -1, canReplace: false, canReplaceAll: false, reason: null };
+  const snapshot = { total: 0, activeIndex: -1, canReplace: false, canReplaceAll: false };
   onReady({
     ui: {
       search: {
-        find: (...args: unknown[]) => finds.push(args),
+        find: (...args) => {
+          finds.push(args);
+          return snapshot;
+        },
         clear: () => {},
         observe: () => () => {},
         getSnapshot: () => snapshot,
@@ -2278,7 +2315,7 @@ test('the theme playground copies only the values that differ from the preset', 
     });
     await importWithFakes(pathToFileURL(modulePath), {
       superdoc: {
-        createTheme: (config: unknown) => {
+        createTheme: (config) => {
           received.config = config;
           return 'sd-theme-product';
         },
@@ -2424,7 +2461,7 @@ test('the custom selection examples preserve identity and remeasure geometry', a
 
 for (const surface of selectionPromptSurfaces) {
   test(`${surface} selection prompts reset only when the captured text changes`, async (t) => {
-    for (const address of [{ selectionTarget: { from: 10, to: 20 } }, { target: { from: 10, to: 20 } }]) {
+    for (const address of [{ selectionTarget: selectionRange(10, 20) }, { target: textRange(10, 20) }]) {
       await t.test(Object.keys(address)[0], async (attempt) => {
         const app = await openSelectionPromptApp(attempt, surface);
         await app.select(address, 'thirty days');
@@ -2459,7 +2496,7 @@ const promptVisibilityCases: Array<[string, Rect[], boolean]> = [
 for (const surface of selectionPromptSurfaces) {
   test(`${surface} selection prompts hide only when their range is outside the viewport`, async (t) => {
     const app = await openSelectionPromptApp(t, surface);
-    await app.select({ selectionTarget: { from: 10, to: 20 } }, 'thirty days');
+    await app.select({ selectionTarget: selectionRange(10, 20) }, 'thirty days');
     const before = app.focused();
     for (const [name, rects, visible] of promptVisibilityCases) {
       await app.paint(rects);
@@ -2472,7 +2509,7 @@ for (const surface of selectionPromptSurfaces) {
 for (const surface of ['React', 'Demo'] satisfies SelectionPromptSurface[]) {
   test(`${surface} selection prompts remount with an open composer without a render loop`, async (t) => {
     const app = await openSelectionPromptApp(t, surface);
-    await app.select({ selectionTarget: { from: 10, to: 20 } }, 'thirty days');
+    await app.select({ selectionTarget: selectionRange(10, 20) }, 'thirty days');
     await app.openComposer();
     for (const [rects, visible] of [
       [[rect(200, -30)], false],
@@ -2624,7 +2661,7 @@ for (const surface of selectionPromptSurfaces) {
     for (const composer of [false, true]) {
       await t.test(composer ? 'composer' : 'actions', async (attempt) => {
         const app = await openSelectionPromptApp(attempt, surface);
-        await app.select({ selectionTarget: { from: 10, to: 20 } }, 'thirty days');
+        await app.select({ selectionTarget: selectionRange(10, 20) }, 'thirty days');
         if (composer) await app.openComposer();
         const name = composer ? 'close' : 'action';
         app.focus(name);
@@ -2639,7 +2676,7 @@ for (const surface of selectionPromptSurfaces) {
 
   test(`${surface} selection prompts never take focus back from a reader who moved on`, async (t) => {
     const app = await openSelectionPromptApp(t, surface);
-    await app.select({ selectionTarget: { from: 10, to: 20 } }, 'thirty days');
+    await app.select({ selectionTarget: selectionRange(10, 20) }, 'thirty days');
     await app.openComposer();
     app.focus('close');
     await app.paint(outOfView);
@@ -2650,7 +2687,7 @@ for (const surface of selectionPromptSurfaces) {
 
   test(`${surface} selection prompts focus the question on open and the action after closing`, async (t) => {
     const app = await openSelectionPromptApp(t, surface);
-    await app.select({ selectionTarget: { from: 10, to: 20 } }, 'thirty days');
+    await app.select({ selectionTarget: selectionRange(10, 20) }, 'thirty days');
     await app.openComposer();
     assert.equal(app.focused(), 'question');
     await app.focusElsewhere();
@@ -2664,7 +2701,7 @@ for (const surface of ['React', 'Demo'] satisfies SelectionPromptSurface[]) {
     for (const composer of [false, true]) {
       await t.test(composer ? 'composer' : 'actions', async (attempt) => {
         const app = await openSelectionPromptApp(attempt, surface);
-        await app.select({ selectionTarget: { from: 10, to: 20 } }, 'thirty days');
+        await app.select({ selectionTarget: selectionRange(10, 20) }, 'thirty days');
         if (composer) await app.openComposer();
         const card = app.window.document.querySelector('aside');
         assert.ok(card, 'the prompt card is shown');
@@ -2682,11 +2719,11 @@ for (const surface of ['React', 'Demo'] satisfies SelectionPromptSurface[]) {
 
   test(`${surface} selection prompts forget the hidden card's focus when a new selection replaces it`, async (t) => {
     const app = await openSelectionPromptApp(t, surface);
-    await app.select({ selectionTarget: { from: 10, to: 20 } }, 'thirty days');
+    await app.select({ selectionTarget: selectionRange(10, 20) }, 'thirty days');
     await app.openComposer();
     app.focus('close');
     await app.paint(outOfView);
-    await app.select({ selectionTarget: { from: 30, to: 40 } }, 'ninety days');
+    await app.select({ selectionTarget: selectionRange(30, 40) }, 'ninety days');
     app.window.document.body.focus();
     await app.paint(inView);
     assert.equal(app.isPromptVisible(), true);
@@ -3011,10 +3048,11 @@ test('the review findings controller creates a tracked suggestion from the curre
   });
 
   const calls: Array<{ input: unknown; options: unknown }> = [];
-  const doc = {
+  const doc: FakeDocumentApi = {
     metadata: {
       list: async () => ({ evaluatedRevision: 'revision-1', items: [{ id: 'finding-1', anchorStatus: 'resolved' }] }),
-      update: async ({ payload }: { payload: { suggestionStatus?: unknown } }) => {
+      update: async ({ payload }) => {
+        assert.ok(isRecord(payload), 'the finding update must carry a payload');
         suggestionStatus = payload.suggestionStatus;
         return { success: true, id: 'finding-1' };
       },
@@ -3219,30 +3257,33 @@ test('the review findings guide ignores superseded refreshes but reports real er
     renderFindingPanel: (rows: unknown) => panels.push(rows),
     showError: (error: unknown) => errors.push(error),
   });
-  let options: unknown;
+  const configurations: SuperDocOptions[] = [];
   await importWithFakes(reviewFindingsSetupUrl, {
     superdoc: {
-      defineSuperDocExtension: (extension: unknown) => extension,
+      defineSuperDocExtension: (extension) => extension,
       SuperDoc: class {
-        constructor(value: unknown) {
-          options = value;
+        constructor(value: SuperDocOptions) {
+          configurations.push(value);
         }
       },
     },
   });
-  const configuration = record(options, 'SuperDoc options');
-  const [extension] = list(configuration.extensions, 'extensions');
+  const [configuration] = configurations;
+  assert.ok(configuration, 'the setup must construct SuperDoc');
+  const [extension] = configuration.extensions ?? [];
+  assert.ok(extension, 'the setup must register its review extension');
   const ctx = createReviewFindingsContext();
-  callable(record(extension, 'review findings extension'), 'activate')(ctx);
-  const onReady = callable(configuration, 'onReady');
-  const open = (doc: object) => onReady({ superdoc: { activeEditor: { doc } } });
+  await extension.activate(ctx);
+  const onReady = configuration.onReady;
+  assert.ok(onReady, 'the setup must wait for onReady');
+  const open = (doc: FakeDocumentApi) => onReady({ superdoc: { activeEditor: { doc } } });
   const settled = () => new Promise((resolve) => setImmediate(resolve));
 
   let release: (value?: unknown) => void = () => {};
   const gate = new Promise((resolve) => {
     release = resolve;
   });
-  const gated = {
+  const gated: FakeDocumentApi = {
     metadata: {
       list: async () => {
         await gate;
@@ -3272,7 +3313,7 @@ test('the review findings guide ignores superseded refreshes but reports real er
   assert.deepEqual<unknown[]>(panels, [[], []]);
 
   fail = false;
-  const doc = {
+  const doc: FakeDocumentApi = {
     metadata: {
       list: async () => {
         if (fail) throw failure;
@@ -3345,7 +3386,7 @@ test('an absent document retires pending finding refreshes and mutation reads', 
   let listCalls = 0;
   let release: (value?: unknown) => void = () => {};
   let gate: Promise<unknown> = Promise.resolve();
-  const doc = {
+  const doc: FakeDocumentApi = {
     metadata: {
       list: async () => {
         listCalls += 1;
@@ -3381,10 +3422,11 @@ test('the review findings controller suggests the stored payload, not the listed
 
   let storedSuggestion = 'the greater of twelve months of fees or USD 250,000';
   const calls: Array<{ input: unknown; options: unknown }> = [];
-  const doc = {
+  const doc: FakeDocumentApi = {
     metadata: {
       list: async () => ({ evaluatedRevision: 'revision-1', items: [{ id: 'finding-1', anchorStatus: 'resolved' }] }),
-      update: async ({ payload }: { payload: { suggestionStatus?: unknown } }) => {
+      update: async ({ payload }) => {
+        assert.ok(isRecord(payload), 'the finding update must carry a payload');
         suggestionStatus = payload.suggestionStatus;
         return { success: true, id: 'finding-1' };
       },
@@ -3429,7 +3471,7 @@ test('the review findings controller re-resolves its anchors after an edit', asy
   reviewFindings.extension.activate(ctx);
 
   let resolvedRange = { start: 12, end: 33 };
-  const doc = {
+  const doc: FakeDocumentApi = {
     metadata: {
       list: async () => ({ evaluatedRevision: 'revision-1', items: [{ id: 'finding-1', anchorStatus: 'resolved' }] }),
       get: async () => ({
@@ -3460,7 +3502,7 @@ test('queued finding refreshes cannot publish pre-edit targets', async (t) => {
   for (const surface of ['demo', 'controller']) {
     let version = 0;
     const releases: Array<(value?: unknown) => void> = [];
-    const doc = {
+    const doc: FakeDocumentApi = {
       metadata: {
         list: async () => ({ items: [{ id: 'f1', anchorStatus: 'resolved' }] }),
         get: async () => {
@@ -3523,7 +3565,7 @@ test('the review findings controller coalesces mutation refreshes and drops pain
 
   let listCalls = 0;
   let failList = false;
-  const doc = {
+  const doc: FakeDocumentApi = {
     metadata: {
       list: async () => {
         listCalls += 1;
@@ -3563,7 +3605,7 @@ test('a failed winning refresh clears paint even when a mutation refresh is pend
   let gate: Promise<unknown> = Promise.resolve();
   let release: (value?: unknown) => void = () => {};
   let fail = false;
-  const doc = {
+  const doc: FakeDocumentApi = {
     metadata: {
       list: async () => {
         if (fail) throw new Error('Listing unavailable');
@@ -3594,17 +3636,16 @@ test('a failed old mutation refresh cannot clear replacement findings', async ()
   });
   const oldContext = createReviewFindingsContext();
   const oldActivation = controller.extension.activate(oldContext);
-  const doc = {
-    metadata: {
-      list: async () => ({ evaluatedRevision: 'r1', items: [{ id: 'f1', anchorStatus: 'resolved' }] }),
-      get: async () => ({ payload: { kind: 'risk', question: 'q', quote: 'c', summary: 's' } }),
-      resolve: async () => ({ target: { kind: 'text', segments: [{ blockId: 'p1', range: { start: 0, end: 1 } }] } }),
-    },
+  const metadata: NonNullable<FakeDocumentApi['metadata']> = {
+    list: async () => ({ evaluatedRevision: 'r1', items: [{ id: 'f1', anchorStatus: 'resolved' }] }),
+    get: async () => ({ payload: { kind: 'risk', question: 'q', quote: 'c', summary: 's' } }),
+    resolve: async () => ({ target: { kind: 'text', segments: [{ blockId: 'p1', range: { start: 0, end: 1 } }] } }),
   };
+  const doc: FakeDocumentApi = { metadata };
   await controller.refresh(doc);
   let rejectOld: (reason: unknown) => void = () => {};
-  const originalList = doc.metadata.list;
-  doc.metadata.list = () =>
+  const originalList = metadata.list;
+  metadata.list = () =>
     new Promise((_, reject) => {
       rejectOld = reject;
     });
@@ -3612,7 +3653,7 @@ test('a failed old mutation refresh cannot clear replacement findings', async ()
   oldActivation.dispose();
   const paint: unknown[] = [];
   controller.extension.activate(createReviewFindingsContext((targets: unknown) => paint.push(targets)));
-  await controller.refresh({ metadata: { ...doc.metadata, list: originalList } });
+  await controller.refresh({ metadata: { ...metadata, list: originalList } });
   assert.equal(list(paint.at(-1), 'painted targets').length, 1);
   rejectOld(new Error('old worker disposed'));
   await new Promise((resolve) => setImmediate(resolve));
@@ -3627,18 +3668,18 @@ test('suggestions refuse changed or truncated anchored text', async (t) => {
   ]) {
     let payload: FindingPayload = { kind: 'risk', question: 'q', quote: 'old', summary: 's', suggestedText: 'new' };
     let replaceCalls = 0;
-    const doc = {
+    const doc: FakeDocumentApi = {
       metadata: {
         list: async () => ({ evaluatedRevision: 'r1', items: [{ id: 'f1', anchorStatus: 'resolved' }] }),
         get: async () => ({ payload: structuredClone(payload) }),
         resolve: async () => ({ target: { kind: 'text', segments: [{ blockId: 'p1', range: { start: 0, end: 3 } }] } }),
-        update: async (input: { payload: FindingPayload }) => {
-          payload = structuredClone(input.payload);
+        update: async (input) => {
+          payload = findingPayload(input.payload);
           return { success: true, id: 'f1' };
         },
       },
       ranges: {
-        resolve: async (input: { expectedRevision: unknown }) => {
+        resolve: async (input) => {
           assert.equal(input.expectedRevision, 'r1');
           return { preview };
         },
@@ -3672,13 +3713,13 @@ test('suggestions refuse a quote another writer changed after the reservation', 
   const buildDoc = () => {
     let payload: FindingPayload = { kind: 'risk', question: 'q', quote: 'old', summary: 's', suggestedText: 'new' };
     const state = { pendingLeft: false, replaceCalls: 0, updates: 0 };
-    const doc = {
+    const doc: FakeDocumentApi = {
       metadata: {
         list: async () => ({ evaluatedRevision: 'r1', items: [{ id: 'f1', anchorStatus: 'resolved' }] }),
         get: async () => ({ payload: structuredClone(payload) }),
         resolve: async () => ({ target: { kind: 'text', segments: [{ blockId: 'p1', range: { start: 0, end: 3 } }] } }),
-        update: async (input: { payload: FindingPayload }) => {
-          payload = structuredClone(input.payload);
+        update: async (input) => {
+          payload = findingPayload(input.payload);
           state.updates += 1;
           if (state.updates === 1) payload.quote = 'rewritten by another writer';
           state.pendingLeft = payload.suggestionStatus === 'pending';
@@ -3715,13 +3756,13 @@ test('suggestions refuse a quote another writer changed after the reservation', 
 test('a suggestion is not marked created from a quote rewritten after the edit', async () => {
   let payload: FindingPayload = { kind: 'risk', question: 'q', quote: 'old', summary: 's', suggestedText: 'new' };
   const statuses: unknown[] = [];
-  const doc = {
+  const doc: FakeDocumentApi = {
     metadata: {
       list: async () => ({ evaluatedRevision: 'r1', items: [{ id: 'f1', anchorStatus: 'resolved' }] }),
       get: async () => ({ payload: structuredClone(payload) }),
       resolve: async () => ({ target: { kind: 'text', segments: [{ blockId: 'p1', range: { start: 0, end: 3 } }] } }),
-      update: async (input: { payload: FindingPayload }) => {
-        payload = structuredClone(input.payload);
+      update: async (input) => {
+        payload = findingPayload(input.payload);
         statuses.push(payload.suggestionStatus);
         return { success: true, id: 'f1' };
       },
@@ -3748,13 +3789,13 @@ test('an interrupted suggestion publishes its pending row to the active panel', 
   });
   controller.extension.activate(createReviewFindingsContext());
   let payload: FindingPayload = { kind: 'risk', question: 'q', quote: 'old', summary: 's', suggestedText: 'new' };
-  const doc = {
+  const doc: FakeDocumentApi = {
     metadata: {
       list: async () => ({ evaluatedRevision: 'r1', items: [{ id: 'f1', anchorStatus: 'resolved' }] }),
       get: async () => ({ payload: structuredClone(payload) }),
       resolve: async () => ({ target: { kind: 'text', segments: [{ blockId: 'p1', range: { start: 0, end: 3 } }] } }),
-      update: async (input: { payload: FindingPayload }) => {
-        payload = structuredClone(input.payload);
+      update: async (input) => {
+        payload = findingPayload(input.payload);
         return { success: true, id: 'f1' };
       },
     },
@@ -3774,19 +3815,19 @@ test('suggestion status survives a fresh controller and blocks interrupted retri
   for (const failure of ['none', 'reserve', 'replace', 'record', 'changed-payload']) {
     let payload: FindingPayload = { kind: 'risk', question: 'q', quote: 'old', summary: 's', suggestedText: 'new' };
     let replaceCalls = 0;
-    const doc = {
+    const doc: FakeDocumentApi = {
       metadata: {
         list: async () => ({ evaluatedRevision: 'r1', items: [{ id: 'f1', anchorStatus: 'resolved' }] }),
         get: async () => ({ payload: structuredClone(payload) }),
         resolve: async () => ({ target: { kind: 'text', segments: [{ blockId: 'p1', range: { start: 0, end: 3 } }] } }),
-        update: async (input: { payload: FindingPayload }) => {
+        update: async (input) => {
           if (
-            (failure === 'reserve' && input.payload.suggestionStatus === 'pending') ||
-            (failure === 'record' && input.payload.suggestionStatus === 'created')
+            (failure === 'reserve' && findingPayload(input.payload).suggestionStatus === 'pending') ||
+            (failure === 'record' && findingPayload(input.payload).suggestionStatus === 'created')
           ) {
             return { success: false, failure: { message: 'status write failed' } };
           }
-          payload = structuredClone(input.payload);
+          payload = findingPayload(input.payload);
           if (failure === 'changed-payload') payload.suggestedText = 'another writer changed this';
           return { success: true, id: 'f1' };
         },
@@ -3821,22 +3862,23 @@ test("completed suggestions do not mark another writer's payload as created", as
     for (const change of ['text', 'status']) {
       let payload: FindingPayload = { kind: 'risk', question: 'q', quote: 'old', summary: 's', suggestedText: 'new' };
       let updateCalls = 0;
-      const doc = {
+      const doc: FakeDocumentApi = {
         metadata: {
           list: async () => ({ evaluatedRevision: 'r1', items: [{ id: 'f1', anchorStatus: 'resolved' }] }),
           get: async () => ({ payload: structuredClone(payload) }),
           resolve: async () => ({
             target: { kind: 'text', segments: [{ blockId: 'p1', range: { start: 0, end: 3 } }] },
           }),
-          update: async (input: { payload: FindingPayload }) => {
+          update: async (input) => {
             updateCalls++;
-            payload = structuredClone(input.payload);
+            payload = findingPayload(input.payload);
             return { success: true, id: 'f1' };
           },
         },
         ranges: { resolve: async () => ({ preview: { text: 'old', truncated: false } }) },
-        replace: async ({ text }: { text: string }) => {
-          assert.equal(text, 'new');
+        replace: async (input) => {
+          assert.ok('text' in input, 'the suggestion replaces plain text');
+          assert.equal(input.text, 'new');
           if (change === 'text') payload.suggestedText = 'another suggestion';
           else delete payload.suggestionStatus;
           return { success: true };
@@ -3889,7 +3931,7 @@ test('confirmed replacement failures release reservations without overwriting ne
             throw new Error('preflight read failed');
           }
         };
-        const doc = {
+        const doc: FakeDocumentApi = {
           metadata: {
             list: async () => {
               failRead('list');
@@ -3905,12 +3947,12 @@ test('confirmed replacement failures release reservations without overwriting ne
                 ? null
                 : { target: { kind: 'text', segments: [{ blockId: 'p1', range: { start: 0, end: 3 } }] } };
             },
-            update: async (input: { payload: FindingPayload }, options: { expectedRevision: unknown }) => {
-              assert.equal(options.expectedRevision, String(revision));
-              if (failure === 'cleanup' && input.payload.suggestionStatus === undefined) {
+            update: async (input, options) => {
+              assert.equal(options?.expectedRevision, String(revision));
+              if (failure === 'cleanup' && findingPayload(input.payload).suggestionStatus === undefined) {
                 return { success: false, failure: { message: 'cleanup rejected' } };
               }
-              payload = structuredClone(input.payload);
+              payload = findingPayload(input.payload);
               revision++;
               return { success: true, id: 'f1' };
             },
@@ -3967,27 +4009,28 @@ test('confirmed replacement failures release reservations without overwriting ne
 function createLongSelectionDocument(text: string) {
   const state: { attaches: number; replaces: number; payload?: FindingPayload } = { attaches: 0, replaces: 0 };
   const preview = () => ({ text: text.slice(0, 2000), truncated: text.length > 2000 });
-  const target = { kind: 'text', segments: [{ blockId: 'paragraph-1', range: { start: 0, end: text.length } }] };
-  const doc = {
+  const doc: FakeDocumentApi = {
     metadata: {
       list: async () => ({
         evaluatedRevision: 'r1',
         items: state.payload ? [{ id: 'long-finding', anchorStatus: 'resolved' }] : [],
       }),
-      attach: async (input: { payload: FindingPayload }) => {
+      attach: async (input) => {
         state.attaches++;
-        state.payload = structuredClone(input.payload);
+        state.payload = structuredClone(findingPayload(input.payload));
         return { success: true, id: 'long-finding' };
       },
       get: async () => (state.payload ? { payload: structuredClone(state.payload) } : null),
-      resolve: async () => ({ target }),
-      update: async (input: { payload: FindingPayload }) => {
-        state.payload = structuredClone(input.payload);
+      resolve: async () => ({
+        target: { kind: 'text', segments: [{ blockId: 'paragraph-1', range: { start: 0, end: text.length } }] },
+      }),
+      update: async (input) => {
+        state.payload = structuredClone(findingPayload(input.payload));
         return { success: true, id: 'long-finding' };
       },
     },
     ranges: {
-      resolve: async (input: { expectedRevision: unknown }) => {
+      resolve: async (input) => {
         assert.equal(input.expectedRevision, 'r1');
         return { preview: preview() };
       },
@@ -4043,13 +4086,7 @@ test('saving refuses a selection whose verification preview would be truncated',
   await t.test('the demo refuses it too', async (attempt) => {
     const demo = await openReviewFindingsDemo(attempt, doc);
     await demo.select(
-      {
-        target: {
-          kind: 'selection',
-          start: { kind: 'text', blockId: 'paragraph-1', offset: 0 },
-          end: { kind: 'text', blockId: 'paragraph-1', offset: quote.length },
-        },
-      },
+      { target: { kind: 'text', segments: [{ blockId: 'paragraph-1', range: { start: 0, end: quote.length } }] } },
       quote,
     );
     await demo.saveFinding('question');
@@ -4063,10 +4100,10 @@ test('saving a finding never copies caller-supplied suggestion status', async ()
     const controller = createReviewFindings();
     controller.extension.activate(createReviewFindingsContext());
     let saved;
-    const doc = {
+    const doc: FakeDocumentApi = {
       metadata: {
         list: async () => ({ evaluatedRevision: 'r1', items: [] }),
-        attach: async ({ payload }: { payload: { suggestionStatus?: unknown } }) => {
+        attach: async ({ payload }) => {
           saved = payload;
           return { success: true, id: 'f1' };
         },
@@ -4094,13 +4131,13 @@ test('the findings callback publishes created status after an early mutation ref
   const context = createReviewFindingsContext();
   controller.extension.activate(context);
   let payload: FindingPayload = { kind: 'risk', question: 'q', quote: 'old', summary: 's', suggestedText: 'new' };
-  const doc = {
+  const doc: FakeDocumentApi = {
     metadata: {
       list: async () => ({ evaluatedRevision: 'r1', items: [{ id: 'f1', anchorStatus: 'resolved' }] }),
       get: async () => ({ payload: structuredClone(payload) }),
       resolve: async () => ({ target: { kind: 'text', segments: [{ blockId: 'p1', range: { start: 0, end: 3 } }] } }),
-      update: async (input: { payload: FindingPayload }) => {
-        payload = structuredClone(input.payload);
+      update: async (input) => {
+        payload = findingPayload(input.payload);
         return { success: true, id: 'f1' };
       },
     },
@@ -4124,10 +4161,10 @@ test('saving a demo finding rejects edits made while the metadata preflight is p
     await t.test(recapture ? 'after the reader selects the text again' : 'without a new selection', async (attempt) => {
       let attaches = 0;
       let editDuringPreflight = () => {};
-      const doc = {
+      const doc: FakeDocumentApi = {
         metadata: {
-          list: async (input: { within?: unknown }) => {
-            if (input.within) editDuringPreflight();
+          list: async (input) => {
+            if (input?.within) editDuringPreflight();
             return { evaluatedRevision: 'after-edit', items: [] };
           },
           attach: async () => {
@@ -4143,11 +4180,7 @@ test('saving a demo finding rejects edits made while the metadata preflight is p
       };
       await demo.select(
         {
-          target: {
-            kind: 'selection',
-            start: { kind: 'text', blockId: 'p1', offset: 0 },
-            end: { kind: 'text', blockId: 'p1', offset: 8 },
-          },
+          target: textRange(0, 8),
         },
         'old text',
       );
@@ -4222,14 +4255,13 @@ test('the built-in Editor demos pin each toolbar preset to the toolbar mount', a
   ] as const;
   for (const [preset, groups] of presets) {
     await t.test(preset, async (attempt) => {
-      const configs: unknown[] = [];
-      class Runtime {
-        static BlankDOCX = 'blank.docx';
-        constructor(options: unknown) {
+      const configs: SuperDocOptions[] = [];
+      const Runtime = class extends runtimeStub() {
+        constructor(options: SuperDocOptions) {
+          super(options);
           configs.push(options);
-          throw new Error('The test stops after reading the configuration.');
         }
-      }
+      };
       const page = await openDemo(attempt, {
         url: editorDemoUrl,
         component: 'EditorDemo',
@@ -4238,12 +4270,12 @@ test('the built-in Editor demos pin each toolbar preset to the toolbar mount', a
         fakes: {
           './superdoc-runtime': {
             loadRuntime: async () => Runtime,
-            loadUIModule: async () => ({ createSuperDocUI() {} }),
+            loadUIModule: async () => uiModuleStub(),
           },
         },
       });
       await page.waitFor(() => configs.length > 0, `the ${preset} demo to configure SuperDoc`);
-      const ui = record(record(configs[0], 'SuperDoc options').ui, 'ui');
+      const ui = record(configs[0].ui, 'ui');
       assert.deepEqual(ui.toolbar, {
         container: page.query('.sd-editor-demo-built-in-toolbar'),
         responsiveToContainer: true,
@@ -4256,23 +4288,14 @@ test('the built-in Editor demos pin each toolbar preset to the toolbar mount', a
 
 test('the built-in Editor demos remount SuperDoc with each changed search and toolbar choice', async (t) => {
   const openReadyDemo = async (attempt: TestContext, preset: string) => {
-    const configs: JsonRecord[] = [];
-    const observer = { observe: () => () => {} };
-    class Runtime {
-      static BlankDOCX = 'blank.docx';
-      config = { documentMode: 'editing' };
-      constructor(options: unknown) {
-        const config = record(options, 'SuperDoc options');
-        configs.push(config);
-        const ready = config.onReady;
-        assert.ok(typeof ready === 'function', 'the demo must wait for onReady');
-        queueMicrotask(() => ready({ superdoc: this }));
+    const configs: SuperDocOptions[] = [];
+    const Runtime = class extends runtimeStub() {
+      constructor(options: SuperDocOptions) {
+        super(options);
+        configs.push(options);
+        assert.ok(options.onReady, 'the demo must wait for onReady');
       }
-      async export() {
-        return new Blob(['docx']);
-      }
-      destroy() {}
-    }
+    };
     const page = await openDemo(attempt, {
       url: editorDemoUrl,
       component: 'EditorDemo',
@@ -4281,14 +4304,7 @@ test('the built-in Editor demos remount SuperDoc with each changed search and to
       fakes: {
         './superdoc-runtime': {
           loadRuntime: async () => Runtime,
-          loadUIModule: async () => ({
-            createSuperDocUI: () => ({
-              commands: { get: () => observer },
-              trackChanges: observer,
-              zoom: observer,
-              destroy() {},
-            }),
-          }),
+          loadUIModule: async () => uiModuleStub(),
         },
       },
     });
@@ -4424,46 +4440,35 @@ test('the shared Editor demo view controls preserve every interaction contract',
     assert.ok([...container.querySelectorAll('button')].every((control) => control.disabled));
 
     await t.test('theme zoom fits through the runtime and buttons move past the fit-width bounds', async (attempt) => {
-      const { buildTheme } = await import('../../../packages/superdoc/src/core/theme/create-theme.ts');
       const { computeAppliedFitZoom, resolveFitWidthOptions } =
         await import('../../../packages/superdoc/src/composables/use-viewport-fit.ts');
-      const calls: unknown[] = [];
-      const modes: unknown[] = [];
-      const zoomConfigs: unknown[] = [];
-      const commentsConfigs: unknown[] = [];
-      const zoomListeners = new Set<(snapshot: unknown) => void>();
+      const calls: number[] = [];
+      const modes: string[] = [];
+      const zoomConfigs: SuperDocOptions['zoom'][] = [];
+      const commentsConfigs: Exclude<SuperDocOptions['ui'], false | undefined>['comments'][] = [];
+      const zoomListeners = new Set<ZoomListener>();
       const page = await openDemo(attempt, {
         url: themePlaygroundUrl,
         component: 'ThemePlayground',
         runtime: () =>
-          class {
-            static buildTheme = buildTheme;
-            static createTheme() {
-              return 'sd-theme-test';
-            }
-            ui = {
-              zoom: {
-                observe(listener: (snapshot: unknown) => void) {
-                  zoomListeners.add(listener);
-                  return () => zoomListeners.delete(listener);
-                },
-                set: (value: unknown) => calls.push(value),
-                setMode: (mode: unknown) => modes.push(mode),
-              },
-            };
-            constructor(options: { onReady?: unknown; ui?: { comments?: unknown }; zoom?: unknown }) {
+          class extends runtimeStub() {
+            constructor(options: SuperDocOptions) {
+              super(options);
               zoomConfigs.push(options.zoom);
-              commentsConfigs.push(options.ui?.comments);
-              const ready = options.onReady;
-              assert.ok(typeof ready === 'function', 'the playground must wait for onReady');
-              queueMicrotask(() => ready({ superdoc: this }));
+              commentsConfigs.push(options.ui ? options.ui.comments : undefined);
+              assert.ok(options.onReady, 'the playground must wait for onReady');
+              this.ui.zoom.observe = (listener) => {
+                zoomListeners.add(listener);
+                return () => zoomListeners.delete(listener);
+              };
+              this.ui.zoom.set = (value) => calls.push(value);
+              this.ui.zoom.setMode = (mode) => modes.push(mode);
             }
-            destroy() {}
           },
       });
       assert.deepEqual(zoomConfigs, [{ initial: 80, mode: 'fit-width', fitWidth: { min: 10, max: 200, padding: 2 } }]);
       assert.deepEqual(commentsConfigs, [{ layout: 'auto', responsive: { breakpoint: 1000 } }]);
-      const fit = resolveFitWidthOptions(record(zoomConfigs[0], 'theme zoom config').fitWidth);
+      const fit = resolveFitWidthOptions(zoomConfigs[0]?.fitWidth);
       const letterPageWidth = 816;
       const inlineCanvasWidth = 643;
       const fullscreenCanvasWidth = 1423;
@@ -4503,22 +4508,22 @@ test('the shared Editor demo view controls preserve every interaction contract',
         url: new URL('../components/embeds/collaboration-demo.tsx', import.meta.url),
         component: 'CollaborationDemo',
         runtime: () =>
-          class {
+          class extends runtimeStub() {
             zooms: number[] = [];
             activeEditor = {
               pageMetrics: { getSnapshot: () => ({ pages: [{ base: { widthPx: 100 } }] }) },
               authoring: { setSelectionByText: async () => ({ ok: true }) },
             };
-            constructor(options: { onCollaborationReady?: unknown }) {
+            constructor(options: SuperDocOptions) {
+              super(options);
               peers.push(this.zooms);
               const ready = options.onCollaborationReady;
-              assert.ok(typeof ready === 'function', 'the demo must wait for collaboration');
-              queueMicrotask(() => ready());
+              assert.ok(ready, 'the demo must wait for collaboration');
+              queueMicrotask(() => ready({ editor: this.activeEditor }));
             }
             setZoom(value: number) {
               this.zooms.push(value);
             }
-            destroy() {}
           },
       });
       await page.waitFor(
@@ -4569,7 +4574,7 @@ test('the Ruler demo derives its live hint from the current selection', async ()
     getRulerHint(hasRulerSelection({ target: { from: 1, to: 1 } })),
     'Drag either margin handle to reflow the page.',
   );
-  assert.equal(hasRulerSelection({ selectionTarget: { from: 1, to: 1 } }), true);
+  assert.equal(hasRulerSelection({ selectionTarget: selectionRange(1, 1) }), true);
 });
 
 test('the generated reference model mirrors the canonical operation inventory', async () => {
@@ -5880,19 +5885,21 @@ test('identity claim example constructs SuperDoc and forwards the asynchronous c
       return 'signed-identity-claim';
     },
   });
-  let options: unknown;
+  const configurations: SuperDocOptions[] = [];
   await importWithFakes(new URL('../snippets/editor/identity-claim.ts', import.meta.url), {
     superdoc: {
       SuperDoc: class {
-        constructor(value: unknown) {
-          options = value;
+        constructor(value: SuperDocOptions) {
+          configurations.push(value);
         }
       },
     },
   });
-  const user = record(at(options, 'user'), 'user');
+  const user = configurations[0]?.user;
+  assert.ok(user, 'the example must identify its user');
   assert.equal(user.id, 'alex');
-  assert.equal(await callable(user, 'claim')({ documentId: 'contract-123', clientId: 42 }), 'signed-identity-claim');
+  assert.ok(typeof user.claim === 'function', 'the example must forward identity claims');
+  assert.equal(await user.claim({ documentId: 'contract-123', clientId: 42 }), 'signed-identity-claim');
   assert.deepEqual(calls, [{ documentId: 'contract-123', clientId: 42 }]);
 });
 

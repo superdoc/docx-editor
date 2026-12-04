@@ -3,6 +3,8 @@ import type { TestContext } from 'node:test';
 import type { HTMLButtonElement, Window } from 'happy-dom';
 import { openDemo, type DemoPage } from './demo-runtime.mts';
 import { VIEWPORT, createFakeSelectionUi, measure, typeInto, type SelectionAddress } from './selection-prompt.mts';
+import type { SuperDocMutationAffect } from 'superdoc';
+import { runtimeStub, type ExtensionContext, type FakeDocumentApi, type SuperDocOptions } from './superdoc-fakes.mts';
 
 export type ReviewFindingsDemo = DemoPage & {
   painted: unknown[];
@@ -17,18 +19,12 @@ export type ReviewFindingsDemo = DemoPage & {
   saveFinding(question: string): Promise<void>;
 };
 
-type Extension = { activate(context: unknown): unknown };
-
-function isExtension(value: unknown): value is Extension {
-  return typeof value === 'object' && value !== null && 'activate' in value && typeof value.activate === 'function';
-}
-
 const demoUrl = new URL('../../components/embeds/custom-selection-demo.tsx', import.meta.url);
 
-export async function openReviewFindingsDemo(t: TestContext, doc: object): Promise<ReviewFindingsDemo> {
+export async function openReviewFindingsDemo(t: TestContext, doc: FakeDocumentApi): Promise<ReviewFindingsDemo> {
   const painted: unknown[] = [];
-  const mutationListeners = new Set<() => void>();
-  const context = {
+  const mutationListeners = new Set<Parameters<NonNullable<ExtensionContext['onMutation']>>[1]>();
+  const context: ExtensionContext = {
     visuals: {
       highlight: () => ({
         replace(targets: unknown) {
@@ -38,7 +34,7 @@ export async function openReviewFindingsDemo(t: TestContext, doc: object): Promi
       }),
     },
     disposables: { add() {} },
-    onMutation(_options: unknown, listener: () => void) {
+    onMutation(_options, listener) {
       mutationListeners.add(listener);
       return () => mutationListeners.delete(listener);
     },
@@ -48,31 +44,16 @@ export async function openReviewFindingsDemo(t: TestContext, doc: object): Promi
   const runtime = (window: Window) => {
     const fake = createFakeSelectionUi(window.document.createElement('div'));
     selection = fake;
-    return class {
-      static defineSuperDocExtension(definition: unknown) {
-        return definition;
-      }
-      ui = {
-        ...fake.ui,
-        selection: { ...fake.ui.selection, apply() {} },
-        zoom: { observe: () => () => {}, set() {} },
-      };
+    return class extends runtimeStub() {
       activeEditor = { doc };
-      constructor(options: { extensions?: unknown; onReady?: unknown }) {
-        const extensions: readonly unknown[] = Array.isArray(options.extensions) ? options.extensions : [];
+      constructor(options: SuperDocOptions) {
+        super(options);
+        this.ui = { ...this.ui, ...fake.ui };
+        const extensions = options.extensions ?? [];
         assert.equal(extensions.length, 1, 'the review demo registers its findings extension');
-        for (const extension of extensions) {
-          assert.ok(isExtension(extension), 'extensions must have activate()');
-          extension.activate(context);
-        }
-        const ready = options.onReady;
-        assert.ok(typeof ready === 'function', 'the demo must wait for onReady');
-        queueMicrotask(() => ready({ superdoc: this }));
+        for (const extension of extensions) void extension.activate(context);
+        assert.ok(options.onReady, 'the demo must wait for onReady');
       }
-      getViewportMetrics() {
-        return null;
-      }
-      destroy() {}
     };
   };
   const page = await openDemo(t, { url: demoUrl, component: 'CustomReviewFindingsDemo', runtime });
@@ -83,7 +64,7 @@ export async function openReviewFindingsDemo(t: TestContext, doc: object): Promi
   };
   const control = (name: string) => page.query(`.sd-custom-selection-demo-card [data-prompt-control="${name}"]`);
   const emitMutation = () => {
-    for (const listener of [...mutationListeners]) listener();
+    for (const listener of [...mutationListeners]) listener({ affects: new Set<SuperDocMutationAffect>(['text']) });
   };
   const suggestButton = () => {
     const button = page.query('.sd-custom-review-findings-list .sd-custom-review-findings-primary');

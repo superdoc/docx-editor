@@ -11,8 +11,14 @@ import {
   setGlobals,
   type ModuleExports as SnippetExports,
 } from './support/snippet-modules.mts';
+import type { FakeDocumentApi, FakeSuperDoc, SuperDocOptions } from './support/superdoc-fakes.mts';
 
-type Deferred = { promise: Promise<unknown>; resolve: (value?: unknown) => void; reject: (reason: unknown) => void };
+type Deferred<T> = { promise: Promise<T>; resolve: (value: T) => void; reject: (reason: unknown) => void };
+type ContentControlsApi = NonNullable<FakeDocumentApi['contentControls']>;
+type ControlList = Awaited<ReturnType<NonNullable<ContentControlsApi['list']>>>;
+type CheckboxReceipt = Awaited<ReturnType<NonNullable<NonNullable<ContentControlsApi['checkbox']>['setState']>>>;
+type ContentControlsHandle = NonNullable<NonNullable<FakeSuperDoc['ui']>['contentControls']>;
+type ReplaceResult = Awaited<ReturnType<NonNullable<FakeSuperDoc['replaceFile']>>>;
 type CachedField = { id: string; [key: string]: unknown };
 type FakeRequestInit = { method?: string; headers?: Record<string, string>; body?: unknown };
 
@@ -29,6 +35,10 @@ function exportedComponent(exports: SnippetExports, name: string): React.Functio
 function present<T>(value: T | null | undefined, label: string): T {
   assert.ok(value !== null && value !== undefined, `${label} is missing`);
   return value;
+}
+
+function options(config: SuperDocOptions | undefined): SuperDocOptions {
+  return present(config, 'SuperDoc options');
 }
 
 function instance<T>(value: unknown, type: abstract new (...args: never[]) => T, label: string): T {
@@ -134,10 +144,10 @@ test('bulk-review status reports the latest decision without retaining an earlie
   assert.doesNotThrow(() => reportReviewDecisions(result));
 });
 
-function deferred(): Deferred {
-  let resolve: (value?: unknown) => void = () => {};
+function deferred<T>(): Deferred<T> {
+  let resolve: (value: T) => void = () => {};
   let reject: (reason: unknown) => void = () => {};
-  const promise = new Promise<unknown>((yes, no) => {
+  const promise = new Promise<T>((yes, no) => {
     resolve = yes;
     reject = no;
   });
@@ -241,15 +251,15 @@ test('lifecycle example gates export, preserves edits, and cleans up pending wor
   setGlobals(t, { document: window.document });
   const button = instance(window.document.querySelector('#export-docx'), window.HTMLButtonElement, '#export-docx');
   const status = instance(window.document.querySelector('#editor-status'), window.HTMLOutputElement, '#editor-status');
-  const pending = deferred();
-  let config: SnippetExports = {};
+  const pending = deferred<Blob>();
+  let config: SuperDocOptions | undefined;
   let exports = 0;
   let destroyed = 0;
   const unmountEditor = exported(
     await importWithFakes(editorSnippet('editor-lifecycle.ts'), {
       superdoc: {
         SuperDoc: class {
-          constructor(value: SnippetExports) {
+          constructor(value: SuperDocOptions) {
             const { selector } = value;
             assert.ok(typeof selector === 'string');
             assert.ok(window.document.querySelector(selector));
@@ -271,9 +281,9 @@ test('lifecycle example gates export, preserves edits, and cleans up pending wor
 
   button.dispatchEvent(new window.Event('click'));
   assert.equal(exports, 0);
-  exported(config, 'onReady')();
+  present(options(config).onReady, 'onReady')({});
   assert.equal(button.disabled, false);
-  exported(config, 'onEditorUpdate')();
+  present(options(config).onEditorUpdate, 'onEditorUpdate')({});
   assert.equal(status.value, 'Unsaved changes');
   button.dispatchEvent(new window.Event('click'));
   button.dispatchEvent(new window.Event('click'));
@@ -282,8 +292,8 @@ test('lifecycle example gates export, preserves edits, and cleans up pending wor
   assert.equal(status.value, 'Unsaved changes');
 
   unmountEditor();
-  exported(config, 'onReady')();
-  pending.resolve();
+  present(options(config).onReady, 'onReady')({});
+  pending.resolve(new Blob(['docx']));
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(button.disabled, true);
   assert.equal(destroyed, 1);
@@ -296,7 +306,7 @@ test('lifecycle example reports opening and export failures without claiming a s
   const window = new Window();
   window.document.body.innerHTML = await lifecycleMarkup();
   setGlobals(t, { document: window.document });
-  let config: SnippetExports = {};
+  let config: SuperDocOptions | undefined;
   const errors: unknown[][] = [];
   t.mock.method(console, 'error', (...args: unknown[]) => {
     errors.push(args);
@@ -305,10 +315,10 @@ test('lifecycle example reports opening and export failures without claiming a s
     await importWithFakes(editorSnippet('editor-lifecycle.ts'), {
       superdoc: {
         SuperDoc: class {
-          constructor(value: SnippetExports) {
+          constructor(value: SuperDocOptions) {
             config = value;
           }
-          async export() {
+          async export(): Promise<Blob> {
             throw new Error('Export rejected');
           }
           destroy() {}
@@ -319,12 +329,15 @@ test('lifecycle example reports opening and export failures without claiming a s
   );
   const button = instance(window.document.querySelector('#export-docx'), window.HTMLButtonElement, '#export-docx');
   const status = instance(window.document.querySelector('#editor-status'), window.HTMLOutputElement, '#editor-status');
-  for (const callback of [exported(config, 'onContentError'), exported(config, 'onException')]) {
+  for (const callback of [
+    present(options(config).onContentError, 'onContentError'),
+    present(options(config).onException, 'onException'),
+  ]) {
     callback({ error: new Error('Missing document') });
     assert.equal(status.value, 'Could not open the document');
     assert.equal(button.disabled, true);
   }
-  exported(config, 'onReady')();
+  present(options(config).onReady, 'onReady')({});
   button.click();
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(status.value, 'Export failed. Try again.');
@@ -347,14 +360,14 @@ test('lifecycle export retries restore the current document state', async (t) =>
         window.HTMLOutputElement,
         '#editor-status',
       );
-      const pending = deferred();
-      let config: SnippetExports = {};
+      const pending = deferred<Blob>();
+      let config: SuperDocOptions | undefined;
       let exports = 0;
       const unmountEditor = exported(
         await importWithFakes(editorSnippet('editor-lifecycle.ts'), {
           superdoc: {
             SuperDoc: class {
-              constructor(value: SnippetExports) {
+              constructor(value: SuperDocOptions) {
                 config = value;
               }
               async export() {
@@ -367,14 +380,14 @@ test('lifecycle export retries restore the current document state', async (t) =>
         }),
         'unmountEditor',
       );
-      exported(config, 'onReady')();
-      if (editTiming === 'before-failure') exported(config, 'onEditorUpdate')();
+      present(options(config).onReady, 'onReady')({});
+      if (editTiming === 'before-failure') present(options(config).onEditorUpdate, 'onEditorUpdate')({});
       button.click();
       await new Promise((resolve) => setImmediate(resolve));
       assert.equal(status.value, 'Export failed. Try again.');
       button.click();
-      if (editTiming === 'during-retry') exported(config, 'onEditorUpdate')();
-      pending.resolve();
+      if (editTiming === 'during-retry') present(options(config).onEditorUpdate, 'onEditorUpdate')({});
+      pending.resolve(new Blob(['docx']));
       await new Promise((resolve) => setImmediate(resolve));
       assert.equal(status.value, editTiming === 'never' ? 'Ready' : 'Unsaved changes', editTiming);
       assert.equal(button.disabled, false);
@@ -393,16 +406,15 @@ test('export guide examples select download, bytes, independent policies, and pa
   }
   const calls: unknown[] = [];
   const results: Blob[] = [];
-  setGlobals(t, {
-    superdoc: {
-      export: async (options: unknown) => {
-        calls.push(options);
-        const result = new Blob(['docx']);
-        results.push(result);
-        return result;
-      },
+  const superdoc: FakeSuperDoc = {
+    export: async (options) => {
+      calls.push(options);
+      const result = new Blob(['docx']);
+      results.push(result);
+      return result;
     },
-  });
+  };
+  setGlobals(t, { superdoc });
   const loaded: SnippetExports[] = [];
   for (const name of examples) loaded.push(await importWithFakes(editorSnippet(`${name}.ts`)));
   assert.equal(calls.length, 4);
@@ -433,8 +445,8 @@ test('export guide examples select download, bytes, independent policies, and pa
 
 test('the React export guard runs each export example only while the editor has an instance', async (t) => {
   const calls: unknown[] = [];
-  const instance = {
-    export: async (options: unknown) => {
+  const instance: FakeSuperDoc = {
+    export: async (options) => {
       calls.push(options);
       return new Blob(['docx']);
     },
@@ -463,7 +475,9 @@ test('the React export guard runs each export example only while the editor has 
 });
 
 const versionHistory = () =>
-  importWithFakes(editorSnippet('editor-version-history.ts'), { superdoc: { DOCX: 'application/docx' } });
+  importWithFakes(editorSnippet('editor-version-history.ts'), {
+    superdoc: { DOCX: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' },
+  });
 
 test('listed versions carry restoredFromVersionId only when the backend sends one', async (t) => {
   const versions = [
@@ -557,14 +571,14 @@ async function loadingApp(t: TestContext) {
     new URL('../snippets/editor/custom-loading.html', import.meta.url),
     'utf8',
   );
-  let config: SnippetExports = {};
-  let replacement: Deferred | undefined;
+  let config: SuperDocOptions | undefined;
+  let replacement: Deferred<ReplaceResult> | undefined;
   setGlobals(t, { window, document: window.document });
   t.mock.method(console, 'error', () => {});
   await importWithFakes(editorSnippet('custom-loading.ts'), {
     superdoc: {
       SuperDoc: class {
-        constructor(options: SnippetExports) {
+        constructor(options: SuperDocOptions) {
           config = options;
         }
         replaceFile() {
@@ -581,7 +595,7 @@ async function loadingApp(t: TestContext) {
     editor: instance(window.document.querySelector('#editor'), window.HTMLElement, '#editor'),
     status: present(window.document.querySelector('#document-status'), '#document-status'),
     replace() {
-      const next = deferred();
+      const next = deferred<ReplaceResult>();
       replacement = next;
       Object.defineProperty(picker, 'files', { configurable: true, value: [new window.File(['bad'], 'sample.docx')] });
       picker.dispatchEvent(new window.Event('change'));
@@ -598,12 +612,12 @@ test('loading exceptions do not hide a ready Editor or replace progress with a d
     { diagnosticCode: 'UNSUPPORTED_FEATURE', severity: 'warn', error: new Error('Warning') },
   ];
   for (const payload of runtimeErrors) {
-    exported(app.config, 'onException')(payload);
+    present(options(app.config).onException, 'onException')(payload);
     assert.equal(app.status.textContent, 'Opening document…');
   }
-  exported(app.config, 'onReady')();
+  present(options(app.config).onReady, 'onReady')({});
   for (const payload of runtimeErrors) {
-    exported(app.config, 'onException')(payload);
+    present(options(app.config).onException, 'onException')(payload);
     assert.equal(app.editor.hidden, false);
     assert.equal(app.picker.disabled, false);
   }
@@ -611,9 +625,9 @@ test('loading exceptions do not hide a ready Editor or replace progress with a d
 
 test('loading failures report an initial failure and allow retrying a replacement', async (t) => {
   const app = await loadingApp(t);
-  exported(app.config, 'onException')({ stage: 'document-init', error: new Error('Fetch failed') });
+  present(options(app.config).onException, 'onException')({ stage: 'document-init', error: new Error('Fetch failed') });
   assert.match(textOf(app.status), /Reload the page/u);
-  exported(app.config, 'onReady')();
+  present(options(app.config).onReady, 'onReady')({});
   for (const outcome of ['reject', 'failed-state']) {
     const replacement = app.replace();
     assert.equal(app.picker.disabled, true);
@@ -651,28 +665,27 @@ async function fieldApp(t: TestContext, framework: string) {
     lockMode: 'unlocked',
     properties: { alias: 'Review', checked: false },
     target: {},
-  };
-  const snapshot = { status: 'ready', items: [field], total: 1, activeIds: [], activeId: null };
-  const reads: Deferred[] = [];
-  let mutation: Deferred | undefined;
-  let observe: ((value: unknown) => void) | undefined;
-  const ui = {
-    contentControls: {
-      getSnapshot: () => snapshot,
-      observe(callback: (value: unknown) => void) {
-        observe = callback;
-        callback(snapshot);
-        return () => {};
-      },
+  } as const;
+  const snapshot = { status: 'ready', items: [field], total: 1, activeIds: [], activeId: null } as const;
+  const reads: Deferred<ControlList>[] = [];
+  let mutation: Deferred<CheckboxReceipt> | undefined;
+  let observe: Parameters<NonNullable<ContentControlsHandle['observe']>>[0] | undefined;
+  const contentControls: ContentControlsHandle = {
+    getSnapshot: () => snapshot,
+    observe(callback) {
+      observe = callback;
+      callback(snapshot);
+      return () => {};
     },
   };
+  const ui = { contentControls };
   const host = {
     ui,
     activeEditor: {
       doc: {
         contentControls: {
           list() {
-            const read = deferred();
+            const read = deferred<ControlList>();
             reads.push(read);
             return read.promise;
           },
@@ -683,25 +696,25 @@ async function fieldApp(t: TestContext, framework: string) {
   };
   if (framework === 'Vanilla') {
     window.document.body.innerHTML = '<p id="fields-count"></p><ul id="field-list"></ul><p id="fields-status"></p>';
-    let config: SnippetExports = {};
+    let config: SuperDocOptions | undefined;
     await importWithFakes(editorSnippet('custom-content-controls.ts'), {
       superdoc: {
         SuperDoc: class {
-          constructor(options: SnippetExports) {
+          constructor(options: SuperDocOptions) {
             config = options;
           }
           destroy() {}
         },
       },
     });
-    exported(config, 'onReady')({ superdoc: host });
+    present(options(config).onReady, 'onReady')({ superdoc: host });
     cleanup = () => window.dispatchEvent(new window.Event('beforeunload'));
   } else {
     const App = exportedComponent(
       await importWithFakes(editorSnippet('react-custom-content-controls.tsx'), {
         '@superdoc/react': { SuperDocEditor: () => null },
         'superdoc/ui/react': {
-          SuperDocUIProvider: ({ children }: { children: unknown }) => children,
+          SuperDocUIProvider: ({ children }) => children,
           useSetSuperDoc: () => () => {},
           useSuperDocHost: () => host,
           useSuperDocUI: () => ui,
@@ -717,7 +730,7 @@ async function fieldApp(t: TestContext, framework: string) {
   return {
     reads,
     holdMutation() {
-      mutation = deferred();
+      mutation = deferred<CheckboxReceipt>();
       return mutation;
     },
     checkbox: () =>
@@ -735,7 +748,7 @@ async function fieldApp(t: TestContext, framework: string) {
     async notify() {
       await React.act(async () => present(observe, 'observer')(snapshot));
     },
-    async finish(read: Deferred, success: boolean) {
+    async finish(read: Deferred<ControlList>, success: boolean) {
       await React.act(async () => {
         if (success)
           read.resolve({ items: [{ ...field, properties: { ...field.properties, checked: true } }], total: 1 });

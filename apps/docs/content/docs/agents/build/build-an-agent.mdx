@@ -38,9 +38,13 @@ Assembling the three pieces separately is the most common integration mistake. A
 
 An agent loop is four steps repeated under a turn limit: ask the model, dispatch any tool calls, feed each receipt back, and stop when the model stops calling tools.
 
-<include>../../../../snippets/agents/agent-loop.mjs</include>
+<include>../../../../snippets/agents/agent-loop.mts</include>
 
-The example uses OpenAI's Chat Completions message shape, so `callModel` can return the assistant message from `openai.chat.completions.create()` unchanged. The loop reads `tool_calls` and appends `role: 'tool'` results in that same shape, which keeps the conversation valid on the next request. A provider with a different wire format needs adapting in both directions: where tool calls are read, and where tool results are appended.
+Save it as `agent-loop.mts` and import `runAgent` from your own `.mts` file. Node.js 22.18 or later in the 22 line, or 23.6 or later, runs both files directly, with no build step.
+
+The example uses OpenAI's Chat Completions message and tool shapes, so `callModel` can pass `messages` and `tools` to `openai.chat.completions.create()` and return the assistant message unchanged. The loop reads `tool_calls` and appends `role: 'tool'` results in that same shape, which keeps the conversation valid on the next request. A provider with a different wire format needs adapting in both directions: where tool calls are read, and where tool results are appended.
+
+Model output is input like any other, so `callModel` returns `unknown` and the loop parses each reply before reading it. A reply that is not a message, or that carries a malformed tool call, stops the run. Tool arguments that are not a JSON object go back to the model as a failed result it can correct.
 
 Name the agent when you create the client. Without a `user`, tracked changes are attributed to a generic `CLI` author shared by every unattributed workflow, and a reviewer cannot tell which automation proposed what. The example takes the identity as a parameter so each deployment supplies its own:
 

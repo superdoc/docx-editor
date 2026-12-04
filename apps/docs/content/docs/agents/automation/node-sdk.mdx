@@ -33,14 +33,14 @@ Download the [tracked-changes fixture](/fixtures/tracked-changes.docx). Save it 
 
 ## 3. Query, mutate, and save
 
-Create `accept-changes.mjs`:
+Create `accept-changes.mts`:
 
-<include>../../../../snippets/headless/accept-changes.mjs</include>
+<include>../../../../snippets/headless/accept-changes.mts</include>
 
-Run it with Node.js:
+The script is TypeScript. Node.js 22.18 or later in the 22 line, or 23.6 or later, runs it directly, with no build step:
 
 ```bash
-node accept-changes.mjs
+node accept-changes.mts
 ```
 
 ## 4. Verify the output

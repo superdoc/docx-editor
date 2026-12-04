@@ -5237,7 +5237,7 @@ test('every sidebar section ends with the Resources group, and the section picke
 });
 
 test('the agent example derives tracked support from the SDK action authority', async () => {
-  const example = await readFile(new URL('../snippets/agents/agent-loop.mjs', import.meta.url), 'utf8');
+  const example = await readFile(new URL('../snippets/agents/agent-loop.mts', import.meta.url), 'utf8');
   assert.match(example, /getActionDispositions\(\)/u);
   assert.doesNotMatch(example, /const TRACKED_CAPABLE_ACTIONS = new Set\(\[/u);
 });

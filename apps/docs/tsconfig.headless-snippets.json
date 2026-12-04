@@ -5,13 +5,12 @@
     "strict": true,
     "skipLibCheck": true,
     "noEmit": true,
-    "allowJs": true,
-    "checkJs": true,
+    "verbatimModuleSyntax": true,
     "module": "esnext",
     "moduleResolution": "bundler",
     "types": ["node"],
     "paths": {}
   },
-  "include": ["snippets/headless/**/*.mjs", "snippets/headless/**/*.ts", "snippets/agents/**/*.mjs"],
+  "include": ["snippets/headless/**/*.ts", "snippets/headless/**/*.mts", "snippets/agents/**/*.mts"],
   "exclude": ["node_modules"]
 }

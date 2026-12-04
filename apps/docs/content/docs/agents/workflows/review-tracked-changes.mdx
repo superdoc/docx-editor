@@ -27,9 +27,9 @@ pnpm add @superdoc/sdk@latest
 
 ## 2. Create a tracked replacement
 
-Create `propose-change.mjs` next to `contract.docx`:
+Create `propose-change.mts` next to `contract.docx`:
 
-<include>../../../../snippets/headless/propose-change.mjs</include>
+<include>../../../../snippets/headless/propose-change.mts</include>
 
 The query returns a document-native target. Passing that target to `replace()` avoids deriving an edit location from rendered HTML or copied character offsets. `changeMode: 'tracked'` records the replacement as a suggestion. The resolved operation result contains receipt information for inspection. Check it before saving in production workflows.
 
@@ -37,10 +37,10 @@ The query returns a document-native target. Passing that target to `replace()` a
 
 ## 3. Produce the review file
 
-Run the script:
+Run the script with Node.js 22.18 or later in the 22 line, or 23.6 or later. Those versions run TypeScript files directly:
 
 ```bash
-node propose-change.mjs
+node propose-change.mts
 ```
 
 The script writes `contract.suggested.docx` and leaves `contract.docx` unchanged. Saving to a separate path does not overwrite the open source session, so the final close explicitly discards the in-memory working state after the output is safely written.

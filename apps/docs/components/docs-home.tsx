@@ -64,7 +64,7 @@ export function DocsHome() {
                   <span />
                   <span />
                   <span />
-                  <b>accept-changes.mjs</b>
+                  <b>accept-changes.mts</b>
                 </div>
                 <pre>
                   <code>{`const doc = await client.open({

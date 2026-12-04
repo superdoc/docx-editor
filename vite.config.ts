@@ -101,7 +101,7 @@ export default defineConfig({
       'apps/mcp/src/generated/**',
       'apps/docs/generated/**',
       'apps/docs/content/docs/document-api/reference/**',
-      'apps/docs/public/reference/**',
+      'apps/docs/public/reference/document-api/**',
       'packages/sdk/langs/browser/src/intent-dispatch.ts',
       'tests/consumer-typecheck/tsconfig.matrix.json',
       'packages/sdk/langs/node/src/embedded-prompts.generated.ts',

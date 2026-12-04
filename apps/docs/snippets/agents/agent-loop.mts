@@ -1,5 +1,5 @@
 import { resolve } from 'node:path';
-import { createAgentToolkit, createSuperDocClient, getActionDispositions } from '@superdoc/sdk';
+import { createAgentToolkit, createSuperDocClient } from '@superdoc/sdk';
 
 type ToolDefinition = {
   type: 'function';
@@ -36,14 +36,6 @@ const MAX_TURNS = 16;
 
 const ADVERTISED_TOOLS = new Set(['superdoc_inspect', 'superdoc_perform_action']);
 
-const MUTATING_TOOLS = new Set(['superdoc_perform_action']);
-
-const TRACKED_CAPABLE_ACTIONS = new Set(
-  Object.entries(getActionDispositions())
-    .filter(([, disposition]) => disposition === 'tracked')
-    .map(([action]) => action),
-);
-
 export async function runAgent({ input, output, instruction, callModel, author }: RunAgentOptions): Promise<void> {
   const client = createSuperDocClient({ user: author });
 
@@ -55,16 +47,14 @@ export async function runAgent({ input, output, instruction, callModel, author }
       const toolkit = await createAgentToolkit({
         provider: 'openai',
         preset: 'core',
+        enforceChangeMode: 'tracked',
       });
       const { systemPrompt, dispatch } = toolkit;
       const tools = toolkit.tools.map(parseToolDefinition);
 
       const messages: ChatMessage[] = [
         { role: 'system', content: systemPrompt },
-        {
-          role: 'user',
-          content: `${instruction}\n\nMake every edit a tracked change so a reviewer can accept or reject it.`,
-        },
+        { role: 'user', content: instruction },
       ];
 
       const failures: string[] = [];
@@ -103,22 +93,6 @@ export async function runAgent({ input, output, instruction, callModel, author }
               failures.push(`${call.function.name} is not an available tool`);
               messages.push({ role: 'tool', tool_call_id: call.id, content: JSON.stringify(receipt) });
               continue;
-            }
-
-            if (MUTATING_TOOLS.has(call.function.name)) {
-              const refusal =
-                args.changeMode !== 'tracked'
-                  ? 'Every edit must set changeMode: "tracked". Retry this action with that argument.'
-                  : typeof args.action !== 'string' || !TRACKED_CAPABLE_ACTIONS.has(args.action)
-                    ? `The action "${String(args.action)}" ignores changeMode and always edits directly. Use a tracked-capable action instead.`
-                    : undefined;
-
-              if (refusal) {
-                receipt = { status: 'failed', error: { code: 'CHANGE_MODE_REQUIRED', message: refusal } };
-                console.error(`${label}: rejected, ${refusal}`);
-                messages.push({ role: 'tool', tool_call_id: call.id, content: JSON.stringify(receipt) });
-                continue;
-              }
             }
 
             dispatched = true;

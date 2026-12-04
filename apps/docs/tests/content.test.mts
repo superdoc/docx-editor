@@ -5249,10 +5249,10 @@ test('every sidebar section ends with the Resources group without repeating its 
   assert.equal(tabFor('/editor/migrate-from-v1/overview'), 'Migrate from v1');
 });
 
-test('the agent example derives tracked support from the SDK action authority', async () => {
+test('the agent example leaves tracked mode to the SDK policy', async () => {
   const example = await readFile(new URL('../snippets/agents/agent-loop.mts', import.meta.url), 'utf8');
-  assert.match(example, /getActionDispositions\(\)/u);
-  assert.doesNotMatch(example, /const TRACKED_CAPABLE_ACTIONS = new Set\(\[/u);
+  assert.match(example, /enforceChangeMode: 'tracked'/u);
+  assert.doesNotMatch(example, /changeMode !==|getActionDispositions/u);
 });
 
 test('MDX components and demo presets use the supported authoring vocabulary', async () => {

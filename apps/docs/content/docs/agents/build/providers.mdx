@@ -128,7 +128,7 @@ const { text } = await generateText({
 });
 ```
 
-Because the AI SDK owns the loop, the receipt checks from [Build an agent](/agents/build/build-an-agent#read-the-receipts) move into `execute`. Record failures there and refuse to save afterwards when any were recorded. `execute` receives the parsed arguments, so the tracked-mode check belongs there too.
+Because the AI SDK owns the loop, the receipt checks from [Build an agent](/agents/build/build-an-agent#read-the-receipts) move into `execute`. Record failures there and refuse to save afterwards when any were recorded. For tracked mode, pass `enforceChangeMode: 'tracked'` to `createAgentToolkit` as that example does.
 
 ## Amazon Bedrock
 

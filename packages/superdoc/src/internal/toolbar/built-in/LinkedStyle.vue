@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, onMounted, nextTick, watch } from 'vue';
 import type { PropType } from 'vue';
+import FormButton from '@superdoc/common/components/ui/FormButton.vue';
 import { toolbarIcons } from './toolbarIcons.js';
 import { useUiLang } from '../../../composables/use-ui-lang.js';
 import type { StyleCatalogItem } from '../../../public/ui/types.js';
@@ -134,8 +135,8 @@ watch(
       <div class="style-name" data-item="btn-linkedStyles-option" :style="previewStyle(style)">
         {{ styleLabel(style) }}
       </div>
-      <button
-        type="button"
+      <FormButton
+        variant="icon"
         class="style-update"
         data-item="btn-linkedStyles-update"
         :title="props.updateLabel"
@@ -145,7 +146,7 @@ watch(
         @keydown.stop
       >
         <span class="style-update-icon" v-html="toolbarIcons.paintbrush" />
-      </button>
+      </FormButton>
     </div>
   </div>
 </template>

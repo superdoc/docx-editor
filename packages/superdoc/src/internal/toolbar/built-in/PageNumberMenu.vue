@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref } from 'vue';
-import type { PropType } from 'vue';
+import type { ComponentPublicInstance, PropType } from 'vue';
 import type {
   HeaderFooterKind,
   HeaderFooterPageNumberAlignment,
   HeaderFooterPageNumbersInfo,
   SectionPageNumberingFormat,
 } from '@superdoc/document-api';
+import FormButton from '@superdoc/common/components/ui/FormButton.vue';
+import FormTextInput from '@superdoc/common/components/ui/FormTextInput.vue';
 import { useHighContrastMode } from '../../../composables/use-high-contrast-mode';
 import { useSuperDocI18n } from '../../../composables/use-superdoc-i18n.js';
 import { isPlainObject } from '../../../helpers/object-guards.js';
@@ -336,11 +338,14 @@ onMounted(() => {
     >
       <template v-for="(row, rowIndex) in POSITIONS" :key="row.value">
         <div class="sd-page-number-menu__row-label" aria-hidden="true">{{ row.label }}</div>
-        <button
+        <FormButton
           v-for="tile in TILES.slice(rowIndex * 3, rowIndex * 3 + 3)"
           :key="`${tile.position}-${tile.alignment}`"
-          :ref="(element) => (tileRefs[TILES.indexOf(tile)] = element as HTMLElement | null)"
-          type="button"
+          :ref="
+            (tileButton) =>
+              (tileRefs[TILES.indexOf(tile)] = (tileButton as ComponentPublicInstance | null)?.$el ?? null)
+          "
+          variant="text"
           role="radio"
           class="sd-page-number-menu__tile"
           :class="{ 'is-selected': isTileSelected(tile) }"
@@ -369,7 +374,7 @@ onMounted(() => {
               rx="1.5"
             />
           </svg>
-        </button>
+        </FormButton>
       </template>
     </div>
 
@@ -404,8 +409,9 @@ onMounted(() => {
           />
           <span>{{ t('pageNumber.startAt') }}</span>
         </label>
-        <input
+        <FormTextInput
           v-model.number="startAt"
+          variant="bare"
           type="number"
           min="0"
           step="1"
@@ -427,9 +433,9 @@ onMounted(() => {
     </p>
 
     <div class="sd-page-number-menu__actions">
-      <button
+      <FormButton
         v-if="hasNumbers"
-        type="button"
+        variant="text"
         class="sd-page-number-menu__remove"
         :disabled="!canApply || busy"
         :aria-label="t('pageNumber.removeAriaLabel')"
@@ -437,22 +443,22 @@ onMounted(() => {
         @click="removePageNumbers"
       >
         {{ t('pageNumber.remove') }}
-      </button>
-      <button
-        type="button"
+      </FormButton>
+      <FormButton
+        variant="pill"
         class="sd-page-number-menu__add"
         :disabled="!canApply || busy"
         data-sd-page-number-add
         @click="applyPageNumbers"
       >
         {{ primaryLabel }}
-      </button>
+      </FormButton>
     </div>
 
     <div class="sd-page-number-menu__divider" role="separator"></div>
 
-    <button
-      type="button"
+    <FormButton
+      variant="text"
       class="sd-page-number-menu__cursor"
       :disabled="!canInsertAtCursor || busy"
       data-sd-page-number-at-cursor
@@ -463,7 +469,7 @@ onMounted(() => {
         <small>{{ atCursorHint }}</small>
       </span>
       <kbd>{{ shortcutLabel }}</kbd>
-    </button>
+    </FormButton>
   </div>
 </template>
 

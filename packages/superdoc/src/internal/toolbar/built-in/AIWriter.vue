@@ -2,6 +2,8 @@
 import { computed, nextTick, onMounted, ref } from 'vue';
 import type { PropType } from 'vue';
 import type { SelectionTarget } from '@superdoc/document-api';
+import FormButton from '@superdoc/common/components/ui/FormButton.vue';
+import FormTextarea from '@superdoc/common/components/ui/FormTextarea.vue';
 import { isPlainObject } from '../../../helpers/object-guards.js';
 import { useSuperDocI18n } from '../../../composables/use-superdoc-i18n.js';
 
@@ -51,7 +53,7 @@ const { t } = useSuperDocI18n();
 const promptText = ref('');
 const isLoading = ref(false);
 const errorMessage = ref('');
-const textareaRef = ref<HTMLTextAreaElement | null>(null);
+const textareaRef = ref<InstanceType<typeof FormTextarea> | null>(null);
 
 const placeholderText = computed(() =>
   props.selectedText ? t('toolbar.aiPromptUpdate') : t('toolbar.aiPromptGenerate'),
@@ -187,7 +189,7 @@ function handleKeydown(event: KeyboardEvent) {
 
 <template>
   <form class="sd-ai-writer" data-item="ai-writer" @submit.prevent="handleSubmit">
-    <textarea
+    <FormTextarea
       ref="textareaRef"
       v-model="promptText"
       class="sd-ai-writer__input"
@@ -195,12 +197,12 @@ function handleKeydown(event: KeyboardEvent) {
       :aria-label="placeholderText"
       rows="4"
       @keydown="handleKeydown"
-    ></textarea>
+    />
     <div class="sd-ai-writer__footer">
       <p v-if="errorMessage" class="sd-ai-writer__error" role="alert">{{ errorMessage }}</p>
-      <button class="sd-ai-writer__submit" type="submit" :disabled="!canSubmit">
+      <FormButton variant="pill" class="sd-ai-writer__submit" type="submit" :disabled="!canSubmit">
         {{ isLoading ? t('toolbar.aiGenerating') : t('toolbar.aiGenerate') }}
-      </button>
+      </FormButton>
     </div>
   </form>
 </template>

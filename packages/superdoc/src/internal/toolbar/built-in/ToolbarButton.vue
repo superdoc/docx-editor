@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FormTextInput from '@superdoc/common/components/ui/FormTextInput.vue';
 import ToolbarButtonIcon from './ToolbarButtonIcon.vue';
 import { ref, computed, nextTick, watch, getCurrentInstance } from 'vue';
 import type { ComponentPublicInstance, MaybeRef, PropType, Ref, StyleValue } from 'vue';
@@ -95,13 +96,13 @@ const isSplit = computed(() => Boolean(splitButton?.value) && Boolean(hasCaret?.
 const itemName = computed(() => name?.value ?? '');
 
 const inlineTextInput = ref('');
-const inlineInput = ref<HTMLInputElement | null>(null);
+const inlineInput = ref<InstanceType<typeof FormTextInput> | null>(null);
 const { isHighContrastMode } = useHighContrastMode();
 
 watch(
   () => label?.value,
   (next) => {
-    if (document.activeElement === inlineInput.value) return;
+    if (document.activeElement === inlineInput.value?.input) return;
     inlineTextInput.value = next == null ? '' : String(next);
   },
   { immediate: true },
@@ -321,14 +322,14 @@ const caretIcon = computed(() => {
         </div>
 
         <span v-if="inlineTextInputVisible">
-          <input
+          <FormTextInput
             v-if="name === 'fontSize'"
             v-model="inlineTextInput"
+            variant="bare"
             @keydown.enter.stop.prevent="handleInlineInputEnter"
             @keydown.tab="handleInlineInputTab($event)"
             @click.stop="selectInlineInputContents($event)"
             @focus="selectInlineInputContents($event)"
-            type="text"
             class="button-text-input button-text-input--font-size"
             :class="{ 'high-contrast': isHighContrastMode }"
             :id="'inlineTextInput-' + name"
@@ -336,15 +337,15 @@ const caretIcon = computed(() => {
             autocomplete="off"
             ref="inlineInput"
           />
-          <input
+          <FormTextInput
             v-else
             v-model="inlineTextInput"
+            variant="bare"
             :placeholder="label"
             @keydown.enter.stop.prevent="handleInlineInputEnter"
             @keydown.tab="handleInlineInputTab($event)"
             @click.stop="selectInlineInputContents($event)"
             @focus="selectInlineInputContents($event)"
-            type="text"
             class="button-text-input"
             :class="{
               'button-text-input--font-family': itemName === 'fontFamily',

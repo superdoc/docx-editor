@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, inject, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import type { ComponentPublicInstance, CSSProperties, PropType, Ref, StyleValue } from 'vue';
+import FormButton from '@superdoc/common/components/ui/FormButton.vue';
 import { toolbarIcons } from './toolbarIcons.js';
 import { useHighContrastMode } from '../../../composables/use-high-contrast-mode';
 import { computeTypeahead, findPrefixMatchIndex } from './font-typeahead.js';
@@ -546,8 +547,8 @@ watch(
         @compositionend="onCompositionEnd"
       />
     </span>
-    <button
-      type="button"
+    <FormButton
+      variant="text"
       class="sd-font-combobox__caret sd-toolbar-split-field__caret"
       :data-item="`btn-${itemName}-toggle`"
       tabindex="-1"
@@ -556,7 +557,7 @@ watch(
       @mousedown="onCaretMousedown"
     >
       <span class="sd-dropdown-caret" v-html="caretIcon"></span>
-    </button>
+    </FormButton>
 
     <Teleport :to="portalTarget">
       <div

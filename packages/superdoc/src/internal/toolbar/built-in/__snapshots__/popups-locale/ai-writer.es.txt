@@ -1,2 +1,2 @@
-textarea.sd-ai-writer__input aria-label="Escriba una instrucción para generar texto" placeholder="Escriba una instrucción para generar texto"
-button.sd-ai-writer__submit "Generar"
+textarea.sd-form-textarea aria-label="Escriba una instrucción para generar texto" placeholder="Escriba una instrucción para generar texto"
+button.sd-pill-button "Generar"

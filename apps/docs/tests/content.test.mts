@@ -5174,7 +5174,7 @@ test('every meta.json page entry resolves to real content', async () => {
   assert.deepEqual(unresolved, []);
 });
 
-test('every sidebar section ends with the Resources group, and the section picker always lists Resources', async () => {
+test('every sidebar section ends with the Resources group without repeating its own pages, and the section picker always lists Resources', async () => {
   const layout = await readFile(layoutUrl, 'utf8');
   assert.doesNotMatch(layout, /links:/u);
 
@@ -5193,7 +5193,8 @@ test('every sidebar section ends with the Resources group, and the section picke
     '[Editor license](/editor/license)',
   ]);
 
-  const { resourcesGroupId, sectionTabs, withResourcesGroup } = await import('../lib/sidebar-tree.ts');
+  const { resourcesGroupId, resourcesGroupLinks, sectionTabs, withResourcesGroup } =
+    await import('../lib/sidebar-tree.ts');
   const page = (url: string): PageTree.Item => ({ type: 'page', name: url, url });
   const folder = (name: string, children: PageTree.Node[]): PageTree.Folder => ({
     type: 'folder',
@@ -5223,6 +5224,18 @@ test('every sidebar section ends with the Resources group, and the section picke
   assert.equal(lastChild('Editor')?.$id, resourcesGroupId);
   assert.equal(lastChild('Migrate from v1')?.$id, resourcesGroupId);
   assert.notEqual(lastChild('Resources')?.$id, resourcesGroupId);
+
+  const groupUrls = (name: string) => {
+    const section = shown.children.find((node) => node.name === name);
+    assert.ok(section?.type === 'folder');
+    return resourcesGroupLinks(shown, section).map((node) => node.url);
+  };
+  assert.deepEqual(groupUrls('Editor'), [
+    '/resources/security',
+    '/editor/migrate-from-v1/overview',
+    '/editor/telemetry',
+  ]);
+  assert.deepEqual(groupUrls('Migrate from v1'), ['/resources/security', '/editor/telemetry']);
 
   const tabs = sectionTabs(tree);
   assert.deepEqual(

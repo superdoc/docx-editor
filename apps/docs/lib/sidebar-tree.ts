@@ -8,8 +8,8 @@ function sectionFolders(tree: PageTree.Root): PageTree.Folder[] {
   return tree.children.filter((node): node is PageTree.Folder => node.type === 'folder' && node.root === true);
 }
 
-function pageUrls(folder: PageTree.Folder, urls: string[] = []): string[] {
-  if (folder.index) urls.push(folder.index.url);
+function pageUrls(folder: PageTree.Root | PageTree.Folder, urls: string[] = []): string[] {
+  if ('index' in folder && folder.index) urls.push(folder.index.url);
   for (const child of folder.children) {
     if (child.type === 'page' && !child.external) urls.push(child.url);
     if (child.type === 'folder') pageUrls(child, urls);
@@ -19,6 +19,13 @@ function pageUrls(folder: PageTree.Folder, urls: string[] = []): string[] {
 
 export function resourcesSection(tree: PageTree.Root): PageTree.Folder | undefined {
   return sectionFolders(tree).find((folder) => pageUrls(folder).some((url) => url.startsWith(resourcesUrlPrefix)));
+}
+
+export function resourcesGroupLinks(tree: PageTree.Root, section: PageTree.Root | PageTree.Folder): PageTree.Item[] {
+  const resources = resourcesSection(tree);
+  if (!resources) return [];
+  const shown = new Set(pageUrls(section));
+  return resources.children.filter((node): node is PageTree.Item => node.type === 'page' && !shown.has(node.url));
 }
 
 export function withResourcesGroup(tree: PageTree.Root): PageTree.Root {

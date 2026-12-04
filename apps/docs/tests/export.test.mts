@@ -182,18 +182,20 @@ test('ends every section sidebar with the Resources group and no section links',
     'Telemetry',
     'Editor license',
   ];
+  const withoutMigration = resourcesGroup.filter((label) => label !== 'Migrate from v1');
   const sections = [
-    ['editor', 'Overview'],
-    ['agents/overview', 'Overview'],
-    ['document-api/mental-model', 'Mental model'],
-    ['editor/migrate-from-v1/removed-apis', 'Removed APIs'],
-  ];
+    ['editor', 'Overview', resourcesGroup],
+    ['agents/overview', 'Overview', resourcesGroup],
+    ['document-api/mental-model', 'Mental model', resourcesGroup],
+    ['editor/migrate-from-v1/overview', 'Overview', withoutMigration],
+    ['editor/migrate-from-v1/removed-apis', 'Removed APIs', withoutMigration],
+  ] as const;
 
-  for (const [path, activeLabel] of sections) {
+  for (const [path, activeLabel, group] of sections) {
     const links = sidebarLinks(await page(path));
     const labels = links.map(({ text }) => text);
     assert.ok(!labels.slice(0, 5).includes('Agents &amp; automation'), `${path} must not list section links`);
-    assert.deepEqual(labels.slice(-resourcesGroup.length), resourcesGroup, `${path} must end with Resources`);
+    assert.deepEqual(labels.slice(-group.length), group, `${path} must end with Resources`);
     assert.deepEqual(
       links.filter(({ active }) => active === 'true').map(({ text }) => text),
       [activeLabel],
@@ -233,6 +235,31 @@ test('ends every section sidebar with the Resources group and no section links',
   )?.[0];
   assert.ok(primaryNavigation);
   assert.doesNotMatch(primaryNavigation, />Get started</u);
+});
+
+test('every exported sidebar lists each page once and marks at most one entry active', async () => {
+  const outRoot = new URL('../out/', import.meta.url);
+  const offenders: string[] = [];
+  let sidebars = 0;
+
+  for (const file of await collectFiles(outRoot, '.html')) {
+    const sidebar = (await readFile(file, 'utf8')).match(/<aside id="nd-sidebar"[\s\S]*?<\/aside>/u)?.[0];
+    if (!sidebar) continue;
+    sidebars += 1;
+    const route = file.href.slice(outRoot.href.length);
+    const entries = [...sidebar.matchAll(/<a\b([^>]*)>/gu)].map(([, attributes]) => ({
+      href: attributes.match(/\bhref="([^"]*)"/u)?.[1],
+      active: /\bdata-active="true"/u.test(attributes),
+    }));
+    const hrefs = entries.flatMap(({ href }) => (href ? [href] : []));
+    const repeated = new Set(hrefs.filter((href, index) => hrefs.indexOf(href) !== index));
+    for (const href of repeated) offenders.push(`${route}: ${href} appears more than once`);
+    const active = entries.filter((entry) => entry.active).map(({ href }) => href);
+    if (active.length > 1) offenders.push(`${route}: ${active.length} active entries (${active.join(', ')})`);
+  }
+
+  assert.ok(sidebars > 0, 'expected exported pages with a sidebar');
+  assert.deepEqual(offenders, []);
 });
 
 test('exports the homepage without the documentation sidebar', async () => {

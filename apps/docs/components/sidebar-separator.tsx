@@ -5,7 +5,7 @@ import { useFolderDepth } from 'fumadocs-ui/components/sidebar/base';
 import { useTreeContext } from 'fumadocs-ui/contexts/tree';
 import type { ReactNode } from 'react';
 import { SidebarSectionLink } from '@/components/SidebarSectionLink';
-import { resourcesGroupId, resourcesSection } from '@/lib/sidebar-tree';
+import { resourcesGroupId, resourcesGroupLinks, resourcesSection } from '@/lib/sidebar-tree';
 
 function SeparatorLabel({ children, depth, flushFirst }: { children: ReactNode; depth: number; flushFirst: boolean }) {
   return (
@@ -19,7 +19,7 @@ function SeparatorLabel({ children, depth, flushFirst }: { children: ReactNode; 
 }
 
 function ResourcesGroup() {
-  const { full } = useTreeContext();
+  const { full, root } = useTreeContext();
   const resources = resourcesSection(full);
   if (!resources) return null;
 
@@ -28,13 +28,11 @@ function ResourcesGroup() {
       <SeparatorLabel depth={0} flushFirst={false}>
         {resources.name}
       </SeparatorLabel>
-      {resources.children.map((node) =>
-        node.type === 'page' ? (
-          <SidebarSectionLink activePrefix={node.url} href={node.url} key={node.url}>
-            {node.name}
-          </SidebarSectionLink>
-        ) : null,
-      )}
+      {resourcesGroupLinks(full, root).map((node) => (
+        <SidebarSectionLink activePrefix={node.url} href={node.url} key={node.url}>
+          {node.name}
+        </SidebarSectionLink>
+      ))}
     </div>
   );
 }

@@ -8,7 +8,6 @@ function isBodyRange(target: SelectionTarget): boolean {
   return stories.every((story) => story === undefined || story.storyType === 'body');
 }
 
-// Context only: the caller must know that cached IDs and ranges are still current.
 export function cachedControlAtCaret(
   controls: ContentControlsHandle,
   selection: SelectionSlice,
@@ -37,6 +36,5 @@ export function cachedControlAtCaret(
     );
   });
 
-  // Multiple enclosing controls and boundary affinity need a different workflow.
   return matches.length === 1 ? controls.get({ id: matches[0].id }) : null;
 }

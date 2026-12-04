@@ -126,9 +126,6 @@ const superdoc = new SuperDoc({
     const createComment = async (event: SubmitEvent) => {
       event.preventDefault();
       if (!capture || pendingCapture) return;
-      // Lock the composer until the receipt settles so a repeated submit cannot
-      // send the same draft twice, and a draft opened later is not closed by
-      // this receipt.
       pendingCapture = capture;
       updateComposer();
       const receipt = await ui.comments.createFromCapture(pendingCapture, { text: commentText.value.trim() });

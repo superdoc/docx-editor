@@ -70,6 +70,13 @@ in your interface.
 A mixed selection has no single command `value`. Show a non-selectable **Mixed** option until the selection resolves to
 one font or size. Continue to let the command state drive the control; do not inspect the rendered document DOM.
 
+A uniform value that is not in the preset list is still a single value. Keep it as a selectable option so the picker
+shows what the document has.
+
+Run one action at a time. A second Bold click before the first settles would dispatch a second toggle, and overlapping
+picker changes could report their results out of order. In Vanilla, read the chosen value before running the command,
+because the rerender that follows resets the select to the command's current value.
+
 ## Verify the toolbar
 
 Run the project. Select text in `/sample.docx` and change all three controls. Move the selection away, then select the

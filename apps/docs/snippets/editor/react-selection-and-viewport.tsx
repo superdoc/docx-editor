@@ -11,17 +11,11 @@ type SelectionPromptResponse = Readonly<{ answer: string }>;
 
 const editorUi = { comments: false } satisfies UIConfig;
 
-// Restoration must not outrank a deliberate focus move. Hiding the card unmounts the focused
-// control, so the browser parks focus on <body>; anything else holding it means the reader
-// moved on, and keeping their place matters more than returning to the prompt.
 function focusIsUnclaimed() {
   const active = document.activeElement;
   return active === null || active === document.body;
 }
 
-// The card remounts on scroll-back with fresh elements, so the reader's position is recorded
-// as a control name rather than a node. Returning them to the textarea when they were on
-// Close or Ask would make them navigate back to what they had already reached.
 function promptControlName(card: HTMLElement | null): string | null {
   if (!card || !(document.activeElement instanceof HTMLElement)) return null;
   if (!card.contains(document.activeElement)) return null;
@@ -72,8 +66,6 @@ function SelectionPromptEditor() {
   const captureKeyRef = useRef('');
   const promptRequestIdRef = useRef(0);
   const restoreActionFocusRef = useRef(false);
-  // The composer keeps `isComposerOpen` true across a scroll-away, so visibility alone must
-  // not refocus it: only opening it, or having owned focus when it was hidden, may.
   const restoreComposerFocusRef = useRef<string | null>(null);
   const wasComposerOpenRef = useRef(false);
   const [capture, setCapture] = useState<SelectionCapture | null>(null);
@@ -160,8 +152,6 @@ function SelectionPromptEditor() {
   useEffect(() => ui?.viewport.observe(positionPrompt), [positionPrompt, ui]);
 
   useEffect(() => {
-    // The card unmounts whenever the captured range scrolls out of view. isComposerOpen does
-    // not change across that, so visibility has to drive focus restoration too.
     const composerJustOpened = isComposerOpen && !wasComposerOpenRef.current;
     wasComposerOpenRef.current = isComposerOpen;
     if (!isPromptVisible) return;
@@ -178,9 +168,6 @@ function SelectionPromptEditor() {
       }
       return;
     }
-    // The capture is card-wide, so the compact action button's ownership lands in the same
-    // record; either signal restores this branch. Closing the composer is deliberate and always
-    // lands focus; a scroll-back only reclaims focus that nobody else took.
     const closedComposer = restoreActionFocusRef.current;
     if (!closedComposer && restoreTarget === null) return;
     restoreActionFocusRef.current = false;

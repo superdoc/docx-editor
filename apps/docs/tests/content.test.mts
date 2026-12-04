@@ -1690,7 +1690,53 @@ test('the custom Search examples replace only the built-in surface', async () =>
     assert.match(example, /includeTrackedDeletions: include/u);
   }
   assert.match(page, /Include pending deletions\*\* and search for `Legacy`/u);
-  assert.match(vanilla, /includeDeletions\.addEventListener\('change', runSearch\);\s+\/\/[^\n]*\n\s+runSearch\(\);/u);
+});
+
+test('the Vanilla custom Search example runs a query typed before the document opens', async (t) => {
+  const { Window } = await import('happy-dom');
+  const browserWindow = new Window();
+  t.after(() => browserWindow.happyDOM.close());
+  browserWindow.document.body.innerHTML = await readFile(
+    new URL('../snippets/editor/custom-search.html', import.meta.url),
+    'utf8',
+  );
+  setGlobals(t, { window: browserWindow, document: browserWindow.document });
+
+  let onReady: (superdoc: unknown) => void = () => {};
+  await importWithFakes(customSearchExampleUrl, {
+    superdoc: {
+      SuperDoc: class {
+        constructor(options: { onReady?: unknown }) {
+          const ready = options.onReady;
+          assert.ok(typeof ready === 'function', 'the example must wait for onReady');
+          onReady = (superdoc) => ready({ superdoc });
+        }
+      },
+    },
+  });
+
+  const query = browserWindow.document.querySelector('#search-query');
+  const includeDeletions = browserWindow.document.querySelector('#include-deletions');
+  assert.ok(query instanceof browserWindow.HTMLInputElement);
+  assert.ok(includeDeletions instanceof browserWindow.HTMLInputElement);
+  query.value = 'Legacy';
+  includeDeletions.checked = true;
+
+  const finds: unknown[][] = [];
+  const snapshot = { total: 0, activeIndex: -1, canReplace: false, canReplaceAll: false, reason: null };
+  onReady({
+    ui: {
+      search: {
+        find: (...args: unknown[]) => finds.push(args),
+        clear: () => {},
+        observe: () => () => {},
+        getSnapshot: () => snapshot,
+        close: () => {},
+      },
+    },
+  });
+
+  assert.deepEqual(finds, [['Legacy', { caseSensitive: false, includeTrackedDeletions: true }]]);
 });
 
 test('the custom Search example can include tracked deletions per query', async () => {

@@ -98,6 +98,11 @@ interaction policy.
 Pass the row's `story` with its `id`. The same tracked-change id can appear in the body and in a footnote or header, and
 the story is what pins the decision to the occurrence the reviewer clicked.
 
+`activeId` alone cannot tell a body row from a footnote or header row with the same id. The examples key rows by id
+and story, remember which occurrence the panel focused, and mark that row active only while the controller still
+reports its id. When the reader uses previous or next navigation instead, the navigation picks the occurrence and the
+panel drops its own.
+
 Accepting or rejecting changes updates the open document. It does not save the DOCX. Follow
 [Load and save documents](/editor/load-and-save-documents) when the review result must persist.
 

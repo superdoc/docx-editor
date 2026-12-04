@@ -26,8 +26,6 @@ export default function App() {
 
 function ContextMenuEditor() {
   const ui = useSuperDocUI();
-  // The selection can still be settling when the menu opens. Subscribing keeps
-  // Copy in step with the live selection instead of the snapshot at open time.
   const selection = useSuperDocSelection();
   const setSuperDoc = useSetSuperDoc();
   const superdocRef = useRef<SuperDoc | null>(null);
@@ -40,8 +38,6 @@ function ContextMenuEditor() {
   const selectedText = selection.status === 'ready' && !selection.empty ? selection.quotedText : '';
 
   function closeMenu(restoreEditorFocus: boolean) {
-    // Any dismissal retires the current menu, so an action still in flight
-    // cannot close it later or move focus away from wherever the user went.
     menuIdRef.current += 1;
     setMenu(null);
     if (restoreEditorFocus) requestAnimationFrame(() => superdocRef.current?.focus());
@@ -105,8 +101,6 @@ function ContextMenuEditor() {
 
   async function decideChange(decision: 'accept' | 'reject') {
     if (!ui || !menu?.changeTarget || decisionPending) return;
-    // Only the menu that started this decision may close when it settles. The
-    // user can dismiss it, or open another one, before the mutation lands.
     const menuId = menu.id;
     setDecisionPending(true);
     try {
@@ -133,9 +127,6 @@ function ContextMenuEditor() {
     if (menuIdRef.current === menuId) closeMenu(true);
   }
 
-  // SuperDocEditor renders its toolbar beside the editor container. Only
-  // events from inside the editor open the document menu; the toolbar and any
-  // other application chrome keep their own context behaviour.
   function isInsideEditor(target: EventTarget | null) {
     return target instanceof Element && target.closest('.superdoc-editor-container') !== null;
   }

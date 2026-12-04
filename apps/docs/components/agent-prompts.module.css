@@ -115,9 +115,6 @@
 
 .prompt pre {
   margin: 0;
-  /* The prompt is prose the reader hands to an agent, not code, so it uses the
-     body face. `pre` preserves the paragraph break that separates the
-     source-of-truth instruction from the task itself. */
   padding-right: 4.5rem;
   color: var(--sd-text-primary);
   font-family: var(--font-sans);

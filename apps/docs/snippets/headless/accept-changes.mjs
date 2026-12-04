@@ -1,10 +1,5 @@
 import { SuperDocClient } from '@superdoc/sdk';
 
-/** @param {unknown} value */
-function isSuccessfulReceipt(value) {
-  return typeof value === 'object' && value !== null && 'success' in value && value.success === true;
-}
-
 const client = new SuperDocClient();
 
 try {
@@ -25,7 +20,7 @@ try {
     });
 
     console.log('Mutation receipt:', receipt);
-    if (!isSuccessfulReceipt(receipt)) throw new Error('Accepting tracked changes failed.');
+    if (!receipt.success) throw new Error('Accepting tracked changes failed.');
 
     await doc.save({
       out: './contract.accepted.docx',

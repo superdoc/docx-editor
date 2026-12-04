@@ -1,10 +1,5 @@
 import { SuperDocClient } from '@superdoc/sdk';
 
-/** @param {unknown} value */
-function isSuccessfulReceipt(value) {
-  return typeof value === 'object' && value !== null && 'success' in value && value.success === true;
-}
-
 const client = new SuperDocClient({
   user: { name: 'Contract assistant', email: 'assistant@example.com' },
 });
@@ -32,7 +27,7 @@ try {
 
     console.log(operation);
     const receipt = 'receipt' in operation ? operation.receipt : operation;
-    if (!isSuccessfulReceipt(receipt)) throw new Error('Creating the tracked change failed.');
+    if (!receipt.success) throw new Error('Creating the tracked change failed.');
     await doc.save({ out: './contract.suggested.docx', force: true });
   } finally {
     await doc.close({ discard: true });

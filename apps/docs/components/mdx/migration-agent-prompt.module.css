@@ -1,6 +1,3 @@
-/* A compact card, not a landing-page panel. It sits between the scope callout
-   and step 1, so it has to read as one more thing on the page rather than an
-   interruption. */
 .card {
   margin-block: 1.5rem;
   padding: 1.25rem;
@@ -34,8 +31,6 @@
   background: var(--sd-surface);
 }
 
-/* Absolutely positioned so the button does not push the prompt down, and
-   inset from the corner so it clears the first line of text. */
 .copy {
   position: absolute;
   top: 0.5rem;
@@ -60,12 +55,8 @@
   outline-offset: 2px;
 }
 
-/* `pre` keeps the newlines that separate the two source URLs from the numbered
-   report items. Wrapping matters because the absolute URLs are long and a
-   horizontal scrollbar would hide the instruction that follows them. */
 .prompt {
   margin: 0;
-  /* Room for the copy button on the first line. */
   padding: 2.25rem 0.875rem 0.875rem;
   overflow-x: auto;
   font-size: 0.8125rem;

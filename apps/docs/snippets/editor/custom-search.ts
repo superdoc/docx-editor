@@ -44,9 +44,7 @@ const superdoc = new SuperDoc({
       previous.disabled = !hasMatches || replacementPending;
       next.disabled = !hasMatches || replacementPending;
       replacement.disabled = replacementPending;
-      // `canReplace` is document mutability; a replacement still needs a match.
       replace.disabled = !hasMatches || !snapshot.canReplace || replacementPending;
-      // A truncated match set can replace the active match but not all of them.
       replaceAll.disabled = !snapshot.canReplaceAll || replacementPending;
       count.textContent = hasMatches
         ? snapshot.activeIndex >= 0
@@ -95,7 +93,6 @@ const superdoc = new SuperDoc({
     query.addEventListener('input', runSearch);
     matchCase.addEventListener('change', runSearch);
     includeDeletions.addEventListener('change', runSearch);
-    // Text typed before the document opened has no session yet. Run it now.
     runSearch();
     previous.addEventListener('click', goPrevious);
     next.addEventListener('click', goNext);

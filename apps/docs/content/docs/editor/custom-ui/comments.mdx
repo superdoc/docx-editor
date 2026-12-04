@@ -52,6 +52,9 @@ Both versions follow the same loop:
 3. Capture the document selection before the composer takes focus.
 4. Run `createFromCapture()`, `setActive()` with `scrollTo()`, or `resolve()` and `reopen()`. Show the returned result.
 
+The composer stays locked until the create receipt settles. A repeated submit cannot send the same draft twice, and a
+receipt that settles late cannot close a draft the reader opened afterwards.
+
 ## Wait for the comments to load
 
 SuperDoc reads the document's comments asynchronously, so the first snapshot can arrive before the list has loaded. Each

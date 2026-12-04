@@ -21,9 +21,6 @@
   text-align: center;
 }
 
-/* Type ramp mirrors the SuperDoc website hero so the two surfaces read as one
-   family. The docs keep their own single-line headline copy. */
-
 .hero h1 {
   position: relative;
   margin: 0 auto 1.125rem;
@@ -40,8 +37,6 @@
 @supports (background-clip: text) or (-webkit-background-clip: text) {
   .hero h1 > span {
     display: inline-block;
-    /* Matches the website's .gradient-text, including the descender padding
-       that keeps descenders from being clipped. */
     padding-bottom: 0.06em;
     background: linear-gradient(to right, var(--sd-gradient-from), var(--sd-gradient-to));
     -webkit-background-clip: text;

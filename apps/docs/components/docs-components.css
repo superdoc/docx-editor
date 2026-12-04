@@ -248,7 +248,6 @@
   background: #b6b8bd;
 }
 
-/* Marks live on paper: fixed light-system colors regardless of theme. */
 .sd-document-selection {
   border-radius: 1px;
   padding-inline: 2px;
@@ -546,7 +545,6 @@
   color: var(--color-fd-accent-foreground);
 }
 
-/* Document API reference explorer. Contract data stays visually flat and compact. */
 .sd-docapi-reference {
   width: 100%;
   color: var(--sd-text-primary);
@@ -1436,7 +1434,6 @@
   align-items: center;
 }
 
-/* The pinned runtime keeps comment cards light even when the docs theme is dark. */
 .sd-editor-demo [data-sd-part='comment-thread'] {
   --sd-ui-text: #202124;
   --sd-ui-comments-author-text: #202124;
@@ -1576,13 +1573,8 @@
   width: 100%;
 }
 
-/* AIDEV-NOTE: The demo runs the stable package pinned in
-   config/editor-demo-runtime.json. Keep its loader scoped to this Editor until
-   that pin includes the editor-root positioning from the base runtime fix. */
 .sd-editor-demo[data-preset='loading'] .v2-document-loading-overlay {
-  position: absolute;
   top: 2rem;
-  width: var(--sd-ui-loader-width, min(420px, calc(100% - 48px)));
 }
 
 .sd-editor-demo-error {
@@ -1897,8 +1889,6 @@
   }
 }
 
-/* Live application-owned controls. The custom UI journey reuses this Editor
-   frame so each ownership handoff feels like the next step in one project. */
 .sd-custom-bold-demo {
   --sd-custom-ui-text-secondary: #5a5a61;
   margin-block: 1.5rem;
@@ -2069,19 +2059,11 @@
   border-top: 1px solid var(--sd-border-soft);
 }
 
-/* Bounded so a multi-page fixture cannot push the rest of the page away. */
-/* No scrollbars in either direction: the fixture is a short page and the zoom
-   fits it to this width, so anything that scrolls means one of those two broke
-   rather than the frame being too small. */
 .sd-custom-bold-demo-canvas:not(:empty) {
   overflow: hidden;
   background: var(--sd-surface-muted, var(--sd-surface));
 }
 
-/* `.superdoc` is a flex row, so any sibling rendered before the layer stack
-   takes width from it: the page ends up narrower than the frame and pushed
-   right, which reads as a gutter on the left and clipped text on the right.
-   Pinning the root and the layers to the full width removes both. */
 .sd-custom-bold-demo-canvas .superdoc {
   width: 100%;
 }
@@ -2092,7 +2074,6 @@
   margin-inline: auto;
 }
 
-/* Fullscreen keeps the frame's own background rather than the browser default. */
 .sd-custom-bold-demo:fullscreen {
   display: flex;
   flex-direction: column;
@@ -2172,9 +2153,6 @@
   }
 }
 
-/* Custom UI ownership boundary, drawn as an editor. Solid borders are what
-   SuperDoc renders; dashed accent is what the application renders. That
-   contrast carries the explanation, so the labels stay short. */
 .sd-cui-arch {
   margin-block: 1.5rem;
   padding: clamp(1rem, 4vw, 1.5rem);
@@ -2215,7 +2193,6 @@
   color: var(--sd-text-secondary);
 }
 
-/* Dashed accent marks every surface the application owns. */
 .sd-cui-arch-yours {
   border-style: dashed;
   border-color: var(--sd-blue-600);
@@ -2259,8 +2236,6 @@
   background: var(--sd-surface-muted);
 }
 
-/* Editor beside the panel on wide screens; stacked below it on narrow ones,
-   so the diagram reflows instead of shrinking its text. */
 .sd-cui-arch-row {
   display: grid;
   grid-template-columns: 1fr 15rem;
@@ -2321,7 +2296,6 @@
   margin-bottom: 0;
 }
 
-/* The selected run, so the canvas reads as a document someone is working in. */
 .sd-cui-arch-line-selected {
   background: #cfe0ff;
 }
@@ -3311,9 +3285,6 @@
   }
 }
 
-/* The live Bold demo reads as a small editor: a toolbar strip, the document,
-   and one quiet status line. Everything else moved into the page prose so the
-   document itself is what the reader looks at. */
 .sd-custom-bold-demo-state {
   flex: 1 1 10rem;
   min-width: 0;
@@ -4836,13 +4807,6 @@
   margin-left: auto;
 }
 
-/*
- * A teleported surface host carries no generated theme class, so in dark mode
- * `--sd-ui-text` resolves through the docs site's `.dark --sd-text-primary` to a near-white
- * value while `--sd-ui-surface-bg` still falls back to #ffffff. Pin the light surface tokens
- * for unthemed hosts. The theming playground sets `data-sd-theme-active` on the root while its
- * own theme is applied, which is the one case that must override this.
- */
 html.dark:not([data-sd-theme-active]) .sd-surface-host {
   --sd-ui-surface-bg: #ffffff;
   --sd-ui-surface-border: #dadce0;
@@ -5018,9 +4982,6 @@ html.dark:not([data-sd-theme-active]) .sd-surface-host {
   }
 }
 
-/* Anatomy of a command control. Highlights the step the reader is currently
-   exercising in the demo above it, so the API relationship is visible without
-   another paragraph explaining it. */
 .sd-anatomy {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
@@ -5071,9 +5032,6 @@ html.dark:not([data-sd-theme-active]) .sd-surface-host {
   color: var(--sd-blue-600);
 }
 
-/* Feature configuration is shown in the same shape developers write it. The
-   generated contract controls the fields and types; this component only adds
-   navigation and examples around that source of truth. */
 .sd-config-explorer-wrap {
   margin-block: 1rem 1.5rem;
 }
@@ -5418,12 +5376,6 @@ html.dark:not([data-sd-theme-active]) .sd-surface-host {
   font-size: inherit;
 }
 
-/* Fumadocs renders light and dark Shiki tokens together. Code stays on the
-   dark surface in both site themes, so the active token palette must follow.
-   The --shiki-* properties sit on the figure, so every span inherits the dark
-   value. Match all of them, not just spans carrying an inline --shiki-dark:
-   unhighlighted languages (```text) emit tokens with no inline color, which
-   left them on the light theme's near-black foreground over the dark surface. */
 figure.shiki {
   background: #0e1012 !important;
   color: var(--shiki-dark, #e1e4e8) !important;

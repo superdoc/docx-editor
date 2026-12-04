@@ -53,8 +53,6 @@ const superdoc = new SuperDoc({
         : `${name} could not be shown in the document.`;
     };
 
-    // Rerender from the last observed snapshot so pending state changes are
-    // reflected without an extra catalog read.
     let lastControls: ContentControlsSlice | null = null;
     let mutationInFlight = false;
 
@@ -92,8 +90,6 @@ const superdoc = new SuperDoc({
       mutationInFlight = true;
       catalogRequest += 1;
       const name = fieldName(control);
-      // Keep the submitted value as the draft so a failed update does not
-      // reset the input to the document's old text.
       drafts.set(control.id, value);
       pendingMutation = { controlId: control.id, controlName: name, kind: 'text', value };
       fieldsStatus.textContent = `Updating ${name}…`;

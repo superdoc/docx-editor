@@ -13,7 +13,6 @@
 }
 
 :root {
-  /* SuperDoc brand tokens. */
   --sd-blue-50: #eef4ff;
   --sd-blue-100: #d9e4ff;
   --sd-blue-200: #b3c9ff;
@@ -34,7 +33,6 @@
   --sd-text-tertiary: #71717a;
   --sd-border: #dbdbdb;
   --sd-border-soft: #ececee;
-  /* Document marks: green/red belong to documents, not UI chrome */
   --sd-mark-insert: #00853d;
   --sd-mark-delete: #cb0e47;
   --sd-info: #0f44cc;

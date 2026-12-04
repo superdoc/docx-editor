@@ -14,7 +14,6 @@ type SelectionDocument = {
   };
 };
 
-/** Nonempty text selections, using selection.current's document-ordered endpoints. */
 export async function selectedContentControls(doc: SelectionDocument): Promise<ContentControlInfo[]> {
   const current = await doc.selection.current();
   const range = current.selectionTarget;
@@ -41,8 +40,6 @@ export async function selectedContentControls(doc: SelectionDocument): Promise<C
     const key = (story: typeof selectedStory) =>
       !story || story.storyType === 'body' ? 'body' : JSON.stringify(story);
     if (key(selectedStory) !== key(controlStory)) return false;
-    // listInRange is block-scoped. Exclude controls touching only a boundary;
-    // adjacent controls in the same paragraph are not selection intersections.
     if (span.end.blockId === selectedStart.blockId && span.end.offset <= selectedStart.offset) return false;
     if (span.start.blockId === selectedEnd.blockId && span.start.offset >= selectedEnd.offset) return false;
     return true;

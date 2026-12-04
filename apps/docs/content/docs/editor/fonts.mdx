@@ -218,6 +218,11 @@ Use these fields to decide whether the document needs another font provider:
 | `exportFamily`       | Font family that export preserves in the DOCX.                                    |
 | `missing`            | Whether SuperDoc has confirmed that the requested face lacks a faithful provider. |
 | `face`               | Weight and style on face-level rows; absent on family-level rows.                 |
+| `evidence`           | For a substitute, whether it keeps the document's line breaks (`lineBreakSafe`).  |
+
+A family appears once per face, so read `face` with each row: without it, a failed bold face looks the same as the
+regular face that loaded beside it. A substitute can load cleanly and still reflow the document; `evidence.lineBreakSafe`
+is the field that separates a metric-safe substitute from a visual-only one.
 
 Act on `missing: true`, not on a transient `loadStatus`. A system face with `systemAvailability: 'unknown'` is unresolved,
 but SuperDoc does not call it missing without evidence.

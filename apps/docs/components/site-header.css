@@ -11,16 +11,10 @@
 
 .sd-site-header-inner {
   display: grid;
-  /* The center column must be allowed to shrink below its comfortable width,
-     otherwise the three columns overflow between 1024px and 1280px and the
-     brand, links, and search overlap. clamp() lets the gaps close first. */
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   column-gap: clamp(12px, 2.2vw, 32px);
   width: 100%;
-  /* Matches --fd-layout-width from the docs grid, so the brand sits on the same
-     left edge as the sidebar instead of drifting inward on wide screens. The
-     home page has no sidebar and is unaffected. */
   max-width: var(--fd-layout-width, 97rem);
   height: 64px;
   margin: 0 auto;
@@ -36,14 +30,10 @@
   text-decoration: none;
 }
 
-/* The wordmark's cap-height band centers ~1.5px lower than the mark's ink,
-   because the artwork's own bounding box is taller than its visual mass. A
-   flex-centered box therefore leaves the mark reading high against the text.
-   Measured from a rendered header: mark ink rows 13-51 (center 32.0) vs
-   wordmark rows 24-43 (center 33.5). */
 .sd-site-brand-mark {
+  --sd-site-brand-mark-optical-offset: 1.5px;
   position: relative;
-  top: 1.5px;
+  top: var(--sd-site-brand-mark-optical-offset);
   width: 36px;
   height: 40px;
   object-fit: contain;
@@ -215,22 +205,6 @@
   height: calc(100dvh - 64px);
 }
 
-/* The sidebar stacks a section list (Get started, Editor, ...) above the pages
-   of the open section. A section entry links to its own first page, so on that
-   page Fumadocs marks both entries active and they read as two selected pages.
-   The section keeps a quieter treatment - blue text, no fill - so only the
-   current page carries the filled selection.
-
-   Fumadocs renders both lists as flat siblings and ends the section block with
-   an `mb-4` spacer link, so that link and everything before it is the section
-   list. Matching on the spacer rather than a link count means adding or
-   reordering a section cannot silently break this. */
-.sd-branded-docs-layout [data-radix-scroll-area-viewport] a:has(~ a.mb-4)[data-active='true'],
-.sd-branded-docs-layout [data-radix-scroll-area-viewport] a.mb-4[data-active='true'] {
-  background: transparent;
-  font-weight: 600;
-}
-
 .dark .sd-site-wordmark {
   color: var(--sd-blue-400);
 }
@@ -256,10 +230,6 @@
   color: #ffffff;
 }
 
-/* Below 1280px the brand, four nav links, a full search field, and the full
-   contact label cannot share a row without colliding. Search collapses to its
-   icon and the contact button drops to its short label so the links keep their
-   space. */
 @media (max-width: 1279px) {
   .sd-site-search {
     display: none;
@@ -392,8 +362,6 @@
   }
 }
 
-/* Brand and version occupy a single grid item, so the header keeps the three
-   columns its template declares. */
 .sd-site-brand-group {
   display: inline-flex;
   flex: none;
@@ -401,8 +369,6 @@
   gap: 8px;
 }
 
-/* The version sits beside the wordmark so it reads as part of the product name
-   rather than as one more nav item. */
 .sd-version {
   position: relative;
   flex: none;
@@ -473,9 +439,6 @@
   background: var(--color-fd-accent);
 }
 
-/* On a narrow screen the trigger sits far enough right that a left-anchored
-   panel reaches the viewport edge. Anchoring to the right keeps it inside the
-   padding the header already uses. */
 @media (max-width: 419px) {
   .sd-version-panel {
     right: 0;

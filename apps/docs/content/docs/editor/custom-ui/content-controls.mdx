@@ -58,6 +58,10 @@ instead of inspecting the rendered document DOM.
 Keep every action disabled while a mutation is pending. A successful receipt confirms that the Document API accepted
 the mutation. Confirm the updated field value before clearing the draft and reporting success.
 
+The examples store the submitted value as the field's draft before the update starts, so a failed update leaves the
+reader's text in the input instead of resetting it to the document's old value. A failed update rerenders from the last
+observed snapshot, which clears the pending state without another catalog read.
+
 In `superdoc@2.12.0`, the observed catalog can remain stale after a programmatic update. These examples read
 `contentControls.list()` after mutations and observer notifications, ignoring older responses. A failed refresh reports
 that the document changed but the panel could not refresh; it does not report the mutation as failed.

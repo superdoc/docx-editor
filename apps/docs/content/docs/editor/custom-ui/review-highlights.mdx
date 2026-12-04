@@ -262,6 +262,26 @@ If the same application action will appear in more than one control, use
 The controller uses `defineSuperDocExtension()` to register its visual layer and document lifecycle handlers. It validates
 stored data, re-resolves anchors after edits, and rejects stale selections. Keep these checks when adapting it.
 
+- **Capture limits.** `save()` accepts only captures `suggest()` can act on: one paragraph, at least one segment, and
+  at most 200 UTF-16 code units. Past that length `ranges.resolve()` truncates its verification preview, and `suggest()`
+  treats a truncated preview as unverifiable.
+- **Quote checks.** `save()` refuses a quote that differs from the captured text. The record anchors to the capture, so
+  a different quote would make every later `suggest()` report a changed document.
+- **Bound captures.** A bound capture holds fixed block offsets, so the controller records the edit count when it
+  binds and refuses to save across a later edit. The document identity does not change when text moves.
+- **Provenance.** Every listed row carries the activation that listed it and the document binding it came from, so
+  a copied row (`{ ...finding }`) stays valid while a row kept across a document swap does not. Activation tokens are
+  unique across controllers, because two Editors showing copies of one DOCX share metadata IDs.
+- **Refreshes.** Only the newest `refresh()` publishes, and a rejected older call reports `isSupersededRefresh`. Edits
+  run at most one re-resolve at a time with one queued behind it, so a typing burst does not start a listing and a
+  `get` and `resolve` per finding on every keystroke. Highlights re-resolve after each edit because their painted
+  targets do not move with the text.
+- **Suggestions.** An empty `suggestedText` proposes deleting the anchored text; only an absent value means the
+  finding carries no edit. Before editing, `suggest()` reads the stored payload back instead of trusting the panel's
+  copy, which can predate another writer's update, and reserves the action as `pending`. If the quote changes after
+  the reservation, it releases the reservation and stops instead of applying an edit the finding no longer describes,
+  and it marks the finding `created` only when the quote still matches the one the replacement came from.
+
 Save as `src/review-highlights.ts`:
 
 <include>../../../../snippets/editor/review-highlights.ts</include>

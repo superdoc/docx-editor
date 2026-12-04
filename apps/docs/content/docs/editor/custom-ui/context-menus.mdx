@@ -44,6 +44,8 @@ enables tracked-change decisions only over a tracked change and Copy only when s
 
 `contextAt()` returns the current snapshot immediately. Check `selection.status === 'ready'` before using selected text;
 `pending` and `stale` can carry text from an earlier selection.
+The selection can still be settling when the menu opens, so the examples keep following it while the menu is open and
+enable Copy once it is ready.
 `insideSelection` is `true` when the point falls inside this editor's currently painted selection overlay, including
 cell and whole-table selections. `false` means the painted overlay does not confirm the point is inside. This check
 is independent of `selection.status`; check for `ready` when an action needs a settled selection read.
@@ -55,6 +57,14 @@ The browser's `contextmenu` event covers pointer input. The Context Menu key and
 
 Once the menu opens, your application owns focus, arrow keys, Escape, outside-click dismissal, and repositioning or
 dismissal after scroll and resize. It also owns action feedback. Await the action result before reporting success.
+
+Give each opened menu its own identity and retire it on any dismissal. A decision that settles late then closes only the
+menu that started it, and only if that menu is still open, so it cannot close a newer menu or move focus away from where
+the user went.
+
+In React, `SuperDocEditor` renders its toolbar beside the editor container. The React example opens the document menu
+only for events from inside the editor, so the toolbar and the rest of your application keep their own context menu
+behavior.
 
 `contextAt().position` remains `null` and is deprecated. To target a Document API mutation at a browser point, await
 `ui.viewport.positionAt({ x: event.clientX, y: event.clientY })`. A `resolved` result contains a read-only

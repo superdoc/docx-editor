@@ -1,11 +1,6 @@
 .explorer {
   margin-block: 1.5rem;
 
-  /* AIDEV-NOTE: `--sd-blue-600` is a fixed palette value with no `.dark`
-     override, while `--sd-surface` flips to #151820. Using the palette value
-     directly rendered the v2 replacement names at 2.30:1 in dark mode. This
-     local token carries its own dark value the way the semantic tokens in
-     global.css do: 7.72:1 light, 6.44:1 dark. */
   --sd-explorer-code: var(--sd-blue-600);
 }
 
@@ -13,8 +8,6 @@
   --sd-explorer-code: var(--sd-blue-300);
 }
 
-/* Visually hidden, still announced. The table needs a caption for screen
-   readers, but the surrounding heading already names it for sighted readers. */
 .caption {
   position: absolute;
   width: 1px;
@@ -106,11 +99,6 @@
   color: #fff;
 }
 
-/* AIDEV-NOTE: No opacity here. `opacity: 0.7` on this 11px count blended
-   --sd-text-secondary toward the surface and measured 3.35:1, failing WCAG AA
-   for small text (4.5:1); axe flagged it as a serious color-contrast
-   violation. The count carries meaning, so it must stay legible. Use a real
-   token and let the chip's own color states apply. */
 .count {
   margin-inline-start: 0.35rem;
   color: var(--sd-text-tertiary);
@@ -118,8 +106,6 @@
   font-size: 0.6875rem;
 }
 
-/* On a selected chip the label is white; the count must follow it rather than
-   keep the tertiary ink, which would sit on the blue fill. */
 .chip[aria-pressed='true'] .count {
   color: inherit;
 }
@@ -141,10 +127,6 @@
   width: 100%;
   border-collapse: collapse;
   font-size: 0.875rem;
-  /* Fixed layout stops the prose columns from being squeezed to a few
-     characters when a long `v1` value appears. The docs reading column is
-     narrower than a full-width table, so the browser's automatic algorithm
-     gives the code cells far more room than they need. */
   table-layout: fixed;
   min-width: 44rem;
 }
@@ -263,9 +245,6 @@
   text-align: center;
 }
 
-/* Below this width the five columns cannot hold their meaning side by side, so
-   each row becomes a labeled stack. `data-label` supplies the header text that
-   the hidden `thead` would otherwise carry. */
 @media (max-width: 48rem) {
   .tableScroll {
     border: 0;
@@ -280,8 +259,6 @@
     width: 100%;
   }
 
-  /* The stacked layout ignores column widths; keep the table from forcing a
-     horizontal scrollbar it no longer needs. */
   .table {
     min-width: 0;
     table-layout: auto;

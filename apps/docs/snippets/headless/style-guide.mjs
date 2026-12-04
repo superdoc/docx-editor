@@ -2,49 +2,42 @@ import { writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { SuperDocClient } from '@superdoc/sdk';
 
-// Text from a heading in the firm's document. Its run has no direct
-// formatting, so everything query.match reports for it comes from styles.
 const SAMPLE_TEXT = 'Master Services Agreement';
 
 const client = new SuperDocClient({
   user: { name: 'Style guide builder', email: 'styles@example.com' },
-  // Allow a slow first start of the document host, for example on a cold server.
   startupTimeoutMs: 30_000,
 });
 
 try {
   await client.connect();
 
-  // 1. Extract an editable guide from the firm's document.
   const firm = await client.open({ doc: './firm-document.docx' });
   try {
     const guide = await extractGuide(firm);
     await writeFile('./style-guide.json', JSON.stringify(guide, null, 2));
 
-    // 2. Edit the guide. In an application, a person does this in your UI.
     editGuide(guide);
 
-    // 3. Write the edits back and save the result as a template package.
     await writeGuide(firm, guide);
     await firm.save({ out: './style-guide-template.docx', force: true });
   } finally {
     await firm.close({ discard: true });
   }
 
-  // 4. Preview the template on a draft, then apply it.
   const draft = await client.open({ doc: './draft.docx' });
   try {
-    /** @type {{ kind: 'path', path: string }} */
-    const source = { kind: 'path', path: path.resolve('./style-guide-template.docx') };
+    const templatePath = path.resolve('./style-guide-template.docx');
 
-    // The SDK throws when an operation fails, so each result here is a success.
-    const preview = await draft.templates.apply({ source, dryRun: true });
+    const preview = await draft.templates.apply({ source: { kind: 'path', path: templatePath }, dryRun: true });
+    if ('failure' in preview) throw new Error('The template preview failed.', { cause: preview.failure });
     console.log('Would apply:', preview.appliedScopes.map((entry) => entry.scope));
     console.log('Skipped:', preview.skippedScopes);
     console.log('Never applied:', preview.unsupportedItems);
     console.log('Warnings:', preview.warnings);
 
-    await draft.templates.apply({ source });
+    const applied = await draft.templates.apply({ source: { kind: 'path', path: templatePath } });
+    if ('failure' in applied) throw new Error('The template was not applied.', { cause: applied.failure });
     await draft.save({ out: './draft.styled.docx', force: true });
   } finally {
     await draft.close({ discard: true });
@@ -53,21 +46,13 @@ try {
   await client.dispose();
 }
 
-/**
- * Read the theme, document defaults, every paragraph and character style, and
- * the effective formatting of one sample run.
- *
- * @param {any} doc
- */
+/** @param {any} doc */
 async function extractGuide(doc) {
   const { theme } = await doc.styles.getTheme({});
   if (theme.source === 'fallback') {
     console.warn('The document has no usable theme. Theme values are the Office defaults.');
   }
 
-  // `props` and `runProps` keep theme references raw. `resolved` and
-  // `resolvedRun` follow basedOn, document defaults, and the theme.
-  // Provenance says which layer each resolved value came from.
   const model = await doc.get({ options: { includeResolved: true, includeProvenance: true } });
   const catalog = await doc.styles.getCatalog({ includePreview: true });
 
@@ -93,7 +78,6 @@ async function extractGuide(doc) {
         semiHidden: item.semiHidden,
         unhideWhenUsed: item.unhideWhenUsed,
       },
-      // styles.create cannot redefine half of a linked pair, such as Heading 1.
       editable: item.link === null,
       authored: paragraphStyle
         ? { paragraph: paragraphStyle.props, run: paragraphStyle.runProps }
@@ -104,7 +88,6 @@ async function extractGuide(doc) {
       provenance: paragraphStyle
         ? { paragraph: paragraphStyle.provenance, run: paragraphStyle.runProvenance }
         : { run: characterStyle.provenance },
-      // CSS-ready values with their origin: `theme` or `literal`.
       preview: item.preview?.css,
       previewSources: item.preview?.sources,
     });
@@ -136,24 +119,17 @@ async function extractGuide(doc) {
   };
 }
 
-/**
- * Stand-in for a person editing the guide.
- *
- * @param {any} guide
- */
+/** @param {any} guide */
 function editGuide(guide) {
-  // Body text: 12 pt instead of the firm's default.
   guide.defaults.run = { ...guide.defaults.run, fontSize: 12 };
   guide.defaults.changed = true;
 
-  // Clause references: the primary accent color instead of a shaded secondary accent.
   const clause = guide.styles.find((/** @type {any} */ style) => style.id === 'ClauseRef');
   if (clause?.editable) {
     clause.authored.run = { ...clause.authored.run, color: { model: 'theme', theme: 'accent1' } };
     clause.changed = true;
   }
 
-  // A new paragraph style for quoted language.
   guide.styles.push({
     id: 'GuideQuote',
     name: 'Guide Quote',
@@ -171,8 +147,6 @@ function editGuide(guide) {
 }
 
 /**
- * Write changed guide entries back to the open document.
- *
  * @param {any} doc
  * @param {any} guide
  */
@@ -191,7 +165,6 @@ async function writeGuide(doc, guide) {
       continue;
     }
 
-    // styles.create replaces the whole definition, so send every property to keep.
     await doc.styles.create({
       id: style.id,
       name: style.name,
@@ -205,10 +178,6 @@ async function writeGuide(doc, guide) {
     });
   }
 }
-
-// Reads report points and SDColorRef values. Style writes take the units
-// Word stores: half-points for font size, twentieths of a point for spacing,
-// and hex strings for theme tint and shade.
 
 /** @param {any} run */
 function toRunPatch(run = {}) {

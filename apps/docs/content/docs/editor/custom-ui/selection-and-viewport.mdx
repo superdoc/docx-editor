@@ -62,6 +62,11 @@ returns coordinates for the prompt's containing block. `ui.viewport.observe()` t
 after scrolling, zooming, resizing, pagination, or repainting changes that geometry. Stop the observer when the custom UI
 unmounts.
 
+When the captured text scrolls out of view, the example hides the prompt. If a prompt control had focus, the browser
+moves focus to the page body, so the example records which control it was and returns focus to that control when the
+text scrolls back. It leaves focus alone if the reader has moved it somewhere else, and the prompt never takes focus from
+the Editor when it first appears.
+
 The example expects this application-owned endpoint:
 
 ```http

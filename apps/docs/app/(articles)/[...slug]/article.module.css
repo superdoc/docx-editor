@@ -42,9 +42,6 @@
   max-width: 62rem;
 }
 
-/* The migration explorer is a five-column reference table, not prose. It needs
-   the same wider measure the Document API reference uses; at the 41.25rem
-   reading width the two prose columns collapse to a few characters each. */
 .body:has(:global(.sd-migration-explorer)) {
   max-width: 62rem;
 }

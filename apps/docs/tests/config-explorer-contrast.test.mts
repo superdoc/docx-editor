@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
+import { highlight } from 'fumadocs-core/highlight';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 
 const css = await readFile(new URL('../components/docs-components.css', import.meta.url), 'utf8');
 
@@ -69,5 +72,45 @@ test('config explorer text clears the WCAG AA contrast floor', () => {
   for (const [label, foreground, background] of colours) {
     const ratio = contrast(foreground, background);
     assert.ok(ratio >= 4.5, `${label} is ${ratio.toFixed(2)}:1, below the 4.5:1 floor`);
+  }
+});
+
+function rulesSetting(property: string, value: RegExp): string[] {
+  const selectors: string[] = [];
+  for (const [, selector, body] of css.matchAll(/([^{}]+)\{([^{}]*)\}/gu)) {
+    const declaration = body.match(new RegExp(`(?:^|;)\\s*${property}:\\s*([^;]+)`, 'u'));
+    if (declaration && value.test(declaration[1])) selectors.push(selector.trim());
+  }
+  return selectors;
+}
+
+test('every token in a site code block takes the dark palette, including unhighlighted text blocks', async (t) => {
+  const { Window } = await import('happy-dom');
+  const browserWindow = new Window();
+  t.after(() => browserWindow.happyDOM.close());
+  const { document } = browserWindow;
+
+  const darkPaletteSelectors = rulesSetting('color', /^var\(--shiki-dark\b[^)]*\)\s*!important$/u).filter((selector) =>
+    selector.startsWith('figure.shiki '),
+  );
+  assert.notEqual(darkPaletteSelectors.length, 0, 'no rule gives code tokens the dark palette');
+
+  for (const lang of ['text', 'ts']) {
+    const highlighted = await highlight('const ready = true;\nplain words', {
+      lang,
+      themes: { light: 'github-light', dark: 'github-dark' },
+      defaultColor: false,
+    });
+    const figure = document.createElement('figure');
+    figure.className = 'shiki';
+    figure.innerHTML = renderToStaticMarkup(createElement('div', null, highlighted));
+    const tokens = [...figure.querySelectorAll('pre code .line > span')];
+    assert.notEqual(tokens.length, 0, `${lang}: Shiki rendered no tokens`);
+    for (const token of tokens) {
+      assert.ok(
+        darkPaletteSelectors.some((selector) => token.matches(selector)),
+        `${lang}: token "${token.textContent}" keeps the light palette on the dark code surface`,
+      );
+    }
   }
 });

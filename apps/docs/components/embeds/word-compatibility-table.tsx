@@ -1,8 +1,18 @@
 'use client';
 
-import { ArrowDown, ArrowUp, ArrowUpDown, ChevronDown, Funnel, Search } from 'lucide-react';
+import { ArrowDown, ArrowUp, ArrowUpDown, ChevronDown, Columns2, Funnel, Search } from 'lucide-react';
 import Link from 'next/link';
-import { createElement, useDeferredValue, useMemo, useState, type ReactNode } from 'react';
+import {
+  createElement,
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type MouseEvent,
+  type ReactNode,
+} from 'react';
 import {
   allSectionsIcon,
   calloutParts,
@@ -13,7 +23,9 @@ import {
   ratingCallout,
   ratingColumns,
   ratings,
+  ratingSlugs,
   sectionIcon,
+  testDocuments,
   type CompatibilityLink,
   type ColumnIconKey,
   type CompatibilityRow,
@@ -21,16 +33,24 @@ import {
   type Rating,
   type RatingKey,
 } from '@/lib/word-compatibility';
+import { isRecord } from '@/lib/object-guards';
+import { ShapeIcon } from './word-compatibility-icon';
+import { WordCompatibilityTestDocDialog } from './word-compatibility-test-doc-dialog';
 
-type SortKey = 'feature' | RatingKey;
-type SortDirection = 'ascending' | 'descending';
-type Sort = { key: SortKey; direction: SortDirection } | null;
+type Sort = 'ascending' | 'descending' | null;
 type RatingFilters = Partial<Record<RatingKey, Rating>>;
 
 const columnCount = 6 + ratingColumns.length;
-const ratingRank = new Map(ratings.map((rating, index) => [rating, index]));
-const ratingSlug: Record<Rating, string> = { Full: 'full', Partial: 'partial', 'Not yet': 'not-yet', 'N/A': 'na' };
+const HOVER_PRELOAD_DELAY_MS = 150;
+const FIRST_ROW_IDLE_TIMEOUT_MS = 2000;
+const firstComparableRowId = compatibilitySections
+  .flatMap((name) => compatibilityRows.filter((row) => row.section === name))
+  .find((row) => testDocuments.has(row.id))?.id;
 const sortIcons = { ascending: ArrowUp, descending: ArrowDown, none: ArrowUpDown };
+
+function visitorSavesData(): boolean {
+  return 'connection' in navigator && isRecord(navigator.connection) && navigator.connection.saveData === true;
+}
 
 function RatingCallout() {
   return (
@@ -39,7 +59,7 @@ function RatingCallout() {
         return (
           <div className='sd-wordcompat-callout-item' key={item.key}>
             <span aria-hidden='true' className='sd-wordcompat-callout-icon'>
-              <SectionIcon shapes={columnIcons[item.key]} size={16} />
+              <ShapeIcon shapes={columnIcons[item.key]} size={16} />
             </span>
             <div>
               <p className='sd-wordcompat-callout-label'>{item.label}</p>
@@ -102,32 +122,9 @@ const indexedRows = compatibilityRows.map((row) => ({
     .toLowerCase(),
 }));
 
-function compareRows(a: CompatibilityRow, b: CompatibilityRow, key: SortKey) {
-  if (key === 'feature') return a.feature.localeCompare(b.feature);
-  return (ratingRank.get(a.ratings[key]) ?? 0) - (ratingRank.get(b.ratings[key]) ?? 0);
-}
-
-function nextSort(current: Sort, key: SortKey): Sort {
-  if (current?.key !== key) return { key, direction: 'ascending' };
-  return current.direction === 'ascending' ? { key, direction: 'descending' } : null;
-}
-
-function SectionIcon({ shapes, size = 16 }: { shapes: readonly IconShape[]; size?: number }) {
-  return (
-    <svg
-      aria-hidden='true'
-      fill='none'
-      height={size}
-      stroke='currentColor'
-      strokeLinecap='round'
-      strokeLinejoin='round'
-      strokeWidth='1.4'
-      viewBox='0 0 16 16'
-      width={size}
-    >
-      {shapes.map((shape, index) => createElement(shape.tag, { key: index, ...shape.attributes }))}
-    </svg>
-  );
+function nextSort(current: Sort): Sort {
+  if (current === null) return 'ascending';
+  return current === 'ascending' ? 'descending' : null;
 }
 
 function DemoIcon({ shapes }: { shapes: readonly IconShape[] }) {
@@ -148,47 +145,40 @@ function DemoIcon({ shapes }: { shapes: readonly IconShape[] }) {
   );
 }
 
-function PlainHeader({ icon, label }: { icon: ColumnIconKey; label: string }) {
+function PlainHeader({
+  description,
+  filter,
+  icon,
+  label,
+}: {
+  description?: string;
+  filter?: ReactNode;
+  icon: ColumnIconKey;
+  label: string;
+}) {
   return (
     <th scope='col'>
       <div className='sd-wordcompat-th'>
-        <span className='sd-wordcompat-th-label'>
-          <SectionIcon shapes={columnIcons[icon]} size={14} />
+        <span className='sd-wordcompat-th-label' title={description}>
+          <ShapeIcon shapes={columnIcons[icon]} size={14} />
           {label}
         </span>
+        {filter}
       </div>
     </th>
   );
 }
 
-function SortHeader({
-  description,
-  filter,
-  icon,
-  label,
-  onSort,
-  sort,
-  sortKey,
-}: {
-  description?: string;
-  filter?: ReactNode;
-  icon?: ColumnIconKey;
-  label: string;
-  onSort: (key: SortKey) => void;
-  sort: Sort;
-  sortKey: SortKey;
-}) {
-  const direction = sort?.key === sortKey ? sort.direction : 'none';
+function SortHeader({ label, onSort, sort }: { label: string; onSort: () => void; sort: Sort }) {
+  const direction = sort ?? 'none';
   const Icon = sortIcons[direction];
   return (
     <th aria-sort={direction} scope='col'>
       <div className='sd-wordcompat-th'>
-        <button title={description} type='button' onClick={() => onSort(sortKey)}>
-          {icon ? <SectionIcon shapes={columnIcons[icon]} size={14} /> : null}
+        <button type='button' onClick={onSort}>
           <span>{label}</span>
           <Icon aria-hidden='true' data-active={direction !== 'none'} />
         </button>
-        {filter}
       </div>
     </th>
   );
@@ -248,15 +238,48 @@ function LinkList({ links, code }: { links: readonly CompatibilityLink[]; code: 
   );
 }
 
-function FeatureRow({ row }: { row: CompatibilityRow }) {
+function opensTestDocument(event: MouseEvent<HTMLTableRowElement>) {
+  if (!(event.target instanceof Element)) return false;
+  if (event.target.closest('a, input, select, textarea')) return false;
+  if (event.target.closest('button')) return true;
+  return !window.getSelection()?.toString();
+}
+
+type TestDocumentHandlers = {
+  open: (id: string) => void;
+  preload: (id: string) => void;
+  cancelPreload: () => void;
+};
+
+function FeatureRow({ row, testDocument }: { row: CompatibilityRow; testDocument: TestDocumentHandlers }) {
+  const hasTestDocument = testDocuments.has(row.id);
   return (
-    <tr>
+    <tr
+      data-test-document={hasTestDocument ? row.id : undefined}
+      onClick={hasTestDocument ? (event) => opensTestDocument(event) && testDocument.open(row.id) : undefined}
+      onPointerEnter={
+        hasTestDocument ? (event) => event.pointerType === 'mouse' && testDocument.preload(row.id) : undefined
+      }
+      onPointerLeave={hasTestDocument ? testDocument.cancelPreload : undefined}
+    >
       <th scope='row'>
         <span>{row.feature}</span>
+        {hasTestDocument ? (
+          <button
+            className='sd-wordcompat-compare'
+            onBlur={testDocument.cancelPreload}
+            onFocus={() => testDocument.preload(row.id)}
+            title='Open the test document in SuperDoc beside Microsoft Word'
+            type='button'
+          >
+            <Columns2 aria-hidden='true' />
+            <span>Compare with Word</span>
+          </button>
+        ) : null}
       </th>
       {ratingColumns.map((column) => (
         <td key={column.key}>
-          <span className='sd-wordcompat-rating' data-rating={ratingSlug[row.ratings[column.key]]}>
+          <span className='sd-wordcompat-rating' data-rating={ratingSlugs[row.ratings[column.key]]}>
             {row.ratings[column.key]}
           </span>
         </td>
@@ -266,8 +289,22 @@ function FeatureRow({ row }: { row: CompatibilityRow }) {
         <LinkList code={false} links={row.docs} />
       </td>
       <td>
-        {row.demos.length > 0 ? (
+        {hasTestDocument || row.demos.length > 0 ? (
           <ul className='sd-wordcompat-links'>
+            {hasTestDocument ? (
+              <li>
+                <button
+                  className='sd-wordcompat-demo sd-wordcompat-demo-compare'
+                  onBlur={testDocument.cancelPreload}
+                  onFocus={() => testDocument.preload(row.id)}
+                  title='Open the test document in SuperDoc beside Microsoft Word'
+                  type='button'
+                >
+                  <Columns2 aria-hidden='true' size={14} />
+                  <span>Compare with Word</span>
+                </button>
+              </li>
+            ) : null}
             {row.demos.map((demo) => (
               <li key={demo.url}>
                 <a
@@ -308,7 +345,67 @@ export function WordCompatibilityTable() {
   const [section, setSection] = useState('');
   const [filters, setFilters] = useState<RatingFilters>({});
   const [sort, setSort] = useState<Sort>(null);
+  const [openRowId, setOpenRowId] = useState<string | null>(null);
+  const [preloadRowId, setPreloadRowId] = useState<string | null>(null);
+  const preloadTimer = useRef<number | undefined>(undefined);
   const deferredQuery = useDeferredValue(query);
+
+  const testDocumentHandlers = useMemo<TestDocumentHandlers>(() => {
+    const cancelPreload = () => window.clearTimeout(preloadTimer.current);
+    return {
+      cancelPreload,
+      preload: (id) => {
+        cancelPreload();
+        preloadTimer.current = window.setTimeout(() => setPreloadRowId(id), HOVER_PRELOAD_DELAY_MS);
+      },
+      open: (id) => {
+        cancelPreload();
+        setOpenRowId(id);
+      },
+    };
+  }, []);
+  const closeTestDocument = useCallback(() => {
+    setOpenRowId(null);
+    setPreloadRowId(null);
+  }, []);
+  useEffect(() => () => window.clearTimeout(preloadTimer.current), []);
+
+  useEffect(() => {
+    const id = firstComparableRowId;
+    if (id === undefined || visitorSavesData()) return;
+    const preloadFirst = () => setPreloadRowId((current) => current ?? id);
+    if (typeof window.requestIdleCallback === 'function') {
+      const handle = window.requestIdleCallback(preloadFirst, { timeout: FIRST_ROW_IDLE_TIMEOUT_MS });
+      return () => window.cancelIdleCallback(handle);
+    }
+    const handle = window.setTimeout(preloadFirst, FIRST_ROW_IDLE_TIMEOUT_MS / 2);
+    return () => window.clearTimeout(handle);
+  }, []);
+
+  const lastOpenRowId = useRef<string | null>(null);
+  useEffect(() => {
+    if (openRowId !== null) {
+      lastOpenRowId.current = openRowId;
+      return;
+    }
+    const shownLast = lastOpenRowId.current;
+    lastOpenRowId.current = null;
+    if (shownLast === null) return;
+    document
+      .querySelector<HTMLButtonElement>(`tr[data-test-document="${CSS.escape(shownLast)}"] .sd-wordcompat-compare`)
+      ?.focus();
+  }, [openRowId]);
+
+  const [readyRowIds, setReadyRowIds] = useState<ReadonlySet<string>>(() => new Set());
+  const setRowReady = useCallback((id: string, ready: boolean) => {
+    setReadyRowIds((current) => {
+      if (current.has(id) === ready) return current;
+      const next = new Set(current);
+      if (ready) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  }, []);
 
   const visibleRows = useMemo(() => {
     const terms = deferredQuery.trim().toLowerCase().split(/\s+/u).filter(Boolean);
@@ -321,29 +418,56 @@ export function WordCompatibilityTable() {
       )
       .map(({ row }) => row);
     if (!sort) return matches;
-    const factor = sort.direction === 'ascending' ? 1 : -1;
-    return [...matches].sort((a, b) => factor * compareRows(a, b, sort.key));
+    const factor = sort === 'ascending' ? 1 : -1;
+    return [...matches].sort((a, b) => factor * a.feature.localeCompare(b.feature));
   }, [deferredQuery, filters, section, sort]);
 
-  const onSort = (key: SortKey) => setSort((current) => nextSort(current, key));
+  const onSort = () => setSort(nextSort);
   const setFilter = (key: RatingKey, value: string) =>
     setFilters((current) => ({ ...current, [key]: ratings.find((rating) => rating === value) }));
 
+  const rowsBySection = useMemo(
+    () => compatibilitySections.map((name) => ({ name, rows: visibleRows.filter((row) => row.section === name) })),
+    [visibleRows],
+  );
+
+  const comparableRowIds = useMemo(
+    () =>
+      (sort ? visibleRows : rowsBySection.flatMap(({ rows }) => rows))
+        .filter((row) => testDocuments.has(row.id))
+        .map((row) => row.id),
+    [rowsBySection, sort, visibleRows],
+  );
+  const openIndex = openRowId === null ? -1 : comparableRowIds.indexOf(openRowId);
+  const previousRowId = openIndex > 0 ? comparableRowIds[openIndex - 1] : undefined;
+  const nextRowId = openIndex >= 0 ? comparableRowIds[openIndex + 1] : undefined;
+
+  const dialogSlots: readonly { id: string; open: boolean }[] =
+    openRowId === null
+      ? preloadRowId === null
+        ? []
+        : [{ id: preloadRowId, open: false }]
+      : [
+          { id: openRowId, open: true },
+          ...(nextRowId !== undefined && (readyRowIds.has(openRowId) || readyRowIds.has(nextRowId))
+            ? [{ id: nextRowId, open: false }]
+            : []),
+        ];
+
   const body = sort
-    ? visibleRows.map((row) => <FeatureRow key={row.id} row={row} />)
-    : compatibilitySections.flatMap((name) => {
-        const rows = visibleRows.filter((row) => row.section === name);
+    ? visibleRows.map((row) => <FeatureRow key={row.id} row={row} testDocument={testDocumentHandlers} />)
+    : rowsBySection.flatMap(({ name, rows }) => {
         if (rows.length === 0) return [];
         return [
           <tr className='sd-wordcompat-section' key={name}>
             <th colSpan={columnCount} scope='colgroup'>
               <span>
-                <SectionIcon shapes={sectionIcon(name)} />
+                <ShapeIcon shapes={sectionIcon(name)} />
                 {name}
               </span>
             </th>
           </tr>,
-          ...rows.map((row) => <FeatureRow key={row.id} row={row} />),
+          ...rows.map((row) => <FeatureRow key={row.id} row={row} testDocument={testDocumentHandlers} />),
         ];
       });
 
@@ -352,7 +476,7 @@ export function WordCompatibilityTable() {
       <RatingCallout />
       <div className='sd-wordcompat-controls'>
         <label className='sd-wordcompat-section-picker'>
-          <SectionIcon shapes={section === '' ? allSectionsIcon : sectionIcon(section)} />
+          <ShapeIcon shapes={section === '' ? allSectionsIcon : sectionIcon(section)} />
           <select aria-label='Section' onChange={(event) => setSection(event.target.value)} value={section}>
             <option value=''>All sections</option>
             {compatibilitySections.map((name) => (
@@ -378,11 +502,10 @@ export function WordCompatibilityTable() {
         <table className='sd-wordcompat-table'>
           <thead>
             <tr>
-              <SortHeader label='Feature' onSort={onSort} sort={sort} sortKey='feature' />
+              <SortHeader label='Feature' onSort={onSort} sort={sort} />
               {ratingColumns.map((column) => (
-                <SortHeader
+                <PlainHeader
                   description={column.description}
-                  icon={column.key}
                   filter={
                     <RatingFilter
                       label={column.label}
@@ -390,11 +513,9 @@ export function WordCompatibilityTable() {
                       value={filters[column.key]}
                     />
                   }
+                  icon={column.key}
                   key={column.key}
                   label={column.label}
-                  onSort={onSort}
-                  sort={sort}
-                  sortKey={column.key}
                 />
               ))}
               <PlainHeader icon='notes' label='Notes' />
@@ -417,6 +538,23 @@ export function WordCompatibilityTable() {
           </tbody>
         </table>
       </div>
+      {dialogSlots.map(({ id, open }) => {
+        const row = compatibilityRows.find((candidate) => candidate.id === id);
+        const testDocument = testDocuments.get(id);
+        if (!row || !testDocument) return null;
+        return (
+          <WordCompatibilityTestDocDialog
+            key={id}
+            onClose={closeTestDocument}
+            onNext={open && nextRowId !== undefined ? () => setOpenRowId(nextRowId) : undefined}
+            onPrevious={open && previousRowId !== undefined ? () => setOpenRowId(previousRowId) : undefined}
+            onReadyChange={(ready) => setRowReady(id, ready)}
+            open={open}
+            row={row}
+            testDocument={testDocument}
+          />
+        );
+      })}
     </div>
   );
 }

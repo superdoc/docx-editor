@@ -6987,7 +6987,9 @@ figure.shiki pre span {
     U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
-.sd-wordcompat {
+/* The test document dialog is portaled to <body>, outside .sd-wordcompat, so it declares the same tokens. */
+.sd-wordcompat,
+.sd-wordcompat-dialog-backdrop {
   --site-wordcompat-bg: #f6f7f9;
   --site-wordcompat-surface: #ffffff;
   --site-wordcompat-ink: #17202b;
@@ -7010,7 +7012,8 @@ figure.shiki pre span {
   font-size: 0.875rem;
 }
 
-.dark .sd-wordcompat {
+.dark .sd-wordcompat,
+.dark .sd-wordcompat-dialog-backdrop {
   --site-wordcompat-bg: #0f141b;
   --site-wordcompat-surface: #151c25;
   --site-wordcompat-ink: #e6ebf2;
@@ -7041,7 +7044,7 @@ figure.shiki pre span {
 .sd-wordcompat-callout-item {
   display: flex;
   gap: 0.75rem;
-  padding: 1rem 1.25rem;
+  padding: 0.875rem 1.25rem;
 }
 
 .sd-wordcompat-callout-item + .sd-wordcompat-callout-item {
@@ -7062,14 +7065,14 @@ figure.shiki pre span {
 .sd-wordcompat-callout-item p {
   margin: 0;
   color: var(--site-text-primary);
-  font-size: 0.9375rem;
-  line-height: 1.55;
+  font-size: 0.8125rem;
+  line-height: 1.5;
 }
 
 .sd-wordcompat-callout-item .sd-wordcompat-callout-label {
   margin-bottom: 0.125rem;
   color: var(--site-text-secondary);
-  font-size: 0.8125rem;
+  font-size: 0.75rem;
   font-weight: 600;
 }
 
@@ -7469,7 +7472,26 @@ figure.shiki pre span {
   text-decoration: underline;
 }
 
-.sd-wordcompat-links a.sd-wordcompat-api {
+/* Opens the comparison dialog, so it is a button, drawn like the demo links beside it. */
+.sd-wordcompat-demo-compare {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--site-wordcompat-accent);
+  cursor: pointer;
+  font-family: inherit;
+  text-align: left;
+}
+
+.sd-wordcompat-demo-compare:focus-visible {
+  border-radius: 2px;
+  outline: 2px solid var(--site-wordcompat-accent);
+  outline-offset: 2px;
+}
+
+.sd-wordcompat-links a.sd-wordcompat-api,
+.sd-wordcompat-dialog-api a.sd-wordcompat-api {
   display: inline-block;
   max-width: 100%;
   padding: 0.0625rem 0.4375rem;
@@ -7479,7 +7501,8 @@ figure.shiki pre span {
   font-size: 0.71875rem;
 }
 
-.sd-wordcompat-links a.sd-wordcompat-api:hover {
+.sd-wordcompat-links a.sd-wordcompat-api:hover,
+.sd-wordcompat-dialog-api a.sd-wordcompat-api:hover {
   text-decoration: underline;
 }
 
@@ -7508,6 +7531,454 @@ figure.shiki pre span {
   padding-block: 2rem;
   color: var(--site-wordcompat-muted);
   text-align: center;
+}
+
+.sd-wordcompat-table tbody tr[data-test-document] {
+  cursor: pointer;
+}
+
+.sd-wordcompat-table tbody tr[data-test-document]:hover > * {
+  background: var(--site-wordcompat-bg);
+}
+
+.sd-wordcompat-compare {
+  display: flex;
+  width: fit-content;
+  align-items: center;
+  gap: 0.3125rem;
+  margin-top: 0.375rem;
+  padding: 0.125rem 0.5rem 0.125rem 0.375rem;
+  border: 1px solid var(--site-wordcompat-rule-strong);
+  border-radius: 999px;
+  background: var(--site-wordcompat-surface);
+  color: var(--site-wordcompat-accent);
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.sd-wordcompat-compare svg {
+  width: 0.875rem;
+  height: 0.875rem;
+  flex: none;
+}
+
+.sd-wordcompat-table tbody tr[data-test-document]:hover .sd-wordcompat-compare {
+  border-color: var(--site-wordcompat-accent);
+  background: var(--site-wordcompat-accent-soft);
+}
+
+.sd-wordcompat-compare:focus-visible {
+  outline: 2px solid var(--site-wordcompat-accent);
+  outline-offset: 2px;
+}
+
+/* Test document dialog: SuperDoc on the left, Microsoft Word's page on the right. It stays
+   below the SuperDoc toolbar's <body> dropdowns (z-index 2000) so they open above it. */
+.sd-wordcompat-dialog-backdrop {
+  position: fixed;
+  z-index: 1000;
+  inset: 0;
+  display: grid;
+  margin: 0;
+  padding: 1.5rem;
+  place-items: center;
+  background: rgb(11 12 16 / 0.55);
+}
+
+/* A preloading dialog keeps its layout, so SuperDoc can measure and fit the page, but
+   nobody sees or reaches it. */
+.sd-wordcompat-dialog-backdrop:not([data-open]) {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.sd-wordcompat-dialog {
+  display: flex;
+  width: min(100%, 96rem);
+  height: min(100%, 64rem);
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--site-wordcompat-rule);
+  border-radius: var(--site-radius-lg);
+  background: var(--site-wordcompat-surface);
+  box-shadow: 0 24px 64px rgb(0 0 0 / 0.24);
+  color: var(--site-wordcompat-ink);
+}
+
+.sd-wordcompat-dialog-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.875rem 1rem 0.875rem 1.25rem;
+  border-bottom: 1px solid var(--site-wordcompat-rule);
+}
+
+.sd-wordcompat-dialog-heading {
+  min-width: 0;
+}
+
+.sd-wordcompat-dialog-heading p {
+  margin: 0;
+  color: var(--site-wordcompat-muted);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+}
+
+.sd-wordcompat-dialog-heading h2 {
+  margin: 0.25rem 0 0;
+  font-family: var(--site-wordcompat-display);
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.sd-wordcompat-dialog-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.sd-wordcompat-dialog-actions a,
+.sd-wordcompat-dialog-actions button {
+  display: inline-flex;
+  height: 2.25rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--site-radius-md);
+  color: var(--site-wordcompat-ink);
+  cursor: pointer;
+}
+
+.sd-wordcompat-dialog-actions a {
+  gap: 0.375rem;
+  padding-inline: 0.75rem;
+  border: 1px solid var(--site-wordcompat-rule-strong);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.sd-wordcompat-dialog-actions button {
+  width: 2.25rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--site-wordcompat-muted);
+}
+
+.sd-wordcompat-dialog-actions svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+.sd-wordcompat-dialog-actions a:hover,
+.sd-wordcompat-dialog-actions button:hover {
+  background: var(--site-wordcompat-accent-soft);
+  color: var(--site-wordcompat-accent);
+}
+
+.sd-wordcompat-dialog-actions a:focus-visible,
+.sd-wordcompat-dialog-actions button:focus-visible {
+  outline: 2px solid var(--site-wordcompat-accent);
+  outline-offset: 2px;
+}
+
+/* A footer under both panes: one line of text with the row's Editor rendering rating, its
+   note and its Document API commands. It shows three lines at most until More expands it.
+   Its tint is a paler mix of the Document API tags' color, so the tags still stand out. */
+.sd-wordcompat-dialog-summary {
+  display: flex;
+  flex: none;
+  align-items: flex-end;
+  gap: 0.5rem;
+  padding: 0.625rem 1.25rem;
+  border-top: 1px solid var(--site-wordcompat-rule);
+  background: color-mix(in srgb, var(--site-wordcompat-accent-soft) 45%, var(--site-wordcompat-surface));
+}
+
+.sd-wordcompat-dialog-note {
+  display: -webkit-box;
+  min-width: 0;
+  flex: 1;
+  margin: 0;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  color: var(--site-wordcompat-ink);
+  font-size: 0.8125rem;
+  line-height: 1.375rem;
+}
+
+.sd-wordcompat-dialog-note[data-expanded] {
+  display: block;
+  overflow: visible;
+  -webkit-line-clamp: unset;
+}
+
+.sd-wordcompat-dialog-note .sd-wordcompat-rating {
+  margin-right: 0.125rem;
+  padding-block: 0.0625rem;
+  line-height: 1.125rem;
+  vertical-align: 1px;
+}
+
+.sd-wordcompat-dialog-more {
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--site-wordcompat-accent);
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.375rem;
+}
+
+.sd-wordcompat-dialog-more:hover {
+  text-decoration: underline;
+}
+
+.sd-wordcompat-dialog-more:focus-visible {
+  border-radius: 2px;
+  outline: 2px solid var(--site-wordcompat-accent);
+  outline-offset: 2px;
+}
+
+.sd-wordcompat-dialog-api {
+  margin-left: 0.25rem;
+}
+
+.sd-wordcompat-dialog-api a.sd-wordcompat-api {
+  margin-left: 0.25rem;
+  line-height: 1.125rem;
+  vertical-align: 1px;
+}
+
+/* Both panes share the label, toolbar and page rows, so the Word pane's empty strip is
+   as tall as SuperDoc's toolbar and the two pages start at the same height. */
+.sd-wordcompat-dialog-panes {
+  display: grid;
+  min-height: 0;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(0, 1fr);
+}
+
+.sd-wordcompat-dialog-pane {
+  position: relative;
+  display: grid;
+  min-width: 0;
+  min-height: 0;
+  grid-row: 1 / -1;
+  grid-template-rows: subgrid;
+  flex-direction: column;
+  background: var(--site-wordcompat-bg);
+}
+
+.sd-wordcompat-dialog-pane + .sd-wordcompat-dialog-pane {
+  border-left: 1px solid var(--site-wordcompat-rule);
+}
+
+.sd-wordcompat-dialog-pane h3 {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  grid-row: 1;
+  margin: 0;
+  padding: 0.625rem 1rem;
+  border-bottom: 1px solid var(--site-wordcompat-rule);
+  background: var(--site-wordcompat-surface);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.sd-wordcompat-dialog-pane h3 span {
+  color: var(--site-wordcompat-muted);
+  font-size: 0.75rem;
+  font-weight: 400;
+}
+
+.sd-wordcompat-dialog-pane-icon {
+  width: auto;
+  height: 1rem;
+  flex: none;
+  align-self: center;
+}
+
+/* The strip keeps its usual height while the toolbar loads, so the pages do not jump. */
+.sd-wordcompat-dialog-toolbar,
+.sd-wordcompat-dialog-toolbar-spacer {
+  min-width: 0;
+  min-height: 2.5625rem;
+  flex: none;
+  grid-row: 2;
+  border-bottom: 1px solid var(--site-wordcompat-rule);
+  background: #ffffff;
+}
+
+/* The two scrolling panes. They scroll together, and an overscroll bounce moves a page
+   without changing its scroll offset, so neither pane bounces. */
+.sd-wordcompat-dialog-scroller {
+  min-height: 0;
+  flex: 1;
+  grid-row: 3;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: none;
+  scrollbar-gutter: stable;
+}
+
+/* Thin scrollbars, the same in both panes so their pages stay the same width. Chromium
+   ignores ::-webkit-scrollbar once scrollbar-width is set, so only Firefox gets the
+   standard properties. Each rule has one selector: the dev build drops selector lists of
+   these pseudo-elements, and @supports selector() blocks. */
+.sd-wordcompat-dialog-scroller::-webkit-scrollbar {
+  width: 6px;
+}
+
+.sd-wordcompat-dialog-scroller::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.sd-wordcompat-dialog-scroller::-webkit-scrollbar-thumb {
+  border-radius: 3px;
+  background: rgb(120 124 134 / 0.45);
+}
+
+.sd-wordcompat-dialog-scroller::-webkit-scrollbar-thumb:hover {
+  background: rgb(120 124 134 / 0.7);
+}
+
+@supports (-moz-appearance: none) {
+  .sd-wordcompat-dialog-scroller {
+    scrollbar-color: rgb(120 124 134 / 0.45) transparent;
+    scrollbar-width: thin;
+  }
+}
+
+.sd-wordcompat-dialog-editor .superdoc,
+.sd-wordcompat-dialog-editor .superdoc__layers {
+  width: 100%;
+  min-width: 0;
+}
+
+/* SuperDoc fades the header and footer while the body is being edited. Word's page beside
+   it shows them at full strength, so this editor does too. Each selector mirrors one of
+   SuperDoc's fade rules (v2-host typed-dom style.ts) with this pane's class in front. The
+   body fade while a header or footer is being edited (.ts-in-hf) stays as SuperDoc draws it.
+   A header or footer object placed behind the text, such as a watermark, sits outside the
+   band and is faded by its own rules, keyed on data-behind-doc-section. */
+.sd-wordcompat-dialog-editor .ts-root:not(.ts-in-hf) .ts-band-hf,
+.sd-wordcompat-dialog-editor .ts-root:not(.ts-in-hf) [data-behind-doc-section],
+.sd-wordcompat-dialog-editor
+  .ts-root:not(.ts-in-hf)
+  [data-behind-doc-section].superdoc-has-inline-run-background
+  > .superdoc-drawing-inner
+  > :not(.superdoc-vector-shape),
+.sd-wordcompat-dialog-editor
+  .ts-root:not(.ts-in-hf)
+  .ts-band-hf.superdoc-has-inline-run-background
+  > .superdoc-fragment,
+.sd-wordcompat-dialog-editor
+  .ts-root:not(.ts-in-hf)
+  .ts-band-hf
+  > .ts-para.superdoc-has-inline-run-background
+  > .ts-line
+  > :not(.superdoc-drawing-fragment),
+.sd-wordcompat-dialog-editor
+  .ts-root:not(.ts-in-hf)
+  .ts-band-hf
+  .superdoc-drawing-fragment.superdoc-has-inline-run-background
+  > .superdoc-drawing-inner
+  > :not(.superdoc-vector-shape) {
+  opacity: 1;
+}
+
+.sd-wordcompat-dialog-editor
+  .ts-root:not(.ts-in-hf)
+  .ts-band-hf
+  .superdoc-drawing-fragment.superdoc-has-inline-run-background
+  .superdoc-vector-shape
+  svg
+  [stroke]:not([stroke='none']) {
+  stroke: var(--superdoc-authored-stroke-color);
+}
+
+/* SuperDoc fits its widest page flush to the pane width, so Word's widest page fills its pane
+   the same way; with equal pane widths both render at the same scale. A narrower page gets
+   its share of that width from the dialog and is centered, as SuperDoc centers it. */
+.sd-wordcompat-dialog-word img {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-inline: auto;
+  background: #ffffff;
+}
+
+.sd-wordcompat-dialog-word:focus-visible {
+  outline: 2px solid var(--site-wordcompat-accent);
+  outline-offset: -2px;
+}
+
+.sd-wordcompat-dialog-word img + img {
+  margin-top: var(--site-wordcompat-word-page-gap, 1rem);
+}
+
+.sd-wordcompat-dialog-status {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  margin: 0;
+  padding: 0.5rem 0.875rem;
+  border: 1px solid var(--site-wordcompat-rule);
+  border-radius: var(--site-radius-md);
+  background: var(--site-wordcompat-surface);
+  color: var(--site-wordcompat-muted);
+  font-size: 0.8125rem;
+  transform: translate(-50%, -50%);
+}
+
+.sd-wordcompat-dialog-status[role='alert'] {
+  color: var(--site-wordcompat-none-fg);
+}
+
+@media (max-width: 48rem) {
+  .sd-wordcompat-dialog-backdrop {
+    padding: 0.5rem;
+  }
+
+  .sd-wordcompat-dialog-panes {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  /* Stacked panes have nothing to line up with, so each keeps its own rows. */
+  .sd-wordcompat-dialog-pane {
+    display: flex;
+    grid-row: auto;
+  }
+
+  .sd-wordcompat-dialog-toolbar-spacer {
+    display: none;
+  }
+
+  .sd-wordcompat-dialog-summary {
+    padding: 0.5rem 0.75rem;
+  }
+
+  .sd-wordcompat-dialog-pane + .sd-wordcompat-dialog-pane {
+    border-top: 1px solid var(--site-wordcompat-rule);
+    border-left: 0;
+  }
+
+  .sd-wordcompat-dialog-actions a span {
+    display: none;
+  }
 }
 
 .sd-theme-token-reference {

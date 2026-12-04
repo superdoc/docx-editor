@@ -1,5 +1,6 @@
 import { descriptionParts } from './page-description';
 import data from './word-compatibility-data.json';
+import testDocumentManifest from './word-compatibility-test-docs.json';
 
 const ratingValues = ['Full', 'Partial', 'Not yet', 'N/A'] as const;
 const demoKinds = ['docs', 'site', 'app', 'github'] as const;
@@ -25,6 +26,12 @@ export type CompatibilityRow = {
 };
 
 export const ratings: readonly Rating[] = ratingValues;
+export const ratingSlugs: Record<Rating, string> = {
+  Full: 'full',
+  Partial: 'partial',
+  'Not yet': 'not-yet',
+  'N/A': 'na',
+};
 
 export const ratingColumns: readonly { key: RatingKey; label: string; description: string }[] = [
   {
@@ -59,7 +66,7 @@ export const ratingCallout: readonly { key: RatingKey; label: string; text: stri
   {
     key: 'api',
     label: 'Programmatic editing',
-    text: 'On top of our extensive [Document API](/document-api/reference), you can also build your own [Custom UI](/editor/custom-ui/overview) with advanced document actions.',
+    text: 'On top of the [Document API](/document-api/reference), you can build your own [Custom UI](/editor/custom-ui/overview) with advanced actions.',
   },
 ];
 
@@ -130,6 +137,17 @@ export const compatibilityRows: readonly CompatibilityRow[] = data.rows.map((row
 }));
 
 export const compatibilitySections: readonly string[] = [...new Set(compatibilityRows.map((row) => row.section))];
+
+export type CompatibilityTestDocument = { docx: string; wordImages: readonly string[] };
+
+export const testDocuments: ReadonlyMap<string, CompatibilityTestDocument> = new Map(
+  testDocumentManifest.documents.map((document) => [
+    document.rowId,
+    { docx: document.docx, wordImages: document.wordImages },
+  ]),
+);
+
+export const testDocumentRenderer: { application: string; version: string } | null = testDocumentManifest.word;
 
 function markdownCell(text: string) {
   return text.replace(/\|/g, '\\|').replace(/\s*\n\s*/g, ' ');

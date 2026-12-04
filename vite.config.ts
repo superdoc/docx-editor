@@ -100,6 +100,7 @@ export default defineConfig({
       '**/data/**',
       'apps/mcp/src/generated/**',
       'apps/docs/generated/**',
+      'apps/docs/lib/word-compatibility-test-docs.json',
       'apps/docs/content/docs/document-api/reference/**',
       'apps/docs/public/reference/document-api/**',
       'packages/sdk/langs/browser/src/intent-dispatch.ts',

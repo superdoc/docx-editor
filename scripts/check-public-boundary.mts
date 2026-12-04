@@ -402,7 +402,8 @@ const EXEMPT_PATHS = new Map([
   [
     'packages/sdk/langs/node/src/__tests__/helpers/typed-engine-document.ts',
     {
-      reason: 'opens agent integration test documents on the typed engine the SDK ships (the private native runtime build)',
+      reason:
+        'opens agent integration test documents on the typed engine the SDK ships (the private native runtime build)',
       allow: /^(?:\.\.\/){8}v2\/dist-native\/runtime\/native-runtime\.js$/,
     },
   ],

@@ -1,5 +1,4 @@
 .sd-cascade {
-  --sd-layout-page-bg: var(--sd-surface-card, #ffffff);
   --sd-ui-selection-color: var(--sd-color-blue-500);
   --sd-content-controls-block-hover-bg: var(--sd-surface-hover, var(--sd-color-gray-400));
   --sd-content-controls-inline-hover-bg: var(--sd-surface-hover, var(--sd-color-gray-400));

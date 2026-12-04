@@ -550,7 +550,7 @@
     "--sd-ui-password-prompt-submit-border": "var(--sd-ui-action)",
     "--sd-ui-password-prompt-submit-color": "var(--sd-ui-action-text, #fff)",
     "--sd-ui-password-prompt-submit-hover-bg": "var(--sd-ui-action-hover)",
-    "--sd-layout-page-bg": "var(--sd-ui-bg)",
+    "--sd-layout-page-bg": "#ffffff",
     "--sd-layout-page-shadow": "0 4px 20px rgba(15, 23, 42, 0.08)",
     "--sd-formatting-mark-color": "var(--sd-color-blue-500)",
     "--sd-formatting-paragraph-mark-gap": "0.2em",

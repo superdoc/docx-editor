@@ -1141,7 +1141,7 @@
     "name": "--sd-layout-page-bg",
     "family": "layout",
     "status": "declared",
-    "default": "var(--sd-ui-bg)",
+    "default": "#ffffff",
     "deprecated": null,
     "readBy": [
       "engine",

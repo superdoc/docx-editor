@@ -140,6 +140,10 @@
   --sd-ui-find-replace-search-icon-color: var(--sd-ui-text-muted);
   --sd-ui-password-prompt-error-color: var(--sd-ui-danger);
   --sd-ui-password-prompt-cancel-hover-bg: var(--sd-ui-hover-bg);
+  --sd-ui-ai-writer-border: var(--sd-ui-action);
+  --sd-ui-ai-writer-shadow: 0 0 2px 2px color-mix(in srgb, var(--sd-ui-action) 40%, transparent);
+  --sd-ui-ai-writer-error-text: var(--sd-ui-danger);
+  --sd-ui-ai-writer-submit-text: var(--sd-ui-action-text);
   --sd-ui-surface-radius: var(--sd-popover-radius, var(--sd-ui-radius));
   --sd-ui-menu-panel-radius: var(--sd-ui-radius);
   --sd-ui-tooltip-radius: var(--sd-ui-radius);
@@ -151,6 +155,7 @@
   --sd-ui-find-replace-btn-radius: var(--sd-ui-radius);
   --sd-ui-password-prompt-input-radius: var(--sd-ui-radius);
   --sd-ui-password-prompt-btn-radius: var(--sd-ui-radius);
+  --sd-ui-page-number-tile-radius: var(--sd-ui-radius);
   --sd-ui-comments-card-radius: var(--sd-comment-radius, var(--sd-ui-radius));
   --sd-ui-menu-item-radius: calc(var(--sd-ui-radius) / 2);
   --sd-ui-dropdown-option-radius: calc(var(--sd-ui-radius) / 2);
@@ -162,6 +167,8 @@
   --sd-ui-comments-mention-radius: var(--sd-ui-radius);
   --sd-ui-comments-mention-option-radius: calc(var(--sd-ui-radius) / 2);
   --sd-ui-comments-tag-radius: calc(var(--sd-ui-radius) / 2);
+  --sd-ui-toolbar-control-radius: calc(var(--sd-ui-radius) / 2);
+  --sd-ui-page-number-shortcut-radius: calc(var(--sd-ui-radius) / 2);
   --sd-ui-comments-internal-bg: var(--sd-comment-internal-bg, color-mix(in srgb, #078383 20%, var(--sd-ui-bg)));
   --sd-ui-comments-external-bg: var(--sd-comment-external-bg, color-mix(in srgb, #b1124b 20%, var(--sd-ui-bg)));
   --sd-ui-comments-insert-text: var(--sd-comment-tc-insert-color, color-mix(in srgb, #1f6feb 50%, var(--sd-ui-text)));

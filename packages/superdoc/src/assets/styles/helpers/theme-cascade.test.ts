@@ -69,6 +69,12 @@ const EXEMPT: Record<string, string> = {
   '--sd-ui-password-prompt-cancel-bg': 'transparent, so it shows the surface behind it',
   '--sd-ui-color-picker-swatch-border':
     'a border shorthand that is off by default; a preset that turns it on keeps its own',
+  ...Object.fromEntries(
+    ['bg', 'text', 'border', 'active-bg', 'active-text'].map((part) => [
+      `--sd-ui-toolbar-high-contrast-${part}`,
+      'high-contrast mode is an accessibility mode that keeps black and white, not the host palette',
+    ]),
+  ),
 };
 
 const RADIUS_EXEMPT: Record<string, string> = {
@@ -82,6 +88,8 @@ const RADIUS_EXEMPT: Record<string, string> = {
   '--sd-ui-comments-visibility-radius': 'the internal/external selector is a pill',
   '--sd-ui-comments-pdf-anchor-radius': 'a comment anchor is a highlight on the PDF page',
   '--sd-ui-pdf-highlight-radius': 'PDF.js search highlights on the page keep their own shape',
+  '--sd-ui-toolbar-color-bar-radius': 'the color bar under a toolbar icon is a pill',
+  '--sd-ui-page-number-flash-radius': 'the flash outlines a header or footer region on the page, not UI chrome',
 };
 
 const PAGE_PAINT = [

@@ -12,6 +12,7 @@ import { useUiFontFamily } from '../../composables/useUiFontFamily.js';
 import { useSuperDocInstance } from '../../composables/use-superdoc-instance';
 import { useCommentAuthorColor } from './use-comment-author-color';
 import CommentsDropdown from './CommentsDropdown.vue';
+import FormButton from '@superdoc/common/components/ui/FormButton.vue';
 import { trackedChangeThreadParentIdForComment } from './tracked-change-threading.js';
 import type { CommentModel } from './use-comment';
 import { isCommentResolved } from './comment-params';
@@ -309,9 +310,9 @@ const getCurrentUser = computed(() => {
     </div>
 
     <div class="overflow-menu" :class="{ 'is-visible': props.isActive || allowReopen }">
-      <button
-        type="button"
+      <FormButton
         v-if="allowAccept"
+        variant="icon"
         class="overflow-menu__icon overflow-menu__icon--labeled"
         data-comment-action="resolve"
         :class="{ 'sd-is-disabled': Boolean(resolveDisabledReason) }"
@@ -322,24 +323,25 @@ const getCurrentUser = computed(() => {
       >
         <span class="overflow-menu__glyph" v-html="superdocIcons.markDone"></span>
         <span class="overflow-menu__label">{{ t('comments.accept') }}</span>
-      </button>
+      </FormButton>
 
-      <button
-        type="button"
+      <FormButton
         v-if="allowHeaderResolve"
+        variant="icon"
         class="overflow-menu__icon"
         data-comment-action="resolve"
         :class="{ 'sd-is-disabled': Boolean(resolveDisabledReason) }"
         :data-disabled-reason="resolveDisabledReason || null"
         :aria-disabled="Boolean(resolveDisabledReason)"
         :aria-label="t('comments.resolve')"
-        v-html="superdocIcons.markDone"
         @click.stop.prevent="handleResolve"
-      ></button>
+      >
+        <span class="overflow-menu__svg" v-html="superdocIcons.markDone"></span>
+      </FormButton>
 
-      <button
-        type="button"
+      <FormButton
         v-if="allowReject"
+        variant="icon"
         class="overflow-menu__icon overflow-menu__icon--labeled"
         data-comment-action="reject"
         :class="{ 'sd-is-disabled': Boolean(rejectDisabledReason) }"
@@ -350,11 +352,11 @@ const getCurrentUser = computed(() => {
       >
         <span class="overflow-menu__glyph" v-html="superdocIcons.rejectChange"></span>
         <span class="overflow-menu__label">{{ t('comments.reject') }}</span>
-      </button>
+      </FormButton>
 
-      <button
-        type="button"
+      <FormButton
         v-if="allowReopen"
+        variant="icon"
         class="overflow-menu__icon overflow-menu__icon--reopen"
         :class="{ 'sd-is-disabled': Boolean(reopenDisabledReason) }"
         :data-disabled-reason="reopenDisabledReason || null"
@@ -362,9 +364,10 @@ const getCurrentUser = computed(() => {
         :aria-disabled="Boolean(reopenDisabledReason)"
         :aria-label="t('comments.reopen')"
         :title="t('comments.reopen')"
-        v-html="superdocIcons.reopen"
         @click.stop.prevent="handleReopen"
-      ></button>
+      >
+        <span class="overflow-menu__svg" v-html="superdocIcons.reopen"></span>
+      </FormButton>
 
       <CommentsDropdown
         v-if="allowOverflow"
@@ -374,8 +377,8 @@ const getCurrentUser = computed(() => {
         :content-style="{ fontFamily: uiFontFamily }"
       >
         <template #default="{ open }">
-          <button
-            type="button"
+          <FormButton
+            variant="icon"
             class="overflow-menu__icon"
             aria-haspopup="menu"
             :aria-expanded="open ? 'true' : 'false'"
@@ -383,7 +386,7 @@ const getCurrentUser = computed(() => {
             :title="t('comments.moreActions')"
           >
             <span class="overflow-icon" v-html="superdocIcons.overflow"></span>
-          </button>
+          </FormButton>
         </template>
       </CommentsDropdown>
     </div>
@@ -486,6 +489,9 @@ const getCurrentUser = computed(() => {
   border-radius: var(--sd-ui-comments-action-radius, 4px);
   font-size: var(--sd-ui-comments-action-size, 12px);
   line-height: 16px;
+}
+.overflow-menu__svg {
+  display: contents;
 }
 .overflow-menu__glyph {
   display: inline-flex;

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { PropType } from 'vue';
+import FormButton from '@superdoc/common/components/ui/FormButton.vue';
 import { useSuperDocI18n } from '../../composables/use-superdoc-i18n.js';
 
 defineProps({
@@ -23,10 +24,11 @@ const { t } = useSuperDocI18n();
 
 <template>
   <div class="reply-actions">
-    <button class="sd-button reply-btn-cancel" @click.stop.prevent="emit('cancel')">
+    <FormButton variant="text" class="sd-button reply-btn-cancel" @click.stop.prevent="emit('cancel')">
       {{ t('comments.cancel') }}
-    </button>
-    <button
+    </FormButton>
+    <FormButton
+      variant="pill"
       class="sd-button primary reply-btn-primary"
       @click.stop.prevent="emit('submit')"
       :disabled="submitDisabled"
@@ -34,7 +36,7 @@ const { t } = useSuperDocI18n();
       :data-disabled-reason="submitDisabledReason"
     >
       {{ submitLabel }}
-    </button>
+    </FormButton>
   </div>
 </template>
 

@@ -1,1 +1,1 @@
-textarea.superdoc-field role="combobox" aria-label="Agregar un comentario" placeholder="Agregar un comentario"
+textarea.sd-form-textarea role="combobox" aria-label="Agregar un comentario" placeholder="Agregar un comentario"

@@ -12,6 +12,7 @@ import {
   getVisibleThreadHighlightClientY,
   scrollThreadAnchorToFocusTarget,
 } from '../../helpers/comment-focus.js';
+import FormButton from '@superdoc/common/components/ui/FormButton.vue';
 import InternalDropdown from './InternalDropdown.vue';
 import CommentHeader from './CommentHeader.vue';
 import CommentInput from './CommentInput.vue';
@@ -1497,19 +1498,19 @@ watch(isV2WriteDisabled, (isDisabled) => {
 
       <div v-if="trackedChangeDecisionFailure" class="tracked-change-decision-alert" role="alert">
         <span class="tracked-change-decision-alert__message">{{ trackedChangeDecisionFailureMessage }}</span>
-        <button
-          type="button"
+        <FormButton
+          variant="text"
           class="sd-button tracked-change-decision-alert__retry"
           @click.stop.prevent="retryTrackedChangeDecision"
         >
           {{ t('comments.retry') }}
-        </button>
+        </FormButton>
       </div>
 
       <template v-if="showInputSection">
-        <button
+        <FormButton
           v-if="!isReplying"
-          type="button"
+          variant="text"
           class="reply-pill"
           @click.stop.prevent="startReply"
           :disabled="isV2WriteDisabled"
@@ -1517,7 +1518,7 @@ watch(isV2WriteDisabled, (isDisabled) => {
           :data-disabled-reason="isV2WriteDisabled ? (v2WriteCapability?.reason ?? null) : null"
         >
           {{ t('comments.replyPrompt') }}
-        </button>
+        </FormButton>
         <CommentComposer
           v-else
           ref="commentInput"

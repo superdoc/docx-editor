@@ -1,3 +1,3 @@
 div.comments-dialog role="dialog" aria-label="Comment by Alice"
   div.comment "Revisar a cláusula 4"
-  button.reply-pill "Reply or add others with @"
+  button.sd-text-button "Reply or add others with @"

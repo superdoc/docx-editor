@@ -3,11 +3,13 @@ let commentInputSequence = 0;
 </script>
 
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, ref } from 'vue';
 import type { PropType, Ref } from 'vue';
 import { storeToRefs } from 'pinia';
 import { useCommentsStore } from '../../stores/comments-store';
 import type { User } from '../../core/types/index.js';
+import FormButton from '@superdoc/common/components/ui/FormButton.vue';
+import FormTextarea from '@superdoc/common/components/ui/FormTextarea.vue';
 import CommentHeader from './CommentHeader.vue';
 import { useUiLang } from '../../composables/use-ui-lang.js';
 import { useSuperDocI18n } from '../../composables/use-superdoc-i18n.js';
@@ -58,7 +60,7 @@ const props = defineProps({
 });
 const commentsStore = useCommentsStore();
 const { currentCommentText, currentCommentMentions }: CommentInputStoreRefs = storeToRefs(commentsStore);
-const inputRef = ref<HTMLTextAreaElement | null>(null);
+const inputRef = ref<InstanceType<typeof FormTextarea> | null>(null);
 const mentionStart = ref<number | null>(null);
 const mentionQuery = ref('');
 const highlightedMentionIndex = ref(0);
@@ -66,25 +68,10 @@ const mentionListId = `sd-comment-mention-list-${++commentInputSequence}`;
 
 const handleFocusChange = (focused: boolean) => emit('focus', focused);
 
-const getInputElement = () => inputRef.value;
+const getInputElement = () => inputRef.value?.textarea ?? null;
 
 const focus = (options?: FocusOptions) => {
   getInputElement()?.focus?.(options);
-};
-
-const syncInputHeight = () => {
-  const input = getInputElement();
-  if (!input) return;
-
-  input.style.height = `${TEXTAREA_MIN_HEIGHT}px`;
-  const scrollHeight = input.scrollHeight || TEXTAREA_MIN_HEIGHT;
-  const nextHeight = Math.min(Math.max(scrollHeight, TEXTAREA_MIN_HEIGHT), TEXTAREA_MAX_HEIGHT);
-  input.style.height = `${nextHeight}px`;
-  input.style.overflowY = scrollHeight > TEXTAREA_MAX_HEIGHT ? 'auto' : 'hidden';
-};
-
-const scheduleInputHeightSync = () => {
-  nextTick(syncInputHeight);
 };
 
 const htmlToText = (html: unknown) => {
@@ -157,13 +144,12 @@ const onInput = (event: Event) => {
   );
   const caret = event.target instanceof HTMLTextAreaElement ? event.target.selectionStart : null;
   updateMentionQuery(caret ?? commentDraft.value.length);
-  syncInputHeight();
 };
 
 const selectMention = (user: MentionUser) => {
   if (mentionStart.value == null) return;
   const start = mentionStart.value;
-  const caret = inputRef.value?.selectionStart ?? commentDraft.value.length;
+  const caret = getInputElement()?.selectionStart ?? commentDraft.value.length;
   const token = `@${displayName(user)}`;
   const identity = mentionIdentity(user);
   commentDraft.value = `${commentDraft.value.slice(0, start)}${token}${commentDraft.value.slice(caret)}`;
@@ -174,9 +160,8 @@ const selectMention = (user: MentionUser) => {
   mentionQuery.value = '';
   nextTick(() => {
     const nextCaret = start + token.length;
-    inputRef.value?.focus();
-    inputRef.value?.setSelectionRange(nextCaret, nextCaret);
-    syncInputHeight();
+    getInputElement()?.focus();
+    getInputElement()?.setSelectionRange(nextCaret, nextCaret);
   });
 };
 
@@ -204,9 +189,6 @@ const onKeydown = (event: KeyboardEvent) => {
   }
 };
 
-onMounted(scheduleInputHeightSync);
-watch(currentCommentText, scheduleInputHeightSync);
-
 defineExpose({ focus });
 </script>
 
@@ -216,10 +198,12 @@ defineExpose({ focus });
 
     <div class="comment-entry" :class="{ 'sd-input-active': isFocused }">
       <div class="comment-composer">
-        <textarea
+        <FormTextarea
           ref="inputRef"
           v-model="commentDraft"
           class="superdoc-field"
+          :min-height="TEXTAREA_MIN_HEIGHT"
+          :max-height="TEXTAREA_MAX_HEIGHT"
           role="combobox"
           aria-autocomplete="list"
           :aria-expanded="mentionListOpen"
@@ -242,11 +226,11 @@ defineExpose({ focus });
           role="listbox"
           data-sd-comment-mention-list
         >
-          <button
+          <FormButton
             v-for="(user, index) in mentionSuggestions"
             :id="`${mentionListId}-${userKey(user)}`"
             :key="userKey(user)"
-            type="button"
+            variant="text"
             class="comment-mention-option"
             :class="{ 'comment-mention-option--active': index === highlightedMentionIndex }"
             role="option"
@@ -257,7 +241,7 @@ defineExpose({ focus });
           >
             <span class="comment-mention-option__name">{{ displayName(user) }}</span>
             <span v-if="user.email" class="comment-mention-option__email">{{ user.email }}</span>
-          </button>
+          </FormButton>
         </div>
       </div>
     </div>

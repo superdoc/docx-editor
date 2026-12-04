@@ -3,17 +3,17 @@
   max-width: 1080px;
   margin: 0 auto;
   padding: clamp(2.5rem, 5vw, 3.5rem) 1.5rem 5rem;
-  color: var(--sd-text-primary);
+  color: var(--site-text-primary);
 }
 
 .intro {
   padding-bottom: 2rem;
-  border-bottom: 1px solid var(--sd-border-soft);
+  border-bottom: 1px solid var(--site-border-soft);
 }
 
 .eyebrow {
   margin: 0 0 0.75rem;
-  color: var(--sd-blue-600);
+  color: var(--site-blue-600);
   font-family: var(--font-mono, 'JetBrains Mono', ui-monospace, monospace);
   font-size: 12px;
   font-weight: 500;
@@ -32,7 +32,7 @@
 @supports (background-clip: text) or (-webkit-background-clip: text) {
   .title > span,
   .releaseNumber {
-    background: linear-gradient(to right, var(--sd-gradient-from), var(--sd-gradient-to));
+    background: linear-gradient(to right, var(--site-gradient-from), var(--site-gradient-to));
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
@@ -42,7 +42,7 @@
 
 .lede {
   margin: 0 0 1.5rem;
-  color: var(--sd-text-secondary);
+  color: var(--site-text-secondary);
   font-size: 1.125rem;
   line-height: 1.6;
 }
@@ -58,17 +58,17 @@
   align-items: center;
   height: 36px;
   padding: 0 14px;
-  border: 1px solid var(--sd-border);
-  border-radius: var(--sd-radius-md, 9px);
-  background: var(--sd-surface);
-  color: var(--sd-text-primary);
+  border: 1px solid var(--site-border);
+  border-radius: var(--site-radius-md, 9px);
+  background: var(--site-surface);
+  color: var(--site-text-primary);
   font-size: 13px;
   font-weight: 600;
   text-decoration: none;
 }
 
 .action:hover {
-  background: var(--sd-canvas);
+  background: var(--site-canvas);
 }
 
 .feed {
@@ -82,7 +82,7 @@
   grid-template-columns: 190px minmax(0, 1fr);
   gap: 2.5rem;
   padding: 2.75rem 0;
-  border-bottom: 1px solid var(--sd-border-soft);
+  border-bottom: 1px solid var(--site-border-soft);
 }
 
 .rail {
@@ -101,7 +101,7 @@
   padding: 3px 8px;
   border-radius: 6px;
   background: var(--sd-surface-muted, #f4f4f5);
-  color: var(--sd-text-secondary);
+  color: var(--site-text-secondary);
   font-family: var(--font-mono, 'JetBrains Mono', ui-monospace, monospace);
   font-size: 11.5px;
   font-weight: 400;
@@ -121,14 +121,14 @@
   width: 100%;
   height: auto;
   aspect-ratio: 40 / 21;
-  border: 1px solid var(--sd-border-soft);
+  border: 1px solid var(--site-border-soft);
   border-radius: 14px;
   object-fit: cover;
   background: #f5f5fa;
 }
 
 .coverLink:hover .cover {
-  border-color: var(--sd-border);
+  border-color: var(--site-border);
 }
 
 .releaseCover {
@@ -164,7 +164,7 @@
 
 .releaseNumber {
   padding-bottom: 0.06em;
-  color: var(--sd-blue);
+  color: var(--site-blue);
   font-size: clamp(3rem, 12vw, 7.5rem);
   font-weight: 800;
   letter-spacing: -0.04em;
@@ -184,7 +184,7 @@
 }
 
 .releaseInstall > span {
-  color: var(--sd-blue);
+  color: var(--site-blue);
 }
 
 .entryTitle {
@@ -201,13 +201,13 @@
 }
 
 .entryTitle a:hover {
-  color: var(--sd-blue);
+  color: var(--site-blue);
 }
 
 .entryDescription {
   max-width: 640px;
   margin: 0 0 1rem;
-  color: var(--sd-text-secondary);
+  color: var(--site-text-secondary);
   font-size: 1.0625rem;
   line-height: 1.55;
 }
@@ -218,7 +218,7 @@
 }
 
 .readMore {
-  color: var(--sd-blue);
+  color: var(--site-blue);
   font-size: 14px;
   font-weight: 600;
   text-decoration: none;
@@ -237,7 +237,7 @@
   display: inline-flex;
   gap: 0.375rem;
   margin-bottom: 2rem;
-  color: var(--sd-blue);
+  color: var(--site-blue);
   font-size: 14px;
   font-weight: 600;
   text-decoration: none;
@@ -248,7 +248,7 @@
   align-items: center;
   gap: 0.75rem;
   margin: 0 0 0.75rem;
-  color: var(--sd-text-secondary);
+  color: var(--site-text-secondary);
   font-size: 14px;
   font-weight: 600;
 }
@@ -263,7 +263,7 @@
 
 .postDescription {
   margin: 0 0 1.25rem;
-  color: var(--sd-text-secondary);
+  color: var(--site-text-secondary);
   font-size: 1.125rem;
   line-height: 1.6;
 }
@@ -277,7 +277,7 @@
 }
 
 :global(.dark) .eyebrow {
-  color: var(--sd-blue-300);
+  color: var(--site-blue-300);
 }
 
 :global(.dark) .releaseCover {

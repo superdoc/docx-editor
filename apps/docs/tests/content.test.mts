@@ -1914,11 +1914,6 @@ test('the dialogs and surfaces guide demonstrates both lifecycle slots', async (
     styles,
     /\.sd-surface-lifecycle-demo\[data-fullscreen='true'\][\s\S]*?z-index: calc\(var\(--sd-ui-surface-z-index, 100\) - 1\)/u,
   );
-  assert.match(
-    styles,
-    /html\.dark:not\(\[data-sd-theme-active\]\) \.sd-surface-host \{[\s\S]*?--sd-ui-text: #202124;/u,
-  );
-  assert.doesNotMatch(styles, /^\.dark \.sd-surface-host \{/mu);
 });
 
 test('the theming guide moves from semantic tokens to one component override', async () => {
@@ -2292,11 +2287,6 @@ test('the theme playground copies only the values that differ from the preset', 
     assert.deepEqual(received.config, toThemeConfig(draft, 'product'));
     assert.deepEqual(received.classes, themeClassList(draft).split(' '));
   }
-});
-
-test('docs dark tokens outrank runtime root aliases loaded by embeds', async () => {
-  const css = await readFile(new URL('../app/global.css', import.meta.url), 'utf8');
-  assert.match(css, /:root\.dark\s*\{[^}]*--sd-text-secondary:\s*#aeb4c0;/u);
 });
 
 test('the custom commands guide shares one application action across two controls', async () => {

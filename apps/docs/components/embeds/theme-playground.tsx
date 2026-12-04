@@ -227,7 +227,6 @@ export function ThemePlayground() {
   const removeTheme = useCallback(() => {
     const root = document.documentElement;
     root.classList.remove(...appliedClassesRef.current);
-    root.removeAttribute('data-sd-theme-active');
     document.querySelector(`[data-sd-theme="sd-theme-${THEME_NAME}"]`)?.remove();
     appliedClassesRef.current = [];
   }, []);
@@ -242,7 +241,6 @@ export function ThemePlayground() {
       const root = document.documentElement;
       root.classList.remove(...appliedClassesRef.current.filter((name) => !next.includes(name)));
       root.classList.add(...next);
-      root.setAttribute('data-sd-theme-active', '');
       appliedClassesRef.current = next;
     },
     [draft.preset, previewConfig],

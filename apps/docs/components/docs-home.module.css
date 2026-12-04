@@ -1,5 +1,5 @@
 .home {
-  color: var(--sd-text-primary);
+  color: var(--site-text-primary);
 }
 
 .hero {
@@ -31,14 +31,14 @@
 }
 
 .hero h1 > span {
-  color: var(--sd-blue);
+  color: var(--site-blue);
 }
 
 @supports (background-clip: text) or (-webkit-background-clip: text) {
   .hero h1 > span {
     display: inline-block;
     padding-bottom: 0.06em;
-    background: linear-gradient(to right, var(--sd-gradient-from), var(--sd-gradient-to));
+    background: linear-gradient(to right, var(--site-gradient-from), var(--site-gradient-to));
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
@@ -57,11 +57,11 @@
 }
 
 .heroLink {
-  --hero-link-text: var(--sd-blue-700);
+  --hero-link-text: var(--site-blue-700);
   --hero-link-underline: rgb(68 120 255 / 0.6);
-  --hero-link-hover-surface: var(--sd-blue-50);
-  --hero-link-hover-text: var(--sd-blue-500);
-  --hero-link-hover-underline: var(--sd-blue-500);
+  --hero-link-hover-surface: var(--site-blue-50);
+  --hero-link-hover-text: var(--site-blue-500);
+  --hero-link-hover-underline: var(--site-blue-500);
   margin: 0 -0.25rem;
   padding: 3px 0.25rem;
   border-radius: 8px;
@@ -78,7 +78,7 @@
   --hero-link-text: #6b21a8;
   --hero-link-underline: rgb(192 132 252 / 0.6);
   --hero-link-hover-surface: #f3e8ff;
-  --hero-link-hover-text: var(--sd-gradient-to);
+  --hero-link-hover-text: var(--site-gradient-to);
   --hero-link-hover-underline: #a855f7;
 }
 
@@ -144,10 +144,10 @@
   display: flex;
   min-width: 0;
   overflow: hidden;
-  border: 1px solid var(--sd-border-soft);
+  border: 1px solid var(--site-border-soft);
   border-radius: 1.125rem;
-  background: var(--sd-surface);
-  color: var(--sd-text-primary);
+  background: var(--site-surface);
+  color: var(--site-text-primary);
   flex-direction: column;
   text-decoration: none;
   box-shadow:
@@ -160,8 +160,8 @@
 }
 
 .pathCard:hover {
-  border-color: var(--sd-blue-200);
-  color: var(--sd-text-primary);
+  border-color: var(--site-blue-200);
+  color: var(--site-text-primary);
   box-shadow:
     0 2px 8px rgb(0 0 0 / 0.05),
     0 26px 60px rgb(19 85 255 / 0.12);
@@ -169,7 +169,7 @@
 }
 
 .pathCard:focus-visible {
-  outline: 2px solid var(--sd-blue);
+  outline: 2px solid var(--site-blue);
   outline-offset: 3px;
 }
 
@@ -187,7 +187,7 @@
 .cardCopy p {
   min-height: 2.8em;
   margin: 0;
-  color: var(--sd-text-secondary);
+  color: var(--site-text-secondary);
   font-size: 0.875rem;
   line-height: 1.55;
 }
@@ -195,7 +195,7 @@
 .cardAction {
   display: inline-block;
   margin-top: 0.875rem;
-  color: var(--sd-blue);
+  color: var(--site-blue);
   font-size: 0.84375rem;
   font-weight: 600;
 }
@@ -210,14 +210,14 @@
   min-height: 20rem;
   margin-top: auto;
   padding: 1.125rem 1.375rem;
-  border-top: 1px solid var(--sd-border-soft);
-  background: var(--sd-canvas);
+  border-top: 1px solid var(--site-border-soft);
+  background: var(--site-canvas);
 }
 
 .editorPreview :global(.sd-document-frame) {
   margin: 0;
   padding: 1rem;
-  border-radius: var(--sd-radius-md);
+  border-radius: var(--site-radius-md);
 }
 
 .editorPreview :global(.sd-document-page) {
@@ -242,7 +242,7 @@
   padding: 0.7rem 0.85rem;
   border: 1px solid #292e39;
   border-bottom: 0;
-  border-radius: var(--sd-radius-md) var(--sd-radius-md) 0 0;
+  border-radius: var(--site-radius-md) var(--site-radius-md) 0 0;
   background: #151820;
 }
 
@@ -267,7 +267,7 @@
   padding: 1.125rem;
   overflow: auto;
   border: 1px solid #292e39;
-  border-radius: 0 0 var(--sd-radius-md) var(--sd-radius-md);
+  border-radius: 0 0 var(--site-radius-md) var(--site-radius-md);
   background: #0b0c10;
   color: #e6e8ee;
   font-size: 0.75rem;
@@ -276,7 +276,7 @@
 }
 
 :global(.dark) .hero {
-  background: var(--sd-background);
+  background: var(--site-background);
 }
 
 :global(.dark) .hero > p {
@@ -284,11 +284,11 @@
 }
 
 :global(.dark) .heroLinkEditor {
-  --hero-link-text: var(--sd-blue-300);
+  --hero-link-text: var(--site-blue-300);
   --hero-link-underline: rgb(68 120 255 / 0.5);
   --hero-link-hover-surface: rgb(19 85 255 / 0.15);
-  --hero-link-hover-text: var(--sd-blue-200);
-  --hero-link-hover-underline: var(--sd-blue-400);
+  --hero-link-hover-text: var(--site-blue-200);
+  --hero-link-hover-underline: var(--site-blue-400);
 }
 
 :global(.dark) .heroLinkAgent {
@@ -296,7 +296,7 @@
   --hero-link-underline: rgb(192 132 252 / 0.5);
   --hero-link-hover-surface: rgb(168 85 247 / 0.15);
   --hero-link-hover-text: #e9d5ff;
-  --hero-link-hover-underline: var(--sd-gradient-to);
+  --hero-link-hover-underline: var(--site-gradient-to);
 }
 
 @media (max-width: 54rem) {
@@ -326,7 +326,7 @@
   }
 
   .pathCard {
-    border-radius: var(--sd-radius-lg);
+    border-radius: var(--site-radius-lg);
   }
 
   .editorPreview :global(.sd-document-page) {

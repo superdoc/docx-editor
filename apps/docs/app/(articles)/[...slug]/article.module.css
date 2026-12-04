@@ -26,14 +26,14 @@
 .description {
   max-width: 41.25rem;
   margin: 0.65rem 0 0;
-  color: var(--sd-text-secondary);
+  color: var(--site-text-secondary);
   font-size: 1.0625rem;
   line-height: 1.6;
 }
 
 .body {
   max-width: 41.25rem;
-  color: var(--sd-text-primary);
+  color: var(--site-text-primary);
   font-size: 1rem;
   line-height: 1.65;
 }
@@ -89,26 +89,26 @@
 }
 
 .body :global(a) {
-  text-decoration-color: var(--sd-blue-200);
+  text-decoration-color: var(--site-blue-200);
   text-underline-offset: 0.2em;
 }
 
 .description a {
   color: inherit;
   text-decoration-line: underline;
-  text-decoration-color: var(--sd-blue-200);
+  text-decoration-color: var(--site-blue-200);
   text-decoration-thickness: 1.5px;
   text-underline-offset: 0.2em;
 }
 
 .description a:hover {
-  text-decoration-color: var(--sd-blue);
+  text-decoration-color: var(--site-blue);
 }
 
 .body :global(:not(pre) > code) {
-  border: 1px solid var(--sd-border-soft);
+  border: 1px solid var(--site-border-soft);
   border-radius: 0.3125rem;
-  background: var(--sd-canvas);
+  background: var(--site-canvas);
 }
 
 @media (max-width: 42rem) {

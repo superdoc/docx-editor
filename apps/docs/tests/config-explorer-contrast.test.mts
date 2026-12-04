@@ -40,28 +40,17 @@ function contrast(foreground: string, background: string): number {
   return (lighter + 0.05) / (darker + 0.05);
 }
 
-test('shared demo comment text stays readable on the pinned light cards', () => {
-  const selector = ".sd-editor-demo [data-sd-part='comment-thread']";
-  const foreground = colourFor(selector);
-  assert.ok(contrast(foreground, '#ffffff') >= 4.5);
-  assert.ok(contrast(foreground, '#f0f0f0') >= 4.5);
-  assert.match(css, /\[data-sd-part='comment-thread'\]\s*\{[^}]*--sd-ui-text:\s*#202124/);
-  for (const name of ['author', 'body', 'option']) {
-    assert.equal(customProperty(`sd-ui-comments-${name}-text`), foreground);
-  }
-});
-
 test('config explorer text clears the WCAG AA contrast floor', () => {
-  const surface = customProperty('sd-code-block-surface');
-  const bar = customProperty('sd-code-block-bar');
+  const surface = customProperty('site-code-block-surface');
+  const bar = customProperty('site-code-block-bar');
   const colours: Array<[string, string, string]> = [
-    ['chrome', customProperty('sd-code-block-muted'), bar],
-    ['heading', customProperty('sd-config-detail-heading'), surface],
-    ['body', customProperty('sd-config-detail-body'), surface],
-    ['label', customProperty('sd-config-detail-label'), surface],
-    ['link', customProperty('sd-config-detail-link'), surface],
-    ['required badge', customProperty('sd-config-required'), customProperty('sd-config-required-background')],
-    ['warning badge', customProperty('sd-config-warning'), customProperty('sd-config-warning-background')],
+    ['chrome', customProperty('site-code-block-muted'), bar],
+    ['heading', customProperty('site-config-detail-heading'), surface],
+    ['body', customProperty('site-config-detail-body'), surface],
+    ['label', customProperty('site-config-detail-label'), surface],
+    ['link', customProperty('site-config-detail-link'), surface],
+    ['required badge', customProperty('site-config-required'), customProperty('site-config-required-background')],
+    ['warning badge', customProperty('site-config-warning'), customProperty('site-config-warning-background')],
     ['property', colourFor('.sd-config-explorer-field-name'), surface],
     ['keyword', colourFor('.sd-config-explorer-token-keyword'), surface],
     ['string', colourFor('.sd-config-explorer-token-string'), surface],

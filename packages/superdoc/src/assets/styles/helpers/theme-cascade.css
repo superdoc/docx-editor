@@ -176,6 +176,13 @@
   --sd-ui-header-footer-label-radius: calc(var(--sd-ui-radius) / 2);
   --sd-ui-header-footer-exit-radius: calc(var(--sd-ui-radius) / 2);
   --sd-ui-header-footer-options-button-radius: calc(var(--sd-ui-radius) / 2);
+  --sd-ui-dialog-preview-radius: var(--sd-ui-radius);
+  --sd-ui-dialog-menu-radius: var(--sd-ui-radius);
+  --sd-ui-dialog-menu-item-radius: calc(var(--sd-ui-radius) / 2);
+  --sd-ui-dialog-color-trigger-radius: calc(var(--sd-ui-radius) / 2);
+  --sd-ui-dialog-alignment-radius: calc(var(--sd-ui-radius) / 2);
+  --sd-ui-input-stepper-radius: calc(var(--sd-ui-radius) / 2);
+  --sd-ui-insert-table-grid-cell-radius: calc(var(--sd-ui-radius) / 2);
   --sd-ui-comments-internal-bg: var(--sd-comment-internal-bg, color-mix(in srgb, #078383 20%, var(--sd-ui-bg)));
   --sd-ui-comments-external-bg: var(--sd-comment-external-bg, color-mix(in srgb, #b1124b 20%, var(--sd-ui-bg)));
   --sd-ui-comments-insert-text: var(--sd-comment-tc-insert-color, color-mix(in srgb, #1f6feb 50%, var(--sd-ui-text)));

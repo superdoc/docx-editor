@@ -17,6 +17,7 @@ export function nextEnabledMenuIndex(items: readonly MenuItem[], current: number
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
+import Icon from '../ui/Icon.vue';
 
 const props = withDefaults(
   defineProps<{
@@ -154,9 +155,7 @@ onMounted(() => {
           ></span>
           <span class="sd-menu__label" :class="classes.label">{{ item.label }}</span>
           <span v-if="item.shortcut" class="sd-menu__shortcut" :class="classes.shortcut">{{ item.shortcut }}</span>
-          <svg v-if="item.submenu" class="sd-menu__chevron" viewBox="0 0 8 8" aria-hidden="true">
-            <path d="M2.5 1 5.5 4 2.5 7" fill="none" stroke="currentColor" stroke-width="1.2" />
-          </svg>
+          <Icon v-if="item.submenu" id="submenu" class="sd-menu__chevron" :size="null" />
         </button>
       </div>
     </template>
@@ -262,7 +261,7 @@ onMounted(() => {
   font-size: var(--sd-ui-menu-shortcut-font-size, 12px);
 }
 
-.sd-menu__chevron {
+.sd-menu__item > .sd-menu__chevron {
   flex: none;
   width: var(--sd-ui-menu-chevron-size, 8px);
   height: var(--sd-ui-menu-chevron-size, 8px);

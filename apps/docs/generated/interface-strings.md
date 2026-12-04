@@ -148,6 +148,8 @@
 | Key | English | Placeholders | Plural |
 | --- | --- | --- | --- |
 | `common.cancel` | Cancel |  |  |
+| `common.increase` | Increase |  |  |
+| `common.decrease` | Decrease |  |  |
 | `common.downloadRecovery` | Download recovery copy |  |  |
 | `common.recoveryDownloadBeforeReload` | Collaboration stopped. Download your recovery copy before reloading. |  |  |
 | `common.recoveryPreparing` | Preparing a recovery copy. Keep this tab open. |  |  |

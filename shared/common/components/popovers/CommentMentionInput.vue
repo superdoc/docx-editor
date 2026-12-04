@@ -224,7 +224,7 @@ defineExpose({ focus: () => input.value?.focus() });
   max-height: 192px;
   padding: 4px;
   border: 1px solid var(--sd-ui-comments-mention-border, #d7d7d7);
-  border-radius: 8px;
+  border-radius: var(--sd-ui-comments-mention-radius, 8px);
   background: var(--sd-ui-comments-mention-bg, #fff);
   box-shadow: var(--sd-ui-comments-mention-shadow, 0 8px 24px rgba(0, 0, 0, 0.14));
 }
@@ -235,7 +235,7 @@ defineExpose({ focus: () => input.value?.focus() });
   width: 100%;
   padding: 7px 8px;
   border: 0;
-  border-radius: 5px;
+  border-radius: var(--sd-ui-comments-mention-option-radius, 5px);
   color: var(--sd-ui-comments-mention-text, #1f1f1f);
   background: transparent;
   text-align: left;
@@ -248,12 +248,12 @@ defineExpose({ focus: () => input.value?.focus() });
 }
 
 .sd-comment-mention-option__name {
-  font-size: 13px;
+  font-size: var(--sd-ui-comments-mention-name-size, 13px);
   font-weight: 600;
 }
 
 .sd-comment-mention-option__email {
   color: var(--sd-ui-comments-mention-text-muted, #666);
-  font-size: 11px;
+  font-size: var(--sd-ui-comments-mention-email-size, 11px);
 }
 </style>

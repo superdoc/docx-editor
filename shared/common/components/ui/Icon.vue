@@ -2,7 +2,7 @@
 import { computed } from 'vue';
 import { builtInIcon, useIconOverrides } from '../../icons/registry';
 
-const props = withDefaults(defineProps<{ id: string; size?: number }>(), { size: 13 });
+const props = withDefaults(defineProps<{ id: string; size?: number | null }>(), { size: 13 });
 
 const overrides = useIconOverrides();
 const override = computed(() => overrides[props.id] ?? null);
@@ -10,8 +10,7 @@ const glyph = computed(() => (override.value === null ? builtInIcon(props.id) : 
 const hostStyle = computed(() => ({
   display: 'inline-flex',
   flex: 'none',
-  width: `${props.size}px`,
-  height: `${props.size}px`,
+  ...(props.size === null ? {} : { width: `${props.size}px`, height: `${props.size}px` }),
 }));
 </script>
 
@@ -20,8 +19,8 @@ const hostStyle = computed(() => ({
   <svg
     v-else-if="glyph"
     :viewBox="glyph.viewBox"
-    :width="size"
-    :height="size"
+    :width="size ?? undefined"
+    :height="size ?? undefined"
     :fill="glyph.strokeWidth ? 'none' : 'currentColor'"
     aria-hidden="true"
   >
@@ -33,8 +32,8 @@ const hostStyle = computed(() => ({
         fill="none"
         stroke="currentColor"
         :stroke-width="glyph.strokeWidth"
-        stroke-linecap="round"
-        stroke-linejoin="round"
+        :stroke-linecap="glyph.strokeLinecap ?? 'round'"
+        :stroke-linejoin="glyph.strokeLinejoin ?? 'round'"
       />
     </template>
     <template v-else>

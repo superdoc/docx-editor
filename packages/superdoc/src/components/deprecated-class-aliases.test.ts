@@ -7,6 +7,9 @@ import CommentPopover from '@superdoc/common/components/popovers/CommentPopover.
 import ContextMenu from '@superdoc/common/components/menu/ContextMenu.vue';
 import ContextMenuLinkPopover from '@superdoc/common/components/popovers/ContextMenuLinkPopover.vue';
 import CrossReferenceDialog from '@superdoc/common/components/dialogs/CrossReferenceDialog.vue';
+import DocumentLoadingOverlay from '@superdoc/common/components/overlays/DocumentLoadingOverlay.vue';
+import FormSegmented from '@superdoc/common/components/ui/FormSegmented.vue';
+import LinkPopover from '@superdoc/common/components/ui/LinkPopover.vue';
 import InsertTableGrid from '@superdoc/common/components/pickers/InsertTableGrid.vue';
 import ShadingPicker from '@superdoc/common/components/pickers/ShadingPicker.vue';
 import SplitCellPopover from '@superdoc/common/components/popovers/SplitCellPopover.vue';
@@ -38,6 +41,18 @@ function expectRenderedAliases(root: Element, file: string): number {
   }
   return checked;
 }
+
+const LOADING = {
+  visible: true,
+  phase: 'preparing',
+  message: 'Preparing',
+  title: 'Opening',
+  progressLabel: 'Progress',
+  progressPercent: 50,
+  progressValueText: '50%',
+  accessibleLabel: 'Opening',
+  progressAriaLabel: 'Progress',
+} as const;
 
 const mounted: VueWrapper[] = [];
 function track<T extends VueWrapper>(wrapper: T): T {
@@ -85,6 +100,32 @@ describe('deprecated class aliases', () => {
       [
         'shared/common/components/dialogs/UntrackedTableChangeDialog.vue',
         mount(UntrackedTableChangeDialog, { props: { action: 'merge' } }),
+      ],
+      [
+        'shared/common/components/overlays/DocumentLoadingOverlay.vue',
+        mount(DocumentLoadingOverlay, { props: { state: { ...LOADING, terminal: 'none' } } }),
+      ],
+      [
+        'shared/common/components/overlays/DocumentLoadingOverlay.vue',
+        mount(DocumentLoadingOverlay, { props: { state: { ...LOADING, terminal: 'failed' } } }),
+      ],
+      [
+        'shared/common/components/ui/FormSegmented.vue',
+        mount(FormSegmented, {
+          props: { modelValue: 'cell', ariaLabel: 'Apply to', options: [{ value: 'cell', label: 'Cell' }] },
+        }),
+      ],
+      [
+        'shared/common/components/ui/LinkPopover.vue',
+        mount(LinkPopover, {
+          props: {
+            mode: 'anchor',
+            url: '#_Toc1',
+            translate: (key: string) => key,
+            canApply: true,
+            openDisabled: false,
+          },
+        }),
       ],
     ];
     for (const [file, wrapper] of fixtures) {
@@ -147,6 +188,14 @@ describe('deprecated class aliases', () => {
     expectRenderedAliases(dialog.element, file);
     expect(dialog.find('[data-sd-table-properties-color-swatch="#111111"]').exists()).toBe(true);
     await dialog.get('[data-sd-table-properties-border-target-trigger]').trigger('click');
+    expectRenderedAliases(dialog.element, file);
+    await dialog.get('[data-sd-table-properties-scope="cell"]').trigger('click');
+    await dialog.get('[data-sd-table-properties-alignment="bottom-right"]').trigger('click');
+    expect(dialog.findAll('.sd-table-properties-dialog__alignment-option--active.is-active')).toHaveLength(1);
+    expect(dialog.findAll('.h-right.v-bottom.sd-table-properties-dialog__alignment-glyph--h-right')).toHaveLength(1);
+    expectRenderedAliases(dialog.element, file);
+    await dialog.get('[data-sd-table-properties-scope="table"]').trigger('click');
+    expect(dialog.find('.sd-table-properties-dialog__preview-grid--table.is-table').exists()).toBe(true);
     expectRenderedAliases(dialog.element, file);
   });
   it('puts the toolbar Edit table menu aliases only on the matching items', () => {

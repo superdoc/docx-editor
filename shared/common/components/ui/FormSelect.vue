@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, useAttrs } from 'vue';
+import Icon from './Icon.vue';
 
 defineOptions({ inheritAttrs: false });
 
@@ -20,9 +21,7 @@ const selectAttrs = computed(() => {
     <select v-model="model" class="sd-form-select__control" v-bind="selectAttrs">
       <slot />
     </select>
-    <svg class="sd-form-select__chevron" viewBox="0 0 10 6" width="10" height="6" aria-hidden="true">
-      <path d="m1 1 4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
-    </svg>
+    <Icon id="chevron-down" class="sd-form-select__chevron" :size="10" />
   </span>
 </template>
 

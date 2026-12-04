@@ -500,7 +500,7 @@ export function auditSuperdocPackageArtifact(target: string, opts: AuditOptions 
     if (!styles.includes('@superdoc/docx-engine/style.css')) {
       violations.push(`${styleEntry} must reference the separate DOCX Engine stylesheet`);
     }
-    if (styles.includes('v2-document-loading-overlay')) {
+    if (styles.includes('document-loading-overlay')) {
       violations.push(`${styleEntry} contains inlined DOCX Engine styles`);
     }
   }

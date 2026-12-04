@@ -2,6 +2,14 @@ common.cancel
   en:    Cancel
   pt-BR: Cancelar
   es:    Cancelar
+common.increase
+  en:    Increase
+  pt-BR: Aumentar
+  es:    Aumentar
+common.decrease
+  en:    Decrease
+  pt-BR: Diminuir
+  es:    Disminuir
 common.downloadRecovery
   en:    Download recovery copy
   pt-BR: Baixar cópia de recuperação

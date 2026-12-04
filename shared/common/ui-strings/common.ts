@@ -1,5 +1,7 @@
 export const common = {
   cancel: 'Cancel',
+  increase: 'Increase',
+  decrease: 'Decrease',
   downloadRecovery: 'Download recovery copy',
   recoveryDownloadBeforeReload: 'Collaboration stopped. Download your recovery copy before reloading.',
   recoveryPreparing: 'Preparing a recovery copy. Keep this tab open.',

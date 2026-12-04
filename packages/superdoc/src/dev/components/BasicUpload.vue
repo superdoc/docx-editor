@@ -3,7 +3,7 @@ const emit = defineEmits<{
   'file-change': [file: File];
 }>();
 
-const props = withDefaults(
+withDefaults(
   defineProps<{
     accept?: string;
   }>(),
@@ -13,17 +13,13 @@ const props = withDefaults(
 );
 
 const onFileChange = (event: Event) => {
-  const target = event.target as HTMLInputElement;
-  if (target.files?.[0]) {
-    emit('file-change', target.files[0]);
-  }
+  const file = event.target instanceof HTMLInputElement ? event.target.files?.[0] : undefined;
+  if (file) emit('file-change', file);
 };
 </script>
 
 <template>
   <div>
-    <input type="file" id="fileInput" @change="onFileChange" :accept="accept" />
+    <input id="fileInput" type="file" aria-label="Open a document" :accept="accept" @change="onFileChange" />
   </div>
 </template>
-
-<style scoped></style>

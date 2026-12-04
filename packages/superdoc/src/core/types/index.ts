@@ -4022,7 +4022,14 @@ export type IconId =
   | 'find-previous'
   | 'find-search'
   | 'find-toggle-replace'
-  | 'move-table';
+  | 'move-table'
+  | 'selected'
+  | 'chevron-down'
+  | 'submenu'
+  | 'step-up'
+  | 'step-down'
+  | 'link-address'
+  | 'open-link';
 
 /** Text slots whose built-in label or tooltip can be replaced. */
 export type ToolbarStringId =

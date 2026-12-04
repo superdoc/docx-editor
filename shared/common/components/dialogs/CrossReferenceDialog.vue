@@ -159,7 +159,7 @@ function insert(): void {
 .sd-cross-reference-dialog__targets small {
   flex: none;
   color: var(--sd-ui-text-muted, #667085);
-  font-size: 11px;
+  font-size: var(--sd-ui-font-size-100, 11px);
 }
 .sd-cross-reference-dialog__targets button:disabled {
   opacity: 0.55;
@@ -172,7 +172,7 @@ function insert(): void {
 }
 .sd-cross-reference-dialog p {
   margin: 0;
-  font-size: 12px;
+  font-size: var(--sd-ui-font-size-200, 12px);
 }
 .sd-cross-reference-dialog__hint {
   color: var(--sd-ui-text-muted, #667085);

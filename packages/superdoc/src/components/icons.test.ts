@@ -1,7 +1,12 @@
 import { describe, expect, it, vi } from 'vite-plus/test';
 import { mount } from '@vue/test-utils';
 import { defineComponent, h } from 'vue';
+import ColorPicker from '@superdoc/common/components/ColorPicker.vue';
+import Menu from '@superdoc/common/components/menu/Menu.vue';
 import DialogLayout from '@superdoc/common/components/ui/DialogLayout.vue';
+import FormNumberInput from '@superdoc/common/components/ui/FormNumberInput.vue';
+import FormSelect from '@superdoc/common/components/ui/FormSelect.vue';
+import LinkPopover from '@superdoc/common/components/ui/LinkPopover.vue';
 import Icon from '@superdoc/common/components/ui/Icon.vue';
 import MenuIcon from '@superdoc/common/components/menu/MenuIcon.vue';
 import {
@@ -107,6 +112,32 @@ describe('Icon', () => {
     });
   });
 
+  it('keeps the stroke caps and joins a glyph asks for', () => {
+    expect(
+      mount(Icon, { props: { id: 'submenu' } })
+        .get('path')
+        .attributes(),
+    ).toMatchObject({
+      'stroke-width': '1.2',
+      'stroke-linecap': 'butt',
+      'stroke-linejoin': 'miter',
+    });
+    expect(
+      mount(Icon, { props: { id: 'chevron-down' } })
+        .get('path')
+        .attributes(),
+    ).toMatchObject({
+      'stroke-linecap': 'round',
+      'stroke-linejoin': 'miter',
+    });
+  });
+
+  it('leaves the size to CSS when asked for no size', () => {
+    const svg = mount(Icon, { props: { id: 'submenu', size: null } }).get('svg');
+    expect(svg.attributes('width')).toBeUndefined();
+    expect(svg.attributes('height')).toBeUndefined();
+  });
+
   it('renders nothing for an unknown id or a missing menu name', () => {
     expect(mount(Icon, { props: { id: 'nope' } }).html()).toBe('<!--v-if-->');
     expect(mount(MenuIcon).html()).toBe('<!--v-if-->');
@@ -145,5 +176,38 @@ describe('DialogLayout close icon', () => {
     expect(close.attributes('aria-label')).toBe('Close');
     expect(close.text()).toBe('');
     expect(close.find('.sd-icon svg.lucide-x').exists()).toBe(true);
+  });
+});
+
+describe('shared control glyphs', () => {
+  const linkProps = { mode: 'add', translate: (key: string) => key, canApply: true, openDisabled: false } as const;
+  const cases = [
+    ['chevron-down', () => mount(FormSelect, withIcons({ 'chevron-down': FILLED_CHECK }))],
+    ['step-up', () => mount(FormNumberInput, withIcons({ 'step-up': FILLED_CHECK }))],
+    ['step-down', () => mount(FormNumberInput, withIcons({ 'step-down': FILLED_CHECK }))],
+    ['link-address', () => mount(LinkPopover, { props: linkProps, ...withIcons({ 'link-address': FILLED_CHECK }) })],
+    ['open-link', () => mount(LinkPopover, { props: linkProps, ...withIcons({ 'open-link': FILLED_CHECK }) })],
+    [
+      'submenu',
+      () =>
+        mount(Menu, {
+          props: { sections: [{ id: 's', items: [{ id: 'more', label: 'More', submenu: true }] }] },
+          ...withIcons({ submenu: FILLED_CHECK }),
+        }),
+    ],
+    [
+      'selected',
+      () =>
+        mount(ColorPicker, {
+          props: { palette: [{ rows: [[{ value: '#ff0000', label: 'Red' }]] }], selected: '#ff0000' },
+          ...withIcons({ selected: FILLED_CHECK }),
+        }),
+    ],
+  ] as const;
+
+  it.each(cases)('draws %s from the registry, so ui.icons replaces it', (id, render) => {
+    const wrapper = render();
+    expect(wrapper.findAll('.sd-icon'), id).toHaveLength(1);
+    wrapper.unmount();
   });
 });

@@ -37,8 +37,8 @@ sentences use Word's sentence case.
 | Table Properties | Propriedades da Tabela | Word menu; Word dialog title |
 | Restart Numbering | Reiniciar Numeração | Word command |
 | Continue Numbering | Continuar Numeração | Word command |
-| Decrease Indent | Diminuir Recuo | Word command |
-| Increase Indent | Aumentar Recuo | Word command |
+| Decrease Indent | Diminuir Recuo | Word command; the verb alone names the number stepper |
+| Increase Indent | Aumentar Recuo | Word command; the verb alone names the number stepper |
 | Add a comment | Adicionar um comentário | Word tooltip |
 | Resolve Comment | Resolver Comentário | Word screenshot; Word command |
 | Reopen Comment | Reabrir Comentário | Word command |

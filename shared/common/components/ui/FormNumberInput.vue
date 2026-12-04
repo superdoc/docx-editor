@@ -1,10 +1,22 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { computed, ref, useAttrs } from 'vue';
+import { createUiTranslator } from '../../helpers/ui-text';
+import type { V2UiI18n } from '../../helpers/ui-i18n';
+import { common } from '../../ui-strings/common';
 import FormTextInput from './FormTextInput.vue';
+import Icon from './Icon.vue';
 
 const model = defineModel<number | string>({ default: '' });
 
-withDefaults(defineProps<{ unit?: string; size?: 'default' | 'compact' }>(), { unit: '', size: 'default' });
+const props = withDefaults(defineProps<{ unit?: string; size?: 'default' | 'compact'; i18n?: V2UiI18n }>(), {
+  unit: '',
+  size: 'default',
+});
+const t = computed(() => createUiTranslator('common', common, props.i18n));
+
+const attrs = useAttrs();
+const isOn = (value: unknown): boolean => value !== undefined && value !== null && value !== false && value !== 'false';
+const locked = computed(() => isOn(attrs.disabled) || isOn(attrs.readonly));
 
 const field = ref<InstanceType<typeof FormTextInput> | null>(null);
 
@@ -27,16 +39,26 @@ defineExpose({
   <FormTextInput ref="field" v-model="model" type="number" class="sd-form-number" :size="size">
     <template #trailing>
       <span v-if="unit" class="sd-form-number__unit" aria-hidden="true">{{ unit }}</span>
-      <span class="sd-form-number__stepper" aria-hidden="true">
-        <button type="button" tabindex="-1" @mousedown.prevent @click="step(1)">
-          <svg viewBox="0 0 10 6" width="8" height="5">
-            <path d="M1 5 5 1l4 4" fill="none" stroke="currentColor" stroke-width="1.4" />
-          </svg>
+      <span class="sd-form-number__stepper">
+        <button
+          type="button"
+          tabindex="-1"
+          :disabled="locked"
+          :aria-label="t.string('increase')"
+          @mousedown.prevent
+          @click="step(1)"
+        >
+          <Icon id="step-up" :size="8" />
         </button>
-        <button type="button" tabindex="-1" @mousedown.prevent @click="step(-1)">
-          <svg viewBox="0 0 10 6" width="8" height="5">
-            <path d="m1 1 4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.4" />
-          </svg>
+        <button
+          type="button"
+          tabindex="-1"
+          :disabled="locked"
+          :aria-label="t.string('decrease')"
+          @mousedown.prevent
+          @click="step(-1)"
+        >
+          <Icon id="step-down" :size="8" />
         </button>
       </span>
     </template>
@@ -73,7 +95,7 @@ defineExpose({
   max-height: 14px;
   padding: 0;
   border: 0;
-  border-radius: 3px;
+  border-radius: var(--sd-ui-input-stepper-radius, 3px);
   background: transparent;
   color: var(--sd-ui-input-icon-color, var(--sd-ui-text-muted, #667085));
   cursor: pointer;

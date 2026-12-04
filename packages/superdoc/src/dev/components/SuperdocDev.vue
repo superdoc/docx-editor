@@ -22,7 +22,7 @@ import type { DiffSnapshot } from '@superdoc/document-api';
 import { DOCX } from '@superdoc/common';
 import { getFileObject } from '@superdoc/common';
 import { superdocFonts } from '@superdoc/fonts';
-import BasicUpload from '@superdoc/common/components/BasicUpload.vue';
+import BasicUpload from './BasicUpload.vue';
 import SuperdocLogo from './superdoc-logo.webp?url';
 import BlankDOCX from '@superdoc/common/data/blank.docx?url';
 import * as pdfjsLib from 'pdfjs-dist/build/pdf.mjs';

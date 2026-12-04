@@ -24,7 +24,7 @@ watch(
   <div
     v-if="state.visible && state.terminal === 'failed'"
     ref="overlay"
-    class="v2-document-loading-overlay v2-document-loading-overlay--failed"
+    class="sd-document-loading-overlay sd-document-loading-overlay--failed v2-document-loading-overlay v2-document-loading-overlay--failed"
     role="alert"
     aria-live="assertive"
     data-v2-loader="true"
@@ -33,16 +33,16 @@ watch(
     :lang="uiLang.surface"
     :aria-label="state.accessibleLabel"
   >
-    <div class="v2-document-loading-overlay__panel">
-      <h2 class="v2-document-loading-overlay__title">{{ state.title }}</h2>
-      <p class="v2-document-loading-overlay__message">{{ state.message }}</p>
+    <div class="sd-document-loading-overlay__panel v2-document-loading-overlay__panel">
+      <h2 class="sd-document-loading-overlay__title v2-document-loading-overlay__title">{{ state.title }}</h2>
+      <p class="sd-document-loading-overlay__message v2-document-loading-overlay__message">{{ state.message }}</p>
     </div>
   </div>
   <div
     v-else-if="state.visible"
     ref="overlay"
-    class="v2-document-loading-overlay"
-    :class="`v2-document-loading-overlay--${state.phase}`"
+    class="sd-document-loading-overlay v2-document-loading-overlay"
+    :class="[`sd-document-loading-overlay--${state.phase}`, `v2-document-loading-overlay--${state.phase}`]"
     role="status"
     aria-live="polite"
     data-v2-loader="true"
@@ -51,23 +51,30 @@ watch(
     :lang="uiLang.surface"
     :aria-label="state.accessibleLabel"
   >
-    <div class="v2-document-loading-overlay__panel">
-      <h2 class="v2-document-loading-overlay__title">{{ state.title }}</h2>
-      <p class="v2-document-loading-overlay__message">{{ state.message }}</p>
-      <div class="v2-document-loading-overlay__meta">
-        <span class="v2-document-loading-overlay__progress-label">{{ state.progressLabel }}</span>
-        <span class="v2-document-loading-overlay__progress-value">{{ state.progressValueText }}</span>
+    <div class="sd-document-loading-overlay__panel v2-document-loading-overlay__panel">
+      <h2 class="sd-document-loading-overlay__title v2-document-loading-overlay__title">{{ state.title }}</h2>
+      <p class="sd-document-loading-overlay__message v2-document-loading-overlay__message">{{ state.message }}</p>
+      <div class="sd-document-loading-overlay__meta v2-document-loading-overlay__meta">
+        <span class="sd-document-loading-overlay__progress-label v2-document-loading-overlay__progress-label">{{
+          state.progressLabel
+        }}</span>
+        <span class="sd-document-loading-overlay__progress-value v2-document-loading-overlay__progress-value">{{
+          state.progressValueText
+        }}</span>
       </div>
       <div
-        class="v2-document-loading-overlay__progress"
+        class="sd-document-loading-overlay__progress v2-document-loading-overlay__progress"
         role="progressbar"
         :aria-label="state.progressAriaLabel"
         aria-valuemin="0"
         aria-valuemax="100"
         :aria-valuenow="state.progressPercent"
       >
-        <div class="v2-document-loading-overlay__progress-track">
-          <div class="v2-document-loading-overlay__progress-bar" :style="{ width: state.progressPercent + '%' }"></div>
+        <div class="sd-document-loading-overlay__progress-track v2-document-loading-overlay__progress-track">
+          <div
+            class="sd-document-loading-overlay__progress-bar v2-document-loading-overlay__progress-bar"
+            :style="{ width: state.progressPercent + '%' }"
+          ></div>
         </div>
       </div>
     </div>
@@ -83,11 +90,11 @@ watch(
   width: 100%;
 }
 
-:global(.v2-super-editor[data-v2-blocking-load='true']) {
+:global(.sd-document-editor[data-v2-blocking-load='true']) {
   min-height: 220px;
 }
 
-.v2-document-loading-overlay {
+.sd-document-loading-overlay {
   position: absolute;
   top: min(var(--sd-ui-loader-offset-top, 132px), max(12px, 10%));
   inset-inline: 0;
@@ -98,7 +105,7 @@ watch(
   pointer-events: none;
 }
 
-.v2-document-loading-overlay__panel {
+.sd-document-loading-overlay__panel {
   display: grid;
   gap: var(--sd-ui-loader-gap, 12px);
   width: 100%;
@@ -110,39 +117,39 @@ watch(
   font-family: var(--sd-ui-font-family, system-ui, sans-serif);
 }
 
-.v2-document-loading-overlay__title {
+.sd-document-loading-overlay__title {
   margin: 0;
   font-size: var(--sd-ui-loader-title-size, 18px);
   font-weight: var(--sd-ui-loader-title-weight, 600);
   color: var(--sd-ui-loader-title-color, var(--sd-ui-text, #47484a));
 }
 
-.v2-document-loading-overlay--failed .v2-document-loading-overlay__title {
+.sd-document-loading-overlay--failed .sd-document-loading-overlay__title {
   color: var(--sd-ui-loader-failed-title-color, var(--sd-ui-danger, #b42318));
 }
 
-.v2-document-loading-overlay--failed .v2-document-loading-overlay__panel {
+.sd-document-loading-overlay--failed .sd-document-loading-overlay__panel {
   border-color: var(
     --sd-ui-loader-failed-border,
     color-mix(in srgb, var(--sd-ui-danger, #b42318) 35%, var(--sd-ui-border, #dbdbdb))
   );
 }
 
-.v2-document-loading-overlay__message {
+.sd-document-loading-overlay__message {
   margin: 0;
   font-size: var(--sd-ui-loader-message-size, 14px);
   line-height: var(--sd-ui-loader-message-line-height, 1.5);
   color: var(--sd-ui-loader-message-color, var(--sd-ui-text-muted, #666666));
 }
 
-.v2-document-loading-overlay__meta {
+.sd-document-loading-overlay__meta {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--sd-ui-loader-meta-gap, 12px);
 }
 
-.v2-document-loading-overlay__progress-label {
+.sd-document-loading-overlay__progress-label {
   font-size: var(--sd-ui-loader-meta-size, 12px);
   font-weight: var(--sd-ui-loader-meta-weight, 600);
   letter-spacing: 0.02em;
@@ -150,18 +157,18 @@ watch(
   color: var(--sd-ui-loader-meta-color, var(--sd-ui-text-muted, #666666));
 }
 
-.v2-document-loading-overlay__progress-value {
+.sd-document-loading-overlay__progress-value {
   font-size: var(--sd-ui-loader-value-size, 13px);
   font-weight: var(--sd-ui-loader-value-weight, 600);
   color: var(--sd-ui-loader-value-color, var(--sd-ui-text, #47484a));
 }
 
-.v2-document-loading-overlay__progress {
+.sd-document-loading-overlay__progress {
   width: 100%;
   display: block;
 }
 
-.v2-document-loading-overlay__progress-track {
+.sd-document-loading-overlay__progress-track {
   position: relative;
   width: 100%;
   height: var(--sd-ui-loader-progress-height, 8px);
@@ -170,7 +177,7 @@ watch(
   background: var(--sd-ui-loader-progress-track-bg, color-mix(in srgb, var(--sd-ui-border, #dbdbdb) 45%, transparent));
 }
 
-.v2-document-loading-overlay__progress-bar {
+.sd-document-loading-overlay__progress-bar {
   height: 100%;
   width: 0%;
   border-radius: inherit;

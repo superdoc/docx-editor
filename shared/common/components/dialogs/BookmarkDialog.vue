@@ -84,7 +84,7 @@ function keydown(event: KeyboardEvent): void {
 }
 p {
   margin: 0;
-  font-size: 12px;
+  font-size: var(--sd-ui-font-size-200, 12px);
 }
 .sd-bookmark-dialog__error {
   color: var(--sd-ui-danger, #b42318);

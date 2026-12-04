@@ -87,7 +87,7 @@ for (const budget of CDN_SIZE_BUDGETS) {
 }
 
 const stylePath = path.join(distRoot, 'superdoc.min.css');
-if (fs.existsSync(stylePath) && fs.readFileSync(stylePath, 'utf8').includes('v2-document-loading-overlay')) {
+if (fs.existsSync(stylePath) && fs.readFileSync(stylePath, 'utf8').includes('document-loading-overlay')) {
   failures.push('dist-cdn/superdoc.min.css contains inlined engine styles');
 }
 

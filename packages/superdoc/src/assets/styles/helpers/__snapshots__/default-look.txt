@@ -133,6 +133,7 @@
     "--sd-ui-menu-button-text": "#36363d",
     "--sd-ui-menu-button-hover-bg": "#e3e3e7",
     "--sd-ui-menu-swatch-shadow": "0 0 5px 1px rgba(0, 0, 0, 0.1)",
+    "--sd-ui-insert-table-grid-cell-radius": "2px",
     "--sd-ui-menu-min-width": "176px",
     "--sd-ui-menu-max-width": "300px",
     "--sd-ui-menu-padding": "3px",
@@ -376,6 +377,7 @@
     "--sd-ui-input-font-weight": "400",
     "--sd-ui-input-unit-font-size": "11px",
     "--sd-ui-input-stepper-padding": "3px 0",
+    "--sd-ui-input-stepper-radius": "3px",
     "--sd-ui-input-compact-height": "28px",
     "--sd-ui-input-compact-padding-x": "8px",
     "--sd-ui-checkbox-size": "13px",
@@ -432,6 +434,16 @@
     "--sd-ui-dialog-color-trigger-border": "rgba(16, 24, 40, 0.18)",
     "--sd-ui-dialog-preview-bg": "#f7f8fa",
     "--sd-ui-dialog-preview-border": "#e4e7ec",
+    "--sd-ui-dialog-preview-radius": "7px",
+    "--sd-ui-dialog-preview-frame-border": "#d8dce4",
+    "--sd-ui-dialog-preview-page-bg": "#ffffff",
+    "--sd-ui-dialog-preview-cell-border": "#98a2b3",
+    "--sd-ui-dialog-preview-hint-font-size": "9.5px",
+    "--sd-ui-dialog-menu-radius": "7px",
+    "--sd-ui-dialog-menu-item-radius": "4px",
+    "--sd-ui-dialog-color-trigger-radius": "4px",
+    "--sd-ui-dialog-alignment-radius": "5px",
+    "--sd-ui-dialog-alignment-bar-radius": "1px",
     "--sd-ui-header-footer-line": "#4a8df0",
     "--sd-ui-header-footer-line-style": "solid",
     "--sd-ui-header-footer-bg": "#eaf2fd",
@@ -770,12 +782,12 @@
       "shared/common/components/ui/LinkPopover.vue .sd-link-popover__open:focus-visible { outline }: #1355ff"
     ],
     "--sd-ui-input-bg": [
-      "shared/common/components/popovers/CommentPopover.vue :deep(.comment-popover__input .sd-comment-mention-input) { background }: #ffffff",
+      "shared/common/components/popovers/CommentPopover.vue :deep(.sd-comment-popover__input .sd-comment-mention-input) { background }: #ffffff",
       "shared/common/components/ui/FormSelect.vue .sd-form-select__control { background }: #ffffff",
       "shared/common/components/ui/FormTextInput.vue .sd-form-field { background }: #ffffff"
     ],
     "--sd-ui-input-border": [
-      "shared/common/components/popovers/CommentPopover.vue :deep(.comment-popover__input .sd-comment-mention-input) { border }: #cfd4dc",
+      "shared/common/components/popovers/CommentPopover.vue :deep(.sd-comment-popover__input .sd-comment-mention-input) { border }: #cfd4dc",
       "shared/common/components/ui/FormSelect.vue .sd-form-select__control { border }: #cfd4dc",
       "shared/common/components/ui/FormTextInput.vue .sd-form-field { border }: #cfd4dc",
       "shared/common/components/ui/FormTextInput.vue .sd-form-field:has(.sd-form-field__input[readonly]):focus-within { border-color }: #cfd4dc"
@@ -789,12 +801,12 @@
       "shared/common/components/ui/FormTextInput.vue .sd-form-field:has(.sd-form-field__input:disabled), .sd-form-field:has(.sd-form-field__input[readonly]) { color }: #98a2b3"
     ],
     "--sd-ui-input-focus-border": [
-      "shared/common/components/popovers/CommentPopover.vue :deep(.comment-popover__input .sd-comment-mention-input:focus) { border-color }: #1355ff",
+      "shared/common/components/popovers/CommentPopover.vue :deep(.sd-comment-popover__input .sd-comment-mention-input:focus) { border-color }: #1355ff",
       "shared/common/components/ui/FormSelect.vue .sd-form-select__control:focus-visible { border-color }: #1355ff",
       "shared/common/components/ui/FormTextInput.vue .sd-form-field:focus-within { border-color }: #1355ff"
     ],
     "--sd-ui-input-focus-ring": [
-      "shared/common/components/popovers/CommentPopover.vue :deep(.comment-popover__input .sd-comment-mention-input:focus) { box-shadow }: color-mix(in srgb, #1355ff 15%, transparent)",
+      "shared/common/components/popovers/CommentPopover.vue :deep(.sd-comment-popover__input .sd-comment-mention-input:focus) { box-shadow }: color-mix(in srgb, #1355ff 15%, transparent)",
       "shared/common/components/ui/FormSelect.vue .sd-form-select__control:focus-visible { box-shadow }: color-mix(in srgb, #1355ff 15%, transparent)",
       "shared/common/components/ui/FormTextInput.vue .sd-form-field--invalid:focus-within { box-shadow }: color-mix(in srgb, #1355ff 15%, transparent)",
       "shared/common/components/ui/FormTextInput.vue .sd-form-field:focus-within { box-shadow }: color-mix(in srgb, #1355ff 15%, transparent)"
@@ -819,7 +831,7 @@
       "shared/common/components/ui/FormNumberInput.vue .sd-form-number__stepper button:hover { background }: #dbdbdb"
     ],
     "--sd-ui-input-text": [
-      "shared/common/components/popovers/CommentPopover.vue :deep(.comment-popover__input .sd-comment-mention-input) { color }: #252a33",
+      "shared/common/components/popovers/CommentPopover.vue :deep(.sd-comment-popover__input .sd-comment-mention-input) { color }: #252a33",
       "shared/common/components/ui/FormSelect.vue .sd-form-select__control { color }: #252a33",
       "shared/common/components/ui/FormTextInput.vue .sd-form-field { color }: #252a33"
     ],
@@ -827,37 +839,37 @@
       "shared/common/components/ui/FormNumberInput.vue .sd-form-number__unit { color }: #98a2b3"
     ],
     "--sd-ui-loader-bg": [
-      "shared/common/components/overlays/DocumentLoadingOverlay.vue .v2-document-loading-overlay__panel { background }: color-mix(in srgb, #ffffff 96%, transparent)"
+      "shared/common/components/overlays/DocumentLoadingOverlay.vue .sd-document-loading-overlay__panel { background }: color-mix(in srgb, #ffffff 96%, transparent)"
     ],
     "--sd-ui-loader-border": [
-      "shared/common/components/overlays/DocumentLoadingOverlay.vue .v2-document-loading-overlay__panel { border }: #dbdbdb"
+      "shared/common/components/overlays/DocumentLoadingOverlay.vue .sd-document-loading-overlay__panel { border }: #dbdbdb"
     ],
     "--sd-ui-loader-failed-border": [
-      "shared/common/components/overlays/DocumentLoadingOverlay.vue .v2-document-loading-overlay--failed .v2-document-loading-overlay__panel { border-color }: color-mix(in srgb, #b42318 35%, #dbdbdb)"
+      "shared/common/components/overlays/DocumentLoadingOverlay.vue .sd-document-loading-overlay--failed .sd-document-loading-overlay__panel { border-color }: color-mix(in srgb, #b42318 35%, #dbdbdb)"
     ],
     "--sd-ui-loader-failed-title-color": [
-      "shared/common/components/overlays/DocumentLoadingOverlay.vue .v2-document-loading-overlay--failed .v2-document-loading-overlay__title { color }: #b42318"
+      "shared/common/components/overlays/DocumentLoadingOverlay.vue .sd-document-loading-overlay--failed .sd-document-loading-overlay__title { color }: #b42318"
     ],
     "--sd-ui-loader-message-color": [
-      "shared/common/components/overlays/DocumentLoadingOverlay.vue .v2-document-loading-overlay__message { color }: #666666"
+      "shared/common/components/overlays/DocumentLoadingOverlay.vue .sd-document-loading-overlay__message { color }: #666666"
     ],
     "--sd-ui-loader-meta-color": [
-      "shared/common/components/overlays/DocumentLoadingOverlay.vue .v2-document-loading-overlay__progress-label { color }: #666666"
+      "shared/common/components/overlays/DocumentLoadingOverlay.vue .sd-document-loading-overlay__progress-label { color }: #666666"
     ],
     "--sd-ui-loader-progress-bar-bg": [
-      "shared/common/components/overlays/DocumentLoadingOverlay.vue .v2-document-loading-overlay__progress-bar { background }: linear-gradient(90deg, #1355ff, color-mix(in srgb, #1355ff 72%, white))"
+      "shared/common/components/overlays/DocumentLoadingOverlay.vue .sd-document-loading-overlay__progress-bar { background }: linear-gradient(90deg, #1355ff, color-mix(in srgb, #1355ff 72%, white))"
     ],
     "--sd-ui-loader-progress-track-bg": [
-      "shared/common/components/overlays/DocumentLoadingOverlay.vue .v2-document-loading-overlay__progress-track { background }: color-mix(in srgb, #dbdbdb 45%, transparent)"
+      "shared/common/components/overlays/DocumentLoadingOverlay.vue .sd-document-loading-overlay__progress-track { background }: color-mix(in srgb, #dbdbdb 45%, transparent)"
     ],
     "--sd-ui-loader-shadow": [
-      "shared/common/components/overlays/DocumentLoadingOverlay.vue .v2-document-loading-overlay__panel { box-shadow }: 0 4px 12px rgba(0, 0, 0, 0.12)"
+      "shared/common/components/overlays/DocumentLoadingOverlay.vue .sd-document-loading-overlay__panel { box-shadow }: 0 4px 12px rgba(0, 0, 0, 0.12)"
     ],
     "--sd-ui-loader-title-color": [
-      "shared/common/components/overlays/DocumentLoadingOverlay.vue .v2-document-loading-overlay__title { color }: #47484a"
+      "shared/common/components/overlays/DocumentLoadingOverlay.vue .sd-document-loading-overlay__title { color }: #47484a"
     ],
     "--sd-ui-loader-value-color": [
-      "shared/common/components/overlays/DocumentLoadingOverlay.vue .v2-document-loading-overlay__progress-value { color }: #47484a"
+      "shared/common/components/overlays/DocumentLoadingOverlay.vue .sd-document-loading-overlay__progress-value { color }: #47484a"
     ],
     "--sd-ui-menu-shortcut-text": [
       "shared/common/components/menu/Menu.vue .sd-menu__shortcut { color }: #9a9aa2"
@@ -875,19 +887,22 @@
       "shared/common/components/ui/PopoverLayout.vue .sd-popover-title { color }: #47484a"
     ],
     "--sd-ui-segmented-active-bg": [
-      "shared/common/components/ui/FormSegmented.vue .sd-form-segmented__option.is-active { background }: #ffffff"
+      "shared/common/components/ui/FormSegmented.vue .sd-form-segmented__option--active { background }: #ffffff"
     ],
     "--sd-ui-segmented-active-shadow": [
-      "shared/common/components/ui/FormSegmented.vue .sd-form-segmented__option.is-active { box-shadow }: 0 1px 2px rgba(16, 24, 40, 0.12)"
+      "shared/common/components/ui/FormSegmented.vue .sd-form-segmented__option--active { box-shadow }: 0 1px 2px rgba(16, 24, 40, 0.12)"
     ],
     "--sd-ui-segmented-active-text": [
-      "shared/common/components/ui/FormSegmented.vue .sd-form-segmented__option.is-active { color }: #174ea6"
+      "shared/common/components/ui/FormSegmented.vue .sd-form-segmented__option--active { color }: #174ea6"
     ],
     "--sd-ui-segmented-bg": [
       "shared/common/components/ui/FormSegmented.vue .sd-form-segmented { background }: #f6f7f9"
     ],
     "--sd-ui-segmented-border": [
       "shared/common/components/ui/FormSegmented.vue .sd-form-segmented { border }: #d0d5dd"
+    ],
+    "--sd-ui-segmented-option-radius": [
+      "shared/common/components/ui/FormSegmented.vue .sd-form-segmented__option { border-radius }: calc(6px - 2px)"
     ],
     "--sd-ui-segmented-text": [
       "shared/common/components/ui/FormSegmented.vue .sd-form-segmented__option { color }: #667085"
@@ -977,9 +992,9 @@
     "shared/common/components/dialogs/CrossReferenceDialog.vue .sd-cross-reference-dialog__targets small { color }: --sd-ui-text-muted falls back to #667085, declared #666666",
     "shared/common/components/dialogs/CrossReferenceDialog.vue .sd-cross-reference-dialog__targets { border-radius }: --sd-radius-200 falls back to 6px, declared 8px",
     "shared/common/components/dialogs/TablePropertiesDialog.vue .sd-table-properties-dialog__chevron { color }: --sd-ui-text-muted falls back to #667085, declared #666666",
-    "shared/common/components/overlays/DocumentLoadingOverlay.vue .v2-document-loading-overlay__panel { font-family }: --sd-ui-font-family falls back to system-ui, sans-serif, declared Arial, Helvetica, sans-serif",
-    "shared/common/components/overlays/DocumentLoadingOverlay.vue .v2-document-loading-overlay__progress-bar { background #1 }: --sd-ui-action falls back to #4f46e5, declared #1355ff",
-    "shared/common/components/overlays/DocumentLoadingOverlay.vue .v2-document-loading-overlay__progress-bar { background #2 }: --sd-ui-action falls back to #4f46e5, declared #1355ff",
+    "shared/common/components/overlays/DocumentLoadingOverlay.vue .sd-document-loading-overlay__panel { font-family }: --sd-ui-font-family falls back to system-ui, sans-serif, declared Arial, Helvetica, sans-serif",
+    "shared/common/components/overlays/DocumentLoadingOverlay.vue .sd-document-loading-overlay__progress-bar { background #1 }: --sd-ui-action falls back to #4f46e5, declared #1355ff",
+    "shared/common/components/overlays/DocumentLoadingOverlay.vue .sd-document-loading-overlay__progress-bar { background #2 }: --sd-ui-action falls back to #4f46e5, declared #1355ff",
     "shared/common/components/ui/FormButton.vue .sd-form-button--secondary { border-color }: --sd-ui-surface-border falls back to #cfd4dc, declared #dbdbdb",
     "shared/common/components/ui/FormButton.vue .sd-form-button--secondary { color }: --sd-ui-text falls back to #344054, declared #47484a",
     "shared/common/components/ui/FormButton.vue .sd-form-button--secondary:hover:not(:disabled) { background }: --sd-ui-hover-bg falls back to #f2f4f7, declared #dbdbdb",

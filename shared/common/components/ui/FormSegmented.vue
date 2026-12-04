@@ -15,7 +15,7 @@ defineProps<{
       :key="option.value"
       type="button"
       class="sd-form-segmented__option"
-      :class="{ 'is-active': model === option.value }"
+      :class="model === option.value ? ['sd-form-segmented__option--active', 'is-active'] : []"
       :disabled="disabled"
       :aria-pressed="model === option.value"
       v-bind="option.attrs"
@@ -41,7 +41,7 @@ defineProps<{
   min-width: 54px;
   padding: var(--sd-ui-segmented-option-padding, 5px 10px);
   border: 0;
-  border-radius: calc(var(--sd-ui-segmented-radius, 6px) - 2px);
+  border-radius: var(--sd-ui-segmented-option-radius, calc(var(--sd-ui-segmented-radius, 6px) - 2px));
   background: transparent;
   color: var(--sd-ui-segmented-text, var(--sd-ui-dialog-text-muted, #667085));
   font: inherit;
@@ -51,7 +51,7 @@ defineProps<{
   cursor: pointer;
 }
 
-.sd-form-segmented__option.is-active {
+.sd-form-segmented__option--active {
   background: var(--sd-ui-segmented-active-bg, var(--sd-ui-dialog-bg, #fff));
   box-shadow: var(
     --sd-ui-segmented-active-shadow,

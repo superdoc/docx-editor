@@ -40,6 +40,10 @@ function onKeydown(event: KeyboardEvent): void {
       rows.value = Math.max(1, rows.value - 1);
       break;
     case 'Enter':
+      if (event.target !== event.currentTarget) {
+        event.stopPropagation();
+        return;
+      }
       submit(rows.value, cols.value);
       break;
     case 'Escape':
@@ -77,6 +81,7 @@ onMounted(() => root.value?.focus());
             'v2-table-grid__cell--on': r <= rows && c <= cols,
           }"
           :data-sd-table-cell="`${r}x${c}`"
+          :aria-label="`${r} × ${c}`"
           @mouseenter="preview(r, c)"
           @click.stop.prevent="submit(r, c)"
         />
@@ -101,7 +106,7 @@ onMounted(() => root.value?.focus());
   height: 20px;
   padding: 0;
   border: 1px solid var(--sd-ui-menu-input-border, #d3d6dd);
-  border-radius: 2px;
+  border-radius: var(--sd-ui-insert-table-grid-cell-radius, 2px);
   background: var(--sd-ui-menu-bg, #ffffff);
   cursor: pointer;
   transition:
@@ -115,7 +120,7 @@ onMounted(() => root.value?.focus());
 .sd-insert-table-grid__label {
   margin-top: 7px;
   text-align: center;
-  font-size: 12px;
+  font-size: var(--sd-ui-font-size-200, 12px);
   color: var(--sd-ui-menu-text-secondary, #5a5a63);
 }
 </style>

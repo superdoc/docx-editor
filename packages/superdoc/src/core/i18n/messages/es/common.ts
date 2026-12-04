@@ -2,6 +2,8 @@ import type { common as english } from '@superdoc/common/ui-strings/common';
 
 export const common = {
   cancel: 'Cancelar',
+  increase: 'Aumentar',
+  decrease: 'Disminuir',
   downloadRecovery: 'Descargar copia de recuperación',
   recoveryDownloadBeforeReload:
     'Se detuvo la colaboración. Descargue su copia de recuperación antes de volver a cargar la página.',

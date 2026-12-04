@@ -162,6 +162,7 @@
   --sd-ui-menu-button-text: #36363d;
   --sd-ui-menu-button-hover-bg: #e3e3e7;
   --sd-ui-menu-swatch-shadow: 0 0 5px 1px rgba(0, 0, 0, 0.1);
+  --sd-ui-insert-table-grid-cell-radius: 2px;
   --sd-ui-menu-min-width: 176px;
   --sd-ui-menu-max-width: 300px;
   --sd-ui-menu-padding: 3px;
@@ -451,6 +452,7 @@
   --sd-ui-input-font-weight: 400;
   --sd-ui-input-unit-font-size: 11px;
   --sd-ui-input-stepper-padding: 3px 0;
+  --sd-ui-input-stepper-radius: 3px;
   --sd-ui-input-compact-height: 28px;
   --sd-ui-input-compact-padding-x: 8px;
 
@@ -512,6 +514,16 @@
   --sd-ui-dialog-color-trigger-border: rgba(16, 24, 40, 0.18);
   --sd-ui-dialog-preview-bg: #f7f8fa;
   --sd-ui-dialog-preview-border: #e4e7ec;
+  --sd-ui-dialog-preview-radius: 7px;
+  --sd-ui-dialog-preview-frame-border: #d8dce4;
+  --sd-ui-dialog-preview-page-bg: #ffffff;
+  --sd-ui-dialog-preview-cell-border: #98a2b3;
+  --sd-ui-dialog-preview-hint-font-size: 9.5px;
+  --sd-ui-dialog-menu-radius: 7px;
+  --sd-ui-dialog-menu-item-radius: 4px;
+  --sd-ui-dialog-color-trigger-radius: 4px;
+  --sd-ui-dialog-alignment-radius: 5px;
+  --sd-ui-dialog-alignment-bar-radius: 1px;
 
   /* UI: header and footer editing */
   --sd-ui-header-footer-line: #4a8df0;

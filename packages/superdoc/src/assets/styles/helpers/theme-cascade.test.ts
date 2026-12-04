@@ -92,6 +92,7 @@ const RADIUS_EXEMPT: Record<string, string> = {
   '--sd-ui-page-number-flash-radius': 'the flash outlines a header or footer region on the page, not UI chrome',
   '--sd-ui-ruler-handle-radius': 'ruler margin handles keep their tab shape',
   '--sd-ui-table-handle-radius': 'the table move handle on the page keeps its own shape, like the selection handles',
+  '--sd-ui-dialog-alignment-bar-radius': 'rounds the line ends of the alignment glyphs, not a corner',
 };
 
 const PAGE_PAINT = [
@@ -138,6 +139,9 @@ const PAGE_SIDE = new Set([
   '--sd-ui-header-footer-caret',
   '--sd-ui-header-footer-preview-text',
   '--sd-ui-header-footer-body-dim-blend',
+  '--sd-ui-dialog-preview-frame-border',
+  '--sd-ui-dialog-preview-page-bg',
+  '--sd-ui-dialog-preview-cell-border',
 ]);
 
 const TEXT_ON_SURFACE: [string, string][] = [

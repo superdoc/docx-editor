@@ -52,7 +52,7 @@ onMounted(() => input.value?.focus());
 
 <template>
   <PopoverLayout
-    class="comment-popover v2-comment-form"
+    class="sd-comment-popover comment-popover v2-comment-form"
     :title="t.string('commentTitle')"
     title-class="v2-comment-form__title"
     actions-class="v2-comment-form__actions"
@@ -68,7 +68,7 @@ onMounted(() => input.value?.focus());
       v-model:mentions="mentions"
       :users="users"
       :ui-lang="uiLang"
-      class="comment-popover__input v2-comment-form__input"
+      class="sd-comment-popover__input comment-popover__input v2-comment-form__input"
       :rows="4"
       :placeholder="t.string('commentPlaceholder')"
     />
@@ -89,7 +89,7 @@ onMounted(() => input.value?.focus());
 </template>
 
 <style scoped>
-:deep(.comment-popover__input .sd-comment-mention-input) {
+:deep(.sd-comment-popover__input .sd-comment-mention-input) {
   box-sizing: border-box;
   min-width: 0;
   min-height: 72px;
@@ -103,7 +103,7 @@ onMounted(() => input.value?.focus());
   font: inherit;
   font-size: var(--sd-ui-input-font-size, 12px);
 }
-:deep(.comment-popover__input .sd-comment-mention-input:focus) {
+:deep(.sd-comment-popover__input .sd-comment-mention-input:focus) {
   outline: none;
   border-color: var(--sd-ui-input-focus-border, var(--sd-ui-action, #1355ff));
   box-shadow: 0 0 0 3px var(--sd-ui-input-focus-ring, color-mix(in srgb, var(--sd-ui-action, #1355ff) 15%, transparent));

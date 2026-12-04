@@ -29,7 +29,7 @@ Sources, recorded on 2026-11-24:
 | Undo / Redo                    | Deshacer / Rehacer                    | Win `Undo`, `Redo`                             |
 | Cut / Copy / Paste             | Cortar / Copiar / Pegar               | Win `Cut`, `Copy`, `Paste`                     |
 | Bullets / Numbering            | Viñetas / Numeración                  | Win `BulletsGalleryWord`, `NumberingGalleryWord` |
-| Decrease / Increase indent     | Disminuir sangría / Aumentar sangría  | Win `IndentDecreaseWord`, `IndentIncreaseWord` |
+| Decrease / Increase indent     | Disminuir sangría / Aumentar sangría  | Win `IndentDecreaseWord`, `IndentIncreaseWord`; the verbs alone name the number stepper |
 | Align left / Center            | Alinear a la izquierda / Centrar      | Win `AlignLeft`, `AlignCenter`                 |
 | Align right / Justify          | Alinear a la derecha / Justificar     | Win `AlignRight`, `AlignJustify`               |
 | Left-to-right / Right-to-left  | De izquierda a derecha / De derecha a izquierda | Win `TextDirectionLeftToRight`, `TextDirectionRightToLeft` |

@@ -3128,7 +3128,8 @@
     "default": "11px",
     "deprecated": null,
     "readBy": [
-      "package"
+      "package",
+      "shared"
     ]
   },
   {
@@ -3149,7 +3150,8 @@
     "default": "13px",
     "deprecated": null,
     "readBy": [
-      "package"
+      "package",
+      "shared"
     ]
   },
   {
@@ -3159,7 +3161,8 @@
     "default": "5px",
     "deprecated": null,
     "readBy": [
-      "package"
+      "package",
+      "shared"
     ]
   },
   {
@@ -3169,7 +3172,8 @@
     "default": "8px",
     "deprecated": null,
     "readBy": [
-      "package"
+      "package",
+      "shared"
     ]
   },
   {
@@ -3545,6 +3549,26 @@
     ]
   },
   {
+    "name": "--sd-ui-dialog-alignment-bar-radius",
+    "family": "ui",
+    "status": "declared",
+    "default": "1px",
+    "deprecated": null,
+    "readBy": [
+      "shared"
+    ]
+  },
+  {
+    "name": "--sd-ui-dialog-alignment-radius",
+    "family": "ui",
+    "status": "declared",
+    "default": "5px",
+    "deprecated": null,
+    "readBy": [
+      "shared"
+    ]
+  },
+  {
     "name": "--sd-ui-dialog-backdrop",
     "family": "ui",
     "status": "declared",
@@ -3619,6 +3643,16 @@
     "family": "ui",
     "status": "declared",
     "default": "rgba(16, 24, 40, 0.18)",
+    "deprecated": null,
+    "readBy": [
+      "shared"
+    ]
+  },
+  {
+    "name": "--sd-ui-dialog-color-trigger-radius",
+    "family": "ui",
+    "status": "declared",
+    "default": "4px",
     "deprecated": null,
     "readBy": [
       "shared"
@@ -3846,6 +3880,26 @@
     ]
   },
   {
+    "name": "--sd-ui-dialog-menu-item-radius",
+    "family": "ui",
+    "status": "declared",
+    "default": "4px",
+    "deprecated": null,
+    "readBy": [
+      "shared"
+    ]
+  },
+  {
+    "name": "--sd-ui-dialog-menu-radius",
+    "family": "ui",
+    "status": "declared",
+    "default": "7px",
+    "deprecated": null,
+    "readBy": [
+      "shared"
+    ]
+  },
+  {
     "name": "--sd-ui-dialog-menu-shadow",
     "family": "ui",
     "status": "declared",
@@ -3880,6 +3934,56 @@
     "family": "ui",
     "status": "declared",
     "default": "#e4e7ec",
+    "deprecated": null,
+    "readBy": [
+      "shared"
+    ]
+  },
+  {
+    "name": "--sd-ui-dialog-preview-cell-border",
+    "family": "ui",
+    "status": "declared",
+    "default": "#98a2b3",
+    "deprecated": null,
+    "readBy": [
+      "shared"
+    ]
+  },
+  {
+    "name": "--sd-ui-dialog-preview-frame-border",
+    "family": "ui",
+    "status": "declared",
+    "default": "#d8dce4",
+    "deprecated": null,
+    "readBy": [
+      "shared"
+    ]
+  },
+  {
+    "name": "--sd-ui-dialog-preview-hint-font-size",
+    "family": "ui",
+    "status": "declared",
+    "default": "9.5px",
+    "deprecated": null,
+    "readBy": [
+      "shared"
+    ]
+  },
+  {
+    "name": "--sd-ui-dialog-preview-page-bg",
+    "family": "ui",
+    "status": "declared",
+    "default": "#ffffff",
+    "deprecated": null,
+    "readBy": [
+      "shared"
+    ]
+  },
+  {
+    "name": "--sd-ui-dialog-preview-radius",
+    "family": "ui",
+    "status": "declared",
+    "default": "7px",
     "deprecated": null,
     "readBy": [
       "shared"
@@ -4548,7 +4652,8 @@
     "default": "var(--sd-font-size-100)",
     "deprecated": null,
     "readBy": [
-      "package"
+      "package",
+      "shared"
     ]
   },
   {
@@ -4592,7 +4697,8 @@
     "deprecated": null,
     "readBy": [
       "engine",
-      "package"
+      "package",
+      "shared"
     ]
   },
   {
@@ -5157,6 +5263,16 @@
     ]
   },
   {
+    "name": "--sd-ui-input-stepper-radius",
+    "family": "ui",
+    "status": "declared",
+    "default": "3px",
+    "deprecated": null,
+    "readBy": [
+      "shared"
+    ]
+  },
+  {
     "name": "--sd-ui-input-text",
     "family": "ui",
     "status": "fallback-only",
@@ -5181,6 +5297,16 @@
     "family": "ui",
     "status": "declared",
     "default": "11px",
+    "deprecated": null,
+    "readBy": [
+      "shared"
+    ]
+  },
+  {
+    "name": "--sd-ui-insert-table-grid-cell-radius",
+    "family": "ui",
+    "status": "declared",
+    "default": "2px",
     "deprecated": null,
     "readBy": [
       "shared"
@@ -6558,6 +6684,16 @@
     "family": "ui",
     "status": "declared",
     "default": "5px 10px",
+    "deprecated": null,
+    "readBy": [
+      "shared"
+    ]
+  },
+  {
+    "name": "--sd-ui-segmented-option-radius",
+    "family": "ui",
+    "status": "fallback-only",
+    "default": null,
     "deprecated": null,
     "readBy": [
       "shared"

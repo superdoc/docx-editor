@@ -118,10 +118,16 @@ function hostIconSurfaces(): Map<string, Set<IconSurface>> {
   return surfaces;
 }
 
-function glyphSvg({ viewBox, paths, strokeWidth }: IconGlyph): string {
+function glyphSvg({
+  viewBox,
+  paths,
+  strokeWidth,
+  strokeLinecap = 'round',
+  strokeLinejoin = 'round',
+}: IconGlyph): string {
   const shapes = paths.map((d) =>
     strokeWidth
-      ? `<path d="${d}" fill="none" stroke="currentColor" stroke-width="${strokeWidth}" stroke-linecap="round" stroke-linejoin="round"/>`
+      ? `<path d="${d}" fill="none" stroke="currentColor" stroke-width="${strokeWidth}" stroke-linecap="${strokeLinecap}" stroke-linejoin="${strokeLinejoin}"/>`
       : `<path d="${d}"/>`,
   );
   return normalizeIconSvg(

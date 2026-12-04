@@ -12,6 +12,7 @@ import FormSegmented from '@superdoc/common/components/ui/FormSegmented.vue';
 import FormSelect from '@superdoc/common/components/ui/FormSelect.vue';
 import FormTextInput from '@superdoc/common/components/ui/FormTextInput.vue';
 import LinkPopover from '@superdoc/common/components/ui/LinkPopover.vue';
+import InsertTableGrid from '@superdoc/common/components/pickers/InsertTableGrid.vue';
 import PopoverLayout from '@superdoc/common/components/ui/PopoverLayout.vue';
 import { linkInput } from '@superdoc/common/ui-strings/linkInput';
 
@@ -109,6 +110,33 @@ describe('FormNumberInput', () => {
     expect(onUpdate).toHaveBeenLastCalledWith(3);
     await down.trigger('click');
     expect(onUpdate).toHaveBeenLastCalledWith(2);
+  });
+
+  it('names the stepper buttons from the interface strings', () => {
+    const english = mount(FormNumberInput, { props: { modelValue: 1 } });
+    expect(english.findAll('.sd-form-number__stepper button').map((b) => b.attributes('aria-label'))).toEqual([
+      'Increase',
+      'Decrease',
+    ]);
+    const lookup = (key: string) => ({ 'common.increase': 'Aumentar', 'common.decrease': 'Diminuir' })[key];
+    const translated = mount(FormNumberInput, { props: { modelValue: 1, i18n: { locale: 'pt-BR', lookup } } });
+    expect(translated.findAll('.sd-form-number__stepper button').map((b) => b.attributes('aria-label'))).toEqual([
+      'Aumentar',
+      'Diminuir',
+    ]);
+    expect(translated.get('input').attributes('i18n')).toBeUndefined();
+    expect(english.get('.sd-form-number__stepper').attributes('aria-hidden')).toBeUndefined();
+  });
+
+  it('disables the stepper buttons while the input is disabled or read-only', () => {
+    const states = (attrs: Record<string, unknown>) =>
+      mount(FormNumberInput, { props: { modelValue: 1 }, attrs })
+        .findAll('.sd-form-number__stepper button')
+        .map((button) => button.attributes('disabled') !== undefined);
+    expect(states({ disabled: true })).toEqual([true, true]);
+    expect(states({ readonly: '' })).toEqual([true, true]);
+    expect(states({ disabled: false })).toEqual([false, false]);
+    expect(states({})).toEqual([false, false]);
   });
 
   it('does not step a disabled input', async () => {
@@ -302,6 +330,12 @@ describe('LinkPopover', () => {
     expect(wrapper.get('[data-item="btn-link-open"]').attributes('disabled')).toBeDefined();
   });
 
+  it('names the text and link fields with their translated placeholders', () => {
+    const wrapper = mount(LinkPopover, { props: { ...base, mode: 'add' } });
+    expect(wrapper.get('input[name="text"]').attributes('aria-label')).toBe('Text');
+    expect(wrapper.get('input[name="link"]').attributes('aria-label')).toBe('Type or paste a link');
+  });
+
   it('makes view mode read-only without actions', () => {
     const wrapper = mount(LinkPopover, { props: { ...base, mode: 'view', url: 'https://example.com' } });
     expect(wrapper.get('.link-title').text()).toBe('Link details');
@@ -328,6 +362,32 @@ describe('LinkPopover', () => {
     await nextTick();
     expect(wrapper.get('[role="alert"]').text()).toBe('Could not apply link.');
     expect(document.activeElement).toBe(wrapper.get('input[name="link"]').element);
+    wrapper.unmount();
+  });
+});
+
+describe('InsertTableGrid', () => {
+  it('names every cell button with the table size it inserts', () => {
+    const wrapper = mount(InsertTableGrid);
+    const cells = wrapper.findAll('button');
+    expect(cells).toHaveLength(25);
+    expect(cells[0].attributes('aria-label')).toBe('1 × 1');
+    expect(wrapper.get('[data-sd-table-cell="2x3"]').attributes('aria-label')).toBe('2 × 3');
+    wrapper.unmount();
+  });
+
+  it('lets Enter on a focused cell insert the size the cell announces', async () => {
+    const wrapper = mount(InsertTableGrid, { attachTo: document.body });
+    const cell = wrapper.get('[data-sd-table-cell="1x2"]');
+    const enter = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+    cell.element.dispatchEvent(enter);
+    expect(enter.defaultPrevented).toBe(false);
+    expect(wrapper.emitted('submit')).toBeUndefined();
+    await cell.trigger('click');
+    expect(wrapper.emitted('submit')).toEqual([[{ rows: 1, columns: 2 }]]);
+    await wrapper.trigger('keydown', { key: 'ArrowDown' });
+    await wrapper.trigger('keydown', { key: 'Enter' });
+    expect(wrapper.emitted('submit')?.[1]).toEqual([{ rows: 2, columns: 1 }]);
     wrapper.unmount();
   });
 });

@@ -19,6 +19,7 @@ import FormCheckbox from '../ui/FormCheckbox.vue';
 import FormNumberInput from '../ui/FormNumberInput.vue';
 import FormSegmented from '../ui/FormSegmented.vue';
 import FormSelect from '../ui/FormSelect.vue';
+import Icon from '../ui/Icon.vue';
 
 const props = defineProps<{ state?: TablePropertiesState | null; stateLoading?: boolean; i18n?: V2UiI18n }>();
 const t = computed(() => createUiTranslator('tableProperties', tableProperties, props.i18n));
@@ -79,6 +80,16 @@ const ALIGNMENT_LABEL_KEYS: Readonly<Record<`${VerticalAlignment}-${HorizontalAl
   'bottom-left': 'alignBottomLeft',
   'bottom-center': 'alignBottomCenter',
   'bottom-right': 'alignBottomRight',
+};
+const HORIZONTAL_GLYPH_CLASSES: Readonly<Record<HorizontalAlignment, readonly string[]>> = {
+  left: ['sd-table-properties-dialog__alignment-glyph--h-left', 'h-left'],
+  center: ['sd-table-properties-dialog__alignment-glyph--h-center', 'h-center'],
+  right: ['sd-table-properties-dialog__alignment-glyph--h-right', 'h-right'],
+};
+const VERTICAL_GLYPH_CLASSES: Readonly<Record<VerticalAlignment, readonly string[]>> = {
+  top: ['sd-table-properties-dialog__alignment-glyph--v-top', 'v-top'],
+  center: ['sd-table-properties-dialog__alignment-glyph--v-center', 'v-center'],
+  bottom: ['sd-table-properties-dialog__alignment-glyph--v-bottom', 'v-bottom'],
 };
 const MARGIN_SIDES = ['top', 'right', 'bottom', 'left'] as const;
 
@@ -618,15 +629,7 @@ onBeforeUnmount(() => {
                 @click="edgeMenuOpen = !edgeMenuOpen"
               >
                 <span>{{ borderTargetSummary }}</span>
-                <svg
-                  class="sd-table-properties-dialog__chevron"
-                  viewBox="0 0 10 6"
-                  width="10"
-                  height="6"
-                  aria-hidden="true"
-                >
-                  <path d="m1 1 4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
-                </svg>
+                <Icon id="chevron-down" class="sd-table-properties-dialog__chevron" :size="10" />
               </button>
               <div
                 v-if="edgeMenuOpen"
@@ -866,6 +869,7 @@ onBeforeUnmount(() => {
                 v-model="padding[side]"
                 class="table-properties-dialog__number-control"
                 :unit="t.string('inches')"
+                :i18n="i18n"
                 inputmode="decimal"
                 min="0"
                 max="2"
@@ -902,15 +906,24 @@ onBeforeUnmount(() => {
                 v-for="horizontal in ['left', 'center', 'right'] as const"
                 :key="`${vertical}-${horizontal}`"
                 type="button"
-                :class="{
-                  'is-active': alignment?.vertical === vertical && alignment?.horizontal === horizontal,
-                }"
+                class="sd-table-properties-dialog__alignment-option"
+                :class="
+                  alignment?.vertical === vertical && alignment?.horizontal === horizontal
+                    ? ['sd-table-properties-dialog__alignment-option--active', 'is-active']
+                    : []
+                "
                 :aria-label="t.string(ALIGNMENT_LABEL_KEYS[`${vertical}-${horizontal}`])"
                 :aria-pressed="alignment?.vertical === vertical && alignment?.horizontal === horizontal"
                 :data-sd-table-properties-alignment="`${vertical}-${horizontal}`"
                 @click="chooseAlignment(horizontal, vertical)"
               >
-                <span :class="[`h-${horizontal}`, `v-${vertical}`]" aria-hidden="true"> <i /><i /><i /> </span>
+                <span
+                  class="sd-table-properties-dialog__alignment-glyph"
+                  :class="[HORIZONTAL_GLYPH_CLASSES[horizontal], VERTICAL_GLYPH_CLASSES[vertical]]"
+                  aria-hidden="true"
+                >
+                  <i /><i /><i />
+                </span>
               </button>
             </template>
           </div>
@@ -927,7 +940,7 @@ onBeforeUnmount(() => {
           <div class="sd-table-properties-dialog__preview-frame table-properties-dialog__preview-frame">
             <div
               class="sd-table-properties-dialog__preview-grid table-properties-dialog__preview-grid"
-              :class="{ 'is-table': scope === 'table' }"
+              :class="scope === 'table' ? ['sd-table-properties-dialog__preview-grid--table', 'is-table'] : []"
             >
               <div
                 v-for="cellIndex in previewCells"
@@ -955,7 +968,7 @@ onBeforeUnmount(() => {
 }
 .sd-table-properties-dialog__scope > span {
   color: var(--sd-ui-dialog-text-muted, #667085);
-  font-size: 11px;
+  font-size: var(--sd-ui-font-size-100, 11px);
   font-weight: 550;
   letter-spacing: 0.01em;
 }
@@ -994,14 +1007,14 @@ onBeforeUnmount(() => {
   min-width: 0;
   padding: 10px;
   border: 1px solid var(--sd-ui-dialog-preview-border, #e4e7ec);
-  border-radius: 7px;
+  border-radius: var(--sd-ui-dialog-preview-radius, 7px);
   background: var(--sd-ui-dialog-preview-bg, #f7f8fa);
 }
 .sd-table-properties-dialog__section h3,
 .sd-table-properties-dialog__preview h3 {
   margin: 0 0 8px;
   color: var(--sd-ui-dialog-heading-text, #101828);
-  font-size: 12px;
+  font-size: var(--sd-ui-font-size-200, 12px);
   font-weight: 650;
   letter-spacing: 0.01em;
 }
@@ -1017,7 +1030,7 @@ onBeforeUnmount(() => {
 }
 .sd-table-properties-dialog__section-heading > span {
   color: var(--sd-ui-dialog-text-subtle, #98a2b3);
-  font-size: 10px;
+  font-size: var(--sd-ui-font-size-50, 10px);
   letter-spacing: 0.01em;
 }
 .sd-table-properties-dialog__border-grid {
@@ -1037,7 +1050,7 @@ label {
   display: grid;
   gap: 5px;
   color: var(--sd-ui-dialog-label-text, #475467);
-  font-size: 11px;
+  font-size: var(--sd-ui-font-size-100, 11px);
   font-weight: 500;
   letter-spacing: 0.01em;
 }
@@ -1051,7 +1064,7 @@ label {
   background: var(--sd-ui-dialog-bg, #fff);
   color: var(--sd-ui-dialog-input-text, #252a33);
   font: inherit;
-  font-size: 12px;
+  font-size: var(--sd-ui-font-size-200, 12px);
 }
 .sd-table-properties-dialog__edge-control,
 .sd-table-properties-dialog__color-control {
@@ -1063,7 +1076,7 @@ label {
 }
 .sd-table-properties-dialog__field-label {
   color: var(--sd-ui-dialog-label-text, #475467);
-  font-size: 11px;
+  font-size: var(--sd-ui-font-size-100, 11px);
   font-weight: 500;
   letter-spacing: 0.01em;
 }
@@ -1095,7 +1108,7 @@ label {
   overflow: auto;
   padding: 5px;
   border: 1px solid var(--sd-ui-dialog-menu-border, #cfd4dc);
-  border-radius: 7px;
+  border-radius: var(--sd-ui-dialog-menu-radius, 7px);
   background: var(--sd-ui-dialog-menu-bg, #fff);
   box-shadow: var(--sd-ui-dialog-menu-shadow, 0 10px 24px rgba(16, 24, 40, 0.16));
 }
@@ -1107,11 +1120,11 @@ label {
   min-height: 28px;
   padding: 4px 7px;
   border: 0;
-  border-radius: 4px;
+  border-radius: var(--sd-ui-dialog-menu-item-radius, 4px);
   background: transparent;
   color: var(--sd-ui-dialog-menu-text, #344054);
   font: inherit;
-  font-size: 11px;
+  font-size: var(--sd-ui-font-size-100, 11px);
   text-align: left;
   cursor: pointer;
 }
@@ -1144,7 +1157,7 @@ label {
   padding: 0;
   overflow: hidden;
   border: 1px solid var(--sd-ui-dialog-color-trigger-border, rgba(16, 24, 40, 0.18));
-  border-radius: 4px;
+  border-radius: var(--sd-ui-dialog-color-trigger-radius, 4px);
   background: transparent;
   cursor: pointer;
 }
@@ -1160,7 +1173,7 @@ label {
   border: 0;
   background: transparent;
   color: var(--sd-ui-dialog-input-text, #252a33);
-  font-size: 12px;
+  font-size: var(--sd-ui-font-size-200, 12px);
   text-transform: uppercase;
 }
 .sd-table-properties-dialog__palette {
@@ -1169,7 +1182,7 @@ label {
   z-index: 2147483003;
   padding: 2px;
   border: 1px solid var(--sd-ui-dialog-menu-border, #cfd4dc);
-  border-radius: 7px;
+  border-radius: var(--sd-ui-dialog-menu-radius, 7px);
   background: var(--sd-ui-dialog-menu-bg, #fff);
   box-shadow: var(--sd-ui-dialog-menu-shadow, 0 10px 24px rgba(16, 24, 40, 0.16));
 }
@@ -1180,7 +1193,7 @@ label {
   padding: 7px 0 0;
   border-top: 1px solid var(--sd-ui-dialog-menu-divider, #eaecf0);
   color: var(--sd-ui-dialog-menu-text, #344054);
-  font-size: 11px;
+  font-size: var(--sd-ui-font-size-100, 11px);
   cursor: pointer;
 }
 .sd-table-properties-dialog__more-color input[type='color'] {
@@ -1208,7 +1221,7 @@ label {
 .sd-table-properties-dialog__error {
   margin: 6px 0 0;
   color: var(--sd-ui-danger, #b42318);
-  font-size: 10px;
+  font-size: var(--sd-ui-font-size-50, 10px);
   line-height: 1.35;
 }
 .sd-table-properties-dialog__alignment {
@@ -1223,7 +1236,7 @@ label {
   height: 36px;
   padding: 0;
   border: 1px solid var(--sd-ui-dialog-input-border, #cfd4dc);
-  border-radius: 5px;
+  border-radius: var(--sd-ui-dialog-alignment-radius, 5px);
   background: var(--sd-ui-dialog-bg, #fff);
   color: var(--sd-ui-dialog-text-subtle, #98a2b3);
   cursor: pointer;
@@ -1235,7 +1248,7 @@ label {
   border-color: var(--sd-ui-dialog-input-hover-border, #98a2b3);
   background: var(--sd-ui-dialog-input-hover-bg, #f7f9fc);
 }
-.sd-table-properties-dialog__alignment button.is-active {
+.sd-table-properties-dialog__alignment button.sd-table-properties-dialog__alignment-option--active {
   border-color: var(--sd-ui-dialog-selected-border, #3367d6);
   background: var(--sd-ui-dialog-selected-bg, #eaf1ff);
   color: var(--sd-ui-dialog-selected-text, #174ea6);
@@ -1249,39 +1262,39 @@ label {
 }
 .sd-table-properties-dialog__alignment span i {
   height: 1.5px;
-  border-radius: 1px;
+  border-radius: var(--sd-ui-dialog-alignment-bar-radius, 1px);
   background: currentColor;
 }
 .sd-table-properties-dialog__alignment span i:nth-child(2) {
   width: 68%;
 }
-.sd-table-properties-dialog__alignment span.h-left {
+.sd-table-properties-dialog__alignment-glyph--h-left {
   left: 5px;
   align-items: flex-start;
 }
-.sd-table-properties-dialog__alignment span.h-center {
+.sd-table-properties-dialog__alignment-glyph--h-center {
   left: 50%;
   align-items: center;
   transform: translateX(-50%);
 }
-.sd-table-properties-dialog__alignment span.h-right {
+.sd-table-properties-dialog__alignment-glyph--h-right {
   right: 5px;
   align-items: flex-end;
 }
 .sd-table-properties-dialog__alignment span i:not(:nth-child(2)) {
   width: 100%;
 }
-.sd-table-properties-dialog__alignment span.v-top {
+.sd-table-properties-dialog__alignment-glyph--v-top {
   top: 5px;
 }
-.sd-table-properties-dialog__alignment span.v-center {
+.sd-table-properties-dialog__alignment-glyph--v-center {
   top: 50%;
   transform: translateY(-50%);
 }
-.sd-table-properties-dialog__alignment span.h-center.v-center {
+.sd-table-properties-dialog__alignment-glyph--h-center.sd-table-properties-dialog__alignment-glyph--v-center {
   transform: translate(-50%, -50%);
 }
-.sd-table-properties-dialog__alignment span.v-bottom {
+.sd-table-properties-dialog__alignment-glyph--v-bottom {
   bottom: 5px;
 }
 .sd-table-properties-dialog__preview-frame {
@@ -1289,8 +1302,8 @@ label {
   place-items: center;
   height: 94px;
   margin: 0 0 7px;
-  border: 1px solid #d8dce4;
-  background: #fff;
+  border: 1px solid var(--sd-ui-dialog-preview-frame-border, #d8dce4);
+  background: var(--sd-ui-dialog-preview-page-bg, #ffffff);
 }
 .sd-table-properties-dialog__preview-grid {
   display: grid;
@@ -1298,7 +1311,7 @@ label {
   height: 58px;
   grid-template-columns: 1fr;
 }
-.sd-table-properties-dialog__preview-grid.is-table {
+.sd-table-properties-dialog__preview-grid--table {
   grid-template-columns: repeat(2, 1fr);
   grid-template-rows: repeat(2, 1fr);
 }
@@ -1310,14 +1323,14 @@ label {
   align-items: flex-start;
   justify-content: flex-start;
   padding: 5px;
-  border: 1px solid #98a2b3;
-  background: #fff;
-  font-size: 10px;
+  border: 1px solid var(--sd-ui-dialog-preview-cell-border, #98a2b3);
+  background: var(--sd-ui-dialog-preview-page-bg, #ffffff);
+  font-size: var(--sd-ui-font-size-50, 10px);
 }
 .sd-table-properties-dialog__preview p {
   margin: 0;
   color: var(--sd-ui-dialog-text-muted, #667085);
-  font-size: 9.5px;
+  font-size: var(--sd-ui-dialog-preview-hint-font-size, 9.5px);
   line-height: 1.35;
   letter-spacing: 0.01em;
 }

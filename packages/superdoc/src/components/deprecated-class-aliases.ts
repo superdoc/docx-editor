@@ -29,6 +29,18 @@ const TABLE_PROPERTIES_PARTS = [
   'section-heading',
 ] as const;
 
+const LOADING_OVERLAY_PARTS = [
+  'message',
+  'meta',
+  'panel',
+  'progress',
+  'progress-bar',
+  'progress-label',
+  'progress-track',
+  'progress-value',
+  'title',
+] as const;
+
 export const DEPRECATED_CLASS_ALIASES: Readonly<Record<string, readonly DeprecatedClassAlias[]>> = {
   'shared/common/components/menu/ContextMenu.vue': [
     ['v2-context-menu', '.sd-context-menu'],
@@ -63,12 +75,14 @@ export const DEPRECATED_CLASS_ALIASES: Readonly<Record<string, readonly Deprecat
     ['v2-link-form__apply--disabled', '[data-sd-link-apply]:disabled'],
   ],
   'shared/common/components/popovers/CommentPopover.vue': [
-    ['v2-comment-form', '.comment-popover'],
+    ['v2-comment-form', '.sd-comment-popover'],
     ['v2-comment-form__title', '.sd-popover-title'],
-    ['v2-comment-form__input', '.comment-popover__input'],
+    ['v2-comment-form__input', '.sd-comment-popover__input'],
     ['v2-comment-form__actions', '.sd-popover-actions'],
     ['v2-comment-form__apply', '[data-sd-comment-apply]'],
     ['v2-comment-form__apply--disabled', '[data-sd-comment-apply]:disabled'],
+    ['comment-popover', '.sd-comment-popover'],
+    ['comment-popover__input', '.sd-comment-popover__input'],
   ],
   'shared/common/components/popovers/SplitCellPopover.vue': [
     ['split-cell', '.sd-split-cell-popover'],
@@ -101,6 +115,11 @@ export const DEPRECATED_CLASS_ALIASES: Readonly<Record<string, readonly Deprecat
     ['table-properties-dialog__number-control', '.sd-table-properties-dialog__padding-grid .sd-form-number'],
     ['is-primary', '.sd-table-properties-dialog .sd-dialog-primary'],
     ['is-secondary', '.sd-table-properties-dialog .sd-dialog-secondary'],
+    ['is-active', '.sd-table-properties-dialog__alignment-option--active'],
+    ['is-table', '.sd-table-properties-dialog__preview-grid--table'],
+    ...['h-left', 'h-center', 'h-right', 'v-top', 'v-center', 'v-bottom'].map(
+      (glyph): DeprecatedClassAlias => [glyph, `.sd-table-properties-dialog__alignment-glyph--${glyph}`],
+    ),
     ...TABLE_PROPERTIES_PARTS.map(
       (part): DeprecatedClassAlias => [`table-properties-dialog__${part}`, `.sd-table-properties-dialog__${part}`],
     ),
@@ -124,13 +143,29 @@ export const DEPRECATED_CLASS_ALIASES: Readonly<Record<string, readonly Deprecat
   'shared/common/components/dialogs/UntrackedTableChangeDialog.vue': [
     ['untracked-table-change__message', '.sd-untracked-table-change__message'],
   ],
+  'shared/common/components/overlays/DocumentLoadingOverlay.vue': [
+    ['v2-document-loading-overlay', '.sd-document-loading-overlay'],
+    ['v2-document-loading-overlay--*', '[class*="sd-document-loading-overlay--"]'],
+    ['v2-document-loading-overlay--failed', '.sd-document-loading-overlay--failed'],
+    ...LOADING_OVERLAY_PARTS.map(
+      (part): DeprecatedClassAlias => [`v2-document-loading-overlay__${part}`, `.sd-document-loading-overlay__${part}`],
+    ),
+  ],
+  'shared/common/components/ui/FormSegmented.vue': [['is-active', '.sd-form-segmented__option--active']],
+  'shared/common/components/ui/LinkPopover.vue': [
+    ['link-input-ctn', '.sd-link-popover'],
+    ['go-to-anchor', '.sd-link-popover__anchor'],
+  ],
   'packages/superdoc/src/components/surfaces/PasswordPromptDialog.vue': [
     ['sd-password-prompt__heading', '.sd-password-prompt .sd-dialog-title'],
     ['sd-password-prompt__actions', '.sd-password-prompt .sd-dialog-footer'],
     ['sd-password-prompt__input', '.sd-password-prompt .sd-form-field__input'],
   ],
   'packages/superdoc/src/internal/toolbar/built-in/ToolbarLinkPopover.vue': [
-    ['input-row', '.sd-link-popover > .sd-form-field, .sd-link-popover__url-row, .sd-popover-actions, .go-to-anchor'],
+    [
+      'input-row',
+      '.sd-link-popover > .sd-form-field, .sd-link-popover__url-row, .sd-popover-actions, .sd-link-popover__anchor',
+    ],
     ['text-input-row', '.sd-link-popover > .sd-form-field'],
     ['url-input-row', '.sd-link-popover__url-row'],
     ['input-icon', '.sd-link-popover__text-icon, .sd-link-popover__link-icon'],
@@ -142,7 +177,7 @@ export const DEPRECATED_CLASS_ALIASES: Readonly<Record<string, readonly Deprecat
     ['remove-btn', '[data-item="btn-link-remove"]'],
     ['sd-submit-btn', '[data-item="btn-link-apply"]'],
     ['disable-btn', '[data-item="btn-link-apply"]:disabled'],
-    ['clickable', '.go-to-anchor'],
+    ['clickable', '.sd-link-popover__anchor'],
   ],
   'packages/superdoc/src/internal/toolbar/built-in/color-dropdown-helpers.ts': [
     ['options-grid-wrap', '.sd-color-picker'],

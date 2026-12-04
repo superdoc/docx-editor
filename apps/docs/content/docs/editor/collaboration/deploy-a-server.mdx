@@ -36,7 +36,17 @@ content. A joiner's file is required but not used for content, so supplying it n
 
 ## Start the server
 
-Requires Node 22.12 or newer and pnpm 11. From your copy of the template:
+Requires Node 22.12 or newer and pnpm 11.
+
+<Callout title='Hocuspocus version'>
+  The template pins Hocuspocus 2.15.3. Run Hocuspocus 4.3.0 or later in production: earlier releases have published
+  security advisories. Before you deploy, move your copy to Hocuspocus 4. The template's server hooks use the Hocuspocus
+  2 API, so migrate them too: for example, `onConnect` sets `connection.requiresAuthentication` and `connected` reads
+  `connectionInstance`, and Hocuspocus 4 passes neither. [Use your own Hocuspocus
+  server](#use-your-own-hocuspocus-server) covers registering the SuperDoc extension on Hocuspocus 4.
+</Callout>
+
+From your copy of the template:
 
 ```bash
 printf "allowBuilds:\n  esbuild: true\n" > pnpm-workspace.yaml
@@ -404,7 +414,8 @@ Set `COLLABORATION_DOCX=off` to turn DOCX autosave off.
 
 Install the `superdoc` package version qualified with your V2 client in your Node ESM server. The server
 extension supports Hocuspocus 2.x from 2.15.3, 3.x from 3.4.4, and 4.x from 4.2.0. Hocuspocus 4 requires
-Node.js 22 or later.
+Node.js 22 or later. Run Hocuspocus 4.3.0 or later in production: earlier releases have published security
+advisories.
 
 On Hocuspocus 3 and 4, register the extension when constructing the server:
 

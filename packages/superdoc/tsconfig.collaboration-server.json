@@ -9,7 +9,10 @@
     "noEmitOnError": true,
     "outDir": "dist/collaboration-server",
     "declarationDir": "dist/superdoc/src/public/collaboration-server",
-    "types": ["node"]
+    "types": ["node"],
+    "paths": {
+      "@hocuspocus/server": ["./node_modules/@hocuspocus/server/dist/index.d.ts"]
+    }
   },
   "files": ["../../examples/collaboration-server/src/bounded-transport.ts"]
 }

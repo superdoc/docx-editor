@@ -208,7 +208,7 @@
     }
   },
   "devDependencies": {
-    "@hocuspocus/server": "2.15.3",
+    "@hocuspocus/server": "4.9.0",
     "@liveblocks/client": "catalog:",
     "@liveblocks/yjs": "catalog:",
     "@superdoc/common": "workspace:*",

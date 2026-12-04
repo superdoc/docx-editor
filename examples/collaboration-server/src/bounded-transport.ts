@@ -182,6 +182,11 @@ function isSyncStepOne(messageType: number, decoder: Decoder): boolean {
   return (messageType === 0 || messageType === 4) && readVarUint(decoder) === 0;
 }
 
+function messageReceiver(message: IncomingMessage, connection: Connection): MessageReceiver {
+  const hocuspocus2Logger = Reflect.get(connection, 'logger');
+  return new MessageReceiver(message, hocuspocus2Logger);
+}
+
 export function createHocuspocusBoundedTransport(options: HocuspocusBoundedTransportOptions): Extension {
   const { creation } = options;
   const legacyWriteGuard: Extension = {
@@ -540,7 +545,7 @@ export function createHocuspocusBoundedTransport(options: HocuspocusBoundedTrans
             } else {
               const message = new IncomingMessage(bytes);
               message.writeVarString(message.readVarString());
-              await new MessageReceiver(message, connection.logger).apply(connection.document, connection);
+              await messageReceiver(message, connection).apply(connection.document, connection);
             }
           } finally {
             if (typeof callbacks.afterHandleMessage === 'function') {
@@ -739,7 +744,7 @@ export function createHocuspocusBoundedTransport(options: HocuspocusBoundedTrans
             if (!current()) return;
             const message = new IncomingMessage(bytes);
             message.writeVarString(message.readVarString());
-            await new MessageReceiver(message, connection.logger).apply(connection.document, connection);
+            await messageReceiver(message, connection).apply(connection.document, connection);
             if (requestsSnapshot) await checkpointing;
           };
           enqueueIncoming(bytes, async () => {

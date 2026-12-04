@@ -316,7 +316,9 @@
     "family": "other",
     "status": "fallback-only",
     "default": null,
-    "deprecated": null,
+    "deprecated": {
+      "replacedBy": "--sd-ui-comments-avatar-bg"
+    },
     "readBy": [
       "package"
     ]
@@ -326,7 +328,9 @@
     "family": "other",
     "status": "fallback-only",
     "default": null,
-    "deprecated": null,
+    "deprecated": {
+      "replacedBy": "--sd-ui-comments-avatar-border"
+    },
     "readBy": [
       "package"
     ]
@@ -336,7 +340,9 @@
     "family": "other",
     "status": "fallback-only",
     "default": null,
-    "deprecated": null,
+    "deprecated": {
+      "replacedBy": "--sd-ui-comments-avatar-text"
+    },
     "readBy": [
       "package"
     ]
@@ -346,7 +352,9 @@
     "family": "other",
     "status": "fallback-only",
     "default": null,
-    "deprecated": null,
+    "deprecated": {
+      "replacedBy": "--sd-ui-comments-avatar-font-size"
+    },
     "readBy": [
       "package"
     ]
@@ -356,7 +364,9 @@
     "family": "other",
     "status": "fallback-only",
     "default": null,
-    "deprecated": null,
+    "deprecated": {
+      "replacedBy": "--sd-ui-comments-avatar-size"
+    },
     "readBy": [
       "package"
     ]
@@ -2590,6 +2600,16 @@
     ]
   },
   {
+    "name": "--sd-ui-comments-alert-radius",
+    "family": "ui",
+    "status": "declared",
+    "default": "8px",
+    "deprecated": null,
+    "readBy": [
+      "package"
+    ]
+  },
+  {
     "name": "--sd-ui-comments-alert-text",
     "family": "ui",
     "status": "declared",
@@ -2624,6 +2644,56 @@
     "family": "ui",
     "status": "declared",
     "default": "var(--sd-comment-author-weight, 600)",
+    "deprecated": null,
+    "readBy": [
+      "package"
+    ]
+  },
+  {
+    "name": "--sd-ui-comments-avatar-bg",
+    "family": "ui",
+    "status": "fallback-only",
+    "default": null,
+    "deprecated": null,
+    "readBy": [
+      "package"
+    ]
+  },
+  {
+    "name": "--sd-ui-comments-avatar-border",
+    "family": "ui",
+    "status": "fallback-only",
+    "default": null,
+    "deprecated": null,
+    "readBy": [
+      "package"
+    ]
+  },
+  {
+    "name": "--sd-ui-comments-avatar-font-size",
+    "family": "ui",
+    "status": "fallback-only",
+    "default": null,
+    "deprecated": null,
+    "readBy": [
+      "package"
+    ]
+  },
+  {
+    "name": "--sd-ui-comments-avatar-size",
+    "family": "ui",
+    "status": "fallback-only",
+    "default": null,
+    "deprecated": null,
+    "readBy": [
+      "package"
+    ]
+  },
+  {
+    "name": "--sd-ui-comments-avatar-text",
+    "family": "ui",
+    "status": "fallback-only",
+    "default": null,
     "deprecated": null,
     "readBy": [
       "package"
@@ -2684,6 +2754,16 @@
     "family": "ui",
     "status": "declared",
     "default": "var(--sd-color-gray-600)",
+    "deprecated": null,
+    "readBy": [
+      "package"
+    ]
+  },
+  {
+    "name": "--sd-ui-comments-cancel-size",
+    "family": "ui",
+    "status": "declared",
+    "default": "13px",
     "deprecated": null,
     "readBy": [
       "package"
@@ -2770,10 +2850,50 @@
     ]
   },
   {
+    "name": "--sd-ui-comments-collapsed-replies-size",
+    "family": "ui",
+    "status": "declared",
+    "default": "12px",
+    "deprecated": null,
+    "readBy": [
+      "package"
+    ]
+  },
+  {
+    "name": "--sd-ui-comments-composer-radius",
+    "family": "ui",
+    "status": "declared",
+    "default": "12px",
+    "deprecated": null,
+    "readBy": [
+      "package"
+    ]
+  },
+  {
+    "name": "--sd-ui-comments-composer-size",
+    "family": "ui",
+    "status": "declared",
+    "default": "14px",
+    "deprecated": null,
+    "readBy": [
+      "package"
+    ]
+  },
+  {
     "name": "--sd-ui-comments-delete-text",
     "family": "ui",
     "status": "declared",
     "default": "var(--sd-comment-tc-delete-color, var(--sd-color-rose-500))",
+    "deprecated": null,
+    "readBy": [
+      "package"
+    ]
+  },
+  {
+    "name": "--sd-ui-comments-detail-size",
+    "family": "ui",
+    "status": "declared",
+    "default": "12px",
     "deprecated": null,
     "readBy": [
       "package"
@@ -2850,6 +2970,26 @@
     ]
   },
   {
+    "name": "--sd-ui-comments-field-focus-ring",
+    "family": "ui",
+    "status": "declared",
+    "default": "rgba(79, 124, 255, 0.16)",
+    "deprecated": null,
+    "readBy": [
+      "package"
+    ]
+  },
+  {
+    "name": "--sd-ui-comments-field-radius",
+    "family": "ui",
+    "status": "declared",
+    "default": "8px",
+    "deprecated": null,
+    "readBy": [
+      "package"
+    ]
+  },
+  {
     "name": "--sd-ui-comments-field-text",
     "family": "ui",
     "status": "declared",
@@ -2890,6 +3030,16 @@
     ]
   },
   {
+    "name": "--sd-ui-comments-input-focus-ring",
+    "family": "ui",
+    "status": "declared",
+    "default": "rgba(79, 124, 255, 0.16)",
+    "deprecated": null,
+    "readBy": [
+      "package"
+    ]
+  },
+  {
     "name": "--sd-ui-comments-insert-text",
     "family": "ui",
     "status": "declared",
@@ -2904,6 +3054,46 @@
     "family": "ui",
     "status": "declared",
     "default": "var(--sd-comment-internal-bg, #cde6e6)",
+    "deprecated": null,
+    "readBy": [
+      "package"
+    ]
+  },
+  {
+    "name": "--sd-ui-comments-list-status-size",
+    "family": "ui",
+    "status": "declared",
+    "default": "13px",
+    "deprecated": null,
+    "readBy": [
+      "package"
+    ]
+  },
+  {
+    "name": "--sd-ui-comments-list-status-text",
+    "family": "ui",
+    "status": "declared",
+    "default": "#666",
+    "deprecated": null,
+    "readBy": [
+      "package"
+    ]
+  },
+  {
+    "name": "--sd-ui-comments-list-title-size",
+    "family": "ui",
+    "status": "declared",
+    "default": "16px",
+    "deprecated": null,
+    "readBy": [
+      "package"
+    ]
+  },
+  {
+    "name": "--sd-ui-comments-list-title-text",
+    "family": "ui",
+    "status": "declared",
+    "default": "#333",
     "deprecated": null,
     "readBy": [
       "package"
@@ -2932,6 +3122,16 @@
     ]
   },
   {
+    "name": "--sd-ui-comments-mention-email-size",
+    "family": "ui",
+    "status": "declared",
+    "default": "11px",
+    "deprecated": null,
+    "readBy": [
+      "package"
+    ]
+  },
+  {
     "name": "--sd-ui-comments-mention-hover-bg",
     "family": "ui",
     "status": "declared",
@@ -2940,6 +3140,36 @@
     "readBy": [
       "package",
       "shared"
+    ]
+  },
+  {
+    "name": "--sd-ui-comments-mention-name-size",
+    "family": "ui",
+    "status": "declared",
+    "default": "13px",
+    "deprecated": null,
+    "readBy": [
+      "package"
+    ]
+  },
+  {
+    "name": "--sd-ui-comments-mention-option-radius",
+    "family": "ui",
+    "status": "declared",
+    "default": "5px",
+    "deprecated": null,
+    "readBy": [
+      "package"
+    ]
+  },
+  {
+    "name": "--sd-ui-comments-mention-radius",
+    "family": "ui",
+    "status": "declared",
+    "default": "8px",
+    "deprecated": null,
+    "readBy": [
+      "package"
     ]
   },
   {
@@ -3044,6 +3274,16 @@
     ]
   },
   {
+    "name": "--sd-ui-comments-pdf-anchor-radius",
+    "family": "ui",
+    "status": "declared",
+    "default": "4px",
+    "deprecated": null,
+    "readBy": [
+      "package"
+    ]
+  },
+  {
     "name": "--sd-ui-comments-reply-pill-bg",
     "family": "ui",
     "status": "declared",
@@ -3064,10 +3304,40 @@
     ]
   },
   {
+    "name": "--sd-ui-comments-reply-pill-radius",
+    "family": "ui",
+    "status": "declared",
+    "default": "9999px",
+    "deprecated": null,
+    "readBy": [
+      "package"
+    ]
+  },
+  {
+    "name": "--sd-ui-comments-reply-pill-size",
+    "family": "ui",
+    "status": "declared",
+    "default": "14px",
+    "deprecated": null,
+    "readBy": [
+      "package"
+    ]
+  },
+  {
     "name": "--sd-ui-comments-reply-pill-text",
     "family": "ui",
     "status": "declared",
     "default": "var(--sd-color-gray-500)",
+    "deprecated": null,
+    "readBy": [
+      "package"
+    ]
+  },
+  {
+    "name": "--sd-ui-comments-resolved-size",
+    "family": "ui",
+    "status": "declared",
+    "default": "11px",
     "deprecated": null,
     "readBy": [
       "package"
@@ -3094,10 +3364,60 @@
     ]
   },
   {
+    "name": "--sd-ui-comments-show-more-size",
+    "family": "ui",
+    "status": "declared",
+    "default": "12px",
+    "deprecated": null,
+    "readBy": [
+      "package"
+    ]
+  },
+  {
+    "name": "--sd-ui-comments-submit-radius",
+    "family": "ui",
+    "status": "declared",
+    "default": "9999px",
+    "deprecated": null,
+    "readBy": [
+      "package"
+    ]
+  },
+  {
+    "name": "--sd-ui-comments-submit-size",
+    "family": "ui",
+    "status": "declared",
+    "default": "13px",
+    "deprecated": null,
+    "readBy": [
+      "package"
+    ]
+  },
+  {
     "name": "--sd-ui-comments-tag-bg",
     "family": "ui",
     "status": "declared",
     "default": "var(--sd-color-gray-200)",
+    "deprecated": null,
+    "readBy": [
+      "package"
+    ]
+  },
+  {
+    "name": "--sd-ui-comments-tag-radius",
+    "family": "ui",
+    "status": "declared",
+    "default": "3px",
+    "deprecated": null,
+    "readBy": [
+      "package"
+    ]
+  },
+  {
+    "name": "--sd-ui-comments-tag-size",
+    "family": "ui",
+    "status": "declared",
+    "default": "9px",
     "deprecated": null,
     "readBy": [
       "package"
@@ -3138,6 +3458,36 @@
     "family": "ui",
     "status": "declared",
     "default": "var(--sd-comment-transition, all 200ms ease)",
+    "deprecated": null,
+    "readBy": [
+      "package"
+    ]
+  },
+  {
+    "name": "--sd-ui-comments-visibility-hover-bg",
+    "family": "ui",
+    "status": "declared",
+    "default": "#f3f3f5",
+    "deprecated": null,
+    "readBy": [
+      "package"
+    ]
+  },
+  {
+    "name": "--sd-ui-comments-visibility-radius",
+    "family": "ui",
+    "status": "declared",
+    "default": "50px",
+    "deprecated": null,
+    "readBy": [
+      "package"
+    ]
+  },
+  {
+    "name": "--sd-ui-comments-visibility-size",
+    "family": "ui",
+    "status": "declared",
+    "default": "11px",
     "deprecated": null,
     "readBy": [
       "package"
@@ -5660,6 +6010,46 @@
     "family": "ui",
     "status": "declared",
     "default": "var(--sd-ui-action-hover)",
+    "deprecated": null,
+    "readBy": [
+      "package"
+    ]
+  },
+  {
+    "name": "--sd-ui-pdf-highlight-bg",
+    "family": "ui",
+    "status": "declared",
+    "default": "rgb(180 0 170 / 0.25)",
+    "deprecated": null,
+    "readBy": [
+      "package"
+    ]
+  },
+  {
+    "name": "--sd-ui-pdf-highlight-radius",
+    "family": "ui",
+    "status": "declared",
+    "default": "4px",
+    "deprecated": null,
+    "readBy": [
+      "package"
+    ]
+  },
+  {
+    "name": "--sd-ui-pdf-highlight-selected-bg",
+    "family": "ui",
+    "status": "declared",
+    "default": "rgb(0 100 0 / 0.25)",
+    "deprecated": null,
+    "readBy": [
+      "package"
+    ]
+  },
+  {
+    "name": "--sd-ui-pdf-page-bg",
+    "family": "ui",
+    "status": "declared",
+    "default": "#fff",
     "deprecated": null,
     "readBy": [
       "package"

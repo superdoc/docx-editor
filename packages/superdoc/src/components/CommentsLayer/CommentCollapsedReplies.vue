@@ -42,7 +42,7 @@ const authorColor = useCommentAuthorColor();
   align-items: center;
   gap: 6px;
   padding: 8px 0;
-  font-size: 12px;
+  font-size: var(--sd-ui-comments-collapsed-replies-size, 12px);
   color: var(--sd-ui-action, #1355ff);
   font-weight: 500;
   cursor: pointer;
@@ -55,8 +55,8 @@ const authorColor = useCommentAuthorColor();
   display: flex;
 }
 .collapsed-avatars .mini-avatar {
-  --sd-comment-avatar-size: 20px;
-  --sd-comment-avatar-font-size: 8px;
+  --sd-ui-comments-avatar-size: 20px;
+  --sd-ui-comments-avatar-font-size: 8px;
   margin-left: -4px;
   border: 2px solid var(--sd-ui-comments-card-active-bg, #ffffff);
 }

@@ -61,7 +61,7 @@ const resolutionTime = computed(() => {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  font-size: 11px;
+  font-size: var(--sd-ui-comments-resolved-size, 11px);
   font-weight: 500;
   color: var(--sd-ui-comments-resolved-text, #00853d);
   margin-bottom: 4px;

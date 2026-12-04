@@ -123,6 +123,11 @@
   --sd-ui-comments-mention-text: var(--sd-ui-text);
   --sd-ui-comments-mention-text-muted: var(--sd-ui-text-muted);
   --sd-ui-comments-mention-hover-bg: var(--sd-ui-hover-bg);
+  --sd-ui-comments-field-focus-ring: color-mix(in srgb, var(--sd-ui-action) 16%, transparent);
+  --sd-ui-comments-input-focus-ring: color-mix(in srgb, var(--sd-ui-action) 16%, transparent);
+  --sd-ui-comments-list-title-text: var(--sd-ui-text);
+  --sd-ui-comments-list-status-text: var(--sd-ui-text-muted);
+  --sd-ui-comments-visibility-hover-bg: var(--sd-ui-hover-bg);
   --sd-ui-header-footer-panel-bg: var(--sd-ui-surface-bg);
   --sd-ui-header-footer-panel-text: var(--sd-ui-text);
   --sd-ui-header-footer-panel-text-muted: var(--sd-ui-text-muted);
@@ -151,6 +156,12 @@
   --sd-ui-dropdown-option-radius: calc(var(--sd-ui-radius) / 2);
   --sd-ui-button-compact-radius: calc(var(--sd-ui-radius) / 2);
   --sd-ui-comments-action-radius: calc(var(--sd-ui-radius) / 2);
+  --sd-ui-comments-alert-radius: var(--sd-ui-radius);
+  --sd-ui-comments-composer-radius: var(--sd-ui-radius);
+  --sd-ui-comments-field-radius: var(--sd-ui-radius);
+  --sd-ui-comments-mention-radius: var(--sd-ui-radius);
+  --sd-ui-comments-mention-option-radius: calc(var(--sd-ui-radius) / 2);
+  --sd-ui-comments-tag-radius: calc(var(--sd-ui-radius) / 2);
   --sd-ui-comments-internal-bg: var(--sd-comment-internal-bg, color-mix(in srgb, #078383 20%, var(--sd-ui-bg)));
   --sd-ui-comments-external-bg: var(--sd-comment-external-bg, color-mix(in srgb, #b1124b 20%, var(--sd-ui-bg)));
   --sd-ui-comments-insert-text: var(--sd-comment-tc-insert-color, color-mix(in srgb, #1f6feb 50%, var(--sd-ui-text)));

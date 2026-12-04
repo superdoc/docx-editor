@@ -1589,7 +1589,7 @@ watch(isV2WriteDisabled, (isDisabled) => {
   gap: 8px;
   margin-top: 8px;
   padding: 8px 10px;
-  border-radius: 8px;
+  border-radius: var(--sd-ui-comments-alert-radius, 8px);
   border: 1px solid var(--sd-ui-comments-alert-border, #f0b4b4);
   background-color: var(--sd-ui-comments-alert-bg, #fdf3f3);
   color: var(--sd-ui-comments-alert-text, #a4262c);
@@ -1602,7 +1602,7 @@ watch(isV2WriteDisabled, (isDisabled) => {
 
 .new-comment-input-wrapper {
   border: 1.5px solid var(--sd-ui-comments-input-border, #dbdbdb);
-  border-radius: 12px;
+  border-radius: var(--sd-ui-comments-composer-radius, 12px);
   padding: 8.5px 10.5px;
   background: var(--sd-ui-comments-input-bg, #ffffff);
   margin-top: 4px;
@@ -1611,7 +1611,7 @@ watch(isV2WriteDisabled, (isDisabled) => {
 }
 .new-comment-input-wrapper:focus-within {
   border-color: var(--sd-ui-comments-input-focus-border, #4f7cff);
-  box-shadow: 0 0 0 2px rgba(79, 124, 255, 0.16);
+  box-shadow: 0 0 0 2px var(--sd-ui-comments-input-focus-ring, rgba(79, 124, 255, 0.16));
 }
 .new-comment-input-wrapper :deep(.comment-entry) {
   border-radius: 0;
@@ -1620,7 +1620,7 @@ watch(isV2WriteDisabled, (isDisabled) => {
   margin: 0;
 }
 .new-comment-input-wrapper :deep(.superdoc-field) {
-  font-size: 14px;
+  font-size: var(--sd-ui-comments-composer-size, 14px);
   line-height: 20px;
   border: none;
   padding: 4px 0;
@@ -1641,9 +1641,9 @@ watch(isV2WriteDisabled, (isDisabled) => {
   width: 100%;
   padding: 8.5px 10.5px;
   border: 1.5px solid transparent;
-  border-radius: 9999px;
+  border-radius: var(--sd-ui-comments-reply-pill-radius, 9999px);
   font-family: inherit;
-  font-size: 14px;
+  font-size: var(--sd-ui-comments-reply-pill-size, 14px);
   text-align: left;
   color: var(--sd-ui-comments-reply-pill-text, var(--sd-color-gray-500, #ababab));
   background: var(--sd-ui-comments-reply-pill-bg, var(--sd-color-gray-100, #f5f5f5));

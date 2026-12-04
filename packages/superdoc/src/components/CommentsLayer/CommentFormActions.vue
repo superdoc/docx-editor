@@ -49,7 +49,7 @@ const { t } = useSuperDocI18n();
 .reply-btn-cancel {
   background: none;
   border: none;
-  font-size: 13px;
+  font-size: var(--sd-ui-comments-cancel-size, 13px);
   font-weight: 500;
   color: var(--sd-ui-text-muted, #666666);
   cursor: pointer;
@@ -63,12 +63,12 @@ const { t } = useSuperDocI18n();
 .reply-btn-primary {
   background: var(--sd-ui-action, #1355ff);
   border: none;
-  font-size: 13px;
+  font-size: var(--sd-ui-comments-submit-size, 13px);
   font-weight: 600;
   color: var(--sd-ui-action-text, #ffffff);
   cursor: pointer;
   padding: 6px 16px;
-  border-radius: 9999px;
+  border-radius: var(--sd-ui-comments-submit-radius, 9999px);
   font-family: inherit;
   transition: background 150ms;
 }

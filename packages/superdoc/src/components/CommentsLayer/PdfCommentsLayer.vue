@@ -5,6 +5,7 @@ import { storeToRefs } from 'pinia';
 import { PDF } from '@superdoc/common';
 import type { SuperDoc } from '../../core/SuperDoc.js';
 import { useSuperDocInstance } from '../../composables/use-superdoc-instance';
+import { useSuperDocI18n } from '../../composables/use-superdoc-i18n.js';
 import { useCommentsStore } from '../../stores/comments-store';
 import { useSuperdocStore } from '../../stores/superdoc-store';
 
@@ -53,6 +54,7 @@ const superdocStore = useSuperdocStore();
 const { activeComment } = storeToRefs(piniaCommentsStore);
 const { documents, activeZoom } = storeToRefs(superdocStore);
 const { proxy } = useSuperDocInstance();
+const { t } = useSuperDocI18n();
 
 const isFiniteNumber = (value: unknown) => {
   if (typeof value === 'number') return Number.isFinite(value);
@@ -151,6 +153,7 @@ const activateAnchor = (anchor: PdfCommentAnchor) => {
       class="sd-comment-anchor sd-highlight"
       role="button"
       tabindex="0"
+      :aria-label="t('comments.commentThread')"
       :data-id="anchor.commentId"
       :data-comment-id="anchor.commentId"
       :data-page-number="anchor.page"
@@ -176,7 +179,7 @@ const activateAnchor = (anchor: PdfCommentAnchor) => {
   position: absolute;
   cursor: pointer;
   pointer-events: auto;
-  border-radius: 4px;
+  border-radius: var(--sd-ui-comments-pdf-anchor-radius, 4px);
   transition: background-color 250ms ease;
 }
 </style>

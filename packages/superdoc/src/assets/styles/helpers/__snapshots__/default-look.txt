@@ -216,6 +216,39 @@
     "--sd-ui-comments-alert-text": "#a4262c",
     "--sd-ui-comments-internal-bg": "var(--sd-comment-internal-bg, #cde6e6)",
     "--sd-ui-comments-external-bg": "var(--sd-comment-external-bg, #f5cfda)",
+    "--sd-ui-comments-alert-radius": "8px",
+    "--sd-ui-comments-collapsed-replies-size": "12px",
+    "--sd-ui-comments-composer-radius": "12px",
+    "--sd-ui-comments-composer-size": "14px",
+    "--sd-ui-comments-detail-size": "12px",
+    "--sd-ui-comments-field-radius": "8px",
+    "--sd-ui-comments-field-focus-ring": "rgba(79, 124, 255, 0.16)",
+    "--sd-ui-comments-input-focus-ring": "rgba(79, 124, 255, 0.16)",
+    "--sd-ui-comments-list-title-size": "16px",
+    "--sd-ui-comments-list-title-text": "#333",
+    "--sd-ui-comments-list-status-size": "13px",
+    "--sd-ui-comments-list-status-text": "#666",
+    "--sd-ui-comments-mention-radius": "8px",
+    "--sd-ui-comments-mention-option-radius": "5px",
+    "--sd-ui-comments-mention-name-size": "13px",
+    "--sd-ui-comments-mention-email-size": "11px",
+    "--sd-ui-comments-pdf-anchor-radius": "4px",
+    "--sd-ui-comments-reply-pill-radius": "9999px",
+    "--sd-ui-comments-reply-pill-size": "14px",
+    "--sd-ui-comments-resolved-size": "11px",
+    "--sd-ui-comments-show-more-size": "12px",
+    "--sd-ui-comments-cancel-size": "13px",
+    "--sd-ui-comments-submit-size": "13px",
+    "--sd-ui-comments-submit-radius": "9999px",
+    "--sd-ui-comments-tag-size": "9px",
+    "--sd-ui-comments-tag-radius": "3px",
+    "--sd-ui-comments-visibility-size": "11px",
+    "--sd-ui-comments-visibility-radius": "50px",
+    "--sd-ui-comments-visibility-hover-bg": "#f3f3f5",
+    "--sd-ui-pdf-page-bg": "#fff",
+    "--sd-ui-pdf-highlight-bg": "rgb(180 0 170 / 0.25)",
+    "--sd-ui-pdf-highlight-selected-bg": "rgb(0 100 0 / 0.25)",
+    "--sd-ui-pdf-highlight-radius": "4px",
     "--sd-comments-highlight-external-base": "#b1124b",
     "--sd-comments-highlight-external": "var(--sd-comment-highlight-external, #b1124b40)",
     "--sd-comments-highlight-external-active": "#b1124b66",
@@ -516,8 +549,8 @@
   ],
   "scopedDeclarations": {
     "packages/superdoc/src/components/CommentsLayer/CommentCollapsedReplies.vue .collapsed-avatars .mini-avatar": {
-      "--sd-comment-avatar-size": "20px",
-      "--sd-comment-avatar-font-size": "8px"
+      "--sd-ui-comments-avatar-size": "20px",
+      "--sd-ui-comments-avatar-font-size": "8px"
     },
     "packages/superdoc/src/components/CommentsLayer/CommentsDropdown.vue .comments-dropdown__menu": {
       "--sd-ui-menu-min-width": "120px",
@@ -667,6 +700,26 @@
     ],
     "--sd-ui-color-picker-focus-ring": [
       "shared/common/components/ColorPicker.vue .sd-color-picker__swatch:focus-visible { outline }: #1355ff"
+    ],
+    "--sd-ui-comments-avatar-author-bg": [
+      "packages/superdoc/src/components/general/Avatar.vue .user-container { background-color }: #00000098",
+      "packages/superdoc/src/components/general/Avatar.vue .user-container { border }: #333"
+    ],
+    "--sd-ui-comments-avatar-bg": [
+      "packages/superdoc/src/components/general/Avatar.vue .user-container { background-color }: #00000098"
+    ],
+    "--sd-ui-comments-avatar-border": [
+      "packages/superdoc/src/components/general/Avatar.vue .user-container { border }: 2px solid #333"
+    ],
+    "--sd-ui-comments-avatar-font-size": [
+      "packages/superdoc/src/components/general/Avatar.vue .user-container { font-size }: 11px"
+    ],
+    "--sd-ui-comments-avatar-size": [
+      "packages/superdoc/src/components/general/Avatar.vue .user-container { height }: 28px",
+      "packages/superdoc/src/components/general/Avatar.vue .user-container { width }: 28px"
+    ],
+    "--sd-ui-comments-avatar-text": [
+      "packages/superdoc/src/components/general/Avatar.vue .user-container { color }: #fff"
     ],
     "--sd-ui-dialog-footer-bg": [
       "packages/superdoc/src/components/surfaces/SurfaceDialog.vue .sd-surface-dialog :deep(.sd-dialog-footer) { background }: #ffffff"

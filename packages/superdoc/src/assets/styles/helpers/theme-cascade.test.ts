@@ -77,6 +77,11 @@ const RADIUS_EXEMPT: Record<string, string> = {
   '--sd-ui-loader-radius': 'the loading card keeps its own shape',
   '--sd-ui-loader-progress-radius': 'the progress bar is a pill',
   '--sd-ui-menu-radius': 'no part reads it; the context menu corner is --sd-ui-menu-panel-radius',
+  '--sd-ui-comments-reply-pill-radius': 'the reply prompt is a pill',
+  '--sd-ui-comments-submit-radius': 'the comment submit button is a pill',
+  '--sd-ui-comments-visibility-radius': 'the internal/external selector is a pill',
+  '--sd-ui-comments-pdf-anchor-radius': 'a comment anchor is a highlight on the PDF page',
+  '--sd-ui-pdf-highlight-radius': 'PDF.js search highlights on the page keep their own shape',
 };
 
 const PAGE_PAINT = [
@@ -117,6 +122,9 @@ const PAGE_SIDE = new Set([
   '--sd-ui-header-footer-hover-bg',
   '--sd-ui-header-footer-border',
   '--sd-ui-header-footer-text',
+  '--sd-ui-pdf-page-bg',
+  '--sd-ui-pdf-highlight-bg',
+  '--sd-ui-pdf-highlight-selected-bg',
 ]);
 
 const TEXT_ON_SURFACE: [string, string][] = [

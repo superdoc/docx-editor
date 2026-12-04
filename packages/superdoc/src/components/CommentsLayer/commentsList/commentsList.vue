@@ -287,14 +287,14 @@ onBeforeUnmount(() => {
   max-width: 400px;
 }
 .comment-title {
-  font-size: 16px;
+  font-size: var(--sd-ui-comments-list-title-size, 16px);
   font-weight: 600;
   margin-bottom: 5px;
-  color: #333;
+  color: var(--sd-ui-comments-list-title-text, #333);
 }
 .review-analysis {
-  font-size: 13px;
-  color: #666;
+  font-size: var(--sd-ui-comments-list-status-size, 13px);
+  color: var(--sd-ui-comments-list-status-text, #666);
   padding: 8px 0;
 }
 </style>

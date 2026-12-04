@@ -414,13 +414,13 @@ const getCurrentUser = computed(() => {
 }
 .imported-tag {
   display: inline-block;
-  font-size: 9px;
+  font-size: var(--sd-ui-comments-tag-size, 9px);
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.04em;
   color: var(--sd-ui-comments-tag-text, #888888);
   background: var(--sd-ui-comments-tag-bg, #f2f2f2);
-  border-radius: 3px;
+  border-radius: var(--sd-ui-comments-tag-radius, 3px);
   padding: 1px 4px;
   margin-left: 6px;
   vertical-align: middle;

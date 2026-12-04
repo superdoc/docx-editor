@@ -96,6 +96,18 @@ describe('backward compatibility', () => {
       }
     });
 
+    it('keeps the avatar tokens off :root, so an old name set on a host element still reaches the avatar', () => {
+      const avatarTokens = [
+        '--sd-ui-comments-avatar-size',
+        '--sd-ui-comments-avatar-font-size',
+        '--sd-ui-comments-avatar-text',
+        '--sd-ui-comments-avatar-bg',
+        '--sd-ui-comments-avatar-border',
+        '--sd-ui-comments-avatar-author-bg',
+      ];
+      expect(avatarTokens.filter((name) => declaredInVariables.has(name) || declaredInCompat.has(name))).toEqual([]);
+    });
+
     it('honors old tracked change variable names', () => {
       const expected: [string, string][] = [
         ['--sd-tracked-changes-insert-border', '--sd-track-insert-border'],

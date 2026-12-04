@@ -173,7 +173,7 @@ const detailLineLabelFor = (line: TrackedChangeDetailLine) =>
   margin-top: 4px;
 }
 .tracked-change-detail-line {
-  font-size: 12px;
+  font-size: var(--sd-ui-comments-detail-size, 12px);
   line-height: 1.4;
 }
 .tracked-change-image-preview {
@@ -211,7 +211,7 @@ const detailLineLabelFor = (line: TrackedChangeDetailLine) =>
   padding-right: 4px;
 }
 .show-more-toggle {
-  font-size: 12px;
+  font-size: var(--sd-ui-comments-show-more-size, 12px);
   color: var(--sd-ui-action, #1355ff);
   cursor: pointer;
   font-weight: 500;

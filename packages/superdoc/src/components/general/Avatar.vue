@@ -28,7 +28,10 @@ const getInitials = (name: User['name'], email: User['email']) => {
 </script>
 
 <template>
-  <div class="user-container" :style="color ? { '--sd-comment-avatar-author-bg': color } : undefined">
+  <div
+    class="user-container"
+    :style="color ? { '--sd-ui-comments-avatar-author-bg': color, '--sd-comment-avatar-author-bg': color } : undefined"
+  >
     <img
       class="user-bg"
       v-if="user.image"
@@ -41,14 +44,23 @@ const getInitials = (name: User['name'], email: User['email']) => {
 <style scoped>
 .user-container {
   border-radius: 50%;
-  border: var(--sd-comment-avatar-border, 2px solid var(--sd-comment-avatar-author-bg, #333));
-  font-size: var(--sd-comment-avatar-font-size, 11px);
+  border: var(
+    --sd-ui-comments-avatar-border,
+    var(
+      --sd-comment-avatar-border,
+      2px solid var(--sd-ui-comments-avatar-author-bg, var(--sd-comment-avatar-author-bg, #333))
+    )
+  );
+  font-size: var(--sd-ui-comments-avatar-font-size, var(--sd-comment-avatar-font-size, 11px));
   font-weight: 600;
-  color: var(--sd-comment-avatar-color, #fff);
-  background-color: var(--sd-comment-avatar-bg, var(--sd-comment-avatar-author-bg, #00000098));
+  color: var(--sd-ui-comments-avatar-text, var(--sd-comment-avatar-color, #fff));
+  background-color: var(
+    --sd-ui-comments-avatar-bg,
+    var(--sd-comment-avatar-bg, var(--sd-ui-comments-avatar-author-bg, var(--sd-comment-avatar-author-bg, #00000098)))
+  );
 
-  width: var(--sd-comment-avatar-size, 28px);
-  height: var(--sd-comment-avatar-size, 28px);
+  width: var(--sd-ui-comments-avatar-size, var(--sd-comment-avatar-size, 28px));
+  height: var(--sd-ui-comments-avatar-size, var(--sd-comment-avatar-size, 28px));
   flex-shrink: 0;
 
   display: flex;

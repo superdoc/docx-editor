@@ -60,7 +60,7 @@ defineExpose({ focus: (options?: FocusOptions) => input.value?.focus?.(options) 
 }
 .reply-input-wrapper {
   border: 1.5px solid var(--sd-ui-comments-input-border, #dbdbdb);
-  border-radius: 12px;
+  border-radius: var(--sd-ui-comments-composer-radius, 12px);
   padding: 8.5px 10.5px;
   background: var(--sd-ui-comments-input-bg, #ffffff);
   max-height: 150px;
@@ -68,7 +68,7 @@ defineExpose({ focus: (options?: FocusOptions) => input.value?.focus?.(options) 
 }
 .reply-input-wrapper:focus-within {
   border-color: var(--sd-ui-comments-input-focus-border, #4f7cff);
-  box-shadow: 0 0 0 2px rgba(79, 124, 255, 0.16);
+  box-shadow: 0 0 0 2px var(--sd-ui-comments-input-focus-ring, rgba(79, 124, 255, 0.16));
 }
 .reply-input-wrapper :deep(.comment-entry) {
   border-radius: 0;
@@ -77,7 +77,7 @@ defineExpose({ focus: (options?: FocusOptions) => input.value?.focus?.(options) 
   margin: 0;
 }
 .reply-input-wrapper :deep(.superdoc-field) {
-  font-size: 14px;
+  font-size: var(--sd-ui-comments-composer-size, 14px);
   line-height: 20px;
   border: none;
   padding: 4px 0;

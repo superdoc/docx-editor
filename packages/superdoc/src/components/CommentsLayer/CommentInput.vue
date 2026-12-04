@@ -267,7 +267,7 @@ defineExpose({ focus });
 <style scoped>
 .comment-entry {
   box-sizing: border-box;
-  border-radius: 8px;
+  border-radius: var(--sd-ui-comments-field-radius, 8px);
   width: 100%;
   max-width: 100%;
   transition: all 250ms ease;
@@ -288,7 +288,7 @@ defineExpose({ focus });
   padding: 10px 12px;
   resize: none;
   border: 1px solid var(--sd-ui-comments-field-border, #d7d7d7);
-  border-radius: 8px;
+  border-radius: var(--sd-ui-comments-field-radius, 8px);
   color: var(--sd-ui-comments-field-text, #1f1f1f);
   background: var(--sd-ui-comments-field-bg, #fff);
   font: inherit;
@@ -299,7 +299,7 @@ defineExpose({ focus });
 .superdoc-field:focus {
   outline: none;
   border-color: var(--sd-ui-comments-field-focus-border, #4f7cff);
-  box-shadow: 0 0 0 2px rgba(79, 124, 255, 0.16);
+  box-shadow: 0 0 0 2px var(--sd-ui-comments-field-focus-ring, rgba(79, 124, 255, 0.16));
 }
 
 .comment-mention-list {
@@ -312,7 +312,7 @@ defineExpose({ focus });
   max-height: 192px;
   padding: 4px;
   border: 1px solid var(--sd-ui-comments-mention-border, #d7d7d7);
-  border-radius: 8px;
+  border-radius: var(--sd-ui-comments-mention-radius, 8px);
   background: var(--sd-ui-comments-mention-bg, #fff);
   box-shadow: var(--sd-ui-comments-mention-shadow, 0 8px 24px rgba(0, 0, 0, 0.14));
 }
@@ -323,7 +323,7 @@ defineExpose({ focus });
   width: 100%;
   padding: 7px 8px;
   border: 0;
-  border-radius: 5px;
+  border-radius: var(--sd-ui-comments-mention-option-radius, 5px);
   color: var(--sd-ui-comments-mention-text, #1f1f1f);
   background: transparent;
   text-align: left;
@@ -336,12 +336,12 @@ defineExpose({ focus });
 }
 
 .comment-mention-option__name {
-  font-size: 13px;
+  font-size: var(--sd-ui-comments-mention-name-size, 13px);
   font-weight: 600;
 }
 
 .comment-mention-option__email {
   color: var(--sd-ui-comments-mention-text-muted, #666);
-  font-size: 11px;
+  font-size: var(--sd-ui-comments-mention-email-size, 11px);
 }
 </style>

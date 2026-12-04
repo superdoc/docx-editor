@@ -99,10 +99,7 @@ onMounted(() => {
 .sd-comment-option {
   display: flex;
   align-items: center;
-  font-size: 11px;
-}
-.sd-comment-option i {
-  font-size: 11px;
+  font-size: var(--sd-ui-comments-visibility-size, 11px);
 }
 .sd-option-state {
   margin: 0 7px;
@@ -144,10 +141,10 @@ onMounted(() => {
   transition: all 250ms ease;
   display: inline-flex;
   cursor: pointer;
-  border-radius: 50px;
+  border-radius: var(--sd-ui-comments-visibility-radius, 50px);
   padding: 2px 8px;
 }
 .sd-internal-dropdown:hover {
-  background-color: #f3f3f5;
+  background-color: var(--sd-ui-comments-visibility-hover-bg, #f3f3f5);
 }
 </style>

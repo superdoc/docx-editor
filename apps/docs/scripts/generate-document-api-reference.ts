@@ -16,6 +16,7 @@ import {
   type OperationId,
 } from '@superdoc/document-api';
 import { collectReferencedDefinitions } from '../lib/document-api-reference/schema';
+import { isRecord } from '../lib/object-guards';
 import type { JsonSchema } from '../lib/document-api-reference/types';
 
 const appRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -228,13 +229,17 @@ function stableStringify(value: unknown): string {
 
 function stableSort(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(stableSort);
-  if (!value || typeof value !== 'object') return value;
+  if (!isRecord(value)) return value;
 
   return Object.fromEntries(
     Object.entries(value)
       .sort(([left], [right]) => left.localeCompare(right))
       .map(([key, nested]) => [key, stableSort(nested)]),
   );
+}
+
+function isOperationId(value: string): value is OperationId {
+  return OPERATION_IDS.some((operationId) => operationId === value);
 }
 
 function validateReferencePathOverrides() {
@@ -247,7 +252,10 @@ function validateReferencePathOverrides() {
     operationIdsByPath.set(path, operationIds);
   }
 
-  for (const operationId of OPERATION_IDS.filter((id) => referencePathOverrides[id] !== undefined)) {
+  for (const operationId of Object.keys(referencePathOverrides)) {
+    if (!isOperationId(operationId)) {
+      throw new Error(`Reference path override for ${operationId} names no Document API operation. Remove it.`);
+    }
     const canonicalPath = withoutExtension(OPERATION_REFERENCE_DOC_PATH_MAP[operationId]);
     const collidingOperationIds = operationIdsByPath.get(canonicalPath) ?? [];
 

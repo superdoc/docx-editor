@@ -2,7 +2,14 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { onRequest } from '../functions/_middleware.ts';
 import { markdownPathFor, prefersMarkdown } from '../lib/agent-markdown.ts';
-import { endpointRule, pageSectionRules, staticFileRules, withPageSections } from '../scripts/function-routes.mts';
+import {
+  endpointRule,
+  pageSectionRules,
+  parseFunctionRoutes,
+  parsePageRoutes,
+  staticFileRules,
+  withPageSections,
+} from '../scripts/function-routes.mts';
 
 const browserAccept = 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8';
 const markdownBody = '# Open and edit your first DOCX\n';
@@ -164,4 +171,38 @@ test('refuses a routes file over the Cloudflare Pages rule limit', () => {
     () => withPageSections({ version: 1, include: [], exclude: [] }, pageRoutes, []),
     /Cloudflare Pages allows 100/u,
   );
+});
+
+test('keeps the keys Wrangler writes that the routes reader does not know', () => {
+  const routes = parseFunctionRoutes({
+    version: 1,
+    description: 'Generated',
+    include: ['/*'],
+    exclude: [],
+    future: true,
+  });
+
+  assert.deepEqual(withPageSections(routes, ['/editor/'], []), {
+    version: 1,
+    description: 'Generated',
+    include: ['/', '/editor/*'],
+    exclude: [],
+    future: true,
+  });
+});
+
+test('refuses a function routes file of the wrong shape', () => {
+  const valid = { version: 1, include: [], exclude: [] };
+
+  assert.throws(() => parseFunctionRoutes([]), /must hold an object/u);
+  assert.throws(() => parseFunctionRoutes({ ...valid, version: '1' }), /numeric version/u);
+  assert.throws(() => parseFunctionRoutes({ ...valid, include: ['/', 1] }), /include array of strings/u);
+  assert.throws(() => parseFunctionRoutes({ ...valid, exclude: undefined }), /exclude array of strings/u);
+  assert.throws(() => parseFunctionRoutes({ ...valid, description: 1 }), /description must be a string/u);
+});
+
+test('refuses a page routes file without a routes array of strings', () => {
+  assert.deepEqual(parsePageRoutes({ routes: ['/editor/'] }), ['/editor/']);
+  assert.throws(() => parsePageRoutes({ routes: '/editor/' }), /routes array of strings/u);
+  assert.throws(() => parsePageRoutes(null), /routes array of strings/u);
 });

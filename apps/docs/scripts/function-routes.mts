@@ -3,7 +3,13 @@ import { relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isRecord } from '../lib/object-guards.ts';
 
-type FunctionRoutes = { version: number; description?: string; include: string[]; exclude: string[] };
+type FunctionRoutes = {
+  [key: string]: unknown;
+  version: number;
+  description?: string | undefined;
+  include: string[];
+  exclude: string[];
+};
 
 const maximumRouteRules = 100;
 const pageRoutesUrl = new URL('../config/routes.json', import.meta.url);
@@ -81,14 +87,14 @@ function isStringArray(value: unknown): value is string[] {
   return Array.isArray(value) && value.every((item) => typeof item === 'string');
 }
 
-function parsePageRoutes(value: unknown): string[] {
+export function parsePageRoutes(value: unknown): string[] {
   if (isRecord(value) && isStringArray(value.routes)) {
     return value.routes;
   }
   throw new Error('config/routes.json must hold a routes array of strings.');
 }
 
-function parseFunctionRoutes(value: unknown): FunctionRoutes {
+export function parseFunctionRoutes(value: unknown): FunctionRoutes {
   if (!isRecord(value)) throw new Error('out/_routes.json must hold an object.');
   if (typeof value.version !== 'number') {
     throw new Error('out/_routes.json must have a numeric version.');
@@ -103,7 +109,7 @@ function parseFunctionRoutes(value: unknown): FunctionRoutes {
   if (description !== undefined && typeof description !== 'string') {
     throw new Error('out/_routes.json description must be a string.');
   }
-  return { version: value.version, description, include: value.include, exclude: value.exclude };
+  return { ...value, version: value.version, description, include: value.include, exclude: value.exclude };
 }
 
 async function main() {

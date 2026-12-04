@@ -15,6 +15,7 @@ type InteractionSource = Pick<Config, 'interaction' | 'modules'>;
 type LegacyCommentsConfig = Exclude<Modules['comments'], false | undefined>;
 
 type NormalizedInteractionConfig = {
+  contentControls: { atomicLockedBlocks: boolean };
   comments: {
     level: CommentInteractionLevel;
     readOnly: boolean;
@@ -70,8 +71,10 @@ export function normalizeInteractionConfig(config: InteractionSource = {}): Norm
 
   const canonicalAllowDecisions = interactionTrackedChanges.allowDecisions;
   const interactionTouch: TouchInteractionConfig = isPlainObject(interaction.touch) ? interaction.touch : {};
+  const interactionContentControls = isPlainObject(interaction.contentControls) ? interaction.contentControls : {};
 
   return {
+    contentControls: { atomicLockedBlocks: interactionContentControls.atomicLockedBlocks === true },
     comments: {
       level,
       readOnly: hasCanonicalLevel ? level === 'read' : legacyReadOnly,

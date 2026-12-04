@@ -185,6 +185,7 @@ export interface ContentControlTarget {
   kind: NodeKind;
   nodeType: 'sdt';
   nodeId: string;
+  ambiguous?: true;
   /** Story containing this content control. Omit for body (backward compatible). */
   story?: StoryLocator;
 }

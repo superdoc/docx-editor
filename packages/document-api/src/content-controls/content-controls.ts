@@ -263,6 +263,12 @@ function validateCCTarget(target: unknown, operationName: string): asserts targe
       { field: 'target.nodeId', value: target.nodeId },
     );
   }
+  if (target.ambiguous !== undefined && target.ambiguous !== true) {
+    throw new DocumentApiValidationError(
+      'INVALID_TARGET',
+      `${operationName} target.ambiguous must be true when present.`,
+    );
+  }
   validateStoryLocator(target.story, `${operationName}.target.story`);
 }
 

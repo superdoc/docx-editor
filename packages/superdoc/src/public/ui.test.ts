@@ -675,6 +675,44 @@ describe('public facade (ui)', () => {
     expect(listInRange).toHaveBeenCalled();
   });
 
+  it('keeps mixed inline formatting enabled when worker selection snapshots omit lock facets (SD-7122)', async () => {
+    const bold = vi.fn(() => ({ success: true }));
+    const listInRange = vi.fn(() => ({
+      items: [
+        {
+          id: 'locked-inline',
+          lockMode: 'contentLocked',
+          target: { kind: 'inline', nodeType: 'sdt', nodeId: 'locked-inline' },
+        },
+      ],
+    }));
+    const superdoc = {
+      activeEditor: {
+        doc: {
+          comments: { list: () => ({ items: [] }) },
+          selection: {
+            current: () => ({ ...SELECTION_INFO, contentControlLocked: true, contentControlFormattingLocked: false }),
+          },
+          trackChanges: { list: () => ({ items: [] }) },
+          contentControls: { list: () => ({ items: [] }), listInRange },
+          format: { bold },
+        },
+      },
+      config: { documentMode: 'editing' },
+      on: vi.fn(),
+      off: vi.fn(),
+    };
+    const ui = createSuperDocUI({ superdoc });
+
+    expect(ui.commands.get(BUILT_IN_COMMAND_IDS.bold).getState()).toMatchObject({ enabled: true });
+    expect(ui.commands.get('clear-formatting').getState()).toMatchObject({
+      enabled: false,
+      reason: SUPERDOC_UI_REASONS.contentControlLocked,
+    });
+    expect(await ui.toolbar.execute(BUILT_IN_COMMAND_IDS.bold)).toEqual({ success: true });
+    expect(bold).toHaveBeenCalled();
+  });
+
   it('keeps styling commands enabled when the selection overlaps only an sdtLocked control (wrapper-only lock)', async () => {
     const bold = vi.fn(() => ({ success: true }));
     const listInRange = vi.fn(() => ({

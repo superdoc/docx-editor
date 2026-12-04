@@ -32,6 +32,9 @@
         "target": {
           "additionalProperties": false,
           "properties": {
+            "ambiguous": {
+              "const": true
+            },
             "kind": {
               "enum": [
                 "block",
@@ -127,6 +130,9 @@
               "target": {
                 "additionalProperties": false,
                 "properties": {
+                  "ambiguous": {
+                    "const": true
+                  },
                   "kind": {
                     "enum": [
                       "block",

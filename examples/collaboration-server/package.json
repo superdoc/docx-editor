@@ -15,6 +15,7 @@
     "@hocuspocus/server": "2.15.3",
     "@superdoc/sdk": "2.26.0",
     "lib0": "0.2.120",
+    "superdoc": "^2.29.0",
     "yjs": "13.6.31"
   },
   "devDependencies": {

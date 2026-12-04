@@ -4,6 +4,7 @@ export interface RoomStore {
   delete(roomName: string): Promise<void>;
   coordination?: {
     singleServer?: boolean;
+    sharedJournal?: boolean;
     append?(roomName: string, generation: string, revision: number | undefined, update: Uint8Array | null, options?: RoomAppendOptions): Promise<StoredRoom>;
     read(roomName: string, selection?: RoomReadSelection): Promise<StoredRoom>;
     open(roomName: string): Promise<StoredRoom>;
@@ -32,12 +33,15 @@ export interface RoomCreationStore {
 
 export interface RoomAppendOptions {
   firstLegacyWrite?: boolean;
+  requireCurrentRevision?: boolean;
+  deferIfBusy?: boolean;
 }
 
 export type RoomReadSelection = 'metadata' | { generation: string; revision: number };
 
 export interface StoredRoom {
   readonly revision?: number;
+  readonly retryAppend?: true;
   readonly generation: string;
   readonly initialGeneration: boolean;
   readonly state: Uint8Array | null;

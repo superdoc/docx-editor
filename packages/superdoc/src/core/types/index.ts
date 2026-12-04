@@ -4505,6 +4505,10 @@ export interface TouchInteractionConfig {
   gestures?: boolean;
 }
 
+export interface ContentControlsInteractionConfig {
+  atomicLockedBlocks?: boolean;
+}
+
 /**
  * Controls which interactions this Editor allows, independent of what
  * SuperDoc renders.
@@ -4513,6 +4517,7 @@ export interface TouchInteractionConfig {
  * document access and collaboration permissions in a trusted backend.
  */
 export interface InteractionConfig {
+  contentControls?: ContentControlsInteractionConfig;
   /** Comment interaction policy. */
   comments?: CommentInteractionConfig;
   /** Tracked-change interaction policy. */

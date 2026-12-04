@@ -283,6 +283,16 @@ describe('uiConfig reaches the runtime', () => {
       return new SuperDoc({ selector, telemetry: { enabled: false }, ...config });
     };
 
+    it.each([undefined, false, true])('CASE-1 exposes normalized atomic block interaction (%s)', async (enabled) => {
+      const superdoc = await mount({ interaction: { contentControls: { atomicLockedBlocks: enabled } } });
+      try {
+        expect(superdoc.interactionConfig).toMatchObject({ contentControls: { atomicLockedBlocks: enabled === true } });
+      } finally {
+        superdoc.destroy();
+        document.body.innerHTML = '';
+      }
+    });
+
     it('exposes the resolved interaction policy', async () => {
       const superdoc = await mount({ interaction: { comments: { readOnly: true, allowResolve: false } } });
 

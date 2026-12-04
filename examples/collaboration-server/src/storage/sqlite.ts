@@ -1,3 +1,5 @@
+import { loadControlRecoveryEngine } from '../control-recovery-engine.ts';
+import { documentIdFromRoomName } from '../room-name.ts';
 import { randomUUID } from 'node:crypto';
 import { mkdir } from 'node:fs/promises';
 import { dirname } from 'node:path';
@@ -11,15 +13,16 @@ const FIRST_LEGACY_WRITE_LEASE_MS = 5 * 60 * 1000;
 export async function createSqliteRoomStore(filename: string): Promise<RoomStore & { close(): void }> {
   await mkdir(dirname(filename), { recursive: true });
   const database = new DatabaseSync(filename);
-  async function write<T>(operation: () => T): Promise<T> {
+  async function write<T>(operation: () => T, onBusy?: () => Promise<T>): Promise<T> {
     const deadline = Date.now() + 5_000;
     while (true) {
       try {
         database.exec('BEGIN IMMEDIATE');
         break;
       } catch (error) {
-        if (!(error instanceof Error) || !('errcode' in error) || error.errcode !== 5 || Date.now() >= deadline)
-          throw error;
+        if (!(error instanceof Error) || !('errcode' in error) || error.errcode !== 5) throw error;
+        if (onBusy) return onBusy();
+        if (Date.now() >= deadline) throw error;
         await new Promise((resolve) => setTimeout(resolve, 10));
       }
     }
@@ -148,8 +151,18 @@ export async function createSqliteRoomStore(filename: string): Promise<RoomStore
     }
   }
 
-  async function append(name: string, generation: string, revision: number | undefined, update: Uint8Array | null, options?: RoomAppendOptions) {
-    return write(() => {
+  const loadPreserver = async () => {
+    const engine = await loadControlRecoveryEngine();
+    const preserve = engine && Reflect.get(engine, 'preserveReleasedControlGroupInputs');
+    return typeof preserve === 'function' ? preserve as NonNullable<Parameters<typeof compactUpdates>[1]> : undefined;
+  };
+  let preserver: ReturnType<typeof loadPreserver> | undefined;
+
+  async function append(name: string, generation: string, revision: number | undefined, update: Uint8Array | null, options?: RoomAppendOptions): Promise<StoredRoom> {
+    const v2Room = documentIdFromRoomName(name) !== null;
+    const preserve = update && v2Room ? await (preserver ??= loadPreserver()) : undefined;
+    const cursor = revision === undefined ? undefined : { generation, revision };
+    return write<StoredRoom>(() => {
       const current = readRow(name, 'metadata');
       if (!current.generation || current.generation !== generation) throw new Error('Room was reset.');
       if (update && options?.firstLegacyWrite) {
@@ -158,8 +171,9 @@ export async function createSqliteRoomStore(filename: string): Promise<RoomStore
           throw new Error('A prepared creation owns the first persisted room state.');
         }
       }
-      const previous = readRow(name, revision === undefined ? undefined : { generation, revision });
+      const previous = readRow(name, cursor);
       if (!update) return previous;
+      if (options?.requireCurrentRevision && previous.revision !== revision) return { ...previous, retryAppend: true };
       const next = Number(bump.get(name)?.revision);
       const size = baseSize.get(name)?.size;
       if (size == null) {
@@ -169,7 +183,9 @@ export async function createSqliteRoomStore(filename: string): Promise<RoomStore
       }
       const stats = history.get(name)!;
       if (needsCheckpoint(Number(stats.bytes) + update.byteLength, Number(size))) {
-        replace.run(compactUpdates([...updatesSince(name, 0), update]), name);
+        const updates = [...updatesSince(name, 0), update];
+        const checkpoint = v2Room && !preserve ? joinedUpdates(updates) : compactUpdates(updates, preserve);
+        replace.run(checkpoint, name);
         advanceCheckpoint.run(name);
         clear.run(name);
       } else if (Number(stats.count) + 1 >= MAX_TAIL_ENTRIES) {
@@ -180,7 +196,7 @@ export async function createSqliteRoomStore(filename: string): Promise<RoomStore
         insert.run(name, next, update);
       }
       return { ...previous, revision: next };
-    });
+    }, options?.deferIfBusy ? async () => ({ ...await read(name, cursor), retryAppend: true }) : undefined);
   }
 
   function inspectCreation(name: string, attempt: RoomCreationAttempt): RoomCreationOutcome {
@@ -232,6 +248,7 @@ export async function createSqliteRoomStore(filename: string): Promise<RoomStore
   return {
     creation,
     coordination: {
+      sharedJournal: true,
       read,
       async open(name) {
         if (!metadata.get(name)) await write(() => initialize.run(name, `initial:${randomUUID()}`));

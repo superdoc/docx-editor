@@ -23,6 +23,7 @@
       "@superdoc/react": ["../../packages/react/src/index.ts"],
       "collections/*": ["./.source/*"],
       "superdoc": ["../../packages/superdoc/src/public/index.ts"],
+      "superdoc/collaboration-upgrade-engine": ["../../packages/superdoc/src/public/collaboration-upgrade-engine.ts"],
       "superdoc/ui": ["../../packages/superdoc/src/public/ui.ts"],
       "superdoc/ui/react": ["../../packages/superdoc/src/public/ui-react.ts"],
       "@superdoc/document-api": ["../../packages/document-api/src/index.ts"],

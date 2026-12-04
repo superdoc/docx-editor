@@ -8,6 +8,7 @@ import type { DocxAutosave } from './docx/types.ts';
 import { createHocuspocusRoomCreation } from './room-creation.ts';
 import { documentIdFromRoomName } from './room-name.ts';
 import { appendIntegrated, bufferedCoverage } from './storage/pending-updates.ts';
+import { loadControlRecoveryEngine } from './control-recovery-engine.ts';
 import type { RoomStore, StoredRoom } from './storage/types.ts';
 import { joinedUpdates } from './storage/update-journal.ts';
 
@@ -87,7 +88,16 @@ export function createCollaborationServer(options: CollaborationServerOptions): 
     }
   };
   const diskOrigin = Symbol('durable room update');
-  const applyStored = (document: Document, state: Uint8Array) => applyUpdate(document, state, diskOrigin);
+  const journalOrigin = Symbol('generation-fenced room journal');
+  const watchedJournals = new WeakMap<Document, { replaying: boolean; records: Uint8Array[] }>();
+  const applyStored = (document: Document, state: Uint8Array) => {
+    const journal = watchedJournals.get(document);
+    if (!journal) return applyUpdate(document, state, diskOrigin);
+    const previous = journal.replaying;
+    journal.replaying = true;
+    try { applyUpdate(document, state, journalOrigin); }
+    finally { journal.replaying = previous; }
+  };
   const pendingUpdates = new WeakMap<Document, Uint8Array[]>();
   const multiServer = roomStore.coordination && !roomStore.coordination.singleServer;
   const initialStoredDocuments = new WeakSet<Document>();
@@ -122,8 +132,8 @@ export function createCollaborationServer(options: CollaborationServerOptions): 
     store: roomStore.creation,
     refresh: document => loadStoredState(document.name, document),
     activate(document, generation, update, revision, observe) {
-      if (observe) observe(diskOrigin, () => applyStored(document, update));
-      else applyStored(document, update);
+      if (observe) observe(diskOrigin, () => applyUpdate(document, update, diskOrigin));
+      else applyUpdate(document, update, diskOrigin);
       if (revision !== undefined) storedRevisions.set(document, { generation, revision });
       docxAutosave?.roomChanged(document.name);
     },
@@ -168,8 +178,9 @@ export function createCollaborationServer(options: CollaborationServerOptions): 
     rememberRevision(document, stored);
   };
 
-  const storeDocument = async (roomName: string, document: Document, includeSnapshot = false) => {
+  const storeDocument = async (roomName: string, document: Document, mode: 'updates' | 'snapshot' | 'recovery' = 'updates') => {
     if (deletedDocuments.has(document)) throw new Error('Room was deleted.');
+    const lastRequested = mode === 'recovery' ? undefined : pendingUpdates.get(document)?.at(-1);
     const previous = roomWrites.get(roomName)?.catch(() => {}) ?? Promise.resolve();
     const write = previous.then(async () => {
       if (deletedDocuments.has(document)) throw new Error('Room was deleted.');
@@ -178,15 +189,28 @@ export function createCollaborationServer(options: CollaborationServerOptions): 
         if (generation === undefined) throw new Error('A coordinated room needs a loaded storage generation.');
         const pending = pendingUpdates.get(document);
         if (roomStore.coordination.append && pending) {
-          const count = pending.length;
-          const update = joinedUpdates(pending);
-          const firstLegacyWrite = creation?.hasFirstLegacyWrite(document) ?? false;
-          const stored = await roomStore.coordination.append(roomName, generation, storedRevisions.get(document)?.revision, update, { firstLegacyWrite });
-          if (update) creation?.persistedLegacyWrite(document);
-          pending.splice(0, count);
-          if (stored.state) applyStored(document, stored.state);
-          rememberRevision(document, stored);
-          if (!includeSnapshot) return null;
+          const journal = watchedJournals.get(document);
+          let count = lastRequested ? pending.lastIndexOf(lastRequested) + 1 : 0;
+          for (;;) {
+            const recordCount = journal?.records.length ?? 0;
+            const batch = pending.slice(0, count);
+            const update = joinedUpdates(journal && recordCount ? batch.concat(journal.records) : batch);
+            const firstLegacyWrite = count > 0 && (creation?.hasFirstLegacyWrite(document) ?? false);
+            const stored = await roomStore.coordination.append(roomName, generation, storedRevisions.get(document)?.revision, update, {
+              firstLegacyWrite, requireCurrentRevision: watchedJournals.has(document), deferIfBusy: mode === 'recovery',
+            });
+            if (deletedDocuments.has(document) || stored.generation !== generation) throw new Error('Room was reset.');
+            if (!stored.retryAppend) {
+              if (count) creation?.persistedLegacyWrite(document);
+              pending.splice(0, count);
+              count = 0;
+              journal?.records.splice(0, recordCount);
+            }
+            if (stored.state) applyStored(document, stored.state);
+            rememberRevision(document, stored);
+            if (mode === 'recovery' || (!stored.retryAppend && !journal?.records.length)) break;
+          }
+          if (mode !== 'snapshot') return null;
           const durable = await roomStore.coordination.read(roomName);
           if (durable.generation !== generation) throw new Error('Room was reset.');
           return durable.state ?? new Uint8Array([0, 0]);
@@ -204,6 +228,12 @@ export function createCollaborationServer(options: CollaborationServerOptions): 
     });
     roomWrites.set(roomName, write);
     try { return await write; } finally { if (roomWrites.get(roomName) === write) roomWrites.delete(roomName); }
+  };
+
+  const storeRecoveredRecords = async (roomName: string, document: Document) => {
+    if (watchedJournals.get(document)?.records.length && !roomWrites.has(roomName)) {
+      await storeDocument(roomName, document, 'recovery');
+    }
   };
 
   const server: Hocuspocus = new Hocuspocus({
@@ -287,7 +317,7 @@ export function createCollaborationServer(options: CollaborationServerOptions): 
           connection.sendStateless(JSON.stringify({ ...receipt, generation: admitted, stored: action === 'commit' }));
           return;
         }
-        const state = action === 'commit' ? (await storeDocument(documentName, document, true))! : encodeStateAsUpdate(document);
+        const state = action === 'commit' ? (await storeDocument(documentName, document, 'snapshot'))! : encodeStateAsUpdate(document);
         if (generation() !== admitted) throw new Error('Room was reset.');
         connection.sendStateless(JSON.stringify({ ...receipt, stored: action === 'commit', state: Buffer.from(state).toString('base64') }));
       } catch {
@@ -336,8 +366,21 @@ export function createCollaborationServer(options: CollaborationServerOptions): 
         context.storageGeneration = stored.generation;
       }
       const state = stored ? stored.state : await roomStore.load(documentName);
-      if (state) applyStored(document, state);
-      if (stored) rememberRevision(document, stored);
+
+      if (authorize && documentIdFromRoomName(documentName) !== null) {
+        const engine = await loadControlRecoveryEngine();
+        const watch = engine && Reflect.get(engine, 'watchReleasedControlGroupIngress');
+        if (typeof watch === 'function') {
+          if (roomStore.coordination?.sharedJournal && stored) watchedJournals.set(document, { replaying: false, records: [] });
+          let authenticatedWrite = false, readingJournal = false;
+          document.on('beforeObserverCalls', ({ origin }) => {
+            readingJournal = origin === journalOrigin && watchedJournals.has(document);
+            authenticatedWrite = readingJournal ||
+              (origin instanceof Connection && !origin.readOnly && Boolean(identity.principal(origin)));
+          });
+          watch(document, () => authenticatedWrite, () => readingJournal);
+        }
+      }
       if (roomStore.coordination?.append) {
         const pending: Uint8Array[] = [];
         pendingUpdates.set(document, pending);
@@ -353,7 +396,7 @@ export function createCollaborationServer(options: CollaborationServerOptions): 
           const deletes = document.store.pendingDs;
           if (structRanges || deleteRanges) priorCoverage.set(transaction, [structRanges, deleteRanges]);
           const count = pending.length;
-          const queue = origin === diskOrigin ? undefined : pending;
+          const queue = origin === diskOrigin || origin === journalOrigin ? undefined : pending;
           if (structs !== previousStructs) structRanges = bufferedCoverage(structs, 'structs', structRanges, queue);
           if (deletes !== previousDeletes) deleteRanges = bufferedCoverage(deletes, 'deletes', deleteRanges, queue);
           previousStructs = structs;
@@ -369,16 +412,25 @@ export function createCollaborationServer(options: CollaborationServerOptions): 
           }
         });
         document.on('update', (update: Uint8Array, origin: unknown, _document, transaction) => {
-          if (origin === diskOrigin) return;
+          if (origin === diskOrigin || origin === journalOrigin) return;
           const previous = priorCoverage.get(transaction);
-          appendIntegrated(update, previous?.[0], previous?.[1], pending);
+          const journal = watchedJournals.get(document);
+          const queue = journal?.replaying && origin === 'stock-control-ingress' ? journal.records : pending;
+          appendIntegrated(update, previous?.[0], previous?.[1], queue);
         });
       }
+      if (stored) rememberRevision(document, stored);
+      if (state) applyStored(document, state);
+      await storeRecoveredRecords(documentName, document);
       return document;
     },
 
     async onStoreDocument({ documentName, document }) {
-      if (deletedDocuments.has(document) || pendingUpdates.get(document)?.length === 0) return;
+      if (deletedDocuments.has(document)) return;
+      if (pendingUpdates.get(document)?.length === 0) {
+        await storeRecoveredRecords(documentName, document);
+        return;
+      }
       await storeDocument(documentName, document);
     },
 
@@ -403,6 +455,7 @@ export function createCollaborationServer(options: CollaborationServerOptions): 
     void Promise.all([...server.documents].map(async ([name, document]) => {
       if (document.isLoading || deletedDocuments.has(document)) return;
       await loadStoredState(name, document);
+      await storeRecoveredRecords(name, document);
     })).catch(() => {}).finally(() => { synchronizing = false; });
   }, 50) : undefined;
   synchronization?.unref();

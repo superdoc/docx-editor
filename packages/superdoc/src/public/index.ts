@@ -160,6 +160,7 @@ export type { LayoutMetrics } from '@superdoc/layout-bridge';
 export type { LayoutMode } from '@superdoc/painter-dom';
 export type {
   CommentInteractionConfig,
+  ContentControlsInteractionConfig,
   CommentsConfig,
   CommentsLayout,
   CommentsLayoutState,

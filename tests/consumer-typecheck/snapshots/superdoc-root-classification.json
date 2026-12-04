@@ -1,14 +1,14 @@
 {
   "generatedAt": "2026-09-02T00:00:00.000Z",
   "summary": {
-    "total": 351,
+    "total": 352,
     "byBucket": {
-      "supported-root": 348,
+      "supported-root": 349,
       "legacy-root": 3
     },
     "byConfidence": {
       "medium": 50,
-      "high": 301
+      "high": 302
     }
   },
   "rows": [
@@ -357,6 +357,17 @@
       "name": "ContentControlsConfig",
       "bucket": "supported-root",
       "rationale": "Canonical object form of ui.contentControls: default-chrome toggle plus tag-matched presentations.",
+      "confidence": "high",
+      "source": "config-supported",
+      "inDts": true,
+      "inDcts": true,
+      "inEsm": false,
+      "inCjs": false
+    },
+    {
+      "name": "ContentControlsInteractionConfig",
+      "bucket": "supported-root",
+      "rationale": "Named content-control interaction policy accepted by InteractionConfig.contentControls.",
       "confidence": "high",
       "source": "config-supported",
       "inDts": true,

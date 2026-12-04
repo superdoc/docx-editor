@@ -58,6 +58,9 @@
         "target": {
           "additionalProperties": false,
           "properties": {
+            "ambiguous": {
+              "const": true
+            },
             "kind": {
               "enum": [
                 "block",
@@ -119,6 +122,9 @@
             "contentControl": {
               "additionalProperties": false,
               "properties": {
+                "ambiguous": {
+                  "const": true
+                },
                 "kind": {
                   "enum": [
                     "block",
@@ -251,6 +257,9 @@
             "updatedRef": {
               "additionalProperties": false,
               "properties": {
+                "ambiguous": {
+                  "const": true
+                },
                 "kind": {
                   "enum": [
                     "block",
@@ -330,6 +339,9 @@
         "contentControl": {
           "additionalProperties": false,
           "properties": {
+            "ambiguous": {
+              "const": true
+            },
             "kind": {
               "enum": [
                 "block",
@@ -462,6 +474,9 @@
         "updatedRef": {
           "additionalProperties": false,
           "properties": {
+            "ambiguous": {
+              "const": true
+            },
             "kind": {
               "enum": [
                 "block",

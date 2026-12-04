@@ -1646,7 +1646,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
   const normalizeSelectionInfo = (raw: unknown): SelectionInfo | null =>
     raw && typeof raw === 'object' ? (raw as SelectionInfo) : null;
 
-  const selectionContentLocks = new WeakMap<SelectionSlice, boolean>();
+  const selectionContentLocks = new WeakMap<SelectionSlice, { any: boolean; inline: boolean }>();
   const selectionParagraphTextLengths = new WeakMap<SelectionSlice, LooseRecord>();
   const selectionPainterInline = new WeakMap<SelectionSlice, LooseRecord>();
   const readSelectionParagraphTextLengths = (info: SelectionInfo | null) => {
@@ -1666,7 +1666,13 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     const paragraphTextLengths = readSelectionParagraphTextLengths(info);
     if (paragraphTextLengths) selectionParagraphTextLengths.set(slice, paragraphTextLengths);
     if (isPlainObject(info) && typeof info.contentControlLocked === 'boolean') {
-      selectionContentLocks.set(slice, info.contentControlLocked);
+      selectionContentLocks.set(slice, {
+        any: info.contentControlLocked,
+        inline:
+          typeof info.contentControlFormattingLocked === 'boolean'
+            ? info.contentControlFormattingLocked
+            : info.contentControlLocked,
+      });
     }
     if (selectionInfoReviewWarming(info) && !slice.empty && slice.activeChangeIds.length === 0) {
       reviewWarmingSelections.add(slice);
@@ -2337,8 +2343,10 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
   const computeSelectionContentControlLockModes = (
     ccApi: LooseRecord | undefined,
     selection: SelectionSlice,
+    inline = false,
   ): { lockModesById: ReadonlyMap<string, string> } => {
-    const locked = selectionContentLocks.get(selection);
+    const locks = selectionContentLocks.get(selection);
+    const locked = inline ? locks?.inline : locks?.any;
     return locked === undefined
       ? computeActiveContentControlLockModes(ccApi, selection)
       : { lockModesById: new Map(locked ? [['selection', 'contentLocked']] : []) };
@@ -3148,11 +3156,21 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
       frozenProjectedValuesKey = `${selectionKey(selection)}:${contentToken()}`;
     }
     const ccApi = doc?.contentControls as LooseRecord | undefined;
-    const { lockModesById } = computeSelectionContentControlLockModes(ccApi, selection);
+    const { lockModesById } = computeSelectionContentControlLockModes(ccApi, selection, true);
+    const locksForWholeFormat = selectionContentLocks.has(selection)
+      ? computeSelectionContentControlLockModes(ccApi, selection).lockModesById
+      : lockModesById;
     const states: Record<string, CommandState> = {};
     const previous = state?.toolbar.commands;
     for (const id of allCommandIds()) {
-      const computed = computeCommandState(id, doc, selection, projectedInlineValues, lockModesById);
+      const computed = computeCommandState(
+        id,
+        doc,
+        selection,
+        projectedInlineValues,
+        lockModesById,
+        locksForWholeFormat,
+      );
       const prior = previous?.[id];
       const value = computed.value;
       if (
@@ -3418,6 +3436,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     selection: SelectionSlice,
     projectedInlineValues: ProjectedInlineSelectionValues,
     lockModesById: ReadonlyMap<string, string> = new Map(),
+    locksForWholeFormat = lockModesById,
   ): CommandState => {
     if (customCommands.has(id)) {
       const partial = safeCall<Partial<CommandState>>(
@@ -3548,7 +3567,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
           'builtin',
         );
       }
-      const lockReason = contentControlLockReason(lockModesById);
+      const lockReason = contentControlLockReason(locksForWholeFormat);
       if (lockReason) {
         return normalizeCommandState({ enabled: false, active: false, supported: true, reason: lockReason }, 'builtin');
       }
@@ -7485,6 +7504,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
       const { lockModesById } = computeSelectionContentControlLockModes(
         doc?.contentControls as LooseRecord | undefined,
         selection,
+        true,
       );
       if (contentControlLockReason(lockModesById)) return false;
       const target = resolveInlineCommandTarget(selection);

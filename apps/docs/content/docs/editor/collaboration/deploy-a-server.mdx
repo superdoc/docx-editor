@@ -290,6 +290,12 @@ With bounded transfer enabled, both built-in stores publish a prepared room and 
 A retry from the same writer with the same attempt and source can recover that receipt after a restart.
 The file store flushes the prepared seed to disk before making it visible to readers.
 
+### Preserve edits from returning clients
+
+When two offline editors change the same content control, a Yjs provider can discard one of their original property updates during synchronization. The collaboration server template captures those updates on authenticated, writable V2 rooms when its installed SuperDoc package includes the observer. The room store persists them with the document so a newer reader can recover them after restart.
+
+For a custom provider using `@superdoc/v2-collaboration-upgrade/binary-store`, await `loadReleasedControlGroupIngress()` at startup. Bind the returned function to the provider's `Y.Doc` before applying client updates. In Hocuspocus, bind in `onLoadDocument` after restoring the room. In y-websocket, bind synchronously in persistence `bindState` before accepting sync frames. Pass a `canRetain` callback that permits capture only for an authenticated writable connection. Enforce the provider's normal write authorization before applying updates. Use the returned cleanup function when detaching the document.
+
 ### Upgrade an existing room store
 
 Schedule a maintenance window and stop every server sharing the store. Back up the complete storage directory,

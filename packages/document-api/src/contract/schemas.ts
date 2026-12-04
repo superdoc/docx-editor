@@ -4197,6 +4197,7 @@ const contentControlTargetSchema = objectSchema(
     kind: { enum: ['block', 'inline'] },
     nodeType: { const: 'sdt' },
     nodeId: { type: 'string' },
+    ambiguous: { const: true },
     story: storyLocatorSchema,
   },
   ['kind', 'nodeType', 'nodeId'],

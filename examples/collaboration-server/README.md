@@ -91,7 +91,7 @@ so it can fetch a fresh token.
 | `COLLABORATION_DOCX_IDLE_MS`| `10000`                  | How long a room must go without edits before it is saved.             |
 | `COLLABORATION_SQLITE_FILE` | none                    | Store rooms in this SQLite file instead of `COLLABORATION_STORAGE_DIR`. See [Several processes on one host](#several-processes-on-one-host). |
 
-Room names on the server include SuperDoc's prefix: `documentId: 'contract-42'` arrives as `sd2/v2.1/contract-42`.
+Room names on the server include SuperDoc's prefix: `documentId: 'contract-42'` arrives as `sd2/v2.1/contract-42`. The server preserves [content-control edits from returning clients](https://docs.superdoc.dev/editor/collaboration/deploy-a-server#preserve-edits-from-returning-clients) when its installed SuperDoc package includes the observer.
 
 ## Store rooms elsewhere
 

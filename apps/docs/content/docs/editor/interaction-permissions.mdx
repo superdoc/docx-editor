@@ -45,6 +45,16 @@ For example, use `write` when contributors may discuss a passage but should not 
 when reviewers may resolve threads, then use the resolver for supported checks that differ by author or action.
 See [Review workflows](/editor/review-workflow) for proposing changes without deciding them.
 
+## Navigate locked block controls as units
+
+Set `interaction.contentControls.atomicLockedBlocks: true` to treat block content controls with a `contentLocked`
+or `sdtContentLocked` lock as units during caret navigation and selection. The caret moves around the locked block,
+and selection can encompass the whole control. The default is `false`. Content locks protect their contents in either
+setting; the option does not change the document's lock metadata.
+
+The Editor reads this setting during interaction. Public configuration sets its initial value: to change it in a
+running application, follow [Update a running Editor](/editor/configuration#update-a-running-editor).
+
 ## Customize a specific client-side check
 
 Set `permissionResolver` at the top level of the Editor configuration. The callback is synchronous: return `true`

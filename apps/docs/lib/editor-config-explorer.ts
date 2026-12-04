@@ -9,6 +9,7 @@ type ConfigGroupId = 'essentials' | 'document' | 'interface' | 'behavior' | 'int
 type ConfigPresentation = {
   type?: ConfigField['type'];
   kind?: ConfigField['kind'];
+  description?: string;
   default?: string;
   example?: ConfigFieldExample;
   guide?: ConfigFieldGuide;
@@ -293,7 +294,12 @@ const presentation = {
     },
   },
   interaction: {
+    description:
+      'Client-side interaction policy, independent of ui and not an authorization boundary. ' +
+      'Set contentControls.atomicLockedBlocks to true to treat contentLocked and sdtContentLocked block controls ' +
+      'as units during caret navigation and selection. The default is false.',
     type: `{
+  contentControls?: { atomicLockedBlocks?: boolean; };
   comments?: { level?: CommentInteractionLevel; };
   trackedChanges?: { allowDecisions?: boolean; };
 }`,

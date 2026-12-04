@@ -7,6 +7,7 @@ describe('normalizeInteractionConfig', () => {
     expect(normalizeInteractionConfig({})).toEqual({
       comments: { level: 'resolve', readOnly: false, allowResolve: true },
       trackedChanges: { allowDecisions: true },
+      contentControls: { atomicLockedBlocks: false },
       touch: { gestures: false },
       writingAssistance: { enabled: false, autocorrect: false, autocapitalize: 'off', spellcheck: false },
     });
@@ -58,6 +59,7 @@ describe('normalizeInteractionConfig', () => {
     expect(policy).toEqual({
       comments: { level: 'read', readOnly: true, allowResolve: false },
       trackedChanges: { allowDecisions: false },
+      contentControls: { atomicLockedBlocks: false },
       touch: { gestures: false },
       writingAssistance: { enabled: false, autocorrect: false, autocapitalize: 'off', spellcheck: false },
     });
@@ -71,6 +73,7 @@ describe('normalizeInteractionConfig', () => {
     expect(policy).toEqual({
       comments: { level: 'read', readOnly: true, allowResolve: true },
       trackedChanges: { allowDecisions: false },
+      contentControls: { atomicLockedBlocks: false },
       touch: { gestures: false },
       writingAssistance: { enabled: false, autocorrect: false, autocapitalize: 'off', spellcheck: false },
     });
@@ -88,6 +91,7 @@ describe('normalizeInteractionConfig', () => {
     expect(policy).toEqual({
       comments: { level: 'write', readOnly: false, allowResolve: false },
       trackedChanges: { allowDecisions: true },
+      contentControls: { atomicLockedBlocks: false },
       touch: { gestures: false },
       writingAssistance: { enabled: false, autocorrect: false, autocapitalize: 'off', spellcheck: false },
     });
@@ -105,6 +109,7 @@ describe('normalizeInteractionConfig', () => {
     expect(normalizeInteractionConfig({ modules: { comments: false } })).toEqual({
       comments: { level: 'resolve', readOnly: false, allowResolve: true },
       trackedChanges: { allowDecisions: true },
+      contentControls: { atomicLockedBlocks: false },
       touch: { gestures: false },
       writingAssistance: { enabled: false, autocorrect: false, autocapitalize: 'off', spellcheck: false },
     });

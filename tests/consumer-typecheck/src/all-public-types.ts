@@ -158,6 +158,7 @@ import type {
   ContentControlInlineBoxOptions,
   ContentControlPresentation,
   ContentControlsConfig,
+  ContentControlsInteractionConfig,
   LinkPopoverConfig,
   LinkPopoverContext,
   LinkPopoverResolution,
@@ -486,6 +487,7 @@ const _real_ContentControlBlockBoxOptions: AssertNotAny<ContentControlBlockBoxOp
 const _real_ContentControlInlineBoxOptions: AssertNotAny<ContentControlInlineBoxOptions> = true;
 const _real_ContentControlPresentation: AssertNotAny<ContentControlPresentation> = true;
 const _real_ContentControlsConfig: AssertNotAny<ContentControlsConfig> = true;
+const _real_ContentControlsInteractionConfig: AssertNotAny<ContentControlsInteractionConfig> = true;
 const _real_LinkPopoverConfig: AssertNotAny<LinkPopoverConfig> = true;
 const _real_LinkPopoverContext: AssertNotAny<LinkPopoverContext> = true;
 const _real_LinkPopoverResolution: AssertNotAny<LinkPopoverResolution> = true;

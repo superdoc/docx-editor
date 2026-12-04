@@ -56,6 +56,7 @@
         "ContentControlPresentation",
         "ContentControlRef",
         "ContentControlsConfig",
+        "ContentControlsInteractionConfig",
         "ContextMenuConfig",
         "ContextMenuContext",
         "ContextMenuItem",
@@ -416,6 +417,7 @@
         "ContentControlPresentation",
         "ContentControlRef",
         "ContentControlsConfig",
+        "ContentControlsInteractionConfig",
         "ContextMenuConfig",
         "ContextMenuContext",
         "ContextMenuItem",
@@ -773,11 +775,11 @@
     }
   },
   "counts": {
-    "types.import": 354,
-    "types.require": 354,
+    "types.import": 355,
+    "types.require": 355,
     "import": 14,
     "require": 14,
-    "union": 354
+    "union": 355
   },
   "divergences": {
     "typesImportVsRequire": {
@@ -831,6 +833,7 @@
         "ContentControlPresentation",
         "ContentControlRef",
         "ContentControlsConfig",
+        "ContentControlsInteractionConfig",
         "ContextMenuConfig",
         "ContextMenuContext",
         "ContextMenuItem",

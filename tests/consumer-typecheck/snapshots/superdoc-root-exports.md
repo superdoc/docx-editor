@@ -7,11 +7,11 @@ Source: packed and installed `tests/consumer-typecheck/node_modules/superdoc`
 
 | Source | Path | Count |
 |---|---|---|
-| types.import | `./dist/superdoc/src/public/index.d.ts` | 352 |
-| types.require | `./dist/superdoc/src/public/index.d.cts` | 352 |
+| types.import | `./dist/superdoc/src/public/index.d.ts` | 355 |
+| types.require | `./dist/superdoc/src/public/index.d.cts` | 355 |
 | import | `./dist/superdoc.es.js` | 14 |
 | require | `./dist/superdoc.cjs` | 14 |
-| **union** |  | **352** |
+| **union** |  | **355** |
 
 ## Divergences
 
@@ -19,7 +19,7 @@ Source: packed and installed `tests/consumer-typecheck/node_modules/superdoc`
 - types.require only (not in types.import): 0
 - ESM only (not in CJS): 0
 - CJS only (not in ESM): 0
-- typed but no runtime export (phantom risk): 338
+- typed but no runtime export (phantom risk): 341
 - runtime export but not typed (silent shadow on root): 0
 
 ### Type-only names (no runtime)
@@ -65,6 +65,7 @@ Source: packed and installed `tests/consumer-typecheck/node_modules/superdoc`
 - `ContentControlPresentation`
 - `ContentControlRef`
 - `ContentControlsConfig`
+- `ContentControlsInteractionConfig`
 - `ContextMenuConfig`
 - `ContextMenuContext`
 - `ContextMenuItem`
@@ -411,6 +412,7 @@ Source: packed and installed `tests/consumer-typecheck/node_modules/superdoc`
 | `ContentControlPresentation` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
 | `ContentControlRef` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
 | `ContentControlsConfig` | ✓ | ✓ |   |   | 3 |   | 0 | 0 | 0 |
+| `ContentControlsInteractionConfig` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
 | `ContextMenuConfig` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
 | `ContextMenuContext` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
 | `ContextMenuItem` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
@@ -476,7 +478,7 @@ Source: packed and installed `tests/consumer-typecheck/node_modules/superdoc`
 | `HyperlinksConfig` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
 | `IconId` | ✓ | ✓ |   |   | 2 |   | 1 | 0 | 0 |
 | `IntentSurfaceRequest` | ✓ | ✓ |   |   | 1 |   | 0 | 0 | 0 |
-| `InteractionConfig` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
+| `InteractionConfig` | ✓ | ✓ |   |   | 3 |   | 0 | 0 | 0 |
 | `InteractionHistoryConfig` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
 | `InteractionHistoryEvent` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
 | `InteractionHistorySnapshot` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
@@ -660,6 +662,7 @@ Source: packed and installed `tests/consumer-typecheck/node_modules/superdoc`
 | `TextSegment` | ✓ | ✓ |   |   | 1 |   | 1 | 0 | 0 |
 | `TextTarget` | ✓ | ✓ |   |   | 1 |   | 12 | 0 | 0 |
 | `ThemeAppearance` | ✓ | ✓ |   |   | 1 |   | 0 | 0 | 0 |
+| `ThemeBuildOptions` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
 | `ThemeColors` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
 | `ThemeConfig` | ✓ | ✓ |   |   | 2 |   | 1 | 0 | 0 |
 | `ThemeResult` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |

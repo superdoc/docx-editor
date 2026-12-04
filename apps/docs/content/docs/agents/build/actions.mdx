@@ -205,14 +205,25 @@ Exclude both when a person must make the final decision. [Safety](/agents/operat
 | --------------------- | --------------------------------------------------------------------------- | ------- | -------------------------------------------------- |
 | `style_table`         | `tableOrdinal?`, `accentColor?`                                             | Yes     | Accent header, bold first column, banded rows      |
 | `move_table`          | `tableOrdinal?`, `placement`                                                | Yes     | Moves the whole table with its content in one call |
-| `delete_table`        | `tableOrdinal?`                                                             | Yes     |                                                    |
+| `delete_table`        | `tableOrdinal` or `selector`, `expectedText?`                               | Yes     | Explicit target required; no default               |
 | `insert_table_row`    | `tableOrdinal?`, `rowIndex?`, `position?`, `cellTexts?`                     | Yes     |                                                    |
 | `insert_table_column` | `tableOrdinal?`, `columnIndex?`, `position?`, `headerText?` or `cellTexts?` | Yes     |                                                    |
 | `delete_table_row`    | `tableOrdinal?`, `rowIndex`                                                 | Yes     |                                                    |
 | `delete_table_column` | `tableOrdinal?`, `columnIndex`                                              | Yes     |                                                    |
 | `split_table`         | `tableOrdinal?`, `rowIndex`, `separatorText?`                               | Yes     |                                                    |
 
-`tableOrdinal` is 1-based. Omit it only when the document contains exactly one table; with several tables the action cannot resolve a target and fails. `rowIndex` and `columnIndex` are 0-based, unlike every ordinal, so `rowIndex: 0` is the first row. The `tableCell` selector uses the same 0-based row and column indices.
+`tableOrdinal` is 1-based. For `delete_table`, supply an explicit ordinal or a stable table node ID / unique cell-text selector; never omit both. Other table actions allow omitting it when the document contains exactly one table; with several tables the action cannot resolve a target and fails. `rowIndex` and `columnIndex` are 0-based, unlike every ordinal, so `rowIndex: 0` is the first row. The `tableCell` selector uses the same 0-based row and column indices.
+
+Inspect tables before deleting. Copy the intended table's stable ID or distinctive cell text. Every supplied target must agree; text matching multiple tables refuses without a write. The optional `expectedText` is a case-insensitive substring unique to the selected table, not a target by itself.
+
+```ts
+const deletion = {
+  action: 'delete_table',
+  selector: { kind: 'textSearch', terms: ['Delivery schedule'] },
+  expectedText: 'Delivery schedule',
+  changeMode: 'tracked',
+};
+```
 
 ## Receipts
 

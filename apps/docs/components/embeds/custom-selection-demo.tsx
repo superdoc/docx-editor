@@ -591,16 +591,9 @@ export function CustomSelectionDemo({ reviewFindings = false }: CustomSelectionD
     if (!instance || !doc || !currentCapture || !target || !question || !answer || findingActionRef.current) {
       return;
     }
-    if (!toSelectionTarget(target)) {
+    const selection = toSelectionTarget(target);
+    if (!selection) {
       setInteractionMessage('Select text inside one paragraph before saving the finding.');
-      return;
-    }
-    const captureLength =
-      target.kind === 'text'
-        ? target.segments.reduce((total, segment) => total + (segment.range.end - segment.range.start), 0)
-        : 0;
-    if (captureLength > 200) {
-      setInteractionMessage('Select up to 200 characters so the suggestion can be verified.');
       return;
     }
     if (captureEpoch !== mutationEpochRef.current) {
@@ -620,6 +613,22 @@ export function CustomSelectionDemo({ reviewFindings = false }: CustomSelectionD
       }
       if (overlapping.items.length > 0) {
         setInteractionMessage('That text already has an attached record. Select another range.');
+        return;
+      }
+      const range = await doc.ranges.resolve({
+        start: { kind: 'point', point: selection.start },
+        end: { kind: 'point', point: selection.end },
+        expectedRevision: overlapping.evaluatedRevision,
+      });
+      if (!mountedRef.current || instanceRef.current !== instance || findingActionRef.current !== action) return;
+      if (captureEpoch !== mutationEpochRef.current) {
+        setInteractionMessage('The document changed after this text was selected. Select the text again.');
+        return;
+      }
+      if (range.preview.truncated) {
+        setInteractionMessage(
+          'The selection is too long for a suggestion to verify. Select a shorter part of the paragraph.',
+        );
         return;
       }
 
@@ -761,7 +770,7 @@ export function CustomSelectionDemo({ reviewFindings = false }: CustomSelectionD
         if (!mountedRef.current || instanceRef.current !== instance || findingActionRef.current !== action) return;
         setInteractionMessage(
           range.preview.truncated
-            ? 'The text is too long to verify. Ask AI about a shorter selection.'
+            ? 'The text is too long to verify. Remove this finding, then ask AI about a shorter selection.'
             : 'The text changed since this finding was saved. Ask AI about the current text.',
         );
         return;

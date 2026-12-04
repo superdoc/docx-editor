@@ -262,9 +262,12 @@ If the same application action will appear in more than one control, use
 The controller uses `defineSuperDocExtension()` to register its visual layer and document lifecycle handlers. It validates
 stored data, re-resolves anchors after edits, and rejects stale selections. Keep these checks when adapting it.
 
-- **Capture limits.** `save()` accepts only captures `suggest()` can act on: one paragraph, at least one segment, and
-  at most 200 UTF-16 code units. Past that length `ranges.resolve()` truncates its verification preview, and `suggest()`
-  treats a truncated preview as unverifiable.
+- **Capture limits.** `save()` accepts only captures `suggest()` can act on: one paragraph of plain body text with at
+  least one segment. `suggest()` re-reads the anchored text with `ranges.resolve()` and refuses the edit when the
+  preview is `truncated`, since a cut-off preview cannot confirm the quote. So `save()` resolves the capture the same
+  way and refuses it when the preview is `truncated`. The preview holds 2,000 characters; checking the flag instead of
+  a copied length keeps the two checks in step. If the anchored text later grows past that, `suggest()` asks the
+  reader to remove the finding first, because a shorter selection inside it would overlap the saved record.
 - **Quote checks.** `save()` refuses a quote that differs from the captured text. The record anchors to the capture, so
   a different quote would make every later `suggest()` report a changed document.
 - **Bound captures.** A bound capture holds fixed block offsets, so the controller records the edit count when it

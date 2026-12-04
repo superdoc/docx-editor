@@ -2801,7 +2801,7 @@ test('the review findings guide turns an AI finding into a tracked suggestion', 
   assert.match(example, /if \(activeSource === source\) activeSource = null/u);
   assert.match(example, /function bindSelection\(capture: SelectionCapture\)/u);
   assert.match(example, /captureIsCurrent\(context, doc\)/u);
-  assert.match(example, /MAX_VERIFIABLE_CAPTURE_LENGTH = 200/u);
+  assert.doesNotMatch(example, /MAX_VERIFIABLE_CAPTURE_LENGTH/u);
   assert.match(example, /payload\.quote !== capture\.quotedText/u);
   assert.match(example, /finding\.payload\.suggestedText === undefined/u);
   assert.match(example, /sourceToken: string;/u);
@@ -2809,7 +2809,7 @@ test('the review findings guide turns an AI finding into a tracked suggestion', 
   assert.match(example, /crypto\.randomUUID\(\)/u);
   assert.doesNotMatch(example, /sourceBindings\.set\(row\.finding/u);
   assert.doesNotMatch(example, /if \(!suggestedText\)/u);
-  assert.match(demo, /captureLength > 200/u);
+  assert.doesNotMatch(demo, /captureLength/u);
   assert.match(example, /ctx\.onMutation\(/u);
   assert.match(example, /sequence !== refreshSequence/u);
   assert.match(example, /sourceIsCurrent\(finding, doc\)/u);
@@ -3200,7 +3200,7 @@ test('the review findings controller refuses a selection that spans paragraphs',
 
   assert.deepEqual(result, {
     success: false,
-    message: 'Select up to 200 characters inside one paragraph of plain body text before saving the finding.',
+    message: 'Select text inside one paragraph of plain body text before saving the finding.',
   });
   assert.equal(metadataRead, false);
 });
@@ -3663,14 +3663,16 @@ test('suggestions refuse changed or truncated anchored text', async (t) => {
     controller.extension.activate(createReviewFindingsContext());
     const [finding] = await controller.refresh(doc);
     const result = await controller.suggest(doc, finding);
-    assert.equal(result.success, false);
-    assert.match(result.message, /text changed|too long/u);
+    const expected = preview.truncated
+      ? 'The text is too long to verify. Remove this finding, then ask AI about a shorter selection.'
+      : 'The text changed since this finding was saved. Ask AI about the current text.';
+    assert.deepEqual(result, { success: false, message: expected });
     assert.equal(replaceCalls, 0);
     assert.equal(payload.suggestionStatus, undefined);
     await t.test(`the demo refuses ${preview.truncated ? 'truncated' : 'changed'} text`, async (attempt) => {
       const demo = await openReviewFindingsDemo(attempt, doc);
       await demo.suggest();
-      assert.match(demo.message(), /text changed|too long/u);
+      assert.equal(demo.message(), expected);
       assert.equal(replaceCalls, 0);
       assert.equal(payload.suggestionStatus, undefined);
     });
@@ -3973,6 +3975,100 @@ test('confirmed replacement failures release reservations without overwriting ne
   }
 });
 
+function createLongSelectionDocument(text: string) {
+  const state: { attaches: number; replaces: number; payload?: FindingPayload } = { attaches: 0, replaces: 0 };
+  const preview = () => ({ text: text.slice(0, 2000), truncated: text.length > 2000 });
+  const target = { kind: 'text', segments: [{ blockId: 'paragraph-1', range: { start: 0, end: text.length } }] };
+  const doc = {
+    metadata: {
+      list: async () => ({
+        evaluatedRevision: 'r1',
+        items: state.payload ? [{ id: 'long-finding', anchorStatus: 'resolved' }] : [],
+      }),
+      attach: async (input: { payload: FindingPayload }) => {
+        state.attaches++;
+        state.payload = structuredClone(input.payload);
+        return { success: true, id: 'long-finding' };
+      },
+      get: async () => (state.payload ? { payload: structuredClone(state.payload) } : null),
+      resolve: async () => ({ target }),
+      update: async (input: { payload: FindingPayload }) => {
+        state.payload = structuredClone(input.payload);
+        return { success: true, id: 'long-finding' };
+      },
+    },
+    ranges: {
+      resolve: async (input: { expectedRevision: unknown }) => {
+        assert.equal(input.expectedRevision, 'r1');
+        return { preview: preview() };
+      },
+    },
+    replace: async () => {
+      state.replaces++;
+      return { success: true };
+    },
+  };
+  return { doc, state };
+}
+
+function createLongSelectionCapture(text: string) {
+  const capture = createReviewFindingsCapture();
+  capture.target.segments = [{ blockId: 'paragraph-1', range: { start: 0, end: text.length } }];
+  capture.quotedText = text;
+  return capture;
+}
+
+const TOO_LONG_TO_SAVE =
+  'The selection is too long for a suggestion to verify. Select a shorter part of the paragraph.';
+
+test('the review findings controller saves and suggests a 1,500-character selection', async () => {
+  const quote = 'x'.repeat(1500);
+  const { doc, state } = createLongSelectionDocument(quote);
+  const controller = createReviewFindings();
+  controller.extension.activate(createReviewFindingsContext());
+  const context = controller.bindSelection(createLongSelectionCapture(quote));
+  assert.ok(context);
+  assert.deepEqual(await controller.save(doc, context, { question: 'q', quote, summary: 's', suggestedText: 'y' }), {
+    success: true,
+    id: 'long-finding',
+  });
+  const [finding] = await controller.refresh(doc);
+  assert.deepEqual(await controller.suggest(doc, finding), { success: true, id: 'long-finding' });
+  assert.equal(state.replaces, 1);
+  assert.equal(state.payload?.suggestionStatus, 'created');
+});
+
+test('saving refuses a selection whose verification preview would be truncated', async (t) => {
+  const quote = 'x'.repeat(2001);
+  const { doc, state } = createLongSelectionDocument(quote);
+  const controller = createReviewFindings();
+  controller.extension.activate(createReviewFindingsContext());
+  const context = controller.bindSelection(createLongSelectionCapture(quote));
+  assert.ok(context);
+  assert.deepEqual(await controller.save(doc, context, { question: 'q', quote, summary: 's', suggestedText: 'y' }), {
+    success: false,
+    message: TOO_LONG_TO_SAVE,
+  });
+  assert.equal(state.attaches, 0);
+
+  await t.test('the demo refuses it too', async (attempt) => {
+    const demo = await openReviewFindingsDemo(attempt, doc);
+    await demo.select(
+      {
+        target: {
+          kind: 'selection',
+          start: { kind: 'text', blockId: 'paragraph-1', offset: 0 },
+          end: { kind: 'text', blockId: 'paragraph-1', offset: quote.length },
+        },
+      },
+      quote,
+    );
+    await demo.saveFinding('question');
+    assert.equal(demo.message(), TOO_LONG_TO_SAVE);
+    assert.equal(state.attaches, 0);
+  });
+});
+
 test('saving a finding never copies caller-supplied suggestion status', async () => {
   for (const suggestionStatus of ['pending', 'created']) {
     const controller = createReviewFindings();
@@ -3986,6 +4082,7 @@ test('saving a finding never copies caller-supplied suggestion status', async ()
           return { success: true, id: 'f1' };
         },
       },
+      ranges: { resolve: async () => ({ preview: { text: 'Twelve months', truncated: false } }) },
     };
     const context = controller.bindSelection(createReviewFindingsCapture());
     const payload = { question: 'q', quote: 'Twelve months', summary: 's', suggestedText: 'new', suggestionStatus };

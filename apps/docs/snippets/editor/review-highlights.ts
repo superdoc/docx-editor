@@ -35,8 +35,6 @@ export type ReviewFindingsOptions = {
 type FindingActionResult = { success: true; id: string } | { success: false; message: string };
 type AttachableCapture = SelectionCapture & { target: TextTarget };
 
-const MAX_VERIFIABLE_CAPTURE_LENGTH = 200;
-
 const SUPERSEDED_REFRESH = 'ReviewFindingsRefreshSuperseded';
 
 function supersededRefresh(message: string): Error {
@@ -51,6 +49,9 @@ export function isSupersededRefresh(error: unknown): boolean {
 
 const STALE_SELECTION_MESSAGE = 'The document changed after this text was selected. Select the text again.';
 const STALE_FINDING_MESSAGE = 'The document changed after this finding was listed. Refresh the findings.';
+const SELECT_ONE_PARAGRAPH_MESSAGE = 'Select text inside one paragraph of plain body text before saving the finding.';
+const TOO_LONG_TO_VERIFY_MESSAGE =
+  'The selection is too long for a suggestion to verify. Select a shorter part of the paragraph.';
 
 function isReviewFindingPayload(value: unknown): value is ReviewFindingPayload {
   if (typeof value !== 'object' || value === null) return false;
@@ -111,9 +112,7 @@ function canAttach(capture: SelectionCapture | null | undefined): capture is Att
   if (!target || target.coordinateSpace === 'tracked') return false;
   if (target.story !== undefined && target.story.storyType !== 'body') return false;
   if (!target.segments.every((segment) => segment.range.start < segment.range.end)) return false;
-  if (toSelectionTarget(target) === null) return false;
-  const length = target.segments.reduce((total, segment) => total + (segment.range.end - segment.range.start), 0);
-  return length <= MAX_VERIFIABLE_CAPTURE_LENGTH;
+  return toSelectionTarget(target) !== null;
 }
 
 export function createReviewFindings(options: ReviewFindingsOptions = {}) {
@@ -294,10 +293,7 @@ export function createReviewFindings(options: ReviewFindingsOptions = {}) {
   ): Promise<FindingActionResult> {
     const capture = context?.capture;
     if (!doc || !canAttach(capture) || !capture.target) {
-      return {
-        success: false,
-        message: 'Select up to 200 characters inside one paragraph of plain body text before saving the finding.',
-      };
+      return { success: false, message: SELECT_ONE_PARAGRAPH_MESSAGE };
     }
     if (!context || !captureIsCurrent(context, doc)) {
       return { success: false, message: STALE_SELECTION_MESSAGE };
@@ -317,6 +313,22 @@ export function createReviewFindings(options: ReviewFindingsOptions = {}) {
           success: false,
           message: 'The quote does not match the selected text. Save the finding from the current selection.',
         };
+      }
+
+      const selection = toSelectionTarget(capture.target);
+      if (!selection) {
+        return { success: false, message: SELECT_ONE_PARAGRAPH_MESSAGE };
+      }
+      const range = await doc.ranges.resolve({
+        start: { kind: 'point', point: selection.start },
+        end: { kind: 'point', point: selection.end },
+        expectedRevision: overlapping.evaluatedRevision,
+      });
+      if (!captureIsCurrent(context, doc)) {
+        return { success: false, message: STALE_SELECTION_MESSAGE };
+      }
+      if (range.preview.truncated) {
+        return { success: false, message: TOO_LONG_TO_VERIFY_MESSAGE };
       }
 
       const receipt = await doc.metadata.attach(
@@ -450,7 +462,7 @@ export function createReviewFindings(options: ReviewFindingsOptions = {}) {
         return {
           success: false,
           message: range.preview.truncated
-            ? 'The text is too long to verify. Ask AI about a shorter selection.'
+            ? 'The text is too long to verify. Remove this finding, then ask AI about a shorter selection.'
             : 'The text changed since this finding was saved. Ask AI about the current text.',
         };
       }

@@ -62,6 +62,8 @@ export { parseEmbeddingPolicy } from './os2';
 
 export type { SfntNaturalLineMetrics } from './natural-line-metrics';
 export { parseSfntNaturalLineMetrics } from './natural-line-metrics';
+export type { BrotliDecompressor, FontFileReadOptions } from './font-file-line-metrics';
+export { readFontFileNaturalLineMetrics } from './font-file-line-metrics';
 
 export type { UnicodeCoverage, UnicodeRange } from './unicode-coverage';
 export {

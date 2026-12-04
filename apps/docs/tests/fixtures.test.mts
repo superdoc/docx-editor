@@ -198,7 +198,7 @@ test('the localization fixture pairs one tracked change with one comment', async
   assert.match(document, /<w:commentReference w:id="0"\/>/);
   assert.match(document, /confidentiality obligations/);
   assert.equal(comments.match(/<w:comment\b/g)?.length, 1, 'must contain one comment thread');
-  assert.match(comments, /w:author="Jamie Chen" w:initials="JC" w:date="2026-11-24T14:02:00Z"/);
+  assert.match(comments, /w:author="Morgan Lee" w:date="2026-11-24T14:02:00Z"/);
   assert.match(comments, /Should this survive for five years\?/);
   assert.match(
     contentTypes,

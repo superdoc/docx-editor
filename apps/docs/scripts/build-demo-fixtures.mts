@@ -107,7 +107,7 @@ const LOCALIZATION_DOCUMENT = `<?xml version="1.0" encoding="UTF-8" standalone="
 )}<w:sectPr><w:pgSz w:w="5760" w:h="4320"/><w:pgMar w:top="540" w:right="540" w:bottom="540" w:left="540" w:header="360" w:footer="360" w:gutter="0"/></w:sectPr></w:body></w:document>`;
 
 const LOCALIZATION_COMMENTS_XML = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<w:comments xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml"><w:comment w:id="0" w:author="Jamie Chen" w:initials="JC" w:date="2026-11-24T14:02:00Z"><w:p w14:paraId="00000002"><w:r><w:t>Should this survive for five years?</w:t></w:r></w:p></w:comment></w:comments>`;
+<w:comments xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml"><w:comment w:id="0" w:author="Morgan Lee" w:date="2026-11-24T14:02:00Z"><w:p w14:paraId="00000002"><w:r><w:t>Should this survive for five years?</w:t></w:r></w:p></w:comment></w:comments>`;
 
 const documentXml = (paragraphs: readonly string[]): string => `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${paragraphs

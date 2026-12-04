@@ -358,6 +358,9 @@ importers:
       '@axe-core/playwright':
         specifier: 4.13.0
         version: 4.13.0(playwright-core@1.64.0)
+      '@mdx-js/mdx':
+        specifier: 3.1.1
+        version: 3.1.1(supports-color@10.2.2)
       '@superdoc/document-api':
         specifier: workspace:*
         version: link:../../packages/document-api

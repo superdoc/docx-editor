@@ -8,6 +8,7 @@ import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import AxeBuilder from '@axe-core/playwright';
 import { chromium, type Browser, type Locator, type Page } from 'playwright';
+import { jsxElementCounts } from './mdx-elements.mts';
 
 type Mode = 'light' | 'dark';
 type DemoComponent = { name: string; markers: string[] };
@@ -98,16 +99,10 @@ async function demoPages(components: DemoComponent[]): Promise<DemoPage[]> {
   const files = (await readdir(contentDirectory, { recursive: true })).filter((file) => file.endsWith('.mdx')).sort();
   const pages: DemoPage[] = [];
   for (const file of files) {
-    const prose = (await readFile(join(contentDirectory, file), 'utf8'))
-      .replace(/^(`{3,}|~{3,})[\s\S]*?^\1/gmu, '')
-      .replace(/(`+)[\s\S]*?\1/gu, '');
+    const uses = jsxElementCounts(await readFile(join(contentDirectory, file), 'utf8'));
     const expected = components
-      .map(({ name, markers }) => ({
-        name,
-        markers,
-        uses: prose.match(new RegExp(`<${name}[\\s/>]`, 'gu'))?.length ?? 0,
-      }))
-      .filter(({ uses }) => uses > 0);
+      .map(({ name, markers }) => ({ name, markers, uses: uses.get(name) ?? 0 }))
+      .filter((component) => component.uses > 0);
     if (expected.length === 0) continue;
     const slug = file
       .slice(0, -'.mdx'.length)

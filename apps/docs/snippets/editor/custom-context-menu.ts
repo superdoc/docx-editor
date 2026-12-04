@@ -145,13 +145,14 @@ const handleMenuKey = (event: KeyboardEvent) => {
   event.preventDefault();
 
   const available = menuItems.filter((item) => !item.disabled);
-  const current = available.indexOf(document.activeElement as HTMLButtonElement);
+  const current = available.findIndex((item) => item === document.activeElement);
   const direction = event.key === 'ArrowDown' ? 1 : -1;
   available[(current + direction + available.length) % available.length]?.focus();
 };
 
 const handleOutsidePointer = (event: PointerEvent) => {
-  if (!menu.hidden && !menu.contains(event.target as Node)) closeMenu(false);
+  if (menu.hidden || (event.target instanceof Node && menu.contains(event.target))) return;
+  closeMenu(false);
 };
 
 const handleViewportChange = () => {

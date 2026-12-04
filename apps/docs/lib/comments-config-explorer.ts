@@ -2,6 +2,7 @@ import generatedCommentInteractionConfig from '@/generated/comment-interaction-c
 import generatedCommentsConfig from '@/generated/comments-config-reference.json';
 import generatedCommentsResponsiveConfig from '@/generated/comments-responsive-config-reference.json';
 import type { ConfigExplorerData, ConfigField, ConfigFieldExample } from './config-explorer';
+import { requirePresentation } from './config-presentation';
 import type { CommentInteractionConfig, CommentsConfig, CommentsResponsiveConfig } from 'superdoc';
 
 type DeprecatedCommentsField =
@@ -72,10 +73,6 @@ const interactionPresentation = {
   ),
 } satisfies Record<CommentInteractionField, CommentsPresentation>;
 
-const generatedComments = generatedCommentsConfig as ConfigExplorerData;
-const generatedResponsive = generatedCommentsResponsiveConfig as ConfigExplorerData;
-const generatedInteraction = generatedCommentInteractionConfig as ConfigExplorerData;
-
 export const commentsConfigExplorer: ConfigExplorerData = {
   id: 'comments-config',
   name: 'Comments',
@@ -92,24 +89,14 @@ export const commentsConfigExplorer: ConfigExplorerData = {
     { id: 'application', label: 'Application', path: ['ui', 'comments'] },
   ],
   fields: [
-    ...generatedComments.fields
+    ...generatedCommentsConfig.fields
       .filter((field) => field.name !== 'responsive')
-      .map((field) =>
-        presentField(field, commentsPresentation[field.name as CommentsField], `ui.comments.${field.name}`),
-      ),
-    ...generatedResponsive.fields.map((field) =>
-      presentField(
-        field,
-        responsivePresentation[field.name as CommentsResponsiveField],
-        `ui.comments.responsive.${field.name}`,
-      ),
+      .map((field) => presentField(field, commentsPresentation, `ui.comments.${field.name}`)),
+    ...generatedCommentsResponsiveConfig.fields.map((field) =>
+      presentField(field, responsivePresentation, `ui.comments.responsive.${field.name}`),
     ),
-    ...generatedInteraction.fields.map((field) =>
-      presentField(
-        field,
-        interactionPresentation[field.name as CommentInteractionField],
-        `interaction.comments.${field.name}`,
-      ),
+    ...generatedCommentInteractionConfig.fields.map((field) =>
+      presentField(field, interactionPresentation, `interaction.comments.${field.name}`),
     ),
   ],
 };
@@ -123,8 +110,12 @@ function option(group: CommentsGroupId, summary: string, value: string, defaultV
   };
 }
 
-function presentField(field: ConfigField, fieldPresentation: CommentsPresentation, name: string): ConfigField {
-  if (!fieldPresentation) throw new Error(`${field.name} is missing its Comments reference presentation.`);
+function presentField(
+  field: ConfigField,
+  presentation: Readonly<Record<string, CommentsPresentation>>,
+  name: string,
+): ConfigField {
+  const fieldPresentation = requirePresentation(presentation, field, 'Comments');
   return {
     ...field,
     name,

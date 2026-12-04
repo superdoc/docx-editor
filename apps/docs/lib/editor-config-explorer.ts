@@ -1,5 +1,6 @@
 import generatedEditorConfig from '@/generated/editor-config-reference.json';
 import type { ConfigExplorerData, ConfigField, ConfigFieldExample, ConfigFieldGuide } from './config-explorer';
+import { findPresentation } from './config-presentation';
 import type { Config } from 'superdoc';
 
 type ConfigFieldName = Extract<keyof Config, string>;
@@ -450,13 +451,11 @@ const presentation = {
   },
 } satisfies Partial<Record<ConfigFieldName, ConfigPresentation>>;
 
-const configPresentation: Partial<Record<ConfigFieldName, ConfigPresentation>> = presentation;
-const generated = generatedEditorConfig as ConfigExplorerData;
-const generatedFieldNames = new Set(generated.fields.map((field) => field.name));
-const groupByField = new Map<ConfigFieldName, ConfigGroupId>();
-const orderByField = new Map<ConfigFieldName, number>();
+const generatedFieldNames = new Set(generatedEditorConfig.fields.map((field) => field.name));
+const groupByField = new Map<string, string>();
+const orderByField = new Map<string, number>();
 
-for (const [group, fields] of Object.entries(fieldsByGroup) as Array<[ConfigGroupId, readonly ConfigFieldName[]]>) {
+for (const [group, fields] of Object.entries(fieldsByGroup)) {
   for (const field of fields) {
     if (!generatedFieldNames.has(field)) continue;
     if (groupByField.has(field)) throw new Error(`Config field ${field} appears in more than one group.`);
@@ -466,19 +465,24 @@ for (const [group, fields] of Object.entries(fieldsByGroup) as Array<[ConfigGrou
 }
 
 export const editorConfigExplorer: ConfigExplorerData = {
-  ...generated,
-  fields: generated.fields
+  ...generatedEditorConfig,
+  syntax: parseSyntax(generatedEditorConfig.syntax),
+  fields: generatedEditorConfig.fields
     .map((field): ConfigField => {
-      const name = field.name as ConfigFieldName;
-      const group = groupByField.get(name);
-      if (!group) throw new Error(`Generated Config field ${name} needs a presentation group.`);
-      const details = configPresentation[name];
+      const group = groupByField.get(field.name);
+      if (!group) throw new Error(`Generated Config field ${field.name} needs a presentation group.`);
+      const details = findPresentation<ConfigPresentation>(presentation, field.name);
       const guide = details?.guide ?? (group === 'lifecycle' ? lifecycleGuide : undefined);
-      return { ...field, ...details, summary: summaries[name], group, guide };
+      return { ...field, ...details, summary: findPresentation(summaries, field.name), group, guide };
     })
     .sort(
       (left, right) =>
-        (orderByField.get(left.name as ConfigFieldName) ?? Number.MAX_SAFE_INTEGER) -
-        (orderByField.get(right.name as ConfigFieldName) ?? Number.MAX_SAFE_INTEGER),
+        (orderByField.get(left.name) ?? Number.MAX_SAFE_INTEGER) -
+        (orderByField.get(right.name) ?? Number.MAX_SAFE_INTEGER),
     ),
 };
+
+function parseSyntax(syntax: string): ConfigExplorerData['syntax'] {
+  if (syntax === 'nested-property' || syntax === 'typed-variable') return syntax;
+  throw new Error(`Generated Config reference has unknown syntax ${syntax}.`);
+}

@@ -35,13 +35,13 @@ const contentControlMetadata = new Set([
 export function getNamespaceJobs(namespace: string, operationIds: string[]): NamespaceJob[] | undefined {
   if (namespace !== 'contentControls') return;
 
-  const buckets = new Map<string, NamespaceJob>([
-    ['discover', { id: 'discover', title: 'Discover and inspect', operationIds: [] }],
-    ['create', { id: 'create', title: 'Create, wrap, and place', operationIds: [] }],
-    ['typed', { id: 'typed', title: 'Values and typed controls', operationIds: [] }],
-    ['metadata', { id: 'metadata', title: 'Locking, metadata, and XML binding', operationIds: [] }],
-    ['repeating', { id: 'repeating', title: 'Repeating sections and groups', operationIds: [] }],
-  ]);
+  const buckets: Record<'discover' | 'create' | 'typed' | 'metadata' | 'repeating', NamespaceJob> = {
+    discover: { id: 'discover', title: 'Discover and inspect', operationIds: [] },
+    create: { id: 'create', title: 'Create, wrap, and place', operationIds: [] },
+    typed: { id: 'typed', title: 'Values and typed controls', operationIds: [] },
+    metadata: { id: 'metadata', title: 'Locking, metadata, and XML binding', operationIds: [] },
+    repeating: { id: 'repeating', title: 'Repeating sections and groups', operationIds: [] },
+  };
 
   for (const operationId of operationIds) {
     const bucket = contentControlReads.has(operationId)
@@ -55,10 +55,10 @@ export function getNamespaceJobs(namespace: string, operationIds: string[]): Nam
               operationId.endsWith('clearContent')
             ? 'typed'
             : 'create';
-    buckets.get(bucket)!.operationIds.push(operationId);
+    buckets[bucket].operationIds.push(operationId);
   }
 
-  return [...buckets.values()].filter((job) => job.operationIds.length > 0);
+  return Object.values(buckets).filter((job) => job.operationIds.length > 0);
 }
 
 export const featuredInputFields: Record<string, string[]> = {

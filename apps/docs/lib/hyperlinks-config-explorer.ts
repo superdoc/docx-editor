@@ -1,5 +1,6 @@
 import generatedHyperlinksConfig from '@/generated/hyperlinks-config-reference.json';
 import type { ConfigExplorerData, ConfigField } from './config-explorer';
+import { requirePresentation } from './config-presentation';
 import type { HyperlinksConfig } from 'superdoc';
 
 type HyperlinksPresentation = {
@@ -21,8 +22,6 @@ const presentation = {
   },
 } satisfies Record<keyof HyperlinksConfig, HyperlinksPresentation>;
 
-const generated = generatedHyperlinksConfig as ConfigExplorerData;
-
 export const hyperlinksConfigExplorer: ConfigExplorerData = {
   id: 'hyperlinks-config',
   name: 'HyperlinksConfig',
@@ -31,11 +30,9 @@ export const hyperlinksConfigExplorer: ConfigExplorerData = {
   path: ['hyperlinks'],
   copyMode: 'selected-field',
   groups: [{ id: 'behavior', label: 'Behavior' }],
-  fields: generated.fields.map(presentField),
+  fields: generatedHyperlinksConfig.fields.map(presentField),
 };
 
 function presentField(field: ConfigField): ConfigField {
-  const fieldPresentation = presentation[field.name as keyof HyperlinksConfig];
-  if (!fieldPresentation) throw new Error(`${field.name} is missing its Hyperlinks reference presentation.`);
-  return { ...field, ...fieldPresentation };
+  return { ...field, ...requirePresentation(presentation, field, 'Hyperlinks') };
 }

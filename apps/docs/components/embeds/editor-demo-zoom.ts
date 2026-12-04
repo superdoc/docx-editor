@@ -2,15 +2,10 @@ import type { SuperDocInstance } from './superdoc-runtime';
 
 export const EDITOR_DEMO_FIT_WIDTH_PADDING = 2;
 
-type PageMetricsReader = {
-  getSnapshot?: () => { pages?: readonly { base?: { widthPx?: number } }[] };
-};
-
 export function fitRuntimeEditorToWidth(instance: SuperDocInstance) {
-  const pageMetrics = (instance.activeEditor as { pageMetrics?: PageMetricsReader } | null)?.pageMetrics;
-  const pageWidths = pageMetrics
-    ?.getSnapshot?.()
-    .pages?.map((page) => page.base?.widthPx)
+  const pageWidths = instance.activeEditor?.pageMetrics
+    ?.getSnapshot()
+    .pages.map((page) => page.base.widthPx)
     .filter((width): width is number => typeof width === 'number' && Number.isFinite(width) && width > 0);
   const documentWidth = pageWidths?.length ? Math.max(...pageWidths) : null;
   const availableWidth = instance.getViewportMetrics()?.availableWidth;

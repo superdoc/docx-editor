@@ -56,7 +56,7 @@ async function replaceDocument(file: File) {
   showLoading();
   try {
     const result = await superdoc.replaceFile(file);
-    const state = result && typeof result === 'object' ? (result as { state?: unknown }).state : undefined;
+    const state = typeof result === 'object' && result !== null && 'state' in result ? result.state : undefined;
     const replaced = state === undefined || state === null || state === 'review-ready' || state === 'editing-ready';
     if (!replaced) throw new Error('SuperDoc could not replace the document.');
     showEditor();

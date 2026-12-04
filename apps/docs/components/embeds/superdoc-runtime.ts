@@ -66,11 +66,8 @@ export function loadUIModule() {
 
   uiModulePromise = import(/* webpackIgnore: true */ uiModuleUrl)
     .then((module: unknown) => {
-      const candidate = module as Partial<SuperDocUIModule>;
-      if (typeof candidate.createSuperDocUI !== 'function') {
-        throw new Error('The SuperDoc UI module did not initialize.');
-      }
-      return candidate as SuperDocUIModule;
+      if (!isSuperDocUIModule(module)) throw new Error('The SuperDoc UI module did not initialize.');
+      return module;
     })
     .catch((error: unknown) => {
       uiModulePromise = null;
@@ -78,4 +75,13 @@ export function loadUIModule() {
     });
 
   return uiModulePromise;
+}
+
+function isSuperDocUIModule(module: unknown): module is SuperDocUIModule {
+  return (
+    typeof module === 'object' &&
+    module !== null &&
+    'createSuperDocUI' in module &&
+    typeof module.createSuperDocUI === 'function'
+  );
 }

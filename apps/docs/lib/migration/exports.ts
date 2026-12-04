@@ -120,17 +120,18 @@ export function collectFeaturesByStatus(source: string, status: string): Set<str
 }
 
 export async function readCodeSubpaths(packageJsonPath: string): Promise<string[]> {
-  const manifest = JSON.parse(await readFile(packageJsonPath, 'utf8')) as {
-    exports?: Record<string, unknown>;
-  };
-  return Object.keys(manifest.exports ?? {})
+  const manifest = await readManifest(packageJsonPath);
+  const exports = 'exports' in manifest ? manifest.exports : undefined;
+  return Object.keys(typeof exports === 'object' && exports !== null ? exports : {})
     .filter((subpath) => !NON_CODE_SUBPATHS.has(subpath))
     .sort();
 }
 
 export async function readPackageVersion(packageJsonPath: string): Promise<string> {
-  const manifest = JSON.parse(await readFile(packageJsonPath, 'utf8')) as { version?: string };
-  if (!manifest.version) throw new Error(`No version field in ${packageJsonPath}`);
+  const manifest = await readManifest(packageJsonPath);
+  if (!('version' in manifest) || typeof manifest.version !== 'string' || !manifest.version) {
+    throw new Error(`No version field in ${packageJsonPath}`);
+  }
   return manifest.version;
 }
 
@@ -144,4 +145,10 @@ export async function readSurvivingSurface(packageJsonPath: string, entryPath: s
     runtimeExports: parseRuntimeExports(await readFile(entryPath, 'utf8')),
     codeSubpaths: await readCodeSubpaths(packageJsonPath),
   };
+}
+
+async function readManifest(packageJsonPath: string): Promise<object> {
+  const manifest: unknown = JSON.parse(await readFile(packageJsonPath, 'utf8'));
+  if (typeof manifest !== 'object' || manifest === null) throw new Error(`${packageJsonPath} is not a JSON object.`);
+  return manifest;
 }

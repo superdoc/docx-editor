@@ -74,10 +74,8 @@ export function CollaborationDemo({ presence = false, access = false }: { presen
   function fit() {
     const widths = editors.current.flatMap((editor, index) => {
       const mount = index === 0 ? alex.current : sam.current;
-      const metrics = editor.activeEditor?.pageMetrics as
-        | { getSnapshot(): { pages: ReadonlyArray<{ base: { widthPx: number } }> } }
-        | undefined;
-      if (typeof metrics?.getSnapshot !== 'function') return [];
+      const metrics = editor.activeEditor?.pageMetrics;
+      if (!metrics) return [];
       const widest = metrics.getSnapshot().pages.reduce((width, page) => Math.max(width, page.base.widthPx), 0);
       return mount && widest ? [(mount.clientWidth / widest) * 100] : [];
     });
@@ -204,9 +202,11 @@ export function CollaborationDemo({ presence = false, access = false }: { presen
             resultUrl.protocol = resultUrl.protocol === 'wss:' ? 'https:' : 'http:';
             resultUrl.searchParams.set('attempt', attemptId);
             const result = await fetch(resultUrl, { signal: AbortSignal.timeout(3000) })
-              .then(async (response) => (response.ok ? (response.json() as Promise<{ denied?: boolean }>) : null))
+              .then(async (response): Promise<unknown> => (response.ok ? response.json() : null))
               .catch(() => null);
-            if (result?.denied === true) throw new DemoAccessDenied();
+            if (typeof result === 'object' && result !== null && 'denied' in result && result.denied === true) {
+              throw new DemoAccessDenied();
+            }
           }
           throw error;
         }

@@ -82,7 +82,8 @@ function ContextMenuEditor() {
     if (!menu) return;
 
     const handleOutsidePointer = (event: PointerEvent) => {
-      if (!menuRef.current?.contains(event.target as Node)) closeMenu(false);
+      if (event.target instanceof Node && menuRef.current?.contains(event.target)) return;
+      closeMenu(false);
     };
     const handleViewportChange = () => closeMenu(false);
 
@@ -165,7 +166,7 @@ function ContextMenuEditor() {
 
     event.preventDefault();
     const items = Array.from(menuRef.current?.querySelectorAll<HTMLButtonElement>('button:not(:disabled)') ?? []);
-    const current = items.indexOf(document.activeElement as HTMLButtonElement);
+    const current = items.findIndex((item) => item === document.activeElement);
     const direction = event.key === 'ArrowDown' ? 1 : -1;
     items[(current + direction + items.length) % items.length]?.focus();
   }

@@ -22,8 +22,8 @@ export type ExplorerRow = {
   searchText: string;
 };
 
-export type ExplorerFacet = {
-  id: string;
+export type ExplorerFacet<Id extends string = string> = {
+  id: Id;
   label: string;
   count: number;
 };
@@ -57,13 +57,14 @@ function toRow(entry: MigrationEntry): ExplorerRow {
 export const EXPLORER_ROWS: ExplorerRow[] = MIGRATION_CATALOG.entries.map(toRow);
 
 export function buildFacets(rows: readonly ExplorerRow[]): {
-  failureModes: ExplorerFacet[];
-  dispositions: ExplorerFacet[];
+  failureModes: ExplorerFacet<MigrationFailureMode>[];
+  dispositions: ExplorerFacet<MigrationDisposition>[];
 } {
-  const countBy = <T extends string>(pick: (row: ExplorerRow) => T, labels: Record<T, string>): ExplorerFacet[] =>
-    (Object.keys(labels) as T[])
-      .map((key) => ({ id: key, label: labels[key], count: rows.filter((row) => pick(row) === key).length }))
-      .filter((facet) => facet.count > 0);
+  const countBy = <T extends string>(pick: (row: ExplorerRow) => T, labels: Record<T, string>): ExplorerFacet<T>[] =>
+    Object.entries<string>(labels).flatMap(([key, label]) => {
+      const matching = rows.filter((row) => pick(row) === key);
+      return matching[0] ? [{ id: pick(matching[0]), label, count: matching.length }] : [];
+    });
 
   return {
     failureModes: countBy((row) => row.failureMode, FAILURE_MODE_LABELS),

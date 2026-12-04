@@ -64,14 +64,8 @@ export function CustomBoldDemo({ variant = 'standalone' }: CustomBoldDemoProps) 
 
   const connectFitToWidth = useCallback((instance: SuperDocInstance) => {
     const mount = mountRef.current;
-    const editor = instance.activeEditor as { pageMetrics?: unknown } | null;
-    const metrics = editor?.pageMetrics as
-      | {
-          getSnapshot(): { pages: ReadonlyArray<{ base: { widthPx: number } }> };
-          subscribe(fn: () => void): () => void;
-        }
-      | undefined;
-    if (!mount || typeof metrics?.getSnapshot !== 'function' || fitCleanupRef.current) return;
+    const metrics = instance.activeEditor?.pageMetrics;
+    if (!mount || !metrics || fitCleanupRef.current) return;
 
     const applyFit = () => {
       const widest = metrics.getSnapshot().pages.reduce((w, page) => Math.max(w, page.base.widthPx), 0);

@@ -1,7 +1,7 @@
 import referenceModel from '@/generated/document-api-reference.json';
 import type { DocumentApiReferenceModel, ReferenceGroup, ReferenceOperation, ReferenceOperationSummary } from './types';
 
-const model = referenceModel as DocumentApiReferenceModel;
+const model: DocumentApiReferenceModel = referenceModel;
 
 export function getReferenceModel() {
   return model;

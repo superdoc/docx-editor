@@ -20,9 +20,10 @@ export type DemoOptions = {
   component: string;
   runtime: (window: Window) => unknown;
   fakes?: Fakes;
+  props?: Record<string, unknown>;
 };
 
-function isComponent(value: unknown): value is () => ReactNode {
+function isComponent(value: unknown): value is (props: Record<string, unknown>) => ReactNode {
   return typeof value === 'function';
 }
 
@@ -53,7 +54,7 @@ export async function openDemo(t: TestContext, options: DemoOptions): Promise<De
     await interact(() => root.unmount());
     await window.happyDOM.close();
   };
-  await interact(() => root.render(createElement(Component)));
+  await interact(() => root.render(createElement(Component, options.props)));
   const document = window.document;
   return {
     window,

@@ -80,13 +80,13 @@ const superdoc = new SuperDoc({
           enabled: settled && hasCaret && documentMode !== 'viewing',
           active: false,
           supported: true,
-          reason: !settled
-            ? 'not-ready'
+          ...(!settled
+            ? { reason: 'not-ready' }
             : !hasCaret
-              ? 'selection-required'
+              ? { reason: 'selection-required' }
               : documentMode === 'viewing'
-                ? 'document-readonly'
-                : undefined,
+                ? { reason: 'document-readonly' }
+                : {}),
         };
       },
       execute: ({ payload, insertText }) => (payload?.text ? insertText(payload.text) : false),

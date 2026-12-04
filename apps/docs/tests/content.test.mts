@@ -921,7 +921,6 @@ test('the tracked-change guide uses the real built-in review controls', async ()
   assert.match(example, /documentMode: 'suggesting'/u);
   assert.match(page, /reviewOptions/u);
 
-  assert.match(demo, /preset === 'tracked-review'[\s\S]*getPinnedFocusedToolbarOptions/u);
   assert.match(demo, /acceptTrackedChangeBySelection/u);
   assert.match(demo, /rejectTrackedChangeOnSelection/u);
   assert.match(demo, /Reset the review sample/u);
@@ -4037,12 +4036,6 @@ test('the built-in Editor demos keep focused controls and restart-safe configura
   assert.match(demo, /customItems:\s*\[\s*\{\s*type: 'button',\s*id: 'addReviewNote',\s*region: 'center'/u);
   assert.match(demo, /onSelect: \(\{ insertText \}\) => insertText\('Review note: '\)/u);
   assert.doesNotMatch(demo, /customButtons:/u);
-  assert.match(demo, /getPinnedFocusedToolbarOptions\(builtInToolbar!, \{ left: \['search'\] \}\)/u);
-  assert.match(
-    demo,
-    /search:\s*\{\s*replaceEnabled: initialReplaceControls,\s*includeDeletedText: initialIncludeTrackedDeletions,/u,
-  );
-  assert.match(demo, /toolbar: getPinnedToolbarOptions\(initialToolbarStrategy, builtInToolbar!\)/u);
   assert.match(
     demo,
     /interaction:\s+preset === 'comments' \? \{ comments: \{ level: initialCommentsLevel \} \} : undefined/u,
@@ -4085,6 +4078,122 @@ test('the built-in Editor demos keep focused controls and restart-safe configura
   assert.match(demo, /label='Ruler'[\s\S]*label='Measurements'/u);
   assert.match(demo, /label='Replace controls'/u);
   assert.match(demo, /label='Tracked deletions'/u);
+});
+
+test('the built-in Editor demos pin each toolbar preset to the toolbar mount', async (t) => {
+  const pinnedItems = {
+    left: ['undo', 'redo'],
+    center: ['bold', 'italic', 'underline', 'link'],
+    right: ['documentMode', 'zoom', 'overflow'],
+  };
+  const presets = [
+    ['search', { left: ['search'] }],
+    ['hyperlinks', { center: ['link'] }],
+    ['tracked-review', { left: ['acceptTrackedChangeBySelection', 'rejectTrackedChangeOnSelection'] }],
+    ['toolbar', pinnedItems],
+  ] as const;
+  for (const [preset, groups] of presets) {
+    await t.test(preset, async (attempt) => {
+      const configs: unknown[] = [];
+      class Runtime {
+        static BlankDOCX = 'blank.docx';
+        constructor(options: unknown) {
+          configs.push(options);
+          throw new Error('The test stops after reading the configuration.');
+        }
+      }
+      const page = await openDemo(attempt, {
+        url: editorDemoUrl,
+        component: 'EditorDemo',
+        props: { preset },
+        runtime: () => Runtime,
+        fakes: {
+          './superdoc-runtime': {
+            loadRuntime: async () => Runtime,
+            loadUIModule: async () => ({ createSuperDocUI() {} }),
+          },
+        },
+      });
+      await page.waitFor(() => configs.length > 0, `the ${preset} demo to configure SuperDoc`);
+      const ui = record(record(configs[0], 'SuperDoc options').ui, 'ui');
+      assert.deepEqual(ui.toolbar, {
+        container: page.query('.sd-editor-demo-built-in-toolbar'),
+        responsiveToContainer: true,
+        groups,
+      });
+      if (preset === 'search') assert.deepEqual(ui.search, { replaceEnabled: true, includeDeletedText: false });
+    });
+  }
+});
+
+test('the built-in Editor demos remount SuperDoc with each changed search and toolbar choice', async (t) => {
+  const openReadyDemo = async (attempt: TestContext, preset: string) => {
+    const configs: JsonRecord[] = [];
+    const observer = { observe: () => () => {} };
+    class Runtime {
+      static BlankDOCX = 'blank.docx';
+      config = { documentMode: 'editing' };
+      constructor(options: unknown) {
+        const config = record(options, 'SuperDoc options');
+        configs.push(config);
+        const ready = config.onReady;
+        assert.ok(typeof ready === 'function', 'the demo must wait for onReady');
+        queueMicrotask(() => ready({ superdoc: this }));
+      }
+      async export() {
+        return new Blob(['docx']);
+      }
+      destroy() {}
+    }
+    const page = await openDemo(attempt, {
+      url: editorDemoUrl,
+      component: 'EditorDemo',
+      props: { preset, title: preset },
+      runtime: () => Runtime,
+      fakes: {
+        './superdoc-runtime': {
+          loadRuntime: async () => Runtime,
+          loadUIModule: async () => ({
+            createSuperDocUI: () => ({
+              commands: { get: () => observer },
+              trackChanges: observer,
+              zoom: observer,
+              destroy() {},
+            }),
+          }),
+        },
+      },
+    });
+    const choose = async (option: string) => {
+      const mounts = configs.length;
+      await page.waitFor(() => !page.button(option).disabled, `the ${option} choice to be ready`);
+      await page.settle(() => page.button(option).click());
+      await page.waitFor(() => configs.length > mounts, `the ${option} choice to remount SuperDoc`);
+      return record(configs.at(-1)?.ui, 'ui');
+    };
+    return { choose, toolbar: page.query('.sd-editor-demo-built-in-toolbar') };
+  };
+
+  await t.test('search', async (attempt) => {
+    const { choose } = await openReadyDemo(attempt, 'search');
+    assert.deepEqual((await choose('Hide')).search, { replaceEnabled: false, includeDeletedText: false });
+    assert.deepEqual((await choose('Include')).search, { replaceEnabled: false, includeDeletedText: true });
+  });
+
+  await t.test('toolbar', async (attempt) => {
+    const { choose, toolbar } = await openReadyDemo(attempt, 'toolbar');
+    assert.deepEqual((await choose('Remove')).toolbar, {
+      container: toolbar,
+      responsiveToContainer: true,
+      excludeItems: ['bold', 'italic'],
+    });
+    const added = record((await choose('Add')).toolbar, 'toolbar');
+    assert.equal(added.container, toolbar);
+    assert.deepEqual(
+      list(added.customItems, 'customItems').map((item) => record(item, 'custom item').id),
+      ['addReviewNote'],
+    );
+  });
 });
 
 test('the shared Editor demo fit-width helper uses V2 base page metrics', async () => {

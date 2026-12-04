@@ -19,19 +19,6 @@ const initialZoom = {
 
 type DemoState = 'loading' | 'ready' | 'error';
 
-type PageMetricsHandle = {
-  getSnapshot(): { pages: ReadonlyArray<{ base: { widthPx: number } }> };
-  subscribe(listener: () => void): () => void;
-};
-
-function getPageMetrics(instance: SuperDocInstance): PageMetricsHandle | null {
-  const candidate = (instance.activeEditor as { pageMetrics?: unknown } | null)?.pageMetrics;
-  if (!candidate || typeof candidate !== 'object') return null;
-  const metrics = candidate as Partial<PageMetricsHandle>;
-  if (typeof metrics.getSnapshot !== 'function' || typeof metrics.subscribe !== 'function') return null;
-  return metrics as PageMetricsHandle;
-}
-
 export function ClauseLibraryDemo() {
   const demoRef = useRef<HTMLElement>(null);
   const mountRef = useRef<HTMLDivElement>(null);
@@ -65,7 +52,7 @@ export function ClauseLibraryDemo() {
 
   function connectFitToWidth(instance: SuperDocInstance) {
     const mount = mountRef.current;
-    const metrics = getPageMetrics(instance);
+    const metrics = instance.activeEditor?.pageMetrics;
     if (!mount || !metrics) return;
 
     const fit = () => {

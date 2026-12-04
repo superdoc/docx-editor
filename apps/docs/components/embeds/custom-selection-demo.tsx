@@ -40,16 +40,20 @@ type ReviewFinding = {
 
 function isReviewFindingPayload(value: unknown): value is ReviewFindingPayload {
   if (typeof value !== 'object' || value === null) return false;
-  const candidate = value as Partial<ReviewFindingPayload>;
   return (
-    candidate.kind === 'risk' &&
-    typeof candidate.question === 'string' &&
-    typeof candidate.quote === 'string' &&
-    typeof candidate.summary === 'string' &&
-    (candidate.suggestedText === undefined || typeof candidate.suggestedText === 'string') &&
-    (candidate.suggestionStatus === undefined ||
-      candidate.suggestionStatus === 'pending' ||
-      candidate.suggestionStatus === 'created')
+    'kind' in value &&
+    value.kind === 'risk' &&
+    'question' in value &&
+    typeof value.question === 'string' &&
+    'quote' in value &&
+    typeof value.quote === 'string' &&
+    'summary' in value &&
+    typeof value.summary === 'string' &&
+    (!('suggestedText' in value) || value.suggestedText === undefined || typeof value.suggestedText === 'string') &&
+    (!('suggestionStatus' in value) ||
+      value.suggestionStatus === undefined ||
+      value.suggestionStatus === 'pending' ||
+      value.suggestionStatus === 'created')
   );
 }
 

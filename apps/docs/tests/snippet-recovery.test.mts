@@ -465,6 +465,16 @@ test('the React export guard runs each export example only while the editor has 
 const versionHistory = () =>
   importWithFakes(editorSnippet('editor-version-history.ts'), { superdoc: { DOCX: 'application/docx' } });
 
+test('listed versions carry restoredFromVersionId only when the backend sends one', async (t) => {
+  const versions = [
+    { id: 'version-1', createdAt: '2026-01-01', createdBy: 'reader' },
+    { id: 'version-2', createdAt: '2026-01-02', createdBy: 'reader', restoredFromVersionId: 'version-1' },
+  ];
+  setGlobals(t, { fetch: async () => Response.json(versions) });
+  const listVersions = exported(await versionHistory(), 'listVersions');
+  assert.deepEqual(await listVersions(), versions);
+});
+
 test('version saves reject a stale base and preserve its conflict message', async (t) => {
   const requests: Array<{ url: string; options?: FakeRequestInit }> = [];
   setGlobals(t, {

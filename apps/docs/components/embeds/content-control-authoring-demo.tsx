@@ -19,19 +19,6 @@ const initialZoom = {
 
 type DemoState = 'loading' | 'ready' | 'error';
 
-type PageMetricsHandle = {
-  getSnapshot(): { pages: ReadonlyArray<{ base: { widthPx: number } }> };
-  subscribe(listener: () => void): () => void;
-};
-
-function getPageMetrics(instance: SuperDocInstance): PageMetricsHandle | null {
-  const candidate = (instance.activeEditor as { pageMetrics?: unknown } | null)?.pageMetrics;
-  if (!candidate || typeof candidate !== 'object') return null;
-  const metrics = candidate as Partial<PageMetricsHandle>;
-  if (typeof metrics.getSnapshot !== 'function' || typeof metrics.subscribe !== 'function') return null;
-  return metrics as PageMetricsHandle;
-}
-
 function failureMessage(error: unknown) {
   return error instanceof Error ? error.message : 'The field could not be added.';
 }
@@ -82,7 +69,7 @@ export function ContentControlAuthoringDemo() {
 
   function connectFitToWidth(instance: SuperDocInstance) {
     const mount = mountRef.current;
-    const metrics = getPageMetrics(instance);
+    const metrics = instance.activeEditor?.pageMetrics;
     if (!mount || !metrics) return;
 
     const fit = () => {

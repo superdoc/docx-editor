@@ -60,7 +60,7 @@ export function MigrationExplorer() {
               type='button'
               className={styles.chip}
               aria-pressed={failureMode === facet.id}
-              onClick={() => setFailureMode(failureMode === facet.id ? null : (facet.id as MigrationFailureMode))}
+              onClick={() => setFailureMode(failureMode === facet.id ? null : facet.id)}
             >
               {facet.label}
               <span className={styles.count}>{facet.count}</span>
@@ -76,7 +76,7 @@ export function MigrationExplorer() {
               type='button'
               className={styles.chip}
               aria-pressed={disposition === facet.id}
-              onClick={() => setDisposition(disposition === facet.id ? null : (facet.id as MigrationDisposition))}
+              onClick={() => setDisposition(disposition === facet.id ? null : facet.id)}
             >
               {facet.label}
               <span className={styles.count}>{facet.count}</span>

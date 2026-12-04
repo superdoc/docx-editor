@@ -1,4 +1,5 @@
 import type { ConfigExplorerData, ConfigField, ConfigFieldExample } from './config-explorer';
+import { findPresentation } from './config-presentation';
 import generatedProofingConfig from '@/generated/proofing-config-reference.json';
 import type { ProofingConfig } from 'superdoc';
 
@@ -76,12 +77,10 @@ const presentation = {
   },
 } satisfies Partial<Record<ProofingFieldName, ProofingPresentation>>;
 
-const generated = generatedProofingConfig as ConfigExplorerData;
-
 export const proofingConfigExplorer: ConfigExplorerData = {
-  ...generated,
-  fields: generated.fields.map((field): ConfigField => {
-    const details = presentation[field.name as keyof typeof presentation];
+  ...generatedProofingConfig,
+  fields: generatedProofingConfig.fields.map((field): ConfigField => {
+    const details = findPresentation<ProofingPresentation>(presentation, field.name);
     if (!details) return { ...field, group: 'other' };
     return { ...field, ...details };
   }),

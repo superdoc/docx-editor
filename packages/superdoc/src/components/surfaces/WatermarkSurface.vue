@@ -9,6 +9,7 @@ import { fileToDataUri, IMAGE_PICKER_ACCEPT, isSupportedImageFile } from '../../
 import { ENGLISH_WATERMARK_STRINGS, type WatermarkStrings } from '../../public/ui/watermark-strings.js';
 import { uiLangFor } from '../../core/i18n/ui-lang.js';
 import FormButton from '@superdoc/common/components/ui/FormButton.vue';
+import FormTextInput from '@superdoc/common/components/ui/FormTextInput.vue';
 import Icon from '@superdoc/common/components/ui/Icon.vue';
 
 const props = withDefaults(
@@ -164,9 +165,9 @@ onBeforeUnmount(() => {
   <form class="sd-watermark sd-dialog-content" :lang="uiLang.surface" @submit.prevent="apply">
     <header class="sd-watermark__header sd-dialog-header">
       <h2 :id="titleId">{{ t('watermark.dialogTitle') }}</h2>
-      <button type="button" class="sd-dialog-close" :aria-label="t('watermark.closeAriaLabel')" @click="close">
+      <FormButton variant="icon" class="sd-dialog-close" :aria-label="t('watermark.closeAriaLabel')" @click="close">
         <Icon id="close" :size="16" />
-      </button>
+      </FormButton>
     </header>
     <div class="sd-watermark__body">
       <div class="sd-watermark__settings">
@@ -255,10 +256,10 @@ onBeforeUnmount(() => {
           <template v-if="snapshot.draft.kind === 'text'">
             <label class="sd-watermark__field">
               <span>{{ t('watermark.textField') }}</span>
-              <input
+              <FormTextInput
+                variant="bare"
                 :aria-label="t('watermark.textAriaLabel')"
-                type="text"
-                :value="snapshot.draft.text"
+                :model-value="snapshot.draft.text"
                 @input="patch({ text: ($event.target as HTMLInputElement).value })"
               />
             </label>
@@ -303,22 +304,22 @@ onBeforeUnmount(() => {
                 </datalist>
               </label>
               <div class="sd-watermark__styles">
-                <button
-                  type="button"
+                <FormButton
+                  variant="text"
                   :aria-label="t('watermark.bold')"
                   :aria-pressed="snapshot.draft.bold"
                   @click="patch({ bold: !snapshot.draft.bold })"
                 >
                   <b>B</b>
-                </button>
-                <button
-                  type="button"
+                </FormButton>
+                <FormButton
+                  variant="text"
                   :aria-label="t('watermark.italic')"
                   :aria-pressed="snapshot.draft.italic"
                   @click="patch({ italic: !snapshot.draft.italic })"
                 >
                   <i>I</i>
-                </button>
+                </FormButton>
               </div>
             </div>
             <label class="sd-watermark__field sd-watermark__font-color">
@@ -330,10 +331,10 @@ onBeforeUnmount(() => {
                   :value="snapshot.draft.color"
                   @input="patch({ color: ($event.target as HTMLInputElement).value })"
                 />
-                <input
-                  type="text"
+                <FormTextInput
+                  variant="bare"
                   :aria-label="t('watermark.fontColor')"
-                  :value="snapshot.draft.color"
+                  :model-value="snapshot.draft.color"
                   spellcheck="false"
                   @input="patch({ color: ($event.target as HTMLInputElement).value })"
                 />

@@ -3,6 +3,8 @@ import { ref, onMounted, computed } from 'vue';
 import type { PropType } from 'vue';
 import type { FindReplaceHandle, SurfaceComponentProps, SurfaceMode, SurfaceRequest } from '../../core/types/index.js';
 import { useUiLang } from '../../composables/use-ui-lang.js';
+import FormButton from '@superdoc/common/components/ui/FormButton.vue';
+import FormTextInput from '@superdoc/common/components/ui/FormTextInput.vue';
 import Icon from '@superdoc/common/components/ui/Icon.vue';
 
 const props = defineProps({
@@ -15,7 +17,7 @@ const props = defineProps({
 });
 
 const uiLang = useUiLang();
-const findInputRef = ref<HTMLInputElement | null>(null);
+const findInputRef = ref<InstanceType<typeof FormTextInput> | null>(null);
 
 const replaceDisabled = computed(() => {
   const fr = props.findReplace;
@@ -89,7 +91,7 @@ function collectScrollableAncestors(element: HTMLElement) {
 }
 
 function focusFindInput() {
-  const input = findInputRef.value;
+  const input = findInputRef.value?.input;
   if (!input) return;
   // SD-3045: Focusing an off-screen element makes the browser scroll it back into view.
   const scrollables = collectScrollableAncestors(input);
@@ -109,9 +111,9 @@ onMounted(() => {
 <template>
   <div class="sd-find-replace" :lang="uiLang.surface" @keydown.esc.stop="handleClose">
     <div class="sd-find-replace__row">
-      <button
+      <FormButton
         v-if="showReplaceControls"
-        type="button"
+        variant="icon"
         class="sd-find-replace__btn sd-find-replace__btn--expander"
         :class="{ 'sd-find-replace__btn--expander-open': findReplace.showReplace.value }"
         :title="findReplace.texts.toggleReplaceLabel"
@@ -120,15 +122,15 @@ onMounted(() => {
         @click="findReplace.showReplace.value = !findReplace.showReplace.value"
       >
         <Icon id="find-toggle-replace" :size="14" class="sd-find-replace__expander-icon" />
-      </button>
+      </FormButton>
 
       <div class="sd-find-replace__field" :class="{ 'sd-find-replace__field--error': searchErrorText }">
         <Icon id="find-search" :size="15" class="sd-find-replace__search-icon" />
-        <input
+        <FormTextInput
           ref="findInputRef"
-          :value="findReplace.findQuery.value"
+          variant="bare"
+          :model-value="findReplace.findQuery.value"
           @input="handleFindInput"
-          type="text"
           class="sd-find-replace__input sd-find-replace__input--search"
           spellcheck="false"
           data-sd-autofocus
@@ -139,8 +141,8 @@ onMounted(() => {
         <span v-if="findReplace.findQuery.value && !searchErrorText" class="sd-find-replace__count">{{
           findReplace.matchLabel.value
         }}</span>
-        <button
-          type="button"
+        <FormButton
+          variant="text"
           class="sd-find-replace__btn sd-find-replace__btn--toggle"
           :class="{ 'sd-find-replace__btn--active': findReplace.caseSensitive.value }"
           :title="findReplace.texts.matchCaseAriaLabel"
@@ -150,10 +152,10 @@ onMounted(() => {
           @click="findReplace.caseSensitive.value = !findReplace.caseSensitive.value"
         >
           {{ findReplace.texts.matchCaseLabel }}
-        </button>
-        <button
+        </FormButton>
+        <FormButton
           v-if="showIgnoreDiacritics"
-          type="button"
+          variant="text"
           class="sd-find-replace__btn sd-find-replace__btn--toggle"
           :class="{ 'sd-find-replace__btn--active': findReplace.ignoreDiacritics.value }"
           :title="findReplace.texts.ignoreDiacriticsAriaLabel"
@@ -163,10 +165,10 @@ onMounted(() => {
           @click="findReplace.ignoreDiacritics.value = !findReplace.ignoreDiacritics.value"
         >
           {{ findReplace.texts.ignoreDiacriticsLabel }}
-        </button>
-        <button
+        </FormButton>
+        <FormButton
           v-if="showRegexToggle"
-          type="button"
+          variant="text"
           class="sd-find-replace__btn sd-find-replace__btn--toggle"
           :class="{ 'sd-find-replace__btn--active': findReplace.regex.value }"
           :title="findReplace.texts.regexAriaLabel"
@@ -176,12 +178,12 @@ onMounted(() => {
           @click="findReplace.regex.value = !findReplace.regex.value"
         >
           {{ findReplace.texts.regexLabel }}
-        </button>
+        </FormButton>
       </div>
 
       <div class="sd-find-replace__nav">
-        <button
-          type="button"
+        <FormButton
+          variant="icon"
           class="sd-find-replace__btn sd-find-replace__btn--icon"
           :disabled="!findReplace.hasMatches.value"
           :title="findReplace.texts.previousMatchLabel"
@@ -189,9 +191,9 @@ onMounted(() => {
           @click="handleGoPrev()"
         >
           <Icon id="find-previous" :size="16" />
-        </button>
-        <button
-          type="button"
+        </FormButton>
+        <FormButton
+          variant="icon"
           class="sd-find-replace__btn sd-find-replace__btn--icon"
           :disabled="!findReplace.hasMatches.value"
           :title="findReplace.texts.nextMatchLabel"
@@ -199,27 +201,27 @@ onMounted(() => {
           @click="handleGoNext()"
         >
           <Icon id="find-next" :size="16" />
-        </button>
+        </FormButton>
         <span class="sd-find-replace__divider" aria-hidden="true"></span>
-        <button
-          type="button"
+        <FormButton
+          variant="icon"
           class="sd-find-replace__btn sd-find-replace__btn--icon"
           :title="findReplace.texts.closeLabel"
           :aria-label="findReplace.texts.closeAriaLabel"
           @click="handleClose"
         >
           <Icon id="find-close" :size="16" />
-        </button>
+        </FormButton>
       </div>
     </div>
 
     <div v-if="findReplace.showReplace.value && showReplaceControls" class="sd-find-replace__row">
       <span class="sd-find-replace__row-indent" aria-hidden="true"></span>
       <div class="sd-find-replace__field">
-        <input
-          :value="findReplace.replaceText.value"
+        <FormTextInput
+          variant="bare"
+          :model-value="findReplace.replaceText.value"
           @input="handleReplaceInput"
-          type="text"
           class="sd-find-replace__input"
           spellcheck="false"
           :placeholder="findReplace.texts.replacePlaceholder"
@@ -229,24 +231,24 @@ onMounted(() => {
       </div>
 
       <div class="sd-find-replace__nav sd-find-replace__nav--actions">
-        <button
-          type="button"
+        <FormButton
+          variant="pill"
           class="sd-find-replace__btn sd-find-replace__btn--action"
           :disabled="replaceDisabled"
           :title="findReplace.texts.replaceLabel"
           @click="findReplace.replaceCurrent()"
         >
           {{ findReplace.texts.replaceLabel }}
-        </button>
-        <button
-          type="button"
+        </FormButton>
+        <FormButton
+          variant="pill"
           class="sd-find-replace__btn sd-find-replace__btn--action"
           :disabled="replaceAllDisabled"
           :title="findReplace.texts.replaceAllLabel"
           @click="findReplace.replaceAll()"
         >
           {{ findReplace.texts.replaceAllLabel }}
-        </button>
+        </FormButton>
       </div>
     </div>
 

@@ -8,11 +8,12 @@ const model = defineModel<string | number>({ default: '' });
 withDefaults(
   defineProps<{
     type?: 'text' | 'search' | 'number' | 'password';
+    variant?: 'default' | 'bare';
     size?: 'default' | 'compact';
     invalid?: boolean;
     inputClass?: string;
   }>(),
-  { type: 'text', size: 'default', invalid: false },
+  { type: 'text', variant: 'default', size: 'default', invalid: false },
 );
 
 const attrs = useAttrs();
@@ -32,7 +33,18 @@ defineExpose({
 </script>
 
 <template>
+  <input
+    v-if="variant === 'bare'"
+    ref="input"
+    v-model="model"
+    :type="type"
+    class="sd-bare-input"
+    :class="inputClass"
+    :aria-invalid="invalid ? 'true' : undefined"
+    v-bind="$attrs"
+  />
   <span
+    v-else
     class="sd-form-field"
     :class="{ 'sd-form-field--compact': size === 'compact', 'sd-form-field--invalid': invalid }"
     v-bind="fieldAttrs"
@@ -148,6 +160,12 @@ defineExpose({
 
 .sd-form-field__input[type='search']::-webkit-search-decoration {
   appearance: none;
+}
+
+:where(.sd-bare-input) {
+  box-sizing: border-box;
+  border: 0;
+  background: transparent;
 }
 
 @media (prefers-reduced-motion: reduce) {

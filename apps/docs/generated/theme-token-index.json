@@ -2334,6 +2334,26 @@
     ]
   },
   {
+    "name": "--sd-ui-button-pill-padding",
+    "family": "ui",
+    "status": "declared",
+    "default": "6px 16px",
+    "deprecated": null,
+    "readBy": [
+      "shared"
+    ]
+  },
+  {
+    "name": "--sd-ui-button-pill-radius",
+    "family": "ui",
+    "status": "declared",
+    "default": "9999px",
+    "deprecated": null,
+    "readBy": [
+      "shared"
+    ]
+  },
+  {
     "name": "--sd-ui-button-primary-bg",
     "family": "ui",
     "status": "fallback-only",

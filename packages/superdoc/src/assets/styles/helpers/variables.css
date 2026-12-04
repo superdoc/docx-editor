@@ -444,6 +444,8 @@
   --sd-ui-button-compact-radius: 5px;
   --sd-ui-button-compact-font-size: 12.5px;
   --sd-ui-button-compact-font-weight: 400;
+  --sd-ui-button-pill-padding: 6px 16px;
+  --sd-ui-button-pill-radius: 9999px;
 
   --sd-ui-input-height: 36px;
   --sd-ui-input-padding-x: 10px;

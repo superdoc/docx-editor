@@ -11,6 +11,7 @@ import FormNumberInput from '@superdoc/common/components/ui/FormNumberInput.vue'
 import FormSegmented from '@superdoc/common/components/ui/FormSegmented.vue';
 import FormSelect from '@superdoc/common/components/ui/FormSelect.vue';
 import FormTextInput from '@superdoc/common/components/ui/FormTextInput.vue';
+import FormTextarea from '@superdoc/common/components/ui/FormTextarea.vue';
 import LinkPopover from '@superdoc/common/components/ui/LinkPopover.vue';
 import InsertTableGrid from '@superdoc/common/components/pickers/InsertTableGrid.vue';
 import PopoverLayout from '@superdoc/common/components/ui/PopoverLayout.vue';
@@ -43,6 +44,19 @@ describe('FormButton', () => {
     const button = mount(FormButton, { slots: { default: 'Cancel' } }).get('button');
     expect(button.attributes('type')).toBe('button');
     expect(button.classes()).toContain('sd-form-button--secondary');
+  });
+
+  it.each(['icon', 'pill', 'text'] as const)('renders the %s variant without the framed button classes', (variant) => {
+    const onClick = vi.fn();
+    const button = mount(FormButton, {
+      props: { variant },
+      attrs: { class: 'owner-button', onClick },
+      slots: { default: 'Go' },
+    }).get('button');
+    expect(button.classes()).toEqual([`sd-${variant}-button`, 'owner-button']);
+    expect(button.attributes('type')).toBe('button');
+    button.element.click();
+    expect(onClick).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -80,6 +94,111 @@ describe('FormTextInput', () => {
     (wrapper.vm as unknown as { focus: () => void }).focus();
     expect(document.activeElement).toBe(wrapper.get('input').element);
     wrapper.unmount();
+  });
+});
+
+describe('FormTextInput bare variant', () => {
+  it('renders the input alone with every attribute, class and listener on it', async () => {
+    const value = ref<string | number>('one');
+    const onKeydown = vi.fn();
+    const wrapper = mount(
+      defineComponent({
+        setup: () => () =>
+          h(FormTextInput, {
+            variant: 'bare',
+            modelValue: value.value,
+            'onUpdate:modelValue': (next: string | number) => (value.value = next),
+            class: 'owner-input',
+            style: 'width: 40px',
+            placeholder: 'Find',
+            onKeydown,
+          }),
+      }),
+    );
+    const input = wrapper.get('input');
+    expect(wrapper.element).toBe(input.element);
+    expect(wrapper.find('.sd-form-field').exists()).toBe(false);
+    expect(input.classes()).toEqual(['sd-bare-input', 'owner-input']);
+    expect(input.attributes('style')).toContain('width: 40px');
+    expect(input.attributes('placeholder')).toBe('Find');
+    await input.setValue('two');
+    expect(value.value).toBe('two');
+    await input.trigger('keydown', { key: 'Enter' });
+    expect(onKeydown).toHaveBeenCalledTimes(1);
+  });
+
+  it('marks an invalid bare input and adds the input class', () => {
+    const input = mount(FormTextInput, { props: { variant: 'bare', invalid: true, inputClass: 'owner-field' } }).get(
+      'input',
+    );
+    expect(input.attributes('aria-invalid')).toBe('true');
+    expect(input.classes()).toEqual(['sd-bare-input', 'owner-field']);
+  });
+
+  it('exposes the input element and focus', () => {
+    const wrapper = mount(FormTextInput, { props: { variant: 'bare' }, attachTo: document.body });
+    const exposed = wrapper.vm as unknown as { input: HTMLInputElement; focus: () => void };
+    expect(exposed.input).toBe(wrapper.get('input').element);
+    exposed.focus();
+    expect(document.activeElement).toBe(wrapper.get('input').element);
+    wrapper.unmount();
+  });
+});
+
+describe('FormTextarea', () => {
+  const sized = (element: HTMLTextAreaElement, scrollHeight: number) =>
+    Object.defineProperty(element, 'scrollHeight', { configurable: true, get: () => scrollHeight });
+
+  it('binds the value and keeps attributes, classes and listeners on the textarea', async () => {
+    const value = ref('one');
+    const onKeydown = vi.fn();
+    const wrapper = mount(
+      defineComponent({
+        setup: () => () =>
+          h(FormTextarea, {
+            modelValue: value.value,
+            'onUpdate:modelValue': (next: string) => (value.value = next),
+            class: 'owner-field',
+            rows: 4,
+            role: 'combobox',
+            onKeydown,
+          }),
+      }),
+    );
+    const textarea = wrapper.get('textarea');
+    expect(wrapper.element).toBe(textarea.element);
+    expect(textarea.classes()).toEqual(['sd-form-textarea', 'owner-field']);
+    expect(textarea.attributes('rows')).toBe('4');
+    expect(textarea.attributes('role')).toBe('combobox');
+    expect(textarea.element.value).toBe('one');
+    await textarea.setValue('two');
+    expect(value.value).toBe('two');
+    await textarea.trigger('keydown', { key: 'a' });
+    expect(onKeydown).toHaveBeenCalledTimes(1);
+  });
+
+  it('grows with its content between the minimum and maximum heights', async () => {
+    const wrapper = mount(FormTextarea, { props: { modelValue: '', minHeight: 28, maxHeight: 132 } });
+    const textarea = wrapper.get('textarea').element;
+    await nextTick();
+    await nextTick();
+    expect(textarea.style.height).toBe('28px');
+    expect(textarea.style.overflowY).toBe('hidden');
+    sized(textarea, 80);
+    await wrapper.get('textarea').setValue('two\nlines');
+    expect(textarea.style.height).toBe('80px');
+    sized(textarea, 200);
+    await wrapper.setProps({ modelValue: 'many\nmore\nlines' });
+    await nextTick();
+    expect(textarea.style.height).toBe('132px');
+    expect(textarea.style.overflowY).toBe('auto');
+  });
+
+  it('leaves the height alone without a maximum', async () => {
+    const wrapper = mount(FormTextarea, { props: { modelValue: 'text' } });
+    await nextTick();
+    await nextTick();
+    expect(wrapper.get('textarea').element.style.height).toBe('');
   });
 });
 

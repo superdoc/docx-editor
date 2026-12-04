@@ -163,6 +163,8 @@ export type KnownThemeToken =
   | '--sd-ui-button-min-height'
   | '--sd-ui-button-min-width'
   | '--sd-ui-button-padding'
+  | '--sd-ui-button-pill-padding'
+  | '--sd-ui-button-pill-radius'
   | '--sd-ui-button-primary-bg'
   | '--sd-ui-button-primary-hover-bg'
   | '--sd-ui-button-primary-text'

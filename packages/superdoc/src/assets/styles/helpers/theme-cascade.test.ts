@@ -92,6 +92,7 @@ const RADIUS_EXEMPT: Record<string, string> = {
   '--sd-ui-loader-radius': 'the loading card keeps its own shape',
   '--sd-ui-loader-progress-radius': 'the progress bar is a pill',
   '--sd-ui-menu-radius': 'no part reads it; the context menu corner is --sd-ui-menu-panel-radius',
+  '--sd-ui-button-pill-radius': 'the pill button variant is a pill',
   '--sd-ui-comments-reply-pill-radius': 'the reply prompt is a pill',
   '--sd-ui-comments-submit-radius': 'the comment submit button is a pill',
   '--sd-ui-comments-visibility-radius': 'the internal/external selector is a pill',

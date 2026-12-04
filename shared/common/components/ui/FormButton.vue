@@ -1,16 +1,24 @@
 <script setup lang="ts">
-withDefaults(
+import { computed } from 'vue';
+
+const props = withDefaults(
   defineProps<{
-    variant?: 'primary' | 'secondary';
+    variant?: 'primary' | 'secondary' | 'icon' | 'pill' | 'text';
     size?: 'default' | 'compact';
     type?: 'button' | 'submit';
   }>(),
   { variant: 'secondary', size: 'default', type: 'button' },
 );
+
+const classes = computed(() =>
+  props.variant === 'primary' || props.variant === 'secondary'
+    ? ['sd-form-button', `sd-form-button--${props.variant}`, `sd-form-button--${props.size}`]
+    : [`sd-${props.variant}-button`],
+);
 </script>
 
 <template>
-  <button :type="type" class="sd-form-button" :class="[`sd-form-button--${variant}`, `sd-form-button--${size}`]">
+  <button :type="type" :class="classes">
     <slot />
   </button>
 </template>
@@ -71,5 +79,24 @@ withDefaults(
 .sd-form-button:disabled {
   cursor: not-allowed;
   opacity: var(--sd-ui-button-disabled-opacity, 0.55);
+}
+
+:where(.sd-icon-button, .sd-pill-button, .sd-text-button) {
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+:where(.sd-icon-button) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+:where(.sd-pill-button) {
+  padding: var(--sd-ui-button-pill-padding, 6px 16px);
+  border-radius: var(--sd-ui-button-pill-radius, 9999px);
+  background: var(--sd-ui-action, #1355ff);
+  color: var(--sd-ui-action-text, #fff);
 }
 </style>

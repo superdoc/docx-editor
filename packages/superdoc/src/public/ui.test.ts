@@ -4573,6 +4573,7 @@ describe('public ui — command reason taxonomy', () => {
       paragraphOps?: Record<string, unknown>;
       queryMatch?: () => unknown;
       readEffectiveInlineUniformity?: () => unknown;
+      readSelection?: (input: unknown) => unknown;
       bold?: () => unknown;
       mode?: 'editing' | 'suggesting';
       applyResult?: () => unknown;
@@ -4726,6 +4727,7 @@ describe('public ui — command reason taxonomy', () => {
         ...(opts.readEffectiveInlineUniformity
           ? { readEffectiveInlineUniformity: opts.readEffectiveInlineUniformity }
           : {}),
+        ...(opts.readSelection ? { readSelection: opts.readSelection } : {}),
       },
       styles: { paragraph: { setStyleRef: setStyle, setStyle, clearStyle } },
       ...(opts.listStyle
@@ -6413,6 +6415,61 @@ describe('public ui — command reason taxonomy', () => {
         { offsetSpace: 'kernel' },
       ),
     );
+  });
+
+  it.each([
+    {
+      label: 'uniform subscript',
+      read: () => ({ properties: { vertAlign: { state: 'uniform', value: 'subscript' } } }),
+      expected: { vertAlign: 'subscript' },
+    },
+    {
+      label: 'uniform baseline',
+      read: () => ({ properties: { vertAlign: { state: 'uniform', value: null } } }),
+      expected: { vertAlign: 'baseline' },
+    },
+    {
+      label: 'mixed',
+      read: () => ({ properties: { vertAlign: { state: 'mixed' } } }),
+      targetProps: { verticalAlign: 'superscript' },
+      expected: {},
+    },
+    {
+      label: 'failed',
+      read: () => {
+        throw new Error('read failed');
+      },
+      expected: {},
+    },
+  ])('SD-9449 copy-format paints vertical alignment from a $label source read', async (testCase) => {
+    const readSelection = vi.fn(testCase.read);
+    const { superdoc, apply, setSelection, targetSelection } = makeFormatPainterSuperdoc({
+      sourceRuns: [{ text: 'hello', props: { bold: true } }],
+      targetRuns: [{ text: 'world', props: testCase.targetProps ?? {} }],
+      readSelection,
+    });
+    const ui = createSuperDocUI({ superdoc });
+    try {
+      expect(await ui.commands.executeAsync('copy-format')).toBe(true);
+      expect(readSelection).toHaveBeenCalledWith({
+        target: {
+          kind: 'selection',
+          start: { kind: 'text', blockId: 'P1', offset: 0 },
+          end: { kind: 'text', blockId: 'P1', offset: 5 },
+        },
+        keys: ['vertAlign'],
+        view: 'effective',
+      });
+      setSelection(targetSelection);
+      expect(await ui.formatPainter.notifyPointerUp()).toBe(true);
+      await vi.waitFor(() => expect(apply).toHaveBeenCalledTimes(1));
+      expect(apply).toHaveBeenCalledWith(
+        { target: targetSelection.selectionTarget, inline: { bold: true, ...testCase.expected } },
+        { offsetSpace: 'kernel' },
+      );
+    } finally {
+      ui.destroy();
+    }
   });
 
   it.each(['uniform', 'mixed'] as const)(

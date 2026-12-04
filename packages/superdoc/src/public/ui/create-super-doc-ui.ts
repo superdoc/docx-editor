@@ -8,7 +8,7 @@ import { stepFontSize } from './font-size-steps.js';
 import { fileToDataUri, isSupportedImageFile } from '../../internal/toolbar/image-upload.js';
 import { createWatermarkController } from './watermark-controller.js';
 import { superDocI18nOf } from '../../core/i18n/instance-i18n.js';
-import { selectionKey } from './format-painter-helpers.js';
+import { FORMAT_PAINTER_SELECTION_READ_KEYS, selectionKey } from './format-painter-helpers.js';
 import {
   getV2TrackedChangeMutationImpact,
   mutationCommittedEventChangedDocument,
@@ -1648,6 +1648,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
 
   const selectionContentLocks = new WeakMap<SelectionSlice, boolean>();
   const selectionParagraphTextLengths = new WeakMap<SelectionSlice, LooseRecord>();
+  const selectionPainterInline = new WeakMap<SelectionSlice, LooseRecord>();
   const readSelectionParagraphTextLengths = (info: SelectionInfo | null) => {
     const lengths = readRecord(readRecord(info)?.paragraphTextLengths);
     if (lengths) return lengths;
@@ -1660,6 +1661,8 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
   const selectionSliceFromInfo = (info: SelectionInfo | null, status: SliceStatus): SelectionSlice => {
     if (!info) return { ...EMPTY_SELECTION, status };
     const slice = buildSelectionSlice(info, status);
+    const painterInline = readRecord(readRecord(info)?.formatPainterInline);
+    if (painterInline) selectionPainterInline.set(slice, painterInline);
     const paragraphTextLengths = readSelectionParagraphTextLengths(info);
     if (paragraphTextLengths) selectionParagraphTextLengths.set(slice, paragraphTextLengths);
     if (isPlainObject(info) && typeof info.contentControlLocked === 'boolean') {
@@ -2991,6 +2994,24 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     if (!op) return null;
     try {
       return readEffectiveInlineUniformityStates(await Promise.resolve(op(input)));
+    } catch {
+      return null;
+    }
+  };
+
+  const readFormatPainterSourceSelection = async (selection: SelectionSlice): Promise<LooseRecord | null> => {
+    const captured = selectionPainterInline.get(selection);
+    if (captured) return captured;
+    if (!selection.selectionTarget) return null;
+    const op = resolveDocOperation(getDoc(), 'format.readSelection');
+    if (!op) return null;
+    try {
+      const result = op({
+        target: selection.selectionTarget,
+        keys: FORMAT_PAINTER_SELECTION_READ_KEYS,
+        view: 'effective',
+      });
+      return readRecord(readRecord(await Promise.resolve(result))?.properties) ?? null;
     } catch {
       return null;
     }
@@ -7691,6 +7712,9 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     const effectiveInput = effectiveInlineUniformityInput(selection);
     const usesVisibleTextOffsets = getEditor()?.editorVersion === 2;
     const paragraphTextLengths = selectionParagraphTextLengths.get(selection);
+    const sourceSelectionRead = effectiveInput?.tableCellSelection
+      ? Promise.resolve(null)
+      : readFormatPainterSourceSelection(selection);
     const { captureFormatPainterSnapshot } = (painterParagraphModule ??= await import('./format-painter-paragraph.js'));
     return captureFormatPainterSnapshot({
       doc,
@@ -7706,6 +7730,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
       projected,
       readProjectedInlineValues: () => readFormatPainterInlineValues(selection),
       readEffectiveInlineUniformityNow,
+      sourceSelectionRead,
     });
   };
 

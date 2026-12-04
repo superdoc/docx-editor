@@ -12,7 +12,7 @@ import { isFiniteNumber } from '../../helpers/is-finite-number.js';
 import { commandResultFromOperationResult, commandResultSucceeded, resolveDocOperation } from './command-results.js';
 import type { UiDocRoute } from './commands.js';
 import type { DocumentMode } from './document-policy.js';
-import { sdRunPropsToInlineRunPatch } from './format-painter-helpers.js';
+import { FORMAT_PAINTER_SELECTION_READ_KEYS, sdRunPropsToInlineRunPatch } from './format-painter-helpers.js';
 import {
   FORMAT_PAINTER_BOOLEAN_KEYS,
   type FormatPainterParagraphSnapshot,
@@ -343,6 +343,7 @@ type FormatPainterCaptureInput = {
   readEffectiveInlineUniformityNow: (
     input: LooseRecord | null,
   ) => Promise<Record<string, EffectiveInlineUniformityState> | null>;
+  sourceSelectionRead: Promise<LooseRecord | null>;
 };
 
 export async function captureFormatPainterSnapshot({
@@ -359,6 +360,7 @@ export async function captureFormatPainterSnapshot({
   projected,
   readProjectedInlineValues,
   readEffectiveInlineUniformityNow,
+  sourceSelectionRead,
 }: FormatPainterCaptureInput): Promise<FormatPainterSnapshot | null> {
   const sourceWholeCells = Boolean(effectiveInput?.tableCellSelection);
   const coveredRunProps: Record<string, unknown>[] = [];
@@ -436,6 +438,18 @@ export async function captureFormatPainterSnapshot({
   } else if (highlight) {
     delete inlinePatch.highlight;
     mixedInlineKeys.add('highlight');
+  }
+
+  const selectionRead = await sourceSelectionRead;
+  for (const key of FORMAT_PAINTER_SELECTION_READ_KEYS) {
+    const entry = readRecord(selectionRead?.[key]);
+    if (entry?.state === 'uniform') {
+      inlinePatch[key] = entry.value ?? 'baseline';
+      mixedInlineKeys.delete(key);
+    } else if (entry?.state === 'mixed') {
+      delete inlinePatch[key];
+      mixedInlineKeys.add(key);
+    }
   }
 
   let paragraphSnapshot: FormatPainterParagraphSnapshot | null = null;

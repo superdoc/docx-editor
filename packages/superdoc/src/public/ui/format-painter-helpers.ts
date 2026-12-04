@@ -116,6 +116,9 @@ function projectBorderToInlinePatch(border: unknown): Record<string, unknown> | 
   return Object.keys(patch).length > 0 ? patch : undefined;
 }
 
+// SD-9449: v2 getNode runs carry no run properties, so the painter reads these keys with format.readSelection.
+export const FORMAT_PAINTER_SELECTION_READ_KEYS = ['vertAlign'] as const;
+
 export function selectionKey(selection: { selectionTarget?: unknown; target?: unknown } | null | undefined): string {
   const target = selection?.selectionTarget ?? selection?.target;
   if (!selection || !target) return '';

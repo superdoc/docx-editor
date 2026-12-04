@@ -36,7 +36,7 @@ interface ViewportFitSuperDoc {
 
 interface UseViewportFitOptions {
   getSuperdoc: () => ViewportFitSuperDoc | null | undefined;
-  superdocContainerWidth: Readonly<Ref<number>>;
+  editorContainerWidth: Readonly<Ref<number>>;
   isReady: Readonly<Ref<boolean>>;
   activeZoom: Ref<number>;
   zoomMode: Readonly<Ref<SuperDocZoomMode>>;
@@ -158,7 +158,7 @@ export const resolveEditorPageWidth = (editor: EditorPageGeometry | null | undef
 
 export function useViewportFit({
   getSuperdoc,
-  superdocContainerWidth,
+  editorContainerWidth,
   isReady,
   activeZoom,
   zoomMode,
@@ -240,7 +240,7 @@ export function useViewportFit({
     const superdoc = getSuperdoc();
     if (!superdoc) return;
 
-    const containerWidth = superdocContainerWidth.value;
+    const containerWidth = editorContainerWidth.value;
     if (!(containerWidth > 0)) return;
     if (!isReady.value) return;
 
@@ -274,7 +274,7 @@ export function useViewportFit({
     }
   };
 
-  watch(superdocContainerWidth, () => {
+  watch(editorContainerWidth, () => {
     void nextTick(() => evaluateViewport());
   });
   watch(isReady, (ready) => {

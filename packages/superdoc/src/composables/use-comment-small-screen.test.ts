@@ -95,7 +95,6 @@ describe('useCommentSmallScreen', () => {
     state.recalculateCompactCommentsMode();
 
     expect(state.isCompactCommentsMode.value).toBe(false);
-    expect(state.superdocContainerWidth.value).toBe(1200);
     wrapper.unmount();
   });
 
@@ -106,7 +105,6 @@ describe('useCommentSmallScreen', () => {
     state.recalculateCompactCommentsMode();
 
     expect(state.isCompactCommentsMode.value).toBe(true);
-    expect(state.superdocContainerWidth.value).toBe(1200);
     wrapper.unmount();
   });
 
@@ -116,7 +114,6 @@ describe('useCommentSmallScreen', () => {
 
     state.recalculateCompactCommentsMode();
 
-    expect(state.superdocContainerWidth.value).toBe(1200);
     expect(state.isCompactCommentsMode.value).toBe(false);
 
     setClientWidth(parent, 900);
@@ -171,14 +168,17 @@ describe('useCommentSmallScreen', () => {
     setClientWidth(shell, 777);
 
     commentsModuleConfig.value = {
-      layout: 'sidebar',
-      responsive: { target: '#measurement-shell' },
+      layout: 'auto',
+      responsive: { target: '#measurement-shell', breakpoint: 800 },
     };
 
     const { api: state, wrapper } = mountComposable();
     state.recalculateCompactCommentsMode();
+    expect(state.isCompactCommentsMode.value).toBe(true);
 
-    expect(state.superdocContainerWidth.value).toBe(777);
+    setClientWidth(shell, 900);
+    state.recalculateCompactCommentsMode();
+    expect(state.isCompactCommentsMode.value).toBe(false);
     wrapper.unmount();
   });
 
@@ -188,27 +188,27 @@ describe('useCommentSmallScreen', () => {
     setClientWidth(shell, 888);
 
     commentsModuleConfig.value = {
-      layout: 'sidebar',
-      responsive: { target: shell },
+      layout: 'auto',
+      responsive: { target: shell, breakpoint: 900 },
     };
 
     const { api: state, wrapper } = mountComposable();
     state.recalculateCompactCommentsMode();
 
-    expect(state.superdocContainerWidth.value).toBe(888);
+    expect(state.isCompactCommentsMode.value).toBe(true);
     wrapper.unmount();
   });
 
   it('falls back to the nearest measurable ancestor for an invalid target selector', () => {
     commentsModuleConfig.value = {
-      layout: 'sidebar',
-      responsive: { target: '[' },
+      layout: 'auto',
+      responsive: { target: '[', breakpoint: 1100 },
     };
 
     const { api: state, wrapper } = mountComposable();
 
     expect(() => state.recalculateCompactCommentsMode()).not.toThrow();
-    expect(state.superdocContainerWidth.value).toBe(1200);
+    expect(state.isCompactCommentsMode.value).toBe(false);
     wrapper.unmount();
   });
 
@@ -220,13 +220,13 @@ describe('useCommentSmallScreen', () => {
     setRectWidth(selectorTarget, 654);
 
     commentsModuleConfig.value = {
-      layout: 'sidebar',
-      responsive: { target: '#rect-only' },
+      layout: 'auto',
+      responsive: { target: '#rect-only', breakpoint: 700 },
     };
 
     const { api: state, wrapper } = mountComposable();
     state.recalculateCompactCommentsMode();
-    expect(state.superdocContainerWidth.value).toBe(654);
+    expect(state.isCompactCommentsMode.value).toBe(true);
     wrapper.unmount();
   });
 
@@ -250,16 +250,17 @@ describe('useCommentSmallScreen', () => {
 
   it('calls recalculate from ResizeObserver callback', () => {
     const ro = createMockResizeObserver();
+    commentsModuleConfig.value = { layout: 'auto', responsive: { breakpoint: 500 } };
     const { api: state, wrapper } = mountComposable();
 
     state.ensureCompactMeasurementObserver();
     expect(ro.instances.length).toBeGreaterThan(0);
-    expect(state.superdocContainerWidth.value).toBe(0);
+    expect(state.isCompactCommentsMode.value).toBe(false);
 
     setClientWidth(parent, 432);
     ro.instances[0]._cb();
 
-    expect(state.superdocContainerWidth.value).toBe(432);
+    expect(state.isCompactCommentsMode.value).toBe(true);
     wrapper.unmount();
     ro.restore();
   });
@@ -278,8 +279,8 @@ describe('useCommentSmallScreen', () => {
       },
     });
     const wrapper = mount(Harness);
-    api!.recalculateCompactCommentsMode();
-    expect(api!.superdocContainerWidth.value).toBe(0);
+    api?.recalculateCompactCommentsMode();
+    expect(api?.isCompactCommentsMode.value).toBe(false);
     wrapper.unmount();
   });
 

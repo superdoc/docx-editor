@@ -1,4 +1,5 @@
 import { onBeforeUnmount, ref, type Ref } from 'vue';
+import { findEditorContainer, isMeasurableElement, measureElementWidth } from '../helpers/editor-container.js';
 import {
   DEFAULT_COMMENTS_LAYOUT,
   DEFAULT_COMMENTS_MIN_GUTTER_PX,
@@ -30,7 +31,6 @@ export function useCommentSmallScreen({
   layers,
   onLayoutResolved,
 }: UseCommentSmallScreenOptions) {
-  const superdocContainerWidth = ref(0);
   const isCompactCommentsMode = ref(false);
 
   let commentsContainerResizeObserver: ResizeObserver | null = null;
@@ -38,19 +38,9 @@ export function useCommentSmallScreen({
   let documentWidthResizeObserver: ResizeObserver | null = null;
   let documentWidthTargets: HTMLElement[] = [];
 
-  const isValidMeasurementTarget = (element: unknown): element is HTMLElement => {
-    if (!(element instanceof HTMLElement)) return false;
-    const computed = typeof window !== 'undefined' ? window.getComputedStyle(element) : null;
-    if (computed?.display === 'contents') return false;
-    const clientWidth = Number(element.clientWidth ?? 0);
-    const rectWidth = Number(element.getBoundingClientRect?.().width ?? 0);
-    return (Number.isFinite(clientWidth) && clientWidth > 0) || (Number.isFinite(rectWidth) && rectWidth > 0);
-  };
-
   const resolveCompactMeasurementTarget = (): HTMLElement | null => {
-    const root: Element | null = superdocRoot.value;
     const target = commentsModuleConfig.value?.responsive?.target;
-    if (isValidMeasurementTarget(target)) return target;
+    if (isMeasurableElement(target)) return target;
     if (typeof target === 'string' && target.trim().length > 0 && typeof document !== 'undefined') {
       let selected: Element | null = null;
       try {
@@ -58,16 +48,9 @@ export function useCommentSmallScreen({
       } catch {
         selected = null;
       }
-      if (isValidMeasurementTarget(selected)) return selected;
+      if (isMeasurableElement(selected)) return selected;
     }
-    let ancestor: Element | null = root?.parentElement ?? null;
-    while (ancestor) {
-      if (isValidMeasurementTarget(ancestor)) return ancestor;
-      ancestor = ancestor.parentElement;
-    }
-    if (isValidMeasurementTarget(root)) return root;
-    if (root instanceof HTMLElement) return root;
-    return null;
+    return findEditorContainer(superdocRoot.value);
   };
 
   const ensureCompactMeasurementObserver = (): void => {
@@ -92,15 +75,7 @@ export function useCommentSmallScreen({
 
   const getAvailableCommentsContainerWidth = (): number => {
     ensureCompactMeasurementObserver();
-    const clientWidth = Number(compactMeasurementTarget?.clientWidth ?? 0);
-    if (Number.isFinite(clientWidth) && clientWidth > 0) {
-      return clientWidth;
-    }
-    const rectWidth = Number(compactMeasurementTarget?.getBoundingClientRect?.().width ?? 0);
-    if (Number.isFinite(rectWidth) && rectWidth > 0) {
-      return rectWidth;
-    }
-    return 0;
+    return measureElementWidth(compactMeasurementTarget);
   };
 
   const ensureDocumentWidthObserver = (): void => {
@@ -160,18 +135,9 @@ export function useCommentSmallScreen({
 
     const commentsConfig = commentsModuleConfig.value;
     const layout = requestedLayout ?? commentsConfig?.layout ?? DEFAULT_COMMENTS_LAYOUT;
-    if (layout === 'sidebar') {
-      superdocContainerWidth.value = width;
-      return false;
-    }
-    if (layout === 'inline') {
-      superdocContainerWidth.value = width;
-      return true;
-    }
-    if (!(Number.isFinite(width) && width > 0)) {
-      return fallback;
-    }
-    superdocContainerWidth.value = width;
+    if (layout === 'sidebar') return false;
+    if (layout === 'inline') return true;
+    if (!(width > 0)) return fallback;
 
     const configuredBreakpoint = commentsConfig?.responsive?.breakpoint;
     if (isValidCompactBreakpoint(configuredBreakpoint)) {
@@ -202,7 +168,6 @@ export function useCommentSmallScreen({
   });
 
   return {
-    superdocContainerWidth,
     isCompactCommentsMode,
     recalculateCompactCommentsMode,
     resolveCompactCommentsMode,

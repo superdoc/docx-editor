@@ -40,7 +40,7 @@ const mountViewportFit = ({
   const state = {
     superdoc,
     pageWidthInches,
-    superdocContainerWidth: ref(containerWidth),
+    editorContainerWidth: ref(containerWidth),
     isReady: ref(ready),
     activeZoom: ref(100),
     zoomMode: ref<SuperDocZoomMode>('manual'),
@@ -54,7 +54,7 @@ const mountViewportFit = ({
     setup() {
       useViewportFit({
         getSuperdoc: () => superdoc,
-        superdocContainerWidth: state.superdocContainerWidth,
+        editorContainerWidth: state.editorContainerWidth,
         isReady: state.isReady,
         activeZoom: state.activeZoom,
         zoomMode: state.zoomMode,
@@ -86,7 +86,7 @@ describe('useViewportFit wiring', () => {
   it('stores the metrics and emits viewport-change when the container width changes', async () => {
     const state = mountViewportFit();
 
-    state.superdocContainerWidth.value = 1000;
+    state.editorContainerWidth.value = 1000;
     await settle();
 
     expect(state.viewportMetrics.value).toEqual({ availableWidth: 1000, documentWidth: 816, fitZoom: 123 });
@@ -98,20 +98,20 @@ describe('useViewportFit wiring', () => {
 
   it('refreshes stored metrics without re-emitting when the fit does not change', async () => {
     const state = mountViewportFit();
-    state.superdocContainerWidth.value = 1000;
+    state.editorContainerWidth.value = 1000;
     await settle();
 
-    state.superdocContainerWidth.value = 1001;
+    state.editorContainerWidth.value = 1001;
     await settle();
-    state.superdocContainerWidth.value = 1000;
+    state.editorContainerWidth.value = 1000;
     await settle();
-    state.superdocContainerWidth.value = 1001;
+    state.editorContainerWidth.value = 1001;
     await settle();
 
     expect(state.viewportMetrics.value).toEqual({ availableWidth: 1001, documentWidth: 816, fitZoom: 123 });
     expect(emitted(state.superdoc, 'viewport-change')).toHaveLength(1);
 
-    state.superdocContainerWidth.value = 600;
+    state.editorContainerWidth.value = 600;
     await settle();
 
     expect(emitted(state.superdoc, 'viewport-change')).toEqual([
@@ -132,7 +132,7 @@ describe('useViewportFit wiring', () => {
 
   it('applies the clamped fit when the mode becomes fit-width, and not before', async () => {
     const state = mountViewportFit({ fitWidth: { min: 35, max: 100 } });
-    state.superdocContainerWidth.value = 600;
+    state.editorContainerWidth.value = 600;
     await settle();
     expect(state.activeZoom.value).toBe(100);
     expect(emitted(state.superdoc, 'zoomChange')).toEqual([]);
@@ -143,7 +143,7 @@ describe('useViewportFit wiring', () => {
     expect(state.activeZoom.value).toBe(74);
     expect(emitted(state.superdoc, 'zoomChange')).toEqual([{ zoom: 74, mode: 'fit-width' }]);
 
-    state.superdocContainerWidth.value = 1200;
+    state.editorContainerWidth.value = 1200;
     await settle();
 
     expect(state.activeZoom.value).toBe(100);
@@ -158,7 +158,7 @@ describe('useViewportFit wiring', () => {
     const sidebar = document.createElement('div');
     Object.defineProperty(sidebar, 'offsetWidth', { configurable: true, get: () => 320 });
     state.rightSidebarRef.value = sidebar;
-    state.superdocContainerWidth.value = 1000;
+    state.editorContainerWidth.value = 1000;
     await settle();
 
     state.showCommentsSidebar.value = true;
@@ -169,7 +169,7 @@ describe('useViewportFit wiring', () => {
 
   it('re-measures on pagination-update and stops listening after unmount', async () => {
     const state = mountViewportFit();
-    state.superdocContainerWidth.value = 1000;
+    state.editorContainerWidth.value = 1000;
     await settle();
 
     state.pageWidthInches.value = 11;

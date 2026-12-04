@@ -65,6 +65,7 @@ import { useSuperDocI18n } from './composables/use-superdoc-i18n.js';
 import { engineUiI18n } from './core/i18n/create-i18n.js';
 import { useSuperDocInstance } from './composables/use-superdoc-instance';
 import { useCommentSmallScreen } from './composables/use-comment-small-screen.js';
+import { useEditorContainerWidth } from './composables/use-editor-container-width.js';
 import { useCommentSidebar } from './composables/use-comment-sidebar.js';
 import { useCompactCommentPopover } from './composables/use-compact-comment-popover.js';
 import { getVisibleThreadAnchorClientY } from './helpers/comment-focus.js';
@@ -677,8 +678,8 @@ const toolsMenuPosition = reactive<{ top: string | undefined | null; right: stri
   right: '-25px',
   zIndex: 101,
 });
+const { editorContainerWidth } = useEditorContainerWidth(superdocRoot);
 const {
-  superdocContainerWidth,
   isCompactCommentsMode,
   recalculateCompactCommentsMode,
   resolveCompactCommentsMode,
@@ -3116,7 +3117,7 @@ watch(
 
 useViewportFit({
   getSuperdoc: () => proxy.$superdoc,
-  superdocContainerWidth,
+  editorContainerWidth,
   isReady,
   activeZoom,
   zoomMode,

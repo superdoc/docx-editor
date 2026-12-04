@@ -5,16 +5,15 @@ import type { SurfaceHandle, SurfaceOutcome, UIConfig } from 'superdoc';
 import type { ZoomSlice } from 'superdoc/ui';
 import { CollapsibleEditorPreview } from './collapsible-editor-preview';
 import { EditorDemoViewControls } from './editor-demo-view-controls';
-import { EDITOR_DEMO_FIT_WIDTH_PADDING, fitRuntimeEditorToWidth } from './editor-demo-zoom';
+import { EDITOR_DEMO_FIT_WIDTH_PADDING } from './editor-demo-zoom';
 import { loadRuntime, type SuperDocInstance } from './superdoc-runtime';
 
 const DEMO_DOCUMENT = '/fixtures/getting-started.docx';
-const NARROW_DEMO_WIDTH = 520;
 const INITIAL_ZOOM = {
   max: 200,
   min: 10,
   fitWidth: { min: 10, max: 200 },
-  mode: 'manual',
+  mode: 'fit-width',
   value: 80,
 } satisfies ZoomSlice;
 
@@ -108,24 +107,12 @@ export function SurfaceLifecycleDemo() {
         documentMode: 'editing',
         ui: editorUi,
         zoom: {
-          mode: 'manual',
-          fitWidth: {
-            min: INITIAL_ZOOM.min,
-            max: INITIAL_ZOOM.max,
-            padding: EDITOR_DEMO_FIT_WIDTH_PADDING,
-          },
+          initial: INITIAL_ZOOM.value,
+          mode: INITIAL_ZOOM.mode,
+          fitWidth: { ...INITIAL_ZOOM.fitWidth, padding: EDITOR_DEMO_FIT_WIDTH_PADDING },
         },
-        onReady: ({ superdoc }) => {
+        onReady: () => {
           if (!isCurrent()) return;
-          if ((rootRef.current?.clientWidth ?? NARROW_DEMO_WIDTH) < NARROW_DEMO_WIDTH) {
-            const fitWhenMeasured = (attempt: number) => {
-              if (!isCurrent() || fitRuntimeEditorToWidth(superdoc) || attempt >= 10) return;
-              requestAnimationFrame(() => fitWhenMeasured(attempt + 1));
-            };
-            fitWhenMeasured(0);
-          } else {
-            superdoc.ui.zoom.set(INITIAL_ZOOM.value);
-          }
           readyRef.current = true;
           setState('ready');
           setMessage('Open a surface to see how it finishes.');
@@ -323,7 +310,7 @@ export function SurfaceLifecycleDemo() {
   }
 
   function fitToWidth() {
-    if (instanceRef.current) fitRuntimeEditorToWidth(instanceRef.current);
+    instanceRef.current?.ui.zoom.setMode('fit-width');
   }
 
   async function toggleFullscreen() {

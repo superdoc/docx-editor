@@ -348,7 +348,6 @@ const builtInUiMetaUrl = new URL('../content/docs/editor/built-in-ui/meta.json',
 const builtInUiMapUrl = new URL('../components/embeds/built-in-ui-map.tsx', import.meta.url);
 const fontsPageUrl = new URL('../content/docs/editor/fonts.mdx', import.meta.url);
 const editorDemoUrl = new URL('../components/embeds/editor-demo.tsx', import.meta.url);
-const editorDemoZoomUrl = new URL('../components/embeds/editor-demo-zoom.ts', import.meta.url);
 const customBoldDemoUrl = new URL('../components/embeds/custom-bold-demo.tsx', import.meta.url);
 const customDocumentControlsDemoUrl = new URL(
   '../components/embeds/custom-document-controls-demo.tsx',
@@ -1449,10 +1448,10 @@ test('the custom comments examples replace one surface with a focused workflow',
   assert.match(demo, /contentClassName='sd-custom-comments-demo-workspace'/u);
   assert.match(demo, /expandedMaxHeight='80rem'/u);
   assert.match(demo, /value: 80/u);
-  assert.match(demo, /instance\.ui\.zoom\.set\(INITIAL_ZOOM\.value\)/u);
+  assert.match(demo, /initial: INITIAL_ZOOM\.value,\s+mode: INITIAL_ZOOM\.mode/u);
   assert.match(demo, /instance\.ui\.comments\.observe/u);
   assert.match(demo, /instance\.ui\.zoom\.observe/u);
-  assert.match(demo, /fitRuntimeEditorToWidth\(instanceRef\.current\)/u);
+  assert.match(demo, /instanceRef\.current\?\.ui\.zoom\.setMode\('fit-width'\)/u);
   assert.match(demo, /comments\.createFromCapture/u);
   assert.match(demo, /commentsHandle\?\.setActive/u);
   assert.match(demo, /commentsHandle\.scrollTo/u);
@@ -1528,10 +1527,10 @@ test('the custom tracked-change examples build one application-owned review pane
   assert.match(demo, /contentClassName='sd-custom-track-changes-demo-workspace'/u);
   assert.match(demo, /expandedMaxHeight='80rem'/u);
   assert.match(demo, /value: 80/u);
-  assert.match(demo, /instance\.ui\.zoom\.set\(INITIAL_ZOOM\.value\)/u);
+  assert.match(demo, /initial: INITIAL_ZOOM\.value,\s+mode: INITIAL_ZOOM\.mode/u);
   assert.match(demo, /instance\.ui\.trackChanges\.observe/u);
   assert.match(demo, /instance\.ui\.zoom\.observe/u);
-  assert.match(demo, /fitRuntimeEditorToWidth\(instanceRef\.current\)/u);
+  assert.match(demo, /instanceRef\.current\?\.ui\.zoom\.setMode\('fit-width'\)/u);
   assert.match(demo, /trackChangesHandle\.navigatePrevious/u);
   assert.match(demo, /trackChangesHandle\.navigateNext/u);
   assert.match(
@@ -1563,10 +1562,10 @@ test('the custom content-control examples build one application-owned field pane
   assert.match(page, /\/editor\/custom-ui\/overview/u);
 
   assert.match(demo, /value: 80/u);
-  assert.match(demo, /instance\.ui\.zoom\.set\(INITIAL_ZOOM\.value\)/u);
+  assert.match(demo, /initial: INITIAL_ZOOM\.value,\s+mode: INITIAL_ZOOM\.mode/u);
   assert.match(demo, /instance\.ui\.contentControls\.observe/u);
   assert.match(demo, /instance\.ui\.zoom\.observe/u);
-  assert.match(demo, /fitRuntimeEditorToWidth\(instanceRef\.current\)/u);
+  assert.match(demo, /instanceRef\.current\?\.ui\.zoom\.setMode\('fit-width'\)/u);
   assert.match(demo, /textControls\.setValue/u);
   assert.match(demo, /checkboxes\.setState/u);
   assert.match(demo, /mutationIsObserved/u);
@@ -1659,11 +1658,10 @@ test('the custom Search examples replace only the built-in surface', async () =>
   assert.match(demo, /EditorDemoViewControls/u);
   assert.match(demo, /contentClassName='sd-custom-search-demo-workspace'/u);
   assert.match(demo, /value: 80/u);
-  assert.match(demo, /instance\.ui\.zoom\.set\(INITIAL_ZOOM\.value\)/u);
-  assert.match(demo, /clientWidth.*NARROW_DEMO_WIDTH/u);
+  assert.match(demo, /initial: INITIAL_ZOOM\.value,\s+mode: INITIAL_ZOOM\.mode/u);
   assert.match(demo, /instance\.ui\.search\.observe/u);
   assert.match(demo, /instance\.ui\.zoom\.observe/u);
-  assert.match(demo, /fitRuntimeEditorToWidth\(instanceRef\.current\)/u);
+  assert.match(demo, /instanceRef\.current\?\.ui\.zoom\.setMode\('fit-width'\)/u);
   assert.match(demo, /ui\.search\.close\(\)/u);
   assert.match(demo, /replacementPending/u);
 
@@ -2720,7 +2718,7 @@ test('the custom selection demo keeps the real editor and AI prompt in one frame
   assert.match(demo, /data-custom-selection-demo/u);
   assert.match(demo, /custom-selection-workflow\.docx/u);
   assert.match(demo, /EditorDemoViewControls/u);
-  assert.match(demo, /fitRuntimeEditorToWidth/u);
+  assert.match(demo, /initial: INITIAL_ZOOM\.value,\s+mode: INITIAL_ZOOM\.mode/u);
   assert.match(demo, /ui\.selection\.observe\(handleSelection\)/u);
   assert.match(demo, /selection\.status !== 'ready' \|\| selection\.empty/u);
   assert.match(demo, /ui\.viewport\.observe\(\(\) => positionPrompt\(\)\)/u);
@@ -2731,7 +2729,7 @@ test('the custom selection demo keeps the real editor and AI prompt in one frame
   assert.match(demo, /setIsComposerOpen\(true\)/u);
   assert.match(demo, /promptInputRef\.current\?\.focus\(\)/u);
   assert.match(demo, /actionButtonRef\.current\?\.focus\(\)/u);
-  assert.match(demo, /fitRuntimeEditorToWidth\(superdoc\)/u);
+  assert.match(demo, /instanceRef\.current\?\.ui\.zoom\.setMode\('fit-width'\)/u);
   assert.match(demo, /createDemoAnswer\(currentCapture\.quotedText, reviewFindings\)/u);
   assert.match(demo, />\s*Simulated response\s*</u);
   assert.match(demo, /disabled=\{!prompt\.trim\(\)\}/u);
@@ -4335,33 +4333,29 @@ test('the built-in Editor demos remount SuperDoc with each changed search and to
   });
 });
 
-test('the shared Editor demo fit-width helper uses V2 base page metrics', async () => {
-  const { EDITOR_DEMO_FIT_WIDTH_PADDING, fitRuntimeEditorToWidth } = await import(editorDemoZoomUrl.href);
-  const calls: Array<[string, unknown]> = [];
-  const instance = {
-    activeEditor: {
-      pageMetrics: {
-        getSnapshot: () => ({
-          pages: [{ base: { widthPx: 816 } }, { base: { widthPx: 1056 } }],
-        }),
-      },
-    },
-    getViewportMetrics: () => ({ availableWidth: 658 }),
-    getZoomState: () => ({ max: 100, min: 50 }),
-    ui: {
-      zoom: {
-        set: (value: unknown) => calls.push(['set', value]),
-        setMode: (mode: unknown) => calls.push(['setMode', mode]),
-      },
-    },
-  };
-
-  assert.equal(EDITOR_DEMO_FIT_WIDTH_PADDING, 2);
-  assert.equal(fitRuntimeEditorToWidth(instance), true);
-  assert.deepEqual(calls, [
-    ['set', 62],
-    ['setMode', 'fit-width'],
-  ]);
+test('the Editor demos with a Fit button let fit-width fill a fullscreen canvas', async () => {
+  const demos = [
+    customCommandDemoUrl,
+    customCommentsDemoUrl,
+    customContentControlsDemoUrl,
+    customSearchDemoUrl,
+    customSelectionDemoUrl,
+    customTrackChangesDemoUrl,
+    surfaceLifecycleDemoUrl,
+    themePlaygroundUrl,
+  ];
+  for (const url of demos) {
+    const demo = await readFile(url, 'utf8');
+    assert.match(demo, /EditorDemoViewControls/u, url.pathname);
+    assert.match(demo, /mode: 'fit-width',\s+value: 80,/u, url.pathname);
+    assert.match(demo, /max: 200,\s+min: 10,\s+fitWidth: \{ min: 10, max: 200 \},/u, url.pathname);
+    assert.match(
+      demo,
+      /fitWidth: \{ \.\.\.INITIAL_ZOOM\.fitWidth, padding: EDITOR_DEMO_FIT_WIDTH_PADDING \}/u,
+      url.pathname,
+    );
+    assert.match(demo, /instanceRef\.current\?\.ui\.zoom\.setMode\('fit-width'\)/u, url.pathname);
+  }
 });
 
 test('the shared Editor demo view controls preserve every interaction contract', async (t) => {
@@ -4438,9 +4432,14 @@ test('the shared Editor demo view controls preserve every interaction contract',
     await render({ disabled: true });
     assert.ok([...container.querySelectorAll('button')].every((control) => control.disabled));
 
-    await t.test('theme zoom buttons move past the fit-width bounds', async (attempt) => {
+    await t.test('theme zoom fits through the runtime and buttons move past the fit-width bounds', async (attempt) => {
       const { buildTheme } = await import('../../../packages/superdoc/src/core/theme/create-theme.ts');
+      const { computeAppliedFitZoom, resolveFitWidthOptions } =
+        await import('../../../packages/superdoc/src/composables/use-viewport-fit.ts');
       const calls: unknown[] = [];
+      const modes: unknown[] = [];
+      const zoomConfigs: unknown[] = [];
+      const commentsConfigs: unknown[] = [];
       const zoomListeners = new Set<(snapshot: unknown) => void>();
       const page = await openDemo(attempt, {
         url: themePlaygroundUrl,
@@ -4458,19 +4457,33 @@ test('the shared Editor demo view controls preserve every interaction contract',
                   return () => zoomListeners.delete(listener);
                 },
                 set: (value: unknown) => calls.push(value),
+                setMode: (mode: unknown) => modes.push(mode),
               },
             };
-            constructor(options: { onReady?: unknown }) {
+            constructor(options: { onReady?: unknown; ui?: { comments?: unknown }; zoom?: unknown }) {
+              zoomConfigs.push(options.zoom);
+              commentsConfigs.push(options.ui?.comments);
               const ready = options.onReady;
               assert.ok(typeof ready === 'function', 'the playground must wait for onReady');
               queueMicrotask(() => ready({ superdoc: this }));
             }
-            getViewportMetrics() {
-              return null;
-            }
             destroy() {}
           },
       });
+      assert.deepEqual(zoomConfigs, [{ initial: 80, mode: 'fit-width', fitWidth: { min: 10, max: 200, padding: 2 } }]);
+      assert.deepEqual(commentsConfigs, [{ layout: 'auto', responsive: { breakpoint: 1000 } }]);
+      const fit = resolveFitWidthOptions(record(zoomConfigs[0], 'theme zoom config').fitWidth);
+      const letterPageWidth = 816;
+      const inlineCanvasWidth = 643;
+      const fullscreenCanvasWidth = 1423;
+      const dockedCommentsWidth = 320;
+      assert.equal(computeAppliedFitZoom(inlineCanvasWidth, letterPageWidth, fit), 79);
+      assert.equal(computeAppliedFitZoom(fullscreenCanvasWidth, letterPageWidth, fit), 174);
+      assert.equal(computeAppliedFitZoom(fullscreenCanvasWidth - dockedCommentsWidth, letterPageWidth, fit), 135);
+      await page.waitFor(() => !page.button('Fit document to width').disabled, 'the theme zoom controls to be ready');
+      await page.settle(() => page.button('Fit document to width').click());
+      assert.deepEqual(modes, ['fit-width']);
+      assert.deepEqual(calls, []);
       for (const [value, direction, expected] of [
         [200, 1, 210],
         [10, -1, 1],

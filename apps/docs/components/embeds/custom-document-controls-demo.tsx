@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { UIConfig } from 'superdoc';
 import type { BorrowedSuperDocUI, DocumentSlice, ZoomSlice } from 'superdoc/ui';
 import { CollapsibleEditorPreview } from './collapsible-editor-preview';
-import { EDITOR_DEMO_FIT_WIDTH_PADDING, fitRuntimeEditorToWidth } from './editor-demo-zoom';
+import { EDITOR_DEMO_FIT_WIDTH_PADDING } from './editor-demo-zoom';
 import { loadRuntime, type SuperDocInstance } from './superdoc-runtime';
 
 const DEMO_DOCUMENT = '/fixtures/getting-started.docx';
@@ -93,22 +93,12 @@ export function CustomDocumentControlsDemo() {
         ui: editorUi,
         zoom: {
           mode: 'fit-width',
-          fitWidth: {
-            min: INITIAL_ZOOM.min,
-            max: INITIAL_ZOOM.max,
-            padding: EDITOR_DEMO_FIT_WIDTH_PADDING,
-          },
+          fitWidth: { ...INITIAL_ZOOM.fitWidth, padding: EDITOR_DEMO_FIT_WIDTH_PADDING },
         },
-        onReady: ({ superdoc }) => {
+        onReady: () => {
           if (!isCurrent()) return;
           readyRef.current = true;
           setState('ready');
-
-          const fitWhenMeasured = (attempt: number) => {
-            if (!isCurrent() || fitRuntimeEditorToWidth(superdoc) || attempt >= 10) return;
-            requestAnimationFrame(() => fitWhenMeasured(attempt + 1));
-          };
-          fitWhenMeasured(0);
         },
         onContentError: ({ error }) => {
           if (!isCurrent()) return;
@@ -252,10 +242,7 @@ export function CustomDocumentControlsDemo() {
           <button
             aria-pressed={zoom.mode === 'fit-width'}
             disabled={!controlsReady}
-            onClick={() => {
-              const instance = instanceRef.current;
-              if (instance) fitRuntimeEditorToWidth(instance);
-            }}
+            onClick={() => instanceRef.current?.ui.zoom.setMode('fit-width')}
             type='button'
           >
             Fit width

@@ -937,7 +937,7 @@ test('exports custom document controls as clean Markdown', async () => {
   assert.match(markdown, /\*\*React — `src\/App\.tsx`\*\*/);
   assert.match(markdown, /excludeItems: \['zoom'\]/);
   assert.match(markdown, /superdoc@2\.12\.0/);
-  assert.match(markdown, /docs-only fitting helper/);
+  assert.match(markdown, /uses its built-in Fit width/);
   assert.doesNotMatch(markdown, /ui\.zoom\.setMode\('fit-width'\)/);
   assert.match(markdown, /ui\.document\.observe\(render\)/);
   assert.match(markdown, /useSuperDocZoom\(\)/);

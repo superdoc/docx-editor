@@ -28,17 +28,17 @@ import {
 } from '@/lib/theme-playground';
 import { CollapsibleEditorPreview } from './collapsible-editor-preview';
 import { EditorDemoViewControls } from './editor-demo-view-controls';
-import { EDITOR_DEMO_FIT_WIDTH_PADDING, fitRuntimeEditorToWidth } from './editor-demo-zoom';
+import { EDITOR_DEMO_FIT_WIDTH_PADDING } from './editor-demo-zoom';
 import { loadRuntime, type SuperDocConstructor, type SuperDocInstance } from './superdoc-runtime';
 
 const DEMO_DOCUMENT = '/fixtures/comments-sample.docx';
 const THEME_NAME = 'docs-playground';
-const NARROW_DEMO_WIDTH = 520;
+const COMMENTS_SIDEBAR_MIN_WIDTH = 1000;
 const INITIAL_ZOOM = {
   max: 200,
   min: 10,
   fitWidth: { min: 10, max: 200 },
-  mode: 'manual',
+  mode: 'fit-width',
   value: 80,
 } satisfies ZoomSlice;
 const READY_MESSAGE = 'Change a value, open a toolbar menu or the dialog, or select a comment.';
@@ -285,6 +285,7 @@ export function ThemePlayground() {
         setRuntime(() => loaded);
 
         const editorUi = {
+          comments: { layout: 'auto', responsive: { breakpoint: COMMENTS_SIDEBAR_MIN_WIDTH } },
           loading: false,
           toolbar: {
             container: toolbar,
@@ -305,24 +306,12 @@ export function ThemePlayground() {
           uiDisplayFallbackFont: uiFontRef.current,
           user: { name: 'Docs visitor', email: 'docs@example.com' },
           zoom: {
-            mode: 'manual',
-            fitWidth: {
-              min: INITIAL_ZOOM.min,
-              max: INITIAL_ZOOM.max,
-              padding: EDITOR_DEMO_FIT_WIDTH_PADDING,
-            },
+            initial: INITIAL_ZOOM.value,
+            mode: INITIAL_ZOOM.mode,
+            fitWidth: { ...INITIAL_ZOOM.fitWidth, padding: EDITOR_DEMO_FIT_WIDTH_PADDING },
           },
-          onReady: ({ superdoc }) => {
+          onReady: () => {
             if (!isCurrent()) return;
-            if ((rootRef.current?.clientWidth ?? NARROW_DEMO_WIDTH) < NARROW_DEMO_WIDTH) {
-              const fitWhenMeasured = (attempt: number) => {
-                if (!isCurrent() || fitRuntimeEditorToWidth(superdoc) || attempt >= 10) return;
-                requestAnimationFrame(() => fitWhenMeasured(attempt + 1));
-              };
-              fitWhenMeasured(0);
-            } else {
-              superdoc.ui.zoom.set(INITIAL_ZOOM.value);
-            }
             readyRef.current = true;
             setState('ready');
             setMessage(READY_MESSAGE);
@@ -515,7 +504,7 @@ export function ThemePlayground() {
   }
 
   function fitToWidth() {
-    if (instanceRef.current) fitRuntimeEditorToWidth(instanceRef.current);
+    instanceRef.current?.ui.zoom.setMode('fit-width');
   }
 
   async function toggleFullscreen() {

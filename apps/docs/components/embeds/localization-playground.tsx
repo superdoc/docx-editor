@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { UIConfig } from 'superdoc';
 import { CollapsibleEditorPreview } from './collapsible-editor-preview';
-import { EDITOR_DEMO_FIT_WIDTH_PADDING, fitRuntimeEditorToWidth } from './editor-demo-zoom';
+import { EDITOR_DEMO_FIT_WIDTH_PADDING } from './editor-demo-zoom';
 import { loadRuntime, type SuperDocInstance } from './superdoc-runtime';
 
 const DEMO_DOCUMENT = '/fixtures/localization-sample.docx';
@@ -81,17 +81,11 @@ export function LocalizationPlayground() {
           ui: editorUi,
           user: { name: 'Docs visitor', email: 'docs@example.com' },
           zoom: {
-            mode: 'manual',
+            mode: 'fit-width',
             fitWidth: { min: 10, max: 200, padding: EDITOR_DEMO_FIT_WIDTH_PADDING },
           },
-          onReady: ({ superdoc }) => {
-            if (!isCurrent()) return;
-            const fitWhenMeasured = (attempt: number) => {
-              if (!isCurrent() || fitRuntimeEditorToWidth(superdoc) || attempt >= 10) return;
-              requestAnimationFrame(() => fitWhenMeasured(attempt + 1));
-            };
-            fitWhenMeasured(0);
-            setState('ready');
+          onReady: () => {
+            if (isCurrent()) setState('ready');
           },
           onContentError: () => {
             if (!isCurrent()) return;

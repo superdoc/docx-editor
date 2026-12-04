@@ -1567,7 +1567,6 @@
     min-height 350ms cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-.sd-editor-demo-surface .superdoc__layers,
 .sd-collaboration-demo-mount .superdoc__layers {
   min-width: 0;
   width: 100%;
@@ -2062,16 +2061,6 @@
 .sd-custom-bold-demo-canvas:not(:empty) {
   overflow: hidden;
   background: var(--sd-surface-muted, var(--sd-surface));
-}
-
-.sd-custom-bold-demo-canvas .superdoc {
-  width: 100%;
-}
-
-.sd-custom-bold-demo-canvas .superdoc__layers {
-  width: 100%;
-  min-width: 0;
-  margin-inline: auto;
 }
 
 .sd-custom-bold-demo:fullscreen {

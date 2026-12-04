@@ -201,8 +201,9 @@ SQLite appends updates under the database write lock with WAL and `synchronous=F
 revisions every 50 ms and fetches missed updates. Both built-in stores persist room generations across restarts.
 Deletion advances the generation and refuses stale writes and reconnects. The server uses generation-fenced
 incremental writes. SQLite's plain `store` method refuses writes that cannot identify the generation.
-A custom provider must retain the `superdoc-room-storage-v1` generation message as its `sdRoomGeneration` reconnect
-parameter.
+A custom provider sends a random `sdRoomGenerationNonce` connection parameter and retains the
+`superdoc-room-storage-v1` generation message that echoes it as its `sdRoomGeneration` reconnect parameter.
+A custom server echoes the nonce and refuses room storage messages that peers broadcast.
 
 `waitForStorageCommit` confirms the backing write of the caller's completed edits, including deletions. A compact
 receipt confirms coverage of the client's Yjs clocks and delete ranges for the room generation. Initial state arrives

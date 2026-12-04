@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { Connection, Hocuspocus, type DirectConnection, type Document } from '@hocuspocus/server';
+import { Connection, Hocuspocus, MessageType, type DirectConnection, type Document } from '@hocuspocus/server';
+import { createDecoder, readVarString, readVarUint } from 'lib0/decoding';
 import { applyUpdate, decodeSnapshot, encodeStateAsUpdate, snapshot, type Snapshot } from 'yjs';
 import { createHocuspocusBoundedTransport } from './bounded-transport.ts';
 import type { Authorize } from './auth/types.ts';
@@ -30,6 +31,19 @@ export type CollaborationServer = Hocuspocus & {
 const ROOM_DELETED_CLOSE = { code: 4403, reason: 'Room deleted.' };
 const LEGACY_STORAGE_PROTOCOL = 'superdoc-room-storage-v1';
 const COMPACT_STORAGE_PROTOCOL = 'superdoc-room-storage-v2';
+
+function broadcastsStorageMessage(update: Uint8Array): boolean {
+  try {
+    const decoder = createDecoder(update);
+    readVarString(decoder);
+    if (readVarUint(decoder) !== MessageType.BroadcastStateless) return false;
+    const message: unknown = JSON.parse(readVarString(decoder));
+    return typeof message === 'object' && message !== null && 'protocol' in message &&
+      (message.protocol === LEGACY_STORAGE_PROTOCOL || message.protocol === COMPACT_STORAGE_PROTOCOL);
+  } catch {
+    return false;
+  }
+}
 
 function coversRevision(available: Snapshot, required: Snapshot): boolean {
   for (const [client, clock] of required.sv) {
@@ -223,13 +237,18 @@ export function createCollaborationServer(options: CollaborationServerOptions): 
       return admissionFor(context, documentName, requestParameters);
     },
 
-    async connected({ connectionInstance, context }) {
+    async connected({ connectionInstance, context, requestParameters }) {
       try {
         const generation = loadedAdmissionGeneration(connectionInstance.document, context?.storageGeneration);
         if (generation !== undefined) context.storageGeneration = generation;
       } catch { connectionInstance.close(ROOM_DELETED_CLOSE); return; }
       if (typeof context?.storageGeneration === 'string') {
-        connectionInstance.sendStateless(JSON.stringify({ protocol: LEGACY_STORAGE_PROTOCOL, generation: context.storageGeneration }));
+        const nonce = requestParameters.get('sdRoomGenerationNonce');
+        connectionInstance.sendStateless(JSON.stringify({
+          protocol: LEGACY_STORAGE_PROTOCOL,
+          generation: context.storageGeneration,
+          ...(nonce ? { nonce } : {}),
+        }));
       }
     },
 
@@ -277,6 +296,7 @@ export function createCollaborationServer(options: CollaborationServerOptions): 
     },
 
     async beforeHandleMessage({ connection, context, documentName, document, update }) {
+      if (broadcastsStorageMessage(update)) throw new Error('Room storage messages come from the server.');
       if (context?.roomGeneration !== roomGeneration(documentName)) throw new Error('Room was deleted.');
       if (deletedDocuments.has(document)) throw new Error('Room was deleted.');
       const generation = loadedAdmissionGeneration(document, context?.storageGeneration);

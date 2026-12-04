@@ -70,7 +70,7 @@ catalog:
   jszip: 3.10.1
   konva: ^10.2.0
   lefthook: ^1.11.13
-  lib0: ^0.2.114
+  lib0: ^0.2.120
   marked: ^16.2.0
   nodemon: ^3.1.10
   patch-package: ^8.0.1

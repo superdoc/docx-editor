@@ -40,6 +40,22 @@ afterEach(() => {
 });
 
 describe('AIWriter', () => {
+  it('names the prompt field with the localized instruction for generating or updating text', async () => {
+    const portuguese = await loadSuperDocI18n({ locale: 'pt-BR' });
+    const mountWith = (selectedText: string) =>
+      mount(AIWriter, {
+        props: { selectedText, doc: null, handleClose: vi.fn() },
+        global: { provide: { [SUPERDOC_I18N_KEY]: portuguese } },
+      });
+
+    wrapper = mountWith('');
+    expect(wrapper.get('textarea').attributes('aria-label')).toBe('Digite um comando para gerar texto');
+    wrapper.unmount();
+
+    wrapper = mountWith('Hello');
+    expect(wrapper.get('textarea').attributes('aria-label')).toBe('Digite um comando para atualizar o texto');
+  });
+
   it('inserts the first custom_prompt value and closes on a successful receipt', async () => {
     const doc = { insert: vi.fn(() => ({ success: true })) };
 

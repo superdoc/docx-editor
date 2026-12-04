@@ -192,6 +192,7 @@ function handleKeydown(event: KeyboardEvent) {
       v-model="promptText"
       class="sd-ai-writer__input"
       :placeholder="placeholderText"
+      :aria-label="placeholderText"
       rows="4"
       @keydown="handleKeydown"
     ></textarea>
@@ -208,10 +209,10 @@ function handleKeydown(event: KeyboardEvent) {
 .sd-ai-writer {
   width: 300px;
   padding: 12px;
-  border: 1px solid #7715b3;
+  border: 1px solid var(--sd-ui-ai-writer-border, #7715b3);
   border-radius: var(--sd-ui-radius, 6px);
   background: var(--sd-ui-dropdown-bg, #fff);
-  box-shadow: 0 0 2px 2px #7715b366;
+  box-shadow: var(--sd-ui-ai-writer-shadow, 0 0 2px 2px #7715b366);
   box-sizing: border-box;
 }
 
@@ -220,7 +221,7 @@ function handleKeydown(event: KeyboardEvent) {
   min-height: 76px;
   resize: vertical;
   border: 1px solid var(--sd-ui-border, #dbdbdb);
-  border-radius: 4px;
+  border-radius: var(--sd-ui-toolbar-control-radius, 4px);
   box-sizing: border-box;
   color: var(--sd-ui-text, #47484a);
   font-family: var(--sd-ui-font-family, Arial, Helvetica, sans-serif);
@@ -245,16 +246,16 @@ function handleKeydown(event: KeyboardEvent) {
 .sd-ai-writer__error {
   flex: 1;
   margin: 0;
-  color: #b42318;
+  color: var(--sd-ui-ai-writer-error-text, #b42318);
   font-size: var(--sd-ui-font-size-200, 12px);
   line-height: 1.3;
 }
 
 .sd-ai-writer__submit {
   border: 1px solid var(--sd-ui-action, #7715b3);
-  border-radius: 4px;
+  border-radius: var(--sd-ui-toolbar-control-radius, 4px);
   background: var(--sd-ui-action, #7715b3);
-  color: #fff;
+  color: var(--sd-ui-ai-writer-submit-text, #fff);
   cursor: pointer;
   font-family: var(--sd-ui-font-family, Arial, Helvetica, sans-serif);
   font-size: var(--sd-ui-font-size-300, 13px);

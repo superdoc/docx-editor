@@ -616,8 +616,8 @@ watch(
 }
 
 .sd-font-combobox.high-contrast:focus-within {
-  background-color: #000;
-  color: #fff;
+  background-color: var(--sd-ui-toolbar-high-contrast-active-bg, #000);
+  color: var(--sd-ui-toolbar-high-contrast-active-text, #fff);
 }
 
 .sd-font-combobox.sd-disabled {
@@ -715,7 +715,7 @@ watch(
 .sd-font-combobox__listbox.high-contrast .sd-font-combobox__option.sd-active,
 .sd-font-combobox__listbox.high-contrast .sd-font-combobox__option:hover,
 .sd-font-combobox__listbox.high-contrast .sd-font-combobox__option.sd-selected {
-  background: #000;
-  color: #fff;
+  background: var(--sd-ui-toolbar-high-contrast-active-bg, #000);
+  color: var(--sd-ui-toolbar-high-contrast-active-text, #fff);
 }
 </style>

@@ -1,2 +1,2 @@
-textarea.sd-ai-writer__input placeholder="Digite um comando para gerar texto"
+textarea.sd-ai-writer__input aria-label="Digite um comando para gerar texto" placeholder="Digite um comando para gerar texto"
 button.sd-ai-writer__submit "Gerar"

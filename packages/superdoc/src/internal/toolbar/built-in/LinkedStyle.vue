@@ -179,7 +179,7 @@ watch(
   height: 24px;
   padding: 0;
   border: 0;
-  border-radius: 4px;
+  border-radius: var(--sd-ui-toolbar-control-radius, 4px);
   background: transparent;
   color: var(--sd-ui-dropdown-text, #47484a);
   cursor: pointer;

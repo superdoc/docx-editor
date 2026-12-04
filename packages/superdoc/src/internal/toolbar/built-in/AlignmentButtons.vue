@@ -132,8 +132,8 @@ onMounted(() => {
   &.high-contrast {
     .sd-button-icon {
       &:hover {
-        background-color: #000;
-        color: #fff;
+        background-color: var(--sd-ui-toolbar-high-contrast-active-bg, #000);
+        color: var(--sd-ui-toolbar-high-contrast-active-text, #fff);
       }
     }
   }

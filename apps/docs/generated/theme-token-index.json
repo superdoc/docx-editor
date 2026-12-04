@@ -2147,6 +2147,46 @@
     ]
   },
   {
+    "name": "--sd-ui-ai-writer-border",
+    "family": "ui",
+    "status": "declared",
+    "default": "#7715b3",
+    "deprecated": null,
+    "readBy": [
+      "package"
+    ]
+  },
+  {
+    "name": "--sd-ui-ai-writer-error-text",
+    "family": "ui",
+    "status": "declared",
+    "default": "#b42318",
+    "deprecated": null,
+    "readBy": [
+      "package"
+    ]
+  },
+  {
+    "name": "--sd-ui-ai-writer-shadow",
+    "family": "ui",
+    "status": "declared",
+    "default": "0 0 2px 2px #7715b366",
+    "deprecated": null,
+    "readBy": [
+      "package"
+    ]
+  },
+  {
+    "name": "--sd-ui-ai-writer-submit-text",
+    "family": "ui",
+    "status": "declared",
+    "default": "#fff",
+    "deprecated": null,
+    "readBy": [
+      "package"
+    ]
+  },
+  {
     "name": "--sd-ui-bg",
     "family": "ui",
     "status": "declared",
@@ -5306,6 +5346,36 @@
     ]
   },
   {
+    "name": "--sd-ui-page-number-flash-radius",
+    "family": "ui",
+    "status": "declared",
+    "default": "2px",
+    "deprecated": null,
+    "readBy": [
+      "package"
+    ]
+  },
+  {
+    "name": "--sd-ui-page-number-shortcut-radius",
+    "family": "ui",
+    "status": "declared",
+    "default": "4px",
+    "deprecated": null,
+    "readBy": [
+      "package"
+    ]
+  },
+  {
+    "name": "--sd-ui-page-number-tile-radius",
+    "family": "ui",
+    "status": "declared",
+    "default": "6px",
+    "deprecated": null,
+    "readBy": [
+      "package"
+    ]
+  },
+  {
     "name": "--sd-ui-password-prompt-actions-gap",
     "family": "ui",
     "status": "declared",
@@ -6250,10 +6320,80 @@
     ]
   },
   {
+    "name": "--sd-ui-toolbar-color-bar-radius",
+    "family": "ui",
+    "status": "declared",
+    "default": "4px",
+    "deprecated": null,
+    "readBy": [
+      "package"
+    ]
+  },
+  {
+    "name": "--sd-ui-toolbar-control-radius",
+    "family": "ui",
+    "status": "declared",
+    "default": "4px",
+    "deprecated": null,
+    "readBy": [
+      "package"
+    ]
+  },
+  {
     "name": "--sd-ui-toolbar-height",
     "family": "ui",
     "status": "declared",
     "default": "32px",
+    "deprecated": null,
+    "readBy": [
+      "package"
+    ]
+  },
+  {
+    "name": "--sd-ui-toolbar-high-contrast-active-bg",
+    "family": "ui",
+    "status": "declared",
+    "default": "#000",
+    "deprecated": null,
+    "readBy": [
+      "package"
+    ]
+  },
+  {
+    "name": "--sd-ui-toolbar-high-contrast-active-text",
+    "family": "ui",
+    "status": "declared",
+    "default": "#fff",
+    "deprecated": null,
+    "readBy": [
+      "package"
+    ]
+  },
+  {
+    "name": "--sd-ui-toolbar-high-contrast-bg",
+    "family": "ui",
+    "status": "declared",
+    "default": "#fff",
+    "deprecated": null,
+    "readBy": [
+      "package"
+    ]
+  },
+  {
+    "name": "--sd-ui-toolbar-high-contrast-border",
+    "family": "ui",
+    "status": "declared",
+    "default": "#000",
+    "deprecated": null,
+    "readBy": [
+      "package"
+    ]
+  },
+  {
+    "name": "--sd-ui-toolbar-high-contrast-text",
+    "family": "ui",
+    "status": "declared",
+    "default": "#000",
     "deprecated": null,
     "readBy": [
       "package"

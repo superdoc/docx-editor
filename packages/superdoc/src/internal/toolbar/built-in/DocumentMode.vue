@@ -127,17 +127,17 @@ onMounted(() => {
   &.high-contrast {
     .sd-option-item {
       &:hover {
-        background-color: #000;
-        color: #fff;
+        background-color: var(--sd-ui-toolbar-high-contrast-active-bg, #000);
+        color: var(--sd-ui-toolbar-high-contrast-active-text, #fff);
 
         .icon-column__icon {
-          color: #fff;
+          color: var(--sd-ui-toolbar-high-contrast-active-text, #fff);
         }
 
         .text-column {
           > .document-mode-type,
           > .document-mode-description {
-            color: #fff;
+            color: var(--sd-ui-toolbar-high-contrast-active-text, #fff);
           }
         }
       }

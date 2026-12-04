@@ -332,6 +332,7 @@ const caretIcon = computed(() => {
             class="button-text-input button-text-input--font-size"
             :class="{ 'high-contrast': isHighContrastMode }"
             :id="'inlineTextInput-' + name"
+            :aria-label="attributes.ariaLabel"
             autocomplete="off"
             ref="inlineInput"
           />
@@ -351,6 +352,7 @@ const caretIcon = computed(() => {
             }"
             :id="'inlineTextInput-' + name"
             :data-item="itemName === 'fontFamily' ? `btn-${name}-input` : undefined"
+            :aria-label="attributes.ariaLabel"
             autocomplete="off"
             ref="inlineInput"
           />
@@ -406,13 +408,13 @@ const caretIcon = computed(() => {
 
   .sd-toolbar-icon {
     &.high-contrast {
-      color: #fff;
+      color: var(--sd-ui-toolbar-high-contrast-active-text, #fff);
     }
   }
 
   &.high-contrast {
-    background-color: #000;
-    color: #fff;
+    background-color: var(--sd-ui-toolbar-high-contrast-active-bg, #000);
+    color: var(--sd-ui-toolbar-high-contrast-active-text, #fff);
   }
 }
 
@@ -512,14 +514,6 @@ const caretIcon = computed(() => {
   background-color: transparent;
 }
 
-.left,
-.right {
-  width: 50%;
-  height: 100%;
-  background-color: #dbdbdb;
-  border-radius: 60%;
-}
-
 .has-inline-text-input:hover {
   cursor: text;
 }
@@ -540,7 +534,7 @@ const caretIcon = computed(() => {
 
 .button-text-input {
   color: var(--sd-ui-toolbar-button-text, #47484a);
-  border-radius: 4px;
+  border-radius: var(--sd-ui-toolbar-control-radius, 4px);
   text-align: center;
   width: 30px;
   font-size: var(--sd-ui-font-size-400, 14px);
@@ -553,7 +547,7 @@ const caretIcon = computed(() => {
   box-sizing: border-box;
 
   &.high-contrast {
-    background-color: #fff;
+    background-color: var(--sd-ui-toolbar-high-contrast-bg, #fff);
   }
 }
 
@@ -574,7 +568,6 @@ const caretIcon = computed(() => {
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  width: auto;
   width: 10px;
   height: 10px;
 }

@@ -606,13 +606,13 @@ onBeforeUnmount(() => {
 }
 
 .toolbar-dropdown-menu.high-contrast .toolbar-dropdown-option:not(.sd-render):hover {
-  background: #000;
-  color: #fff;
+  background: var(--sd-ui-toolbar-high-contrast-active-bg, #000);
+  color: var(--sd-ui-toolbar-high-contrast-active-text, #fff);
 }
 
 .toolbar-dropdown-menu.high-contrast .toolbar-dropdown-option:not(.sd-render).sd-selected {
-  background: #000;
-  color: #fff;
+  background: var(--sd-ui-toolbar-high-contrast-active-bg, #000);
+  color: var(--sd-ui-toolbar-high-contrast-active-text, #fff);
 }
 
 .toolbar-dropdown-option.sd-disabled {

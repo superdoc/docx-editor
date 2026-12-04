@@ -1,2 +1,2 @@
-textarea.sd-ai-writer__input placeholder="Insert prompt to generate text"
+textarea.sd-ai-writer__input aria-label="Insert prompt to generate text" placeholder="Insert prompt to generate text"
 button.sd-ai-writer__submit "Generate"

@@ -165,11 +165,11 @@ onMounted(() => {
 
   &.high-contrast {
     .toolbar-table-grid__item {
-      border-color: #000;
+      border-color: var(--sd-ui-toolbar-high-contrast-border, #000);
     }
 
     .toolbar-table-grid__item.sd-selected {
-      background: #000;
+      background: var(--sd-ui-toolbar-high-contrast-active-bg, #000);
     }
   }
 

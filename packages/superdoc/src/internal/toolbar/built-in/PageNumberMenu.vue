@@ -513,7 +513,7 @@ onMounted(() => {
   height: 64px;
   padding: 0;
   border: 1px solid var(--sd-ui-border, #dbdbdb);
-  border-radius: 6px;
+  border-radius: var(--sd-ui-page-number-tile-radius, 6px);
   background: var(--sd-ui-bg, #ffffff);
   color: var(--sd-ui-text-disabled, #9a9a9a);
   cursor: pointer;
@@ -795,7 +795,7 @@ onMounted(() => {
   flex-shrink: 0;
   padding: 2px 5px;
   border: 1px solid var(--sd-ui-border, #dbdbdb);
-  border-radius: 4px;
+  border-radius: var(--sd-ui-page-number-shortcut-radius, 4px);
   color: var(--sd-ui-text-muted, #666666);
   font-family: inherit;
   font-size: var(--sd-ui-font-size-100, 11px);
@@ -804,19 +804,19 @@ onMounted(() => {
 
 .high-contrast .sd-page-number-menu__tile,
 .high-contrast .sd-page-number-menu__sheet {
-  border-color: #000;
-  stroke: #000;
+  border-color: var(--sd-ui-toolbar-high-contrast-border, #000);
+  stroke: var(--sd-ui-toolbar-high-contrast-border, #000);
 }
 
 .high-contrast .sd-page-number-menu__tile.is-selected {
-  background: #000;
-  color: #fff;
+  background: var(--sd-ui-toolbar-high-contrast-active-bg, #000);
+  color: var(--sd-ui-toolbar-high-contrast-active-text, #fff);
 }
 
 .high-contrast .sd-page-number-menu__error {
-  border-color: #000;
-  background: #fff;
-  color: #000;
+  border-color: var(--sd-ui-toolbar-high-contrast-border, #000);
+  background: var(--sd-ui-toolbar-high-contrast-bg, #fff);
+  color: var(--sd-ui-toolbar-high-contrast-text, #000);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -839,7 +839,7 @@ onMounted(() => {
 .sd-page-number-flash {
   outline: 2px solid transparent;
   outline-offset: 4px;
-  border-radius: 2px;
+  border-radius: var(--sd-ui-page-number-flash-radius, 2px);
   animation: sd-page-number-flash 1400ms ease-out;
 }
 

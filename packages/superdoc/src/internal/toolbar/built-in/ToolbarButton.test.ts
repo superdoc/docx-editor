@@ -49,4 +49,18 @@ describe('ToolbarButton', () => {
     expect(wrapper.text()).toBe('');
     wrapper.unmount();
   });
+
+  it.each(['fontSize', 'fontFamily'])('names the %s inline input with the item aria-label', (name) => {
+    const toolbarItem = useToolbarItem({
+      type: 'button',
+      name,
+      defaultLabel: '12',
+      hasInlineTextInput: true,
+      inlineTextInputVisible: true,
+      attributes: { ariaLabel: 'Tamanho da fonte' },
+    });
+    const wrapper = mount(ToolbarButton, { props: { toolbarItem } });
+    expect(wrapper.get(`#inlineTextInput-${name}`).attributes('aria-label')).toBe('Tamanho da fonte');
+    wrapper.unmount();
+  });
 });

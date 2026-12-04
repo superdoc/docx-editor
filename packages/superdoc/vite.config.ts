@@ -287,7 +287,7 @@ export default defineConfig(({ mode, command }): UserConfig => {
         cssFileName: 'style',
       },
       minify: false,
-      cssMinify: process.env.SUPERDOC_EVAL_FAST_BUILD !== '1',
+      cssMinify: true,
       reportCompressedSize: process.env.SUPERDOC_EVAL_FAST_BUILD !== '1',
       sourcemap: false,
       rollupOptions: {

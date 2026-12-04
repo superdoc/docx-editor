@@ -71,7 +71,7 @@ const staticClosureGzip = auditEntryGzipBudgets(distRoot, [
   { entry: 'public/ui.es.js', limitBytes: 164_000 },
   { entry: 'public/ui-react.es.js', limitBytes: 166_500 },
   { entry: 'public/ui-vue.es.js', limitBytes: 168_000 },
-  { entry: 'style.css', limitBytes: 31_000 },
+  { entry: 'style.css', limitBytes: 25_500 },
   { entry: 'superdoc.cjs', limitBytes: 645_500 },
   { entry: 'public/ui.cjs', limitBytes: 165_000 },
   { entry: 'public/ui-react.cjs', limitBytes: 168_000 },

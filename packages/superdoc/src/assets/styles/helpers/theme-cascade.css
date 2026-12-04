@@ -145,6 +145,7 @@
   --sd-ui-ai-writer-error-text: var(--sd-ui-danger);
   --sd-ui-ai-writer-submit-text: var(--sd-ui-action-text);
   --sd-ui-surface-radius: var(--sd-popover-radius, var(--sd-ui-radius));
+  --sd-ui-dialog-close-radius: var(--sd-ui-radius);
   --sd-ui-menu-panel-radius: var(--sd-ui-radius);
   --sd-ui-tooltip-radius: var(--sd-ui-radius);
   --sd-ui-button-radius: var(--sd-ui-radius);
@@ -169,6 +170,7 @@
   --sd-ui-comments-tag-radius: calc(var(--sd-ui-radius) / 2);
   --sd-ui-toolbar-control-radius: calc(var(--sd-ui-radius) / 2);
   --sd-ui-page-number-shortcut-radius: calc(var(--sd-ui-radius) / 2);
+  --sd-ui-watermark-segmented-option-radius: calc(var(--sd-ui-radius) / 2);
   --sd-ui-comments-internal-bg: var(--sd-comment-internal-bg, color-mix(in srgb, #078383 20%, var(--sd-ui-bg)));
   --sd-ui-comments-external-bg: var(--sd-comment-external-bg, color-mix(in srgb, #b1124b 20%, var(--sd-ui-bg)));
   --sd-ui-comments-insert-text: var(--sd-comment-tc-insert-color, color-mix(in srgb, #1f6feb 50%, var(--sd-ui-text)));

@@ -104,12 +104,17 @@ function vueFiles(directory: string): string[] {
   });
 }
 
-function dialogIconIds(): Set<string> {
-  const ids = new Set<string>();
+const hostSurface = (file: string): IconSurface =>
+  file.endsWith('/FindReplaceSurface.vue') ? 'find-replace' : 'dialog';
+
+function hostIconSurfaces(): Map<string, Set<IconSurface>> {
+  const surfaces = new Map<string, Set<IconSurface>>();
   for (const file of iconHostRoots.flatMap(vueFiles)) {
-    for (const match of readFileSync(file, 'utf8').matchAll(/<Icon\b[^>]*?\sid="([^"]+)"/g)) ids.add(match[1]);
+    for (const match of readFileSync(file, 'utf8').matchAll(/<Icon\b[^>]*?\sid="([^"]+)"/g)) {
+      surfaces.set(match[1], new Set([...(surfaces.get(match[1]) ?? []), hostSurface(file)]));
+    }
   }
-  return ids;
+  return surfaces;
 }
 
 function glyphSvg({ viewBox, paths, strokeWidth }: IconGlyph): string {
@@ -128,7 +133,7 @@ const iconIds = unionMembers(types, 'IconId');
 const toolbarIds = new Set(unionMembers(types, 'ToolbarIconId'));
 const aliases = toolbarAliases();
 const toolbar = toolbarSvgs();
-const dialogIds = dialogIconIds();
+const hostSurfaces = hostIconSurfaces();
 
 const unknownRegistryIds = Object.keys(BUILT_IN_ICONS).filter((id) => !iconIds.includes(id));
 if (unknownRegistryIds.length) fail(typesPath, `IconId is missing registry icons: ${unknownRegistryIds.join(', ')}`);
@@ -140,8 +145,9 @@ const icons = iconIds.map((id): IconGalleryEntry => {
   const glyph = builtInIcon(id);
   const surfaces: IconSurface[] = [];
   if (toolbarSvg) surfaces.push('toolbar');
-  if (glyph && menuIconId(id) === id) surfaces.push('context-menu');
-  if (glyph && dialogIds.has(id)) surfaces.push('dialog');
+  const hosts = glyph ? hostSurfaces.get(id) : undefined;
+  if (glyph && !hosts && menuIconId(id) === id) surfaces.push('context-menu');
+  for (const surface of ['dialog', 'find-replace'] as const) if (hosts?.has(surface)) surfaces.push(surface);
   if (!surfaces.length) fail(typesPath, `IconId ${id} has no built-in icon`);
   return {
     id,

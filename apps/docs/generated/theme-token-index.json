@@ -3585,6 +3585,26 @@
     ]
   },
   {
+    "name": "--sd-ui-dialog-close-font-size",
+    "family": "ui",
+    "status": "declared",
+    "default": "24px",
+    "deprecated": null,
+    "readBy": [
+      "package"
+    ]
+  },
+  {
+    "name": "--sd-ui-dialog-close-radius",
+    "family": "ui",
+    "status": "declared",
+    "default": "var(--sd-radius-100)",
+    "deprecated": null,
+    "readBy": [
+      "package"
+    ]
+  },
+  {
     "name": "--sd-ui-dialog-close-size",
     "family": "ui",
     "status": "declared",
@@ -4268,8 +4288,8 @@
   {
     "name": "--sd-ui-find-replace-error-font-size",
     "family": "ui",
-    "status": "fallback-only",
-    "default": null,
+    "status": "declared",
+    "default": "12px",
     "deprecated": null,
     "readBy": [
       "package"
@@ -4278,8 +4298,8 @@
   {
     "name": "--sd-ui-find-replace-error-padding",
     "family": "ui",
-    "status": "fallback-only",
-    "default": null,
+    "status": "declared",
+    "default": "0 2px",
     "deprecated": null,
     "readBy": [
       "package"
@@ -4288,8 +4308,8 @@
   {
     "name": "--sd-ui-find-replace-expander-size",
     "family": "ui",
-    "status": "fallback-only",
-    "default": null,
+    "status": "declared",
+    "default": "24px",
     "deprecated": null,
     "readBy": [
       "package"
@@ -4386,8 +4406,8 @@
   {
     "name": "--sd-ui-find-replace-min-width",
     "family": "ui",
-    "status": "fallback-only",
-    "default": null,
+    "status": "declared",
+    "default": "380px",
     "deprecated": null,
     "readBy": [
       "package"
@@ -4571,7 +4591,8 @@
     "default": "var(--sd-font-size-50)",
     "deprecated": null,
     "readBy": [
-      "engine"
+      "engine",
+      "package"
     ]
   },
   {
@@ -6960,10 +6981,30 @@
     ]
   },
   {
+    "name": "--sd-ui-watermark-segmented-active-shadow",
+    "family": "ui",
+    "status": "declared",
+    "default": "0 1px 3px #00000012",
+    "deprecated": null,
+    "readBy": [
+      "package"
+    ]
+  },
+  {
     "name": "--sd-ui-watermark-segmented-bg",
     "family": "ui",
     "status": "declared",
     "default": "#f5f5f5",
+    "deprecated": null,
+    "readBy": [
+      "package"
+    ]
+  },
+  {
+    "name": "--sd-ui-watermark-segmented-option-radius",
+    "family": "ui",
+    "status": "declared",
+    "default": "5px",
     "deprecated": null,
     "readBy": [
       "package"

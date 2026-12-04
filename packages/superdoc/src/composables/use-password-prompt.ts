@@ -233,7 +233,7 @@ export function usePasswordPrompt({
           }),
       });
     } else {
-      const mod = await import('../components/surfaces/PasswordPromptSurface.vue');
+      const mod = await import('../components/surfaces/PasswordPromptDialog.vue');
       const surfaceId = `password-prompt-${doc.id}`;
       handle = manager.open({
         id: surfaceId,

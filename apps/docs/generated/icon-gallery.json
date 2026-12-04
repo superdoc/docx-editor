@@ -432,6 +432,41 @@
         "dialog"
       ],
       "shared": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 16 16\" fill=\"none\" width=\"100%\" height=\"100%\" style=\"fill: none\" aria-hidden=\"true\" focusable=\"false\"><path d=\"m4 4 8 8m0-8-8 8\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>"
+    },
+    {
+      "id": "find-close",
+      "surfaces": [
+        "find-replace"
+      ],
+      "shared": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 16 16\" fill=\"none\" width=\"100%\" height=\"100%\" style=\"fill: none\" aria-hidden=\"true\" focusable=\"false\"><path d=\"m4.5 4.5 7 7m0-7-7 7\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>"
+    },
+    {
+      "id": "find-next",
+      "surfaces": [
+        "find-replace"
+      ],
+      "shared": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 16 16\" fill=\"none\" width=\"100%\" height=\"100%\" style=\"fill: none\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M6 3.5 10.5 8 6 12.5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>"
+    },
+    {
+      "id": "find-previous",
+      "surfaces": [
+        "find-replace"
+      ],
+      "shared": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 16 16\" fill=\"none\" width=\"100%\" height=\"100%\" style=\"fill: none\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M10 3.5 5.5 8 10 12.5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>"
+    },
+    {
+      "id": "find-search",
+      "surfaces": [
+        "find-replace"
+      ],
+      "shared": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 16 16\" fill=\"currentColor\" width=\"100%\" height=\"100%\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M7 1a6 6 0 1 0 3.7 10.7l3.3 3.3 1-1-3.3-3.3A6 6 0 0 0 7 1Zm0 1.5a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9Z\"/></svg>"
+    },
+    {
+      "id": "find-toggle-replace",
+      "surfaces": [
+        "find-replace"
+      ],
+      "shared": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 16 16\" fill=\"none\" width=\"100%\" height=\"100%\" style=\"fill: none\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M6 3.5 10.5 8 6 12.5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>"
     }
   ]
 }

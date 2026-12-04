@@ -14,6 +14,11 @@ const ICON_IDS: Readonly<Record<IconId, true>> = Object.freeze({
   footnote: true,
   update: true,
   close: true,
+  'find-close': true,
+  'find-next': true,
+  'find-previous': true,
+  'find-search': true,
+  'find-toggle-replace': true,
 });
 
 const hasOwn = (record: object, key: string): boolean => Object.prototype.hasOwnProperty.call(record, key);

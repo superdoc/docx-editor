@@ -544,7 +544,7 @@ onBeforeUnmount(() => {
 .sd-watermark input:not([type='radio'], [type='checkbox'], [type='range'], [type='file']) {
   min-height: 32px;
   border: 1px solid var(--sd-ui-border, #dbdbdb);
-  border-radius: 6px;
+  border-radius: var(--sd-radius-100, 6px);
   background: var(--sd-ui-bg, #fff);
   padding: 5px 8px;
 }
@@ -605,7 +605,7 @@ onBeforeUnmount(() => {
 .sd-watermark__field > span:first-child,
 .sd-watermark legend,
 .sd-watermark__field > label {
-  font-size: 12px;
+  font-size: var(--sd-ui-font-size-200, 12px);
   font-weight: 600;
 }
 .sd-watermark__draft {
@@ -624,7 +624,7 @@ onBeforeUnmount(() => {
   display: flex;
   padding: 3px !important;
   border: 1px solid var(--sd-ui-border, #dbdbdb) !important;
-  border-radius: 8px;
+  border-radius: var(--sd-radius-200, 8px);
   background: var(--sd-ui-watermark-canvas, var(--sd-ui-watermark-segmented-bg, #f5f5f5));
   gap: 3px;
 }
@@ -633,7 +633,7 @@ onBeforeUnmount(() => {
   position: relative;
   text-align: center;
   padding: 6px 4px;
-  border-radius: 5px;
+  border-radius: var(--sd-ui-watermark-segmented-option-radius, 5px);
   cursor: pointer;
   white-space: nowrap;
 }
@@ -650,7 +650,7 @@ onBeforeUnmount(() => {
 .sd-watermark__types .is-selected {
   color: var(--sd-ui-action, #1355ff);
   background: var(--sd-ui-bg, #fff);
-  box-shadow: 0 1px 3px #00000012;
+  box-shadow: var(--sd-ui-watermark-segmented-active-shadow, 0 1px 3px #00000012);
   font-weight: 600;
 }
 .sd-watermark__presets {
@@ -661,7 +661,7 @@ onBeforeUnmount(() => {
 }
 .sd-watermark__presets button {
   min-height: 26px;
-  font-size: 10px;
+  font-size: var(--sd-ui-font-size-50, 10px);
   padding: 3px 7px;
 }
 .sd-watermark__font-row {
@@ -716,7 +716,7 @@ onBeforeUnmount(() => {
 .sd-watermark__caption,
 .sd-watermark__notice {
   color: var(--sd-ui-text-muted, #666);
-  font-size: 11px;
+  font-size: var(--sd-ui-font-size-100, 11px);
   font-weight: 400;
 }
 .sd-watermark small {
@@ -735,7 +735,7 @@ onBeforeUnmount(() => {
   align-items: center;
   flex: 1;
   border: 1px solid var(--sd-ui-border, #dbdbdb);
-  border-radius: 6px;
+  border-radius: var(--sd-radius-100, 6px);
   padding: 6px 8px;
 }
 .sd-watermark__check {
@@ -769,7 +769,7 @@ onBeforeUnmount(() => {
   gap: 12px;
   padding: 12px;
   border: 1px solid var(--sd-ui-border, #dbdbdb);
-  border-radius: 6px;
+  border-radius: var(--sd-radius-100, 6px);
 }
 .sd-watermark__picture img {
   width: 48px;
@@ -782,7 +782,7 @@ onBeforeUnmount(() => {
   overflow-wrap: anywhere;
 }
 .sd-watermark__picture strong {
-  font-size: 12px;
+  font-size: var(--sd-ui-font-size-200, 12px);
   font-weight: 500;
 }
 .sd-watermark__preview {
@@ -795,7 +795,7 @@ onBeforeUnmount(() => {
   min-width: 0;
 }
 .sd-watermark__preview h3 {
-  font-size: 12px;
+  font-size: var(--sd-ui-font-size-200, 12px);
   font-weight: 600;
   margin: 0 0 12px;
 }
@@ -821,21 +821,21 @@ onBeforeUnmount(() => {
 .sd-watermark__page p {
   padding: 16px;
   color: var(--sd-ui-text-muted, #666);
-  font-size: 12px;
+  font-size: var(--sd-ui-font-size-200, 12px);
 }
 .sd-watermark__caption {
   text-align: center;
   margin: 8px 0 12px;
 }
 .sd-watermark__impact {
-  font-size: 11px;
+  font-size: var(--sd-ui-font-size-100, 11px);
   line-height: 1.6;
   margin: 0;
 }
 .sd-watermark__impact-details {
   flex-shrink: 0;
   margin-top: 6px;
-  font-size: 11px;
+  font-size: var(--sd-ui-font-size-100, 11px);
 }
 .sd-watermark__impact-details summary {
   cursor: pointer;
@@ -854,14 +854,14 @@ onBeforeUnmount(() => {
   padding: 12px 16px;
   border-top: 1px solid var(--sd-ui-border, #dbdbdb);
   color: var(--sd-color-red-500, #ed4337);
-  font-size: 13px;
+  font-size: var(--sd-ui-font-size-300, 13px);
 }
 .sd-watermark__error p {
   margin: 0 0 8px;
 }
 .sd-watermark__footer p {
   flex: 1;
-  font-size: 12px;
+  font-size: var(--sd-ui-font-size-200, 12px);
   color: var(--sd-ui-text-muted, #666);
   margin: 0;
 }

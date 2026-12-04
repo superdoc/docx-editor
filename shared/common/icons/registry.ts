@@ -24,6 +24,30 @@ export const BUILT_IN_ICONS = {
     paths: ['m4 4 8 8m0-8-8 8'],
     strokeWidth: 1.5,
   },
+  'find-close': {
+    viewBox: '0 0 16 16',
+    paths: ['m4.5 4.5 7 7m0-7-7 7'],
+    strokeWidth: 1.5,
+  },
+  'find-next': {
+    viewBox: '0 0 16 16',
+    paths: ['M6 3.5 10.5 8 6 12.5'],
+    strokeWidth: 1.5,
+  },
+  'find-previous': {
+    viewBox: '0 0 16 16',
+    paths: ['M10 3.5 5.5 8 10 12.5'],
+    strokeWidth: 1.5,
+  },
+  'find-search': {
+    viewBox: '0 0 16 16',
+    paths: ['M7 1a6 6 0 1 0 3.7 10.7l3.3 3.3 1-1-3.3-3.3A6 6 0 0 0 7 1Zm0 1.5a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9Z'],
+  },
+  'find-toggle-replace': {
+    viewBox: '0 0 16 16',
+    paths: ['M6 3.5 10.5 8 6 12.5'],
+    strokeWidth: 1.5,
+  },
   add: {
     viewBox: '0 0 448 512',
     paths: [

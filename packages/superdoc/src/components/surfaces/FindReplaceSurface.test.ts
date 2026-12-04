@@ -6,6 +6,7 @@ import { surfaceRequest } from '../../test-support/surface-request.js';
 import type { FindReplaceHandle, ResolvedFindReplaceTexts } from '../../core/types/index.js';
 import { ENGLISH_I18N, loadSuperDocI18n, type SuperDocI18n } from '../../core/i18n/create-i18n.js';
 import { SUPERDOC_I18N_KEY } from '../../composables/use-superdoc-i18n.js';
+import { iconOverridesKey, normalizeIconOverrides } from '@superdoc/common/icons/registry';
 
 const DEFAULT_TEXTS: ResolvedFindReplaceTexts = {
   findPlaceholder: 'Find',
@@ -70,9 +71,13 @@ function createHandle(overrides: { stealFocusInto?: HTMLElement; handle?: Partia
   } satisfies FindReplaceHandle;
 }
 
-function mountSurface(handle: FindReplaceHandle, i18n: SuperDocI18n = ENGLISH_I18N) {
+function mountSurface(
+  handle: FindReplaceHandle,
+  i18n: SuperDocI18n = ENGLISH_I18N,
+  icons: Record<string, string> = {},
+) {
   return mount(FindReplaceSurface, {
-    global: { provide: { [SUPERDOC_I18N_KEY]: i18n } },
+    global: { provide: { [SUPERDOC_I18N_KEY]: i18n, [iconOverridesKey as symbol]: normalizeIconOverrides(icons) } },
     attachTo: document.body,
     props: {
       surfaceId: 'fr-1',
@@ -382,6 +387,54 @@ describe('FindReplaceSurface — interface lang', () => {
     for (const element of wrapper.findAll('button, input, .sd-find-replace__count')) {
       expect(element.element.closest('[lang]')?.getAttribute('lang')).toBe('pt-BR');
     }
+    wrapper.unmount();
+  });
+});
+
+describe('FindReplaceSurface — icons', () => {
+  const glyphs = (wrapper: ReturnType<typeof mountSurface>) =>
+    wrapper.findAll('svg').map((svg) => ({
+      size: svg.attributes('width'),
+      paths: svg.findAll('path').map((path) => path.attributes('d')),
+    }));
+
+  it('draws the built-in glyphs at their sizes', () => {
+    const wrapper = mountSurface(createHandle());
+    expect(glyphs(wrapper)).toEqual([
+      { size: '14', paths: ['M6 3.5 10.5 8 6 12.5'] },
+      {
+        size: '15',
+        paths: [
+          'M7 1a6 6 0 1 0 3.7 10.7l3.3 3.3 1-1-3.3-3.3A6 6 0 0 0 7 1Zm0 1.5a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9Z',
+        ],
+      },
+      { size: '16', paths: ['M10 3.5 5.5 8 10 12.5'] },
+      { size: '16', paths: ['M6 3.5 10.5 8 6 12.5'] },
+      { size: '16', paths: ['m4.5 4.5 7 7m0-7-7 7'] },
+    ]);
+    wrapper.unmount();
+  });
+
+  it('renders configured icons while each button keeps its accessible name', () => {
+    const custom = '<svg viewBox="0 0 24 24"><path d="M1 1h22v22H1z"/></svg>';
+    const wrapper = mountSurface(createHandle(), ENGLISH_I18N, {
+      'find-toggle-replace': custom,
+      'find-search': custom,
+      'find-previous': custom,
+      'find-next': custom,
+      'find-close': custom,
+    });
+    const icons = wrapper.findAll('.sd-icon');
+    expect(icons).toHaveLength(5);
+    expect(icons.map((icon) => icon.element.closest('button')?.getAttribute('aria-label') ?? null)).toEqual([
+      'Toggle replace',
+      null,
+      'Previous',
+      'Next',
+      'Close',
+    ]);
+    expect(icons[1].classes()).toContain('sd-find-replace__search-icon');
+    expect(icons[0].classes()).toContain('sd-find-replace__expander-icon');
     wrapper.unmount();
   });
 });

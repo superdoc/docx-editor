@@ -124,7 +124,7 @@ export const DEPRECATED_CLASS_ALIASES: Readonly<Record<string, readonly Deprecat
   'shared/common/components/dialogs/UntrackedTableChangeDialog.vue': [
     ['untracked-table-change__message', '.sd-untracked-table-change__message'],
   ],
-  'packages/superdoc/src/components/surfaces/PasswordPromptSurface.vue': [
+  'packages/superdoc/src/components/surfaces/PasswordPromptDialog.vue': [
     ['sd-password-prompt__heading', '.sd-password-prompt .sd-dialog-title'],
     ['sd-password-prompt__actions', '.sd-password-prompt .sd-dialog-footer'],
     ['sd-password-prompt__input', '.sd-password-prompt .sd-form-field__input'],

@@ -12,7 +12,7 @@ import type {
 
 type SurfaceRenderContext = Omit<ExternalSurfaceRenderContext, 'request'>;
 
-type PasswordPromptSurfaceRequest = Omit<DirectSurfaceRequest, 'props' | 'render'> & {
+type PasswordPromptDialogRequest = Omit<DirectSurfaceRequest, 'props' | 'render'> & {
   props?: Record<string, unknown> & { passwordPrompt: PasswordPromptHandle };
   render?: (ctx: SurfaceRenderContext) => { destroy?: () => void } | void;
 };
@@ -36,7 +36,7 @@ function createManagerStub() {
   };
 
   return {
-    open: vi.fn<(request: PasswordPromptSurfaceRequest) => SurfaceHandle>(() => handle),
+    open: vi.fn<(request: PasswordPromptDialogRequest) => SurfaceHandle>(() => handle),
     handle,
     settle: (outcome: SurfaceOutcome) => settleHandle!(outcome),
   };

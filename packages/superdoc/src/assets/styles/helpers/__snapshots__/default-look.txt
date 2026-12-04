@@ -339,6 +339,8 @@
     "--sd-ui-dialog-title-font-weight": "650",
     "--sd-ui-dialog-subtitle-font-size": "12px",
     "--sd-ui-dialog-close-size": "36px",
+    "--sd-ui-dialog-close-radius": "var(--sd-radius-100)",
+    "--sd-ui-dialog-close-font-size": "24px",
     "--sd-ui-dialog-body-gap": "12px",
     "--sd-ui-dialog-body-padding": "16px",
     "--sd-ui-dialog-footer-gap": "8px",
@@ -464,6 +466,8 @@
     "--sd-ui-table-drop-indicator-outline": "#ffffff",
     "--sd-ui-table-resize-guide": "var(--sd-ui-selection-color)",
     "--sd-ui-find-replace-gap": "6px",
+    "--sd-ui-find-replace-min-width": "380px",
+    "--sd-ui-find-replace-expander-size": "24px",
     "--sd-ui-find-replace-input-height": "32px",
     "--sd-ui-find-replace-input-padding": "4px 8px",
     "--sd-ui-find-replace-input-font-size": "var(--sd-ui-font-size-400, 14px)",
@@ -492,8 +496,12 @@
     "--sd-ui-find-replace-btn-toggle-padding": "0 3px",
     "--sd-ui-find-replace-count-inset": "8px",
     "--sd-ui-find-replace-error-color": "#b3261e",
+    "--sd-ui-find-replace-error-font-size": "12px",
+    "--sd-ui-find-replace-error-padding": "0 2px",
     "--sd-ui-find-replace-search-icon-color": "#9ca3af",
     "--sd-ui-watermark-segmented-bg": "#f5f5f5",
+    "--sd-ui-watermark-segmented-option-radius": "5px",
+    "--sd-ui-watermark-segmented-active-shadow": "0 1px 3px #00000012",
     "--sd-ui-search-match-bg": "rgba(255, 213, 0, 0.4)",
     "--sd-ui-search-match-active-bg": "rgba(255, 150, 0, 0.6)",
     "--sd-ui-password-prompt-gap": "12px",
@@ -570,7 +578,7 @@
       "--sd-ui-menu-disabled-opacity": "0.5",
       "--sd-ui-menu-icon-size": "16px"
     },
-    "packages/superdoc/src/components/surfaces/PasswordPromptSurface.vue .sd-password-prompt": {
+    "packages/superdoc/src/components/surfaces/PasswordPromptDialog.vue .sd-password-prompt": {
       "--sd-ui-dialog-body-gap": "var(--sd-ui-password-prompt-gap, 12px)",
       "--sd-ui-dialog-footer-gap": "var(--sd-ui-password-prompt-actions-gap, 8px)",
       "--sd-ui-dialog-title-font-size": "var(--sd-ui-password-prompt-heading-size, 15px)",
@@ -733,22 +741,8 @@
     "--sd-ui-dialog-subtitle-text": [
       "packages/superdoc/src/components/surfaces/SurfaceDialog.vue .sd-surface-dialog :deep(.sd-dialog-subtitle) { color }: #667085"
     ],
-    "--sd-ui-find-replace-error-font-size": [
-      "packages/superdoc/src/components/surfaces/FindReplaceSurface.vue .sd-find-replace__error { font-size }: 12px"
-    ],
-    "--sd-ui-find-replace-error-padding": [
-      "packages/superdoc/src/components/surfaces/FindReplaceSurface.vue .sd-find-replace__error { padding }: 0 2px"
-    ],
-    "--sd-ui-find-replace-expander-size": [
-      "packages/superdoc/src/components/surfaces/FindReplaceSurface.vue .sd-find-replace__btn--expander { height }: 24px",
-      "packages/superdoc/src/components/surfaces/FindReplaceSurface.vue .sd-find-replace__btn--expander { width }: 24px",
-      "packages/superdoc/src/components/surfaces/FindReplaceSurface.vue .sd-find-replace__row-indent { flex }: 24px"
-    ],
     "--sd-ui-find-replace-input-focus-ring": [
       "packages/superdoc/src/components/surfaces/FindReplaceSurface.vue .sd-find-replace__field:focus-within { box-shadow }: color-mix(in srgb, #1355ff 15%, transparent)"
-    ],
-    "--sd-ui-find-replace-min-width": [
-      "packages/superdoc/src/components/surfaces/FindReplaceSurface.vue .sd-find-replace { min-width }: 380px"
     ],
     "--sd-ui-focus-ring": [
       "packages/superdoc/src/components/surfaces/SurfaceDialog.vue .sd-surface-dialog :deep(.sd-dialog-close:focus-visible) { outline }: #1355ff",

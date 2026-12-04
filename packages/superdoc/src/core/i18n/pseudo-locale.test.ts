@@ -17,7 +17,7 @@ import useComment from '../../components/CommentsLayer/use-comment.js';
 import CommentDialog from '../../components/CommentsLayer/CommentDialog.vue';
 import FindReplaceSurface from '../../components/surfaces/FindReplaceSurface.vue';
 import WatermarkSurface from '../../components/surfaces/WatermarkSurface.vue';
-import PasswordPromptSurface from '../../components/surfaces/PasswordPromptSurface.vue';
+import PasswordPromptDialog from '../../components/surfaces/PasswordPromptDialog.vue';
 import type { WatermarkDialogModel, WatermarkDialogSnapshot } from '../../public/ui/watermark-dialog-state.js';
 import { createWatermarkDraft } from '../../public/ui/watermark-draft.js';
 import type { FindReplaceHandle, PasswordPromptAttemptResult } from '../types/index.js';
@@ -283,7 +283,7 @@ describe('pseudo-locale: every built-in surface shows only catalog text', () => 
     { name: 'other failure', errorCode: 'DOCX_PASSWORD_REQUIRED', attempt: 'DOCX_ENCRYPTION_UNSUPPORTED' },
     { name: 'decrypting', errorCode: 'DOCX_PASSWORD_REQUIRED', attempt: 'pending' },
   ])('password prompt, $name', async ({ name, errorCode, attempt }) => {
-    const wrapper = mount(PasswordPromptSurface, {
+    const wrapper = mount(PasswordPromptDialog, {
       attachTo: document.body.appendChild(document.createElement('div')),
       props: {
         surfaceId: 'password',

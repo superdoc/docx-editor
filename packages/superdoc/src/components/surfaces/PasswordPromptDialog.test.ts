@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vite-plus/test';
 import { mount } from '@vue/test-utils';
 import { nextTick } from 'vue';
-import PasswordPromptSurface from './PasswordPromptSurface.vue';
+import PasswordPromptDialog from './PasswordPromptDialog.vue';
 import type {
   PasswordPromptAttemptResult,
   PasswordPromptHandle,
@@ -43,7 +43,7 @@ const mountPrompt = (overrides: PromptOverrides = {}) => {
     passwordPrompt.texts = { ...DEFAULT_TEXTS, ...overrides.texts };
   }
 
-  return mount(PasswordPromptSurface, {
+  return mount(PasswordPromptDialog, {
     props: {
       surfaceId: 'test-1',
       mode: 'dialog',
@@ -56,7 +56,7 @@ const mountPrompt = (overrides: PromptOverrides = {}) => {
   });
 };
 
-describe('PasswordPromptSurface', () => {
+describe('PasswordPromptDialog', () => {
   it('renders password input, cancel, and submit buttons', () => {
     const wrapper = mountPrompt();
 

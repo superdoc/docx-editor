@@ -264,10 +264,10 @@ onBeforeUnmount(() => {
   height: var(--sd-ui-dialog-close-size, 36px);
   padding: 0;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--sd-ui-dialog-close-radius, 6px);
   background: transparent;
   color: var(--sd-ui-text-muted, #525866);
-  font-size: 24px;
+  font-size: var(--sd-ui-dialog-close-font-size, 24px);
   line-height: 1;
   cursor: pointer;
 }

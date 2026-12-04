@@ -3,6 +3,7 @@ import { ref, onMounted, computed } from 'vue';
 import type { PropType } from 'vue';
 import type { FindReplaceHandle, SurfaceComponentProps, SurfaceMode, SurfaceRequest } from '../../core/types/index.js';
 import { useUiLang } from '../../composables/use-ui-lang.js';
+import Icon from '@superdoc/common/components/ui/Icon.vue';
 
 const props = defineProps({
   surfaceId: { type: String, default: '' },
@@ -118,25 +119,11 @@ onMounted(() => {
         :aria-expanded="findReplace.showReplace.value ? 'true' : 'false'"
         @click="findReplace.showReplace.value = !findReplace.showReplace.value"
       >
-        <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
-          <path
-            d="M6 3.5 10.5 8 6 12.5"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.5"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          />
-        </svg>
+        <Icon id="find-toggle-replace" :size="14" class="sd-find-replace__expander-icon" />
       </button>
 
       <div class="sd-find-replace__field" :class="{ 'sd-find-replace__field--error': searchErrorText }">
-        <svg class="sd-find-replace__search-icon" viewBox="0 0 16 16" width="15" height="15" aria-hidden="true">
-          <path
-            d="M7 1a6 6 0 1 0 3.7 10.7l3.3 3.3 1-1-3.3-3.3A6 6 0 0 0 7 1Zm0 1.5a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9Z"
-            fill="currentColor"
-          />
-        </svg>
+        <Icon id="find-search" :size="15" class="sd-find-replace__search-icon" />
         <input
           ref="findInputRef"
           :value="findReplace.findQuery.value"
@@ -201,16 +188,7 @@ onMounted(() => {
           :aria-label="findReplace.texts.previousMatchAriaLabel"
           @click="handleGoPrev()"
         >
-          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-            <path
-              d="M10 3.5 5.5 8 10 12.5"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.5"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            />
-          </svg>
+          <Icon id="find-previous" :size="16" />
         </button>
         <button
           type="button"
@@ -220,16 +198,7 @@ onMounted(() => {
           :aria-label="findReplace.texts.nextMatchAriaLabel"
           @click="handleGoNext()"
         >
-          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-            <path
-              d="M6 3.5 10.5 8 6 12.5"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.5"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            />
-          </svg>
+          <Icon id="find-next" :size="16" />
         </button>
         <span class="sd-find-replace__divider" aria-hidden="true"></span>
         <button
@@ -239,15 +208,7 @@ onMounted(() => {
           :aria-label="findReplace.texts.closeAriaLabel"
           @click="handleClose"
         >
-          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-            <path
-              d="m4.5 4.5 7 7m0-7-7 7"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.5"
-              stroke-linecap="round"
-            />
-          </svg>
+          <Icon id="find-close" :size="16" />
         </button>
       </div>
     </div>
@@ -454,11 +415,11 @@ onMounted(() => {
   color: var(--sd-ui-find-replace-btn-color, var(--sd-ui-text));
 }
 
-.sd-find-replace__btn--expander svg {
+.sd-find-replace__expander-icon {
   transition: transform 0.16s ease-out;
 }
 
-.sd-find-replace__btn--expander-open svg {
+.sd-find-replace__btn--expander-open .sd-find-replace__expander-icon {
   transform: rotate(90deg);
 }
 
@@ -541,7 +502,7 @@ onMounted(() => {
 @media (prefers-reduced-motion: reduce) {
   .sd-find-replace__field,
   .sd-find-replace__btn,
-  .sd-find-replace__btn--expander svg {
+  .sd-find-replace__expander-icon {
     transition: none;
   }
 

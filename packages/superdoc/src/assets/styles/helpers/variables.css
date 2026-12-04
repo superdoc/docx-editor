@@ -411,6 +411,8 @@
   --sd-ui-dialog-title-font-weight: 650;
   --sd-ui-dialog-subtitle-font-size: 12px;
   --sd-ui-dialog-close-size: 36px;
+  --sd-ui-dialog-close-radius: var(--sd-radius-100);
+  --sd-ui-dialog-close-font-size: 24px;
   --sd-ui-dialog-body-gap: 12px;
   --sd-ui-dialog-body-padding: 16px;
   --sd-ui-dialog-footer-gap: 8px;
@@ -554,6 +556,8 @@
 
   /* UI: find/replace surface */
   --sd-ui-find-replace-gap: 6px;
+  --sd-ui-find-replace-min-width: 380px;
+  --sd-ui-find-replace-expander-size: 24px;
   --sd-ui-find-replace-input-height: 32px;
   --sd-ui-find-replace-input-padding: 4px 8px;
   --sd-ui-find-replace-input-font-size: var(--sd-ui-font-size-400, 14px);
@@ -582,8 +586,12 @@
   --sd-ui-find-replace-btn-toggle-padding: 0 3px;
   --sd-ui-find-replace-count-inset: 8px;
   --sd-ui-find-replace-error-color: #b3261e;
+  --sd-ui-find-replace-error-font-size: 12px;
+  --sd-ui-find-replace-error-padding: 0 2px;
   --sd-ui-find-replace-search-icon-color: #9ca3af;
   --sd-ui-watermark-segmented-bg: #f5f5f5;
+  --sd-ui-watermark-segmented-option-radius: 5px;
+  --sd-ui-watermark-segmented-active-shadow: 0 1px 3px #00000012;
 
   /* Search highlights (editor + presentation mode) */
   --sd-ui-search-match-bg: rgba(255, 213, 0, 0.4);

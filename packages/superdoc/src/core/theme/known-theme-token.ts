@@ -287,6 +287,8 @@ export type KnownThemeToken =
   | '--sd-ui-dialog-bg'
   | '--sd-ui-dialog-body-gap'
   | '--sd-ui-dialog-body-padding'
+  | '--sd-ui-dialog-close-font-size'
+  | '--sd-ui-dialog-close-radius'
   | '--sd-ui-dialog-close-size'
   | '--sd-ui-dialog-color-trigger-border'
   | '--sd-ui-dialog-divider'
@@ -625,4 +627,6 @@ export type KnownThemeToken =
   | '--sd-ui-tooltip-shadow'
   | '--sd-ui-tooltip-text'
   | '--sd-ui-watermark-canvas'
-  | '--sd-ui-watermark-segmented-bg';
+  | '--sd-ui-watermark-segmented-active-shadow'
+  | '--sd-ui-watermark-segmented-bg'
+  | '--sd-ui-watermark-segmented-option-radius';

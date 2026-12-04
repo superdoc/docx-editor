@@ -32,10 +32,10 @@ your own text.
 
 ## Replace icons
 
-`ui.icons` replaces built-in icons in the toolbar, the context menu, and dialogs. Set one icon per `IconId`: a trusted
-SVG string from any source, or, in `@superdoc/react` and `@superdoc/vue`, an SVG icon component from any library. Each
-key replaces that icon everywhere it appears; [Built-in icons](/editor/built-in-ui/icons) lists every key with its
-default icon. `ui.toolbar.icons` still works and wins for the toolbar.
+`ui.icons` replaces built-in icons in the toolbar, the context menu, dialogs, and find and replace. Set one icon per
+`IconId`: a trusted SVG string from any source, or, in `@superdoc/react` and `@superdoc/vue`, an SVG icon component from
+any library. Each key replaces that icon everywhere it appears; [Built-in icons](/editor/built-in-ui/icons) lists every
+key with its default icon. `ui.toolbar.icons` still works and wins for the toolbar.
 
 SuperDoc sizes each icon, colors it with `currentColor`, and gives the control its accessible name. It removes `width`
 and `height` from the SVG and keeps a root `fill="none"`, so stroke-only icons stay unfilled. Pass only SVG your

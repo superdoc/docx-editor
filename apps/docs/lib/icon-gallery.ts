@@ -1,6 +1,6 @@
 import generatedIconGallery from '@/generated/icon-gallery.json';
 
-export type IconSurface = 'toolbar' | 'context-menu' | 'dialog';
+export type IconSurface = 'toolbar' | 'context-menu' | 'dialog' | 'find-replace';
 
 export type IconGalleryEntry = {
   id: string;
@@ -17,6 +17,7 @@ export const iconSurfaceLabels: Readonly<Record<IconSurface, string>> = {
   toolbar: 'Toolbar',
   'context-menu': 'Context menu',
   dialog: 'Dialogs',
+  'find-replace': 'Find and replace',
 };
 
 export function iconSurfacesText(entry: IconGalleryEntry): string {

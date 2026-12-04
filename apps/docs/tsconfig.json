@@ -28,7 +28,7 @@
       "@superdoc/document-api": ["../../packages/document-api/src/index.ts"],
       "@superdoc/layout-bridge": ["../../packages/layout-engine/layout-bridge/src/index.ts"]
     },
-    "allowJs": true
+    "allowJs": false
   },
   "include": [
     "next-env.d.ts",

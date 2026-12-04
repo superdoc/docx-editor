@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import type { CSSProperties } from 'vue';
+import type { ComponentPublicInstance, CSSProperties } from 'vue';
 import type {
   TablePropertiesBorderTarget,
   TablePropertiesPatch,
@@ -15,6 +15,7 @@ import { colors } from '../../ui-strings/colors';
 import { defaultColorPalette } from '../../helpers/color-palette';
 import ColorPicker from '../ColorPicker.vue';
 import DialogLayout from '../ui/DialogLayout.vue';
+import FormButton from '../ui/FormButton.vue';
 import FormCheckbox from '../ui/FormCheckbox.vue';
 import FormNumberInput from '../ui/FormNumberInput.vue';
 import FormSegmented from '../ui/FormSegmented.vue';
@@ -97,6 +98,8 @@ const edgeTrigger = ref<HTMLElement | null>(null);
 const edgeMenu = ref<HTMLElement | null>(null);
 const borderColorTrigger = ref<HTMLElement | null>(null);
 const shadingColorTrigger = ref<HTMLElement | null>(null);
+const elementOf = (part: Element | ComponentPublicInstance | null): HTMLElement | null =>
+  ((part as ComponentPublicInstance | null)?.$el as HTMLElement | undefined) ?? null;
 const colorPalette = ref<HTMLElement | null>(null);
 const edgeMenuPosition = ref<Record<string, string>>({});
 const palettePosition = ref<Record<string, string>>({});
@@ -619,9 +622,9 @@ onBeforeUnmount(() => {
               <span class="sd-table-properties-dialog__field-label table-properties-dialog__field-label">{{
                 t.string('edges')
               }}</span>
-              <button
-                ref="edgeTrigger"
-                type="button"
+              <FormButton
+                :ref="(part) => (edgeTrigger = elementOf(part))"
+                variant="text"
                 class="sd-table-properties-dialog__edge-trigger table-properties-dialog__edge-trigger"
                 :aria-expanded="edgeMenuOpen"
                 aria-haspopup="listbox"
@@ -630,7 +633,7 @@ onBeforeUnmount(() => {
               >
                 <span>{{ borderTargetSummary }}</span>
                 <Icon id="chevron-down" class="sd-table-properties-dialog__chevron" :size="10" />
-              </button>
+              </FormButton>
               <div
                 v-if="edgeMenuOpen"
                 ref="edgeMenu"
@@ -640,8 +643,8 @@ onBeforeUnmount(() => {
                 :aria-label="t.string('borderEdges')"
                 aria-multiselectable="true"
               >
-                <button
-                  type="button"
+                <FormButton
+                  variant="text"
                   role="option"
                   :aria-selected="borderMode === 'inherit'"
                   data-sd-table-properties-border-mode="inherit"
@@ -649,9 +652,9 @@ onBeforeUnmount(() => {
                 >
                   <span aria-hidden="true">{{ borderMode === 'inherit' ? '✓' : '' }}</span>
                   {{ t.string(inheritLabelKey) }}
-                </button>
-                <button
-                  type="button"
+                </FormButton>
+                <FormButton
+                  variant="text"
                   role="option"
                   :aria-selected="borderMode === 'none'"
                   data-sd-table-properties-border-mode="none"
@@ -659,12 +662,12 @@ onBeforeUnmount(() => {
                 >
                   <span aria-hidden="true">{{ borderMode === 'none' ? '✓' : '' }}</span>
                   {{ t.string('noBorders') }}
-                </button>
+                </FormButton>
                 <div class="sd-table-properties-dialog__edge-divider table-properties-dialog__edge-divider" />
-                <button
+                <FormButton
                   v-for="group in borderGroups"
                   :key="group.value"
-                  type="button"
+                  variant="text"
                   role="option"
                   :aria-selected="borderMode === 'set' && sameMembers(selectedBorderTargets, group.members)"
                   :data-sd-table-properties-border-group="group.value"
@@ -674,12 +677,12 @@ onBeforeUnmount(() => {
                     borderMode === 'set' && sameMembers(selectedBorderTargets, group.members) ? '✓' : ''
                   }}</span>
                   {{ t.string(group.labelKey) }}
-                </button>
+                </FormButton>
                 <div class="sd-table-properties-dialog__edge-divider table-properties-dialog__edge-divider" />
-                <button
+                <FormButton
                   v-for="target in atomicEdges"
                   :key="target"
-                  type="button"
+                  variant="text"
                   role="option"
                   :aria-selected="borderMode === 'set' && selectedBorderTargets.includes(target)"
                   :data-sd-table-properties-border-target="target"
@@ -689,7 +692,7 @@ onBeforeUnmount(() => {
                     borderMode === 'set' && selectedBorderTargets.includes(target) ? '✓' : ''
                   }}</span>
                   {{ t.string(EDGE_LABEL_KEYS[target]) }}
-                </button>
+                </FormButton>
               </div>
             </div>
             <label>
@@ -720,9 +723,9 @@ onBeforeUnmount(() => {
             <label class="sd-table-properties-dialog__color-control table-properties-dialog__color-control">
               <span>{{ t.string('color') }}</span>
               <span class="sd-table-properties-dialog__color-field table-properties-dialog__color-field">
-                <button
-                  ref="borderColorTrigger"
-                  type="button"
+                <FormButton
+                  :ref="(part) => (borderColorTrigger = elementOf(part))"
+                  variant="text"
                   class="sd-table-properties-dialog__color-trigger table-properties-dialog__color-trigger"
                   :aria-label="t.string('openBorderPalette')"
                   :aria-expanded="paletteOpen === 'border'"
@@ -730,7 +733,7 @@ onBeforeUnmount(() => {
                   @click="paletteOpen = paletteOpen === 'border' ? null : 'border'"
                 >
                   <span :style="{ background: borderColor }" />
-                </button>
+                </FormButton>
                 <input
                   v-model.trim="borderColor"
                   type="text"
@@ -790,9 +793,9 @@ onBeforeUnmount(() => {
             <label class="sd-table-properties-dialog__color-control table-properties-dialog__color-control">
               <span>{{ t.string('color') }}</span>
               <span class="sd-table-properties-dialog__color-field table-properties-dialog__color-field">
-                <button
-                  ref="shadingColorTrigger"
-                  type="button"
+                <FormButton
+                  :ref="(part) => (shadingColorTrigger = elementOf(part))"
+                  variant="text"
                   class="sd-table-properties-dialog__color-trigger table-properties-dialog__color-trigger"
                   :aria-label="t.string('openFillPalette')"
                   :aria-expanded="paletteOpen === 'shading'"
@@ -800,7 +803,7 @@ onBeforeUnmount(() => {
                   @click="paletteOpen = paletteOpen === 'shading' ? null : 'shading'"
                 >
                   <span :style="{ background: shadingColor }" />
-                </button>
+                </FormButton>
                 <input
                   v-model.trim="shadingColor"
                   type="text"
@@ -902,10 +905,10 @@ onBeforeUnmount(() => {
             :aria-label="t.string('cellAlignment')"
           >
             <template v-for="vertical in ['top', 'center', 'bottom'] as const" :key="vertical">
-              <button
+              <FormButton
                 v-for="horizontal in ['left', 'center', 'right'] as const"
                 :key="`${vertical}-${horizontal}`"
-                type="button"
+                variant="text"
                 class="sd-table-properties-dialog__alignment-option"
                 :class="
                   alignment?.vertical === vertical && alignment?.horizontal === horizontal
@@ -924,7 +927,7 @@ onBeforeUnmount(() => {
                 >
                   <i /><i /><i />
                 </span>
-              </button>
+              </FormButton>
             </template>
           </div>
         </section>

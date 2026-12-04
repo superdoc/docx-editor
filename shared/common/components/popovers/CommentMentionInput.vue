@@ -5,6 +5,8 @@ let commentMentionInputSequence = 0;
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue';
 import { v2UiLang, type V2UiLang } from '../../helpers/ui-i18n';
+import FormButton from '../ui/FormButton.vue';
+import FormTextarea from '../ui/FormTextarea.vue';
 
 type CommentMentionUser = {
   id?: string | null;
@@ -41,7 +43,7 @@ const emit = defineEmits<{
   (event: 'blur'): void;
 }>();
 
-const input = ref<HTMLTextAreaElement | null>(null);
+const input = ref<InstanceType<typeof FormTextarea> | null>(null);
 const draft = ref(props.modelValue);
 const selectedMentions = ref<CommentMentionUser[]>([...props.mentions]);
 const mentionStart = ref<number | null>(null);
@@ -101,7 +103,7 @@ function onInput(event: Event): void {
 function selectSuggestion(user: CommentMentionUser): void {
   if (mentionStart.value == null) return;
   const start = mentionStart.value;
-  const caret = input.value?.selectionStart ?? draft.value.length;
+  const caret = input.value?.textarea?.selectionStart ?? draft.value.length;
   const token = `@${displayName(user)}`;
   const identity = mentionIdentity(user);
   draft.value = `${draft.value.slice(0, start)}${token}${draft.value.slice(caret)}`;
@@ -116,7 +118,7 @@ function selectSuggestion(user: CommentMentionUser): void {
   void nextTick(() => {
     const nextCaret = start + token.length;
     input.value?.focus();
-    input.value?.setSelectionRange(nextCaret, nextCaret);
+    input.value?.textarea?.setSelectionRange(nextCaret, nextCaret);
   });
 }
 
@@ -161,11 +163,11 @@ defineExpose({ focus: () => input.value?.focus() });
 
 <template>
   <div class="sd-comment-mention-composer">
-    <textarea
+    <FormTextarea
       ref="input"
       class="sd-comment-mention-input"
       :class="inputClass"
-      :value="draft"
+      :model-value="draft"
       :rows="rows"
       :placeholder="placeholder"
       :aria-label="placeholder"
@@ -182,11 +184,11 @@ defineExpose({ focus: () => input.value?.focus() });
       @blur="emit('blur')"
     />
     <div v-if="listOpen" :id="listId" class="sd-comment-mention-list" role="listbox" data-sd-comment-mention-list>
-      <button
+      <FormButton
         v-for="(user, index) in suggestions"
         :id="`${listId}-${userKey(user)}`"
         :key="userKey(user)"
-        type="button"
+        variant="text"
         class="sd-comment-mention-option"
         :class="{ 'sd-comment-mention-option--active': index === highlightedIndex }"
         role="option"
@@ -197,7 +199,7 @@ defineExpose({ focus: () => input.value?.focus() });
       >
         <span class="sd-comment-mention-option__name">{{ displayName(user) }}</span>
         <span v-if="user.email" class="sd-comment-mention-option__email">{{ user.email }}</span>
-      </button>
+      </FormButton>
     </div>
   </div>
 </template>

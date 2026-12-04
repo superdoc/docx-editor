@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
 import { contextMenu } from '../../ui-strings/contextMenu';
+import FormButton from '../ui/FormButton.vue';
 import { createUiTranslator } from '../../helpers/ui-text';
 import type { V2UiI18n } from '../../helpers/ui-i18n';
 
@@ -71,10 +72,10 @@ onMounted(() => root.value?.focus());
   >
     <div class="sd-insert-table-grid__cells v2-table-grid__cells">
       <template v-for="r in 5" :key="r">
-        <button
+        <FormButton
           v-for="c in 5"
           :key="`${r}-${c}`"
-          type="button"
+          variant="text"
           class="sd-insert-table-grid__cell v2-table-grid__cell"
           :class="{
             'sd-insert-table-grid__cell--on': r <= rows && c <= cols,

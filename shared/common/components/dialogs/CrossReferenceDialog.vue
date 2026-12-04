@@ -6,6 +6,7 @@ import { v2UiLang, type V2UiI18n } from '../../helpers/ui-i18n';
 import { crossReference } from '../../ui-strings/crossReference';
 import { common } from '../../ui-strings/common';
 import DialogLayout from '../ui/DialogLayout.vue';
+import FormButton from '../ui/FormButton.vue';
 import FormTextInput from '../ui/FormTextInput.vue';
 
 const props = defineProps<{
@@ -73,8 +74,8 @@ function insert(): void {
       :aria-label="t.string('destinations')"
     >
       <li v-for="candidate in candidates" :key="candidate.id">
-        <button
-          type="button"
+        <FormButton
+          variant="text"
           :aria-pressed="selectedId === candidate.id"
           :disabled="candidate.unavailable || state?.busy"
           :data-sd-cross-reference-target="candidate.id"
@@ -83,7 +84,7 @@ function insert(): void {
           <span v-if="candidate.label" :lang="uiLang.documentText">{{ candidate.label }}</span>
           <span v-else>{{ t.string('untitledHeading') }}</span>
           <small>{{ t.string(kindKey(candidate)) }}</small>
-        </button>
+        </FormButton>
       </li>
       <li v-if="candidates.length === 0" class="sd-cross-reference-dialog__empty cross-reference-dialog__empty">
         {{ t.string('empty') }}

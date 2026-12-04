@@ -1,3 +1,3 @@
 div.sd-popover-title "Comment"
-textarea.sd-comment-mention-input role="combobox" aria-label="Add a comment" placeholder="Add a comment"
+textarea.sd-form-textarea role="combobox" aria-label="Add a comment" placeholder="Add a comment"
 button.sd-form-button "Comment"

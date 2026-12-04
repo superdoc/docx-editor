@@ -255,6 +255,11 @@ SuperDoc registers Inter, follows each `map` entry, and loads the required faces
 changes measurement and paint for this document. It does not rename the fonts in the DOCX; export still preserves Aptos
 and Aptos Display.
 
+A mapping can also change line spacing. When the mapped font is registered with `families` or `superdoc.fonts.add()` as
+an uncompressed TTF or OTF file, SuperDoc uses that font's own line height, the way PDF renderers such as LibreOffice do.
+Otherwise, line spacing follows the DOCX font's Word metrics. That includes WOFF2 files like the Inter example above,
+variable fonts, and fonts you load outside SuperDoc.
+
 Use `superdoc.fonts.add()`, `superdoc.fonts.map()`, and `superdoc.fonts.preload()` instead when a user chooses a provider
 after the document opens. `preload()` accepts logical DOCX family names and follows the active mapping.
 

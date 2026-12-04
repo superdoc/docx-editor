@@ -90,6 +90,8 @@ const RADIUS_EXEMPT: Record<string, string> = {
   '--sd-ui-pdf-highlight-radius': 'PDF.js search highlights on the page keep their own shape',
   '--sd-ui-toolbar-color-bar-radius': 'the color bar under a toolbar icon is a pill',
   '--sd-ui-page-number-flash-radius': 'the flash outlines a header or footer region on the page, not UI chrome',
+  '--sd-ui-ruler-handle-radius': 'ruler margin handles keep their tab shape',
+  '--sd-ui-table-handle-radius': 'the table move handle on the page keeps its own shape, like the selection handles',
 };
 
 const PAGE_PAINT = [
@@ -133,6 +135,9 @@ const PAGE_SIDE = new Set([
   '--sd-ui-pdf-page-bg',
   '--sd-ui-pdf-highlight-bg',
   '--sd-ui-pdf-highlight-selected-bg',
+  '--sd-ui-header-footer-caret',
+  '--sd-ui-header-footer-preview-text',
+  '--sd-ui-header-footer-body-dim-blend',
 ]);
 
 const TEXT_ON_SURFACE: [string, string][] = [

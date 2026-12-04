@@ -4003,7 +4003,7 @@ export type ToolbarIconId =
 
 /**
  * Built-in icons that `ui.icons` can replace. Includes every `ToolbarIconId`;
- * the rest are context menu, dialog and find/replace icons.
+ * the rest are context menu, dialog, find/replace and on-page control icons.
  */
 export type IconId =
   | ToolbarIconId
@@ -4021,7 +4021,8 @@ export type IconId =
   | 'find-next'
   | 'find-previous'
   | 'find-search'
-  | 'find-toggle-replace';
+  | 'find-toggle-replace'
+  | 'move-table';
 
 /** Text slots whose built-in label or tooltip can be replaced. */
 export type ToolbarStringId =

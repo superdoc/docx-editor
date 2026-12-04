@@ -157,6 +157,9 @@
   --sd-ui-password-prompt-input-radius: var(--sd-ui-radius);
   --sd-ui-password-prompt-btn-radius: var(--sd-ui-radius);
   --sd-ui-page-number-tile-radius: var(--sd-ui-radius);
+  --sd-ui-header-footer-panel-radius: var(--sd-ui-radius);
+  --sd-ui-header-footer-input-radius: var(--sd-ui-radius);
+  --sd-ui-image-tooltip-radius: var(--sd-ui-radius);
   --sd-ui-comments-card-radius: var(--sd-comment-radius, var(--sd-ui-radius));
   --sd-ui-menu-item-radius: calc(var(--sd-ui-radius) / 2);
   --sd-ui-dropdown-option-radius: calc(var(--sd-ui-radius) / 2);
@@ -171,6 +174,9 @@
   --sd-ui-toolbar-control-radius: calc(var(--sd-ui-radius) / 2);
   --sd-ui-page-number-shortcut-radius: calc(var(--sd-ui-radius) / 2);
   --sd-ui-watermark-segmented-option-radius: calc(var(--sd-ui-radius) / 2);
+  --sd-ui-header-footer-label-radius: calc(var(--sd-ui-radius) / 2);
+  --sd-ui-header-footer-exit-radius: calc(var(--sd-ui-radius) / 2);
+  --sd-ui-header-footer-options-button-radius: calc(var(--sd-ui-radius) / 2);
   --sd-ui-comments-internal-bg: var(--sd-comment-internal-bg, color-mix(in srgb, #078383 20%, var(--sd-ui-bg)));
   --sd-ui-comments-external-bg: var(--sd-comment-external-bg, color-mix(in srgb, #b1124b 20%, var(--sd-ui-bg)));
   --sd-ui-comments-insert-text: var(--sd-comment-tc-insert-color, color-mix(in srgb, #1f6feb 50%, var(--sd-ui-text)));

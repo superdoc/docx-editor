@@ -4626,6 +4626,16 @@
     ]
   },
   {
+    "name": "--sd-ui-header-footer-body-dim-blend",
+    "family": "ui",
+    "status": "declared",
+    "default": "white",
+    "deprecated": null,
+    "readBy": [
+      "engine"
+    ]
+  },
+  {
     "name": "--sd-ui-header-footer-border",
     "family": "ui",
     "status": "declared",
@@ -4636,10 +4646,80 @@
     ]
   },
   {
+    "name": "--sd-ui-header-footer-caret",
+    "family": "ui",
+    "status": "declared",
+    "default": "#1a73e8",
+    "deprecated": null,
+    "readBy": [
+      "engine"
+    ]
+  },
+  {
+    "name": "--sd-ui-header-footer-exit-font-size",
+    "family": "ui",
+    "status": "declared",
+    "default": "13px",
+    "deprecated": null,
+    "readBy": [
+      "engine"
+    ]
+  },
+  {
+    "name": "--sd-ui-header-footer-exit-radius",
+    "family": "ui",
+    "status": "declared",
+    "default": "2px",
+    "deprecated": null,
+    "readBy": [
+      "engine"
+    ]
+  },
+  {
     "name": "--sd-ui-header-footer-hover-bg",
     "family": "ui",
     "status": "declared",
     "default": "#d6e6fb",
+    "deprecated": null,
+    "readBy": [
+      "engine"
+    ]
+  },
+  {
+    "name": "--sd-ui-header-footer-input-font-size",
+    "family": "ui",
+    "status": "declared",
+    "default": "12px",
+    "deprecated": null,
+    "readBy": [
+      "engine"
+    ]
+  },
+  {
+    "name": "--sd-ui-header-footer-input-radius",
+    "family": "ui",
+    "status": "declared",
+    "default": "3px",
+    "deprecated": null,
+    "readBy": [
+      "engine"
+    ]
+  },
+  {
+    "name": "--sd-ui-header-footer-label-font-size",
+    "family": "ui",
+    "status": "declared",
+    "default": "11px",
+    "deprecated": null,
+    "readBy": [
+      "engine"
+    ]
+  },
+  {
+    "name": "--sd-ui-header-footer-label-radius",
+    "family": "ui",
+    "status": "declared",
+    "default": "3px",
     "deprecated": null,
     "readBy": [
       "engine"
@@ -4666,6 +4746,26 @@
     ]
   },
   {
+    "name": "--sd-ui-header-footer-options-button-font-size",
+    "family": "ui",
+    "status": "declared",
+    "default": "11px",
+    "deprecated": null,
+    "readBy": [
+      "engine"
+    ]
+  },
+  {
+    "name": "--sd-ui-header-footer-options-button-radius",
+    "family": "ui",
+    "status": "declared",
+    "default": "2px",
+    "deprecated": null,
+    "readBy": [
+      "engine"
+    ]
+  },
+  {
     "name": "--sd-ui-header-footer-panel-bg",
     "family": "ui",
     "status": "declared",
@@ -4680,6 +4780,26 @@
     "family": "ui",
     "status": "declared",
     "default": "#e2ebf6",
+    "deprecated": null,
+    "readBy": [
+      "engine"
+    ]
+  },
+  {
+    "name": "--sd-ui-header-footer-panel-font-size",
+    "family": "ui",
+    "status": "declared",
+    "default": "12px",
+    "deprecated": null,
+    "readBy": [
+      "engine"
+    ]
+  },
+  {
+    "name": "--sd-ui-header-footer-panel-radius",
+    "family": "ui",
+    "status": "declared",
+    "default": "4px",
     "deprecated": null,
     "readBy": [
       "engine"
@@ -4710,6 +4830,16 @@
     "family": "ui",
     "status": "declared",
     "default": "#6b7a8c",
+    "deprecated": null,
+    "readBy": [
+      "engine"
+    ]
+  },
+  {
+    "name": "--sd-ui-header-footer-preview-text",
+    "family": "ui",
+    "status": "declared",
+    "default": "#111827",
     "deprecated": null,
     "readBy": [
       "engine"
@@ -4791,6 +4921,26 @@
     "family": "ui",
     "status": "declared",
     "default": "#c7ccd4",
+    "deprecated": null,
+    "readBy": [
+      "engine"
+    ]
+  },
+  {
+    "name": "--sd-ui-image-tooltip-font-size",
+    "family": "ui",
+    "status": "declared",
+    "default": "11px",
+    "deprecated": null,
+    "readBy": [
+      "engine"
+    ]
+  },
+  {
+    "name": "--sd-ui-image-tooltip-radius",
+    "family": "ui",
+    "status": "declared",
+    "default": "4px",
     "deprecated": null,
     "readBy": [
       "engine"
@@ -6286,6 +6436,16 @@
     ]
   },
   {
+    "name": "--sd-ui-ruler-handle-radius",
+    "family": "ui",
+    "status": "declared",
+    "default": "4px",
+    "deprecated": null,
+    "readBy": [
+      "engine"
+    ]
+  },
+  {
     "name": "--sd-ui-ruler-text",
     "family": "ui",
     "status": "declared",
@@ -6633,6 +6793,16 @@
     "family": "ui",
     "status": "declared",
     "default": "#384b60",
+    "deprecated": null,
+    "readBy": [
+      "engine"
+    ]
+  },
+  {
+    "name": "--sd-ui-table-handle-radius",
+    "family": "ui",
+    "status": "declared",
+    "default": "2px",
     "deprecated": null,
     "readBy": [
       "engine"

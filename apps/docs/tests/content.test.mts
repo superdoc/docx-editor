@@ -214,6 +214,7 @@ test('icon gallery lists every ui.icons key with its built-in icons and surfaces
   assert.deepEqual(byId.get('table')?.surfaces, ['toolbar', 'context-menu']);
   assert.deepEqual(byId.get('accept-change')?.surfaces, ['context-menu']);
   assert.deepEqual(byId.get('close')?.surfaces, ['dialog']);
+  assert.deepEqual(byId.get('move-table')?.surfaces, ['on-page']);
 
   const page = await readFile(new URL('editor/built-in-ui/icons.mdx', contentRoot), 'utf8');
   assert.match(page, /^<IconGallery \/>$/mu);

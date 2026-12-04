@@ -102,6 +102,11 @@ export const BUILT_IN_ICONS = {
       'M3 3h18v12H3V3zm2 2v3h6V5H5zm8 0v3h6V5h-6zM5 10v3h6v-3H5zm8 0v3h6v-3h-6zM4 18h5v2H4v-2zm7-1h2v4h-2v-4zm4 1h5v2h-5v-2z',
     ],
   },
+  'move-table': {
+    viewBox: '0 0 16 16',
+    paths: ['M8 2v12M2 8h12M6 4l2-2 2 2M6 12l2 2 2-2M4 6l-2 2 2 2M12 6l2 2-2 2'],
+    strokeWidth: 1.25,
+  },
   link: {
     viewBox: '0 0 640 512',
     paths: [

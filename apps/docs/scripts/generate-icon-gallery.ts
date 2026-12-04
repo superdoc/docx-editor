@@ -20,6 +20,7 @@ const uiConfigPath = resolve(publicRoot, 'packages/superdoc/src/core/config/norm
 const toolbarIconsPath = resolve(publicRoot, 'packages/superdoc/src/internal/toolbar/built-in/toolbarIcons.ts');
 const iconHostRoots = [resolve(commonRoot, 'components'), resolve(publicRoot, 'packages/superdoc/src')];
 const outputPath = resolve(appRoot, 'generated/icon-gallery.json');
+const onPageIconIds = new Set(['move-table']);
 
 function parse(path: string): ts.SourceFile {
   return ts.createSourceFile(path, readFileSync(path, 'utf8'), ts.ScriptTarget.Latest, true);
@@ -146,8 +147,9 @@ const icons = iconIds.map((id): IconGalleryEntry => {
   const surfaces: IconSurface[] = [];
   if (toolbarSvg) surfaces.push('toolbar');
   const hosts = glyph ? hostSurfaces.get(id) : undefined;
-  if (glyph && !hosts && menuIconId(id) === id) surfaces.push('context-menu');
+  if (glyph && !hosts && menuIconId(id) === id && !onPageIconIds.has(id)) surfaces.push('context-menu');
   for (const surface of ['dialog', 'find-replace'] as const) if (hosts?.has(surface)) surfaces.push(surface);
+  if (glyph && onPageIconIds.has(id)) surfaces.push('on-page');
   if (!surfaces.length) fail(typesPath, `IconId ${id} has no built-in icon`);
   return {
     id,

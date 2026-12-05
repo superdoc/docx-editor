@@ -12,7 +12,7 @@ import FormSegmented from '@superdoc/common/components/ui/FormSegmented.vue';
 import FormSelect from '@superdoc/common/components/ui/FormSelect.vue';
 import FormTextInput from '@superdoc/common/components/ui/FormTextInput.vue';
 import FormTextarea from '@superdoc/common/components/ui/FormTextarea.vue';
-import LinkPopover from '@superdoc/common/components/ui/LinkPopover.vue';
+import LinkPopover from '@superdoc/common/components/popovers/LinkPopover.vue';
 import InsertTableGrid from '@superdoc/common/components/pickers/InsertTableGrid.vue';
 import PopoverLayout from '@superdoc/common/components/ui/PopoverLayout.vue';
 import { linkInput } from '@superdoc/common/ui-strings/linkInput';

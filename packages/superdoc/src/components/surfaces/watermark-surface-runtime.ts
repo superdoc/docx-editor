@@ -1,5 +1,5 @@
 import { nextTick } from 'vue';
-import WatermarkSurface from './WatermarkSurface.vue';
+import WatermarkDialog from '../dialogs/WatermarkDialog.vue';
 
 export function createWatermarkSurfaceRuntime(getContainer?: () => HTMLElement | null): {
   component: unknown;
@@ -11,7 +11,7 @@ export function createWatermarkSurfaceRuntime(getContainer?: () => HTMLElement |
   let status: HTMLDivElement | null = null;
   let disposed = false;
   return {
-    component: WatermarkSurface,
+    component: WatermarkDialog,
     captureFocusReturn() {
       const document = getContainer?.()?.ownerDocument;
       const opener = document?.activeElement;

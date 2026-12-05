@@ -1,12 +1,12 @@
 import { describe, expect, it, vi } from 'vite-plus/test';
 import { mount } from '@vue/test-utils';
 import { defineComponent, h } from 'vue';
-import ColorPicker from '@superdoc/common/components/ColorPicker.vue';
+import ColorPicker from '@superdoc/common/components/pickers/ColorPicker.vue';
 import Menu from '@superdoc/common/components/menu/Menu.vue';
 import DialogLayout from '@superdoc/common/components/ui/DialogLayout.vue';
 import FormNumberInput from '@superdoc/common/components/ui/FormNumberInput.vue';
 import FormSelect from '@superdoc/common/components/ui/FormSelect.vue';
-import LinkPopover from '@superdoc/common/components/ui/LinkPopover.vue';
+import LinkPopover from '@superdoc/common/components/popovers/LinkPopover.vue';
 import Icon from '@superdoc/common/components/ui/Icon.vue';
 import MenuIcon from '@superdoc/common/components/menu/MenuIcon.vue';
 import {

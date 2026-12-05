@@ -5,7 +5,7 @@ import FormButton from '../ui/FormButton.vue';
 import PopoverLayout from '../ui/PopoverLayout.vue';
 import { createUiTranslator } from '../../helpers/ui-text';
 import { v2UiLang, type V2UiI18n } from '../../helpers/ui-i18n';
-import CommentMentionInput from './CommentMentionInput.vue';
+import CommentMentionInput from '../comments/CommentMentionInput.vue';
 
 type CommentMentionUser = {
   id?: string | null;

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import { mount, flushPromises, type VueWrapper } from '@vue/test-utils';
 import { nextTick } from 'vue';
-import WatermarkSurface from './WatermarkSurface.vue';
+import WatermarkDialog from './WatermarkDialog.vue';
 import type {
   WatermarkDialogModel,
   WatermarkDialogSnapshot,
@@ -77,7 +77,7 @@ function createSurface(overrides: Partial<WatermarkDialogSnapshot> = {}, i18n?: 
     reload: vi.fn(async () => {}),
   } satisfies WatermarkDialogModel;
   const close = vi.fn();
-  const wrapper = mount(WatermarkSurface, {
+  const wrapper = mount(WatermarkDialog, {
     props: { model, close, surfaceId: 'watermark-test', ...(i18n ? { strings: i18n } : {}) },
   });
   wrappers.push(wrapper);
@@ -87,7 +87,7 @@ function createSurface(overrides: Partial<WatermarkDialogSnapshot> = {}, i18n?: 
 const control = (wrapper: VueWrapper, name: string) => wrapper.get<HTMLInputElement>(`[aria-label="${name}"]`);
 const button = (wrapper: VueWrapper, text: string) => wrapper.findAll('button').find((item) => item.text() === text)!;
 
-describe('WatermarkSurface', () => {
+describe('WatermarkDialog', () => {
   it('keeps all affected locations available behind a concise expandable summary', () => {
     const { wrapper } = createSurface({
       impactDetails: Array.from({ length: 20 }, (_, index) => `Section ${index + 1}, default pages`),

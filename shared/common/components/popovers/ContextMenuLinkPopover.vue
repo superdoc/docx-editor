@@ -3,7 +3,7 @@ import { computed, ref } from 'vue';
 import { createUiTranslator } from '../../helpers/ui-text';
 import type { V2UiI18n } from '../../helpers/ui-i18n';
 import { linkInput } from '../../ui-strings/linkInput';
-import LinkPopover from '../ui/LinkPopover.vue';
+import LinkPopover from './LinkPopover.vue';
 
 const props = defineProps<{
   selectionText?: string;

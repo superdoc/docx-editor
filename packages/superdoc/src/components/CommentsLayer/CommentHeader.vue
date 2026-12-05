@@ -7,7 +7,7 @@ import type { PropType } from 'vue';
 import { actorIdentitiesMatch, getActorIdentity, normalizeActorName } from '@superdoc/common';
 import { isAllowed, PERMISSIONS } from '../../core/collaboration/permissions.js';
 import { useCommentsStore } from '../../stores/comments-store';
-import Avatar from '../general/Avatar.vue';
+import Avatar from './Avatar.vue';
 import { useUiFontFamily } from '../../composables/useUiFontFamily.js';
 import { useSuperDocInstance } from '../../composables/use-superdoc-instance';
 import { useCommentAuthorColor } from './use-comment-author-color';

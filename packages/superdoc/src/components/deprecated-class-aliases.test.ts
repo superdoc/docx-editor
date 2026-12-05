@@ -10,7 +10,7 @@ import CrossReferenceDialog from '@superdoc/common/components/dialogs/CrossRefer
 import DocumentLoadingOverlay from '@superdoc/common/components/overlays/DocumentLoadingOverlay.vue';
 import HeaderFooterOverlay from '@superdoc/common/components/editor/HeaderFooterOverlay.vue';
 import FormSegmented from '@superdoc/common/components/ui/FormSegmented.vue';
-import LinkPopover from '@superdoc/common/components/ui/LinkPopover.vue';
+import LinkPopover from '@superdoc/common/components/popovers/LinkPopover.vue';
 import InsertTableGrid from '@superdoc/common/components/pickers/InsertTableGrid.vue';
 import Ruler from '@superdoc/common/components/editor/Ruler.vue';
 import ShadingPicker from '@superdoc/common/components/pickers/ShadingPicker.vue';
@@ -118,7 +118,7 @@ describe('deprecated class aliases', () => {
         }),
       ],
       [
-        'shared/common/components/ui/LinkPopover.vue',
+        'shared/common/components/popovers/LinkPopover.vue',
         mount(LinkPopover, {
           props: {
             mode: 'anchor',

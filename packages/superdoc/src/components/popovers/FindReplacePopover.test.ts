@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vite-plus/test';
 import { mount } from '@vue/test-utils';
 import { nextTick, ref, computed } from 'vue';
-import FindReplaceSurface from './FindReplaceSurface.vue';
+import FindReplacePopover from './FindReplacePopover.vue';
 import { surfaceRequest } from '../../test-support/surface-request.js';
 import type { FindReplaceHandle, ResolvedFindReplaceTexts } from '../../core/types/index.js';
 import { ENGLISH_I18N, loadSuperDocI18n, type SuperDocI18n } from '../../core/i18n/create-i18n.js';
@@ -76,7 +76,7 @@ function mountSurface(
   i18n: SuperDocI18n = ENGLISH_I18N,
   icons: Record<string, string> = {},
 ) {
-  return mount(FindReplaceSurface, {
+  return mount(FindReplacePopover, {
     global: { provide: { [SUPERDOC_I18N_KEY]: i18n, [iconOverridesKey as symbol]: normalizeIconOverrides(icons) } },
     attachTo: document.body,
     props: {
@@ -90,7 +90,7 @@ function mountSurface(
   });
 }
 
-describe('FindReplaceSurface — typing', () => {
+describe('FindReplacePopover — typing', () => {
   it('writes the typed find text to findQuery', async () => {
     const handle = createHandle();
     const wrapper = mountSurface(handle);
@@ -123,7 +123,7 @@ describe('FindReplaceSurface — typing', () => {
   });
 });
 
-describe('FindReplaceSurface — keyboard focus (SD-3045)', () => {
+describe('FindReplacePopover — keyboard focus (SD-3045)', () => {
   it('keeps focus on the find input after pressing Enter, even when goNext steals focus to another element', async () => {
     const stealTarget = document.createElement('div');
     stealTarget.tabIndex = -1;
@@ -372,7 +372,7 @@ describe('FindReplaceSurface — keyboard focus (SD-3045)', () => {
   });
 });
 
-describe('FindReplaceSurface — interface lang', () => {
+describe('FindReplacePopover — interface lang', () => {
   it('adds no lang with no locale', () => {
     const wrapper = mountSurface(createHandle({ handle: { showReplace: ref(true) } }));
     expect(wrapper.findAll('[lang]')).toHaveLength(0);
@@ -391,7 +391,7 @@ describe('FindReplaceSurface — interface lang', () => {
   });
 });
 
-describe('FindReplaceSurface — icons', () => {
+describe('FindReplacePopover — icons', () => {
   const glyphs = (wrapper: ReturnType<typeof mountSurface>) =>
     wrapper.findAll('svg').map((svg) => ({
       size: svg.attributes('width'),

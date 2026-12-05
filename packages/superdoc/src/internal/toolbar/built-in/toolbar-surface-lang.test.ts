@@ -5,7 +5,7 @@ import { SUPERDOC_I18N_KEY } from '../../../composables/use-superdoc-i18n.js';
 import { ENGLISH_I18N, loadSuperDocI18n, type SuperDocI18n } from '../../../core/i18n/create-i18n.js';
 import FontFamilyCombobox from './FontFamilyCombobox.vue';
 import LinkedStyle from './LinkedStyle.vue';
-import SdTooltip from './SdTooltip.vue';
+import ToolbarTooltip from './ToolbarTooltip.vue';
 import ToolbarDropdown from './ToolbarDropdown.vue';
 
 const wrappers: VueWrapper[] = [];
@@ -40,7 +40,7 @@ async function dropdownMenuLang(i18n: SuperDocI18n) {
 }
 
 async function tooltipLang(i18n?: SuperDocI18n) {
-  const wrapper = mount(SdTooltip, {
+  const wrapper = mount(ToolbarTooltip, {
     props: { delay: 0 },
     slots: { trigger: '<button type="button">Aa</button>', default: 'Fonte' },
     attachTo: document.body,

@@ -1,6 +1,6 @@
 import { h } from 'vue';
 import type { Component } from 'vue';
-import ColorPicker from '@superdoc/common/components/ColorPicker.vue';
+import ColorPicker from '@superdoc/common/components/pickers/ColorPicker.vue';
 import DropIcon from '@superdoc/common/icons/droplet-slash.svg?raw';
 import { defaultColorPalette } from '@superdoc/common/helpers/color-palette';
 import { refocusEditorSurface } from './toolbar-focus-helpers.js';

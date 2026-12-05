@@ -619,10 +619,10 @@ export function useFindReplace({
             }),
         });
       } else {
-        let FindReplaceSurface: unknown;
+        let FindReplacePopover: unknown;
         try {
-          const mod = await import('../components/surfaces/FindReplaceSurface.vue');
-          FindReplaceSurface = mod.default;
+          const mod = await import('../components/popovers/FindReplacePopover.vue');
+          FindReplacePopover = mod.default;
         } catch {
           opening = false;
           return;
@@ -643,7 +643,7 @@ export function useFindReplace({
         surfaceHandle = manager.open({
           mode: 'floating',
           ariaLabel: config.texts.findAriaLabel,
-          component: markRawComponent(FindReplaceSurface),
+          component: markRawComponent(FindReplacePopover),
           closeOnEscape: true,
           floating: floatingOptions,
           props: { findReplace: handle },

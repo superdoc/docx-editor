@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue';
 import type { PropType, Ref } from 'vue';
-import LinkPopover from '@superdoc/common/components/ui/LinkPopover.vue';
+import LinkPopover from '@superdoc/common/components/popovers/LinkPopover.vue';
 import type { linkInput } from '@superdoc/common/ui-strings/linkInput';
 import { sanitizeHref } from './url-safety.js';
 import { useHighContrastMode } from '../../../composables/use-high-contrast-mode';

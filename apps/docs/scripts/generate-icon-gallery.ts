@@ -106,7 +106,7 @@ function vueFiles(directory: string): string[] {
 }
 
 const hostSurface = (file: string): IconSurface =>
-  file.endsWith('/FindReplaceSurface.vue') ? 'find-replace' : 'dialog';
+  file.endsWith('/FindReplacePopover.vue') ? 'find-replace' : 'dialog';
 
 function hostIconSurfaces(): Map<string, Set<IconSurface>> {
   const surfaces = new Map<string, Set<IconSurface>>();

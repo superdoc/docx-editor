@@ -3,7 +3,7 @@ import type { Component } from 'vue';
 import type { SuperDocI18n } from '../core/i18n/create-i18n.js';
 import ToolbarLinkPopover from '../internal/toolbar/built-in/ToolbarLinkPopover.vue';
 import PageNumberMenu from '../internal/toolbar/built-in/PageNumberMenu.vue';
-import ColorPicker from '@superdoc/common/components/ColorPicker.vue';
+import ColorPicker from '@superdoc/common/components/pickers/ColorPicker.vue';
 import { colorPickerProps } from '../internal/toolbar/built-in/color-dropdown-helpers.js';
 import AlignmentButtons from '../internal/toolbar/built-in/AlignmentButtons.vue';
 import LinkedStyle from '../internal/toolbar/built-in/LinkedStyle.vue';

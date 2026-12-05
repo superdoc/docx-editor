@@ -1,12 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { mount, type VueWrapper } from '@vue/test-utils';
 import { nextTick } from 'vue';
-import SdTooltip from './SdTooltip.vue';
+import ToolbarTooltip from './ToolbarTooltip.vue';
 
 let wrapper: VueWrapper | null;
 
 const mountTooltip = (attrs: Record<string, unknown> = {}) =>
-  mount(SdTooltip, {
+  mount(ToolbarTooltip, {
     props: { delay: 0 },
     attrs,
     slots: {
@@ -33,7 +33,7 @@ afterEach(() => {
   document.body.innerHTML = '';
 });
 
-describe('SdTooltip auto-dismiss', () => {
+describe('ToolbarTooltip auto-dismiss', () => {
   it('hides automatically after the delay even while the trigger stays hovered', async () => {
     wrapper = mountTooltip();
 
@@ -49,7 +49,7 @@ describe('SdTooltip auto-dismiss', () => {
     expect(document.body.querySelector('.sd-tooltip-content')).toBeNull();
   });
 });
-describe('SdTooltip activation', () => {
+describe('ToolbarTooltip activation', () => {
   it('dismisses when a trigger child stops click propagation', async () => {
     wrapper = mountTooltip();
     wrapper.get('button').element.addEventListener('click', (event) => event.stopPropagation());
@@ -79,7 +79,7 @@ describe('SdTooltip activation', () => {
   });
 });
 
-describe('SdTooltip content style', () => {
+describe('ToolbarTooltip content style', () => {
   it('merges a forwarded style attr under the fixed positioning', async () => {
     wrapper = mountTooltip({ style: { color: 'red', position: 'absolute' } });
     await showTooltip();

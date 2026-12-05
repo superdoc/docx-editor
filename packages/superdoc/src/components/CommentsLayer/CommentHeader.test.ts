@@ -15,7 +15,7 @@ vi.mock('@superdoc/composables/useUiFontFamily.js', () => ({
   useUiFontFamily: () => ({ uiFontFamily: 'Test Sans' }),
 }));
 
-vi.mock('@superdoc/components/general/Avatar.vue', () => ({
+vi.mock('@superdoc/components/CommentsLayer/Avatar.vue', () => ({
   default: defineComponent({
     name: 'AvatarStub',
     props: ['user', 'color'],

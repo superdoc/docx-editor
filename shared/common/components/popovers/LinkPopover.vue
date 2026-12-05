@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
 import type { linkInput } from '../../ui-strings/linkInput.js';
-import FormButton from './FormButton.vue';
-import FormTextInput from './FormTextInput.vue';
-import Icon from './Icon.vue';
-import PopoverLayout from './PopoverLayout.vue';
+import FormButton from '../ui/FormButton.vue';
+import FormTextInput from '../ui/FormTextInput.vue';
+import Icon from '../ui/Icon.vue';
+import PopoverLayout from '../ui/PopoverLayout.vue';
 
 type LinkPopoverStringKey = keyof typeof linkInput;
 

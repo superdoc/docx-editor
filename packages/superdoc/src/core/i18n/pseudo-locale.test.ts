@@ -15,9 +15,9 @@ import { useSuperdocStore } from '../../stores/superdoc-store.js';
 import { useCommentsStore } from '../../stores/comments-store.js';
 import useComment from '../../components/CommentsLayer/use-comment.js';
 import CommentDialog from '../../components/CommentsLayer/CommentDialog.vue';
-import FindReplaceSurface from '../../components/surfaces/FindReplaceSurface.vue';
-import WatermarkSurface from '../../components/surfaces/WatermarkSurface.vue';
-import PasswordPromptDialog from '../../components/surfaces/PasswordPromptDialog.vue';
+import FindReplacePopover from '../../components/popovers/FindReplacePopover.vue';
+import WatermarkDialog from '../../components/dialogs/WatermarkDialog.vue';
+import PasswordPromptDialog from '../../components/dialogs/PasswordPromptDialog.vue';
 import type { WatermarkDialogModel, WatermarkDialogSnapshot } from '../../public/ui/watermark-dialog-state.js';
 import { createWatermarkDraft } from '../../public/ui/watermark-draft.js';
 import type { FindReplaceHandle, PasswordPromptAttemptResult } from '../types/index.js';
@@ -257,7 +257,7 @@ describe('pseudo-locale: every built-in surface shows only catalog text', () => 
   });
 
   it.each<FindReplaceState>(['matches', 'no results', 'invalid pattern'])('find and replace with %s', async (state) => {
-    const wrapper = mount(FindReplaceSurface, {
+    const wrapper = mount(FindReplacePopover, {
       attachTo: document.body.appendChild(document.createElement('div')),
       props: {
         surfaceId: 'find-replace',
@@ -327,7 +327,7 @@ describe('pseudo-locale: every built-in surface shows only catalog text', () => 
   ] satisfies { name: string; state: Partial<WatermarkDialogSnapshot> }[])(
     'watermark dialog $name',
     async ({ name, state }) => {
-      const wrapper = mount(WatermarkSurface, {
+      const wrapper = mount(WatermarkDialog, {
         attachTo: document.body.appendChild(document.createElement('div')),
         props: { model: watermarkModel(state), close: vi.fn(), surfaceId: 'watermark', strings: pseudo },
         global: { provide: { [SUPERDOC_I18N_KEY]: pseudo } },

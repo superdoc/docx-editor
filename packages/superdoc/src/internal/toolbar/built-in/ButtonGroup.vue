@@ -7,7 +7,7 @@ import OverflowMenu from './OverflowMenu.vue';
 import ToolbarDropdown from './ToolbarDropdown.vue';
 import FontFamilyCombobox from './FontFamilyCombobox.vue';
 import FontSizeCombobox from './FontSizeCombobox.vue';
-import SdTooltip from './SdTooltip.vue';
+import ToolbarTooltip from './ToolbarTooltip.vue';
 import { refocusEditorSurface } from './toolbar-focus-helpers.js';
 import { DEFAULT_UI_FONT_FAMILY } from '../../../core/theme/default-ui-font-family.js';
 import { useHighContrastMode } from '../../../composables/use-high-contrast-mode';
@@ -496,7 +496,7 @@ onBeforeUnmount(() => {
     >
       <ToolbarSeparator v-if="isSeparator(item)" style="width: 20px" />
 
-      <SdTooltip
+      <ToolbarTooltip
         v-if="isFontFamily(item) && hasNestedOptions(item)"
         trigger="hover"
         :disabled="!item.tooltip?.value"
@@ -517,9 +517,9 @@ onBeforeUnmount(() => {
           {{ item.tooltip }}
           <span v-if="item.disabled.value">{{ t('toolbar.disabledSuffix') }}</span>
         </div>
-      </SdTooltip>
+      </ToolbarTooltip>
 
-      <SdTooltip
+      <ToolbarTooltip
         v-else-if="isFontSize(item) && hasNestedOptions(item)"
         trigger="hover"
         :disabled="!item.tooltip?.value"
@@ -540,7 +540,7 @@ onBeforeUnmount(() => {
           {{ item.tooltip }}
           <span v-if="item.disabled.value">{{ t('toolbar.disabledSuffix') }}</span>
         </div>
-      </SdTooltip>
+      </ToolbarTooltip>
 
       <ToolbarDropdown
         v-else-if="isDropdown(item) && item.nestedOptions?.value?.length"
@@ -563,7 +563,7 @@ onBeforeUnmount(() => {
         :node-props="(option) => getDropdownAttributes(option, item)"
       >
         <template #trigger>
-          <SdTooltip
+          <ToolbarTooltip
             trigger="hover"
             :disabled="!item.tooltip?.value"
             :content-style="{ fontFamily: props.uiFontFamily }"
@@ -581,11 +581,11 @@ onBeforeUnmount(() => {
               {{ item.tooltip }}
               <span v-if="item.disabled.value">{{ t('toolbar.disabledSuffix') }}</span>
             </div>
-          </SdTooltip>
+          </ToolbarTooltip>
         </template>
       </ToolbarDropdown>
 
-      <SdTooltip
+      <ToolbarTooltip
         trigger="hover"
         v-else-if="isButton(item)"
         class="sd-editor-toolbar-tooltip"
@@ -603,7 +603,7 @@ onBeforeUnmount(() => {
           {{ item.tooltip }}
           <span v-if="item.disabled.value">{{ t('toolbar.disabledSuffix') }}</span>
         </div>
-      </SdTooltip>
+      </ToolbarTooltip>
 
       <OverflowMenu
         v-if="isOverflow(item) && overflowItems.length"

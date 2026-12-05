@@ -13,7 +13,7 @@ import { tableProperties } from '../../ui-strings/tableProperties';
 import { common } from '../../ui-strings/common';
 import { colors } from '../../ui-strings/colors';
 import { defaultColorPalette } from '../../helpers/color-palette';
-import ColorPicker from '../ColorPicker.vue';
+import ColorPicker from '../pickers/ColorPicker.vue';
 import DialogLayout from '../ui/DialogLayout.vue';
 import FormButton from '../ui/FormButton.vue';
 import FormCheckbox from '../ui/FormCheckbox.vue';

@@ -187,11 +187,11 @@ export const DEPRECATED_CLASS_ALIASES: Readonly<Record<string, readonly Deprecat
     ['v2-ruler__vertical-handle', '.sd-page-ruler__vertical-handle'],
   ],
   'shared/common/components/ui/FormSegmented.vue': [['is-active', '.sd-form-segmented__option--active']],
-  'shared/common/components/ui/LinkPopover.vue': [
+  'shared/common/components/popovers/LinkPopover.vue': [
     ['link-input-ctn', '.sd-link-popover'],
     ['go-to-anchor', '.sd-link-popover__anchor'],
   ],
-  'packages/superdoc/src/components/surfaces/PasswordPromptDialog.vue': [
+  'packages/superdoc/src/components/dialogs/PasswordPromptDialog.vue': [
     ['sd-password-prompt__heading', '.sd-password-prompt .sd-dialog-title'],
     ['sd-password-prompt__actions', '.sd-password-prompt .sd-dialog-footer'],
     ['sd-password-prompt__input', '.sd-password-prompt .sd-form-field__input'],

@@ -2,7 +2,7 @@
 import type { PropType } from 'vue';
 import { useSuperDocI18n } from '../../composables/use-superdoc-i18n.js';
 import type { User } from '../../core/types/index.js';
-import Avatar from '../general/Avatar.vue';
+import Avatar from './Avatar.vue';
 import { useCommentAuthorColor } from './use-comment-author-color';
 
 defineProps({

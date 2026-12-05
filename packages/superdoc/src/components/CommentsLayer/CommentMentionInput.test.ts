@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test';
 import { mount } from '@vue/test-utils';
-import CommentMentionInput from '@superdoc/common/components/popovers/CommentMentionInput.vue';
+import CommentMentionInput from '@superdoc/common/components/comments/CommentMentionInput.vue';
 
 const users = [
   { id: 'internal', name: 'Internal Reviewer', email: 'internal@example.com' },

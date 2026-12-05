@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vite-plus/test';
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { defineComponent, h, nextTick, ref } from 'vue';
-import ColorPicker from '@superdoc/common/components/ColorPicker.vue';
+import ColorPicker from '@superdoc/common/components/pickers/ColorPicker.vue';
 import ToolbarDropdown from './ToolbarDropdown.vue';
 import { renderColorOptions } from './color-dropdown-helpers';
 import { checkColorFor, defaultColorPalette, type ColorPickerPalette } from '@superdoc/common/helpers/color-palette';

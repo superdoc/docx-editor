@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import ColorPicker from '../ColorPicker.vue';
+import ColorPicker from './ColorPicker.vue';
 import { defaultColorPalette } from '../../helpers/color-palette';
 import { createUiTranslator } from '../../helpers/ui-text';
 import type { V2UiI18n } from '../../helpers/ui-i18n';

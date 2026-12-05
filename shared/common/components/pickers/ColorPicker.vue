@@ -4,8 +4,8 @@ let pickerCount = 0;
 
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref } from 'vue';
-import Icon from './ui/Icon.vue';
-import { checkColorFor, sameColor, type ColorPickerPalette, type ColorPickerSwatch } from '../helpers/color-palette';
+import Icon from '../ui/Icon.vue';
+import { checkColorFor, sameColor, type ColorPickerPalette, type ColorPickerSwatch } from '../../helpers/color-palette';
 
 const props = withDefaults(
   defineProps<{

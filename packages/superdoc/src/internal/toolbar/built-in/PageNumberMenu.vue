@@ -8,6 +8,8 @@ import type {
   SectionPageNumberingFormat,
 } from '@superdoc/document-api';
 import FormButton from '@superdoc/common/components/ui/FormButton.vue';
+import FormNativeCheckbox from '@superdoc/common/components/ui/FormNativeCheckbox.vue';
+import FormNativeSelect from '@superdoc/common/components/ui/FormNativeSelect.vue';
 import FormTextInput from '@superdoc/common/components/ui/FormTextInput.vue';
 import { useHighContrastMode } from '../../../composables/use-high-contrast-mode';
 import { useSuperDocI18n } from '../../../composables/use-superdoc-i18n.js';
@@ -379,9 +381,8 @@ onMounted(() => {
     </div>
 
     <label class="sd-page-number-menu__check">
-      <input
+      <FormNativeCheckbox
         v-model="showOnFirstPage"
-        type="checkbox"
         :disabled="!canApply"
         data-sd-page-number-first-page
         @change="markTouched"
@@ -392,17 +393,16 @@ onMounted(() => {
     <div class="sd-page-number-menu__format">
       <label class="sd-page-number-menu__field">
         <span>{{ t('pageNumber.format') }}</span>
-        <select v-model="format" :disabled="!canApply" data-sd-page-number-format @change="markTouched">
+        <FormNativeSelect v-model="format" :disabled="!canApply" data-sd-page-number-format @change="markTouched">
           <option v-for="option in formatOptions" :key="option.value" :value="option.value">
             {{ option.label }}
           </option>
-        </select>
+        </FormNativeSelect>
       </label>
       <div class="sd-page-number-menu__start">
         <label class="sd-page-number-menu__check">
-          <input
+          <FormNativeCheckbox
             v-model="restart"
-            type="checkbox"
             :disabled="!canApply"
             data-sd-page-number-restart
             @change="markTouched"

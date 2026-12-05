@@ -3,7 +3,7 @@ import { computed, ref, useAttrs } from 'vue';
 
 defineOptions({ inheritAttrs: false });
 
-const model = defineModel<string | number>({ default: '' });
+const [model, modifiers] = defineModel<string | number>({ default: '' });
 
 withDefaults(
   defineProps<{
@@ -34,7 +34,17 @@ defineExpose({
 
 <template>
   <input
-    v-if="variant === 'bare'"
+    v-if="variant === 'bare' && modifiers.trim"
+    ref="input"
+    v-model.trim="model"
+    :type="type"
+    class="sd-bare-input"
+    :class="inputClass"
+    :aria-invalid="invalid ? 'true' : undefined"
+    v-bind="$attrs"
+  />
+  <input
+    v-else-if="variant === 'bare'"
     ref="input"
     v-model="model"
     :type="type"

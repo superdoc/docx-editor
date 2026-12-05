@@ -9,6 +9,12 @@ import { fileToDataUri, IMAGE_PICKER_ACCEPT, isSupportedImageFile } from '../../
 import { ENGLISH_WATERMARK_STRINGS, type WatermarkStrings } from '../../public/ui/watermark-strings.js';
 import { uiLangFor } from '../../core/i18n/ui-lang.js';
 import FormButton from '@superdoc/common/components/ui/FormButton.vue';
+import FormNativeCheckbox from '@superdoc/common/components/ui/FormNativeCheckbox.vue';
+import FormColorInput from '@superdoc/common/components/ui/FormColorInput.vue';
+import FormFileInput from '@superdoc/common/components/ui/FormFileInput.vue';
+import FormRadio from '@superdoc/common/components/ui/FormRadio.vue';
+import FormRange from '@superdoc/common/components/ui/FormRange.vue';
+import FormNativeSelect from '@superdoc/common/components/ui/FormNativeSelect.vue';
 import FormTextInput from '@superdoc/common/components/ui/FormTextInput.vue';
 import Icon from '@superdoc/common/components/ui/Icon.vue';
 
@@ -27,7 +33,7 @@ const props = withDefaults(
 );
 
 const snapshot = shallowRef(props.model.getSnapshot());
-const fileInput = ref<HTMLInputElement | null>(null);
+const fileInput = ref<InstanceType<typeof FormFileInput> | null>(null);
 const filePending = ref(false);
 const localError = ref('');
 let fileGeneration = 0;
@@ -75,8 +81,7 @@ function patch(patch: Partial<WatermarkDraft>) {
   props.model.patchDraft(patch);
 }
 
-function changeScope(event: Event, field: 'section' | 'variant') {
-  const value = (event.target as HTMLSelectElement).value;
+function changeScope(value: string, field: 'section' | 'variant') {
   cancelPreparation();
   props.model.setScope(
     field === 'section' ? value || null : snapshot.value.sectionId,
@@ -84,10 +89,10 @@ function changeScope(event: Event, field: 'section' | 'variant') {
   );
 }
 
-function selectWatermark(id: string, event: Event) {
+function selectWatermark(id: string, checked: boolean) {
   cancelPreparation();
   const selected = new Set(snapshot.value.selectedIds);
-  if ((event.target as HTMLInputElement).checked) selected.add(id);
+  if (checked) selected.add(id);
   else selected.delete(id);
   props.model.selectWatermarks([...selected]);
 }
@@ -175,29 +180,29 @@ onBeforeUnmount(() => {
           <legend class="sd-watermark__sr-only">{{ t('watermark.scopeLegend') }}</legend>
           <label class="sd-watermark__field">
             <span>{{ t('watermark.applyTo') }}</span>
-            <select
+            <FormNativeSelect
               :aria-label="t('watermark.applyTo')"
-              :value="snapshot.sectionId ?? ''"
-              @change="changeScope($event, 'section')"
+              :model-value="snapshot.sectionId ?? ''"
+              @update:model-value="changeScope(String($event), 'section')"
             >
               <option value="">{{ t('watermark.entireDocument') }}</option>
               <option v-for="section in snapshot.sections" :key="section.id" :value="section.id">
                 {{ section.label }}
               </option>
-            </select>
+            </FormNativeSelect>
           </label>
           <label class="sd-watermark__field">
             <span>{{ t('watermark.pageType') }}</span>
-            <select
+            <FormNativeSelect
               :aria-label="t('watermark.pageType')"
-              :value="snapshot.variant"
-              @change="changeScope($event, 'variant')"
+              :model-value="snapshot.variant"
+              @update:model-value="changeScope(String($event), 'variant')"
             >
               <option value="all">{{ t('watermark.pageTypeAll') }}</option>
               <option value="default">{{ t('watermark.pageTypeDefault') }}</option>
               <option value="first">{{ t('watermark.pageTypeFirst') }}</option>
               <option value="even">{{ t('watermark.pageTypeEven') }}</option>
-            </select>
+            </FormNativeSelect>
           </label>
         </fieldset>
 
@@ -205,11 +210,10 @@ onBeforeUnmount(() => {
           <legend>{{ t('watermark.selectionLegend') }}</legend>
           <div class="sd-watermark__selection-list">
             <label v-for="item in snapshot.items" :key="item.id" class="sd-watermark__check">
-              <input
-                type="checkbox"
+              <FormNativeCheckbox
                 :value="item.id"
-                :checked="snapshot.selectedIds.includes(item.id)"
-                @change="selectWatermark(item.id, $event)"
+                :model-value="snapshot.selectedIds.includes(item.id)"
+                @update:model-value="selectWatermark(item.id, $event)"
               />
               <span
                 >{{ item.label }}<small>{{ item.locations }}</small></span
@@ -238,12 +242,11 @@ onBeforeUnmount(() => {
               :key="type.value"
               :class="{ 'is-selected': snapshot.draft.kind === type.value }"
             >
-              <input
-                type="radio"
+              <FormRadio
                 :name="`watermark-type-${surfaceId}`"
                 :value="type.value"
-                :checked="snapshot.draft.kind === type.value"
-                @change="patch({ kind: type.value })"
+                :model-value="snapshot.draft.kind"
+                @update:model-value="patch({ kind: type.value })"
               />
               <span>{{
                 type.value === 'none' && snapshot.items.length > 1 && snapshot.selectedIds.length
@@ -276,13 +279,13 @@ onBeforeUnmount(() => {
             <div class="sd-watermark__font-row">
               <label class="sd-watermark__field">
                 <span>{{ t('watermark.font') }}</span>
-                <select
+                <FormNativeSelect
                   :aria-label="t('watermark.font')"
-                  :value="snapshot.draft.fontFamily"
-                  @change="patch({ fontFamily: ($event.target as HTMLSelectElement).value })"
+                  :model-value="snapshot.draft.fontFamily"
+                  @update:model-value="patch({ fontFamily: String($event) })"
                 >
                   <option v-for="font in fontOptions" :key="font.value" :value="font.value">{{ font.label }}</option>
-                </select>
+                </FormNativeSelect>
               </label>
               <label class="sd-watermark__field sd-watermark__size">
                 <span>{{ t('watermark.size') }}</span>
@@ -325,11 +328,10 @@ onBeforeUnmount(() => {
             <label class="sd-watermark__field sd-watermark__font-color">
               <span>{{ t('watermark.fontColor') }}</span>
               <span class="sd-watermark__color">
-                <input
-                  type="color"
+                <FormColorInput
                   :aria-label="t('watermark.chooseFontColor')"
-                  :value="snapshot.draft.color"
-                  @input="patch({ color: ($event.target as HTMLInputElement).value })"
+                  :model-value="snapshot.draft.color"
+                  @update:model-value="patch({ color: $event })"
                 />
                 <FormTextInput
                   variant="bare"
@@ -349,12 +351,11 @@ onBeforeUnmount(() => {
                 <strong>{{ snapshot.draft.pictureName || t('watermark.noPictureSelected') }}</strong
                 ><small>{{ t('watermark.pictureFormats') }}</small>
               </div>
-              <FormButton @click="fileInput?.click()">
+              <FormButton @click="fileInput?.open()">
                 {{ snapshot.draft.pictureName ? t('watermark.replacePicture') : t('watermark.choosePicture') }}
               </FormButton>
-              <input
+              <FormFileInput
                 ref="fileInput"
-                type="file"
                 :accept="IMAGE_PICKER_ACCEPT"
                 :aria-label="t('watermark.choosePictureAriaLabel')"
                 hidden
@@ -363,15 +364,12 @@ onBeforeUnmount(() => {
             </div>
             <label class="sd-watermark__field">
               <span>{{ t('watermark.scale') }}</span>
-              <select
+              <FormNativeSelect
                 :aria-label="t('watermark.scaleAriaLabel')"
-                :value="snapshot.draft.customSize ? 'custom' : snapshot.draft.scalePercent"
-                @change="
+                :model-value="snapshot.draft.customSize ? 'custom' : snapshot.draft.scalePercent"
+                @update:model-value="
                   patch({
-                    scalePercent:
-                      ($event.target as HTMLSelectElement).value === 'auto'
-                        ? 'auto'
-                        : (Number(($event.target as HTMLSelectElement).value) as WatermarkDraft['scalePercent']),
+                    scalePercent: $event === 'auto' ? 'auto' : (Number($event) as WatermarkDraft['scalePercent']),
                   })
                 "
               >
@@ -380,20 +378,18 @@ onBeforeUnmount(() => {
                 </option>
                 <option value="auto">{{ t('watermark.scaleAuto') }}</option>
                 <option v-for="scale in [50, 100, 150, 200, 500]" :key="scale" :value="scale">{{ scale }}%</option>
-              </select>
+              </FormNativeSelect>
             </label>
             <label class="sd-watermark__check"
-              ><input
-                type="checkbox"
-                :checked="snapshot.draft.lockAspectRatio"
-                @change="patch({ lockAspectRatio: ($event.target as HTMLInputElement).checked })"
+              ><FormNativeCheckbox
+                :model-value="snapshot.draft.lockAspectRatio"
+                @update:model-value="patch({ lockAspectRatio: $event })"
               /><span>{{ t('watermark.preserveAspectRatio') }}</span></label
             >
             <label class="sd-watermark__check"
-              ><input
-                type="checkbox"
-                :checked="snapshot.draft.washout"
-                @change="patch({ washout: ($event.target as HTMLInputElement).checked })"
+              ><FormNativeCheckbox
+                :model-value="snapshot.draft.washout"
+                @update:model-value="patch({ washout: $event })"
               /><span
                 >{{ t('watermark.washout') }}<small>{{ t('watermark.washoutHint') }}</small></span
               ></label
@@ -403,15 +399,14 @@ onBeforeUnmount(() => {
           <div v-if="snapshot.draft.kind !== 'none'" class="sd-watermark__field sd-watermark__transparency">
             <label :for="`watermark-transparency-${surfaceId}`">{{ t('watermark.transparency') }}</label>
             <div class="sd-watermark__range">
-              <input
+              <FormRange
                 :id="`watermark-transparency-${surfaceId}`"
-                type="range"
                 min="0"
                 max="100"
                 step="1"
                 :aria-label="t('watermark.transparency')"
-                :value="snapshot.draft.transparency"
-                @input="patch({ transparency: Number(($event.target as HTMLInputElement).value) })"
+                :model-value="snapshot.draft.transparency"
+                @update:model-value="patch({ transparency: $event })"
               />
               <label
                 ><input
@@ -431,12 +426,11 @@ onBeforeUnmount(() => {
           <fieldset v-if="snapshot.draft.kind !== 'none'" class="sd-watermark__orientation">
             <legend>{{ t('watermark.orientation') }}</legend>
             <label v-for="orientation in ['horizontal', 'diagonal'] as const" :key="orientation">
-              <input
-                type="radio"
+              <FormRadio
                 :name="`watermark-orientation-${surfaceId}`"
                 :value="orientation"
-                :checked="!snapshot.draft.customOrientation && snapshot.draft.orientation === orientation"
-                @change="patch({ orientation })"
+                :model-value="snapshot.draft.customOrientation ? null : snapshot.draft.orientation"
+                @update:model-value="patch({ orientation })"
               />
               <span>{{ orientation === 'horizontal' ? t('watermark.horizontal') : t('watermark.diagonal') }}</span>
             </label>

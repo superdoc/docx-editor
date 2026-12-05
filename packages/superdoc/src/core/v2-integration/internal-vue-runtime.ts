@@ -2,7 +2,13 @@ import type * as Vue from 'vue';
 import { isPlainObject } from '../../helpers/object-guards.js';
 
 type VueRuntime = typeof Vue;
-type ForwardedComponentName = 'Teleport' | 'vModelCheckbox' | 'vModelDynamic' | 'vModelSelect' | 'vModelText';
+type ForwardedComponentName =
+  | 'Teleport'
+  | 'vModelCheckbox'
+  | 'vModelDynamic'
+  | 'vModelRadio'
+  | 'vModelSelect'
+  | 'vModelText';
 type TransitionProps = Parameters<VueRuntime['Transition']>[0];
 type TransitionContext = Parameters<VueRuntime['Transition']>[1];
 
@@ -270,6 +276,7 @@ export function useSlots(...args: Parameters<VueRuntime['useSlots']>): ReturnTyp
 }
 export const vModelCheckbox = component('vModelCheckbox');
 export const vModelDynamic = component('vModelDynamic');
+export const vModelRadio = component('vModelRadio');
 export const vModelSelect = component('vModelSelect');
 export const vModelText = component('vModelText');
 export function watch(...args: Parameters<VueRuntime['watch']>): ReturnType<VueRuntime['watch']> {

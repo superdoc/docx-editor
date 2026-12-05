@@ -17,9 +17,11 @@ import ColorPicker from '../pickers/ColorPicker.vue';
 import DialogLayout from '../ui/DialogLayout.vue';
 import FormButton from '../ui/FormButton.vue';
 import FormCheckbox from '../ui/FormCheckbox.vue';
+import FormColorInput from '../ui/FormColorInput.vue';
 import FormNumberInput from '../ui/FormNumberInput.vue';
 import FormSegmented from '../ui/FormSegmented.vue';
 import FormSelect from '../ui/FormSelect.vue';
+import FormTextInput from '../ui/FormTextInput.vue';
 import Icon from '../ui/Icon.vue';
 
 const props = defineProps<{ state?: TablePropertiesState | null; stateLoading?: boolean; i18n?: V2UiI18n }>();
@@ -430,10 +432,6 @@ function chooseColor(kind: 'border' | 'shading', color: string): void {
   paletteOpen.value = null;
 }
 
-function updateColorFromPicker(kind: 'border' | 'shading', event: Event): void {
-  chooseColor(kind, (event.target as HTMLInputElement).value.toUpperCase());
-}
-
 function chooseAlignment(horizontal: HorizontalAlignment, vertical: VerticalAlignment): void {
   alignment.value = { horizontal, vertical };
 }
@@ -734,9 +732,9 @@ onBeforeUnmount(() => {
                 >
                   <span :style="{ background: borderColor }" />
                 </FormButton>
-                <input
+                <FormTextInput
                   v-model.trim="borderColor"
-                  type="text"
+                  variant="bare"
                   maxlength="7"
                   spellcheck="false"
                   autocomplete="off"
@@ -763,12 +761,11 @@ onBeforeUnmount(() => {
                 />
                 <label class="sd-table-properties-dialog__more-color table-properties-dialog__more-color">
                   <span>{{ t.string('moreColors') }}</span>
-                  <input
-                    :value="borderColorValid ? borderColor : '#000000'"
-                    type="color"
+                  <FormColorInput
+                    :model-value="borderColorValid ? borderColor : '#000000'"
                     :aria-label="t.string('customBorderColor')"
                     data-sd-table-properties-border-color-picker
-                    @input="updateColorFromPicker('border', $event)"
+                    @update:model-value="chooseColor('border', $event.toUpperCase())"
                   />
                 </label>
               </div>
@@ -804,9 +801,9 @@ onBeforeUnmount(() => {
                 >
                   <span :style="{ background: shadingColor }" />
                 </FormButton>
-                <input
+                <FormTextInput
                   v-model.trim="shadingColor"
-                  type="text"
+                  variant="bare"
                   maxlength="7"
                   spellcheck="false"
                   autocomplete="off"
@@ -833,12 +830,11 @@ onBeforeUnmount(() => {
                 />
                 <label class="sd-table-properties-dialog__more-color table-properties-dialog__more-color">
                   <span>{{ t.string('moreColors') }}</span>
-                  <input
-                    :value="shadingColorValid ? shadingColor : '#000000'"
-                    type="color"
+                  <FormColorInput
+                    :model-value="shadingColorValid ? shadingColor : '#000000'"
                     :aria-label="t.string('customFillColor')"
                     data-sd-table-properties-shading-color-picker
-                    @input="updateColorFromPicker('shading', $event)"
+                    @update:model-value="chooseColor('shading', $event.toUpperCase())"
                   />
                 </label>
               </div>

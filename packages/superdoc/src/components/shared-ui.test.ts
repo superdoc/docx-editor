@@ -7,7 +7,13 @@ import { fileURLToPath } from 'node:url';
 import DialogLayout from '@superdoc/common/components/ui/DialogLayout.vue';
 import FormButton from '@superdoc/common/components/ui/FormButton.vue';
 import FormCheckbox from '@superdoc/common/components/ui/FormCheckbox.vue';
+import FormColorInput from '@superdoc/common/components/ui/FormColorInput.vue';
+import FormFileInput from '@superdoc/common/components/ui/FormFileInput.vue';
+import FormNativeCheckbox from '@superdoc/common/components/ui/FormNativeCheckbox.vue';
+import FormNativeSelect from '@superdoc/common/components/ui/FormNativeSelect.vue';
 import FormNumberInput from '@superdoc/common/components/ui/FormNumberInput.vue';
+import FormRadio from '@superdoc/common/components/ui/FormRadio.vue';
+import FormRange from '@superdoc/common/components/ui/FormRange.vue';
 import FormSegmented from '@superdoc/common/components/ui/FormSegmented.vue';
 import FormSelect from '@superdoc/common/components/ui/FormSelect.vue';
 import FormTextInput from '@superdoc/common/components/ui/FormTextInput.vue';
@@ -202,6 +208,36 @@ describe('FormTextarea', () => {
   });
 });
 
+describe('FormTextInput trim modifier', () => {
+  it('emits the trimmed value and trims the field when the edit is committed', async () => {
+    const value = ref('#AA');
+    const onChange = vi.fn((event: Event) => (event.target as HTMLInputElement).value);
+    const wrapper = mount(
+      defineComponent({
+        setup: () => () =>
+          h(FormTextInput, {
+            variant: 'bare',
+            modelValue: value.value,
+            modelModifiers: { trim: true },
+            'onUpdate:modelValue': (next: string | number) => (value.value = String(next)),
+            onChange,
+          }),
+      }),
+    );
+    const input = wrapper.get('input');
+    await input.setValue(' #BBCCDD ');
+    expect(value.value).toBe('#BBCCDD');
+    expect(input.element.value).toBe('#BBCCDD');
+    expect(onChange).toHaveReturnedWith('#BBCCDD');
+  });
+
+  it('leaves the field alone without the modifier', async () => {
+    const input = mount(FormTextInput, { props: { variant: 'bare', modelValue: '' } }).get('input');
+    await input.setValue(' spaced ');
+    expect(input.element.value).toBe(' spaced ');
+  });
+});
+
 describe('FormNumberInput', () => {
   it('casts typed values to numbers and keeps the unit out of the accessible name', async () => {
     const onUpdate = vi.fn();
@@ -301,6 +337,126 @@ describe('FormCheckbox', () => {
     expect(wrapper.get('label').text()).toBe('Same as whole table');
     await input.setValue(true);
     expect(onUpdate).toHaveBeenLastCalledWith(true);
+  });
+});
+
+describe('FormNativeSelect', () => {
+  it('renders the select alone with every attribute, class and listener on it', async () => {
+    const onUpdate = vi.fn();
+    const onChange = vi.fn();
+    const wrapper = mount(FormNativeSelect, {
+      props: { modelValue: 100, 'onUpdate:modelValue': onUpdate },
+      attrs: { class: 'owner-select', onChange, 'aria-label': 'Scale' },
+      slots: { default: '<option value="auto">Auto</option><option :value="100">100%</option>' },
+    });
+    const select = wrapper.get('select');
+    expect(wrapper.element).toBe(select.element);
+    expect(select.classes()).toEqual(['sd-native-select', 'owner-select']);
+    expect(select.attributes('aria-label')).toBe('Scale');
+    expect(select.element.selectedIndex).toBe(1);
+    await select.setValue('auto');
+    expect(onUpdate).toHaveBeenLastCalledWith('auto');
+    expect(onChange).toHaveBeenCalled();
+  });
+});
+
+describe('FormNativeCheckbox', () => {
+  it('renders the checkbox alone and reports the checked state', async () => {
+    const onUpdate = vi.fn();
+    const onChange = vi.fn();
+    const wrapper = mount(FormNativeCheckbox, {
+      props: { modelValue: true, 'onUpdate:modelValue': onUpdate },
+      attrs: { class: 'owner-check', value: 'w1', disabled: false, onChange },
+    });
+    const input = wrapper.get('input');
+    expect(wrapper.element).toBe(input.element);
+    expect(input.classes()).toEqual(['sd-native-checkbox', 'owner-check']);
+    expect(input.attributes('type')).toBe('checkbox');
+    expect(input.attributes('value')).toBe('w1');
+    expect(input.element.checked).toBe(true);
+    await input.setValue(false);
+    expect(onUpdate).toHaveBeenLastCalledWith(false);
+    expect(onChange).toHaveBeenCalled();
+  });
+
+  it('follows its model when the owner changes it', async () => {
+    const wrapper = mount(FormNativeCheckbox, { props: { modelValue: false } });
+    await wrapper.setProps({ modelValue: true });
+    expect(wrapper.get<HTMLInputElement>('input').element.checked).toBe(true);
+  });
+});
+
+describe('FormRadio', () => {
+  it('checks the radio whose value matches the model and reports its value', async () => {
+    const onUpdate = vi.fn();
+    const wrapper = mount(FormRadio, {
+      props: { value: 'diagonal', modelValue: 'horizontal', 'onUpdate:modelValue': onUpdate },
+      attrs: { name: 'orientation', class: 'owner-radio' },
+    });
+    const input = wrapper.get<HTMLInputElement>('input');
+    expect(input.classes()).toEqual(['sd-form-radio', 'owner-radio']);
+    expect(input.attributes('type')).toBe('radio');
+    expect(input.attributes('name')).toBe('orientation');
+    expect(input.element.checked).toBe(false);
+    await wrapper.setProps({ modelValue: 'diagonal' });
+    expect(input.element.checked).toBe(true);
+    await wrapper.setProps({ modelValue: null });
+    expect(input.element.checked).toBe(false);
+    await input.setValue(true);
+    expect(onUpdate).toHaveBeenLastCalledWith('diagonal');
+  });
+});
+
+describe('FormRange', () => {
+  it('binds a number and keeps the range attributes', async () => {
+    const onUpdate = vi.fn();
+    const wrapper = mount(FormRange, {
+      props: { modelValue: 50, 'onUpdate:modelValue': onUpdate },
+      attrs: { min: '0', max: '100', 'aria-label': 'Transparency' },
+    });
+    const input = wrapper.get<HTMLInputElement>('input');
+    expect(input.classes()).toEqual(['sd-form-range']);
+    expect(input.attributes('type')).toBe('range');
+    expect(input.attributes('max')).toBe('100');
+    expect(input.element.value).toBe('50');
+    await input.setValue('35');
+    expect(onUpdate).toHaveBeenLastCalledWith(35);
+    await wrapper.setProps({ modelValue: 70 });
+    expect(input.element.value).toBe('70');
+  });
+});
+
+describe('FormColorInput', () => {
+  it('binds the color while it is being picked', async () => {
+    const onUpdate = vi.fn();
+    const wrapper = mount(FormColorInput, {
+      props: { modelValue: '#c0c0c0', 'onUpdate:modelValue': onUpdate },
+      attrs: { 'aria-label': 'Font color', 'data-sd-test': '' },
+    });
+    const input = wrapper.get<HTMLInputElement>('input');
+    expect(input.classes()).toEqual(['sd-form-color-input']);
+    expect(input.attributes('type')).toBe('color');
+    expect(input.attributes('data-sd-test')).toBe('');
+    expect(input.element.value).toBe('#c0c0c0');
+    await input.setValue('#ff0000');
+    expect(onUpdate).toHaveBeenLastCalledWith('#ff0000');
+  });
+});
+
+describe('FormFileInput', () => {
+  it('keeps attributes and listeners on the file input and opens the chooser', async () => {
+    const onChange = vi.fn();
+    const wrapper = mount(FormFileInput, { attrs: { accept: 'image/png', hidden: '', onChange } });
+    const input = wrapper.get<HTMLInputElement>('input');
+    expect(input.classes()).toEqual(['sd-form-file-input']);
+    expect(input.attributes('type')).toBe('file');
+    expect(input.attributes('accept')).toBe('image/png');
+    expect(input.attributes('hidden')).toBeDefined();
+    const click = vi.spyOn(input.element, 'click');
+    (wrapper.vm as unknown as { open: () => void }).open();
+    expect(click).toHaveBeenCalledTimes(1);
+    await input.trigger('change');
+    expect(onChange).toHaveBeenCalledTimes(1);
   });
 });
 

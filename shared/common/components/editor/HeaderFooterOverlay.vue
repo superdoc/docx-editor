@@ -4,6 +4,7 @@ import { createUiTranslator } from '../../helpers/ui-text';
 import { v2UiLang, type V2UiI18n } from '../../helpers/ui-i18n';
 import { editor } from '../../ui-strings/editor';
 import FormButton from '../ui/FormButton.vue';
+import FormNativeCheckbox from '../ui/FormNativeCheckbox.vue';
 import FormTextInput from '../ui/FormTextInput.vue';
 import { headerFooter } from '../../ui-strings/headerFooter';
 import type {
@@ -156,20 +157,18 @@ const uiLang = computed(() => v2UiLang(props.i18n));
         @pointerdown.stop
       >
         <label class="sd-header-footer-option v2-hf-option" data-sd-hf-option="different-first-page">
-          <input
-            type="checkbox"
-            :checked="section?.titlePage === true"
+          <FormNativeCheckbox
+            :model-value="section?.titlePage === true"
             :disabled="!section"
-            @change="emit('different-first-page', ($event.target as HTMLInputElement).checked)"
+            @update:model-value="emit('different-first-page', $event)"
           />
           <span>{{ t.string('differentFirstPage') }}</span>
         </label>
         <label class="sd-header-footer-option v2-hf-option" data-sd-hf-option="different-odd-even">
-          <input
-            type="checkbox"
-            :checked="section?.oddEven === true"
+          <FormNativeCheckbox
+            :model-value="section?.oddEven === true"
             :disabled="!section"
-            @change="emit('different-odd-even', ($event.target as HTMLInputElement).checked)"
+            @update:model-value="emit('different-odd-even', $event)"
           />
           <span>{{ t.string('differentOddEven') }}</span>
         </label>

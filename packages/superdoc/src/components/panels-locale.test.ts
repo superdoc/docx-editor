@@ -15,6 +15,8 @@ import UntrackedTableChangeDialog from '@superdoc/common/components/dialogs/Untr
 import ContextMenu from '@superdoc/common/components/menu/ContextMenu.vue';
 import DocumentLoadingOverlay from '@superdoc/common/components/overlays/DocumentLoadingOverlay.vue';
 import HeaderFooterOverlay from '@superdoc/common/components/editor/HeaderFooterOverlay.vue';
+import ImageResizeOverlay from '@superdoc/common/components/editor/ImageResizeOverlay.vue';
+import TableMoveOverlay from '@superdoc/common/components/editor/TableMoveOverlay.vue';
 import InsertTableGrid from '@superdoc/common/components/pickers/InsertTableGrid.vue';
 import ShadingPicker from '@superdoc/common/components/pickers/ShadingPicker.vue';
 import CommentPopover from '@superdoc/common/components/popovers/CommentPopover.vue';
@@ -214,6 +216,40 @@ const PSEUDO_ONLY_SURFACES: readonly { readonly name: string; readonly mount: Mo
       });
     },
   })),
+  {
+    name: 'image-resize-tooltip',
+    mount: (host, seam) =>
+      mount(ImageResizeOverlay, {
+        attachTo: host,
+        props: {
+          images: [],
+          interactive: true,
+          tooltip: { left: 0, top: 0, widthLabel: '2.54', heightLabel: '1.27' },
+          i18n: seam,
+        },
+      }),
+  },
+  {
+    name: 'table-move-handle',
+    mount: (host, seam) =>
+      mount(TableMoveOverlay, {
+        attachTo: host,
+        props: {
+          fragments: [
+            {
+              key: 'fragment-1',
+              nodeId: 'table-1',
+              box: { left: 40, top: 40, width: 400, height: 120 },
+              selected: true,
+              handle: { left: 18, top: 18 },
+            },
+          ],
+          ghost: null,
+          dropCue: null,
+          i18n: seam,
+        },
+      }),
+  },
   {
     name: 'loading-overlay',
     mount: (host, seam) =>

@@ -3,6 +3,8 @@ import { computed } from 'vue';
 import { createUiTranslator } from '../../helpers/ui-text';
 import { v2UiLang, type V2UiI18n } from '../../helpers/ui-i18n';
 import { editor } from '../../ui-strings/editor';
+import FormButton from '../ui/FormButton.vue';
+import FormTextInput from '../ui/FormTextInput.vue';
 import { headerFooter } from '../../ui-strings/headerFooter';
 import type {
   HeaderFooterBox,
@@ -124,27 +126,27 @@ const uiLang = computed(() => v2UiLang(props.i18n));
         :style="{ left: `${anchor.label.x}px`, top: `${anchor.label.y}px` }"
       >
         <span>{{ label }}</span>
-        <button
+        <FormButton
           v-if="optionsAvailable"
+          variant="text"
           class="sd-header-footer-options-btn v2-hf-options-btn"
           :class="{ 'sd-header-footer-options-btn--open v2-hf-options-btn--open': optionsOpen }"
           data-sd-hf-options
-          type="button"
           :title="t.string('optionsTitle')"
           @pointerdown.stop.prevent="emit('toggle-options')"
         >
           <span>{{ t.string('options') }}</span
           >{{ OPTIONS_MARKER }}
-        </button>
-        <button
+        </FormButton>
+        <FormButton
+          variant="icon"
           class="sd-header-footer-exit v2-hf-exit"
           data-sd-hf-exit
-          type="button"
           :title="t.string('close')"
           @pointerdown.stop.prevent="emit('exit')"
         >
           {{ CLOSE_GLYPH }}
-        </button>
+        </FormButton>
       </div>
       <div
         v-if="optionsOpen && optionsPosition"
@@ -174,12 +176,13 @@ const uiLang = computed(() => v2UiLang(props.i18n));
         <div class="sd-header-footer-options-divider v2-hf-options-divider"></div>
         <label class="sd-header-footer-distance v2-hf-distance" data-sd-hf-option="header-from-top">
           <span>{{ t.string('headerFromTop') }}</span>
-          <input
+          <FormTextInput
+            v-model="headerFromTop"
+            variant="bare"
             type="number"
             min="0"
             step="0.1"
             inputmode="decimal"
-            v-model="headerFromTop"
             :disabled="!section"
             @change="emit('commit-distance', 'header')"
             @keydown.enter.prevent="emit('commit-distance', 'header')"
@@ -188,12 +191,13 @@ const uiLang = computed(() => v2UiLang(props.i18n));
         </label>
         <label class="sd-header-footer-distance v2-hf-distance" data-sd-hf-option="footer-from-bottom">
           <span>{{ t.string('footerFromBottom') }}</span>
-          <input
+          <FormTextInput
+            v-model="footerFromBottom"
+            variant="bare"
             type="number"
             min="0"
             step="0.1"
             inputmode="decimal"
-            v-model="footerFromBottom"
             :disabled="!section"
             @change="emit('commit-distance', 'footer')"
             @keydown.enter.prevent="emit('commit-distance', 'footer')"
@@ -371,6 +375,7 @@ const uiLang = computed(() => v2UiLang(props.i18n));
   font-size: var(--sd-ui-header-footer-input-font-size, 12px);
   border: 1px solid var(--sd-ui-header-footer-border, #bcd6f7);
   border-radius: var(--sd-ui-header-footer-input-radius, 3px);
+  background-color: Field;
   text-align: right;
 }
 .sd-header-footer-distance-unit {

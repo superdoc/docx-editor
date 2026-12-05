@@ -9,6 +9,9 @@ import ContextMenuLinkPopover from '@superdoc/common/components/popovers/Context
 import CrossReferenceDialog from '@superdoc/common/components/dialogs/CrossReferenceDialog.vue';
 import DocumentLoadingOverlay from '@superdoc/common/components/overlays/DocumentLoadingOverlay.vue';
 import HeaderFooterOverlay from '@superdoc/common/components/editor/HeaderFooterOverlay.vue';
+import ImageResizeOverlay from '@superdoc/common/components/editor/ImageResizeOverlay.vue';
+import TableMoveOverlay from '@superdoc/common/components/editor/TableMoveOverlay.vue';
+import TableResizeOverlay from '@superdoc/common/components/editor/TableResizeOverlay.vue';
 import FormSegmented from '@superdoc/common/components/ui/FormSegmented.vue';
 import LinkPopover from '@superdoc/common/components/popovers/LinkPopover.vue';
 import InsertTableGrid from '@superdoc/common/components/pickers/InsertTableGrid.vue';
@@ -226,6 +229,62 @@ describe('deprecated class aliases', () => {
     expect(typing.find('.v2-hf-pending-caret--inline').exists()).toBe(true);
     expect(typing.find('.v2-hf-typing-preview').exists()).toBe(true);
     expectRenderedAliases(typing.element, file);
+  });
+  it('puts the image resize aliases on the same elements as the new classes', () => {
+    const box = { x: 10, y: 20, width: 100, height: 60 };
+    const handles = (['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'] as const).map((handle) => ({
+      handle,
+      x: 0,
+      y: 0,
+      size: 12,
+    }));
+    const overlay = track(
+      mount(ImageResizeOverlay, {
+        props: {
+          images: [{ key: 'image-1', imageId: '7', box, handles }],
+          interactive: true,
+          tooltip: { left: 0, top: 0, widthLabel: '1 in', heightLabel: '0.6 in' },
+        },
+      }),
+    );
+    expect(overlay.find('.v2-image-resize-handle--se').exists()).toBe(true);
+    expect(expectRenderedAliases(overlay.element, 'shared/common/components/editor/ImageResizeOverlay.vue')).toBe(19);
+  });
+  it('puts the table move aliases on the same elements as the new classes', () => {
+    const box = { left: 40, top: 40, width: 400, height: 120 };
+    const overlay = track(
+      mount(TableMoveOverlay, {
+        props: {
+          fragments: [{ key: 'fragment-1', nodeId: 'table-1', box, selected: true, handle: { left: 18, top: 18 } }],
+          ghost: box,
+          dropCue: { left: 40, top: 200, width: 400 },
+        },
+      }),
+    );
+    expect(expectRenderedAliases(overlay.element, 'shared/common/components/editor/TableMoveOverlay.vue')).toBe(5);
+  });
+  it('puts the table resize aliases on the same elements as the new classes', () => {
+    const handle = { boundaryIndex: 1, left: 0, top: 0, width: 8, height: 100 };
+    const overlay = track(
+      mount(TableResizeOverlay, {
+        props: {
+          tables: [
+            {
+              key: 'fragment-1',
+              blockId: 'block-1',
+              handles: [
+                { ...handle, axis: 'column' as const, resizable: true, interactive: true },
+                { ...handle, axis: 'row' as const, resizable: false, interactive: false },
+              ],
+            },
+          ],
+          guideline: { axis: 'column' as const, left: 0, top: 0, width: 1, height: 100 },
+        },
+      }),
+    );
+    expect(overlay.find('.v2-table-resize-handle--column').exists()).toBe(true);
+    expect(overlay.find('.v2-table-resize-guideline--column').exists()).toBe(true);
+    expect(expectRenderedAliases(overlay.element, 'shared/common/components/editor/TableResizeOverlay.vue')).toBe(8);
   });
   it('puts the ruler aliases on the same elements as the new classes', async () => {
     const base = {

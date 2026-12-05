@@ -4998,7 +4998,7 @@
     "default": "var(--sd-ui-selection-handle-bg)",
     "deprecated": null,
     "readBy": [
-      "engine"
+      "shared"
     ]
   },
   {
@@ -5008,7 +5008,7 @@
     "default": "var(--sd-ui-selection-handle-border)",
     "deprecated": null,
     "readBy": [
-      "engine"
+      "shared"
     ]
   },
   {
@@ -5018,7 +5018,7 @@
     "default": "0 1px 2px rgba(0, 0, 0, 0.28)",
     "deprecated": null,
     "readBy": [
-      "engine"
+      "shared"
     ]
   },
   {
@@ -5028,7 +5028,7 @@
     "default": "var(--sd-ui-selection-color)",
     "deprecated": null,
     "readBy": [
-      "engine"
+      "shared"
     ]
   },
   {
@@ -5038,7 +5038,7 @@
     "default": "#ffffff",
     "deprecated": null,
     "readBy": [
-      "engine"
+      "shared"
     ]
   },
   {
@@ -5048,7 +5048,7 @@
     "default": "#c7ccd4",
     "deprecated": null,
     "readBy": [
-      "engine"
+      "shared"
     ]
   },
   {
@@ -5058,7 +5058,7 @@
     "default": "11px",
     "deprecated": null,
     "readBy": [
-      "engine"
+      "shared"
     ]
   },
   {
@@ -5068,7 +5068,7 @@
     "default": "4px",
     "deprecated": null,
     "readBy": [
-      "engine"
+      "shared"
     ]
   },
   {
@@ -5078,7 +5078,7 @@
     "default": "0 2px 8px rgba(0, 0, 0, 0.18)",
     "deprecated": null,
     "readBy": [
-      "engine"
+      "shared"
     ]
   },
   {
@@ -5088,7 +5088,7 @@
     "default": "#1f2329",
     "deprecated": null,
     "readBy": [
-      "engine"
+      "shared"
     ]
   },
   {
@@ -6745,8 +6745,8 @@
     "default": "var(--sd-ui-action)",
     "deprecated": null,
     "readBy": [
-      "engine",
-      "package"
+      "package",
+      "shared"
     ]
   },
   {
@@ -6756,8 +6756,8 @@
     "default": "#ffffff",
     "deprecated": null,
     "readBy": [
-      "engine",
-      "package"
+      "package",
+      "shared"
     ]
   },
   {
@@ -6767,8 +6767,8 @@
     "default": "var(--sd-ui-selection-color)",
     "deprecated": null,
     "readBy": [
-      "engine",
-      "package"
+      "package",
+      "shared"
     ]
   },
   {
@@ -6778,7 +6778,7 @@
     "default": "50%",
     "deprecated": null,
     "readBy": [
-      "engine"
+      "shared"
     ]
   },
   {
@@ -6788,7 +6788,7 @@
     "default": "8px",
     "deprecated": null,
     "readBy": [
-      "engine"
+      "shared"
     ]
   },
   {
@@ -6880,7 +6880,7 @@
     "default": "var(--sd-ui-selection-color)",
     "deprecated": null,
     "readBy": [
-      "engine"
+      "shared"
     ]
   },
   {
@@ -6890,7 +6890,7 @@
     "default": "#ffffff",
     "deprecated": null,
     "readBy": [
-      "engine"
+      "shared"
     ]
   },
   {
@@ -6900,7 +6900,7 @@
     "default": "rgba(255, 255, 255, 0.14)",
     "deprecated": null,
     "readBy": [
-      "engine"
+      "shared"
     ]
   },
   {
@@ -6910,7 +6910,7 @@
     "default": "var(--sd-ui-selection-color)",
     "deprecated": null,
     "readBy": [
-      "engine"
+      "shared"
     ]
   },
   {
@@ -6930,7 +6930,7 @@
     "default": "#ffffff",
     "deprecated": null,
     "readBy": [
-      "engine"
+      "shared"
     ]
   },
   {
@@ -6940,7 +6940,7 @@
     "default": "#6a7380",
     "deprecated": null,
     "readBy": [
-      "engine"
+      "shared"
     ]
   },
   {
@@ -6950,7 +6950,7 @@
     "default": "#384b60",
     "deprecated": null,
     "readBy": [
-      "engine"
+      "shared"
     ]
   },
   {
@@ -6960,7 +6960,7 @@
     "default": "2px",
     "deprecated": null,
     "readBy": [
-      "engine"
+      "shared"
     ]
   },
   {
@@ -6970,7 +6970,7 @@
     "default": "var(--sd-ui-selection-color)",
     "deprecated": null,
     "readBy": [
-      "engine"
+      "shared"
     ]
   },
   {
@@ -6980,7 +6980,7 @@
     "default": "var(--sd-ui-selection-color)",
     "deprecated": null,
     "readBy": [
-      "engine"
+      "shared"
     ]
   },
   {

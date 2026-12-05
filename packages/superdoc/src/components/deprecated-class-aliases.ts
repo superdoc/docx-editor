@@ -170,6 +170,14 @@ export const DEPRECATED_CLASS_ALIASES: Readonly<Record<string, readonly Deprecat
     ['v2-hf-distance', '.sd-header-footer-distance'],
     ['v2-hf-distance-unit', '.sd-header-footer-distance-unit'],
   ],
+  'shared/common/components/editor/ImageResizeOverlay.vue': [
+    ['v2-image-resize-overlay', '.sd-image-resize-overlay'],
+    ['v2-image-resize-border', '.sd-image-resize-border'],
+    ['v2-image-resize-handle', '.sd-image-resize-handle'],
+    ['v2-image-resize-handle--*', '[class*="sd-image-resize-handle--"]'],
+    ['v2-image-resize-handle--interactive', '.sd-image-resize-handle--interactive'],
+    ['v2-image-resize-tooltip', '.sd-image-resize-tooltip'],
+  ],
   'shared/common/components/editor/Ruler.vue': [
     ['v2-ruler-wrapper', '.sd-page-ruler-wrapper'],
     ['v2-ruler', '.sd-page-ruler'],
@@ -185,6 +193,23 @@ export const DEPRECATED_CLASS_ALIASES: Readonly<Record<string, readonly Deprecat
     ['v2-ruler__numbering--edge-start', '.sd-page-ruler__numbering--edge-start'],
     ['v2-ruler__vertical', '.sd-page-ruler__vertical'],
     ['v2-ruler__vertical-handle', '.sd-page-ruler__vertical-handle'],
+  ],
+  'shared/common/components/editor/TableMoveOverlay.vue': [
+    ['v2-table-move-overlay', '.sd-table-move-overlay'],
+    ['v2-table-move-selection', '.sd-table-move-selection'],
+    ['v2-table-move-handle', '.sd-table-move-handle'],
+    ['v2-table-move-ghost', '.sd-table-move-ghost'],
+    ['v2-table-move-drop-cue', '.sd-table-move-drop-cue'],
+  ],
+  'shared/common/components/editor/TableResizeOverlay.vue': [
+    ['v2-table-resize-overlay', '.sd-table-resize-overlay'],
+    ['v2-table-resize-handle', '.sd-table-resize-handle'],
+    ['v2-table-resize-handle--*', '[class*="sd-table-resize-handle--"]'],
+    ['v2-table-resize-handle--blocked', '.sd-table-resize-handle--blocked'],
+    ['v2-table-resize-handle--interactive', '.sd-table-resize-handle--interactive'],
+    ['v2-table-resize-handle__line', '.sd-table-resize-handle__line'],
+    ['v2-table-resize-guideline', '.sd-table-resize-guideline'],
+    ['v2-table-resize-guideline--*', '[class*="sd-table-resize-guideline--"]'],
   ],
   'shared/common/components/ui/FormSegmented.vue': [['is-active', '.sd-form-segmented__option--active']],
   'shared/common/components/popovers/LinkPopover.vue': [

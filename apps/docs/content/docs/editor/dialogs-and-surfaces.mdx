@@ -80,6 +80,37 @@ the workflow needs different behavior. These options control interaction, not au
 
 Configure `surfaces` for shared defaults or intent resolution. Direct `openSurface()` calls do not need a resolver.
 
+## Replace Vue components with `render()`
+
+Older options pass a Vue component for SuperDoc to mount. They still work, but they are deprecated and will be removed
+in SuperDoc 3.0. The Editor logs a console warning the first time it uses each one.
+
+| Deprecated                                                                     | Use instead                              |
+| ------------------------------------------------------------------------------ | ---------------------------------------- |
+| `openSurface({ component, props })`                                            | `openSurface({ render })`                |
+| A `surfaces.resolver` that returns `{ type: 'custom', component }`             | Return `{ type: 'external', render }`    |
+| `modules.surfaces.passwordPrompt.component` and `props`                        | `modules.surfaces.passwordPrompt.render` |
+| A `modules.surfaces.passwordPrompt.resolver` that returns `{ type: 'custom' }` | Return `{ type: 'external', render }`    |
+
+To keep a Vue component, mount it yourself in the `container` that `render()` receives. Pass the custom props you used
+to pass as `props`, plus `surfaceId`, `mode`, `request`, `resolve`, and `close` from the render context, so the
+component receives the same props as before. A `passwordPrompt.render` context has `passwordPrompt` in place of
+`request`; forward it, because the component calls `passwordPrompt.attemptPassword()` to submit the password.
+
+```ts
+import { createApp } from 'vue';
+
+superdoc.openSurface({
+  mode: 'dialog',
+  title: 'Confirm',
+  render({ container, ...surfaceProps }) {
+    const app = createApp(ConfirmDialog, { message: 'Delete this clause?', ...surfaceProps });
+    app.mount(container);
+    return { destroy: () => app.unmount() };
+  },
+});
+```
+
 ## Verify the lifecycle
 
 Open a confirmation and complete it each way. Open the inspector twice and confirm the first handle reports `replaced`.

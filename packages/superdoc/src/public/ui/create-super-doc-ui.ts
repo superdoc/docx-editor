@@ -8,6 +8,7 @@ import { stepFontSize } from './font-size-steps.js';
 import { fileToDataUri, isSupportedImageFile } from '../../internal/toolbar/image-upload.js';
 import { createWatermarkController } from './watermark-controller.js';
 import { superDocI18nOf } from '../../core/i18n/instance-i18n.js';
+import { internalSurfaceOpenerOf } from '../../core/internal-surface-opener.js';
 import { FORMAT_PAINTER_SELECTION_READ_KEYS, selectionKey } from './format-painter-helpers.js';
 import {
   getV2TrackedChangeMutationImpact,
@@ -10290,7 +10291,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     settleWorkflowReceipt,
   });
 
-  const openWatermarkSurface = hostMethod(superdoc, 'openSurface');
+  const openWatermarkSurface = internalSurfaceOpenerOf(superdoc) ?? hostMethod(superdoc, 'openSurface');
   const watermark = createWatermarkController({
     getEditor: getEditor as Parameters<typeof createWatermarkController>[0]['getEditor'],
     getMode: readDocumentMode,

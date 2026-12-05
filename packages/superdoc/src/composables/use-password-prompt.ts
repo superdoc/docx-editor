@@ -1,5 +1,6 @@
 import { shallowRef } from 'vue';
 import { markRawComponent } from '../helpers/mark-raw-component.js';
+import { createWarnOnce } from '../helpers/deprecation.js';
 import type { SurfaceManager } from '../core/surface-manager.js';
 import type {
   Editor,
@@ -94,6 +95,8 @@ export function usePasswordPrompt({
   const activePrompt = shallowRef<{ doc: PasswordPromptDocument; surfaceHandle: SurfaceHandle | null } | null>(null);
 
   const pendingSignals = new Map<string, PendingSignal>();
+
+  const warnDeprecatedOnce = createWarnOnce();
 
   let destroyed = false;
 
@@ -298,12 +301,26 @@ export function usePasswordPrompt({
 
       if (resolution != null && resolution.type !== 'default') {
         if (resolution.type === 'none') return { suppressed: true };
-        if (resolution.type === 'custom') return { component: resolution.component, props: resolution.props };
+        if (resolution.type === 'custom') {
+          warnDeprecatedOnce(
+            'passwordPrompt.resolver.custom',
+            "[SuperDoc] A `modules.surfaces.passwordPrompt.resolver` result of `{ type: 'custom', component }` is " +
+              "deprecated and will be removed in v3. Return `{ type: 'external', render }` instead.",
+          );
+          return { component: resolution.component, props: resolution.props };
+        }
         if (resolution.type === 'external') return { render: resolution.render };
       }
     }
 
-    if (config.component != null) return { component: config.component, props: config.props };
+    if (config.component != null) {
+      warnDeprecatedOnce(
+        'passwordPrompt.component',
+        '[SuperDoc] `modules.surfaces.passwordPrompt.component` is deprecated and will be removed in v3. ' +
+          'Use `modules.surfaces.passwordPrompt.render` instead.',
+      );
+      return { component: config.component, props: config.props };
+    }
     if (typeof config.render === 'function') return { render: config.render };
 
     return { builtin: true };

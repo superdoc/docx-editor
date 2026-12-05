@@ -1,12 +1,22 @@
 const MIGRATION_URL = 'https://docs.superdoc.dev/guides/migration/document-api';
 
-const _warned = new Set<string>();
+export type WarnOnce = (key: string, message: string) => void;
 
-export function warnOnce(key: string, message: string): void {
-  if (_warned.has(key)) return;
-  _warned.add(key);
-  console.warn(message);
+/**
+ * Returns a warner that logs each key once for as long as the warner lives.
+ * Hold one per SuperDoc instance to warn once per instance.
+ */
+export function createWarnOnce(): WarnOnce {
+  const warned = new Set<string>();
+  return (key, message) => {
+    if (warned.has(key)) return;
+    warned.add(key);
+    console.warn(message);
+  };
 }
+
+/** Warns once per key for the whole page. */
+export const warnOnce: WarnOnce = createWarnOnce();
 
 const DEPRECATED_PROPERTIES: Readonly<Record<string, string>> = {
   state: 'editor.state',

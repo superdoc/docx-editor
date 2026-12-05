@@ -44,7 +44,9 @@ import { BUILT_IN_PERMISSION_METHOD, isAllowed } from './collaboration/permissio
 import { Whiteboard } from './whiteboard/Whiteboard';
 import { WhiteboardRenderer } from './whiteboard/WhiteboardRenderer';
 import { SurfaceManager } from './surface-manager.js';
-import { createDeprecatedEditorProxy, warnOnce } from '../helpers/deprecation.js';
+import { createDeprecatedEditorProxy, createWarnOnce, warnOnce } from '../helpers/deprecation.js';
+import { bindInternalSurfaceOpener } from './internal-surface-opener.js';
+import { isObjectRecord } from '../helpers/object-guards.js';
 import { normalizeTrackChangesConfig } from './helpers/normalize-track-changes-config.js';
 import { resolveV2DocxExportOptions } from './helpers/resolve-docx-export.js';
 import {
@@ -682,6 +684,7 @@ export class SuperDoc extends EventEmitter<SuperDocEventMap> {
 
   #destroyed = false;
   #warnedBlankUserName = false;
+  #warnDeprecatedOnce = createWarnOnce();
   #warnBlankUserName = (): void => {
     if (this.#warnedBlankUserName) return;
     this.#warnedBlankUserName = true;
@@ -944,7 +947,10 @@ export class SuperDoc extends EventEmitter<SuperDocEventMap> {
    */
   declare private app: ReturnType<typeof createSuperdocVueApp>['app'] | undefined;
 
-  /** Pinia store root for the SuperDoc Vue app. Set in `#initVueApp`. */
+  /**
+   * Pinia store root for the SuperDoc Vue app. Set in `#initVueApp`.
+   * @deprecated Internal, with no replacement. For public state, use `superdoc.ui`. removeIn=v3.0
+   */
   pinia: Pinia | undefined;
 
   /** Count of editors that have signaled `editorCreate`. */
@@ -1072,7 +1078,9 @@ export class SuperDoc extends EventEmitter<SuperDocEventMap> {
 
     this.#surfaceManager = new SurfaceManager({
       getModuleConfig: () => this.#surfacesConfig,
+      warnOnce: this.#warnDeprecatedOnce,
     });
+    bindInternalSurfaceOpener(this, (request) => this.#surfaceManager.open(request));
 
     this.#contentControlClickRoot = container;
     container.addEventListener('pointerdown', this.#handleContentControlPointerDown, true);
@@ -4140,6 +4148,13 @@ export class SuperDoc extends EventEmitter<SuperDocEventMap> {
    *
    */
   openSurface<TResult = unknown>(request: SurfaceRequest): SurfaceHandle<TResult> {
+    if (isObjectRecord(request) && request.component != null) {
+      this.#warnDeprecatedOnce(
+        'openSurface.component',
+        '[SuperDoc] `openSurface({ component })` is deprecated and will be removed in v3. ' +
+          'Use `openSurface({ render })` instead.',
+      );
+    }
     return this.#surfaceManager.open(request) as SurfaceHandle<TResult>;
   }
 

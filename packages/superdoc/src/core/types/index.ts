@@ -246,6 +246,9 @@ interface ToolbarCustomDropdownOptionBase {
    * typed as Vue's `VNode` has no string index signature and so failed to
    * assign. `object` accepts both without importing Vue's types into the
    * public surface.
+   *
+   * A VNode icon goes away with this deprecated type in v3.0. Its replacement,
+   * `ToolbarCustomOption.icon`, takes trusted SVG markup.
    */
   icon?: string | object | ((option: ToolbarCustomDropdownOption) => unknown);
   /** Render the row as unavailable. */
@@ -1947,7 +1950,7 @@ export interface IntentSurfaceRequest {
   payload?: Record<string, unknown>;
 }
 
-/** Direct-render surface request — provides its own component or external renderer. */
+/** Direct-render surface request — provides its own renderer. */
 export interface DirectSurfaceRequest {
   /** Optional surface id (auto-generated if omitted). */
   id?: string;
@@ -1978,9 +1981,15 @@ export interface DirectSurfaceRequest {
   dialog?: { maxWidth?: string | number };
   /** Floating-specific overrides. */
   floating?: FloatingRequestOptions;
-  /** Vue component to render as the surface content. */
+  /**
+   * Vue component to render as the surface content.
+   * @deprecated replaceWith=`render` removeIn=v3.0
+   */
   component?: unknown;
-  /** Extra props passed to the Vue component. */
+  /**
+   * Extra props passed to the Vue component.
+   * @deprecated replaceWith=`render` removeIn=v3.0
+   */
   props?: Record<string, unknown>;
   /** External (framework-agnostic) renderer function. */
   render?: (ctx: ExternalSurfaceRenderContext) => { destroy?: () => void } | void;
@@ -1992,7 +2001,15 @@ export type SurfaceRequest = IntentSurfaceRequest | DirectSurfaceRequest;
 /** Resolution returned by a surface resolver. */
 export type SurfaceResolution =
   | { type: 'none' }
-  | { type: 'custom'; component: unknown; props?: Record<string, unknown> }
+  | {
+      /**
+       * Renders a Vue component.
+       * @deprecated replaceWith=`type: 'external'` removeIn=v3.0
+       */
+      type: 'custom';
+      component: unknown;
+      props?: Record<string, unknown>;
+    }
   | {
       type: 'external';
       render: (ctx: ExternalSurfaceRenderContext) => { destroy?: () => void } | void;
@@ -2038,6 +2055,7 @@ export interface SurfaceHandle<TResult = unknown> {
  * Props passed to a custom Vue component rendered inside a surface shell.
  * Reserved props (surfaceId, mode, request, resolve, close) always win over
  * caller-provided props to prevent accidental lifecycle override.
+ * @deprecated replaceWith=`ExternalSurfaceRenderContext` removeIn=v3.0
  */
 export interface SurfaceComponentProps {
   /** The surface id. */
@@ -2204,7 +2222,15 @@ export interface PasswordPromptRenderContext {
 export type PasswordPromptResolution =
   | { type: 'default' }
   | { type: 'none' }
-  | { type: 'custom'; component: unknown; props?: Record<string, unknown> }
+  | {
+      /**
+       * Renders a Vue component.
+       * @deprecated replaceWith=`type: 'external'` removeIn=v3.0
+       */
+      type: 'custom';
+      component: unknown;
+      props?: Record<string, unknown>;
+    }
   | {
       type: 'external';
       render: (ctx: PasswordPromptRenderContext) => { destroy?: () => void } | void;
@@ -2234,13 +2260,19 @@ export interface PasswordPromptConfig {
   timeoutMessage?: string;
   /** Error for other failures (default: 'Unable to decrypt this document.'). */
   genericErrorMessage?: string;
-  /** Vue component to render as custom password prompt content. Mutually exclusive with `render`. */
+  /**
+   * Vue component to render as custom password prompt content. Mutually exclusive with `render`.
+   * @deprecated replaceWith=`render` removeIn=v3.0
+   */
   component?: unknown;
-  /** Extra props passed to the custom Vue component. Component-only; ignored for `render`. */
+  /**
+   * Extra props passed to the custom Vue component. Component-only; ignored for `render`.
+   * @deprecated replaceWith=`render` removeIn=v3.0
+   */
   props?: Record<string, unknown>;
   /** External (framework-agnostic) renderer. Mutually exclusive with `component`. */
   render?: (ctx: PasswordPromptRenderContext) => { destroy?: () => void } | void;
-  /** Conditional resolver for per-document customization. Can coexist with `component`/`render`. */
+  /** Conditional resolver for per-document customization. Can coexist with `render`. */
   resolver?: (ctx: PasswordPromptContext) => PasswordPromptResolution | null | undefined;
 }
 

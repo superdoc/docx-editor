@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vite-plus/test';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vite-plus/test';
 import { SurfaceManager } from './surface-manager.js';
 import type { IntentSurfaceRequest, SurfaceResolver, SurfacesModuleConfig } from './types/index.js';
 
@@ -115,6 +115,61 @@ describe('SurfaceManager', () => {
         resolver: () => undefined,
       });
       expect(() => m.open({ kind: 'unknown', mode: 'dialog' })).toThrow(/no renderer resolved/);
+    });
+  });
+
+  describe('Vue component deprecation', () => {
+    let warn: ReturnType<typeof vi.spyOn>;
+
+    beforeEach(() => {
+      warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    });
+
+    afterEach(() => {
+      warn.mockRestore();
+    });
+
+    it('warns once per manager when a resolver returns a Vue component', () => {
+      const resolver: SurfaceResolver = () => ({ type: 'custom', component: StubComponent });
+      const first = createManager({ resolver });
+      first.open({ kind: 'one', mode: 'dialog' });
+      first.open({ kind: 'two', mode: 'floating' });
+
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining("`{ type: 'external', render }`"));
+      expect(first.activeDialog.value!.component).toBe(StubComponent);
+      expect(first.activeFloating.value!.component).toBe(StubComponent);
+
+      createManager({ resolver }).open({ kind: 'one', mode: 'dialog' });
+      expect(warn).toHaveBeenCalledTimes(2);
+    });
+
+    it('shares the warner it is given, so one SuperDoc warns once', () => {
+      const warnOnce = vi.fn();
+      const m = new SurfaceManager({
+        getModuleConfig: () => ({ resolver: () => ({ type: 'custom', component: StubComponent }) }),
+        warnOnce,
+      });
+      m.open({ kind: 'one', mode: 'dialog' });
+
+      expect(warnOnce).toHaveBeenCalledWith('surfaces.resolver.custom', expect.stringContaining('is deprecated'));
+      expect(warn).not.toHaveBeenCalled();
+    });
+
+    it("does not warn for a direct component request, the path SuperDoc's own dialogs use", () => {
+      manager.open({ mode: 'dialog', component: StubComponent });
+      manager.open({ mode: 'floating', component: StubComponent });
+
+      expect(warn).not.toHaveBeenCalled();
+    });
+
+    it('does not warn when a resolver returns an external renderer', () => {
+      createManager({ resolver: () => ({ type: 'external', render: stubRenderer }) }).open({
+        kind: 'test',
+        mode: 'dialog',
+      });
+
+      expect(warn).not.toHaveBeenCalled();
     });
   });
 

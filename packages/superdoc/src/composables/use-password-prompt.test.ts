@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vite-plus/test';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vite-plus/test';
 import { reactive, ref } from 'vue';
 import { usePasswordPrompt, type PasswordPromptDocument } from './use-password-prompt.js';
 import type {
@@ -729,5 +729,67 @@ describe('usePasswordPrompt', () => {
     expect(texts.placeholder).toBe('');
     expect(texts.busyLabel).toBe('');
     expect(texts.title).toBe('Password Required');
+  });
+});
+
+describe('usePasswordPrompt Vue component deprecation', () => {
+  let warn: ReturnType<typeof vi.spyOn>;
+
+  beforeEach(() => {
+    warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    warn.mockRestore();
+  });
+
+  async function promptForTwoDocuments(config: PasswordPromptConfig | undefined) {
+    const manager = createManagerStub();
+    const prompt = usePasswordPrompt({
+      getSurfaceManager: () => manager,
+      getPasswordPromptConfig: () => config,
+    });
+    for (const id of ['doc-1', 'doc-2']) {
+      prompt.handleEncryptionError(makeDoc(id), 'DOCX_PASSWORD_REQUIRED');
+      await vi.dynamicImportSettled();
+      await new Promise((r) => setTimeout(r, 0));
+      manager.settle({ status: 'closed' });
+      await new Promise((r) => setTimeout(r, 0));
+    }
+    expect(manager.open).toHaveBeenCalledTimes(2);
+    return manager.open.mock.calls.map(([request]) => request);
+  }
+
+  const CustomComponent = { template: '<div />' };
+
+  it('warns once per prompt instance when config.component renders the prompt', async () => {
+    const config = { component: CustomComponent, props: { extra: true } };
+    const requests = await promptForTwoDocuments(config);
+
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('`modules.surfaces.passwordPrompt.render`'));
+    for (const request of requests) {
+      expect(request.component).toBeDefined();
+      expect(request.props!.extra).toBe(true);
+    }
+
+    await promptForTwoDocuments(config);
+    expect(warn).toHaveBeenCalledTimes(2);
+  });
+
+  it('warns once per prompt instance when the resolver returns a Vue component', async () => {
+    await promptForTwoDocuments({ resolver: () => ({ type: 'custom', component: CustomComponent }) });
+
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("`{ type: 'external', render }`"));
+  });
+
+  it('does not warn for the built-in dialog or a render function', async () => {
+    const builtIn = await promptForTwoDocuments(undefined);
+    await promptForTwoDocuments({ render: vi.fn() });
+    await promptForTwoDocuments({ resolver: () => ({ type: 'external', render: vi.fn() }) });
+
+    expect(builtIn[0].component).toBeDefined();
+    expect(warn).not.toHaveBeenCalled();
   });
 });

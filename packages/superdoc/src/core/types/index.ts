@@ -4808,8 +4808,9 @@ export interface Config {
   /** Whether the SuperDoc is in development mode. */
   isDev?: boolean;
   /**
-   * Disable Pinia/Vue devtools plugin setup for this SuperDoc instance
-   * (useful in non-Vue hosts).
+   * Previous switch for Pinia/Vue devtools plugin setup. SuperDoc no longer ships the devtools plugin, so this is
+   * accepted and ignored.
+   * @deprecated replaceWith=`remove this option; SuperDoc no longer ships Pinia or Vue devtools` removeIn=v3.0
    */
   disablePiniaDevtools?: boolean;
   /**

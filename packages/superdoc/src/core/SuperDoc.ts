@@ -1019,8 +1019,6 @@ export class SuperDoc extends EventEmitter<SuperDocEventMap> {
 
     isDev: false,
 
-    disablePiniaDevtools: false,
-
     onEditorBeforeCreate: () => null,
     onEditorCreate: () => null,
     onEditorDestroy: () => null,
@@ -1653,7 +1651,6 @@ export class SuperDoc extends EventEmitter<SuperDocEventMap> {
 
   #initVueApp() {
     const { app, pinia, superdocStore, commentsStore } = createSuperdocVueApp({
-      disablePiniaDevtools: Boolean(this.config.disablePiniaDevtools),
       highContrastMode: this.#highContrastMode,
       i18n: this.#i18n,
     });

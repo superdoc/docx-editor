@@ -18,6 +18,7 @@ import { migrationCatalogPlugin } from './scripts/migration-catalog.ts';
 import { uiStrings } from '../../shared/common/ui-strings/index.ts';
 import { devNodeGlobalsPlugin } from './vite-plugin-node-polyfills-dev.mts';
 import { nodeStdlibEntriesPlugin } from './vite-plugin-node-stdlib-entries.mts';
+import { vueDevtoolsApiStubAlias } from './vite.vue-devtools-api-stub.mts';
 
 import { version } from './package.json';
 import sourceResolve from '../../vite.sourceResolve';
@@ -140,6 +141,7 @@ export const getV2Resolution = (command: 'build' | 'serve'): V2RuntimeResolution
 export const getAliases = (command: 'build' | 'serve', v2Resolution = getV2Resolution(command)): V2RuntimeAlias[] => {
   const aliases: V2RuntimeAlias[] = [
     ...v2Resolution.aliases,
+    ...(command === 'build' ? [vueDevtoolsApiStubAlias] : []),
     ...nodePolyfillShimAliases,
 
     { find: '@stores', replacement: fileURLToPath(new URL('./src/stores', import.meta.url)) },

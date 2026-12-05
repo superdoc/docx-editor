@@ -26,7 +26,6 @@
     "src/core/config/normalize-surfaces-config.test.ts",
     "src/core/config/normalize-ui-config.test.ts",
     "src/core/create-app-edges.test.ts",
-    "src/core/create-app.test.ts",
     "src/core/helpers/export.test.ts",
     "src/core/helpers/file.test.ts",
     "src/core/superdoc-ui.test.ts",

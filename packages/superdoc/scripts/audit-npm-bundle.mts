@@ -9,6 +9,7 @@ import { npmDistRoot as distRoot } from './build-output-paths.mts';
 import { auditEntryGzipBudgets } from './entry-closure-size.ts';
 
 const prosemirrorFingerprint = 'ProseMirror expects the CSS white-space property to be set';
+const vueDevtoolsKitFingerprint = '__VUE_DEVTOOLS_KIT_';
 const bundledKonvaFingerprint = /Several Konva instances detected|node_modules\/(?:\.pnpm\/)?konva[@/]/;
 const esKonvaImport = /\bfrom\s*["']konva["']/;
 const cjsKonvaRequire = /\brequire\(\s*["']konva(?:\/[^"']*)?["']\s*\)/;
@@ -37,6 +38,9 @@ for (const file of walkFiles(distRoot)) {
   const source = fs.readFileSync(file, 'utf8');
   const copies = source.split(prosemirrorFingerprint).length - 1;
   if (copies > 1) failures.push(`${relative} contains ${copies} copies of prosemirror-view`);
+  if (source.includes(vueDevtoolsKitFingerprint)) {
+    failures.push(`${relative} bundles @vue/devtools-kit; build with the @vue/devtools-api stub alias`);
+  }
   if (file.endsWith('.cjs')) {
     if (cjsKonvaRequire.test(source)) failures.push(`${relative} requires the ES-module-only konva package`);
     if (bundledKonvaFingerprint.test(source)) cjsBundlesKonva = true;

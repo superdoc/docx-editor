@@ -120,7 +120,6 @@ const fieldsByGroup = {
   advanced: [
     'diagnostics',
     'isDev',
-    'disablePiniaDevtools',
     'layoutEngineOptions',
     'experimental',
     'isInternal',
@@ -162,7 +161,7 @@ const summaries = {
   theme: 'Give this Editor its own theme class.',
   appearance: 'Use a light, dark, or system-matched interface.',
   isDev: 'Enable development behavior for this instance.',
-  disablePiniaDevtools: 'Disable Pinia and Vue devtools for this instance.',
+  disablePiniaDevtools: 'Deprecated and ignored. SuperDoc no longer ships Pinia or Vue devtools.',
   layoutEngineOptions: 'Override page layout and rendering behavior.',
   experimental: 'Configure experimental Editor features.',
   onEditorBeforeCreate: 'Run code before an editor is created.',

@@ -228,13 +228,6 @@
       "group": "other"
     },
     {
-      "name": "disablePiniaDevtools",
-      "type": "boolean",
-      "required": false,
-      "description": "Disable Pinia/Vue devtools plugin setup for this SuperDoc instance (useful in non-Vue hosts).",
-      "group": "other"
-    },
-    {
       "name": "layoutEngineOptions",
       "type": "{\n  flowMode?: \"paginated\" | \"semantic\";\n  trackedChanges?: object;\n  virtualization?: { enabled?: boolean; window?: number; overscan?: number; };\n  showBookmarks?: boolean;\n  showFormattingMarks?: boolean;\n  paintHud?: boolean;\n}",
       "typeName": "SuperDocLayoutEngineOptions",

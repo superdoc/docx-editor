@@ -61,6 +61,9 @@ if (fs.existsSync(scriptPath)) {
   for (const [label, forbidden] of forbiddenMarkers) {
     if (forbidden.test(script)) failures.push(`dist-cdn/superdoc.min.js contains engine ${label}`);
   }
+  if (script.includes('__VUE_DEVTOOLS_KIT_')) {
+    failures.push('dist-cdn/superdoc.min.js bundles @vue/devtools-kit; build with the @vue/devtools-api stub alias');
+  }
 }
 
 const CDN_SIZE_BUDGETS = [

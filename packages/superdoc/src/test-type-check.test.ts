@@ -29,7 +29,7 @@ function checkProbeTest(source: string) {
   }
 }
 
-const EXCLUDED_TEST_CEILING = 51;
+const EXCLUDED_TEST_CEILING = 50;
 
 interface TestTypeCheckConfig {
   extends: string;

@@ -244,6 +244,38 @@
       ]
     },
     {
+      "component": "FormColorInput",
+      "area": "parts",
+      "root": [
+        ".sd-form-color-input"
+      ],
+      "parts": []
+    },
+    {
+      "component": "FormFileInput",
+      "area": "parts",
+      "root": [
+        ".sd-form-file-input"
+      ],
+      "parts": []
+    },
+    {
+      "component": "FormNativeCheckbox",
+      "area": "parts",
+      "root": [
+        ".sd-native-checkbox"
+      ],
+      "parts": []
+    },
+    {
+      "component": "FormNativeSelect",
+      "area": "parts",
+      "root": [
+        ".sd-native-select"
+      ],
+      "parts": []
+    },
+    {
       "component": "FormNumberInput",
       "area": "parts",
       "root": [
@@ -253,6 +285,22 @@
         ".sd-form-number__stepper",
         ".sd-form-number__unit"
       ]
+    },
+    {
+      "component": "FormRadio",
+      "area": "parts",
+      "root": [
+        ".sd-form-radio"
+      ],
+      "parts": []
+    },
+    {
+      "component": "FormRange",
+      "area": "parts",
+      "root": [
+        ".sd-form-range"
+      ],
+      "parts": []
     },
     {
       "component": "FormSegmented",
@@ -331,6 +379,28 @@
         ".sd-icon"
       ],
       "parts": []
+    },
+    {
+      "component": "ImageResizeOverlay",
+      "area": "on-page",
+      "root": [
+        ".sd-image-resize-overlay"
+      ],
+      "parts": [
+        ".sd-image-resize-border",
+        ".sd-image-resize-handle",
+        ".sd-image-resize-handle--e",
+        ".sd-image-resize-handle--interactive",
+        ".sd-image-resize-handle--n",
+        ".sd-image-resize-handle--ne",
+        ".sd-image-resize-handle--nw",
+        ".sd-image-resize-handle--s",
+        ".sd-image-resize-handle--se",
+        ".sd-image-resize-handle--sw",
+        ".sd-image-resize-handle--w",
+        ".sd-image-resize-tooltip",
+        "[class*=\"sd-image-resize-handle--\"]"
+      ]
     },
     {
       "component": "InsertTableGrid",
@@ -586,6 +656,19 @@
       "parts": []
     },
     {
+      "component": "TableMoveOverlay",
+      "area": "on-page",
+      "root": [
+        ".sd-table-move-overlay"
+      ],
+      "parts": [
+        ".sd-table-move-drop-cue",
+        ".sd-table-move-ghost",
+        ".sd-table-move-handle",
+        ".sd-table-move-selection"
+      ]
+    },
+    {
       "component": "TablePropertiesDialog",
       "area": "dialogs",
       "root": [
@@ -629,6 +712,24 @@
         ".sd-table-properties-dialog__secondary",
         ".sd-table-properties-dialog__section",
         ".sd-table-properties-dialog__section-heading"
+      ]
+    },
+    {
+      "component": "TableResizeOverlay",
+      "area": "on-page",
+      "root": [
+        ".sd-table-resize-overlay"
+      ],
+      "parts": [
+        ".sd-table-resize-guideline",
+        ".sd-table-resize-handle",
+        ".sd-table-resize-handle__line",
+        ".sd-table-resize-handle--blocked",
+        ".sd-table-resize-handle--column",
+        ".sd-table-resize-handle--interactive",
+        ".sd-table-resize-handle--row",
+        "[class*=\"sd-table-resize-guideline--\"]",
+        "[class*=\"sd-table-resize-handle--\"]"
       ]
     },
     {
@@ -1500,6 +1601,36 @@
       "area": "on-page"
     },
     {
+      "name": ".v2-image-resize-border",
+      "replacement": ".sd-image-resize-border",
+      "area": "on-page"
+    },
+    {
+      "name": ".v2-image-resize-handle",
+      "replacement": ".sd-image-resize-handle",
+      "area": "on-page"
+    },
+    {
+      "name": ".v2-image-resize-handle--*",
+      "replacement": "[class*=\"sd-image-resize-handle--\"]",
+      "area": "on-page"
+    },
+    {
+      "name": ".v2-image-resize-handle--interactive",
+      "replacement": ".sd-image-resize-handle--interactive",
+      "area": "on-page"
+    },
+    {
+      "name": ".v2-image-resize-overlay",
+      "replacement": ".sd-image-resize-overlay",
+      "area": "on-page"
+    },
+    {
+      "name": ".v2-image-resize-tooltip",
+      "replacement": ".sd-image-resize-tooltip",
+      "area": "on-page"
+    },
+    {
       "name": ".v2-link-form",
       "replacement": ".sd-link-popover",
       "area": "popovers"
@@ -1688,6 +1819,71 @@
       "name": ".v2-table-grid__label",
       "replacement": ".sd-insert-table-grid__label",
       "area": "pickers"
+    },
+    {
+      "name": ".v2-table-move-drop-cue",
+      "replacement": ".sd-table-move-drop-cue",
+      "area": "on-page"
+    },
+    {
+      "name": ".v2-table-move-ghost",
+      "replacement": ".sd-table-move-ghost",
+      "area": "on-page"
+    },
+    {
+      "name": ".v2-table-move-handle",
+      "replacement": ".sd-table-move-handle",
+      "area": "on-page"
+    },
+    {
+      "name": ".v2-table-move-overlay",
+      "replacement": ".sd-table-move-overlay",
+      "area": "on-page"
+    },
+    {
+      "name": ".v2-table-move-selection",
+      "replacement": ".sd-table-move-selection",
+      "area": "on-page"
+    },
+    {
+      "name": ".v2-table-resize-guideline",
+      "replacement": ".sd-table-resize-guideline",
+      "area": "on-page"
+    },
+    {
+      "name": ".v2-table-resize-guideline--*",
+      "replacement": "[class*=\"sd-table-resize-guideline--\"]",
+      "area": "on-page"
+    },
+    {
+      "name": ".v2-table-resize-handle",
+      "replacement": ".sd-table-resize-handle",
+      "area": "on-page"
+    },
+    {
+      "name": ".v2-table-resize-handle__line",
+      "replacement": ".sd-table-resize-handle__line",
+      "area": "on-page"
+    },
+    {
+      "name": ".v2-table-resize-handle--*",
+      "replacement": "[class*=\"sd-table-resize-handle--\"]",
+      "area": "on-page"
+    },
+    {
+      "name": ".v2-table-resize-handle--blocked",
+      "replacement": ".sd-table-resize-handle--blocked",
+      "area": "on-page"
+    },
+    {
+      "name": ".v2-table-resize-handle--interactive",
+      "replacement": ".sd-table-resize-handle--interactive",
+      "area": "on-page"
+    },
+    {
+      "name": ".v2-table-resize-overlay",
+      "replacement": ".sd-table-resize-overlay",
+      "area": "on-page"
     }
   ]
 }

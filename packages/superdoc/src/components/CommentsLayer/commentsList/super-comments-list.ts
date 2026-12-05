@@ -1,10 +1,10 @@
 import { EventEmitter } from 'eventemitter3';
 import { setActivePinia } from 'pinia';
-import { createApp } from 'vue';
 import type { App, Component, ComponentPublicInstance } from 'vue';
 
 import { vClickOutside } from '@superdoc/common';
 import { isPlainObject } from '../../../helpers/object-guards.js';
+import { createVueApp } from '../../../core/vue-feature-flags.js';
 import type { SuperDoc } from '../../../core/types/index.js';
 import type { CommentsSlice, ReviewAnalysisProgress, SnapshotSubscribable } from '../../../public/ui/types.js';
 import CommentsList from './commentsList.vue';
@@ -149,7 +149,7 @@ export class SuperComments extends EventEmitter {
   }
 
   createVueApp() {
-    this.app = createApp(CommentsList as Component);
+    this.app = createVueApp(CommentsList as Component);
     const parentProvides = this.superdoc?.['app']?._context?.provides;
     if (parentProvides && this.app?._context?.provides) {
       Object.setPrototypeOf(this.app._context.provides, parentProvides);

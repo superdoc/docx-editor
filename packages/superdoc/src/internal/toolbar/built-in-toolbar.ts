@@ -1,9 +1,10 @@
 import { EventEmitter } from 'eventemitter3';
 import { executeFirstPartyCommandAsync } from '../../public/ui/create-super-doc-ui.js';
 import { STYLE_CATALOG_READ_FAILED } from '../../public/ui/styles-handle.js';
-import { createApp, shallowRef } from 'vue';
+import { shallowRef } from 'vue';
 import type { App, Component, ComponentPublicInstance, Ref } from 'vue';
 import { vClickOutside } from '@superdoc/common';
+import { createVueApp } from '../../core/vue-feature-flags.js';
 import type {
   Editor,
   SuperDoc,
@@ -389,7 +390,7 @@ export class BuiltInToolbar extends EventEmitter {
         return;
       }
 
-      this.app = createApp(Toolbar as Component);
+      this.app = createVueApp(Toolbar as Component);
       this.app.directive('click-outside', vClickOutside);
       this.app.config.globalProperties.$toolbar = this;
       this.app.provide(HIGH_CONTRAST_MODE_KEY, this.#highContrastMode);

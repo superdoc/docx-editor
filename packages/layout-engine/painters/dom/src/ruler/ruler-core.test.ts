@@ -10,7 +10,7 @@ import {
   type RulerConfig,
   type RulerConfigPx,
   type RulerDefinition,
-} from './ruler-core.js';
+} from './index.js';
 
 describe('generateRulerDefinition', () => {
   it('generates correct ruler for standard US Letter page', () => {

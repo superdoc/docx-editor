@@ -201,10 +201,6 @@ export function buildSourceModeAliases({
       replacement: path.resolve(layoutEngineRoot, 'measuring/dom/src/canvas-resolver.ts'),
     },
     { find: /^@superdoc\/measuring-dom$/, replacement: path.resolve(layoutEngineRoot, 'measuring/dom/src/index.ts') },
-    {
-      find: /^@superdoc\/painter-dom\/ruler-core$/,
-      replacement: path.resolve(layoutEngineRoot, 'painters/dom/src/ruler/ruler-core.ts'),
-    },
     { find: /^@superdoc\/painter-dom$/, replacement: path.resolve(layoutEngineRoot, 'painters/dom/src/index.ts') },
     {
       find: /^@superdoc\/style-engine\/ooxml\/word-style-model\/parse-xml$/,

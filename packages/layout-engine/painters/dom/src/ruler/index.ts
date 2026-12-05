@@ -13,7 +13,7 @@ export {
   type RulerConfig,
   type RulerConfigPx,
   type RulerHandleState,
-} from './ruler-core.js';
+} from '@superdoc/common/helpers/ruler-core';
 
 export {
   createRulerElement,

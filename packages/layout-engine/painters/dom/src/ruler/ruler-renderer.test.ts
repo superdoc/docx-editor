@@ -9,7 +9,7 @@ import {
   RULER_CLASS_NAMES,
   type CreateRulerElementOptions,
 } from './ruler-renderer.js';
-import type { RulerDefinition } from './ruler-core.js';
+import type { RulerDefinition } from '@superdoc/common/helpers/ruler-core';
 
 describe('createRulerElement', () => {
   let doc: Document;

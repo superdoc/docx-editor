@@ -1,4 +1,4 @@
-import type { RulerDefinition, RulerTick } from './ruler-core.js';
+import type { RulerDefinition, RulerTick } from '@superdoc/common/helpers/ruler-core';
 
 export const RULER_CLASS_NAMES = {
   ruler: 'superdoc-ruler',

@@ -8,9 +8,11 @@ import ContextMenu from '@superdoc/common/components/menu/ContextMenu.vue';
 import ContextMenuLinkPopover from '@superdoc/common/components/popovers/ContextMenuLinkPopover.vue';
 import CrossReferenceDialog from '@superdoc/common/components/dialogs/CrossReferenceDialog.vue';
 import DocumentLoadingOverlay from '@superdoc/common/components/overlays/DocumentLoadingOverlay.vue';
+import HeaderFooterOverlay from '@superdoc/common/components/editor/HeaderFooterOverlay.vue';
 import FormSegmented from '@superdoc/common/components/ui/FormSegmented.vue';
 import LinkPopover from '@superdoc/common/components/ui/LinkPopover.vue';
 import InsertTableGrid from '@superdoc/common/components/pickers/InsertTableGrid.vue';
+import Ruler from '@superdoc/common/components/editor/Ruler.vue';
 import ShadingPicker from '@superdoc/common/components/pickers/ShadingPicker.vue';
 import SplitCellPopover from '@superdoc/common/components/popovers/SplitCellPopover.vue';
 import TablePropertiesDialog from '@superdoc/common/components/dialogs/TablePropertiesDialog.vue';
@@ -197,6 +199,71 @@ describe('deprecated class aliases', () => {
     await dialog.get('[data-sd-table-properties-scope="table"]').trigger('click');
     expect(dialog.find('.sd-table-properties-dialog__preview-grid--table.is-table').exists()).toBe(true);
     expectRenderedAliases(dialog.element, file);
+  });
+  it('puts the header and footer aliases on the same elements as the new classes', () => {
+    const region = { key: 'p0', kind: 'header' as const, line: { x: 0, y: 40, width: 600 }, label: { x: 0, y: 44 } };
+    const box = { x: 10, y: 20, width: 1, height: 17 };
+    const props = {
+      active: true,
+      anchor: region,
+      continuations: [{ ...region, key: 'p1' }],
+      label: 'Header',
+      variant: 'default',
+      refId: 'rId1',
+      optionsAvailable: true,
+      optionsOpen: true,
+      optionsPosition: { x: 0, y: 64 },
+      section: { titlePage: false, oddEven: false },
+      headerFromTop: '0.5',
+      footerFromBottom: '0.5',
+    };
+    const file = 'shared/common/components/editor/HeaderFooterOverlay.vue';
+    const caret = track(mount(HeaderFooterOverlay, { props: { ...props, pendingCaret: box, typingPreview: null } }));
+    expect(expectRenderedAliases(caret.element, file)).toBeGreaterThan(15);
+    const typing = track(
+      mount(HeaderFooterOverlay, { props: { ...props, pendingCaret: box, typingPreview: { box, text: 'Acme' } } }),
+    );
+    expect(typing.find('.v2-hf-pending-caret--inline').exists()).toBe(true);
+    expect(typing.find('.v2-hf-typing-preview').exists()).toBe(true);
+    expectRenderedAliases(typing.element, file);
+  });
+  it('puts the ruler aliases on the same elements as the new classes', async () => {
+    const base = {
+      widthPx: 816,
+      heightPx: 1056,
+      marginTopPx: 96,
+      marginRightPx: 96,
+      marginBottomPx: 96,
+      marginLeftPx: 96,
+    };
+    const context = (editable: boolean) => ({
+      sectionId: 's0',
+      sectionIndex: 0,
+      pageIndex: 0,
+      base,
+      zoom: { scale: 1 },
+      editable,
+      renderEpoch: 1,
+    });
+    const pageLayout = (editable: boolean) => ({
+      setMargins: async () => ({ status: 'rejected' as const, reason: 'invalid-input' }),
+      listSections: () => [],
+      getActiveRulerContext: () => context(editable),
+      subscribeActiveRulerContext: () => () => {},
+    });
+    const file = 'shared/common/components/editor/Ruler.vue';
+    const editable = track(mount(Ruler, { props: { pageLayout: pageLayout(true) } }));
+    await editable.vm.$nextTick();
+    expect(expectRenderedAliases(editable.element, file)).toBeGreaterThan(20);
+    expect(editable.find('.v2-ruler__numbering--edge-start').exists()).toBe(true);
+    await editable.get('[data-superdoc-v2-ruler-handle="left"]').trigger('mousedown');
+    expect(editable.find('.v2-ruler__drag-indicator').exists()).toBe(true);
+    expectRenderedAliases(editable.element, file);
+    window.dispatchEvent(new MouseEvent('mouseup'));
+    const readOnly = track(mount(Ruler, { props: { pageLayout: pageLayout(false) } }));
+    await readOnly.vm.$nextTick();
+    expect(readOnly.findAll('.v2-ruler__margin-handle--display-only')).toHaveLength(4);
+    expectRenderedAliases(readOnly.element, file);
   });
   it('puts the toolbar Edit table menu aliases only on the matching items', () => {
     const option = (command: string, bottomBorder = false) => ({

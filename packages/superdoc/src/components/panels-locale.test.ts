@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it } from 'vite-plus/test';
 import { mount, type VueWrapper } from '@vue/test-utils';
 import { bookmark } from '@superdoc/common/ui-strings/bookmark';
 import { contextMenu } from '@superdoc/common/ui-strings/contextMenu';
+import { headerFooter } from '@superdoc/common/ui-strings/headerFooter';
 import { createUiTranslator } from '@superdoc/common/helpers/ui-text';
 import type { V2UiI18n } from '@superdoc/common/helpers/ui-i18n';
 import type { LoadingOverlayState } from '@superdoc/common/components/panel-types.ts';
@@ -13,6 +14,7 @@ import TablePropertiesDialog from '@superdoc/common/components/dialogs/TableProp
 import UntrackedTableChangeDialog from '@superdoc/common/components/dialogs/UntrackedTableChangeDialog.vue';
 import ContextMenu from '@superdoc/common/components/menu/ContextMenu.vue';
 import DocumentLoadingOverlay from '@superdoc/common/components/overlays/DocumentLoadingOverlay.vue';
+import HeaderFooterOverlay from '@superdoc/common/components/editor/HeaderFooterOverlay.vue';
 import InsertTableGrid from '@superdoc/common/components/pickers/InsertTableGrid.vue';
 import ShadingPicker from '@superdoc/common/components/pickers/ShadingPicker.vue';
 import CommentPopover from '@superdoc/common/components/popovers/CommentPopover.vue';
@@ -184,6 +186,33 @@ const PSEUDO_ONLY_SURFACES: readonly { readonly name: string; readonly mount: Mo
     name: `bookmark-${name}`,
     mount: (host: HTMLElement, seam: V2UiI18n | undefined) =>
       mount(BookmarkDialog, { attachTo: host, props: { i18n: seam, state } }),
+  })),
+  ...(['in', 'cm'] as const).map((measurementUnit) => ({
+    name: `header-footer-options-${measurementUnit}`,
+    mount: (host: HTMLElement, seam: V2UiI18n | undefined) => {
+      const region = { key: 'p0', kind: 'header' as const, line: { x: 0, y: 40, width: 600 }, label: { x: 0, y: 44 } };
+      return mount(HeaderFooterOverlay, {
+        attachTo: host,
+        props: {
+          active: true,
+          anchor: region,
+          continuations: [{ ...region, key: 'p1' }],
+          label: createUiTranslator('headerFooter', headerFooter, seam).string('header'),
+          variant: 'default',
+          refId: 'rId1',
+          pendingCaret: null,
+          typingPreview: null,
+          optionsAvailable: true,
+          optionsOpen: true,
+          optionsPosition: { x: 0, y: 64 },
+          section: { titlePage: false, oddEven: false },
+          headerFromTop: '0.5',
+          footerFromBottom: '0.5',
+          measurementUnit,
+          i18n: seam,
+        },
+      });
+    },
   })),
   {
     name: 'loading-overlay',

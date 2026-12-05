@@ -5,6 +5,7 @@ import path from 'node:path';
 
 import { isPlainObject } from '../src/helpers/object-guards.ts';
 import { cdnDistRoot as distRoot } from './build-output-paths.mts';
+import { auditEntryGzipBudgets } from './entry-closure-size.ts';
 
 const packageRoot = path.resolve(import.meta.dirname, '..');
 const v2Root = path.resolve(packageRoot, '../../../v2');
@@ -71,6 +72,8 @@ const CDN_SIZE_BUDGETS = [
   { file: 'superdoc.min.css', soft: 153_600, hard: 204_800 },
 ];
 
+const CDN_SCRIPT_GZIP_BUDGET = { entry: 'superdoc.min.js', limitBytes: 525_500 };
+
 const minifiedBuild = process.env.SUPERDOC_EVAL_FAST_BUILD !== '1';
 
 for (const budget of CDN_SIZE_BUDGETS) {
@@ -87,6 +90,12 @@ for (const budget of CDN_SIZE_BUDGETS) {
   } else if (size > budget.soft) {
     console.warn(`[audit-cdn-separation] dist-cdn/${budget.file} is over ${Math.round(budget.soft / 1024)} KB`);
   }
+}
+
+if (minifiedBuild && fs.existsSync(scriptPath)) {
+  const scriptGzip = auditEntryGzipBudgets(distRoot, [CDN_SCRIPT_GZIP_BUDGET]);
+  failures.push(...scriptGzip.failures);
+  for (const summary of scriptGzip.summaries) console.log(`[audit-cdn-separation] ${summary}`);
 }
 
 const stylePath = path.join(distRoot, 'superdoc.min.css');

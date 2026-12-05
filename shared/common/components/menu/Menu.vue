@@ -104,11 +104,15 @@ function handleKeydown(event: KeyboardEvent): boolean {
   return true;
 }
 
-defineExpose({ handleKeydown });
+function focus(): void {
+  root.value?.focus({ preventScroll: true });
+}
+
+defineExpose({ handleKeydown, focus });
 
 onMounted(() => {
   if (props.highlightFirst) highlighted.value = nextEnabledMenuIndex(flatItems.value, -1, 1);
-  if (props.autofocus) root.value?.focus({ preventScroll: true });
+  if (props.autofocus) focus();
 });
 </script>
 

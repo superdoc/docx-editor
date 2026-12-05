@@ -186,6 +186,7 @@
 | `contextMenu.commentTitle` | Comment |  |  |
 | `contextMenu.commentPlaceholder` | Add a comment |  |  |
 | `contextMenu.insertTableSize` | Insert table size |  |  |
+| `contextMenu.menuLabel` | Context menu |  |  |
 
 ### Cross-references
 

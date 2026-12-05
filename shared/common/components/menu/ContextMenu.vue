@@ -64,10 +64,25 @@ const emit = defineEmits<{
   (e: 'close', restoreFocus?: boolean): void;
 }>();
 
-const activePanel = ref<{ itemId: string; kind: ContextMenuPanelKind | 'table-split' } | null>(null);
+interface ActivePanel {
+  itemId: string;
+  kind: ContextMenuPanelKind | 'table-split';
+  parent?: ActivePanel;
+}
+const activePanel = ref<ActivePanel | null>(null);
+const tableActionHighlighted = ref(-1);
 function closePanel(): void {
+  const panel = activePanel.value;
+  if (panel?.parent) {
+    tableActionHighlighted.value = (props.tableActions ?? []).findIndex(
+      (action) => action.id === panel.itemId && !action.disabled,
+    );
+    activePanel.value = panel.parent;
+    return;
+  }
   activePanel.value = null;
-  highlighted.value = -1;
+  tableActionHighlighted.value = -1;
+  highlighted.value = flatItems.value.findIndex((item) => item.id === panel?.itemId && !item.disabled);
 }
 function cancelBookmarkPanel(): void {
   if (!props.bookmarks?.busy) dialogSurface?.close();
@@ -88,7 +103,7 @@ async function onTableAction(action: ContextMenuTableAction): Promise<void> {
   if (action.splitsCell) {
     if (props.requestCellSplit && !(await props.requestCellSplit())) return;
     if (!props.open) return;
-    activePanel.value = { itemId: 'table-split-cell', kind: 'table-split' };
+    activePanel.value = { itemId: action.id, kind: 'table-split', parent: activePanel.value ?? undefined };
     return;
   }
   emit('table-action', action);
@@ -254,7 +269,10 @@ function reposition(): void {
 }
 
 const menuRef = ref<InstanceType<typeof Menu> | null>(null);
-const editTableLabel = computed(() => createUiTranslator('contextMenu', contextMenu, props.i18n).string('editTable'));
+const contextMenuText = computed(() => createUiTranslator('contextMenu', contextMenu, props.i18n));
+const menuLabel = computed(() => contextMenuText.value.string('menuLabel'));
+const editTableLabel = computed(() => contextMenuText.value.string('editTable'));
+const ownsFocus = computed(() => props.trigger !== 'slash');
 
 const menuSections = computed(() => contextMenuSections(props.sections, { documentLang: uiLang.value.documentText }));
 const tableActionMenuSections = computed(() => tableActionSections(props.tableActions ?? []));
@@ -293,6 +311,7 @@ function onTableActionSelect(item: MenuItem, event: Event): void {
 function choose(item: ContextMenuItem): void {
   if (item.disabled) return;
   if (item.panel) {
+    tableActionHighlighted.value = -1;
     activePanel.value = { itemId: item.id, kind: item.panel };
     emit('panel-open', item.panel);
     return;
@@ -317,6 +336,12 @@ function onPointerMove(event: PointerEvent): void {
 
 function onKeydown(event: KeyboardEvent): void {
   if (!props.open) return;
+  if (event.key === 'Tab' && ownsFocus.value && (!activePanel.value || activePanel.value.kind === 'table-actions')) {
+    event.preventDefault();
+    event.stopPropagation();
+    emit('close');
+    return;
+  }
   if (activePanel.value) {
     if (activePanel.value.kind === 'bookmark-input') {
       if (event.key === 'Escape') {
@@ -364,12 +389,17 @@ watch(
         menuEl.value?.showPopover?.();
         reposition();
         if (props.trigger === 'click') highlightAtPoint(props.x, props.y);
+        if (ownsFocus.value) menuRef.value?.focus();
       });
     } else {
       unbindMenuListeners();
     }
   },
 );
+
+watch(ownsFocus, (owns) => {
+  if (owns && props.open && !activePanel.value) void nextTick(() => menuRef.value?.focus());
+});
 
 watch(activePanel, () => {
   if (props.open) void nextTick(reposition);
@@ -426,8 +456,9 @@ onBeforeUnmount(() => {
         :classes="TABLE_ACTION_CLASSES"
         :surface="false"
         :label="editTableLabel"
+        v-model:highlighted="tableActionHighlighted"
         autofocus
-        highlight-first
+        :highlight-first="tableActionHighlighted < 0"
         data-sd-context-menu-panel="table-actions"
         @select="onTableActionSelect"
         @cancel="closePanel"
@@ -456,6 +487,8 @@ onBeforeUnmount(() => {
       :sections="menuSections"
       :surface="false"
       :classes="MENU_CLASSES"
+      :label="menuLabel"
+      :autofocus="ownsFocus"
       @select="onMenuSelect"
       @cancel="emit('close')"
     >

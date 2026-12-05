@@ -136,3 +136,116 @@ describe('ContextMenu view', () => {
     expect(menu.emitted('close')).toHaveLength(1);
   });
 });
+
+describe('ContextMenu keyboard focus', () => {
+  const press = (key: string) => {
+    const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+    (document.activeElement ?? document.body).dispatchEvent(event);
+    return event;
+  };
+  const activeLabel = () => {
+    const id = document.activeElement?.getAttribute('aria-activedescendant');
+    return id ? document.getElementById(id)?.getAttribute('data-sd-context-menu-item') : null;
+  };
+
+  it.each(['programmatic', 'click'] as const)(
+    'moves focus into a named menu opened by %s and keeps the active item in sync',
+    async (trigger) => {
+      const menu = await mountMenu({ trigger, x: -100, y: -100 });
+      const root = menu.get('[role="menu"]');
+      expect(document.activeElement).toBe(root.element);
+      expect(root.attributes('aria-label')).toBe('Context menu');
+      expect(activeLabel()).toBe(trigger === 'programmatic' ? 'copy' : null);
+
+      for (const [key, expected] of [
+        ['ArrowDown', trigger === 'programmatic' ? 'edit-table' : 'copy'],
+        ['End', 'quote'],
+        ['ArrowDown', 'copy'],
+        ['ArrowUp', 'quote'],
+        ['Home', 'copy'],
+      ] as const) {
+        expect(press(key).defaultPrevented).toBe(true);
+        await nextTick();
+        expect(activeLabel()).toBe(expected);
+      }
+      expect(press(' ').defaultPrevented).toBe(true);
+      expect(toRaw(menu.emitted<[object]>('select')?.[0]?.[0])).toBe(SECTIONS[0].items[0]);
+      expect(press('Escape').defaultPrevented).toBe(true);
+      expect(menu.emitted('close')).toEqual([[]]);
+    },
+  );
+
+  it('names the menu in the interface language', async () => {
+    const menu = await mountMenu({
+      i18n: {
+        locale: 'pt-BR',
+        lang: 'pt-BR',
+        lookup: (key: string) => (key === 'contextMenu.menuLabel' ? 'Menu de contexto' : undefined),
+      },
+    });
+    expect(menu.get('[role="menu"]').attributes('aria-label')).toBe('Menu de contexto');
+  });
+
+  it('closes on Tab so focus can return to the editor', async () => {
+    const menu = await mountMenu();
+    const tab = press('Tab');
+    expect(tab.defaultPrevented).toBe(true);
+    expect(menu.emitted('close')).toEqual([[]]);
+  });
+
+  it('returns focus to the menu opener after Escape leaves the table actions', async () => {
+    const menu = await mountMenu();
+    press('ArrowDown');
+    await nextTick();
+    press('Enter');
+    await nextTick();
+    const actions = menu.get('[data-sd-context-menu-panel="table-actions"]');
+    expect(document.activeElement).toBe(actions.element);
+    press('Tab');
+    expect(menu.emitted('close')).toEqual([[]]);
+    press('Escape');
+    await nextTick();
+    expect(document.activeElement).toBe(menu.get('[role="menu"]').element);
+    expect(activeLabel()).toBe('edit-table');
+  });
+
+  it('returns to Split cell in the table actions after Escape leaves the split popover', async () => {
+    const menu = await mountMenu({ requestCellSplit: async () => true });
+    press('ArrowDown');
+    await nextTick();
+    press('Enter');
+    await nextTick();
+    press('ArrowDown');
+    await nextTick();
+    press('Enter');
+    await nextTick();
+    await nextTick();
+    expect(menu.attributes('data-sd-context-menu-panel-open')).toBe('table-split');
+    press('Escape');
+    await nextTick();
+    const actions = menu.get('[data-sd-context-menu-panel="table-actions"]');
+    expect(document.activeElement).toBe(actions.element);
+    expect(activeLabel()).toBe('split');
+    press('Escape');
+    await nextTick();
+    expect(activeLabel()).toBe('edit-table');
+  });
+
+  it('keeps focus in the editor for a slash menu, where typing filters the items', async () => {
+    const editor = document.createElement('textarea');
+    document.body.append(editor);
+    editor.focus();
+    try {
+      const menu = await mountMenu({ trigger: 'slash' });
+      const root = menu.get('[role="menu"]');
+      expect(document.activeElement).toBe(editor);
+      expect(root.attributes('aria-label')).toBe('Context menu');
+      expect(root.attributes('tabindex')).toBeUndefined();
+      const tab = press('Tab');
+      expect(tab.defaultPrevented).toBe(false);
+      expect(menu.emitted('close')).toBeUndefined();
+    } finally {
+      editor.remove();
+    }
+  });
+});

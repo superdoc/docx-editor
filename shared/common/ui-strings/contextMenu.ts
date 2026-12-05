@@ -24,4 +24,5 @@ export const contextMenu = {
   commentTitle: 'Comment',
   commentPlaceholder: 'Add a comment',
   insertTableSize: 'Insert table size',
+  menuLabel: 'Context menu',
 };

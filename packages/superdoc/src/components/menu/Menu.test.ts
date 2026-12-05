@@ -156,6 +156,17 @@ describe('Menu', () => {
     passive.unmount();
   });
 
+  it('takes focus on request once its host can show it', async () => {
+    const wrapper = mountMenu({ autofocus: true, highlightFirst: true });
+    const outside = document.createElement('button');
+    document.body.append(outside);
+    outside.focus();
+    (wrapper.vm as unknown as { focus(): void }).focus();
+    expect(document.activeElement).toBe(wrapper.get('[role="menu"]').element);
+    outside.remove();
+    wrapper.unmount();
+  });
+
   it('keeps focus where it is when an item is pressed', async () => {
     const wrapper = mountMenu();
     const event = new MouseEvent('mousedown', { bubbles: true, cancelable: true });

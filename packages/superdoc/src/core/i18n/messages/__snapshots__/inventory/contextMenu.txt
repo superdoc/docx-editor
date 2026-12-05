@@ -98,3 +98,7 @@ contextMenu.insertTableSize
   en:    Insert table size
   pt-BR: Tamanho da nova tabela
   es:    Tamaño de la tabla
+contextMenu.menuLabel
+  en:    Context menu
+  pt-BR: Menu de contexto
+  es:    Menú contextual

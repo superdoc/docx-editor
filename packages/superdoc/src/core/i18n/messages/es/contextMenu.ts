@@ -26,4 +26,5 @@ export const contextMenu = {
   commentTitle: 'Comentario',
   commentPlaceholder: 'Agregar un comentario',
   insertTableSize: 'Tamaño de la tabla',
+  menuLabel: 'Menú contextual',
 } satisfies Partial<Record<keyof typeof english, string>>;

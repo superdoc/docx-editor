@@ -40,6 +40,7 @@ import { HyperlinksConfigReference } from '@/components/mdx/hyperlinks-config-re
 import { LifecycleJourney } from '@/components/embeds/lifecycle-journey';
 import { IconGallery } from '@/components/mdx/icon-gallery';
 import { LoadingConfigReference } from '@/components/mdx/loading-config-reference';
+import { DeprecatedClassNames, DeprecatedTokenNames, StylingHooks } from '@/components/mdx/styling-hooks';
 import { MigrationAgentPrompt } from '@/components/mdx/MigrationAgentPrompt';
 import { MigrationExplorer } from '@/components/mdx/migration-explorer';
 import { MigrationExample, MigrationExampleTabs } from '@/components/mdx/migration-example-tabs';
@@ -97,6 +98,8 @@ export function getMDXComponents(components?: MDXComponents): MDXComponents {
     CustomTrackChangesDemo,
     CustomToolbarDemo,
     CustomUiArchitecture,
+    DeprecatedClassNames,
+    DeprecatedTokenNames,
     CollaborationOverview,
     CollaborationDemo,
     DocumentPreview,
@@ -126,6 +129,7 @@ export function getMDXComponents(components?: MDXComponents): MDXComponents {
     RuntimeExampleTabs,
     RulerConfigReference,
     SearchConfigReference,
+    StylingHooks,
     SurfaceLifecycleDemo,
     ThemePlayground,
     ThemeTokenReference,

@@ -17,6 +17,11 @@ import { renderContentControlLocksMarkdown } from './content-control-locks';
 import { renderContentControlPatternsMarkdown } from './content-control-patterns';
 import { renderFontResolutionExplorerMarkdown } from './font-resolution-explorer';
 import { renderIconGalleryMarkdown } from './icon-gallery';
+import {
+  renderDeprecatedClassesMarkdown,
+  renderDeprecatedTokensMarkdown,
+  renderStylingHooksMarkdown,
+} from './styling-hooks';
 import { renderLifecycleJourneyMarkdown } from './lifecycle-journey';
 import { commentsConfigExplorer } from './comments-config-explorer';
 import { editorConfigExplorer } from './editor-config-explorer';
@@ -53,6 +58,8 @@ export const llmPlaceholderComponents = [
   'CustomTrackChangesDemo',
   'CustomToolbarDemo',
   'CustomUiArchitecture',
+  'DeprecatedClassNames',
+  'DeprecatedTokenNames',
   'CollaborationOverview',
   'CollaborationDemo',
   'DocumentPreview',
@@ -79,6 +86,7 @@ export const llmPlaceholderComponents = [
   'RuntimeExampleTabs',
   'RulerConfigReference',
   'SearchConfigReference',
+  'StylingHooks',
   'SurfaceLifecycleDemo',
   'ThemePlayground',
   'ThemeTokenReference',
@@ -172,6 +180,15 @@ export function renderLLMMarkdown(markdown: string) {
     },
     IconGallery() {
       return renderIconGalleryMarkdown();
+    },
+    StylingHooks() {
+      return renderStylingHooksMarkdown();
+    },
+    DeprecatedClassNames() {
+      return renderDeprecatedClassesMarkdown();
+    },
+    DeprecatedTokenNames() {
+      return renderDeprecatedTokensMarkdown();
     },
     LoadingConfigReference() {
       return renderConfigReferenceMarkdown(loadingConfigExplorer);

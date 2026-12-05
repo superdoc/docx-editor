@@ -14,6 +14,7 @@
     "responsive-layout",
     "loading",
     "---Reference---",
-    "icons"
+    "icons",
+    "styling-hooks"
   ]
 }

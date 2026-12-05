@@ -1,0 +1,36 @@
+---
+title: Styling hooks
+navTitle: Styling hooks
+description: Every class and data-sd-part attribute you can target to style SuperDoc's built-in UI, and every deprecated class and CSS variable name with its replacement.
+---
+
+Start with the [CSS variables](/editor/theming): they cover colors, fonts, sizes, and spacing, and they reach dialogs and
+menus mounted outside your container. Use the hooks on this page for what the variables don't cover.
+
+Each built-in UI component lists its **root** hooks, which sit on its outermost element, and its **parts**, which sit on
+elements inside it. Hooks are `sd-` classes and `data-sd-part` attributes. A `[class*="…"]` selector stands for a
+family of classes that end in a value, such as a toolbar command name. The page SuperDoc draws for the document is not
+part of the built-in UI and is not listed here.
+
+## Class hooks
+
+<StylingHooks />
+
+## Deprecated names
+
+Deprecated names stay in place through 2.x and are planned for removal in the next major version. Move to the
+replacement before you upgrade.
+
+### Classes
+
+A deprecated class stays on the element it styled before. The replacement is the selector that matches the same
+element.
+
+<DeprecatedClassNames />
+
+### CSS variables
+
+Most deprecated variables are still honored. A few remain only as aliases you can read, and setting them changes
+nothing; the notes say which.
+
+<DeprecatedTokenNames />

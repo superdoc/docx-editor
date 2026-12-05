@@ -1,0 +1,1693 @@
+{
+  "components": [
+    {
+      "component": "AlignmentButtons",
+      "area": "toolbar",
+      "root": [],
+      "parts": [
+        ".sd-button-icon"
+      ]
+    },
+    {
+      "component": "BookmarkDialog",
+      "area": "dialogs",
+      "root": [
+        ".sd-bookmark-dialog"
+      ],
+      "parts": [
+        ".sd-bookmark-dialog__error",
+        ".sd-bookmark-dialog__field"
+      ]
+    },
+    {
+      "component": "ButtonGroup",
+      "area": "toolbar",
+      "root": [],
+      "parts": [
+        ".sd-disabled",
+        ".sd-editor-toolbar-dropdown",
+        ".sd-editor-toolbar-tooltip",
+        ".sd-toolbar-button",
+        ".sd-toolbar-dropdown-menu",
+        ".sd-toolbar-item-ctn"
+      ]
+    },
+    {
+      "component": "ColorPicker",
+      "area": "pickers",
+      "root": [
+        ".sd-color-picker"
+      ],
+      "parts": [
+        ".sd-color-picker__check",
+        ".sd-color-picker__chip",
+        ".sd-color-picker__none",
+        ".sd-color-picker__none-icon",
+        ".sd-color-picker__none-swatch",
+        ".sd-color-picker__row",
+        ".sd-color-picker__section",
+        ".sd-color-picker__section-label",
+        ".sd-color-picker__swatch",
+        ".sd-color-picker__swatch--selected"
+      ]
+    },
+    {
+      "component": "CommentDialog",
+      "area": "comments",
+      "root": [
+        "[data-sd-part=\"comment-thread\"]"
+      ],
+      "parts": [
+        ".sd-button",
+        ".sd-internal-dropdown",
+        ".sd-is-disabled"
+      ]
+    },
+    {
+      "component": "CommentFormActions",
+      "area": "comments",
+      "root": [],
+      "parts": [
+        ".sd-button",
+        ".sd-is-disabled"
+      ]
+    },
+    {
+      "component": "CommentHeader",
+      "area": "comments",
+      "root": [],
+      "parts": [
+        ".sd-is-disabled"
+      ]
+    },
+    {
+      "component": "CommentInput",
+      "area": "comments",
+      "root": [],
+      "parts": [
+        ".sd-input-active"
+      ]
+    },
+    {
+      "component": "CommentMentionInput",
+      "area": "comments",
+      "root": [
+        ".sd-comment-mention-composer"
+      ],
+      "parts": [
+        ".sd-comment-mention-input",
+        ".sd-comment-mention-list",
+        ".sd-comment-mention-option",
+        ".sd-comment-mention-option__email",
+        ".sd-comment-mention-option__name",
+        ".sd-comment-mention-option--active"
+      ]
+    },
+    {
+      "component": "CommentPopover",
+      "area": "popovers",
+      "root": [
+        ".sd-comment-popover"
+      ],
+      "parts": [
+        ".sd-comment-popover__input"
+      ]
+    },
+    {
+      "component": "ContextMenu",
+      "area": "menus",
+      "root": [
+        ".sd-context-menu",
+        ".sd-context-menu--panel",
+        ".sd-menu-surface"
+      ],
+      "parts": [
+        ".sd-context-menu__table-actions"
+      ]
+    },
+    {
+      "component": "CrossReferenceDialog",
+      "area": "dialogs",
+      "root": [
+        ".sd-cross-reference-dialog"
+      ],
+      "parts": [
+        ".sd-cross-reference-dialog__empty",
+        ".sd-cross-reference-dialog__error",
+        ".sd-cross-reference-dialog__hint",
+        ".sd-cross-reference-dialog__search",
+        ".sd-cross-reference-dialog__targets"
+      ]
+    },
+    {
+      "component": "DialogLayout",
+      "area": "parts",
+      "root": [
+        ".sd-dialog-content"
+      ],
+      "parts": [
+        ".sd-dialog-body",
+        ".sd-dialog-body--flush",
+        ".sd-dialog-close",
+        ".sd-dialog-footer",
+        ".sd-dialog-header",
+        ".sd-dialog-header-actions",
+        ".sd-dialog-heading",
+        ".sd-dialog-primary",
+        ".sd-dialog-secondary",
+        ".sd-dialog-subtitle",
+        ".sd-dialog-title"
+      ]
+    },
+    {
+      "component": "DocumentLoadingOverlay",
+      "area": "on-page",
+      "root": [
+        ".sd-document-loading-overlay",
+        ".sd-document-loading-overlay--failed",
+        "[class*=\"sd-document-loading-overlay--\"]"
+      ],
+      "parts": [
+        ".sd-document-loading-overlay__message",
+        ".sd-document-loading-overlay__meta",
+        ".sd-document-loading-overlay__panel",
+        ".sd-document-loading-overlay__progress",
+        ".sd-document-loading-overlay__progress-bar",
+        ".sd-document-loading-overlay__progress-label",
+        ".sd-document-loading-overlay__progress-track",
+        ".sd-document-loading-overlay__progress-value",
+        ".sd-document-loading-overlay__title"
+      ]
+    },
+    {
+      "component": "DocumentMode",
+      "area": "toolbar",
+      "root": [],
+      "parts": [
+        ".sd-disabled",
+        ".sd-option-item"
+      ]
+    },
+    {
+      "component": "FindReplacePopover",
+      "area": "popovers",
+      "root": [
+        ".sd-find-replace"
+      ],
+      "parts": [
+        ".sd-find-replace__btn",
+        ".sd-find-replace__btn--action",
+        ".sd-find-replace__btn--active",
+        ".sd-find-replace__btn--expander",
+        ".sd-find-replace__btn--expander-open",
+        ".sd-find-replace__btn--icon",
+        ".sd-find-replace__btn--toggle",
+        ".sd-find-replace__count",
+        ".sd-find-replace__divider",
+        ".sd-find-replace__error",
+        ".sd-find-replace__error-text",
+        ".sd-find-replace__expander-icon",
+        ".sd-find-replace__field",
+        ".sd-find-replace__field--error",
+        ".sd-find-replace__input",
+        ".sd-find-replace__input--search",
+        ".sd-find-replace__nav",
+        ".sd-find-replace__nav--actions",
+        ".sd-find-replace__row",
+        ".sd-find-replace__row-indent",
+        ".sd-find-replace__search-icon"
+      ]
+    },
+    {
+      "component": "FormButton",
+      "area": "parts",
+      "root": [
+        ".sd-form-button",
+        ".sd-form-button--compact",
+        ".sd-form-button--primary",
+        ".sd-form-button--secondary",
+        ".sd-icon-button",
+        ".sd-pill-button",
+        ".sd-text-button"
+      ],
+      "parts": []
+    },
+    {
+      "component": "FormCheckbox",
+      "area": "parts",
+      "root": [
+        ".sd-form-checkbox"
+      ],
+      "parts": [
+        ".sd-form-checkbox__input",
+        ".sd-form-checkbox__label"
+      ]
+    },
+    {
+      "component": "FormNumberInput",
+      "area": "parts",
+      "root": [
+        ".sd-form-number"
+      ],
+      "parts": [
+        ".sd-form-number__stepper",
+        ".sd-form-number__unit"
+      ]
+    },
+    {
+      "component": "FormSegmented",
+      "area": "parts",
+      "root": [
+        ".sd-form-segmented"
+      ],
+      "parts": [
+        ".sd-form-segmented__option",
+        ".sd-form-segmented__option--active"
+      ]
+    },
+    {
+      "component": "FormSelect",
+      "area": "parts",
+      "root": [
+        ".sd-form-select",
+        ".sd-form-select--compact"
+      ],
+      "parts": [
+        ".sd-form-select__chevron",
+        ".sd-form-select__control"
+      ]
+    },
+    {
+      "component": "FormTextarea",
+      "area": "parts",
+      "root": [
+        ".sd-form-textarea"
+      ],
+      "parts": []
+    },
+    {
+      "component": "FormTextInput",
+      "area": "parts",
+      "root": [
+        ".sd-bare-input",
+        ".sd-form-field",
+        ".sd-form-field--compact",
+        ".sd-form-field--invalid"
+      ],
+      "parts": [
+        ".sd-form-field__input",
+        ".sd-form-field__leading"
+      ]
+    },
+    {
+      "component": "HeaderFooterOverlay",
+      "area": "on-page",
+      "root": [
+        ".sd-header-footer-overlay"
+      ],
+      "parts": [
+        ".sd-header-footer-active",
+        ".sd-header-footer-distance",
+        ".sd-header-footer-distance-unit",
+        ".sd-header-footer-exit",
+        ".sd-header-footer-label",
+        ".sd-header-footer-label--continuation",
+        ".sd-header-footer-line",
+        ".sd-header-footer-option",
+        ".sd-header-footer-options-btn",
+        ".sd-header-footer-options-btn--open",
+        ".sd-header-footer-options-divider",
+        ".sd-header-footer-options-panel",
+        ".sd-header-footer-pending-caret",
+        ".sd-header-footer-pending-caret--inline",
+        ".sd-header-footer-typing-preview",
+        "[class*=\"sd-header-footer-line--\"]"
+      ]
+    },
+    {
+      "component": "Icon",
+      "area": "parts",
+      "root": [
+        ".sd-icon"
+      ],
+      "parts": []
+    },
+    {
+      "component": "InsertTableGrid",
+      "area": "pickers",
+      "root": [
+        ".sd-insert-table-grid"
+      ],
+      "parts": [
+        ".sd-insert-table-grid__cell",
+        ".sd-insert-table-grid__cell--on",
+        ".sd-insert-table-grid__cells",
+        ".sd-insert-table-grid__label"
+      ]
+    },
+    {
+      "component": "InternalDropdown",
+      "area": "comments",
+      "root": [
+        ".sd-internal-dropdown",
+        "[data-sd-part=\"dropdown-trigger\"]"
+      ],
+      "parts": [
+        ".sd-active-icon",
+        ".sd-comment-option",
+        ".sd-dropdown-caret",
+        ".sd-option-state"
+      ]
+    },
+    {
+      "component": "LinkPopover",
+      "area": "popovers",
+      "root": [
+        ".sd-link-popover"
+      ],
+      "parts": [
+        ".sd-link-popover__anchor",
+        ".sd-link-popover__link-icon",
+        ".sd-link-popover__message",
+        ".sd-link-popover__message--error",
+        ".sd-link-popover__open",
+        ".sd-link-popover__text-icon",
+        ".sd-link-popover__url-row"
+      ]
+    },
+    {
+      "component": "Menu",
+      "area": "menus",
+      "root": [
+        ".sd-menu",
+        ".sd-menu-surface"
+      ],
+      "parts": [
+        ".sd-menu__chevron",
+        ".sd-menu__icon",
+        ".sd-menu__item",
+        ".sd-menu__item--disabled",
+        ".sd-menu__item--highlighted",
+        ".sd-menu__label",
+        ".sd-menu__section",
+        ".sd-menu__separator",
+        ".sd-menu__shortcut"
+      ]
+    },
+    {
+      "component": "OverflowMenu",
+      "area": "toolbar",
+      "root": [],
+      "parts": [
+        ".sd-toolbar-overflow-menu"
+      ]
+    },
+    {
+      "component": "PageNumberMenu",
+      "area": "toolbar",
+      "root": [
+        ".sd-page-number-menu"
+      ],
+      "parts": [
+        ".sd-page-number-menu__actions",
+        ".sd-page-number-menu__add",
+        ".sd-page-number-menu__check",
+        ".sd-page-number-menu__chip",
+        ".sd-page-number-menu__cursor",
+        ".sd-page-number-menu__cursor-text",
+        ".sd-page-number-menu__divider",
+        ".sd-page-number-menu__error",
+        ".sd-page-number-menu__field",
+        ".sd-page-number-menu__format",
+        ".sd-page-number-menu__grid",
+        ".sd-page-number-menu__line",
+        ".sd-page-number-menu__note",
+        ".sd-page-number-menu__page",
+        ".sd-page-number-menu__remove",
+        ".sd-page-number-menu__row-label",
+        ".sd-page-number-menu__sheet",
+        ".sd-page-number-menu__start",
+        ".sd-page-number-menu__tile",
+        ".sd-page-number-menu__title"
+      ]
+    },
+    {
+      "component": "PasswordPromptDialog",
+      "area": "dialogs",
+      "root": [
+        ".sd-password-prompt"
+      ],
+      "parts": [
+        ".sd-password-prompt__btn",
+        ".sd-password-prompt__btn--cancel",
+        ".sd-password-prompt__btn--submit",
+        ".sd-password-prompt__description",
+        ".sd-password-prompt__error",
+        ".sd-password-prompt__field"
+      ]
+    },
+    {
+      "component": "PdfCommentsLayer",
+      "area": "comments",
+      "root": [],
+      "parts": [
+        ".sd-comment-anchor",
+        ".sd-highlight"
+      ]
+    },
+    {
+      "component": "PdfViewer",
+      "area": "pdf-viewer",
+      "root": [
+        ".sd-pdf-viewer"
+      ],
+      "parts": [
+        ".sd-pdf-viewer__main"
+      ]
+    },
+    {
+      "component": "PdfViewerDocument",
+      "area": "pdf-viewer",
+      "root": [
+        ".sd-pdf-viewer-document"
+      ],
+      "parts": [
+        ".sd-pdf-viewer-document__wrapper"
+      ]
+    },
+    {
+      "component": "PdfViewerPage",
+      "area": "pdf-viewer",
+      "root": [
+        ".sd-pdf-viewer-page"
+      ],
+      "parts": [
+        ".sd-pdf-viewer-page__canvas",
+        ".sd-pdf-viewer-page__canvas-wrapper",
+        ".sd-pdf-viewer-page__text-layer"
+      ]
+    },
+    {
+      "component": "PopoverLayout",
+      "area": "parts",
+      "root": [
+        ".sd-popover-content",
+        ".sd-popover-content--compact"
+      ],
+      "parts": [
+        ".sd-popover-actions",
+        ".sd-popover-title"
+      ]
+    },
+    {
+      "component": "Ruler",
+      "area": "on-page",
+      "root": [
+        ".sd-page-ruler-wrapper"
+      ],
+      "parts": [
+        ".sd-page-ruler",
+        ".sd-page-ruler__drag-indicator",
+        ".sd-page-ruler__drag-indicator--horizontal",
+        ".sd-page-ruler__margin-handle",
+        ".sd-page-ruler__margin-handle--display-only",
+        ".sd-page-ruler__margin-handle--left",
+        ".sd-page-ruler__margin-handle--right",
+        ".sd-page-ruler__numbering",
+        ".sd-page-ruler__numbering--edge-start",
+        ".sd-page-ruler__tick",
+        ".sd-page-ruler__vertical",
+        ".sd-page-ruler__vertical-handle",
+        "[class*=\"sd-page-ruler__tick--\"]"
+      ]
+    },
+    {
+      "component": "SplitCellPopover",
+      "area": "popovers",
+      "root": [
+        ".sd-split-cell-popover"
+      ],
+      "parts": [
+        ".sd-split-cell-popover__number"
+      ]
+    },
+    {
+      "component": "StyleButtonsList",
+      "area": "toolbar",
+      "root": [],
+      "parts": [
+        ".sd-button-icon",
+        ".sd-selected"
+      ]
+    },
+    {
+      "component": "SurfaceDialog",
+      "area": "containers",
+      "root": [
+        ".sd-surface-dialog-backdrop"
+      ],
+      "parts": [
+        ".sd-surface-dialog",
+        ".sd-surface-dialog__content",
+        ".sd-surface-dialog__title"
+      ]
+    },
+    {
+      "component": "SurfaceExternalMount",
+      "area": "containers",
+      "root": [
+        ".sd-surface-external-mount"
+      ],
+      "parts": []
+    },
+    {
+      "component": "SurfaceFloating",
+      "area": "containers",
+      "root": [
+        ".sd-surface-floating",
+        ".sd-surface-floating--bottom-center",
+        ".sd-surface-floating--bottom-left",
+        ".sd-surface-floating--bottom-right",
+        ".sd-surface-floating--top-center",
+        ".sd-surface-floating--top-left",
+        ".sd-surface-floating--top-right"
+      ],
+      "parts": [
+        ".sd-surface-floating__content",
+        ".sd-surface-floating__title"
+      ]
+    },
+    {
+      "component": "SurfaceHost",
+      "area": "containers",
+      "root": [
+        ".sd-surface-host"
+      ],
+      "parts": []
+    },
+    {
+      "component": "TablePropertiesDialog",
+      "area": "dialogs",
+      "root": [
+        ".sd-table-properties-dialog"
+      ],
+      "parts": [
+        ".sd-table-properties-dialog__alignment",
+        ".sd-table-properties-dialog__alignment-glyph",
+        ".sd-table-properties-dialog__alignment-glyph--h-center",
+        ".sd-table-properties-dialog__alignment-glyph--h-left",
+        ".sd-table-properties-dialog__alignment-glyph--h-right",
+        ".sd-table-properties-dialog__alignment-glyph--v-bottom",
+        ".sd-table-properties-dialog__alignment-glyph--v-center",
+        ".sd-table-properties-dialog__alignment-glyph--v-top",
+        ".sd-table-properties-dialog__alignment-option",
+        ".sd-table-properties-dialog__alignment-option--active",
+        ".sd-table-properties-dialog__body",
+        ".sd-table-properties-dialog__border-grid",
+        ".sd-table-properties-dialog__chevron",
+        ".sd-table-properties-dialog__color-control",
+        ".sd-table-properties-dialog__color-field",
+        ".sd-table-properties-dialog__color-trigger",
+        ".sd-table-properties-dialog__edge-control",
+        ".sd-table-properties-dialog__edge-divider",
+        ".sd-table-properties-dialog__edge-menu",
+        ".sd-table-properties-dialog__edge-trigger",
+        ".sd-table-properties-dialog__error",
+        ".sd-table-properties-dialog__field-label",
+        ".sd-table-properties-dialog__fill-grid",
+        ".sd-table-properties-dialog__inherit-toggle",
+        ".sd-table-properties-dialog__more-color",
+        ".sd-table-properties-dialog__padding-grid",
+        ".sd-table-properties-dialog__palette",
+        ".sd-table-properties-dialog__preview",
+        ".sd-table-properties-dialog__preview-cell",
+        ".sd-table-properties-dialog__preview-frame",
+        ".sd-table-properties-dialog__preview-grid",
+        ".sd-table-properties-dialog__preview-grid--table",
+        ".sd-table-properties-dialog__primary",
+        ".sd-table-properties-dialog__scope",
+        ".sd-table-properties-dialog__secondary",
+        ".sd-table-properties-dialog__section",
+        ".sd-table-properties-dialog__section-heading"
+      ]
+    },
+    {
+      "component": "Toolbar",
+      "area": "toolbar",
+      "root": [
+        "[data-sd-part=\"toolbar\"]"
+      ],
+      "parts": []
+    },
+    {
+      "component": "ToolbarButton",
+      "area": "toolbar",
+      "root": [
+        ".sd-comments-layout-control",
+        ".sd-toolbar-item",
+        ".sd-toolbar-item--doc-mode",
+        ".sd-toolbar-item--doc-mode-compact",
+        ".sd-toolbar-item--linked-styles",
+        ".sd-toolbar-item--linked-styles-compact",
+        ".sd-toolbar-overflow-trigger",
+        "[data-sd-part=\"toolbar-item\"]"
+      ],
+      "parts": [
+        ".sd-active",
+        ".sd-button-label",
+        ".sd-disabled",
+        ".sd-dropdown-caret",
+        ".sd-toolbar-button",
+        ".sd-toolbar-button__caret",
+        ".sd-toolbar-button__main",
+        ".sd-toolbar-icon",
+        ".sd-visually-hidden"
+      ]
+    },
+    {
+      "component": "ToolbarButtonIcon",
+      "area": "toolbar",
+      "root": [
+        ".sd-toolbar-icon"
+      ],
+      "parts": [
+        ".sd-toolbar-icon__icon",
+        ".sd-toolbar-icon__icon--color",
+        "[class*=\"sd-toolbar-icon__icon--\"]"
+      ]
+    },
+    {
+      "component": "ToolbarComboBox",
+      "area": "toolbar",
+      "root": [
+        ".sd-disabled",
+        ".sd-font-combobox",
+        ".sd-toolbar-split-field"
+      ],
+      "parts": [
+        ".sd-active",
+        ".sd-button-label",
+        ".sd-dropdown-caret",
+        ".sd-font-combobox__caret",
+        ".sd-font-combobox__field",
+        ".sd-font-combobox__input",
+        ".sd-font-combobox__legacy-label",
+        ".sd-font-combobox__listbox",
+        ".sd-font-combobox__option",
+        ".sd-selected",
+        ".sd-toolbar-split-field__caret",
+        ".sd-toolbar-split-field__main",
+        "[data-sd-part=\"dropdown-menu\"]"
+      ]
+    },
+    {
+      "component": "ToolbarDropdown",
+      "area": "toolbar",
+      "root": [],
+      "parts": [
+        ".sd-disabled",
+        ".sd-render",
+        ".sd-selected",
+        "[data-sd-part=\"dropdown-menu\"]",
+        "[data-sd-part=\"dropdown-trigger\"]"
+      ]
+    },
+    {
+      "component": "ToolbarInsertTableGrid",
+      "area": "toolbar",
+      "root": [],
+      "parts": [
+        ".sd-selected"
+      ]
+    },
+    {
+      "component": "ToolbarTooltip",
+      "area": "toolbar",
+      "root": [
+        ".sd-tooltip-below",
+        ".sd-tooltip-content",
+        ".sd-tooltip-trigger"
+      ],
+      "parts": [
+        ".sd-tooltip-arrow"
+      ]
+    },
+    {
+      "component": "UntrackedTableChangeDialog",
+      "area": "dialogs",
+      "root": [],
+      "parts": [
+        ".sd-untracked-table-change__message"
+      ]
+    },
+    {
+      "component": "WatermarkDialog",
+      "area": "dialogs",
+      "root": [
+        ".sd-dialog-content",
+        ".sd-watermark"
+      ],
+      "parts": [
+        ".sd-dialog-close",
+        ".sd-dialog-footer",
+        ".sd-dialog-header",
+        ".sd-dialog-primary",
+        ".sd-dialog-secondary",
+        ".sd-watermark__actions",
+        ".sd-watermark__apply",
+        ".sd-watermark__body",
+        ".sd-watermark__caption",
+        ".sd-watermark__check",
+        ".sd-watermark__color",
+        ".sd-watermark__draft",
+        ".sd-watermark__draft--text",
+        ".sd-watermark__error",
+        ".sd-watermark__field",
+        ".sd-watermark__font-color",
+        ".sd-watermark__font-row",
+        ".sd-watermark__footer",
+        ".sd-watermark__header",
+        ".sd-watermark__impact",
+        ".sd-watermark__impact-details",
+        ".sd-watermark__notice",
+        ".sd-watermark__orientation",
+        ".sd-watermark__page",
+        ".sd-watermark__picture",
+        ".sd-watermark__presets",
+        ".sd-watermark__preview",
+        ".sd-watermark__range",
+        ".sd-watermark__scope",
+        ".sd-watermark__selection",
+        ".sd-watermark__selection-list",
+        ".sd-watermark__settings",
+        ".sd-watermark__size",
+        ".sd-watermark__sr-only",
+        ".sd-watermark__styles",
+        ".sd-watermark__transparency",
+        ".sd-watermark__types"
+      ]
+    }
+  ],
+  "deprecatedClasses": [
+    {
+      "name": ".bookmark-dialog",
+      "replacement": ".sd-bookmark-dialog",
+      "area": "dialogs"
+    },
+    {
+      "name": ".bookmark-dialog__error",
+      "replacement": ".sd-bookmark-dialog__error",
+      "area": "dialogs"
+    },
+    {
+      "name": ".bookmark-dialog__field",
+      "replacement": ".sd-bookmark-dialog__field",
+      "area": "dialogs"
+    },
+    {
+      "name": ".bookmark-panel",
+      "replacement": ".sd-bookmark-dialog",
+      "area": "dialogs"
+    },
+    {
+      "name": ".bookmark-panel__body",
+      "replacement": ".sd-bookmark-dialog .sd-dialog-body",
+      "area": "dialogs"
+    },
+    {
+      "name": ".clickable",
+      "replacement": ".sd-link-popover__anchor",
+      "area": "toolbar"
+    },
+    {
+      "name": ".comment-popover",
+      "replacement": ".sd-comment-popover",
+      "area": "popovers"
+    },
+    {
+      "name": ".comment-popover__input",
+      "replacement": ".sd-comment-popover__input",
+      "area": "popovers"
+    },
+    {
+      "name": ".cross-reference-dialog",
+      "replacement": ".sd-cross-reference-dialog",
+      "area": "dialogs"
+    },
+    {
+      "name": ".cross-reference-dialog__body",
+      "replacement": ".sd-cross-reference-dialog .sd-dialog-body",
+      "area": "dialogs"
+    },
+    {
+      "name": ".cross-reference-dialog__empty",
+      "replacement": ".sd-cross-reference-dialog__empty",
+      "area": "dialogs"
+    },
+    {
+      "name": ".cross-reference-dialog__error",
+      "replacement": ".sd-cross-reference-dialog__error",
+      "area": "dialogs"
+    },
+    {
+      "name": ".cross-reference-dialog__hint",
+      "replacement": ".sd-cross-reference-dialog__hint",
+      "area": "dialogs"
+    },
+    {
+      "name": ".cross-reference-dialog__search",
+      "replacement": ".sd-cross-reference-dialog__search",
+      "area": "dialogs"
+    },
+    {
+      "name": ".cross-reference-dialog__targets",
+      "replacement": ".sd-cross-reference-dialog__targets",
+      "area": "dialogs"
+    },
+    {
+      "name": ".disable-btn",
+      "replacement": "[data-item=\"btn-link-apply\"]:disabled",
+      "area": "toolbar"
+    },
+    {
+      "name": ".go-to-anchor",
+      "replacement": ".sd-link-popover__anchor",
+      "area": "popovers"
+    },
+    {
+      "name": ".h-center",
+      "replacement": ".sd-table-properties-dialog__alignment-glyph--h-center",
+      "area": "dialogs"
+    },
+    {
+      "name": ".h-left",
+      "replacement": ".sd-table-properties-dialog__alignment-glyph--h-left",
+      "area": "dialogs"
+    },
+    {
+      "name": ".h-right",
+      "replacement": ".sd-table-properties-dialog__alignment-glyph--h-right",
+      "area": "dialogs"
+    },
+    {
+      "name": ".input-icon",
+      "replacement": ".sd-link-popover__text-icon, .sd-link-popover__link-icon",
+      "area": "toolbar"
+    },
+    {
+      "name": ".input-row",
+      "replacement": ".sd-link-popover > .sd-form-field, .sd-link-popover__url-row, .sd-popover-actions, .sd-link-popover__anchor",
+      "area": "toolbar"
+    },
+    {
+      "name": ".is-active",
+      "replacement": ".sd-form-segmented__option--active",
+      "area": "parts"
+    },
+    {
+      "name": ".is-active",
+      "replacement": ".sd-table-properties-dialog__alignment-option--active",
+      "area": "dialogs"
+    },
+    {
+      "name": ".is-primary",
+      "replacement": ".sd-table-properties-dialog .sd-dialog-primary",
+      "area": "dialogs"
+    },
+    {
+      "name": ".is-secondary",
+      "replacement": ".sd-table-properties-dialog .sd-dialog-secondary",
+      "area": "dialogs"
+    },
+    {
+      "name": ".is-table",
+      "replacement": ".sd-table-properties-dialog__preview-grid--table",
+      "area": "dialogs"
+    },
+    {
+      "name": ".link-buttons",
+      "replacement": ".sd-link-popover .sd-popover-actions",
+      "area": "toolbar"
+    },
+    {
+      "name": ".link-input-ctn",
+      "replacement": ".sd-link-popover",
+      "area": "popovers"
+    },
+    {
+      "name": ".none-icon",
+      "replacement": ".sd-color-picker__none-icon > span",
+      "area": "toolbar"
+    },
+    {
+      "name": ".none-option",
+      "replacement": ".sd-color-picker__none",
+      "area": "toolbar"
+    },
+    {
+      "name": ".open-link-icon",
+      "replacement": ".sd-link-popover__open",
+      "area": "toolbar"
+    },
+    {
+      "name": ".option-grid-ctn",
+      "replacement": ".sd-color-picker__section",
+      "area": "toolbar"
+    },
+    {
+      "name": ".option-grid-ctn__subtitle",
+      "replacement": ".sd-color-picker__section-label",
+      "area": "toolbar"
+    },
+    {
+      "name": ".options-grid-wrap",
+      "replacement": ".sd-color-picker",
+      "area": "toolbar"
+    },
+    {
+      "name": ".remove-btn",
+      "replacement": "[data-item=\"btn-link-remove\"]",
+      "area": "toolbar"
+    },
+    {
+      "name": ".sd-disabled",
+      "replacement": ".sd-link-popover__open:disabled",
+      "area": "toolbar"
+    },
+    {
+      "name": ".sd-error",
+      "replacement": ".sd-form-field--invalid .sd-form-field__input, .sd-link-popover__message",
+      "area": "toolbar"
+    },
+    {
+      "name": ".sd-option",
+      "replacement": ".sd-color-picker__swatch",
+      "area": "toolbar"
+    },
+    {
+      "name": ".sd-option__check",
+      "replacement": ".sd-color-picker__check",
+      "area": "toolbar"
+    },
+    {
+      "name": ".sd-option__icon",
+      "replacement": ".sd-color-picker__chip",
+      "area": "toolbar"
+    },
+    {
+      "name": ".sd-option-row",
+      "replacement": ".sd-color-picker__row",
+      "area": "toolbar"
+    },
+    {
+      "name": ".sd-password-prompt__actions",
+      "replacement": ".sd-password-prompt .sd-dialog-footer",
+      "area": "dialogs"
+    },
+    {
+      "name": ".sd-password-prompt__heading",
+      "replacement": ".sd-password-prompt .sd-dialog-title",
+      "area": "dialogs"
+    },
+    {
+      "name": ".sd-password-prompt__input",
+      "replacement": ".sd-password-prompt .sd-form-field__input",
+      "area": "dialogs"
+    },
+    {
+      "name": ".sd-submit-btn",
+      "replacement": "[data-item=\"btn-link-apply\"]",
+      "area": "toolbar"
+    },
+    {
+      "name": ".split-cell",
+      "replacement": ".sd-split-cell-popover",
+      "area": "popovers"
+    },
+    {
+      "name": ".split-cell__actions",
+      "replacement": ".sd-popover-actions",
+      "area": "popovers"
+    },
+    {
+      "name": ".split-cell-popover",
+      "replacement": ".sd-split-cell-popover",
+      "area": "popovers"
+    },
+    {
+      "name": ".split-cell-popover__number",
+      "replacement": ".sd-split-cell-popover__number",
+      "area": "popovers"
+    },
+    {
+      "name": ".table-properties-dialog",
+      "replacement": ".sd-table-properties-dialog",
+      "area": "dialogs"
+    },
+    {
+      "name": ".table-properties-dialog__alignment",
+      "replacement": ".sd-table-properties-dialog__alignment",
+      "area": "dialogs"
+    },
+    {
+      "name": ".table-properties-dialog__body",
+      "replacement": ".sd-table-properties-dialog__body",
+      "area": "dialogs"
+    },
+    {
+      "name": ".table-properties-dialog__border-grid",
+      "replacement": ".sd-table-properties-dialog__border-grid",
+      "area": "dialogs"
+    },
+    {
+      "name": ".table-properties-dialog__close",
+      "replacement": ".sd-table-properties-dialog .sd-dialog-close",
+      "area": "dialogs"
+    },
+    {
+      "name": ".table-properties-dialog__color-control",
+      "replacement": ".sd-table-properties-dialog__color-control",
+      "area": "dialogs"
+    },
+    {
+      "name": ".table-properties-dialog__color-field",
+      "replacement": ".sd-table-properties-dialog__color-field",
+      "area": "dialogs"
+    },
+    {
+      "name": ".table-properties-dialog__color-trigger",
+      "replacement": ".sd-table-properties-dialog__color-trigger",
+      "area": "dialogs"
+    },
+    {
+      "name": ".table-properties-dialog__edge-control",
+      "replacement": ".sd-table-properties-dialog__edge-control",
+      "area": "dialogs"
+    },
+    {
+      "name": ".table-properties-dialog__edge-divider",
+      "replacement": ".sd-table-properties-dialog__edge-divider",
+      "area": "dialogs"
+    },
+    {
+      "name": ".table-properties-dialog__edge-menu",
+      "replacement": ".sd-table-properties-dialog__edge-menu",
+      "area": "dialogs"
+    },
+    {
+      "name": ".table-properties-dialog__edge-trigger",
+      "replacement": ".sd-table-properties-dialog__edge-trigger",
+      "area": "dialogs"
+    },
+    {
+      "name": ".table-properties-dialog__error",
+      "replacement": ".sd-table-properties-dialog__error",
+      "area": "dialogs"
+    },
+    {
+      "name": ".table-properties-dialog__field-label",
+      "replacement": ".sd-table-properties-dialog__field-label",
+      "area": "dialogs"
+    },
+    {
+      "name": ".table-properties-dialog__fill-grid",
+      "replacement": ".sd-table-properties-dialog__fill-grid",
+      "area": "dialogs"
+    },
+    {
+      "name": ".table-properties-dialog__footer",
+      "replacement": ".sd-table-properties-dialog .sd-dialog-footer",
+      "area": "dialogs"
+    },
+    {
+      "name": ".table-properties-dialog__header",
+      "replacement": ".sd-table-properties-dialog .sd-dialog-header",
+      "area": "dialogs"
+    },
+    {
+      "name": ".table-properties-dialog__header-actions",
+      "replacement": ".sd-table-properties-dialog .sd-dialog-header-actions",
+      "area": "dialogs"
+    },
+    {
+      "name": ".table-properties-dialog__heading",
+      "replacement": ".sd-table-properties-dialog .sd-dialog-heading",
+      "area": "dialogs"
+    },
+    {
+      "name": ".table-properties-dialog__inherit-toggle",
+      "replacement": ".sd-table-properties-dialog__inherit-toggle",
+      "area": "dialogs"
+    },
+    {
+      "name": ".table-properties-dialog__more-color",
+      "replacement": ".sd-table-properties-dialog__more-color",
+      "area": "dialogs"
+    },
+    {
+      "name": ".table-properties-dialog__number-control",
+      "replacement": ".sd-table-properties-dialog__padding-grid .sd-form-number",
+      "area": "dialogs"
+    },
+    {
+      "name": ".table-properties-dialog__padding-grid",
+      "replacement": ".sd-table-properties-dialog__padding-grid",
+      "area": "dialogs"
+    },
+    {
+      "name": ".table-properties-dialog__palette",
+      "replacement": ".sd-table-properties-dialog__palette",
+      "area": "dialogs"
+    },
+    {
+      "name": ".table-properties-dialog__preview",
+      "replacement": ".sd-table-properties-dialog__preview",
+      "area": "dialogs"
+    },
+    {
+      "name": ".table-properties-dialog__preview-cell",
+      "replacement": ".sd-table-properties-dialog__preview-cell",
+      "area": "dialogs"
+    },
+    {
+      "name": ".table-properties-dialog__preview-frame",
+      "replacement": ".sd-table-properties-dialog__preview-frame",
+      "area": "dialogs"
+    },
+    {
+      "name": ".table-properties-dialog__preview-grid",
+      "replacement": ".sd-table-properties-dialog__preview-grid",
+      "area": "dialogs"
+    },
+    {
+      "name": ".table-properties-dialog__primary",
+      "replacement": ".sd-table-properties-dialog__primary",
+      "area": "dialogs"
+    },
+    {
+      "name": ".table-properties-dialog__scope",
+      "replacement": ".sd-table-properties-dialog__scope",
+      "area": "dialogs"
+    },
+    {
+      "name": ".table-properties-dialog__scroll",
+      "replacement": ".sd-table-properties-dialog .sd-dialog-body",
+      "area": "dialogs"
+    },
+    {
+      "name": ".table-properties-dialog__secondary",
+      "replacement": ".sd-table-properties-dialog__secondary",
+      "area": "dialogs"
+    },
+    {
+      "name": ".table-properties-dialog__section",
+      "replacement": ".sd-table-properties-dialog__section",
+      "area": "dialogs"
+    },
+    {
+      "name": ".table-properties-dialog__section-heading",
+      "replacement": ".sd-table-properties-dialog__section-heading",
+      "area": "dialogs"
+    },
+    {
+      "name": ".text-input-icon",
+      "replacement": ".sd-link-popover__text-icon",
+      "area": "toolbar"
+    },
+    {
+      "name": ".text-input-row",
+      "replacement": ".sd-link-popover > .sd-form-field",
+      "area": "toolbar"
+    },
+    {
+      "name": ".toolbar-table-actions__icon-wrapper",
+      "replacement": ".toolbar-table-actions__glyph",
+      "area": "toolbar"
+    },
+    {
+      "name": ".toolbar-table-actions__item--border",
+      "replacement": ".toolbar-table-actions .sd-menu__section:has(+ .sd-menu__separator) > .sd-menu__item:last-child",
+      "area": "toolbar"
+    },
+    {
+      "name": ".untracked-table-change__message",
+      "replacement": ".sd-untracked-table-change__message",
+      "area": "dialogs"
+    },
+    {
+      "name": ".url-input-row",
+      "replacement": ".sd-link-popover__url-row",
+      "area": "toolbar"
+    },
+    {
+      "name": ".v-bottom",
+      "replacement": ".sd-table-properties-dialog__alignment-glyph--v-bottom",
+      "area": "dialogs"
+    },
+    {
+      "name": ".v-center",
+      "replacement": ".sd-table-properties-dialog__alignment-glyph--v-center",
+      "area": "dialogs"
+    },
+    {
+      "name": ".v-top",
+      "replacement": ".sd-table-properties-dialog__alignment-glyph--v-top",
+      "area": "dialogs"
+    },
+    {
+      "name": ".v2-cell-bg",
+      "replacement": "[data-sd-context-menu-panel=\"cell-background\"]",
+      "area": "pickers"
+    },
+    {
+      "name": ".v2-cell-bg__grid",
+      "replacement": ".sd-color-picker__section",
+      "area": "pickers"
+    },
+    {
+      "name": ".v2-cell-bg__none",
+      "replacement": ".sd-color-picker__none",
+      "area": "pickers"
+    },
+    {
+      "name": ".v2-cell-bg__none-swatch",
+      "replacement": ".sd-color-picker__none-swatch",
+      "area": "pickers"
+    },
+    {
+      "name": ".v2-cell-bg__swatch",
+      "replacement": ".sd-color-picker__swatch",
+      "area": "pickers"
+    },
+    {
+      "name": ".v2-comment-form",
+      "replacement": ".sd-comment-popover",
+      "area": "popovers"
+    },
+    {
+      "name": ".v2-comment-form__actions",
+      "replacement": ".sd-popover-actions",
+      "area": "popovers"
+    },
+    {
+      "name": ".v2-comment-form__apply",
+      "replacement": "[data-sd-comment-apply]",
+      "area": "popovers"
+    },
+    {
+      "name": ".v2-comment-form__apply--disabled",
+      "replacement": "[data-sd-comment-apply]:disabled",
+      "area": "popovers"
+    },
+    {
+      "name": ".v2-comment-form__input",
+      "replacement": ".sd-comment-popover__input",
+      "area": "popovers"
+    },
+    {
+      "name": ".v2-comment-form__title",
+      "replacement": ".sd-popover-title",
+      "area": "popovers"
+    },
+    {
+      "name": ".v2-context-menu",
+      "replacement": ".sd-context-menu",
+      "area": "menus"
+    },
+    {
+      "name": ".v2-context-menu__icon",
+      "replacement": ".sd-menu:not(.sd-context-menu__table-actions) .sd-menu__icon:not(:empty)",
+      "area": "menus"
+    },
+    {
+      "name": ".v2-context-menu__item",
+      "replacement": ".sd-menu:not(.sd-context-menu__table-actions) .sd-menu__item",
+      "area": "menus"
+    },
+    {
+      "name": ".v2-context-menu__item--disabled",
+      "replacement": ".sd-menu:not(.sd-context-menu__table-actions) .sd-menu__item--disabled",
+      "area": "menus"
+    },
+    {
+      "name": ".v2-context-menu__item--highlighted",
+      "replacement": ".sd-menu:not(.sd-context-menu__table-actions) .sd-menu__item--highlighted",
+      "area": "menus"
+    },
+    {
+      "name": ".v2-context-menu__label",
+      "replacement": ".sd-menu:not(.sd-context-menu__table-actions) .sd-menu__label",
+      "area": "menus"
+    },
+    {
+      "name": ".v2-context-menu__section",
+      "replacement": ".sd-menu:not(.sd-context-menu__table-actions) .sd-menu__section",
+      "area": "menus"
+    },
+    {
+      "name": ".v2-context-menu__shortcut",
+      "replacement": ".sd-menu:not(.sd-context-menu__table-actions) .sd-menu__shortcut",
+      "area": "menus"
+    },
+    {
+      "name": ".v2-context-menu--panel",
+      "replacement": ".sd-context-menu--panel",
+      "area": "menus"
+    },
+    {
+      "name": ".v2-document-loading-overlay",
+      "replacement": ".sd-document-loading-overlay",
+      "area": "on-page"
+    },
+    {
+      "name": ".v2-document-loading-overlay__message",
+      "replacement": ".sd-document-loading-overlay__message",
+      "area": "on-page"
+    },
+    {
+      "name": ".v2-document-loading-overlay__meta",
+      "replacement": ".sd-document-loading-overlay__meta",
+      "area": "on-page"
+    },
+    {
+      "name": ".v2-document-loading-overlay__panel",
+      "replacement": ".sd-document-loading-overlay__panel",
+      "area": "on-page"
+    },
+    {
+      "name": ".v2-document-loading-overlay__progress",
+      "replacement": ".sd-document-loading-overlay__progress",
+      "area": "on-page"
+    },
+    {
+      "name": ".v2-document-loading-overlay__progress-bar",
+      "replacement": ".sd-document-loading-overlay__progress-bar",
+      "area": "on-page"
+    },
+    {
+      "name": ".v2-document-loading-overlay__progress-label",
+      "replacement": ".sd-document-loading-overlay__progress-label",
+      "area": "on-page"
+    },
+    {
+      "name": ".v2-document-loading-overlay__progress-track",
+      "replacement": ".sd-document-loading-overlay__progress-track",
+      "area": "on-page"
+    },
+    {
+      "name": ".v2-document-loading-overlay__progress-value",
+      "replacement": ".sd-document-loading-overlay__progress-value",
+      "area": "on-page"
+    },
+    {
+      "name": ".v2-document-loading-overlay__title",
+      "replacement": ".sd-document-loading-overlay__title",
+      "area": "on-page"
+    },
+    {
+      "name": ".v2-document-loading-overlay--*",
+      "replacement": "[class*=\"sd-document-loading-overlay--\"]",
+      "area": "on-page"
+    },
+    {
+      "name": ".v2-document-loading-overlay--failed",
+      "replacement": ".sd-document-loading-overlay--failed",
+      "area": "on-page"
+    },
+    {
+      "name": ".v2-hf-active",
+      "replacement": ".sd-header-footer-active",
+      "area": "on-page"
+    },
+    {
+      "name": ".v2-hf-distance",
+      "replacement": ".sd-header-footer-distance",
+      "area": "on-page"
+    },
+    {
+      "name": ".v2-hf-distance-unit",
+      "replacement": ".sd-header-footer-distance-unit",
+      "area": "on-page"
+    },
+    {
+      "name": ".v2-hf-exit",
+      "replacement": ".sd-header-footer-exit",
+      "area": "on-page"
+    },
+    {
+      "name": ".v2-hf-label",
+      "replacement": ".sd-header-footer-label",
+      "area": "on-page"
+    },
+    {
+      "name": ".v2-hf-label--continuation",
+      "replacement": ".sd-header-footer-label--continuation",
+      "area": "on-page"
+    },
+    {
+      "name": ".v2-hf-line",
+      "replacement": ".sd-header-footer-line",
+      "area": "on-page"
+    },
+    {
+      "name": ".v2-hf-line--*",
+      "replacement": "[class*=\"sd-header-footer-line--\"]",
+      "area": "on-page"
+    },
+    {
+      "name": ".v2-hf-option",
+      "replacement": ".sd-header-footer-option",
+      "area": "on-page"
+    },
+    {
+      "name": ".v2-hf-options-btn",
+      "replacement": ".sd-header-footer-options-btn",
+      "area": "on-page"
+    },
+    {
+      "name": ".v2-hf-options-btn--open",
+      "replacement": ".sd-header-footer-options-btn--open",
+      "area": "on-page"
+    },
+    {
+      "name": ".v2-hf-options-divider",
+      "replacement": ".sd-header-footer-options-divider",
+      "area": "on-page"
+    },
+    {
+      "name": ".v2-hf-options-panel",
+      "replacement": ".sd-header-footer-options-panel",
+      "area": "on-page"
+    },
+    {
+      "name": ".v2-hf-overlay",
+      "replacement": ".sd-header-footer-overlay",
+      "area": "on-page"
+    },
+    {
+      "name": ".v2-hf-pending-caret",
+      "replacement": ".sd-header-footer-pending-caret",
+      "area": "on-page"
+    },
+    {
+      "name": ".v2-hf-pending-caret--inline",
+      "replacement": ".sd-header-footer-pending-caret--inline",
+      "area": "on-page"
+    },
+    {
+      "name": ".v2-hf-typing-preview",
+      "replacement": ".sd-header-footer-typing-preview",
+      "area": "on-page"
+    },
+    {
+      "name": ".v2-link-form",
+      "replacement": ".sd-link-popover",
+      "area": "popovers"
+    },
+    {
+      "name": ".v2-link-form__actions",
+      "replacement": ".sd-popover-actions",
+      "area": "popovers"
+    },
+    {
+      "name": ".v2-link-form__apply",
+      "replacement": "[data-sd-link-apply]",
+      "area": "popovers"
+    },
+    {
+      "name": ".v2-link-form__apply--disabled",
+      "replacement": "[data-sd-link-apply]:disabled",
+      "area": "popovers"
+    },
+    {
+      "name": ".v2-link-form__icon",
+      "replacement": ".sd-link-popover__text-icon, .sd-link-popover__link-icon",
+      "area": "popovers"
+    },
+    {
+      "name": ".v2-link-form__icon--text",
+      "replacement": ".sd-link-popover__text-icon",
+      "area": "popovers"
+    },
+    {
+      "name": ".v2-link-form__input",
+      "replacement": ".sd-form-field__input",
+      "area": "popovers"
+    },
+    {
+      "name": ".v2-link-form__open",
+      "replacement": ".sd-link-popover__open",
+      "area": "popovers"
+    },
+    {
+      "name": ".v2-link-form__open--disabled",
+      "replacement": ".sd-link-popover__open:disabled",
+      "area": "popovers"
+    },
+    {
+      "name": ".v2-link-form__remove",
+      "replacement": "[data-sd-link-remove]",
+      "area": "popovers"
+    },
+    {
+      "name": ".v2-link-form__row",
+      "replacement": ".sd-link-popover > .sd-form-field, .sd-link-popover__url-row",
+      "area": "popovers"
+    },
+    {
+      "name": ".v2-link-form__title",
+      "replacement": ".sd-popover-title",
+      "area": "popovers"
+    },
+    {
+      "name": ".v2-ruler",
+      "replacement": ".sd-page-ruler",
+      "area": "on-page"
+    },
+    {
+      "name": ".v2-ruler__drag-indicator",
+      "replacement": ".sd-page-ruler__drag-indicator",
+      "area": "on-page"
+    },
+    {
+      "name": ".v2-ruler__drag-indicator--horizontal",
+      "replacement": ".sd-page-ruler__drag-indicator--horizontal",
+      "area": "on-page"
+    },
+    {
+      "name": ".v2-ruler__margin-handle",
+      "replacement": ".sd-page-ruler__margin-handle",
+      "area": "on-page"
+    },
+    {
+      "name": ".v2-ruler__margin-handle--display-only",
+      "replacement": ".sd-page-ruler__margin-handle--display-only",
+      "area": "on-page"
+    },
+    {
+      "name": ".v2-ruler__margin-handle--left",
+      "replacement": ".sd-page-ruler__margin-handle--left",
+      "area": "on-page"
+    },
+    {
+      "name": ".v2-ruler__margin-handle--right",
+      "replacement": ".sd-page-ruler__margin-handle--right",
+      "area": "on-page"
+    },
+    {
+      "name": ".v2-ruler__numbering",
+      "replacement": ".sd-page-ruler__numbering",
+      "area": "on-page"
+    },
+    {
+      "name": ".v2-ruler__numbering--edge-start",
+      "replacement": ".sd-page-ruler__numbering--edge-start",
+      "area": "on-page"
+    },
+    {
+      "name": ".v2-ruler__tick",
+      "replacement": ".sd-page-ruler__tick",
+      "area": "on-page"
+    },
+    {
+      "name": ".v2-ruler__tick--*",
+      "replacement": "[class*=\"sd-page-ruler__tick--\"]",
+      "area": "on-page"
+    },
+    {
+      "name": ".v2-ruler__vertical",
+      "replacement": ".sd-page-ruler__vertical",
+      "area": "on-page"
+    },
+    {
+      "name": ".v2-ruler__vertical-handle",
+      "replacement": ".sd-page-ruler__vertical-handle",
+      "area": "on-page"
+    },
+    {
+      "name": ".v2-ruler-wrapper",
+      "replacement": ".sd-page-ruler-wrapper",
+      "area": "on-page"
+    },
+    {
+      "name": ".v2-table-actions",
+      "replacement": ".sd-context-menu__table-actions",
+      "area": "menus"
+    },
+    {
+      "name": ".v2-table-actions__divider",
+      "replacement": ".sd-context-menu__table-actions .sd-menu__separator",
+      "area": "menus"
+    },
+    {
+      "name": ".v2-table-actions__icon",
+      "replacement": ".sd-context-menu__table-actions .sd-menu__icon",
+      "area": "menus"
+    },
+    {
+      "name": ".v2-table-actions__item",
+      "replacement": ".sd-context-menu__table-actions .sd-menu__item",
+      "area": "menus"
+    },
+    {
+      "name": ".v2-table-actions__item--disabled",
+      "replacement": ".sd-context-menu__table-actions .sd-menu__item--disabled",
+      "area": "menus"
+    },
+    {
+      "name": ".v2-table-actions__item--highlighted",
+      "replacement": ".sd-context-menu__table-actions .sd-menu__item--highlighted",
+      "area": "menus"
+    },
+    {
+      "name": ".v2-table-actions__label",
+      "replacement": ".sd-context-menu__table-actions .sd-menu__label",
+      "area": "menus"
+    },
+    {
+      "name": ".v2-table-grid",
+      "replacement": ".sd-insert-table-grid",
+      "area": "pickers"
+    },
+    {
+      "name": ".v2-table-grid__cell",
+      "replacement": ".sd-insert-table-grid__cell",
+      "area": "pickers"
+    },
+    {
+      "name": ".v2-table-grid__cell--on",
+      "replacement": ".sd-insert-table-grid__cell--on",
+      "area": "pickers"
+    },
+    {
+      "name": ".v2-table-grid__cells",
+      "replacement": ".sd-insert-table-grid__cells",
+      "area": "pickers"
+    },
+    {
+      "name": ".v2-table-grid__label",
+      "replacement": ".sd-insert-table-grid__label",
+      "area": "pickers"
+    }
+  ]
+}

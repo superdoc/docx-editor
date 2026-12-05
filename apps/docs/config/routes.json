@@ -591,6 +591,7 @@
     "/editor/built-in-ui/ruler/",
     "/editor/built-in-ui/search-and-replace/",
     "/editor/built-in-ui/structured-content/",
+    "/editor/built-in-ui/styling-hooks/",
     "/editor/built-in-ui/watermarks/",
     "/editor/collaboration/",
     "/editor/collaboration/connect-two-editors/",

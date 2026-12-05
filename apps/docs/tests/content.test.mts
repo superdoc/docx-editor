@@ -195,8 +195,13 @@ const changelogRoot = new URL('../content/changelog/', import.meta.url);
 const RAW_TEXT = { serializers: [(value: string) => value] };
 const recording = (name: string) => fileURLToPath(new URL(`__snapshots__/content/${name}.txt`, import.meta.url));
 
-test('config, interface string, and icon references regenerate to the committed files', () => {
-  for (const script of ['generate:config-reference', 'generate:interface-strings', 'generate:icon-gallery']) {
+test('config, interface string, icon, and styling hook references regenerate to the committed files', () => {
+  for (const script of [
+    'generate:config-reference',
+    'generate:interface-strings',
+    'generate:icon-gallery',
+    'generate:styling-hooks',
+  ]) {
     const generate = spawnSync('pnpm', ['run', script], { cwd: appRoot, encoding: 'utf8' });
     assert.equal(generate.status, 0, generate.stderr);
   }
@@ -208,7 +213,7 @@ test('config, interface string, and icon references regenerate to the committed 
   assert.equal(
     status.stdout,
     '',
-    'Commit the output of `pnpm run generate:config-reference`, `pnpm run generate:interface-strings`, and `pnpm run generate:icon-gallery`.',
+    'Commit the output of `pnpm run generate:config-reference`, `pnpm run generate:interface-strings`, `pnpm run generate:icon-gallery`, and `pnpm run generate:styling-hooks`.',
   );
 });
 
@@ -237,6 +242,99 @@ test('icon gallery lists every ui.icons key with its built-in icons and surfaces
   for (const entry of iconGallery.icons)
     assert.ok(markdown.includes(`| \`${entry.id}\` |`), `${entry.id} in agent Markdown`);
   assert.match(markdown, /\| `table` \| Toolbar, Context menu \|/u);
+});
+
+test('styling hooks list the built-in UI class hooks and every deprecated class and variable name', async () => {
+  const { DEPRECATED_CLASS_ALIASES } =
+    await import('../../../packages/superdoc/src/components/deprecated-class-aliases.ts');
+  const {
+    deprecatedTokens,
+    renderDeprecatedClassesMarkdown,
+    renderDeprecatedTokensMarkdown,
+    renderStylingHooksMarkdown,
+    stylingHooks,
+  } = await import('../lib/styling-hooks.ts');
+  const { themeTokens } = await import('../lib/theme-token-reference.ts');
+  const byName = new Map(stylingHooks.components.map((entry) => [entry.component, entry]));
+  assert.equal(byName.size, stylingHooks.components.length, 'component names are unique');
+
+  for (const entry of stylingHooks.components) {
+    assert.ok(entry.root.length + entry.parts.length > 0, `${entry.component} has a hook`);
+    for (const hook of [...entry.root, ...entry.parts]) {
+      assert.match(
+        hook,
+        /^(?:\.sd-[\w-]+|\[data-sd-part="[\w-]+"\]|\[class\*="sd-[\w-]+"\])$/u,
+        `${entry.component} ${hook} is an sd- hook`,
+      );
+      assert.doesNotMatch(hook, /^\.sd-v2-/u, `${entry.component} ${hook} is not an engine class`);
+    }
+    assert.equal(new Set([...entry.root, ...entry.parts]).size, entry.root.length + entry.parts.length);
+  }
+  for (const [owner, pairs] of Object.entries(DEPRECATED_CLASS_ALIASES)) {
+    const component = byName.get(
+      owner
+        .split('/')
+        .pop()
+        ?.replace(/\.vue$/u, '') ?? '',
+    );
+    for (const [name] of pairs) {
+      assert.ok(!component?.root.includes(`.${name}`) && !component?.parts.includes(`.${name}`), `${owner} ${name}`);
+    }
+  }
+  assert.ok(byName.get('BookmarkDialog')?.root.includes('.sd-bookmark-dialog'));
+  assert.ok(byName.get('BookmarkDialog')?.parts.includes('.sd-bookmark-dialog__field'));
+  assert.deepEqual(
+    byName.get('FormTextInput')?.root.filter((hook) => !hook.includes('--')),
+    ['.sd-bare-input', '.sd-form-field'],
+  );
+  assert.ok(byName.get('FormButton')?.root.includes('.sd-icon-button'), 'script-built root classes are found');
+  assert.ok(byName.get('SurfaceFloating')?.root.includes('.sd-surface-floating--top-left'), 'templated modifiers');
+  assert.ok(byName.get('ToolbarButton')?.root.includes('[data-sd-part="toolbar-item"]'));
+  assert.ok(byName.get('ToolbarButton')?.parts.includes('.sd-disabled'), 'another component alias stays a hook');
+  assert.ok(byName.get('HeaderFooterOverlay'), 'on-page controls are listed');
+  assert.equal(byName.get('AIWriter'), undefined, 'deprecated components are not listed');
+  assert.ok(
+    byName.get('TablePropertiesDialog')?.parts.includes('.sd-table-properties-dialog__alignment-glyph--h-left'),
+  );
+  assert.ok(byName.get('ToolbarInsertTableGrid')?.parts.includes('.sd-selected'), 'script-built parts are found');
+  assert.ok(byName.get('PasswordPromptDialog')?.parts.includes('.sd-password-prompt__btn--submit'), 'prop classes');
+  assert.ok(byName.get('ButtonGroup')?.parts.includes('.sd-toolbar-dropdown-menu'), 'menu-props classes');
+  assert.ok(byName.get('ToolbarButton')?.root.includes('.sd-toolbar-item--doc-mode-compact'), 'toolbar item classes');
+  assert.ok(byName.get('ToolbarButton')?.root.includes('.sd-toolbar-overflow-trigger'), 'toolbar item classes');
+  assert.ok(byName.get('ToolbarButtonIcon')?.parts.includes('[class*="sd-toolbar-icon__icon--"]'), 'class families');
+
+  const listed = new Set(stylingHooks.components.flatMap((entry) => [...entry.root, ...entry.parts]));
+  for (const { name, replacement } of stylingHooks.deprecatedClasses) {
+    for (const [hook] of replacement.matchAll(/\.sd-[\w-]+|\[class\*="sd-[\w-]+"\]/gu)) {
+      assert.ok(listed.has(hook), `${name} points to ${hook}, which the page lists as a hook`);
+    }
+  }
+
+  const aliases = Object.values(DEPRECATED_CLASS_ALIASES).flat();
+  assert.equal(stylingHooks.deprecatedClasses.length, aliases.length);
+  for (const [name, replacement] of aliases) {
+    assert.ok(
+      stylingHooks.deprecatedClasses.some((entry) => entry.name === `.${name}` && entry.replacement === replacement),
+      `${name} lists its replacement`,
+    );
+  }
+  assert.deepEqual(
+    deprecatedTokens.map((token) => token.name),
+    themeTokens.filter((token) => token.replacedBy).map((token) => token.name),
+  );
+  assert.ok(deprecatedTokens.length > 0);
+
+  const page = await readFile(new URL('editor/built-in-ui/styling-hooks.mdx', contentRoot), 'utf8');
+  for (const component of ['<StylingHooks />', '<DeprecatedClassNames />', '<DeprecatedTokenNames />']) {
+    assert.match(page, new RegExp(`^${component}$`, 'mu'));
+  }
+  assert.match(page, /through 2\.x and are planned for removal in the next major version/u);
+  assert.match(renderStylingHooksMarkdown(), /\| BookmarkDialog \| `\.sd-bookmark-dialog` \| /u);
+  assert.match(renderDeprecatedClassesMarkdown(), /\| `\.bookmark-panel` \| `\.sd-bookmark-dialog` \| Dialogs \|/u);
+  const onlyDialogs = { ...stylingHooks, components: stylingHooks.components.filter(({ area }) => area === 'dialogs') };
+  assert.doesNotMatch(renderStylingHooksMarkdown(onlyDialogs), /### Toolbar/u, 'renders the hooks it is given');
+  const tokenMarkdown = renderDeprecatedTokensMarkdown();
+  for (const token of deprecatedTokens) assert.ok(tokenMarkdown.includes(`| \`${token.name}\` |`), token.name);
 });
 
 test('interaction permissions guide separates instance actions, resolver checks, and backend authorization', async () => {
@@ -626,6 +724,8 @@ const registeredComponents = new Set([
   'CustomTrackChangesDemo',
   'CustomToolbarDemo',
   'CustomUiArchitecture',
+  'DeprecatedClassNames',
+  'DeprecatedTokenNames',
   'CollaborationOverview',
   'CollaborationDemo',
   'DocumentPreview',
@@ -655,6 +755,7 @@ const registeredComponents = new Set([
   'RuntimeExampleTabs',
   'RulerConfigReference',
   'SearchConfigReference',
+  'StylingHooks',
   'SurfaceLifecycleDemo',
   'ThemePlayground',
   'ThemeTokenReference',

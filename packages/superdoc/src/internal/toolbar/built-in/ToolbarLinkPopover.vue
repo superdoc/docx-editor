@@ -254,3 +254,11 @@ const navigateToAnchor = async () => {
     @go-to-anchor="navigateToAnchor"
   />
 </template>
+
+<style scoped>
+.sd-link-popover.high-contrast {
+  --sd-ui-input-border: var(--sd-ui-text, #47484a);
+  --sd-ui-input-text: var(--sd-ui-text, #47484a);
+  --sd-ui-input-icon-color: var(--sd-ui-text, #47484a);
+}
+</style>

@@ -809,7 +809,7 @@ onBeforeUnmount(() => {
   max-height: 340px;
   /* Keep fractional image edges inside WebKit's integer-rounded overflow clip. */
   padding: 1px;
-  background: var(--sd-ui-watermark-canvas, #fafafa);
+  background: var(--sd-ui-watermark-canvas, var(--sd-color-gray-50, #fafafa));
   border: 1px solid var(--sd-ui-border, #dbdbdb);
   overflow: hidden;
 }

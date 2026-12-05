@@ -648,6 +648,11 @@
       "--sd-ui-menu-separator": "var(--sd-ui-border, #dbdbdb)",
       "--sd-ui-menu-separator-margin": "-4px -10px -3px"
     },
+    "packages/superdoc/src/internal/toolbar/built-in/ToolbarLinkPopover.vue .sd-link-popover.high-contrast": {
+      "--sd-ui-input-border": "var(--sd-ui-text, #47484a)",
+      "--sd-ui-input-text": "var(--sd-ui-text, #47484a)",
+      "--sd-ui-input-icon-color": "var(--sd-ui-text, #47484a)"
+    },
     "shared/common/components/dialogs/BookmarkDialog.vue .sd-bookmark-dialog": {
       "--sd-ui-input-text": "var(--sd-ui-text, #212121)",
       "--sd-ui-input-border": "var(--sd-ui-border, #dbdbdb)",
@@ -660,11 +665,6 @@
     },
     "shared/common/components/dialogs/TablePropertiesDialog.vue .sd-table-properties-dialog__palette": {
       "--sd-ui-color-picker-swatch-border": "1px solid var(--sd-ui-dialog-swatch-border, rgba(16, 24, 40, 0.16))"
-    },
-    "shared/common/components/popovers/LinkPopover.vue .sd-link-popover.high-contrast": {
-      "--sd-ui-input-border": "var(--sd-ui-text, #47484a)",
-      "--sd-ui-input-text": "var(--sd-ui-text, #47484a)",
-      "--sd-ui-input-icon-color": "var(--sd-ui-text, #47484a)"
     },
     "shared/common/components/ui/PopoverLayout.vue .sd-popover-content--compact": {
       "--sd-ui-input-border": "var(--sd-ui-menu-input-border, #d3d6dd)",

@@ -82,14 +82,6 @@ watch(
 </template>
 
 <style scoped>
-:global(.superdoc[data-v2-blocking-load='true']) {
-  width: 100%;
-}
-
-:global(.superdoc[data-v2-blocking-load='true'] > .superdoc__layers) {
-  width: 100%;
-}
-
 :global(.sd-document-editor[data-v2-blocking-load='true']) {
   min-height: 220px;
 }

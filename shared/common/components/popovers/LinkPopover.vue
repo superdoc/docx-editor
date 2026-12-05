@@ -268,10 +268,4 @@ onMounted(() => {
 .sd-link-popover__message--error {
   color: var(--sd-ui-danger, #b42318);
 }
-
-.sd-link-popover.high-contrast {
-  --sd-ui-input-border: var(--sd-ui-text, #47484a);
-  --sd-ui-input-text: var(--sd-ui-text, #47484a);
-  --sd-ui-input-icon-color: var(--sd-ui-text, #47484a);
-}
 </style>

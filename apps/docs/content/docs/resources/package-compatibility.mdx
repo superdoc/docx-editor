@@ -1,7 +1,7 @@
 ---
 title: Package compatibility
 navTitle: Package compatibility
-description: Understand how SuperDoc declares and changes npm peer dependency compatibility.
+description: Understand how SuperDoc declares and changes npm peer dependency compatibility, and why it installs Vue.
 ---
 
 SuperDoc changes compatibility ranges when an integration or its tested support changes, not on a fixed schedule. The `peerDependencies` and `peerDependenciesMeta` fields in each published package are the machine-readable requirements for that release.
@@ -46,3 +46,17 @@ Authored peer dependency changes receive manual review in addition to automated 
 Except for the coordinated version-only synchronization above, breaking peer changes require a major package release, release notes, and migration guidance. A security issue can require a faster compatibility change; when that happens, the release notes identify the affected versions and the required upgrade.
 
 Before widening a range, validate the additional versions. Narrow a range only when SuperDoc can no longer support the removed versions safely.
+
+## Why SuperDoc uses Vue
+
+SuperDoc uses Vue internally to render the Editor's built-in toolbar, comments, dialogs, and editing overlays. The
+document engine does not use Vue. That engine handles DOCX import and export, layout, rendering, editing, the Document
+API, collaboration, and the Node SDK.
+
+You don't write, import, or mount Vue. In React, use `@superdoc/react` from the [Quickstart](/editor/quickstart), or
+build your own controls with the hooks in `superdoc/ui/react`. Those hooks wrap `superdoc.ui`, a framework-independent
+controller that plain JavaScript can also use. See [Build a custom UI](/editor/custom-ui/overview).
+
+`vue` is a regular dependency of `superdoc`, so your package manager installs it and your bundler includes it. Vue runs
+whenever the Editor runs in the browser, including with `ui: false`. It adds about 50 KB gzipped. The
+[CDN build](/editor/quickstart#try-it-without-a-build-step) includes Vue in its script.

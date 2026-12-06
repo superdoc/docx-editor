@@ -15,7 +15,7 @@ export interface CollaborationUpdateInput {
 
 export type CollaborationUpdateDecision =
   | { kind: 'comment'; reason: 'anchored-comment-created' }
-  | { kind: 'suggestion'; reason: 'tracked-text-inserted' }
+  | { kind: 'suggestion'; reason: 'tracked-text-inserted' | 'tracked-text-deleted' | 'tracked-text-replaced' }
   | { kind: 'edit'; reason: 'direct-text-inserted' | 'mixed-operations' }
   | { kind: 'attribution'; reason: 'story-attribution-refreshed' | 'revision-claims-retired' }
   | { kind: 'noop'; reason: 'no-new-effects' }

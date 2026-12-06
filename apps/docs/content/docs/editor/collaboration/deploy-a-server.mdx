@@ -208,8 +208,12 @@ The validator covers committed typed SuperDoc room schema 2.0, story schema 1.2,
 targets the canonical `/word/document.xml` main story with no table records. A supported target is an ordinary native
 paragraph with unformatted text, empty paragraph properties, no source-run boundaries, and no existing inline or
 revision carriers. The supported operations are a fresh root comment on one nonempty range with both endpoints on
-Unicode scalar boundaries, a contiguous single-line plain-text tracked insertion, and the equivalent direct insertion. Comment
-bodies are limited to 65,536 UTF-16 code units and inserted text to 1,048,576 code units. Comments use plain text
+Unicode scalar boundaries, a contiguous single-line plain-text tracked insertion, and the equivalent direct insertion.
+Tracked plain-text deletion preserves the exact removed accepted text in its pending review. A grouped replacement
+accounts for its deletion and insertion together. The same CRDT writer can append plain text to that replacement's
+insertion while preserving the rest of the group. Other continuation and formatted-text cases remain outside this
+scope. Cut and paste send separate deletion and insertion updates; admit and apply the cut before classifying the
+paste. Comment bodies are limited to 65,536 UTF-16 code units and inserted or deleted text to 1,048,576 code units. Comments use plain text
 with no account linkage, parent, or imported review metadata. The helper checks the actual
 record, XML wrappers or markers, anchors, range, and narrowly bound source and attribution fields. A fully covered
 combination of distinct operations in separate paragraphs requires edit permission.
@@ -240,7 +244,7 @@ updates only the matching story actor entry.
 | Decision       | Reason and handling                                                                                                                                                               |
 | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `comment`      | `anchored-comment-created`                                                                                                                                                        |
-| `suggestion`   | `tracked-text-inserted`                                                                                                                                                           |
+| `suggestion`   | `tracked-text-inserted`, `tracked-text-deleted`, or `tracked-text-replaced`                                                                                                       |
 | `edit`         | `direct-text-inserted` or `mixed-operations`                                                                                                                                      |
 | `attribution`  | `story-attribution-refreshed` or `revision-claims-retired`. Use the application's room write permission.                                                                          |
 | `noop`         | `no-new-effects`. Drop an empty packet or replay.                                                                                                                                 |

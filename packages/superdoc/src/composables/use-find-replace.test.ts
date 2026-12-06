@@ -1033,4 +1033,58 @@ describe('useFindReplace', () => {
       expect(handle.texts.noResultsLabel).toBe('Sem ocorrências');
     });
   });
+
+  describe('Vue component deprecation', () => {
+    const CustomComponent = { template: '<div />' };
+    let warn: ReturnType<typeof vi.spyOn>;
+
+    beforeEach(() => {
+      warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    });
+
+    async function openAndClose() {
+      await findReplace.open();
+      await vi.dynamicImportSettled();
+      manager.lastHandle!._settle!({ status: 'closed', reason: 'programmatic' });
+      await tick();
+      return manager.open.mock.calls.at(-1)![0];
+    }
+
+    it('warns once per instance when config.component renders Search', async () => {
+      configValue = { component: CustomComponent, props: { extra: true } };
+      const first = await openAndClose();
+      const second = await openAndClose();
+
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('The Search `component` option'));
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('`superdoc.ui.search`'));
+      for (const request of [first, second]) {
+        expect(request.component).toBe(CustomComponent);
+        expect(request.props!.extra).toBe(true);
+        expect(request.props!.findReplace).toBeDefined();
+      }
+    });
+
+    it('warns once per instance when the resolver returns a Vue component', async () => {
+      configValue = { resolver: () => ({ type: 'custom', component: CustomComponent }) };
+      const request = await openAndClose();
+      await openAndClose();
+
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining("A Search `resolver` result of `{ type: 'custom'"));
+      expect(request.component).toBe(CustomComponent);
+    });
+
+    it('does not warn for the built-in Search, a render function, or an external resolver result', async () => {
+      configValue = true;
+      await openAndClose();
+      configValue = { render: vi.fn() };
+      await openAndClose();
+      configValue = { resolver: () => ({ type: 'external', render: vi.fn() }) };
+      await openAndClose();
+
+      expect(manager.open).toHaveBeenCalledTimes(3);
+      expect(warn).not.toHaveBeenCalled();
+    });
+  });
 });

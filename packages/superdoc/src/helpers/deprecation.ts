@@ -18,6 +18,17 @@ export function createWarnOnce(): WarnOnce {
 /** Warns once per key for the whole page. */
 export const warnOnce: WarnOnce = createWarnOnce();
 
+const VUE_COMPONENT_GUIDE_URL =
+  'https://docs.superdoc.dev/editor/dialogs-and-surfaces#replace-vue-components-with-render';
+
+/**
+ * Warning text for an option that mounts an application's Vue component.
+ * SuperDoc 3 keeps its Vue copy private, so such a component stops working.
+ */
+export function vueComponentDeprecation(option: string, replacement: string): string {
+  return `[SuperDoc] ${option} is deprecated and will stop working in v3. ${replacement} See ${VUE_COMPONENT_GUIDE_URL}`;
+}
+
 const DEPRECATED_PROPERTIES: Readonly<Record<string, string>> = {
   state: 'editor.state',
   view: 'editor.view',

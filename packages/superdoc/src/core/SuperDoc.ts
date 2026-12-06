@@ -44,7 +44,12 @@ import { BUILT_IN_PERMISSION_METHOD, isAllowed } from './collaboration/permissio
 import { Whiteboard } from './whiteboard/Whiteboard';
 import { WhiteboardRenderer } from './whiteboard/WhiteboardRenderer';
 import { SurfaceManager } from './surface-manager.js';
-import { createDeprecatedEditorProxy, createWarnOnce, warnOnce } from '../helpers/deprecation.js';
+import {
+  createDeprecatedEditorProxy,
+  createWarnOnce,
+  vueComponentDeprecation,
+  warnOnce,
+} from '../helpers/deprecation.js';
 import { bindInternalSurfaceOpener, bindInternalWatermarkSurface } from './internal-surface-opener.js';
 import { createWatermarkSurfaceRuntime } from '../components/surfaces/watermark-surface-runtime.js';
 import { isObjectRecord } from '../helpers/object-guards.js';
@@ -4145,8 +4150,7 @@ export class SuperDoc extends EventEmitter<SuperDocEventMap> {
     if (isObjectRecord(request) && request.component != null) {
       this.#warnDeprecatedOnce(
         'openSurface.component',
-        '[SuperDoc] `openSurface({ component })` is deprecated and will be removed in v3. ' +
-          'Use `openSurface({ render })` instead.',
+        vueComponentDeprecation('`openSurface({ component })`', 'Use `openSurface({ render })` instead.'),
       );
     }
     return this.#surfaceManager.open(request) as SurfaceHandle<TResult>;

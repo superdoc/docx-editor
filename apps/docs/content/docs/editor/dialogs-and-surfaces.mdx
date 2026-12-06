@@ -85,16 +85,18 @@ Configure `surfaces` for shared defaults or intent resolution. Direct `openSurfa
 Older options pass a Vue component for SuperDoc to mount. They still work, but they are deprecated and will be removed
 in SuperDoc 3.0. The Editor logs a console warning the first time it uses each one.
 
-| Deprecated                                                                     | Use instead                              |
-| ------------------------------------------------------------------------------ | ---------------------------------------- |
-| `openSurface({ component, props })`                                            | `openSurface({ render })`                |
-| A `surfaces.resolver` that returns `{ type: 'custom', component }`             | Return `{ type: 'external', render }`    |
-| `modules.surfaces.passwordPrompt.component` and `props`                        | `modules.surfaces.passwordPrompt.render` |
-| A `modules.surfaces.passwordPrompt.resolver` that returns `{ type: 'custom' }` | Return `{ type: 'external', render }`    |
+| Deprecated                                                                              | Use instead                                                                                      |
+| --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `openSurface({ component, props })`                                                     | `openSurface({ render })`                                                                        |
+| A `surfaces.resolver` that returns `{ type: 'custom', component }`                      | Return `{ type: 'external', render }`                                                            |
+| `modules.surfaces.passwordPrompt.component` and `props`                                 | `modules.surfaces.passwordPrompt.render`                                                         |
+| A `modules.surfaces.passwordPrompt.resolver` that returns `{ type: 'custom' }`          | Return `{ type: 'external', render }`                                                            |
+| The Search `component` option, or a Search `resolver` that returns `{ type: 'custom' }` | [`superdoc.ui.search`](/editor/custom-ui/search) with your own controls                          |
+| A link `popoverResolver` that returns `{ type: 'custom', component }`                   | [`hyperlinks.onActivate`](/editor/built-in-ui/hyperlinks) returning `{ type: 'render', render }` |
 
-To keep a Vue component, mount it yourself in the `container` that `render()` receives. Pass the custom props you used
-to pass as `props`, plus `surfaceId`, `mode`, `request`, `resolve`, and `close` from the render context, so the
-component receives the same props as before. A `passwordPrompt.render` context has `passwordPrompt` in place of
+To keep a surface or password prompt Vue component, mount it yourself in the `container` that `render()` receives. Pass
+the custom props you used to pass as `props`, plus `surfaceId`, `mode`, `request`, `resolve`, and `close` from the
+render context, so the component receives the same props as before. A `passwordPrompt.render` context has `passwordPrompt` in place of
 `request`; forward it, because the component calls `passwordPrompt.attemptPassword()` to submit the password.
 
 ```ts
@@ -107,6 +109,40 @@ superdoc.openSurface({
     const app = createApp(ConfirmDialog, { message: 'Delete this clause?', ...surfaceProps });
     app.mount(container);
     return { destroy: () => app.unmount() };
+  },
+});
+```
+
+A link popover component received `editor`, `href`, and `closePopover`. The `hyperlinks.onActivate` render context has
+`container`, `editor`, `href`, and `close`, so pass `close` as `closePopover`.
+
+`onActivate` also runs for links outside editable text, such as linked images and links in headers or footers. A
+`popoverResolver` never saw those links; SuperDoc navigated directly. The example below keeps them navigating by
+returning `{ type: 'default' }` whenever `defaultAction` is `'navigate'`, so it shows your component only when
+`defaultAction` is `'edit'`.
+
+`'navigate'` also covers table of contents entries and every link in Viewing mode, including body text links your
+`popoverResolver` used to receive. If your resolver showed UI for those links, for example to confirm before opening a
+URL, check `documentMode === 'viewing'` and apply the same rule before falling back to `{ type: 'default' }`. In
+Viewing mode, that check also sees linked images and header or footer links.
+
+```ts
+import { createApp } from 'vue';
+
+const superdoc = new SuperDoc({
+  // ...
+  hyperlinks: {
+    onActivate({ defaultAction }) {
+      if (defaultAction === 'navigate') return { type: 'default' };
+      return {
+        type: 'render',
+        render({ container, close, editor, href }) {
+          const app = createApp(LinkPopover, { theme: 'compact', editor, href, closePopover: close });
+          app.mount(container);
+          return { destroy: () => app.unmount() };
+        },
+      };
+    },
   },
 });
 ```

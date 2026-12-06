@@ -2110,3 +2110,55 @@ describe('useLinkPopover', () => {
     expect(open).not.toHaveBeenCalled();
   });
 });
+
+describe('useLinkPopover Vue component deprecation', () => {
+  let warn: ReturnType<typeof vi.spyOn>;
+
+  beforeEach(() => {
+    vi.restoreAllMocks();
+    warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    warn.mockRestore();
+  });
+
+  async function clickTwoLinks(popover: ReturnType<typeof createSubject>['popover']) {
+    popover.handleLinkClick(createPayload());
+    await tick();
+    popover.handleLinkClick(createPayload({ href: 'https://example.org' }));
+    await tick();
+  }
+
+  it('warns once per instance when a popoverResolver returns a Vue component', async () => {
+    const component = { name: 'CustomLinkPopover' };
+    const resolver = () => ({ type: 'custom', component, props: { label: 'Link' } });
+    const { popover, manager } = createSubject({ resolver });
+    await clickTwoLinks(popover);
+
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("A link `popoverResolver` result of `{ type: 'custom'"));
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('`hyperlinks.onActivate`'));
+    expect(manager.open).toHaveBeenCalledTimes(2);
+    for (const [request] of manager.open.mock.calls) {
+      expect(request.component).toBeDefined();
+      expect(request.props).toMatchObject({ label: 'Link' });
+    }
+
+    await clickTwoLinks(createSubject({ resolver }).popover);
+    expect(warn).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not warn for the built-in popover or a render function', async () => {
+    await clickTwoLinks(createSubject().popover);
+    await clickTwoLinks(createSubject({ resolver: () => ({ type: 'external', render: vi.fn() }) }).popover);
+    await clickTwoLinks(
+      createSubject({
+        resolver: () => ({ type: 'render', render: vi.fn() }),
+        handlerSource: 'hyperlinks.onActivate',
+      }).popover,
+    );
+
+    expect(warn).not.toHaveBeenCalled();
+  });
+});

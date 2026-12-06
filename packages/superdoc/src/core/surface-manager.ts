@@ -7,7 +7,7 @@ import type {
   SurfaceRequest,
   SurfacesModuleConfig,
 } from './types/index.js';
-import { createWarnOnce, type WarnOnce } from '../helpers/deprecation.js';
+import { createWarnOnce, vueComponentDeprecation, type WarnOnce } from '../helpers/deprecation.js';
 
 type SurfaceRender = NonNullable<DirectSurfaceRequest['render']>;
 
@@ -263,8 +263,10 @@ export class SurfaceManager {
         if (resolution.type === 'custom') {
           this.#warnOnce(
             'surfaces.resolver.custom',
-            "[SuperDoc] A surface resolver result of `{ type: 'custom', component }` is deprecated and will be " +
-              "removed in v3. Return `{ type: 'external', render }` instead.",
+            vueComponentDeprecation(
+              "A surface resolver result of `{ type: 'custom', component }`",
+              "Return `{ type: 'external', render }` instead.",
+            ),
           );
           return { component: resolution.component, props: resolution.props };
         }

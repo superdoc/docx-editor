@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vite-plus/test';
-import { warnOnce, createDeprecatedEditorProxy, unwrapEditor } from './deprecation.js';
+import { warnOnce, createDeprecatedEditorProxy, unwrapEditor, vueComponentDeprecation } from './deprecation.js';
 
 const RAW_EDITOR = Symbol.for('superdoc:rawEditor');
 
@@ -189,5 +189,15 @@ describe('unwrapEditor', () => {
 
   it('should return undefined when passed undefined', () => {
     expect(unwrapEditor(undefined)).toBe(undefined);
+  });
+});
+
+describe('vueComponentDeprecation', () => {
+  it('names the option, says it stops working in v3, and links the render() guide', () => {
+    expect(vueComponentDeprecation('`openSurface({ component })`', 'Use `openSurface({ render })` instead.')).toBe(
+      '[SuperDoc] `openSurface({ component })` is deprecated and will stop working in v3. ' +
+        'Use `openSurface({ render })` instead. ' +
+        'See https://docs.superdoc.dev/editor/dialogs-and-surfaces#replace-vue-components-with-render',
+    );
   });
 });

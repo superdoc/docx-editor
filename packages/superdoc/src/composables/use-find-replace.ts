@@ -1,5 +1,6 @@
 import { ref, computed, watch, toRaw, type Ref } from 'vue';
 import { markRawComponent } from '../helpers/mark-raw-component.js';
+import { createWarnOnce, vueComponentDeprecation } from '../helpers/deprecation.js';
 import { isThenable } from '../helpers/object-guards.js';
 import { createReplaceContinuation } from './replace-continuation.js';
 import type { SurfaceManager } from '../core/surface-manager.js';
@@ -92,6 +93,8 @@ export function useFindReplace({
   translate = ENGLISH_I18N.t,
 }: UseFindReplaceOptions) {
   const defaultTexts = localizedFindReplaceTexts(translate);
+
+  const warnDeprecatedOnce = createWarnOnce();
 
   let currentSurfaceHandle: SurfaceHandle | null = null;
   let currentEditor: Editor | null = null;
@@ -380,12 +383,30 @@ export function useFindReplace({
 
       if (resolution != null && resolution.type !== 'default') {
         if (resolution.type === 'none') return { suppressed: true };
-        if (resolution.type === 'custom') return { component: resolution.component, props: resolution.props };
+        if (resolution.type === 'custom') {
+          warnDeprecatedOnce(
+            'search.resolver.custom',
+            vueComponentDeprecation(
+              "A Search `resolver` result of `{ type: 'custom', component }`",
+              'Build your own Search UI with `superdoc.ui.search` instead.',
+            ),
+          );
+          return { component: resolution.component, props: resolution.props };
+        }
         if (resolution.type === 'external') return { render: resolution.render };
       }
     }
 
-    if (config.component != null) return { component: config.component, props: config.props };
+    if (config.component != null) {
+      warnDeprecatedOnce(
+        'search.component',
+        vueComponentDeprecation(
+          'The Search `component` option (`ui.search` or `modules.surfaces.findReplace`)',
+          'Build your own Search UI with `superdoc.ui.search` instead.',
+        ),
+      );
+      return { component: config.component, props: config.props };
+    }
     if (typeof config.render === 'function') return { render: config.render };
 
     return { builtin: true };

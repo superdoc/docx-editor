@@ -1,6 +1,6 @@
 import { shallowRef } from 'vue';
 import { markRawComponent } from '../helpers/mark-raw-component.js';
-import { createWarnOnce } from '../helpers/deprecation.js';
+import { createWarnOnce, vueComponentDeprecation } from '../helpers/deprecation.js';
 import type { SurfaceManager } from '../core/surface-manager.js';
 import type {
   Editor,
@@ -304,8 +304,10 @@ export function usePasswordPrompt({
         if (resolution.type === 'custom') {
           warnDeprecatedOnce(
             'passwordPrompt.resolver.custom',
-            "[SuperDoc] A `modules.surfaces.passwordPrompt.resolver` result of `{ type: 'custom', component }` is " +
-              "deprecated and will be removed in v3. Return `{ type: 'external', render }` instead.",
+            vueComponentDeprecation(
+              "A `modules.surfaces.passwordPrompt.resolver` result of `{ type: 'custom', component }`",
+              "Return `{ type: 'external', render }` instead.",
+            ),
           );
           return { component: resolution.component, props: resolution.props };
         }
@@ -316,8 +318,10 @@ export function usePasswordPrompt({
     if (config.component != null) {
       warnDeprecatedOnce(
         'passwordPrompt.component',
-        '[SuperDoc] `modules.surfaces.passwordPrompt.component` is deprecated and will be removed in v3. ' +
+        vueComponentDeprecation(
+          '`modules.surfaces.passwordPrompt.component`',
           'Use `modules.surfaces.passwordPrompt.render` instead.',
+        ),
       );
       return { component: config.component, props: config.props };
     }

@@ -1,4 +1,5 @@
 import { markRawComponent } from '../helpers/mark-raw-component.js';
+import { createWarnOnce, vueComponentDeprecation } from '../helpers/deprecation.js';
 import type { HyperlinkTarget, TextAddress } from '@superdoc/document-api';
 import ToolbarLinkPopover from '../internal/toolbar/built-in/ToolbarLinkPopover.vue';
 import { scrollToElement } from '../internal/toolbar/built-in/scroll-helpers.js';
@@ -421,6 +422,7 @@ export function useLinkPopover({
   let currentPopover: ActivePopover | null = null;
   let recentOutsideClose: { href: string; element: HTMLAnchorElement; closedAt: number } | null = null;
   let openGeneration = 0;
+  const warnDeprecatedOnce = createWarnOnce();
   const resolvedHyperlinksByActivation = new WeakMap<
     HyperlinkActivationContext,
     Promise<ResolvedHyperlinkTarget | null>
@@ -938,6 +940,13 @@ export function useLinkPopover({
       return;
     }
     if (resolution.type === 'custom') {
+      warnDeprecatedOnce(
+        'linkPopover.resolver.custom',
+        vueComponentDeprecation(
+          "A link `popoverResolver` result of `{ type: 'custom', component }`",
+          "Use `hyperlinks.onActivate` and return `{ type: 'render', render }` instead.",
+        ),
+      );
       openCustomPopover(ctx, resolution);
       return;
     }

@@ -1,3 +1,8 @@
+import type { InjectionKey } from 'vue';
+
+/** Moves focus back to the control that opens the enclosing toolbar dropdown. */
+export const TOOLBAR_DROPDOWN_FOCUS_TRIGGER: InjectionKey<() => void> = Symbol('toolbarDropdownFocusTrigger');
+
 type FocusOptions = { preventScroll?: boolean };
 
 type FocusTarget = { focus?: unknown };

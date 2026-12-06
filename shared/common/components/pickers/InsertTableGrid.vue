@@ -97,6 +97,10 @@ onMounted(() => root.value?.focus());
   padding: 6px 4px 2px;
   outline: none;
 }
+.sd-insert-table-grid:focus-visible {
+  outline: 2px solid var(--sd-ui-focus-ring, var(--sd-ui-action, #1355ff));
+  outline-offset: 2px;
+}
 .sd-insert-table-grid__cells {
   display: grid;
   grid-template-columns: repeat(5, 1fr);

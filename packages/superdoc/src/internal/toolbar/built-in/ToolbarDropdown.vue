@@ -1,5 +1,18 @@
 <script setup lang="ts">
-import { computed, defineComponent, h, inject, nextTick, onBeforeUnmount, onMounted, ref, useSlots, watch } from 'vue';
+import {
+  computed,
+  defineComponent,
+  h,
+  inject,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  provide,
+  ref,
+  useSlots,
+  watch,
+} from 'vue';
+import { TOOLBAR_DROPDOWN_FOCUS_TRIGGER } from './toolbar-focus-helpers.js';
 import type { CSSProperties, PropType } from 'vue';
 import { v4 as uuidv4 } from 'uuid';
 import type { ToolbarItemOption as DropdownOption } from '../built-in-toolbar.js';
@@ -365,6 +378,7 @@ const focusTrigger = () => {
 };
 
 defineExpose({ focusTrigger });
+provide(TOOLBAR_DROPDOWN_FOCUS_TRIGGER, focusTrigger);
 
 const handleKeyDown = (event: KeyboardEvent) => {
   if (!isOpen.value) return;

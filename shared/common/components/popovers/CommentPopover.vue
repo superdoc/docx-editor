@@ -103,7 +103,7 @@ onMounted(() => input.value?.focus());
   font: inherit;
   font-size: var(--sd-ui-input-font-size, 12px);
 }
-:deep(.sd-comment-popover__input .sd-comment-mention-input:focus) {
+:deep(.sd-comment-popover__input .sd-comment-mention-input:focus-visible) {
   outline: none;
   border-color: var(--sd-ui-input-focus-border, var(--sd-ui-action, #1355ff));
   box-shadow: 0 0 0 3px var(--sd-ui-input-focus-ring, color-mix(in srgb, var(--sd-ui-action, #1355ff) 15%, transparent));

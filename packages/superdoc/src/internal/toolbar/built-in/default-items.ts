@@ -752,6 +752,7 @@ export const makeDefaultItems = ({
     return h('div', {}, [
       h(ToolbarInsertTableGrid as Component, {
         onSelect: handleSelect,
+        onClose: () => closeDropdown(tableItem),
       }),
     ]);
   }

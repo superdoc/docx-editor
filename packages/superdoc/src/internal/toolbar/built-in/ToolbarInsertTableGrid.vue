@@ -1,14 +1,18 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue';
+import { inject, ref, onMounted } from 'vue';
+import FormButton from '@superdoc/common/components/ui/FormButton.vue';
 import { useHighContrastMode } from '../../../composables/use-high-contrast-mode';
-const emit = defineEmits(['select', 'clickoutside']);
+import { TOOLBAR_DROPDOWN_FOCUS_TRIGGER } from './toolbar-focus-helpers.js';
+const emit = defineEmits(['select', 'clickoutside', 'close']);
 
 const ROW_SIZE = 5;
 const selectedRows = ref(0);
 const selectedCols = ref(0);
+const tabStop = ref({ cols: 1, rows: 1 });
 const { isHighContrastMode } = useHighContrastMode();
 
-const tableGridItems = ref<HTMLElement[]>([]);
+const grid = ref<HTMLElement | null>(null);
+const gridCells = () => Array.from(grid.value?.querySelectorAll<HTMLElement>('[data-item]') ?? []);
 const onTableGridMouseOver = (event: MouseEvent) => {
   let target = event.target;
   if (!(target instanceof HTMLElement)) return;
@@ -48,90 +52,64 @@ const handleClick = ({ cols, rows }: { cols: number; rows: number }) => {
   emit('select', { cols, rows });
 };
 
-const handleKeyDown = (event: KeyboardEvent, cols: number, rows: number) => {
-  let normalizedCols = cols - 1;
-  let normalizedRows = rows - 1;
-
-  switch (event.key) {
-    case 'ArrowRight': {
-      if (normalizedCols >= 4) {
-        return;
-      }
-
-      const currentRow = normalizedRows * ROW_SIZE;
-      tableGridItems.value[currentRow + normalizedCols + 1].setAttribute('tabindex', '0');
-      tableGridItems.value[currentRow + normalizedCols + 1].focus();
-
-      selectGridItems(tableGridItems.value, cols + 1, rows);
-      break;
-    }
-    case 'ArrowLeft': {
-      if (normalizedCols <= 0) {
-        return;
-      }
-
-      const currentRow = normalizedRows * ROW_SIZE;
-      tableGridItems.value[currentRow + normalizedCols - 1].setAttribute('tabindex', '0');
-      tableGridItems.value[currentRow + normalizedCols - 1].focus();
-
-      selectGridItems(tableGridItems.value, cols - 1, rows);
-      break;
-    }
-    case 'ArrowDown': {
-      if (normalizedRows >= 4) {
-        return;
-      }
-
-      const nextRow = (normalizedRows + 1) * ROW_SIZE;
-      tableGridItems.value[nextRow + normalizedCols].setAttribute('tabindex', '0');
-      tableGridItems.value[nextRow + normalizedCols].focus();
-      selectGridItems(tableGridItems.value, cols, rows + 1);
-      break;
-    }
-    case 'ArrowUp': {
-      if (normalizedRows <= 0) {
-        return;
-      }
-
-      const previousRow = (normalizedRows - 1) * ROW_SIZE;
-      tableGridItems.value[previousRow + normalizedCols].setAttribute('tabindex', '0');
-      tableGridItems.value[previousRow + normalizedCols].focus();
-      selectGridItems(tableGridItems.value, cols, rows - 1);
-      break;
-    }
-
-    case 'Enter': {
-      handleClick({ cols, rows });
-      break;
-    }
-    default:
-      break;
-  }
+const focusCell = (cols: number, rows: number) => {
+  const cells = gridCells();
+  selectGridItems(cells, cols, rows);
+  tabStop.value = { cols, rows };
+  cells[(rows - 1) * ROW_SIZE + cols - 1]?.focus();
 };
 
-onMounted(() => {
-  tableGridItems.value[0].setAttribute('tabindex', '0');
-  tableGridItems.value[0].focus();
+const focusDropdownTrigger = inject(TOOLBAR_DROPDOWN_FOCUS_TRIGGER, null);
+const focusedWhenOpened = document.activeElement;
 
-  selectGridItems(tableGridItems.value, 1, 1);
-});
+const closeToOpener = () => {
+  const opener = focusedWhenOpened;
+  if (focusDropdownTrigger) {
+    focusDropdownTrigger();
+  } else if (opener instanceof HTMLElement && opener !== document.body && opener.isConnected) {
+    opener.focus();
+  }
+  emit('close');
+};
+
+const handleKeyDown = (event: KeyboardEvent, cols: number, rows: number) => {
+  if (event.key === 'Tab') {
+    event.preventDefault();
+    closeToOpener();
+    return;
+  }
+  const next: Record<string, [number, number]> = {
+    ArrowRight: [Math.min(ROW_SIZE, cols + 1), rows],
+    ArrowLeft: [Math.max(1, cols - 1), rows],
+    ArrowDown: [cols, Math.min(ROW_SIZE, rows + 1)],
+    ArrowUp: [cols, Math.max(1, rows - 1)],
+  };
+  const target = next[event.key];
+  if (!target) return;
+  event.preventDefault();
+  focusCell(...target);
+};
+
+onMounted(() => focusCell(1, 1));
 </script>
 
 <template>
   <div class="toolbar-table-grid-wrapper" :class="{ 'high-contrast': isHighContrastMode }">
-    <div class="toolbar-table-grid" @mouseover="onTableGridMouseOver" data-grid="true">
+    <div ref="grid" class="toolbar-table-grid" @mouseover="onTableGridMouseOver" data-grid="true">
       <template v-for="i in 5" :key="i">
-        <div
+        <FormButton
+          variant="text"
           class="toolbar-table-grid__item"
           v-for="n in 5"
           :key="`${i}_${n}`"
           :data-cols="n"
           :data-rows="i"
           data-item="true"
-          ref="tableGridItems"
-          @keydown.prevent="(event) => handleKeyDown(event, n, i)"
+          :aria-label="`${i} x ${n}`"
+          :tabindex="i === tabStop.rows && n === tabStop.cols ? 0 : -1"
+          @keydown="(event) => handleKeyDown(event, n, i)"
           @click.stop.prevent="handleClick({ cols: n, rows: i })"
-        ></div>
+        />
       </template>
     </div>
 
@@ -152,11 +130,19 @@ onMounted(() => {
   }
 
   .toolbar-table-grid__item {
+    box-sizing: content-box;
     width: 20px;
     height: 20px;
+    padding: 0;
     border: 1px solid var(--sd-ui-border, #dbdbdb);
+    background: transparent;
     cursor: pointer;
     transition: all 0.15s;
+  }
+
+  .toolbar-table-grid__item:focus-visible {
+    outline: 2px solid var(--sd-ui-focus-ring, var(--sd-ui-action, #1355ff));
+    outline-offset: 1px;
   }
 
   .toolbar-table-grid__item.sd-selected {

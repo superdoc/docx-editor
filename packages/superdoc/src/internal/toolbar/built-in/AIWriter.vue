@@ -233,8 +233,9 @@ function handleKeydown(event: KeyboardEvent) {
   padding: 8px;
 }
 
-.sd-ai-writer__input:focus {
+.sd-ai-writer__input:focus-visible {
   border-color: var(--sd-ui-action, #7715b3);
+  box-shadow: 0 0 0 1px var(--sd-ui-action, #7715b3);
 }
 
 .sd-ai-writer__footer {

@@ -1,7 +1,8 @@
 import { afterEach, expect, it } from 'vite-plus/test';
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
-import { nextTick, shallowRef } from 'vue';
+import { h, nextTick, shallowRef } from 'vue';
 import ToolbarDropdown from './ToolbarDropdown.vue';
+import ToolbarInsertTableGrid from './ToolbarInsertTableGrid.vue';
 import { PORTAL_TARGET_KEY, createThemeScope } from '../../../core/theme/theme-scope.js';
 import type { ToolbarItemOption } from './use-toolbar-item.js';
 let wrapper: VueWrapper | null;
@@ -122,7 +123,6 @@ it.each([false, true])(
 
 it('closes on Tab from a rendered menu that handles its own keys', async () => {
   const { default: AlignmentButtons } = await import('./AlignmentButtons.vue');
-  const { h } = await import('vue');
   const { state, trigger } = await mountOpenMenu([{ key: 'align', type: 'render', render: () => h(AlignmentButtons) }]);
   const button = document.activeElement as HTMLElement;
   expect(button.getAttribute('role')).toBe('menuitem');
@@ -134,3 +134,32 @@ it('closes on Tab from a rendered menu that handles its own keys', async () => {
   expect(document.activeElement).toBe(trigger);
   expect(state.open).toBe(false);
 });
+
+it.each([false, true])(
+  'returns Tab (shift: %s) from a pointer-opened table grid to the dropdown trigger',
+  async (shiftKey) => {
+    const onClose = () => wrapper?.setProps({ show: false });
+    wrapper = mount(ToolbarDropdown, {
+      props: {
+        show: false,
+        options: [{ key: 'grid', type: 'render', render: () => h(ToolbarInsertTableGrid, { onClose }) }],
+      },
+      slots: { trigger: '<button type="button" data-test-trigger>Insert table</button>' },
+      attachTo: document.body,
+    });
+    expect(document.activeElement).toBe(document.body);
+
+    await wrapper.setProps({ show: true });
+    await flushPromises();
+    const firstCell = document.querySelector<HTMLElement>('[data-cols="1"][data-rows="1"]');
+    expect(document.activeElement).toBe(firstCell);
+
+    const tab = new KeyboardEvent('keydown', { key: 'Tab', shiftKey, bubbles: true, cancelable: true });
+    firstCell!.dispatchEvent(tab);
+    await flushPromises();
+
+    expect(tab.defaultPrevented).toBe(true);
+    expect(wrapper.props('show')).toBe(false);
+    expect(document.activeElement).toBe(wrapper.get('[data-test-trigger]').element);
+  },
+);

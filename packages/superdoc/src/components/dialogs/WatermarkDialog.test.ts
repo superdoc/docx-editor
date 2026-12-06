@@ -419,4 +419,12 @@ describe('WatermarkDialog', () => {
     await presets[2]?.trigger('click');
     expect(model.patchDraft).toHaveBeenLastCalledWith({ text: 'NÃO COPIAR' });
   });
+
+  it('names the preset text buttons as one group', () => {
+    const { wrapper } = createSurface();
+    const group = wrapper.get('.sd-watermark__presets');
+    expect(group.attributes('role')).toBe('group');
+    expect(group.attributes('aria-label')).toBe('Text presets');
+    expect(group.findAll('button').length).toBeGreaterThan(0);
+  });
 });

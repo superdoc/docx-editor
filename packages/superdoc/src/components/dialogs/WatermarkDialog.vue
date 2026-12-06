@@ -267,7 +267,7 @@ onBeforeUnmount(() => {
                 @input="patch({ text: ($event.target as HTMLInputElement).value })"
               />
             </label>
-            <div class="sd-watermark__presets" :aria-label="t('watermark.presetsAriaLabel')">
+            <div class="sd-watermark__presets" role="group" :aria-label="t('watermark.presetsAriaLabel')">
               <FormButton
                 v-for="(preset, index) in presets"
                 :key="index"

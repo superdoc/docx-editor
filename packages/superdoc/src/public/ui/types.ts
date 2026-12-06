@@ -773,12 +773,25 @@ export interface ToolbarSnapshotSlice {
 export interface FormatPainterHandle {
   /** Notify the controller that a pointer-drag selection has started. */
   setPointerSelecting(flag: boolean): void;
-  /** Notify the controller that the pointer was released; triggers apply if a non-source selection exists. */
+  /**
+   * Notify the controller that the pointer was released; triggers apply if a non-source selection exists.
+   * Resolves `true` after the formatting commits and paint readiness is observed, or `false` when no application
+   * succeeds. A paint-observation failure keeps a successful mutation's `true`.
+   */
   notifyPointerUp(): Promise<boolean>;
   /** Notify the controller that a keyboard selection key is held. */
   setKeyboardSelecting(flag: boolean): void;
-  /** Notify the controller that the keyboard selection key was released; triggers apply. */
+  /**
+   * Notify the controller that the keyboard selection key was released; triggers apply.
+   * Resolves like {@link FormatPainterHandle.notifyPointerUp}.
+   */
   notifyKeyUp(): Promise<boolean>;
+  /**
+   * Wait for the applications already started and resolve with the latest accepted application's result. Ignored
+   * duplicate or inactive notifications do not replace it, so DOM event callers can dispatch a release and then
+   * await this method. Persistent mode stays active across applications, so its active state does not indicate
+   * completion.
+   */
   whenSettled(): Promise<boolean>;
   /** Cancel an active painter (Esc or programmatic cancel). */
   cancel(): void;

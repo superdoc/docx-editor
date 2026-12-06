@@ -18,13 +18,9 @@ through the repository's workspace links would defeat the point.
 
 ## What does not belong here
 
-A broad system or conformance corpus is not a consumer contract. Those stay with
-the engine they exercise. This directory is small on purpose: a test that would
-pass just as well beside its source belongs beside its source.
-
-The distinction matters because a test directory is not automatically public.
-Keep the tests that prove what an outside consumer can import; a
-system-conformance corpus is a different thing wearing the same name.
+A broad system or conformance corpus is not a consumer contract; it stays beside
+the code it exercises. This directory is small on purpose: a test that would pass
+just as well beside its source belongs beside its source.
 
 ## Fixtures
 

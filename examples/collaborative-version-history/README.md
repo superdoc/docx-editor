@@ -25,10 +25,8 @@ The server listens on `ws://127.0.0.1:1250` and keeps rooms and versions in `./v
 ### Run it inside this repository
 
 The workspace SDK has no packaged CLI binary, so the server fails with `CLI_BINARY_MISSING` when it seeds a room.
-Follow [Run an example in this repository](../README.md#run-an-example-in-this-repository). In an Orbit checkout,
-run `pnpm run prepare:engine` from the Orbit repository root between its `pnpm install` and `pnpm build:superdoc`;
-the build stops with `engine-receipt-missing` without it. Then install Bun 1.3.11, build the SDK and point it at
-the CLI source. Run these from the workspace root, the directory with `pnpm-workspace.yaml`:
+Follow [Run an example in this repository](../README.md#run-an-example-in-this-repository). Then install Bun
+1.3.11, build the SDK and point it at the CLI source. Run these from the workspace root, the directory with `pnpm-workspace.yaml`:
 
 ```bash
 pnpm run generate:all && pnpm --filter @superdoc/sdk run build

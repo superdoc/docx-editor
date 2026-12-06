@@ -68,8 +68,7 @@ const stages = [
       'Type-bearing JSDoc gate for .ts source under packages/superdoc/src. ' +
       'Strict-zero gate (no grandfathered baseline, ' +
       'no --write): fails on any type-bearing JSDoc tag (@param {T}, @returns {T}, ' +
-      '@type, @typedef, @template, etc.). See packages/superdoc/scripts/' +
-      'type-hygiene.md for the rule and fix patterns. Cheap; enforces ' +
+      '@type, @typedef, @template, etc.) and prints the fix for each tag. Cheap; enforces ' +
       'TS-as-single-source.',
   },
   {

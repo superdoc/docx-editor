@@ -4,7 +4,7 @@ Powers the two-editor and presence demos on `docs-staging.superdoc.dev`. This is
 
 ## Run locally
 
-From `superdoc/public`, install dependencies, then run:
+From the repository root, install dependencies, then run:
 
 ```sh
 pnpm --filter @superdoc/docs-collaboration exec wrangler dev --port 8791 \

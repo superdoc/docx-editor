@@ -44,10 +44,6 @@ Open contributions against `main` for the current V2 editor. Target `v1` only
 for fixes that must also ship in the maintained V1 editor. If you are unsure,
 use `main` or ask in the issue before starting implementation.
 
-Maintainers squash-merge contributions to `main`; that reviewed merge is the
-approval signal used to synchronize eligible source, test, and documentation
-changes into SuperDoc's canonical source history.
-
 ## Contributor License Agreement
 
 Before we can merge your first pull request, you need to agree to the SuperDoc
@@ -85,8 +81,6 @@ editor to try your changes in.
 |---|---|
 | Visual rendering | `packages/layout-engine/painters/dom/` |
 | Style resolution (fonts, colors, borders) | `packages/layout-engine/style-engine/` |
-| Editing behavior (keyboard, commands) | v2 document runtime commands and adapters |
-| DOCX import and export | v2 document runtime import/export code |
 | Main entry point | `packages/superdoc/` |
 | React wrapper | `packages/react/` |
 
@@ -113,33 +107,14 @@ parts in `ui/`. A part that only one feature uses sits next to that feature and 
 
 ## Add a language
 
-Each language is a set of message files, one per area. English, the source for every language, lives in
-`shared/common/ui-strings/<area>.ts`. A translation lives in
-`packages/superdoc/src/core/i18n/messages/<language>/<area>.ts`. To add a language:
-
-1. Copy the `pt-BR` folder and name it after the language tag, such as `fr` or `es-MX`.
-2. Translate each value with the terms Microsoft Word uses in that language. Keep `{placeholders}` such as `{name}`
-   unchanged. For a `{count, plural, ...}` value, write a form for every plural category the language uses for whole
-   numbers, such as `one`, `few`, and `many` in Russian. List the Word terms you used, and where Word shows them, in
-   the folder's `GLOSSARY.md`.
-3. Register the folder in `packages/superdoc/src/core/i18n/messages/index.ts`. Add the tag to the supported languages
-   table and the `translations` key list in
-   [`apps/docs/content/docs/editor/localization/index.mdx`](apps/docs/content/docs/editor/localization/index.mdx),
-   and to the `locale` JSDoc in `packages/superdoc/src/core/types/index.ts`.
-4. Run the package tests. They check that the message files cover every English area, that translation keys and
-   placeholders match, that plural messages use the language's forms, and that the bundled language lists match the
-   registered folders. The string inventory records every key in each language for review.
+Follow [Contribute a language](https://docs.superdoc.dev/editor/localization#contribute-a-language).
 
 ## Test your change
 
 Unit tests sit next to the source they cover. One exception: tests for
 `shared/common/components/` live under `packages/superdoc/src/components/`,
 because `shared/common` runs its tests with Bun, which cannot mount Vue
-components. Most sit in the matching role folder. Tests for `ui/` parts sit at
-the root (`shared-ui.test.ts`, `form-text-input-trim.test.ts`, `icons.test.ts`),
-`CommentMentionInput` is tested in `CommentsLayer/`, and `ColorPicker` is tested
-with the toolbar in `packages/superdoc/src/internal/toolbar/built-in/`. Run the
-built-in UI tests with `pnpm test:superdoc src/components/ src/internal/toolbar/built-in/`.
+components. Run the built-in UI tests with `pnpm test:superdoc src/components/ src/internal/toolbar/built-in/`.
 Test placement, fixture rules, and DOCX fixture privacy are documented in
 [`tests/README.md`](tests/README.md).
 Read the fixture privacy section before committing a `.docx`: fixtures are
@@ -169,12 +144,6 @@ message, since the release version is derived from it:
 A local Git hook checks the message format before the commit lands.
 
 ### Peer dependency changes
-
-Peer dependencies are a compatibility contract with applications that install a published SuperDoc package. Any authored change to that contract requires manual review. CI compares the effective packed ranges, including `catalog:` and `workspace:` resolutions, with the pull request base and leaves a review comment when they differ.
-
-Use a `feat:` title for a backward-compatible expansion such as widening a tested range, adding an optional peer, or making a required peer optional. Use a breaking `!` title for a change that removes accepted versions, adds a required peer, makes an optional peer required, or removes or replaces a peer contract. The protected check fails when the configured release planner would produce less than the required release impact. Next prereleases may carry an intentional breaking peer contract only with that `!` marker and an explicit candidate record, while Stable promotion still requires a major-capable release. Stable preflight replays every peer change since the source recorded by the previous Stable release, including changes made only through workspace catalogs.
-
-The existing exact `superdoc` dependency and peer in `@superdoc/react` are a release-managed exception: the version stamper moves both pins only as part of the coordinated React and SuperDoc release train after protected PR checks. Changing the pin form, optionality, or compatibility policy is still an authored contract change and follows the rules above.
 
 Read the [package compatibility policy](https://docs.superdoc.dev/resources/package-compatibility) before changing `peerDependencies`, `peerDependenciesMeta`, or a catalog entry used by a peer.
 

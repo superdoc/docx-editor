@@ -76,8 +76,7 @@ The Node SDK uses its embedded CLI host.
 Reuse amortizes host startup; it does not promise a lower busy memory peak or
 indefinitely flat memory use. Ten documents is a finite recycling policy, not a
 RAM guarantee. Select worker count and batch size using your own document sizes,
-transient peaks, caller memory, and any colocated collaboration service. Labs'
-SDK memory capacity report provides advisory measurements for this purpose.
+transient peaks, caller memory, and any colocated collaboration service.
 
 `pnpm test` exercises admission, result backpressure, cancellation, recovery,
 unknown outcomes, output protection and clean recycling with controlled clients.

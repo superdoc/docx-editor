@@ -1,39 +1,4 @@
 #!/usr/bin/env node
-/**
- * SD-673 / type-hygiene-ts: gate for type-bearing JSDoc in `.ts`
- * source under `packages/superdoc/src/`.
- *
- * Policy: TypeScript syntax is the only source of truth for shape on
- * the public contract surface. Type-bearing JSDoc in `.ts` files is
- * documentation-only — TS ignores it — so duplicated type information
- * drifts silently. See `type-hygiene.md` for the full rule.
- *
- * Detection model:
- *
- *   - Positive detection on tag name. Two sets:
- *
- *     ALWAYS_FLAG_TAGS — tag is a violation purely by being present
- *     in a `.ts` file (the tag is a JSDoc-type-system construct that
- *     has a native TS equivalent):
- *       @type, @typedef, @callback, @template, @implements,
- *       @extends, @augments, @enum
- *
- *     FLAG_WHEN_TYPED_TAGS — tag is a violation only when it carries
- *     a type expression (the `{Type}` brace). Prose-only forms are
- *     fine:
- *       @param, @returns, @return, @this
- *
- *   - Every other JSDoc tag is ignored (allows `@deprecated`,
- *     `@example`, `@throws`, `@see`, `@typeParam`, etc.).
- *
- * Strict-zero gate. Every type-bearing JSDoc tag in scope is a
- * violation; the script exits non-zero on any violation. There is no
- * baseline, grandfathering, or --write mode.
- *
- * Scope: see `type-hygiene.md` § Scope. Excludes test files and
- * declaration files.
- */
-
 import fs from 'node:fs';
 import path from 'node:path';
 import ts from 'typescript';
@@ -43,12 +8,21 @@ import { isObjectRecord } from '../src/helpers/object-guards.ts';
 const scriptDir = import.meta.dirname;
 const repoRoot = path.resolve(scriptDir, '..', '..', '..');
 
-const POLICY_RELATIVE = 'packages/superdoc/scripts/type-hygiene.md';
-
 const SCAN_ROOTS = ['packages/superdoc/src'];
 
 const EXCLUDED_DIRS = new Set(['node_modules', 'dist', '__mocks__', '__fixtures__', 'dev']);
 const EXCLUDED_FILE_SUFFIXES = ['.d.ts', '.test.ts', '.spec.ts', '.test.tsx', '.spec.tsx'];
+
+const FIX_PATTERNS = [
+  'Type-bearing JSDoc is not allowed in .ts source under packages/superdoc/src: TypeScript ignores it, so it drifts',
+  'from the real signature without a build error. JSDoc in .ts is for prose. Fix each tag in place:',
+  '  - `@param {Type} name` and `@returns {Type}`: drop the `{Type}` and keep the prose; the signature carries the type.',
+  '  - Inline `@type {Foo}` on a value: use `value as Foo` if a cast was intended; otherwise delete it.',
+  '  - `@typedef`, `@callback`, `@enum`: write `type X = ...`, `interface X { ... }`, a function type, or `enum X`,',
+  '    and export it if it is part of the public surface.',
+  '  - `@template T`: put the generic in the signature and document it with `@typeParam T - description` if needed.',
+  '  - `@implements`, `@extends`, `@augments`: use `implements` or `extends` in the declaration.',
+].join('\n');
 
 export const ALWAYS_FLAG_TAGS = new Set([
   'type',
@@ -199,9 +173,8 @@ function main() {
     console.error(
       '[jsdoc-hygiene-ts] --write is no longer supported. The gate is\n' +
         'strict zero — every type-bearing JSDoc tag in scope must be\n' +
-        'fixed, not grandfathered. See ' +
-        POLICY_RELATIVE +
-        ' for fix patterns.',
+        'fixed, not grandfathered.\n\n' +
+        FIX_PATTERNS,
     );
     process.exit(2);
   }
@@ -236,14 +209,7 @@ function main() {
       console.log(`  ... and ${allViolations.length - 30} more.`);
     }
     console.log('');
-    console.log(
-      'Type-bearing JSDoc is not allowed in .ts source under packages/superdoc/src.\n' +
-        'Use TypeScript for shape (signatures, interfaces,\n' +
-        '`as Type` casts) and prose-only JSDoc for documentation. Zero allowed — fix\n' +
-        'each violation in place. See ' +
-        POLICY_RELATIVE +
-        ' for the rule and fix patterns.\n',
-    );
+    console.log(`${FIX_PATTERNS}\n`);
     process.exit(1);
   }
 

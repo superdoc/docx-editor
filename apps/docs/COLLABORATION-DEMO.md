@@ -6,7 +6,7 @@ The local Hocuspocus tutorial and access-control demo remain separate. Builds wi
 
 ## Local Hocuspocus server
 
-From `superdoc/public`, start the server:
+From the repository root, start the server:
 
 ```bash
 VITE_SUPERDOC_EXAMPLE_PORT_OFFSET=100 pnpm --dir examples/collaboration exec tsx server.ts

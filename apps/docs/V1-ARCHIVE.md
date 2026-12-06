@@ -27,7 +27,7 @@ fixes.
 
 That is why nothing here is a countdown. `config/v1-manifest.json` is a record
 of what the archive answered when V2 took over the canonical host, taken from
-`superdoc/public/apps/docs` at the commit named in the file. It is not the
+the path and commit named in its `capture.sourcePath` and `capture.sourceCommit`. It is not the
 archive's build input, and nothing in this branch regenerates or republishes it.
 
 ## Keeping it alive

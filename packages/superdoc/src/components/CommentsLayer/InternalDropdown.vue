@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, onMounted, watch } from 'vue';
 import type { CSSProperties } from 'vue';
+import FormButton from '@superdoc/common/components/ui/FormButton.vue';
 import { superdocIcons } from '../../icons.js';
 import { useUiFontFamily } from '../../composables/useUiFontFamily.js';
 import CommentsDropdown from './CommentsDropdown.vue';
@@ -86,11 +87,20 @@ onMounted(() => {
       :disabled="isDisabled"
       :content-style="{ fontFamily: uiFontFamily }"
     >
-      <div class="sd-comment-option">
-        <div class="sd-active-icon" v-html="activeIcon"></div>
-        <div class="sd-option-state">{{ getState }}</div>
-        <div class="sd-dropdown-caret" v-html="superdocIcons.caretDown"></div>
-      </div>
+      <template #default="{ open }">
+        <FormButton
+          variant="text"
+          class="sd-comment-option"
+          aria-haspopup="menu"
+          :aria-expanded="open ? 'true' : 'false'"
+          :aria-disabled="isDisabled ? 'true' : undefined"
+          :aria-label="t('comments.visibilityMenu', { visibility: getState })"
+        >
+          <span class="sd-active-icon" aria-hidden="true" v-html="activeIcon"></span>
+          <span class="sd-option-state">{{ getState }}</span>
+          <span class="sd-dropdown-caret" aria-hidden="true" v-html="superdocIcons.caretDown"></span>
+        </FormButton>
+      </template>
     </CommentsDropdown>
   </div>
 </template>
@@ -99,7 +109,16 @@ onMounted(() => {
 .sd-comment-option {
   display: flex;
   align-items: center;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  cursor: inherit;
   font-size: var(--sd-ui-comments-visibility-size, 11px);
+}
+.sd-comment-option:focus-visible {
+  outline: 2px solid var(--sd-ui-focus-ring, var(--sd-ui-action, #1355ff));
+  outline-offset: 2px;
+  border-radius: var(--sd-ui-comments-visibility-radius, 50px);
 }
 .sd-option-state {
   margin: 0 7px;

@@ -1,2 +1,2 @@
-div.comments-dialog lang="pt-BR" role="dialog" aria-label="Movido para cima: Oi"
+div.comments-dialog lang="pt-BR" role="article" aria-label="Movido para cima: Oi"
   span.change-type lang="" "Movido para cima: Oi"

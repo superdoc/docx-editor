@@ -1,2 +1,2 @@
-div.comments-dialog lang="es" role="dialog" aria-label="Subido: Oi"
+div.comments-dialog lang="es" role="article" aria-label="Subido: Oi"
   span.change-type lang="" "Subido: Oi"

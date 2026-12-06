@@ -427,7 +427,7 @@ describe('CommentDialog', () => {
       await flushPromises();
       const update = dialog.find('button.reply-btn-primary');
       expect(update.attributes('disabled')).toBeDefined();
-      expect(dialog.find('[role="dialog"]').attributes('aria-busy')).toBe('true');
+      expect(dialog.find('[role="article"]').attributes('aria-busy')).toBe('true');
       await update.trigger('click');
       expect(handler).toHaveBeenCalledOnce();
 
@@ -437,7 +437,7 @@ describe('CommentDialog', () => {
       document.commit(0);
       await flushPromises();
       expect(commentsStore.editingCommentId).toBeNull();
-      expect(dialog.find('[role="dialog"]').attributes('aria-busy')).toBe('false');
+      expect(dialog.find('[role="article"]').attributes('aria-busy')).toBe('false');
       expect(dialog.text()).toContain('Approved after relocation');
     } finally {
       decision.resolve({ status: 'allow' });
@@ -2858,5 +2858,70 @@ describe('CommentDialog', () => {
     } finally {
       wrapper.unmount();
     }
+  });
+
+  describe('keyboard access to the card', () => {
+    const activateWithKeyboard = async (button: HTMLElement) => {
+      button.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 0 }));
+      await flushPromises();
+    };
+
+    const makeThread = (replyCount: number) => {
+      const parent = useComment({
+        commentId: 'keyboard-thread',
+        fileId: 'doc-1',
+        commentText: '<p>Check the <b>payment</b> terms</p>',
+        creatorName: 'Alice',
+        createdTime: 1,
+      });
+      const replies = Array.from({ length: replyCount }, (_, index) =>
+        useComment({
+          commentId: `keyboard-reply-${index + 1}`,
+          parentCommentId: parent.commentId,
+          fileId: 'doc-1',
+          commentText: `Reply ${index + 1}`,
+          creatorName: 'Bo',
+          createdTime: index + 2,
+        }),
+      );
+      commentsStore.commentsList = [parent, ...replies];
+      return parent;
+    };
+
+    it('names the card as an article by its author and the start of its text', () => {
+      const wrapper = mountDialog(makeThread(0));
+      try {
+        const card = wrapper.find('.comments-dialog');
+        expect(card.attributes('role')).toBe('article');
+        expect(card.attributes('aria-label')).toBe('Comment by Alice: Check the payment terms');
+      } finally {
+        wrapper.unmount();
+      }
+    });
+
+    it('expands collapsed replies from the keyboard and keeps focus at the first revealed reply', async () => {
+      const wrapper = mountDialog(makeThread(4));
+      try {
+        const expand = wrapper.find('button.collapsed-replies');
+        expect(expand.attributes('aria-expanded')).toBe('false');
+        expect(wrapper.findAll('.conversation-item')).toHaveLength(2);
+
+        (expand.element as HTMLElement).focus();
+        await activateWithKeyboard(expand.element as HTMLElement);
+
+        const items = wrapper.findAll('.conversation-item');
+        expect(items.map((item) => item.find('.comment').text())).toEqual([
+          'Check the payment terms',
+          'Reply 1',
+          'Reply 2',
+          'Reply 3',
+          'Reply 4',
+        ]);
+        expect(wrapper.find('button.collapsed-replies').exists()).toBe(false);
+        expect(document.activeElement).toBe(items[1].element);
+      } finally {
+        wrapper.unmount();
+      }
+    });
   });
 });

@@ -27,7 +27,7 @@ import { useSuperDocI18n } from '../../composables/use-superdoc-i18n.js';
 import { useUiLang } from '../../composables/use-ui-lang.js';
 import { trackedChangeLabelText } from './tracked-change-review-text.js';
 import { renderCommentHtml } from './comment-urls.js';
-import { commentBodyAsHtml } from './comment-text-html.js';
+import { commentBodyAsHtml, commentBodyExcerpt } from './comment-text-html.js';
 import { isFiniteNumber } from '../../helpers/is-finite-number.js';
 import {
   commentEditSessions,
@@ -426,9 +426,11 @@ const handleDialogClick = (event: MouseEvent) => {
 const dialogAccessibleLabel = computed(() => {
   if (props.comment.trackedChangeLabel) return trackedChangeLabelFor(props.comment)?.text;
   if (props.comment.trackedChange) return t('comments.trackedChangeThread');
-  return props.comment.creatorName
-    ? t('comments.commentThreadBy', { name: props.comment.creatorName })
-    : t('comments.commentThread');
+  if (!props.comment.creatorName) return t('comments.commentThread');
+  const excerpt = isPendingNewComment.value ? '' : commentBodyExcerpt(props.comment);
+  return excerpt
+    ? t('comments.commentThreadByExcerpt', { name: props.comment.creatorName, excerpt })
+    : t('comments.commentThreadBy', { name: props.comment.creatorName });
 });
 
 const textExpanded = ref(false);
@@ -542,10 +544,20 @@ const collapsedReplyAuthors = computed(() => {
     .slice(0, 3);
 });
 
-const expandThread = () => {
+const expandThread = async () => {
   threadExpanded.value = true;
   setFocus();
-  nextTick(() => emit('resize'));
+  await nextTick();
+  emit('resize');
+  focusFirstRevealedReply();
+};
+
+const focusFirstRevealedReply = () => {
+  const reply = commentDialogElement.value?.querySelectorAll<HTMLElement>('.conversation-item')[1];
+  if (!reply) return;
+  reply.tabIndex = -1;
+  reply.addEventListener('blur', () => reply.removeAttribute('tabindex'), { once: true });
+  reply.focus({ preventScroll: true });
 };
 
 const isInternalDropdownDisabled = computed(() => {
@@ -1386,7 +1398,7 @@ watch(isV2WriteDisabled, (isDisabled) => {
     @click.stop="handleDialogClick"
     :style="getSidebarCommentStyle"
     ref="commentDialogElement"
-    role="dialog"
+    role="article"
     :aria-label="dialogAccessibleLabel"
     :aria-busy="isSubmittingApplicationAction || isSubmittingNewComment || isSubmittingReply"
     :lang="uiLang.surface"

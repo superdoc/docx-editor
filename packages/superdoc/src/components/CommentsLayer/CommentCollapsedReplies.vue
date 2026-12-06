@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { PropType } from 'vue';
+import FormButton from '@superdoc/common/components/ui/FormButton.vue';
 import { useSuperDocI18n } from '../../composables/use-superdoc-i18n.js';
 import type { User } from '../../core/types/index.js';
 import Avatar from './Avatar.vue';
@@ -22,8 +23,8 @@ const authorColor = useCommentAuthorColor();
 </script>
 
 <template>
-  <div class="collapsed-replies" @click.stop.prevent="emit('expand')">
-    <div class="collapsed-avatars">
+  <FormButton variant="text" class="collapsed-replies" aria-expanded="false" @click.stop.prevent="emit('expand')">
+    <span class="collapsed-avatars" aria-hidden="true">
       <Avatar
         v-for="author in authors"
         :key="(author.email || author.name) ?? undefined"
@@ -31,9 +32,9 @@ const authorColor = useCommentAuthorColor();
         :color="authorColor(author)"
         class="mini-avatar"
       />
-    </div>
+    </span>
     <span>{{ t('comments.moreReplies', { count }) }}</span>
-  </div>
+  </FormButton>
 </template>
 
 <style scoped>
@@ -41,7 +42,10 @@ const authorColor = useCommentAuthorColor();
   display: flex;
   align-items: center;
   gap: 6px;
+  width: 100%;
   padding: 8px 0;
+  font: inherit;
+  text-align: left;
   font-size: var(--sd-ui-comments-collapsed-replies-size, 12px);
   color: var(--sd-ui-action, #1355ff);
   font-weight: 500;
@@ -50,6 +54,10 @@ const authorColor = useCommentAuthorColor();
 }
 .collapsed-replies:hover {
   text-decoration: underline;
+}
+.collapsed-replies:focus-visible {
+  outline: 2px solid var(--sd-ui-focus-ring, var(--sd-ui-action, #1355ff));
+  outline-offset: 2px;
 }
 .collapsed-avatars {
   display: flex;

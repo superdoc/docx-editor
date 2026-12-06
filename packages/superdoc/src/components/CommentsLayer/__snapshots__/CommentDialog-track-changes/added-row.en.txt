@@ -1,4 +1,4 @@
-div.comments-dialog role="dialog" aria-label="Added row"
+div.comments-dialog role="article" aria-label="Added row"
   span.change-type "Added row"
   span.tracked-change-text "\"Alpha\""
   span.change-type "—"

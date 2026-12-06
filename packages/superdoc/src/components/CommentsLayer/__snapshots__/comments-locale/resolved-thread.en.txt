@@ -1,4 +1,4 @@
-div.comments-dialog role="dialog" aria-label="Comment by Alice"
+div.comments-dialog role="article" aria-label="Comment by Alice: Revisar a cláusula 4"
   div.resolved-badge "Resolved by"
     span "Bruno"
     time "12:00PM Nov 19"

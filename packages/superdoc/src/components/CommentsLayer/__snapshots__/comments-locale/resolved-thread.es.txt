@@ -1,4 +1,4 @@
-div.comments-dialog lang="es" role="dialog" aria-label="Comentario de Alice"
+div.comments-dialog lang="es" role="article" aria-label="Comentario de Alice: Revisar a cláusula 4"
   div.resolved-badge "Resuelto por"
     span lang="" "Bruno"
     time "12:00 19 nov"

@@ -1,4 +1,4 @@
-div.comments-dialog role="dialog" aria-label="Tracked change discussion"
+div.comments-dialog role="article" aria-label="Tracked change discussion"
   span.change-type "Replaced"
   span.tracked-change-text "\"old\""
   span.change-type "with"

@@ -1,2 +1,2 @@
-div.comments-dialog role="dialog" aria-label="Format: Font (Default) Arial, Bold"
+div.comments-dialog role="article" aria-label="Format: Font (Default) Arial, Bold"
   span.change-type "Format: Font (Default) Arial, Bold"

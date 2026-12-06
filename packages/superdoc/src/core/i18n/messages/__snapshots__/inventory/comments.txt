@@ -122,6 +122,10 @@ comments.commentThreadBy
   en:    Comment by {name}
   pt-BR: Comentário de {name}
   es:    Comentario de {name}
+comments.commentThreadByExcerpt
+  en:    Comment by {name}: {excerpt}
+  pt-BR: Comentário de {name}: {excerpt}
+  es:    Comentario de {name}: {excerpt}
 comments.commentThread
   en:    Comment thread
   pt-BR: Thread de comentários
@@ -178,6 +182,14 @@ comments.external
   en:    External
   pt-BR: Externo
   es:    Externo
+comments.visibilityMenu
+  en:    Comment visibility: {visibility}
+  pt-BR: Visibilidade do comentário: {visibility}
+  es:    Visibilidad del comentario: {visibility}
+comments.sidebar
+  en:    Comments
+  pt-BR: Comentários
+  es:    Comentarios
 comments.reviewItem
   en:    Review item
   pt-BR: Item de revisão

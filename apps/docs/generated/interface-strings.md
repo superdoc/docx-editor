@@ -126,6 +126,7 @@
 | `comments.rejectFailedStale` | Couldn't reject this change because the review list is stale. |  |  |
 | `comments.trackedChangeThread` | Tracked change discussion |  |  |
 | `comments.commentThreadBy` | Comment by {name} | `{name}` |  |
+| `comments.commentThreadByExcerpt` | Comment by {name}: {excerpt} | `{name}`, `{excerpt}` |  |
 | `comments.commentThread` | Comment thread |  |  |
 | `comments.edit` | Edit |  |  |
 | `comments.delete` | Delete |  |  |
@@ -140,6 +141,8 @@
 | `comments.reopen` | Reopen comment |  |  |
 | `comments.internal` | Internal |  |  |
 | `comments.external` | External |  |  |
+| `comments.visibilityMenu` | Comment visibility: {visibility} | `{visibility}` |  |
+| `comments.sidebar` | Comments |  |  |
 | `comments.reviewItem` | Review item |  |  |
 | `comments.analysingChanges` | Analysing changes… {done} of {total} | `{done}`, `{total}` |  |
 

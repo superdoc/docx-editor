@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { commentBodyAsHtml, commentTextToHtml, isBlankCommentBody } from './comment-text-html.js';
+import { commentBodyAsHtml, commentBodyExcerpt, commentTextToHtml, isBlankCommentBody } from './comment-text-html.js';
 import { renderCommentHtml } from './comment-urls.js';
 import useComment from './use-comment.js';
 
@@ -69,5 +69,25 @@ describe('commentBodyAsHtml', () => {
   it('passes HTML comment bodies through for the sanitizing renderer', () => {
     expect(commentBodyAsHtml({ commentText: '<p><b>x</b></p>', commentFormat: 'html' })).toBe('<p><b>x</b></p>');
     expect(commentBodyAsHtml({ commentText: '<p><b>x</b></p>' })).toBe('<p><b>x</b></p>');
+  });
+});
+
+describe('commentBodyExcerpt', () => {
+  it('reads rich text as one line of plain text', () => {
+    expect(commentBodyExcerpt({ commentText: '<p>Check <b>this</b> &amp; that</p><p>next</p>' })).toBe(
+      'Check this & that next',
+    );
+  });
+
+  it('keeps plain-text bodies literal', () => {
+    expect(commentBodyExcerpt({ commentText: '<b>x</b>\nnext', commentFormat: 'text' })).toBe('<b>x</b> next');
+  });
+
+  it('shortens a long body and marks the cut', () => {
+    expect(commentBodyExcerpt({ commentText: 'one two three four', commentFormat: 'text' }, 8)).toBe('one two…');
+  });
+
+  it('returns an empty string for an empty body', () => {
+    expect(commentBodyExcerpt({ commentText: '<p></p>' })).toBe('');
   });
 });

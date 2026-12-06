@@ -1,5 +1,10 @@
+<script lang="ts">
+let bodyCount = 0;
+</script>
+
 <script setup lang="ts">
 import type { ComponentPublicInstance, PropType } from 'vue';
+import FormButton from '@superdoc/common/components/ui/FormButton.vue';
 import { useSuperDocI18n } from '../../composables/use-superdoc-i18n.js';
 import { useUiLang } from '../../composables/use-ui-lang.js';
 import { isFiniteNumber } from '../../helpers/is-finite-number.js';
@@ -40,6 +45,7 @@ const emit = defineEmits(['toggle-overflow']);
 const i18n = useSuperDocI18n();
 const { t } = i18n;
 const uiLang = useUiLang();
+const bodyId = `sd-comment-body-${++bodyCount}`;
 
 const TRACKED_CHANGE_PREVIEW_MAX_PX = 90;
 
@@ -67,6 +73,7 @@ const detailLineLabelFor = (line: TrackedChangeDetailLine) =>
       class="tracked-change"
       :class="bodyClass"
       :data-track-change-semantic-color-key="comment.semanticColorKey ?? undefined"
+      :id="bodyId"
       :ref="bodyRef"
     >
       <div v-if="comment.trackedChangeLabel">
@@ -120,10 +127,25 @@ const detailLineLabelFor = (line: TrackedChangeDetailLine) =>
       </div>
     </div>
     <slot v-else-if="editing" />
-    <div v-else class="comment" :lang="uiLang.documentText" :class="bodyClass" :ref="bodyRef" v-html="html"></div>
-    <div v-if="overflowToggle && !editing" class="show-more-toggle" @click.stop.prevent="emit('toggle-overflow')">
+    <div
+      v-else
+      class="comment"
+      :id="bodyId"
+      :lang="uiLang.documentText"
+      :class="bodyClass"
+      :ref="bodyRef"
+      v-html="html"
+    ></div>
+    <FormButton
+      v-if="overflowToggle && !editing"
+      variant="text"
+      class="show-more-toggle"
+      :aria-expanded="overflowToggle === 'less' ? 'true' : 'false'"
+      :aria-controls="bodyId"
+      @click.stop.prevent="emit('toggle-overflow')"
+    >
       {{ overflowToggle === 'more' ? t('comments.showMore') : t('comments.showLess') }}
-    </div>
+    </FormButton>
   </div>
 </template>
 
@@ -211,6 +233,10 @@ const detailLineLabelFor = (line: TrackedChangeDetailLine) =>
   padding-right: 4px;
 }
 .show-more-toggle {
+  display: block;
+  padding: 0;
+  font: inherit;
+  text-align: left;
   font-size: var(--sd-ui-comments-show-more-size, 12px);
   color: var(--sd-ui-action, #1355ff);
   cursor: pointer;
@@ -220,5 +246,9 @@ const detailLineLabelFor = (line: TrackedChangeDetailLine) =>
 }
 .show-more-toggle:hover {
   text-decoration: underline;
+}
+.show-more-toggle:focus-visible {
+  outline: 2px solid var(--sd-ui-focus-ring, var(--sd-ui-action, #1355ff));
+  outline-offset: 2px;
 }
 </style>

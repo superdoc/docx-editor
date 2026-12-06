@@ -33,6 +33,7 @@ export const comments = {
   rejectFailedStale: 'No se pudo rechazar este cambio porque la lista de revisión no está actualizada.',
   trackedChangeThread: 'Conversación sobre un cambio con seguimiento',
   commentThreadBy: 'Comentario de {name}',
+  commentThreadByExcerpt: 'Comentario de {name}: {excerpt}',
   commentThread: 'Hilo de comentarios',
   edit: 'Editar',
   delete: 'Eliminar',
@@ -47,6 +48,8 @@ export const comments = {
   reopen: 'Volver a abrir el comentario',
   internal: 'Interno',
   external: 'Externo',
+  visibilityMenu: 'Visibilidad del comentario: {visibility}',
+  sidebar: 'Comentarios',
   reviewItem: 'Elemento de revisión',
   analysingChanges: 'Analizando cambios… {done} de {total}',
 } satisfies Partial<Record<keyof typeof english, string>>;

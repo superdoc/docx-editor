@@ -1,2 +1,2 @@
-div.comments-dialog role="dialog" aria-label="Format: Merged cells"
+div.comments-dialog role="article" aria-label="Format: Merged cells"
   span.change-type "Format: Merged cells"

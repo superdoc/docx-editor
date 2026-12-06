@@ -1,2 +1,2 @@
-div.comments-dialog role="dialog" aria-label="Formatted: Font color: Red"
+div.comments-dialog role="article" aria-label="Formatted: Font color: Red"
   span.change-type "Formatted: Font color: Red"

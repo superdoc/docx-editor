@@ -4073,7 +4073,13 @@ const whiteboardInteractive = computed(() => whiteboardEnabled.value);
       </div>
     </div>
 
-    <div ref="rightSidebarRef" class="superdoc__right-sidebar right-sidebar" v-if="showCommentsSidebar">
+    <div
+      ref="rightSidebarRef"
+      class="superdoc__right-sidebar right-sidebar"
+      v-if="showCommentsSidebar"
+      role="complementary"
+      :aria-label="i18n.t('comments.sidebar')"
+    >
       <div class="floating-comments">
         <FloatingComments
           v-if="hasInitializedLocations"

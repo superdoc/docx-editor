@@ -25,3 +25,20 @@ export const isBlankCommentBody = (comment: { commentText?: unknown; commentForm
 
 export const commentBodyAsHtml = (comment: { commentText?: unknown; commentFormat?: CommentFormat }): string =>
   comment.commentFormat === 'text' ? commentTextToHtml(comment.commentText) : String(comment.commentText ?? '');
+
+const BLOCK_BOUNDARY = /<br\s*\/?>|<\/(?:p|div|li|h[1-6])>/gi;
+
+/**
+ * Plain-text start of a comment body, for naming its card for assistive technology.
+ * Parsed in an inert document, so markup in the body never runs or loads.
+ */
+export const commentBodyExcerpt = (
+  comment: { commentText?: unknown; commentFormat?: CommentFormat },
+  maxLength = 50,
+): string => {
+  const html = commentBodyAsHtml(comment).replace(BLOCK_BOUNDARY, ' ');
+  const text = (new DOMParser().parseFromString(html, 'text/html').body.textContent ?? '').replace(/\s+/g, ' ').trim();
+  const characters = Array.from(text);
+  if (characters.length <= maxLength) return text;
+  return `${characters.slice(0, maxLength).join('').trimEnd()}…`;
+};

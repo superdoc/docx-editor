@@ -31,6 +31,7 @@ export const comments = {
   rejectFailedStale: "Couldn't reject this change because the review list is stale.",
   trackedChangeThread: 'Tracked change discussion',
   commentThreadBy: 'Comment by {name}',
+  commentThreadByExcerpt: 'Comment by {name}: {excerpt}',
   commentThread: 'Comment thread',
   edit: 'Edit',
   delete: 'Delete',
@@ -45,6 +46,8 @@ export const comments = {
   reopen: 'Reopen comment',
   internal: 'Internal',
   external: 'External',
+  visibilityMenu: 'Comment visibility: {visibility}',
+  sidebar: 'Comments',
   reviewItem: 'Review item',
   analysingChanges: 'Analysing changes… {done} of {total}',
 };

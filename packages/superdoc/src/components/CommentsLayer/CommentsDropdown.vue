@@ -72,10 +72,14 @@ const close = () => {
   setOpen(false);
 };
 
-const dismiss = () => {
-  close();
+const focusTrigger = () => {
   const trigger = triggerRef.value?.querySelector<HTMLElement>('button');
   if (trigger?.isConnected) trigger.focus({ preventScroll: true });
+};
+
+const dismiss = () => {
+  close();
+  focusTrigger();
 };
 
 const updateMenuPosition = () => {
@@ -115,11 +119,21 @@ const sections = computed<MenuSection[]>(() => [
   },
 ]);
 
-const onOptionSelect = ({ id }: { id: string }) => {
+const onOptionSelect = async ({ id }: { id: string }) => {
   const option = props.options.find((candidate) => candidate.key === id);
   if (!option || option.disabled) return;
+  const focusWasInMenu = Boolean(menuEl.value?.contains(document.activeElement));
   emit('select', option.key, option);
   close();
+  if (!focusWasInMenu) return;
+  await nextTick();
+  restoreFocusDroppedByClosedMenu();
+};
+
+const restoreFocusDroppedByClosedMenu = () => {
+  const active = document.activeElement;
+  const focusMovedByHandler = Boolean(active && active !== document.body && active.isConnected);
+  if (!focusMovedByHandler) focusTrigger();
 };
 
 const hasIcon = (option: CommentsDropdownOption) => Boolean(option?.iconString) || Boolean(option?.icon);

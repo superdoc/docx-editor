@@ -1,2 +1,2 @@
-div.comments-dialog lang="pt-BR" role="dialog" aria-label="Formatado: Células mescladas"
+div.comments-dialog lang="pt-BR" role="article" aria-label="Formatado: Células mescladas"
   span.change-type "Formatado: Células mescladas"

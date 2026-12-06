@@ -33,6 +33,7 @@ export const comments = {
   rejectFailedStale: 'Não foi possível rejeitar esta alteração porque a lista de revisão está desatualizada.',
   trackedChangeThread: 'Discussão sobre alteração controlada',
   commentThreadBy: 'Comentário de {name}',
+  commentThreadByExcerpt: 'Comentário de {name}: {excerpt}',
   commentThread: 'Thread de comentários',
   edit: 'Editar',
   delete: 'Excluir',
@@ -47,6 +48,8 @@ export const comments = {
   reopen: 'Reabrir Comentário',
   internal: 'Interno',
   external: 'Externo',
+  visibilityMenu: 'Visibilidade do comentário: {visibility}',
+  sidebar: 'Comentários',
   reviewItem: 'Item de revisão',
   analysingChanges: 'Analisando alterações… {done} de {total}',
 } satisfies Partial<Record<keyof typeof english, string>>;

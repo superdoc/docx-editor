@@ -5,8 +5,9 @@
     "test": "playwright test"
   },
   "devDependencies": {
-    "@playwright/test": "catalog:",
     "@hocuspocus/server": "catalog:",
+    "@playwright/test": "catalog:",
+    "@vue/devtools-api": "6.6.4",
     "serve": "^14.2.0"
   }
 }

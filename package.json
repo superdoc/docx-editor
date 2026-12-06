@@ -9,7 +9,7 @@
     "test:bench": "VITEST_BENCH=true vp test run",
     "test:inspect": "NODE_OPTIONS=\"--inspect-brk=9229\" vp test --pool threads --no-file-parallelism",
     "test:all": "vp test run",
-    "test:superdoc": "vp test run --root ./packages/superdoc",
+    "test:superdoc": "vp test run --project \"*@superdoc\"",
     "test:slow": "pnpm --filter @superdoc/layout-tests run test:memory",
     "test:docx-privacy": "vp test run --config scripts/vitest.config.mts",
     "check:docx-privacy": "node scripts/check-docx-privacy.mts",

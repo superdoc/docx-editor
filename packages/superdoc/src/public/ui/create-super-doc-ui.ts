@@ -8,7 +8,7 @@ import { stepFontSize } from './font-size-steps.js';
 import { fileToDataUri, isSupportedImageFile } from '../../internal/toolbar/image-upload.js';
 import { createWatermarkController } from './watermark-controller.js';
 import { superDocI18nOf } from '../../core/i18n/instance-i18n.js';
-import { internalSurfaceOpenerOf } from '../../core/internal-surface-opener.js';
+import { internalSurfaceOpenerOf, internalWatermarkSurfaceOf } from '../../core/internal-surface-opener.js';
 import { FORMAT_PAINTER_SELECTION_READ_KEYS, selectionKey } from './format-painter-helpers.js';
 import {
   getV2TrackedChangeMutationImpact,
@@ -10299,6 +10299,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     getContainer: () => (superdoc.element ?? null) as HTMLElement | null,
     getStrings: () => superDocI18nOf(superdoc),
     openSurface: openWatermarkSurface ? (request) => openWatermarkSurface(request) as SurfaceHandle : null,
+    createSurfaceRuntime: internalWatermarkSurfaceOf(superdoc) ?? null,
   });
   documentResetHooks.push(watermark.close);
   documentModeChangeHooks.push(watermark.close);

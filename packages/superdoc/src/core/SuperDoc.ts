@@ -45,7 +45,8 @@ import { Whiteboard } from './whiteboard/Whiteboard';
 import { WhiteboardRenderer } from './whiteboard/WhiteboardRenderer';
 import { SurfaceManager } from './surface-manager.js';
 import { createDeprecatedEditorProxy, createWarnOnce, warnOnce } from '../helpers/deprecation.js';
-import { bindInternalSurfaceOpener } from './internal-surface-opener.js';
+import { bindInternalSurfaceOpener, bindInternalWatermarkSurface } from './internal-surface-opener.js';
+import { createWatermarkSurfaceRuntime } from '../components/surfaces/watermark-surface-runtime.js';
 import { isObjectRecord } from '../helpers/object-guards.js';
 import { normalizeTrackChangesConfig } from './helpers/normalize-track-changes-config.js';
 import { resolveV2DocxExportOptions } from './helpers/resolve-docx-export.js';
@@ -1081,6 +1082,7 @@ export class SuperDoc extends EventEmitter<SuperDocEventMap> {
       warnOnce: this.#warnDeprecatedOnce,
     });
     bindInternalSurfaceOpener(this, (request) => this.#surfaceManager.open(request));
+    bindInternalWatermarkSurface(this, createWatermarkSurfaceRuntime);
 
     this.#contentControlClickRoot = container;
     container.addEventListener('pointerdown', this.#handleContentControlPointerDown, true);

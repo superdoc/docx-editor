@@ -3,6 +3,7 @@ import { mount, flushPromises } from '@vue/test-utils';
 import { nextTick } from 'vue';
 import { SurfaceManager } from '../../core/surface-manager.js';
 import SurfaceHost from '../../components/surfaces/SurfaceHost.vue';
+import { createWatermarkSurfaceRuntime } from '../../components/surfaces/watermark-surface-runtime.js';
 import { createWatermarkController } from './watermark-controller.js';
 import { recordSurfaceText } from '../../test-support/surface-text.js';
 import { loadSuperDocI18n } from '../../core/i18n/create-i18n.js';
@@ -49,6 +50,7 @@ function harness(container?: HTMLElement, i18n?) {
     getContainer: () => container ?? null,
     ...(i18n ? { getStrings: () => i18n } : {}),
     openSurface: (request) => manager.open(request),
+    createSurfaceRuntime: createWatermarkSurfaceRuntime,
   });
   const model = () => manager.activeDialog.value?.props?.model;
   return { controller, manager, model, editor, watermarks, listeners, announce };
@@ -307,6 +309,56 @@ describe('watermark dialog workflow', () => {
     expect(second.watermarks.apply.mock.calls.filter(([, options]) => !options.dryRun)).toHaveLength(1);
     first.controller.destroy();
     second.controller.destroy();
+  });
+});
+
+describe('watermark dialog supplied by the host', () => {
+  function controllerWith(
+    createSurfaceRuntime: Parameters<typeof createWatermarkController>[0]['createSurfaceRuntime'],
+    editor: ReturnType<typeof harness>['editor'] | null = harness().editor,
+  ) {
+    const openSurface = vi.fn(() => ({ id: 'watermark', result: new Promise(() => {}), close: vi.fn() }));
+    const controller = createWatermarkController({
+      getEditor: () => editor,
+      getMode: () => 'editing',
+      getFonts: () => [],
+      openSurface: openSurface as never,
+      createSurfaceRuntime,
+    });
+    return { controller, openSurface };
+  }
+
+  it('renders the component the host supplies and releases it on destroy', () => {
+    const runtime = {
+      component: { name: 'HostWatermarkDialog' },
+      captureFocusReturn: vi.fn(() => async () => {}),
+      mount: vi.fn(),
+      announce: vi.fn(),
+      destroy: vi.fn(),
+    };
+    const create = vi.fn(() => runtime);
+    const { controller, openSurface } = controllerWith(create);
+
+    expect(controller.open()).toEqual({ ok: true });
+    expect(runtime.mount).toHaveBeenCalledOnce();
+    expect(openSurface).toHaveBeenCalledWith(expect.objectContaining({ mode: 'dialog', component: runtime.component }));
+    controller.destroy();
+    expect(runtime.destroy).toHaveBeenCalledOnce();
+  });
+
+  it('reports the operation unavailable without opening a surface when the host supplies no dialog', () => {
+    const { controller, openSurface } = controllerWith(null);
+
+    expect(controller.open()).toEqual({ ok: false, reason: 'operation-unavailable' });
+    expect(openSurface).not.toHaveBeenCalled();
+    expect(() => controller.destroy()).not.toThrow();
+  });
+
+  it('still reports not-ready first when there is no editor yet', () => {
+    const { controller, openSurface } = controllerWith(null, null);
+
+    expect(controller.open()).toEqual({ ok: false, reason: 'not-ready' });
+    expect(openSurface).not.toHaveBeenCalled();
   });
 });
 

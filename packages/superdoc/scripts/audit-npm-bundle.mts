@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import typescript from 'typescript';
 
-import { auditInternalVue } from './audit-internal-vue.mts';
+import { auditInternalVue, findPrivateVue } from './audit-internal-vue.mts';
 import { npmDistRoot as distRoot } from './build-output-paths.mts';
 import { auditEntryGzipBudgets } from './entry-closure-size.ts';
 
@@ -28,6 +28,13 @@ try {
 } catch (error) {
   failures.push(error instanceof Error ? error.message : String(error));
 }
+
+failures.push(
+  ...findPrivateVue(
+    ['ui', 'ui-react', 'ui-vue'].flatMap((name) => [`public/${name}.es.js`, `public/${name}.cjs`]),
+    { root: distRoot, typescript },
+  ),
+);
 
 for (const file of walkFiles(distRoot)) {
   const relative = path.relative(distRoot, file).split(path.sep).join('/');
@@ -72,14 +79,14 @@ for (const budget of [
 
 const staticClosureGzip = auditEntryGzipBudgets(distRoot, [
   { entry: 'superdoc.es.js', limitBytes: 484_500 },
-  { entry: 'public/ui.es.js', limitBytes: 164_000 },
-  { entry: 'public/ui-react.es.js', limitBytes: 166_500 },
-  { entry: 'public/ui-vue.es.js', limitBytes: 168_000 },
+  { entry: 'public/ui.es.js', limitBytes: 142_000 },
+  { entry: 'public/ui-react.es.js', limitBytes: 144_500 },
+  { entry: 'public/ui-vue.es.js', limitBytes: 145_500 },
   { entry: 'style.css', limitBytes: 25_500 },
   { entry: 'superdoc.cjs', limitBytes: 562_500 },
-  { entry: 'public/ui.cjs', limitBytes: 165_000 },
-  { entry: 'public/ui-react.cjs', limitBytes: 168_000 },
-  { entry: 'public/ui-vue.cjs', limitBytes: 169_000 },
+  { entry: 'public/ui.cjs', limitBytes: 143_500 },
+  { entry: 'public/ui-react.cjs', limitBytes: 146_000 },
+  { entry: 'public/ui-vue.cjs', limitBytes: 147_000 },
 ]);
 failures.push(...staticClosureGzip.failures);
 for (const summary of staticClosureGzip.summaries) console.log(`[audit-npm-bundle] ${summary}`);

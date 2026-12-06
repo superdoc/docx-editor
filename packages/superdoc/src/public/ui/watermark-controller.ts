@@ -7,7 +7,7 @@ import type {
   WatermarkInput,
 } from '@superdoc/document-api';
 import type { SurfaceHandle, SurfaceRequest } from '../../core/types/index.js';
-import { createWatermarkSurfaceRuntime } from '../../components/surfaces/watermark-surface-runtime.js';
+import type { CreateWatermarkSurfaceRuntime } from '../../core/internal-surface-opener.js';
 import type { BrowserDocumentApi } from '../browser-document-api.js';
 import type { FontFamilyOption, WatermarkHandle, WorkflowActionResult } from './types.js';
 import { ENGLISH_WATERMARK_STRINGS, type WatermarkStrings } from './watermark-strings.js';
@@ -43,6 +43,11 @@ interface WatermarkControllerOptions {
   getContainer?(): HTMLElement | null;
   getStrings?(): WatermarkStrings | undefined;
   openSurface: ((request: SurfaceRequest) => SurfaceHandle) | null;
+  /**
+   * Supplies the built-in dialog. The full SuperDoc provides it, so this
+   * controller, and `superdoc/ui` with it, never imports the Vue dialog.
+   */
+  createSurfaceRuntime: CreateWatermarkSurfaceRuntime | null;
   announce?(message: string): void;
 }
 
@@ -96,13 +101,13 @@ function failureMessage(error: unknown, t: WatermarkStrings['t']): string {
 let titleSequence = 0;
 
 export function createWatermarkController(options: WatermarkControllerOptions): WatermarkHandle & { destroy(): void } {
-  const surface = createWatermarkSurfaceRuntime(options.getContainer);
+  const surface = options.createSurfaceRuntime?.(options.getContainer) ?? null;
   const strings = (): WatermarkStrings => options.getStrings?.() ?? ENGLISH_WATERMARK_STRINGS;
   const t: WatermarkStrings['t'] = (key, params) => strings().t(key, params);
   const workflowOptions = {
     ...options,
     announce: (message: string) => {
-      surface.announce(message, strings().lang);
+      surface?.announce(message, strings().lang);
       options.announce?.(message);
     },
   };
@@ -123,7 +128,7 @@ export function createWatermarkController(options: WatermarkControllerOptions): 
     if (!editor) return { ok: false, reason: 'not-ready' };
     if (!editor.doc?.watermarks?.list || !editor.doc.sections?.list)
       return { ok: false, reason: 'document-api-unavailable' };
-    if (!options.openSurface || !editor.doc.watermarks.apply || !editor.host?.watermarkPreview) {
+    if (!options.openSurface || !surface || !editor.doc.watermarks.apply || !editor.host?.watermarkPreview) {
       return { ok: false, reason: 'operation-unavailable' };
     }
     const generation = ++openGeneration;
@@ -166,7 +171,7 @@ export function createWatermarkController(options: WatermarkControllerOptions): 
     destroy() {
       destroyed = true;
       close();
-      surface.destroy();
+      surface?.destroy();
     },
   };
 }

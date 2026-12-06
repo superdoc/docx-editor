@@ -23,6 +23,26 @@ describe('controller against a partial host', () => {
     await expect(ui.commands.executeAsync('bold')).resolves.toBe(false);
   });
 
+  it('offers the built-in Watermark dialog only through a full SuperDoc', () => {
+    let opened = 0;
+    const ui = createSuperDocUI({
+      superdoc: {
+        activeEditor: {
+          editorVersion: 2,
+          doc: { watermarks: { list() {}, apply() {} }, sections: { list() {} } },
+          host: { watermarkPreview() {} },
+        },
+        openSurface: () => {
+          opened += 1;
+          return { id: 'watermark', result: new Promise(() => {}), close() {} };
+        },
+      } as never,
+    });
+
+    expect(ui.watermark.open()).toEqual({ ok: false, reason: 'operation-unavailable' });
+    expect(opened).toBe(0);
+  });
+
   it('answers slice reads', () => {
     const ui = mountPartialHost();
 

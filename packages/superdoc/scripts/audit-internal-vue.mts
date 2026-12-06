@@ -7,8 +7,21 @@ export interface AuditInternalVueOptions {
   typescript: typeof ts;
 }
 
-export function auditInternalVue(entries: string[], { vueEntries = [], typescript }: AuditInternalVueOptions): number {
-  const entryFiles = new Set(vueEntries);
+/**
+ * Text found only in SuperDoc's private Vue runtime, which every compiled
+ * SuperDoc Vue component imports its render helpers from, or in a compiled
+ * Vue single-file component itself.
+ */
+export const PRIVATE_VUE_FINGERPRINTS = [
+  { name: "SuperDoc's private Vue runtime", text: 'SuperDoc rendering runtime is unavailable' },
+  { name: 'a compiled Vue component', text: '__vccOpts' },
+] as const;
+
+function walkReachableFiles(
+  entries: string[],
+  typescript: typeof ts,
+  inspect: (file: string, source: string, specifiers: string[]) => void,
+): number {
   const visited = new Set<string>();
   function visit(file: string): void {
     if (visited.has(file)) return;
@@ -31,10 +44,8 @@ export function auditInternalVue(entries: string[], { vueEntries = [], typescrip
       typescript.forEachChild(node, collect);
     }
     collect(parsed);
+    inspect(file, source, specifiers);
     for (const specifier of specifiers) {
-      if (/^(?:vue(?:\/|$)|@vue\/)/.test(specifier) && !entryFiles.has(file)) {
-        throw new Error(`Internal UI chunk imports external Vue: ${file} -> ${specifier}`);
-      }
       if (!specifier.startsWith('.')) continue;
       let target = path.resolve(path.dirname(file), specifier);
       if (/\.d\.[cm]?ts$/.test(file) && !fs.existsSync(target)) target = target.replace(/\.js$/, '.d.ts');
@@ -43,4 +54,39 @@ export function auditInternalVue(entries: string[], { vueEntries = [], typescrip
   }
   for (const entry of entries) visit(entry);
   return visited.size;
+}
+
+export function auditInternalVue(entries: string[], { vueEntries = [], typescript }: AuditInternalVueOptions): number {
+  const entryFiles = new Set(vueEntries);
+  return walkReachableFiles(entries, typescript, (file, _source, specifiers) => {
+    for (const specifier of specifiers) {
+      if (/^(?:vue(?:\/|$)|@vue\/)/.test(specifier) && !entryFiles.has(file)) {
+        throw new Error(`Internal UI chunk imports external Vue: ${file} -> ${specifier}`);
+      }
+    }
+  });
+}
+
+/**
+ * Lists every file reachable from a framework-independent entry that carries
+ * SuperDoc's private Vue runtime or a compiled Vue component. Entries are
+ * relative to `root` and walked separately, so each failure names the entry
+ * that reaches the file.
+ */
+export function findPrivateVue(
+  entries: string[],
+  { root, typescript }: { root: string; typescript: typeof ts },
+): string[] {
+  const display = (file: string) => path.relative(root, file).split(path.sep).join('/');
+  const failures: string[] = [];
+  for (const entry of entries) {
+    walkReachableFiles([path.join(root, entry)], typescript, (file, source) => {
+      for (const fingerprint of PRIVATE_VUE_FINGERPRINTS) {
+        if (source.includes(fingerprint.text)) {
+          failures.push(`${entry} reaches ${display(file)}, which contains ${fingerprint.name}`);
+        }
+      }
+    });
+  }
+  return failures;
 }

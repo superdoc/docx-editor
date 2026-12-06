@@ -10,7 +10,7 @@ describe('warnUiIconOverrides', () => {
   let warn: ReturnType<typeof vi.spyOn>;
 
   const warnFor = (ui: unknown, isDebug?: boolean): void => warnUiIconOverrides({ ui, isDebug });
-  const messages = (): string[] => warn.mock.calls.map(([message]) => String(message));
+  const messages = (): string[] => warn.mock.calls.map(([message]: unknown[]) => String(message));
 
   beforeEach(async () => {
     vi.resetModules();

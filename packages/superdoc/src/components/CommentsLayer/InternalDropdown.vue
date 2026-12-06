@@ -94,7 +94,7 @@ onMounted(() => {
           aria-haspopup="menu"
           :aria-expanded="open ? 'true' : 'false'"
           :aria-disabled="isDisabled ? 'true' : undefined"
-          :aria-label="t('comments.visibilityMenu', { visibility: getState })"
+          :aria-label="t('comments.visibilityMenu', { visibility: getState ?? '' })"
         >
           <span class="sd-active-icon" aria-hidden="true" v-html="activeIcon"></span>
           <span class="sd-option-state">{{ getState }}</span>

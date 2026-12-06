@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vite-plus/test';
 import { mount, type VueWrapper } from '@vue/test-utils';
 import { h } from 'vue';
+import { globalPropertiesWith } from '../../test-support/global-properties.js';
 import CommentCollapsedReplies from './CommentCollapsedReplies.vue';
 import { SUPERDOC_I18N_KEY } from '../../composables/use-superdoc-i18n.js';
 import { ENGLISH_I18N, loadSuperDocI18n } from '../../core/i18n/create-i18n.js';
@@ -19,7 +20,10 @@ function mountReplies(i18n = ENGLISH_I18N) {
     },
     {
       attachTo: document.body,
-      global: { provide: { [SUPERDOC_I18N_KEY]: i18n }, config: { globalProperties: { $superdoc: { config: {} } } } },
+      global: {
+        provide: { [SUPERDOC_I18N_KEY]: i18n },
+        config: { globalProperties: globalPropertiesWith({ $superdoc: { config: {} } }) },
+      },
     },
   );
   return wrapper;

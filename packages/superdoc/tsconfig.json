@@ -1,7 +1,7 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
-    "lib": ["ES2020", "ES2022.Error", "DOM"],
+    "lib": ["ES2020", "ES2021.WeakRef", "ES2022.Error", "DOM"],
     "allowJs": false,
     "declaration": true,
     "emitDeclarationOnly": true,

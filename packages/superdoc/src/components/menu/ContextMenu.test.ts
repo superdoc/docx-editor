@@ -61,7 +61,7 @@ describe('ContextMenu view', () => {
   it('renders contract sections with shortcut text, disabled state and document language', async () => {
     const menu = await mountMenu({ i18n: { locale: 'fr', lang: 'fr', lookup: () => undefined } });
     expect(menu.attributes('lang')).toBe('fr');
-    expect(menu.get('[data-sd-context-menu-section="clipboard"]').exists()).toBe(true);
+    expect(menu.find('[data-sd-context-menu-section="clipboard"]').exists()).toBe(true);
     expect(menu.get('[data-sd-context-menu-item="copy"]').text()).toContain('Ctrl+C');
     expect(menu.get('[data-sd-context-menu-item="paste"]').attributes('aria-disabled')).toBe('true');
     expect(menu.get('[data-sd-context-menu-item="quote"]').attributes('lang')).toBe('');

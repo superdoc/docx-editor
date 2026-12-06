@@ -43,12 +43,16 @@ function readTestTypeCheckConfig(): TestTypeCheckConfig {
   return JSON.parse(readFileSync(path.join(packageRoot, 'tsconfig.test.json'), 'utf8'));
 }
 
-function testTypeCheckProgramFiles(): string[] {
-  const configPath = path.join(packageRoot, 'tsconfig.test.json');
+function parseConfig(name: string) {
+  const configPath = path.join(packageRoot, name);
   const { config } = ts.readConfigFile(configPath, ts.sys.readFile);
-  return ts
-    .parseJsonConfigFileContent(config, ts.sys, packageRoot, undefined, configPath)
-    .fileNames.map((file) => path.relative(packageRoot, file).split(path.sep).join('/'));
+  return ts.parseJsonConfigFileContent(config, ts.sys, packageRoot, undefined, configPath);
+}
+
+function testTypeCheckProgramFiles(): string[] {
+  return parseConfig('tsconfig.test.json').fileNames.map((file) =>
+    path.relative(packageRoot, file).split(path.sep).join('/'),
+  );
 }
 
 describe('tsconfig.test.json', () => {
@@ -63,10 +67,11 @@ describe('tsconfig.test.json', () => {
     expect(config.extends).toBe('./tsconfig.vue.json');
   });
 
-  it('uses exactly the Vue config libraries plus DOM.Iterable and ES2021.WeakRef', () => {
-    const vueConfig = JSON.parse(readFileSync(path.join(packageRoot, 'tsconfig.vue.json'), 'utf8'));
-    const expectedLibraries = [...vueConfig.compilerOptions.lib, 'DOM.Iterable', 'ES2021.WeakRef'];
-    expect([...config.compilerOptions.lib].sort()).toEqual(expectedLibraries.sort());
+  it('includes WeakRef in Vue and adds only DOM.Iterable for tests', () => {
+    const vueLibraries = parseConfig('tsconfig.vue.json').options.lib ?? [];
+    const testLibraries = parseConfig('tsconfig.test.json').options.lib ?? [];
+    expect(vueLibraries).toContain('lib.es2021.weakref.d.ts');
+    expect([...testLibraries].sort()).toEqual([...vueLibraries, 'lib.dom.iterable.d.ts'].sort());
   });
 
   it('includes every test by glob, so a new test is checked unless it is excluded by name', () => {

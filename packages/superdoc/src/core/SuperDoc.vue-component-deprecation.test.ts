@@ -45,7 +45,9 @@ function watermarkEditor() {
 let warn: ReturnType<typeof vi.spyOn>;
 
 const deprecationWarnings = () =>
-  warn.mock.calls.filter(([message]) => typeof message === 'string' && message.includes(OPEN_SURFACE_COMPONENT));
+  warn.mock.calls.filter(
+    ([message]: unknown[]) => typeof message === 'string' && message.includes(OPEN_SURFACE_COMPONENT),
+  );
 
 beforeEach(() => {
   warn = vi.spyOn(console, 'warn').mockImplementation(() => {});

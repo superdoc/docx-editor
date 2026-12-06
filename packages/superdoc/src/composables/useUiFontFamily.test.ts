@@ -4,15 +4,16 @@ import { mount } from '@vue/test-utils';
 import { CONFIGURED_UI_FONT_FAMILY_KEY, useUiFontFamily } from './useUiFontFamily.js';
 
 function mountFontFamily(provided?: { value: string | undefined }) {
-  let result: ReturnType<typeof useUiFontFamily> | null = null;
+  const probe: { result?: ReturnType<typeof useUiFontFamily> } = {};
   const Probe = defineComponent({
     setup() {
-      result = useUiFontFamily();
+      probe.result = useUiFontFamily();
       return () => h('div');
     },
   });
   mount(Probe, { global: { provide: provided ? { [CONFIGURED_UI_FONT_FAMILY_KEY]: provided.value } : {} } });
-  return result;
+  if (!probe.result) throw new Error('Font family probe did not mount');
+  return probe.result;
 }
 
 describe('useUiFontFamily', () => {
@@ -31,6 +32,6 @@ describe('useUiFontFamily', () => {
   });
 
   it('lets CSS decide outside a SuperDoc app', () => {
-    expect(mountFontFamily()?.configuredUiFontFamily).toBeUndefined();
+    expect(mountFontFamily().configuredUiFontFamily).toBeUndefined();
   });
 });

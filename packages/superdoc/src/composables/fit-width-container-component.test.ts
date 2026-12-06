@@ -1,3 +1,4 @@
+import { globalPropertiesWith } from '../test-support/global-properties.js';
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { createPinia } from 'pinia';
@@ -100,7 +101,7 @@ async function mountFitWidth({
     attachTo: canvas,
     global: {
       plugins: [pinia],
-      config: { globalProperties: { $superdoc: superdoc } },
+      config: { globalProperties: globalPropertiesWith({ $superdoc: superdoc }) },
       stubs: {
         SurfaceHost: true,
         FloatingComments: true,

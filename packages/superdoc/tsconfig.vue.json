@@ -4,8 +4,7 @@
     "noEmit": true,
     "declaration": false,
     "emitDeclarationOnly": false,
-    "composite": false,
-    "lib": ["ES2020", "ES2022.Error", "DOM"]
+    "composite": false
   },
   "include": ["src/vite-env.d.ts", "src/**/*.vue"],
   "exclude": ["**/*.test.vue", "**/*.spec.vue", "**/__tests__/**"]

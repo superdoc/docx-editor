@@ -67,7 +67,7 @@ let reportedSeparateVue = false;
 function reportSeparateVueCopy(): void {
   if (reportedSeparateVue) return;
   const instance = getCurrentInstance();
-  if (!instance || instance.scope instanceof EffectScope) return;
+  if (!instance || ('scope' in instance && instance.scope instanceof EffectScope)) return;
   reportedSeparateVue = true;
   const appVersion: string | undefined = instance.appContext.app?.version;
   const appVue = appVersion ? `Vue ${appVersion}` : 'another copy of Vue';

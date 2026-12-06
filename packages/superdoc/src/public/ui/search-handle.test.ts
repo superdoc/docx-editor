@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import { createSearchHandle, SEARCH_REFRESH_DELAY_MS, type SearchCommandState } from './search-handle.js';
 import { SUPERDOC_UI_REASONS } from './reasons.js';
+import { searchIsPending } from '../../core/internal-search-progress.js';
 import type { SearchSnapshot, SnapshotSubscribable, Subscribable } from './types.js';
 
 function deferred<T>() {
@@ -205,6 +206,32 @@ describe('createSearchHandle', () => {
     await pending.promise;
     await Promise.resolve();
     expect(search.getSnapshot()).toMatchObject({ query: 'new', total: 1, canReplace: true });
+  });
+
+  it('tells the built-in Find surface while its latest query is still running', async () => {
+    const { env, search } = setup();
+    const pending = deferred<unknown>();
+    env.editSearch = shellSearch(() => pending.promise);
+    expect(searchIsPending(search)).toBe(false);
+    search.find('new');
+    expect(searchIsPending(search)).toBe(true);
+    pending.resolve({ query: 'new', total: 0, activeIndex: -1 });
+    await pending.promise;
+    await Promise.resolve();
+    expect(searchIsPending(search)).toBe(false);
+  });
+
+  it('stops reporting a query as running once it rejects', async () => {
+    const { env, search } = setup();
+    const pending = deferred<unknown>();
+    env.editSearch = { query: vi.fn(() => pending.promise), getState: vi.fn(() => null) };
+    search.find('new');
+    expect(searchIsPending(search)).toBe(true);
+    pending.reject(new Error('search failed'));
+    await pending.promise.catch(() => {});
+    await Promise.resolve();
+    expect(searchIsPending(search)).toBe(false);
+    expect(search.getSnapshot()).toMatchObject({ available: false, reason: SUPERDOC_UI_REASONS.searchUnavailable });
   });
 
   it('drops a fallback result that lands after close', async () => {

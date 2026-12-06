@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted, computed } from 'vue';
+import { ref, onMounted, onBeforeUnmount, computed, watch } from 'vue';
 import type { PropType } from 'vue';
 import type { FindReplaceHandle, SurfaceComponentProps, SurfaceMode, SurfaceRequest } from '../../core/types/index.js';
 import { useUiLang } from '../../composables/use-ui-lang.js';
@@ -14,6 +14,7 @@ const props = defineProps({
   resolve: { type: Function as PropType<SurfaceComponentProps['resolve']>, default: () => {} },
   close: { type: Function as PropType<SurfaceComponentProps['close']>, default: () => {} },
   findReplace: { type: Object as PropType<FindReplaceHandle>, required: true },
+  isSearchSettled: { type: Function as PropType<() => boolean>, default: () => true },
 });
 
 const uiLang = useUiLang();
@@ -39,6 +40,36 @@ const showReplaceControls = computed(
 );
 const showRegexToggle = computed(() => props.findReplace.regexSupported?.value === true);
 const searchErrorText = computed(() => props.findReplace.searchError?.value ?? null);
+
+const MATCH_STATUS_QUIET_PERIOD_MS = 500;
+const visibleMatchLabel = computed(() =>
+  props.findReplace.findQuery.value && !searchErrorText.value ? props.findReplace.matchLabel.value : '',
+);
+const searchSettled = computed(() => props.isSearchSettled());
+const matchStatus = ref('');
+let matchStatusTimer: ReturnType<typeof setTimeout> | undefined;
+function announceSettledMatchLabel() {
+  clearTimeout(matchStatusTimer);
+  matchStatusTimer = setTimeout(() => {
+    if (searchSettled.value) matchStatus.value = visibleMatchLabel.value;
+  }, MATCH_STATUS_QUIET_PERIOD_MS);
+}
+function clearStatusAndAnnounceNewSearch() {
+  matchStatus.value = '';
+  announceSettledMatchLabel();
+}
+watch(
+  () => [
+    props.findReplace.findQuery.value,
+    props.findReplace.caseSensitive.value,
+    props.findReplace.ignoreDiacritics.value,
+    props.findReplace.regex.value,
+  ],
+  clearStatusAndAnnounceNewSearch,
+  { immediate: true },
+);
+watch([visibleMatchLabel, searchSettled], announceSettledMatchLabel);
+onBeforeUnmount(() => clearTimeout(matchStatusTimer));
 
 function handleFindKeydown(e: KeyboardEvent) {
   if (e.key === 'Enter' && !e.shiftKey) {
@@ -138,9 +169,7 @@ onMounted(() => {
           :aria-label="findReplace.texts.findAriaLabel"
           @keydown="handleFindKeydown"
         />
-        <span v-if="findReplace.findQuery.value && !searchErrorText" class="sd-find-replace__count">{{
-          findReplace.matchLabel.value
-        }}</span>
+        <span v-if="visibleMatchLabel" class="sd-find-replace__count" aria-hidden="true">{{ visibleMatchLabel }}</span>
         <FormButton
           variant="text"
           class="sd-find-replace__btn sd-find-replace__btn--toggle"
@@ -252,6 +281,8 @@ onMounted(() => {
       </div>
     </div>
 
+    <span class="sd-find-replace__status" role="status" aria-live="polite" aria-atomic="true">{{ matchStatus }}</span>
+
     <div v-if="searchErrorText" class="sd-find-replace__error" role="alert">
       <span v-if="showReplaceControls" class="sd-find-replace__row-indent" aria-hidden="true"></span>
       <span class="sd-find-replace__error-text">{{ searchErrorText }}</span>
@@ -331,6 +362,19 @@ onMounted(() => {
   background: transparent;
   border: none;
   outline: none;
+}
+
+.sd-find-replace__status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .sd-find-replace__count {

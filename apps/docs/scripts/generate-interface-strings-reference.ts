@@ -7,6 +7,7 @@ import { uiStrings, type UiStrings } from '../../../shared/common/ui-strings/ind
 const outputPath = resolve(dirname(fileURLToPath(import.meta.url)), '../generated/interface-strings.md');
 
 const AREA_TITLES: Readonly<Record<keyof UiStrings, string>> = {
+  announcements: 'Screen reader announcements',
   bookmark: 'Bookmarks',
   cellBackground: 'Cell background',
   collaborators: 'Collaborators',

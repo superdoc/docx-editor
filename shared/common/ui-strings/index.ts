@@ -1,3 +1,4 @@
+import { announcements } from './announcements.js';
 import { bookmark } from './bookmark.js';
 import { cellBackground } from './cellBackground.js';
 import { collaborators } from './collaborators.js';
@@ -25,6 +26,7 @@ import { untrackedTableChange } from './untrackedTableChange.js';
 import { watermark } from './watermark.js';
 
 export const uiStrings = {
+  announcements,
   bookmark,
   cellBackground,
   collaborators,

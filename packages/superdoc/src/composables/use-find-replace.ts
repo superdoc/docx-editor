@@ -1,9 +1,10 @@
-import { ref, computed, watch, type Ref } from 'vue';
+import { ref, computed, watch, toRaw, type Ref } from 'vue';
 import { markRawComponent } from '../helpers/mark-raw-component.js';
 import { isThenable } from '../helpers/object-guards.js';
 import { createReplaceContinuation } from './replace-continuation.js';
 import type { SurfaceManager } from '../core/surface-manager.js';
 import { ENGLISH_I18N, type SuperDocTranslate } from '../core/i18n/create-i18n.js';
+import { searchIsPending } from '../core/internal-search-progress.js';
 import type {
   Editor,
   FindReplaceConfig,
@@ -116,6 +117,8 @@ export function useFindReplace({
   const ignoreDiacriticsSupported = ref(false);
   const regexSupported = ref(false);
   const searchError = ref<string | null>(null);
+  const matchCountIsCurrent = ref(false);
+  let searchAwaitingResult = false;
 
   let currentTexts = defaultTexts;
 
@@ -154,9 +157,17 @@ export function useFindReplace({
     searchError.value = slice.reason === 'search-invalid-pattern' ? currentTexts.invalidPatternLabel : null;
   }
 
+  function markSearchStale() {
+    matchCountIsCurrent.value = false;
+    searchAwaitingResult = false;
+  }
+
   function runSearch() {
     const search = currentSearch;
-    if (!search) return;
+    if (!search) {
+      matchCountIsCurrent.value = true;
+      return;
+    }
     if (!findQuery.value) {
       try {
         search.clear();
@@ -164,6 +175,7 @@ export function useFindReplace({
       matchCount.value = 0;
       activeMatchIndex.value = -1;
       searchError.value = null;
+      matchCountIsCurrent.value = true;
       return;
     }
     try {
@@ -178,6 +190,8 @@ export function useFindReplace({
           : search.search(findQuery.value, { ...commonOptions, includeDeletedText: includeTrackedDeletions });
       applySlice(slice);
     } catch {}
+    searchAwaitingResult = searchIsPending(toRaw(search));
+    matchCountIsCurrent.value = !searchAwaitingResult;
   }
 
   function debouncedSearch() {
@@ -186,15 +200,11 @@ export function useFindReplace({
   }
 
   watch(findQuery, () => {
+    markSearchStale();
     if (isOpen.value) debouncedSearch();
   });
-  watch(caseSensitive, () => {
-    if (isOpen.value) runSearch();
-  });
-  watch(ignoreDiacritics, () => {
-    if (isOpen.value) runSearch();
-  });
-  watch(regex, () => {
+  watch([caseSensitive, ignoreDiacritics, regex], () => {
+    markSearchStale();
     if (isOpen.value) runSearch();
   });
 
@@ -275,6 +285,10 @@ export function useFindReplace({
     try {
       applySlice(currentSearch.getSnapshot());
     } catch {}
+    if (searchAwaitingResult && !searchIsPending(toRaw(currentSearch))) {
+      searchAwaitingResult = false;
+      matchCountIsCurrent.value = true;
+    }
   }
 
   function startPolling() {
@@ -302,6 +316,7 @@ export function useFindReplace({
     canReplaceState.value = true;
     canReplaceAllState.value = true;
     replacePending.value = false;
+    markSearchStale();
   }
 
   function resolveConfig(): ResolvedFindReplaceConfig {
@@ -646,7 +661,7 @@ export function useFindReplace({
           component: markRawComponent(FindReplacePopover),
           closeOnEscape: true,
           floating: floatingOptions,
-          props: { findReplace: handle },
+          props: { findReplace: handle, isSearchSettled: () => matchCountIsCurrent.value },
         });
       }
 

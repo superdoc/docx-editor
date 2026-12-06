@@ -1,5 +1,6 @@
 import { isFiniteNumber } from '../../helpers/is-finite-number.js';
 import { isObjectRecord, isPlainObject } from '../../helpers/object-guards.js';
+import { bindSearchPendingReader } from '../../core/internal-search-progress.js';
 import { hostMethod, isPromiseLike, safeCall } from './command-results.js';
 import { SUPERDOC_UI_REASONS } from './reasons.js';
 import type {
@@ -164,6 +165,7 @@ export function createSearchHandle(deps: SearchHandleDeps): SearchHandleControll
 
   let searchRequestGeneration = 0;
   let pendingFallbackGeneration: number | null = null;
+  let failedSearchGeneration: number | null = null;
   let completedFallbackSearch: SearchFacade | null = null;
   let shellFallbackOutstanding = false;
   let searchRefreshTimer: ReturnType<typeof setTimeout> | null = null;
@@ -446,6 +448,7 @@ export function createSearchHandle(deps: SearchHandleDeps): SearchHandleControll
             () => {
               if (generation !== searchRequestGeneration) return;
               shellFallbackOutstanding = false;
+              failedSearchGeneration = generation;
               markSearchUnavailable();
             },
           );
@@ -522,6 +525,10 @@ export function createSearchHandle(deps: SearchHandleDeps): SearchHandleControll
       return settleEditCommandReplacement(result);
     },
   };
+  bindSearchPendingReader(
+    handle,
+    () => pendingFallbackGeneration === searchRequestGeneration && failedSearchGeneration !== searchRequestGeneration,
+  );
 
   const refreshOpenSession = (scheduledGeneration: number): void => {
     searchRefreshTimer = null;
@@ -557,6 +564,7 @@ export function createSearchHandle(deps: SearchHandleDeps): SearchHandleControll
         () => {
           if (generation !== searchRequestGeneration || deps.isDisposed()) return;
           releaseRefreshShellSearch = null;
+          failedSearchGeneration = generation;
           markSearchUnavailable();
         },
       );

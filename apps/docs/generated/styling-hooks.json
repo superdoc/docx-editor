@@ -215,7 +215,8 @@
         ".sd-find-replace__nav--actions",
         ".sd-find-replace__row",
         ".sd-find-replace__row-indent",
-        ".sd-find-replace__search-icon"
+        ".sd-find-replace__search-icon",
+        ".sd-find-replace__status"
       ]
     },
     {

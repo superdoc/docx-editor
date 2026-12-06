@@ -23,6 +23,7 @@ import { editor } from './editor.js';
 import { trackChanges } from './trackChanges.js';
 import { common } from './common.js';
 import { styles } from './styles.js';
+import { announcements } from './announcements.js';
 import type { LocaleMessages } from '../types.js';
 
 export const es = {
@@ -51,4 +52,5 @@ export const es = {
   trackChanges,
   common,
   styles,
+  announcements,
 } satisfies LocaleMessages;

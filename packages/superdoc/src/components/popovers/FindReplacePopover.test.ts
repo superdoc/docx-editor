@@ -3,10 +3,19 @@ import { mount } from '@vue/test-utils';
 import { nextTick, ref, computed } from 'vue';
 import FindReplacePopover from './FindReplacePopover.vue';
 import { surfaceRequest } from '../../test-support/surface-request.js';
-import type { FindReplaceHandle, ResolvedFindReplaceTexts } from '../../core/types/index.js';
+import type {
+  DirectSurfaceRequest,
+  FindReplaceHandle,
+  ResolvedFindReplaceTexts,
+  SurfaceHandle,
+  SurfaceRequest,
+} from '../../core/types/index.js';
 import { ENGLISH_I18N, loadSuperDocI18n, type SuperDocI18n } from '../../core/i18n/create-i18n.js';
 import { SUPERDOC_I18N_KEY } from '../../composables/use-superdoc-i18n.js';
 import { iconOverridesKey, normalizeIconOverrides } from '@superdoc/common/icons/registry';
+import { useFindReplace } from '../../composables/use-find-replace.js';
+import { createSearchHandle } from '../../public/ui/search-handle.js';
+import type { SearchSnapshot, SnapshotSubscribable, Subscribable } from '../../public/ui/types.js';
 
 const DEFAULT_TEXTS: ResolvedFindReplaceTexts = {
   findPlaceholder: 'Find',
@@ -436,5 +445,238 @@ describe('FindReplacePopover — icons', () => {
     expect(icons[1].classes()).toContain('sd-find-replace__search-icon');
     expect(icons[0].classes()).toContain('sd-find-replace__expander-icon');
     wrapper.unmount();
+  });
+});
+
+describe('FindReplaceSurface — match count status', () => {
+  it('keeps an empty status region ready and announces the count once typing pauses', async () => {
+    vi.useFakeTimers();
+    try {
+      const handle = createHandle();
+      const wrapper = mountSurface(handle);
+      const status = wrapper.get('[role="status"]');
+      expect(status.attributes('aria-live')).toBe('polite');
+      expect(status.attributes('aria-atomic')).toBe('true');
+      expect(status.text()).toBe('');
+      expect(wrapper.get('.sd-find-replace__count').attributes('aria-hidden')).toBe('true');
+      vi.advanceTimersByTime(500);
+      await nextTick();
+      expect(status.text()).toBe('1 of 16');
+
+      handle.findQuery.value = 'Lor';
+      handle.matchCount.value = 20;
+      await nextTick();
+      vi.advanceTimersByTime(200);
+      handle.matchCount.value = 0;
+      handle.searchError.value = null;
+      await nextTick();
+      handle.matchCount.value = 3;
+      await nextTick();
+      vi.advanceTimersByTime(499);
+      await nextTick();
+      expect(status.text()).toBe('');
+      expect(wrapper.get('.sd-find-replace__count').text()).toBe('1 of 3');
+      vi.advanceTimersByTime(1);
+      await nextTick();
+      expect(status.text()).toBe('1 of 3');
+
+      handle.findQuery.value = '';
+      await nextTick();
+      vi.advanceTimersByTime(500);
+      await nextTick();
+      expect(status.text()).toBe('');
+      expect(wrapper.find('.sd-find-replace__count').exists()).toBe(false);
+      wrapper.unmount();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('announces a second search that reads the same as the first', async () => {
+    vi.useFakeTimers();
+    try {
+      const handle = createHandle({
+        handle: { matchLabel: computed(() => 'No results'), hasMatches: computed(() => false) },
+      });
+      handle.findQuery.value = 'zzz';
+      const wrapper = mountSurface(handle);
+      const status = wrapper.get('[role="status"]');
+      vi.advanceTimersByTime(500);
+      await nextTick();
+      expect(status.text()).toBe('No results');
+
+      handle.findQuery.value = 'qqq';
+      await nextTick();
+      expect(status.text()).toBe('');
+      vi.advanceTimersByTime(500);
+      await nextTick();
+      expect(status.text()).toBe('No results');
+      wrapper.unmount();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('drops a pending status when the query changes before it is written', async () => {
+    vi.useFakeTimers();
+    try {
+      const handle = createHandle();
+      const wrapper = mountSurface(handle);
+      const status = wrapper.get('[role="status"]');
+      vi.advanceTimersByTime(500);
+      await nextTick();
+
+      handle.matchCount.value = 5;
+      await nextTick();
+      vi.advanceTimersByTime(450);
+      handle.findQuery.value = 'Lorem ip';
+      await nextTick();
+      vi.advanceTimersByTime(100);
+      await nextTick();
+      expect(status.text()).toBe('');
+
+      handle.matchCount.value = 2;
+      await nextTick();
+      vi.advanceTimersByTime(500);
+      await nextTick();
+      expect(status.text()).toBe('1 of 2');
+      wrapper.unmount();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+function snapshotHandle(sub: Subscribable<SearchSnapshot>): SnapshotSubscribable<SearchSnapshot> {
+  return {
+    get: () => sub.get(),
+    getSnapshot: () => sub.get(),
+    observe: (listener) => sub.subscribe(listener),
+    subscribe: (listener) => sub.subscribe((snapshot) => listener({ snapshot })),
+  };
+}
+
+async function mountWithSlowSearch() {
+  let finishSearch: (result: unknown) => void = () => {};
+  let failSearch: () => void = () => {};
+  let editorState: unknown = null;
+  const editSearch = {
+    query: vi.fn((input: { query: string }): unknown => {
+      if (input.query === '') return (editorState = null);
+      return new Promise((resolve, reject) => {
+        finishSearch = (result) => {
+          editorState = result;
+          resolve(result);
+        };
+        failSearch = () => reject(new Error('search failed'));
+      });
+    }),
+    getState: vi.fn(() => editorState),
+  };
+  const { handle: search } = createSearchHandle({
+    editCommandSearch: () => editSearch,
+    editCommandState: () => null,
+    snapshotHandle,
+    isDisposed: () => false,
+    onDocumentReset: () => {},
+    onDocumentModeChange: () => {},
+  });
+  const open = vi.fn(
+    (_request: SurfaceRequest): SurfaceHandle => ({
+      id: 'find-1',
+      mode: 'floating',
+      close: vi.fn(),
+      result: new Promise<never>(() => {}),
+    }),
+  );
+  const findReplace = useFindReplace({
+    getSurfaceManager: () => ({ open }),
+    getActiveEditor: () => ({ editorVersion: 2 }),
+    getFindReplaceConfig: () => true,
+    getSuperDocUI: () => ({ search }),
+  });
+  await findReplace.open();
+  const request = open.mock.calls[0][0] as DirectSurfaceRequest;
+  const wrapper = mount(request.component as typeof FindReplacePopover, {
+    global: { provide: { [SUPERDOC_I18N_KEY]: ENGLISH_I18N } },
+    attachTo: document.body,
+    props: { ...request.props, surfaceId: 'find-1', request: surfaceRequest() } as never,
+  });
+  const status = wrapper.get('[role="status"]');
+  const announced: string[] = [];
+  const observer = new MutationObserver(() => announced.push(status.text()));
+  observer.observe(status.element, { childList: true, characterData: true, subtree: true });
+  return {
+    wrapper,
+    status,
+    announced,
+    editSearch,
+    finishSearch: (result: unknown) => finishSearch(result),
+    failSearch: () => failSearch(),
+    unmount() {
+      observer.disconnect();
+      wrapper.unmount();
+      findReplace.destroy();
+    },
+  };
+}
+
+describe('FindReplaceSurface — match count status with a slow search', () => {
+  it('reads nothing until a search slower than the quiet period finishes, then reads its count once', async () => {
+    vi.useFakeTimers();
+    try {
+      const { wrapper, status, announced, editSearch, finishSearch, unmount } = await mountWithSlowSearch();
+
+      await wrapper.get('.sd-find-replace__input--search').setValue('Lorem');
+      vi.advanceTimersByTime(1500);
+      await nextTick();
+      expect(editSearch.query).toHaveBeenCalledWith(expect.objectContaining({ query: 'Lorem' }));
+      expect(wrapper.get('.sd-find-replace__count').text()).toBe('No results');
+      expect(status.text()).toBe('');
+
+      finishSearch({ query: 'Lorem', total: 3, activeIndex: 0 });
+      await Promise.resolve();
+      await Promise.resolve();
+      vi.advanceTimersByTime(200);
+      await nextTick();
+      expect(wrapper.get('.sd-find-replace__count').text()).toBe('1 of 3');
+      vi.advanceTimersByTime(2000);
+      await nextTick();
+      await Promise.resolve();
+      expect(status.text()).toBe('1 of 3');
+      expect(announced.filter(Boolean)).toEqual(['1 of 3']);
+
+      unmount();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('stops waiting when the search fails and reads the label the surface shows', async () => {
+    vi.useFakeTimers();
+    try {
+      const { wrapper, status, failSearch, unmount } = await mountWithSlowSearch();
+
+      await wrapper.get('.sd-find-replace__input--search').setValue('Lorem');
+      vi.advanceTimersByTime(1500);
+      await nextTick();
+      expect(status.text()).toBe('');
+
+      failSearch();
+      await Promise.resolve();
+      await Promise.resolve();
+      vi.advanceTimersByTime(200);
+      await nextTick();
+      vi.advanceTimersByTime(2000);
+      await nextTick();
+      await Promise.resolve();
+      const shownLabel = wrapper.get('.sd-find-replace__count').text();
+      expect(shownLabel).not.toBe('');
+      expect(status.text()).toBe(shownLabel);
+
+      unmount();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

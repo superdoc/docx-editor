@@ -1,3 +1,25 @@
+### Screen reader announcements
+
+| Key | English | Placeholders | Plural |
+| --- | --- | --- | --- |
+| `announcements.boldOn` | Bold on |  |  |
+| `announcements.boldOff` | Bold off |  |  |
+| `announcements.italicOn` | Italic on |  |  |
+| `announcements.italicOff` | Italic off |  |  |
+| `announcements.underlineOn` | Underline on |  |  |
+| `announcements.underlineOff` | Underline off |  |  |
+| `announcements.strikethroughOn` | Strikethrough on |  |  |
+| `announcements.strikethroughOff` | Strikethrough off |  |  |
+| `announcements.editingMode` | Editing mode |  |  |
+| `announcements.suggestingMode` | Suggesting mode |  |  |
+| `announcements.viewingMode` | Viewing mode |  |  |
+| `announcements.changeAccepted` | Change accepted |  |  |
+| `announcements.changeRejected` | Change rejected |  |  |
+| `announcements.changesAccepted` | Changes accepted |  |  |
+| `announcements.changesRejected` | Changes rejected |  |  |
+| `announcements.allChangesAccepted` | All changes accepted |  |  |
+| `announcements.allChangesRejected` | All changes rejected |  |  |
+
 ### Bookmarks
 
 | Key | English | Placeholders | Plural |

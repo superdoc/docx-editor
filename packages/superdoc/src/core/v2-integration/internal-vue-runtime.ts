@@ -214,6 +214,9 @@ export function onScopeDispose(
 ): ReturnType<VueRuntime['onScopeDispose']> {
   return runtime().onScopeDispose(...args);
 }
+export function onUpdated(...args: Parameters<VueRuntime['onUpdated']>): ReturnType<VueRuntime['onUpdated']> {
+  return runtime().onUpdated(...args);
+}
 export function openBlock(...args: Parameters<VueRuntime['openBlock']>): ReturnType<VueRuntime['openBlock']> {
   return runtime().openBlock(...args);
 }

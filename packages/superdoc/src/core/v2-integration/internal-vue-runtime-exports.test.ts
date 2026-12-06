@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vite-plus/test';
 
 const PACKAGE_ROOT = join(__dirname, '..', '..', '..');
 const SRC_ROOT = join(PACKAGE_ROOT, 'src');
+const SHARED_COMPONENTS_ROOT = join(PACKAGE_ROOT, '..', '..', 'shared', 'common', 'components');
 const EXTERNAL_VUE_ENTRIES = ['src/public/ui/vue.ts', 'src/core/v2-integration/browser-peer-runtime.ts'];
 const NON_PACKAGED_DIRECTORIES = ['src/dev', 'src/test-support'];
 const SOURCE_FILE = /\.(?:[cm]?[jt]s|tsx|vue)$/;
@@ -47,7 +48,7 @@ describe('packaged internal Vue runtime exports', () => {
 
   it('exports every Vue API that packaged sources import by name', async () => {
     const runtime: Record<string, unknown> = await import('./internal-vue-runtime.js');
-    const missing = packagedSources(SRC_ROOT)
+    const missing = [...packagedSources(SRC_ROOT), ...packagedSources(SHARED_COMPONENTS_ROOT)]
       .filter((file) => !EXTERNAL_VUE_ENTRIES.includes(packageRelative(file)))
       .flatMap((file) =>
         namedVueValueImports(readFileSync(file, 'utf8'))

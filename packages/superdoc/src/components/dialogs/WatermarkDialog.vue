@@ -11,6 +11,7 @@ import { uiLangFor } from '../../core/i18n/ui-lang.js';
 import FormButton from '@superdoc/common/components/ui/FormButton.vue';
 import FormNativeCheckbox from '@superdoc/common/components/ui/FormNativeCheckbox.vue';
 import FormColorInput from '@superdoc/common/components/ui/FormColorInput.vue';
+import FormControlledInput from '@superdoc/common/components/ui/FormControlledInput.vue';
 import FormFileInput from '@superdoc/common/components/ui/FormFileInput.vue';
 import FormRadio from '@superdoc/common/components/ui/FormRadio.vue';
 import FormRange from '@superdoc/common/components/ui/FormRange.vue';
@@ -289,7 +290,7 @@ onBeforeUnmount(() => {
               </label>
               <label class="sd-watermark__field sd-watermark__size">
                 <span>{{ t('watermark.size') }}</span>
-                <input
+                <FormControlledInput
                   :aria-label="t('watermark.fontSizeAriaLabel')"
                   :list="`watermark-sizes-${surfaceId}`"
                   :value="snapshot.draft.fontSize === 'auto' ? autoSizeLabel : snapshot.draft.fontSize"
@@ -409,7 +410,7 @@ onBeforeUnmount(() => {
                 @update:model-value="patch({ transparency: $event })"
               />
               <label
-                ><input
+                ><FormControlledInput
                   type="number"
                   min="0"
                   max="100"

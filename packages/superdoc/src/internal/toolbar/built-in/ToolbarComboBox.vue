@@ -2,6 +2,7 @@
 import { computed, inject, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import type { ComponentPublicInstance, CSSProperties, PropType, Ref, StyleValue } from 'vue';
 import FormButton from '@superdoc/common/components/ui/FormButton.vue';
+import FormControlledInput from '@superdoc/common/components/ui/FormControlledInput.vue';
 import { toolbarIcons } from './toolbarIcons.js';
 import { useHighContrastMode } from '../../../composables/use-high-contrast-mode';
 import { computeTypeahead, findPrefixMatchIndex } from './font-typeahead.js';
@@ -75,7 +76,8 @@ const emit = defineEmits<{
 const { isHighContrastMode } = useHighContrastMode();
 const toolbarOwnerId = inject<string | null>('sdToolbarOwnerId', null);
 
-const inputRef = ref<HTMLInputElement | null>(null);
+const fieldRef = ref<InstanceType<typeof FormControlledInput> | null>(null);
+const inputRef = computed(() => fieldRef.value?.input ?? null);
 const rootRef = ref<HTMLDivElement | null>(null);
 const popupRef = ref<HTMLDivElement | null>(null);
 const optionRefs = ref<HTMLElement[]>([]);
@@ -521,8 +523,8 @@ watch(
     :data-item="`btn-${itemName}`"
   >
     <span class="sd-font-combobox__field sd-toolbar-split-field__main" @mousedown="onInputMousedown">
-      <input
-        ref="inputRef"
+      <FormControlledInput
+        ref="fieldRef"
         :id="`inlineTextInput-${itemName}`"
         class="button-text-input sd-font-combobox__input"
         type="text"

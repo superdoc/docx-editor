@@ -357,6 +357,60 @@ describe('WatermarkDialog', () => {
     expect(state().draft.fontSize).toBe('auto');
   });
 
+  it('shows a committed font size as the draft formats it', async () => {
+    const { wrapper, model, state } = createSurface({ draft: { ...createSurface().state().draft, fontSize: 48 } });
+    const size = control(wrapper, 'Font size');
+    await size.setValue('48.0');
+    expect(model.patchDraft).toHaveBeenLastCalledWith({ fontSize: 48 });
+    expect(state().draft.fontSize).toBe(48);
+    expect(size.element.value).toBe('48');
+  });
+
+  it('keeps a font size being typed until it is committed', async () => {
+    const { wrapper, model, update, state } = createSurface();
+    const size = control(wrapper, 'Font size');
+    size.element.value = '6';
+    await size.trigger('input');
+    expect(size.element.value).toBe('6');
+    expect(model.patchDraft).not.toHaveBeenCalled();
+    update({ draft: { ...state().draft, fontSize: 72 } });
+    await nextTick();
+    expect(size.element.value).toBe('72');
+  });
+
+  it('keeps the font size caret when the committed text already matches the draft', async () => {
+    const { wrapper } = createSurface();
+    const size = control(wrapper, 'Font size');
+    await size.setValue('42');
+    size.element.setSelectionRange(1, 1);
+    await size.trigger('change');
+    expect(size.element.value).toBe('42');
+    expect([size.element.selectionStart, size.element.selectionEnd]).toEqual([1, 1]);
+  });
+
+  it('shows 0 when the transparency percentage is emptied', async () => {
+    for (const transparency of [50, 0]) {
+      const { wrapper, state } = createSurface({ draft: { ...createSurface().state().draft, transparency } });
+      const percent = control(wrapper, 'Transparency percentage');
+      await percent.setValue('');
+      expect(state().draft.transparency).toBe(0);
+      expect(percent.element.value).toBe('0');
+      expect(control(wrapper, 'Transparency').element.value).toBe('0');
+    }
+  });
+
+  it('passes the raw transparency input event to the draft on every keystroke', async () => {
+    const { wrapper, model } = createSurface();
+    const percent = control(wrapper, 'Transparency percentage');
+    for (const text of ['7', '75']) {
+      percent.element.value = text;
+      percent.element.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText' }));
+    }
+    await nextTick();
+    expect(model.patchDraft.mock.calls.map(([patch]) => patch)).toEqual([{ transparency: 7 }, { transparency: 75 }]);
+    expect(percent.element.value).toBe('75');
+  });
+
   it('inserts the preset text Word inserts for the active language', async () => {
     const portuguese = await loadSuperDocI18n({ locale: 'pt-BR' });
     const { wrapper, model } = createSurface({}, portuguese);

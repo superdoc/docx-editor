@@ -311,7 +311,6 @@ export default defineConfig(({ mode, command }): UserConfig => {
             'yjs',
             'fflate',
             ...(importsKonvaDependency ? [/^konva(?:\/.*)?$/] : []),
-            '@hocuspocus/provider',
             'pdfjs-dist',
             'pdfjs-dist/build/pdf.mjs',
             'pdfjs-dist/legacy/build/pdf.mjs',

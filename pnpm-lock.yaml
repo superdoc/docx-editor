@@ -1135,9 +1135,6 @@ importers:
 
   packages/superdoc:
     dependencies:
-      '@hocuspocus/provider':
-        specifier: ^2.13.6
-        version: 2.15.3(y-protocols@1.0.7(yjs@13.6.31))(yjs@13.6.31)
       '@superdoc/docx-engine':
         specifier: 0.28.0
         version: 0.28.0(@hocuspocus/provider@2.15.3(y-protocols@1.0.7(yjs@13.6.31))(yjs@13.6.31))(@liveblocks/client@3.15.5(@types/json-schema@7.0.15))(@liveblocks/yjs@3.15.5(@types/json-schema@7.0.15)(yjs@13.6.31))(vue@3.5.46(typescript@5.9.3))(y-websocket@3.0.0(yjs@13.6.31))(yjs@13.6.31)
@@ -1184,6 +1181,9 @@ importers:
         specifier: ^13.6.24
         version: 13.6.31
     devDependencies:
+      '@hocuspocus/provider':
+        specifier: ^2.13.6
+        version: 2.15.3(y-protocols@1.0.7(yjs@13.6.31))(yjs@13.6.31)
       '@hocuspocus/server':
         specifier: 4.9.0
         version: 4.9.0(y-protocols@1.0.7(yjs@13.6.31))(yjs@13.6.31)

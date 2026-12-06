@@ -197,6 +197,30 @@ limits for the actual synchronized state, and isolate expensive backend jobs so 
 exhaust the collaboration service. Retest the largest representative XML-heavy and media-heavy documents before
 choosing production limits.
 
+### Lower peak host memory
+
+The host sizes its heap from the machine or container memory. In a memory-limited container, a smaller heap size lowers the peak during large joins and saves, at some cost in time. 1,024 MB is a good starting point.
+
+```ts
+const client = createSuperDocClient({ hostHeapSizeMb: 1024 });
+```
+
+Measured on Linux with SDK 2.33.0, joining and saving a 15.7 MB test room that holds 9,000 content controls:
+
+| Heap size | Peak host memory | Join time        |
+| --------- | ---------------- | ---------------- |
+| Default   | about 1,700 MB   | baseline         |
+| 1,024 MB  | 20–22% lower     | 0 to 9% longer   |
+| 512 MB    | 29% lower        | about 30% longer |
+
+In a 31.5 MB room, 1,024 MB still lowered the peak by 25% but the join took up to 2.8 times as long, because the
+host collects garbage more often once the document's live data passes the size. The saved files were identical in
+every run.
+
+This is not a memory cap. A document that needs more memory still uses it, so keep headroom in the container. The
+option starts with each new host process and has no effect on a host that is already running. If the host's
+environment already sets `BUN_JSC_forceRAMSize`, that value is used instead.
+
 ### When an opened room is ready to read
 
 When `client.open()` resolves for a Hocuspocus or y-websocket room, the document already holds everything the collaboration

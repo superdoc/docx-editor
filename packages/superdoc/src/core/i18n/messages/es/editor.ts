@@ -27,6 +27,8 @@ export const editor = {
   textBoxTop: 'Superior: {value}',
   imageWidth: 'Ancho: {value}',
   imageHeight: 'Alto: {value}',
+  insertedBy: 'Insertado por {author}',
+  deletedBy: 'Eliminado por {author}',
   measurementInches: '{value} pulg.',
   measurementCentimeters: '{value} cm',
   unitInches: 'pulg.',

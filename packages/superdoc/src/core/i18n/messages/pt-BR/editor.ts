@@ -32,4 +32,6 @@ export const editor = {
   moveTable: 'Mover tabela',
   imageWidth: 'Largura: {value}',
   imageHeight: 'Altura: {value}',
+  insertedBy: 'Inserido por {author}',
+  deletedBy: 'Excluído por {author}',
 } satisfies Partial<Record<keyof typeof english, string>>;

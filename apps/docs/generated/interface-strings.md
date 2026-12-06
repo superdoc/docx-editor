@@ -285,6 +285,8 @@
 | `editor.moveTable` | Move table |  |  |
 | `editor.imageWidth` | Width: {value} | `{value}` |  |
 | `editor.imageHeight` | Height: {value} | `{value}` |  |
+| `editor.insertedBy` | Inserted by {author} | `{author}` |  |
+| `editor.deletedBy` | Deleted by {author} | `{author}` |  |
 
 ### Headers and footers
 

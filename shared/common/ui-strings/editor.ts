@@ -30,4 +30,6 @@ export const editor = {
   moveTable: 'Move table',
   imageWidth: 'Width: {value}',
   imageHeight: 'Height: {value}',
+  insertedBy: 'Inserted by {author}',
+  deletedBy: 'Deleted by {author}',
 };

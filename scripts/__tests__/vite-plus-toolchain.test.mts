@@ -1469,6 +1469,76 @@ test("the hooks refuse to run another checkout's tools from a sibling worktree",
   }
 });
 
+test('a worktree runs its own hooks when the shared core.hooksPath names the main checkout by absolute path', () => {
+  const box = hookSandbox();
+  try {
+    const orbit = box.repo(join(box.scratch, 'orbit'));
+    const mainHooks = box.install(join(orbit, 'superdoc', 'public'));
+    box.git(orbit, 'config', 'core.hooksPath', mainHooks);
+    const sibling = join(box.scratch, 'sibling');
+    box.git(orbit, 'worktree', 'add', '-q', '--detach', sibling, 'HEAD');
+    box.install(join(sibling, 'superdoc', 'public'));
+
+    box.commit(sibling, mainHooks, join('superdoc', 'public', 'a.txt'));
+    assert.equal(box.ranIn('vp'), join(sibling, 'superdoc', 'public'));
+    assert.equal(box.ranIn('commitlint'), join(sibling, 'superdoc', 'public'));
+
+    box.commit(orbit, mainHooks, join('superdoc', 'public', 'b.txt'));
+    assert.equal(box.ranIn('vp'), join(orbit, 'superdoc', 'public'));
+    assert.equal(box.ranIn('commitlint'), join(orbit, 'superdoc', 'public'));
+  } finally {
+    box.dispose();
+  }
+});
+
+test('a worktree whose hooks folder links to another checkout is refused instead of handing off in a loop', () => {
+  const box = hookSandbox();
+  try {
+    const orbit = box.repo(join(box.scratch, 'orbit'));
+    const mainHooks = box.install(join(orbit, 'superdoc', 'public'));
+    const sibling = join(box.scratch, 'sibling');
+    box.git(orbit, 'worktree', 'add', '-q', '--detach', sibling, 'HEAD');
+    mkdirSync(join(sibling, 'superdoc', 'public'), { recursive: true });
+    symlinkSync(join(orbit, 'superdoc', 'public', '.vite-hooks'), join(sibling, 'superdoc', 'public', '.vite-hooks'));
+    writeFileSync(join(sibling, 'a.txt'), 'x\n');
+    box.git(sibling, 'add', 'a.txt');
+
+    const run = spawnSync('git', ['-c', `core.hooksPath=${mainHooks}`, 'commit', '-q', '-m', 'feat: add a.txt'], {
+      cwd: sibling,
+      encoding: 'utf8',
+      timeout: 30_000,
+    });
+    assert.equal(run.error, undefined, 'the hooks handed off in a loop');
+    assert.notEqual(run.status, 0);
+    assert.match(run.stderr, /not this checkout/);
+    assert.ok(
+      run.stderr.includes(`resolves to ${orbit}, with this checkout's own hooks directory`),
+      `the refusal does not name the linked hooks folder:\n${run.stderr}`,
+    );
+    assert.doesNotMatch(run.stderr, /Fix it with: /, 'the refusal prints a command that cannot fix the link');
+    assert.equal(box.ranIn('vp'), null, 'vp staged ran in the linked checkout');
+  } finally {
+    box.dispose();
+  }
+});
+
+test('the hooks do not hand off to an unrelated clone that has its own hooks', () => {
+  const box = hookSandbox();
+  try {
+    const orbitHooks = box.install(join(box.repo(join(box.scratch, 'orbit')), 'superdoc', 'public'));
+    const clone = box.repo(join(box.scratch, 'clone'));
+    box.install(join(clone, 'superdoc', 'public'));
+
+    assert.throws(
+      () => box.commit(clone, orbitHooks, 'a.txt'),
+      (error: unknown) => /not this checkout/.test(stderrOf(error)),
+    );
+    assert.equal(box.ranIn('vp'), null, "the unrelated clone's hooks ran");
+  } finally {
+    box.dispose();
+  }
+});
+
 test('the hooks refuse a foreign checkout nested inside the committing one', () => {
   const box = hookSandbox();
   try {
@@ -1670,7 +1740,6 @@ test('a refused commit prints a command that fixes this checkout without touchin
       } else {
         git(owner, 'config', 'core.hooksPath', hooksPath);
       }
-      box.install(sibling);
       writeFileSync(join(sibling, 'a.txt'), 'x\n');
       git(sibling, 'add', 'a.txt');
 
@@ -1684,6 +1753,7 @@ test('a refused commit prints a command that fixes this checkout without touchin
         `${scope}: no fix-it command printed`,
       );
       assert.doesNotMatch(printed, /--global|--system/, `${scope}: the fix rewrites shared config`);
+      box.install(sibling);
       execFileSync('sh', ['-c', printed], { cwd: sibling, env, stdio: 'pipe' });
       git(sibling, 'commit', '-q', '-m', 'feat: add a.txt');
       assert.equal(box.ranIn('vp'), sibling, `${scope}: the printed command did not restore the hooks`);
@@ -1703,17 +1773,18 @@ test('a refused commit prints a command that fixes this checkout without touchin
 test('a refused commit is told the hooks path for its own layout', () => {
   const box = hookSandbox();
   try {
-    const exported = box.repo(join(box.scratch, 'exported'));
-    const exportedHooks = box.install(exported);
-    const orbit = box.repo(join(box.scratch, 'orbit'));
-    box.install(join(orbit, 'superdoc', 'public'));
+    const exportedHooks = box.install(box.repo(join(box.scratch, 'exported')));
+    const orbitHooks = box.install(join(box.repo(join(box.scratch, 'orbit')), 'superdoc', 'public'));
+    const orbitWithoutHooks = box.repo(join(box.scratch, 'orbit without hooks'));
+    mkdirSync(join(orbitWithoutHooks, 'superdoc', 'public', '.vite-hooks'), { recursive: true });
+    const exportedWithoutHooks = box.repo(join(box.scratch, 'exported without hooks'));
 
     assert.throws(
-      () => box.commit(orbit, exportedHooks, 'a.txt'),
+      () => box.commit(orbitWithoutHooks, exportedHooks, 'a.txt'),
       (error: unknown) => / superdoc\/public\/\.vite-hooks\/_\n/.test(stderrOf(error)),
     );
     assert.throws(
-      () => box.commit(exported, join(orbit, 'superdoc', 'public', '.vite-hooks', '_'), 'b.txt'),
+      () => box.commit(exportedWithoutHooks, orbitHooks, 'b.txt'),
       (error: unknown) => / \.vite-hooks\/_\n/.test(stderrOf(error)),
     );
   } finally {

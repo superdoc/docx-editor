@@ -118,6 +118,25 @@ describe('FontSizeCombobox', () => {
     expect(wrapper!.emitted('editor-handoff')).toHaveLength(1);
   });
 
+  it('opens the list on the typed size with Alt+Down and applies it on Enter', async () => {
+    mockScrollIntoView();
+    const { input } = mountCombobox();
+
+    await input.trigger('focus');
+    await input.setValue('18');
+    await input.trigger('keydown', { key: 'ArrowDown', altKey: true });
+    await nextTick();
+    await nextTick();
+
+    expect(document.activeElement?.textContent.trim()).toBe('18');
+    document.activeElement!.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }),
+    );
+    await nextTick();
+
+    expect(wrapper!.emitted<[FontSizeCommand]>('command')?.[0]?.[0].argument).toBe('18');
+  });
+
   it('applies a preset size when an option is selected', async () => {
     mockScrollIntoView();
     mountCombobox();

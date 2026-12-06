@@ -2446,6 +2446,45 @@ describe('BuiltInToolbar', () => {
     toolbar.destroy();
   });
 
+  it('selects the zoom and measurement-unit options that match the displayed value', () => {
+    const toolbar = new BuiltInToolbar({
+      highContrastMode: createHighContrastMode(),
+      i18n: ENGLISH_I18N,
+      superdoc: makeHost(),
+    });
+    const zoom = toolbar.getToolbarItemByName('zoom');
+    const measurementUnit = toolbar.getToolbarItemByName('measurementUnit');
+
+    const applyChromeState = (zoomValue: unknown, unitValue: unknown) => {
+      toolbar.snapshot = {
+        ...toolbar.snapshot,
+        commands: {
+          ...toolbar.snapshot?.commands,
+          zoom: { disabled: false, active: false, value: zoomValue },
+          'measurement-unit': { disabled: false, active: false, value: unitValue },
+          'document-mode': { disabled: false, value: 'editing' },
+        },
+      };
+      toolbar.updateToolbarState();
+    };
+
+    applyChromeState(100, 'in');
+    expect(zoom?.label.value).toBe('100%');
+    expect(zoom?.selectedValue.value).toBe(1);
+    expect(measurementUnit?.selectedValue.value).toBe('in');
+
+    zoom!.selectedValue.value = 1.5;
+    applyChromeState(75, 'cm');
+    expect(zoom?.label.value).toBe('75%');
+    expect(zoom?.nestedOptions.value.find((option) => option.key === zoom?.selectedValue.value)?.label).toBe('75%');
+    expect(measurementUnit?.selectedValue.value).toBe('cm');
+
+    applyChromeState(undefined, undefined);
+    expect(zoom?.selectedValue.value).toBeNull();
+    expect(measurementUnit?.selectedValue.value).toBeNull();
+    toolbar.destroy();
+  });
+
   it('projects the linked-style dropdown options from the ui.styles quick gallery', () => {
     const toolbar = new BuiltInToolbar({
       highContrastMode: createHighContrastMode(),

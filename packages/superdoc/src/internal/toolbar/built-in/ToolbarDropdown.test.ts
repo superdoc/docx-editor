@@ -68,3 +68,69 @@ it('focuses the option whose array class contains a selected object', async () =
   ]);
   expect(focused).toBe('Selected');
 });
+
+const mountOpenMenu = async (options: ToolbarItemOption[]) => {
+  const selected: unknown[] = [];
+  const state = { open: false };
+  wrapper = mount(ToolbarDropdown, {
+    props: {
+      show: false,
+      options,
+      'onUpdate:show': (open: boolean) => {
+        state.open = open;
+        return wrapper!.setProps({ show: open });
+      },
+      onSelect: (key: unknown) => selected.push(key),
+    },
+    slots: { trigger: '<button type="button" aria-label="Zoom">Zoom</button>' },
+    attachTo: document.body,
+  });
+  const trigger = document.querySelector<HTMLElement>('[aria-label="Zoom"]')!;
+  trigger.focus();
+  state.open = true;
+  await wrapper.setProps({ show: true });
+  await flushPromises();
+  return { selected, state, trigger };
+};
+const press = (target: EventTarget, key: string, init: KeyboardEventInit = {}) => {
+  const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init });
+  target.dispatchEvent(event);
+  return event;
+};
+
+it.each([false, true])(
+  'closes on Tab from an option and leaves native Tab to continue from the trigger (shift: %s)',
+  async (shiftKey) => {
+    const { selected, state, trigger } = await mountOpenMenu([
+      { key: 1, label: '100%', props: { role: 'menuitemradio' } },
+      { key: 2, label: '200%', props: { role: 'menuitemradio' } },
+    ]);
+    const option = document.activeElement as HTMLElement;
+    expect(option.textContent).toBe('100%');
+
+    const tab = press(option, 'Tab', { shiftKey });
+    await flushPromises();
+
+    expect(tab.defaultPrevented).toBe(false);
+    expect(document.activeElement).toBe(trigger);
+    expect(state.open).toBe(false);
+
+    press(document.body, 'Enter');
+    expect(selected).toEqual([]);
+  },
+);
+
+it('closes on Tab from a rendered menu that handles its own keys', async () => {
+  const { default: AlignmentButtons } = await import('./AlignmentButtons.vue');
+  const { h } = await import('vue');
+  const { state, trigger } = await mountOpenMenu([{ key: 'align', type: 'render', render: () => h(AlignmentButtons) }]);
+  const button = document.activeElement as HTMLElement;
+  expect(button.getAttribute('role')).toBe('menuitem');
+
+  const tab = press(button, 'Tab');
+  await flushPromises();
+
+  expect(tab.defaultPrevented).toBe(false);
+  expect(document.activeElement).toBe(trigger);
+  expect(state.open).toBe(false);
+});

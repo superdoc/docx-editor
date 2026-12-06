@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { computed, ref, unref } from 'vue';
+import { computed, nextTick, ref, unref, watch } from 'vue';
 import type { PropType } from 'vue';
 import ToolbarButton from './ToolbarButton.vue';
 import ButtonGroup from './ButtonGroup.vue';
 import type { ToolbarGroupCommand, ToolbarGroupItem } from './ButtonGroup.vue';
 import ToolbarDropdown from './ToolbarDropdown.vue';
 import { preventEditorFocusTransfer } from './toolbar-focus-helpers.js';
+import { focusToolbarTabStop, getToolbarNavigationRoot } from './toolbar-roving-focus.js';
 import { DEFAULT_UI_FONT_FAMILY } from '../../../core/theme/default-ui-font-family.js';
 
 const emit = defineEmits<{
@@ -30,6 +31,7 @@ const props = defineProps({
 });
 
 const dropdown = ref<InstanceType<typeof ToolbarDropdown> | null>(null);
+const overflowGroup = ref<InstanceType<typeof ButtonGroup> | null>(null);
 const isOverflowMenuOpened = computed(() => props.toolbarItem.expand.value);
 const hasOpenDropdown = computed(() =>
   props.overflowItems.some((item) => item.type === 'dropdown' && unref(item.expand)),
@@ -46,6 +48,22 @@ const setOverflowMenuOpen = (open: boolean) => {
     emit('buttonClick', props.toolbarItem);
     return;
   }
+  emit('close');
+};
+
+const focusFirstItemWhenOpenedFromTrigger = async (open: boolean) => {
+  if (!open) return;
+  const opener = document.activeElement;
+  await nextTick();
+  const group = overflowGroup.value?.$el;
+  const menu = group instanceof Element ? getToolbarNavigationRoot(group) : null;
+  if (!menu || !(opener instanceof Element) || !opener.closest('.overflow-menu')) return;
+  focusToolbarTabStop(menu);
+};
+watch(isOverflowMenuOpened, focusFirstItemWhenOpenedFromTrigger);
+
+const leaveMenu = () => {
+  dropdown.value?.focusTrigger();
   emit('close');
 };
 
@@ -69,19 +87,27 @@ const handleCommand = ({ item, argument, option }: ToolbarGroupCommand) => {
     placement="bottom-end"
     :show="isOverflowMenuOpened"
     @update:show="setOverflowMenuOpen"
-    :menu-props="() => ({ role: 'group', class: ['overflow-menu_items', 'sd-toolbar-overflow-menu'] })"
+    :menu-props="
+      () => ({
+        role: 'menu',
+        'aria-label': props.toolbarItem.attributes.value.ariaLabel,
+        class: ['overflow-menu_items', 'sd-toolbar-overflow-menu'],
+      })
+    "
   >
     <template #trigger>
-      <ToolbarButton :toolbar-item="overflowToolbarItem" :allow-enter-propagation="true" />
+      <ToolbarButton :toolbar-item="overflowToolbarItem" has-popup :allow-enter-propagation="true" />
     </template>
     <template #menu>
       <ButtonGroup
+        ref="overflowGroup"
         class="superdoc-toolbar-overflow"
         :toolbar-items="overflowItems"
         :ui-font-family="props.uiFontFamily"
         from-overflow
         @mousedown="preventEditorFocusTransfer"
         @command="handleCommand"
+        @leave-menu="leaveMenu"
       />
     </template>
   </ToolbarDropdown>

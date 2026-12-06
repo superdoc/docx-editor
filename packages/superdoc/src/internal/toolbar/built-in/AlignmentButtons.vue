@@ -55,6 +55,8 @@ const moveToPreviousButton = (index: number) => {
 };
 
 const handleKeyDown = (e: KeyboardEvent, index: number) => {
+  if (e.key === 'Tab') return;
+  e.preventDefault();
   switch (e.key) {
     case 'ArrowLeft':
       moveToPreviousButton(index);
@@ -90,7 +92,7 @@ onMounted(() => {
       role="menuitem"
       :aria-label="button.ariaLabel"
       ref="alignmentButtonsRefs"
-      @keydown.prevent="(event) => handleKeyDown(event, index)"
+      @keydown="(event) => handleKeyDown(event, index)"
     ></div>
   </div>
 </template>

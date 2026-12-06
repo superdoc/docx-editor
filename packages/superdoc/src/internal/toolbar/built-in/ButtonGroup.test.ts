@@ -1,9 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
-import { DOMWrapper, mount, type VueWrapper } from '@vue/test-utils';
+import { DOMWrapper, flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { defineComponent, h, nextTick } from 'vue';
 import ButtonGroup from './ButtonGroup.vue';
+import StyleButtonsList from './StyleButtonsList.vue';
 import { useToolbarItem, type ToolbarItem } from './use-toolbar-item.js';
 import { TOOLBAR_FONTS, TOOLBAR_FONT_SIZES } from './constants.js';
+import { TOOLBAR_FOCUS_STOP_SELECTOR } from './toolbar-roving-focus.js';
 import { globalPropertiesWith } from '../../../test-support/global-properties.js';
 
 let wrapper: VueWrapper | null;
@@ -37,6 +39,32 @@ const makeFontControls = () => {
     options: TOOLBAR_FONT_SIZES,
   });
   return [fontFamily, separator, fontSize];
+};
+
+const makeBulletList = () => {
+  const bulletList: ToolbarItem = useToolbarItem({
+    type: 'dropdown',
+    name: 'list',
+    command: 'toggleBulletListStyle',
+    splitButton: true,
+    splitButtonCommand: 'toggleBulletList',
+    hasCaret: true,
+    attributes: { ariaLabel: 'Bulleted list' },
+    options: [
+      {
+        type: 'render',
+        key: 'bullet-style-buttons',
+        render: () =>
+          h(StyleButtonsList, {
+            buttons: [
+              { key: 'disc', icon: '<svg></svg>', ariaLabel: 'Disc' },
+              { key: 'circle', icon: '<svg></svg>', ariaLabel: 'Circle' },
+            ],
+          }),
+      },
+    ],
+  });
+  return bulletList;
 };
 
 const mountGroup = (toolbarItems: ToolbarItem[]) => {
@@ -407,51 +435,46 @@ describe('ButtonGroup overflow menu', () => {
   });
 });
 
-describe('ButtonGroup roving keyboard navigation', () => {
-  const makeButtons = () =>
-    ['bold', 'italic'].map((name) =>
-      useToolbarItem({ type: 'button', name, command: name, defaultLabel: name, attributes: { ariaLabel: name } }),
-    );
-  const containers = () => [...document.body.querySelectorAll<HTMLElement>('.sd-toolbar-item-ctn')];
-  const press = (target: EventTarget, key: string, init: KeyboardEventInit = {}) =>
-    target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init }));
+const advanceClockPastVueListenerAttachTime = () => {
+  let now = Date.now();
+  vi.mocked(Date.now).mockImplementation(() => (now += 1));
+};
 
-  it('moves the roving tabindex between items with ArrowRight and ArrowLeft', () => {
-    mountGroup(makeButtons());
-    const [first, second] = containers();
+describe('ButtonGroup toolbar keyboard model', () => {
+  beforeEach(advanceClockPastVueListenerAttachTime);
 
-    first.focus();
-    press(first, 'ArrowRight');
-    expect(document.activeElement).toBe(second);
-    expect(first.getAttribute('tabindex')).toBe('-1');
-    expect(second.getAttribute('tabindex')).toBe('0');
-
-    press(second, 'ArrowLeft');
-    expect(document.activeElement).toBe(first);
-    expect(second.getAttribute('tabindex')).toBe('-1');
-    expect(first.getAttribute('tabindex')).toBe('0');
-
-    press(first, 'ArrowLeft');
-    expect(document.activeElement).toBe(first);
-  });
-
-  it('hands Tab to the first enabled item of the next group and Shift+Tab back to the previous group', () => {
-    const firstGroupItems = makeButtons();
-    const secondGroupItems = ['underline', 'strike'].map((name, index) =>
+  const makeButtons = (names: string[], disabledNames: string[] = []) =>
+    names.map((name) =>
       useToolbarItem({
         type: 'button',
         name,
         command: name,
         defaultLabel: name,
-        disabled: index === 0,
+        disabled: disabledNames.includes(name),
         attributes: { ariaLabel: name },
       }),
     );
+  const controls = () => [...document.body.querySelectorAll<HTMLElement>(TOOLBAR_FOCUS_STOP_SELECTOR)];
+  const control = (name: string) => document.body.querySelector<HTMLElement>(`[aria-label="${name}"]`)!;
+  const tabStops = () =>
+    [...document.body.querySelectorAll<HTMLElement>(`${TOOLBAR_FOCUS_STOP_SELECTOR}, input[role="combobox"]`)].filter(
+      (element) => element.tabIndex >= 0,
+    );
+  const press = (target: EventTarget, key: string, init: KeyboardEventInit = {}) => {
+    const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init });
+    target.dispatchEvent(event);
+    return event;
+  };
+  const mountToolbarGroups = (...groups: ToolbarItem[][]) => {
     const groupProps = (toolbarItems: ToolbarItem[]) => ({ toolbarItems, overflowItems: [], position: 'left' });
     wrapper = mount(
       defineComponent({
         render: () =>
-          h('div', [h(ButtonGroup, groupProps(firstGroupItems)), h(ButtonGroup, groupProps(secondGroupItems))]),
+          h(
+            'div',
+            { role: 'toolbar', 'aria-label': 'Toolbar' },
+            groups.map((items) => h(ButtonGroup, groupProps(items))),
+          ),
       }),
       {
         attachTo: document.body,
@@ -460,28 +483,485 @@ describe('ButtonGroup roving keyboard navigation', () => {
         },
       },
     );
-    const [bold, , underline, strike] = containers();
-    expect(underline.classList.contains('sd-disabled')).toBe(true);
+  };
+
+  it('puts the roving tabindex on the element that carries the role and name', () => {
+    mountGroup(makeButtons(['bold', 'italic']));
+    const [bold, italic] = controls();
+
+    expect(bold.getAttribute('role')).toBe('button');
+    expect(tabStops()).toEqual([bold]);
+    expect(document.body.querySelector('.sd-toolbar-item-ctn[tabindex]')).toBeNull();
+    expect(document.body.querySelector('.button-group')?.hasAttribute('role')).toBe(false);
 
     bold.focus();
-    press(bold, 'Tab');
-    expect(document.activeElement).toBe(strike);
-    expect(strike.getAttribute('tabindex')).toBe('0');
+    expect(press(bold, 'ArrowRight').defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(italic);
+    expect(tabStops()).toEqual([italic]);
 
-    press(strike, 'Tab', { shiftKey: true });
+    press(italic, 'ArrowLeft');
+    expect(document.activeElement).toBe(bold);
+    expect(tabStops()).toEqual([bold]);
+
+    press(bold, 'ArrowLeft');
     expect(document.activeElement).toBe(bold);
   });
 
-  it('moves Tab from the last group to the editor', () => {
-    mountGroup(makeButtons());
-    const editor = document.createElement('div');
-    editor.className = 'ProseMirror';
-    editor.tabIndex = -1;
-    document.body.append(editor);
-    const [first] = containers();
+  it('keeps one Tab stop for the whole toolbar and moves across groups with arrows, Home and End', () => {
+    mountToolbarGroups(makeButtons(['bold', 'italic']), makeButtons(['underline', 'strike'], ['underline']));
 
-    first.focus();
-    press(first, 'Tab');
-    expect(document.activeElement).toBe(editor);
+    expect(tabStops()).toEqual([control('bold')]);
+
+    control('italic').focus();
+    expect(tabStops()).toEqual([control('italic')]);
+    press(control('italic'), 'ArrowRight');
+    expect(document.activeElement).toBe(control('strike'));
+
+    press(control('strike'), 'Home');
+    expect(document.activeElement).toBe(control('bold'));
+    press(control('bold'), 'End');
+    expect(document.activeElement).toBe(control('strike'));
+    expect(tabStops()).toEqual([control('strike')]);
+  });
+
+  it('lets Tab and Shift+Tab leave the toolbar natively', () => {
+    mountToolbarGroups(makeButtons(['bold']), makeButtons(['italic']));
+    control('bold').focus();
+
+    expect(press(control('bold'), 'Tab').defaultPrevented).toBe(false);
+    expect(press(control('bold'), 'Tab', { shiftKey: true }).defaultPrevented).toBe(false);
+    expect(document.activeElement).toBe(control('bold'));
+  });
+
+  it('moves the Tab stop off a control once it becomes disabled', async () => {
+    const items = makeButtons(['bold', 'italic']);
+    mountGroup(items);
+    expect(tabStops()).toEqual([control('bold')]);
+
+    items[0].setDisabled(true);
+    await nextTick();
+
+    expect(tabStops()).toEqual([control('italic')]);
+  });
+
+  it('leaves a font combobox with the arrow keys only once the caret reaches its edge', () => {
+    mountToolbarGroups([...makeButtons(['undo']), ...makeFontControls(), ...makeButtons(['bold'])]);
+    const fontFamily = document.getElementById('inlineTextInput-fontFamily') as HTMLInputElement;
+    const fontSize = document.getElementById('inlineTextInput-fontSize') as HTMLInputElement;
+    expect(tabStops()).toEqual([control('undo')]);
+
+    fontFamily.focus();
+    fontFamily.setSelectionRange(0, fontFamily.value.length);
+    expect(press(fontFamily, 'ArrowRight').defaultPrevented).toBe(false);
+    expect(document.activeElement).toBe(fontFamily);
+
+    fontFamily.setSelectionRange(fontFamily.value.length, fontFamily.value.length);
+    press(fontFamily, 'ArrowRight');
+    expect(document.activeElement).toBe(fontSize);
+    expect(tabStops()).toEqual([fontSize]);
+
+    fontSize.setSelectionRange(fontSize.value.length, fontSize.value.length);
+    press(fontSize, 'ArrowRight');
+    expect(document.activeElement).toBe(control('bold'));
+
+    press(control('bold'), 'Home');
+    expect(document.activeElement).toBe(control('undo'));
+  });
+
+  it('keeps modified arrow keys in a font field for text editing', () => {
+    mountToolbarGroups([...makeButtons(['undo']), ...makeFontControls()]);
+    const fontSize = document.getElementById('inlineTextInput-fontSize') as HTMLInputElement;
+    fontSize.focus();
+    fontSize.setSelectionRange(0, 0);
+
+    for (const modifier of ['ctrlKey', 'altKey', 'metaKey', 'shiftKey']) {
+      expect(press(fontSize, 'ArrowLeft', { [modifier]: true }).defaultPrevented).toBe(false);
+      expect(document.activeElement).toBe(fontSize);
+    }
+    press(fontSize, 'ArrowLeft');
+    expect(document.activeElement).toBe(document.getElementById('inlineTextInput-fontFamily'));
+  });
+
+  it("hands Tab at the end of the font Tab chain to this toolbar's editor when two editors share the page", async () => {
+    const createV2Editor = () => {
+      const stage = document.createElement('div');
+      stage.dataset.role = 'v2-stage';
+      stage.dataset.editorHost = 'v2';
+      stage.setAttribute('role', 'textbox');
+      stage.tabIndex = 0;
+      const ime = document.createElement('textarea');
+      ime.className = 'ts-ime';
+      ime.dataset.v2ImeHost = 'true';
+      ime.tabIndex = -1;
+      stage.append(ime);
+      document.body.append(stage);
+      return { stage, ime };
+    };
+    const otherEditor = createV2Editor();
+    const ownEditor = createV2Editor();
+    const toolbarItems = makeFontControls();
+    wrapper = mount(ButtonGroup, {
+      props: { toolbarItems, overflowItems: [], position: 'center' },
+      attachTo: document.body,
+      global: {
+        config: {
+          globalProperties: globalPropertiesWith({
+            $toolbar: { toolbarItems, overflowItems: [], superdoc: { focus: () => ownEditor.ime.focus() } },
+          }),
+        },
+      },
+    });
+
+    const fontSize = document.getElementById('inlineTextInput-fontSize')!;
+    fontSize.focus();
+    await new DOMWrapper(fontSize).trigger('keydown', { key: 'Tab' });
+    await nextTick();
+
+    expect(document.activeElement).toBe(ownEditor.ime);
+    expect(otherEditor.stage.contains(document.activeElement)).toBe(false);
+  });
+
+  it('announces dropdown triggers as menu buttons and options as checked menu radios', async () => {
+    const lineHeight = useToolbarItem({
+      type: 'dropdown',
+      name: 'lineHeight',
+      command: 'setLineHeight',
+      hasCaret: true,
+      selectedValue: '1',
+      attributes: { ariaLabel: 'Line height' },
+      options: [
+        { label: '1.0', key: '1' },
+        { label: '2.0', key: '2' },
+      ],
+    });
+    mountGroup([lineHeight]);
+    const trigger = control('Line height');
+
+    expect(trigger.getAttribute('aria-haspopup')).toBe('menu');
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+
+    trigger.focus();
+    press(trigger, 'Enter');
+    await nextTick();
+
+    expect(trigger.getAttribute('aria-expanded')).toBe('true');
+    const options = [...document.body.querySelectorAll<HTMLElement>('.toolbar-dropdown-option')];
+    expect(options.map((option) => [option.getAttribute('role'), option.getAttribute('aria-checked')])).toEqual([
+      ['menuitemradio', 'true'],
+      ['menuitemradio', 'false'],
+    ]);
+  });
+
+  const mountSplitToolbar = () => {
+    const [bold, italic] = makeButtons(['bold', 'italic']);
+    const bulletList = makeBulletList();
+    const onCommand = vi.fn();
+    const groupProps = (toolbarItems: ToolbarItem[]) => ({
+      toolbarItems,
+      overflowItems: [],
+      position: 'left',
+      onCommand,
+    });
+    wrapper = mount(
+      defineComponent({
+        render: () =>
+          h('div', { role: 'toolbar', 'aria-label': 'Toolbar' }, [
+            h(ButtonGroup, groupProps([bold, bulletList])),
+            h(ButtonGroup, groupProps([italic])),
+          ]),
+      }),
+      {
+        attachTo: document.body,
+        global: {
+          config: { globalProperties: globalPropertiesWith({ $toolbar: { toolbarItems: [], overflowItems: [] } }) },
+        },
+      },
+    );
+    return { bulletList, onCommand };
+  };
+  const commandNames = (onCommand: ReturnType<typeof vi.fn>) =>
+    onCommand.mock.calls.map(([payload]) => (payload as { item: ToolbarItem }).item.command);
+
+  it('gives a split button two named stops: a pressed toggle and a menu button for its options', async () => {
+    const { bulletList } = mountSplitToolbar();
+    const main = control('Bulleted list');
+    const caret = control('Bulleted list options');
+
+    expect(main.getAttribute('role')).toBe('button');
+    expect(main.getAttribute('aria-pressed')).toBe('false');
+    expect(main.hasAttribute('aria-haspopup')).toBe(false);
+    expect(main.hasAttribute('aria-expanded')).toBe(false);
+    expect(caret.getAttribute('role')).toBe('button');
+    expect(caret.getAttribute('aria-haspopup')).toBe('menu');
+    expect(caret.getAttribute('aria-expanded')).toBe('false');
+    expect(caret.hasAttribute('aria-pressed')).toBe(false);
+    const wrapperElement = main.closest('.sd-toolbar-item')!;
+    expect(wrapperElement.hasAttribute('role')).toBe(false);
+    expect(wrapperElement.hasAttribute('tabindex')).toBe(false);
+    expect(wrapperElement.getAttribute('data-sd-part')).toBe('toolbar-item');
+    expect(wrapperElement.hasAttribute('data-sd-focus-stop')).toBe(false);
+
+    bulletList.activate();
+    await nextTick();
+    expect(main.getAttribute('aria-pressed')).toBe('true');
+
+    bulletList.setDisabled(true);
+    await nextTick();
+    expect(main.getAttribute('aria-disabled')).toBe('true');
+    expect(caret.getAttribute('aria-disabled')).toBe('true');
+  });
+
+  it('reaches both parts of a split button with the arrow keys, Home and End', () => {
+    mountSplitToolbar();
+    const main = control('Bulleted list');
+    const caret = control('Bulleted list options');
+
+    expect(controls()).toEqual([control('bold'), main, caret, control('italic')]);
+    control('bold').focus();
+    press(control('bold'), 'ArrowRight');
+    expect(document.activeElement).toBe(main);
+    expect(tabStops()).toEqual([main]);
+    press(main, 'ArrowRight');
+    expect(document.activeElement).toBe(caret);
+    expect(tabStops()).toEqual([caret]);
+    press(caret, 'ArrowRight');
+    expect(document.activeElement).toBe(control('italic'));
+    press(control('italic'), 'ArrowLeft');
+    expect(document.activeElement).toBe(caret);
+    press(caret, 'ArrowLeft');
+    expect(document.activeElement).toBe(main);
+    press(main, 'End');
+    expect(document.activeElement).toBe(control('italic'));
+    press(control('italic'), 'Home');
+    expect(document.activeElement).toBe(control('bold'));
+  });
+
+  it.each(['Enter', ' '])(
+    'toggles the list without opening its menu when %j is pressed on the main part',
+    async (key) => {
+      const { bulletList, onCommand } = mountSplitToolbar();
+      const main = control('Bulleted list');
+      main.focus();
+
+      expect(press(main, key).defaultPrevented).toBe(true);
+      await nextTick();
+
+      expect(commandNames(onCommand)).toEqual(['toggleBulletList']);
+      expect(bulletList.expand.value).toBe(false);
+      expect(control('Bulleted list options').getAttribute('aria-expanded')).toBe('false');
+      expect(document.activeElement).toBe(main);
+    },
+  );
+
+  it.each(['Enter', ' ', 'ArrowDown'])(
+    'opens the options menu and focuses its first item when %j is pressed on the caret',
+    async (key) => {
+      const { onCommand } = mountSplitToolbar();
+      const caret = control('Bulleted list options');
+      caret.focus();
+
+      expect(press(caret, key).defaultPrevented).toBe(true);
+      await flushPromises();
+
+      expect(caret.getAttribute('aria-expanded')).toBe('true');
+      expect(document.activeElement?.getAttribute('aria-label')).toBe('Disc');
+      expect(document.activeElement?.closest('[role="menu"]')).not.toBeNull();
+      expect(onCommand).not.toHaveBeenCalled();
+    },
+  );
+
+  it('returns focus to the caret when Escape closes the options menu', async () => {
+    mountSplitToolbar();
+    const caret = control('Bulleted list options');
+    caret.focus();
+    press(caret, 'Enter');
+    await flushPromises();
+    const firstItem = document.activeElement as HTMLElement;
+    expect(firstItem.getAttribute('aria-label')).toBe('Disc');
+
+    press(firstItem, 'Escape');
+    await nextTick();
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+
+    expect(caret.getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(caret);
+    expect(tabStops()).toEqual([caret]);
+  });
+
+  it('returns focus to the caret when Escape closes a menu a pointer opened while focus was outside the toolbar', async () => {
+    const { onCommand } = mountSplitToolbar();
+    const outside = document.body.appendChild(document.createElement('button'));
+    outside.focus();
+    const caret = control('Bulleted list options');
+    caret.click();
+    await flushPromises();
+    expect(caret.getAttribute('aria-expanded')).toBe('true');
+
+    press(document.activeElement as HTMLElement, 'Escape');
+    await nextTick();
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+
+    expect(caret.getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(caret);
+    press(caret, 'Enter');
+    await flushPromises();
+    expect(caret.getAttribute('aria-expanded')).toBe('true');
+    expect(onCommand).not.toHaveBeenCalled();
+  });
+});
+
+describe('ButtonGroup overflow menu keyboard model', () => {
+  beforeEach(advanceClockPastVueListenerAttachTime);
+
+  it('lists both parts of a split button as menu items and opens its options from the caret', async () => {
+    const { emitCommand } = mountOverflowGroup(document.body, [makeBulletList()]);
+    await wrapper!.get('[aria-label="Overflow items"]').trigger('click');
+    await nextTick();
+    const zoom = document.body.querySelector<HTMLElement>('[aria-label="Zoom"]')!;
+    const main = document.body.querySelector<HTMLElement>('[aria-label="Bulleted list"]')!;
+    const caret = document.body.querySelector<HTMLElement>('[aria-label="Bulleted list options"]')!;
+    expect(main.closest('[role="menu"]')).not.toBeNull();
+    expect([main.getAttribute('role'), main.getAttribute('aria-checked')]).toEqual(['menuitemcheckbox', 'false']);
+    expect([caret.getAttribute('role'), caret.getAttribute('aria-haspopup')]).toEqual(['menuitem', 'menu']);
+
+    zoom.focus();
+    zoom.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
+    expect(document.activeElement).toBe(main);
+    main.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    expect(emitCommand).toHaveBeenCalledWith(
+      expect.objectContaining({ item: expect.objectContaining({ command: 'toggleBulletList' }) }),
+    );
+    main.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
+    expect(document.activeElement).toBe(caret);
+
+    caret.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    await flushPromises();
+    expect(caret.getAttribute('aria-expanded')).toBe('true');
+    expect(document.activeElement?.getAttribute('aria-label')).toBe('Disc');
+  });
+
+  it('closes the menu when the font Tab chain hands focus to the editor from inside it', async () => {
+    mountOverflowGroup(document.body, makeFontControls());
+    await wrapper!.get('[aria-label="Overflow items"]').trigger('click');
+    await nextTick();
+    const fontSize = document.getElementById('inlineTextInput-fontSize')!;
+    expect(fontSize.closest('[role="menu"]')).not.toBeNull();
+
+    fontSize.focus();
+    await new DOMWrapper(fontSize).trigger('keydown', { key: 'Tab' });
+    await nextTick();
+
+    expect(document.body.querySelector('.sd-toolbar-overflow-menu')).toBeNull();
+  });
+
+  const openOverflowFromKeyboard = async () => {
+    const trigger = wrapper!.get<HTMLElement>('[aria-label="Overflow items"]').element;
+    trigger.focus();
+    trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    await nextTick();
+    await nextTick();
+    return trigger;
+  };
+  const pressKey = (target: EventTarget, key: string, init: KeyboardEventInit = {}) => {
+    const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init });
+    target.dispatchEvent(event);
+    return event;
+  };
+
+  it('moves through both font fields with Up and Down without opening their lists', async () => {
+    const italic = useToolbarItem({
+      type: 'button',
+      name: 'italic',
+      command: 'italic',
+      defaultLabel: 'Italic',
+      attributes: { ariaLabel: 'Italic' },
+    });
+    mountOverflowGroup(document.body, [...makeFontControls(), italic]);
+    await openOverflowFromKeyboard();
+    const menu = document.body.querySelector<HTMLElement>('.sd-toolbar-overflow-menu')!;
+    const fontFamily = document.getElementById('inlineTextInput-fontFamily') as HTMLInputElement;
+    const fontSize = document.getElementById('inlineTextInput-fontSize') as HTMLInputElement;
+    const zoom = menu.querySelector<HTMLElement>('[aria-label="Zoom"]')!;
+
+    pressKey(document.activeElement!, 'ArrowDown');
+    expect(document.activeElement).toBe(zoom);
+    pressKey(zoom, 'ArrowDown');
+    expect(document.activeElement).toBe(fontFamily);
+
+    fontFamily.setSelectionRange(0, fontFamily.value.length);
+    expect(pressKey(fontFamily, 'ArrowDown').defaultPrevented).toBe(true);
+    await nextTick();
+    expect(document.activeElement).toBe(fontSize);
+    expect(document.body.querySelector('[role="listbox"]')).toBeNull();
+
+    fontSize.setSelectionRange(0, fontSize.value.length);
+    pressKey(fontSize, 'ArrowDown');
+    await nextTick();
+    expect(document.activeElement).toBe(menu.querySelector('[aria-label="Italic"]'));
+
+    pressKey(document.activeElement!, 'ArrowUp');
+    await nextTick();
+    expect(document.activeElement).toBe(fontSize);
+    expect(document.body.querySelector('[role="listbox"]')).toBeNull();
+    expect(document.body.querySelector('.sd-toolbar-overflow-menu')).not.toBeNull();
+
+    pressKey(fontSize, 'ArrowDown', { altKey: true });
+    await nextTick();
+    await nextTick();
+    expect(fontSize.getAttribute('aria-expanded')).toBe('true');
+    expect(document.activeElement?.getAttribute('role')).toBe('option');
+  });
+
+  it('closes the overflow and its nested menu on Tab from a nested option and continues from the trigger', async () => {
+    mountOverflowGroup();
+    const trigger = await openOverflowFromKeyboard();
+    const zoom = document.body.querySelector<HTMLElement>('.sd-toolbar-overflow-menu [aria-label="Zoom"]')!;
+    pressKey(document.activeElement!, 'ArrowDown');
+    expect(document.activeElement).toBe(zoom);
+    pressKey(zoom, 'Enter');
+    await flushPromises();
+    const option = document.body.querySelector<HTMLElement>('[data-item="btn-zoom-option"]')!;
+    expect(document.activeElement).toBe(option);
+
+    const tab = pressKey(option, 'Tab', { shiftKey: true });
+    await nextTick();
+
+    expect(tab.defaultPrevented).toBe(false);
+    expect(document.activeElement).toBe(trigger);
+    expect(document.body.querySelector('.sd-toolbar-overflow-menu')).toBeNull();
+    expect(document.body.querySelector('[data-item="btn-zoom-option"]')).toBeNull();
+  });
+
+  it('exposes a named menu that takes focus when opened from the keyboard and lets Tab leave it', async () => {
+    mountOverflowGroup();
+    const trigger = wrapper!.get<HTMLElement>('[aria-label="Overflow items"]').element;
+    expect(trigger.getAttribute('aria-haspopup')).toBe('menu');
+
+    trigger.focus();
+    trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    await nextTick();
+    await nextTick();
+
+    const menu = document.body.querySelector<HTMLElement>('.sd-toolbar-overflow-menu')!;
+    expect(menu.getAttribute('role')).toBe('menu');
+    expect(menu.getAttribute('aria-label')).toBe('Overflow items');
+    expect(trigger.getAttribute('aria-expanded')).toBe('true');
+    const bold = menu.querySelector<HTMLElement>('[aria-label="Bold"]')!;
+    const zoom = menu.querySelector<HTMLElement>('[aria-label="Zoom"]')!;
+    expect(bold.getAttribute('role')).toBe('menuitem');
+    expect(zoom.getAttribute('role')).toBe('menuitem');
+    expect(zoom.getAttribute('aria-haspopup')).toBe('menu');
+    expect(document.activeElement).toBe(bold);
+
+    bold.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
+    expect(document.activeElement).toBe(zoom);
+
+    const tab = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
+    zoom.dispatchEvent(tab);
+    await nextTick();
+
+    expect(tab.defaultPrevented).toBe(false);
+    expect(document.activeElement).toBe(trigger);
+    expect(document.body.querySelector('.sd-toolbar-overflow-menu')).toBeNull();
   });
 });

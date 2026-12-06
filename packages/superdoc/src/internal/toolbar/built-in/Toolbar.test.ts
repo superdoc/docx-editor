@@ -30,15 +30,17 @@ afterEach(() => {
   document.body.innerHTML = '';
 });
 
-function mountToolbar({ overflowBelow = 0 } = {}) {
-  let width = 1200;
-  const listeners = new Map<string, () => void>();
-  const item = useToolbarItem({
+const makeWatermark = () =>
+  useToolbarItem({
     type: 'button',
     name: 'watermark',
     defaultLabel: 'Watermark',
     attributes: { ariaLabel: 'Watermark' },
   });
+
+function mountToolbar({ overflowBelow = 0, item = makeWatermark() } = {}) {
+  let width = 1200;
+  const listeners = new Map<string, () => void>();
   const overflow = useToolbarItem({
     type: 'overflow',
     name: 'overflow',
@@ -132,6 +134,32 @@ describe('Toolbar responsive layout', () => {
     expect(document.activeElement).toBe(wrapper!.get<HTMLElement>('[aria-label="Watermark"]').element);
   });
 
+  it.each(['Bulleted list', 'Bulleted list options'])(
+    'keeps focus on the %j part of a split button after a rebuild',
+    async (label) => {
+      const bulletList = useToolbarItem({
+        type: 'dropdown',
+        name: 'list',
+        command: 'toggleBulletListStyle',
+        splitButton: true,
+        splitButtonCommand: 'toggleBulletList',
+        hasCaret: true,
+        attributes: { ariaLabel: 'Bulleted list' },
+        options: [{ label: 'Disc', key: 'disc' }],
+      });
+      const { emit } = mountToolbar({ item: bulletList });
+      const original = wrapper!.get<HTMLElement>(`[aria-label="${label}"]`).element;
+      original.focus();
+
+      emit('toolbar-items-changed');
+      await nextTick();
+      await nextTick();
+
+      expect(original.isConnected).toBe(false);
+      expect(document.activeElement).toBe(wrapper!.get<HTMLElement>(`[aria-label="${label}"]`).element);
+    },
+  );
+
   it('moves focus to its own overflow trigger when the focused control moves into overflow', async () => {
     const { setWidth } = mountToolbar({ overflowBelow: 600 });
     wrapper!.get<HTMLElement>('[aria-label="Watermark"]').element.focus();
@@ -172,6 +200,21 @@ describe('Toolbar responsive layout', () => {
     wrapper = null;
     await vi.advanceTimersByTimeAsync(300);
     expect(toolbar.onToolbarResize).toHaveBeenCalledOnce();
+  });
+});
+
+describe('Toolbar keyboard entry', () => {
+  it('passes focus given to the toolbar itself, as by Mod+Alt+Shift+M, to its Tab stop without becoming one', () => {
+    mountToolbar();
+    const root = wrapper!.get<HTMLElement>('[role="toolbar"]').element;
+    const watermark = wrapper!.get<HTMLElement>('[aria-label="Watermark"]').element;
+
+    expect(root.getAttribute('tabindex')).toBe('-1');
+    expect(watermark.getAttribute('tabindex')).toBe('0');
+
+    root.focus();
+
+    expect(document.activeElement).toBe(watermark);
   });
 });
 

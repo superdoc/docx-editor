@@ -342,16 +342,26 @@ const applySelection = () => {
   return false;
 };
 
+const typedOrAppliedIndex = () => {
+  const typedMatch = findPrefixMatchIndex(query.value, optionLabels.value);
+  return typedMatch >= 0 ? typedMatch : appliedIndex();
+};
+
 const onKeydown = (event: KeyboardEvent) => {
   if (event.isComposing || isComposing.value || event.keyCode === 229) return;
+  if (event.altKey && !event.ctrlKey && !event.metaKey && event.key === 'ArrowDown') {
+    event.preventDefault();
+    const index = typedOrAppliedIndex();
+    if (!isOpen.value) openList(index >= 0 ? index : 0, { focusOption: true });
+    return;
+  }
   if (event.ctrlKey || event.metaKey || event.altKey) return;
 
   switch (event.key) {
     case 'ArrowDown':
       event.preventDefault();
       if (!isOpen.value) {
-        const typedMatch = findPrefixMatchIndex(query.value, optionLabels.value);
-        const index = typedMatch >= 0 ? typedMatch : appliedIndex();
+        const index = typedOrAppliedIndex();
         openList(index >= 0 ? index : 0, { focusOption: true });
       } else {
         focusActiveOption();
@@ -360,8 +370,7 @@ const onKeydown = (event: KeyboardEvent) => {
     case 'ArrowUp':
       event.preventDefault();
       if (!isOpen.value) {
-        const typedMatch = findPrefixMatchIndex(query.value, optionLabels.value);
-        const index = typedMatch >= 0 ? typedMatch : appliedIndex();
+        const index = typedOrAppliedIndex();
         openList(index >= 0 ? index : options.value.length - 1, { focusOption: true });
       } else {
         focusActiveOption();

@@ -141,6 +141,11 @@ function toSelectedValue(value: unknown): ToolbarSelectedValue {
   return typeof value === 'string' || typeof value === 'number' || value === null ? value : undefined;
 }
 
+function zoomOptionKey(zoomPercent: unknown): number | null {
+  const percent = typeof zoomPercent === 'number' ? zoomPercent : Number.parseFloat(String(zoomPercent));
+  return Number.isFinite(percent) ? percent / 100 : null;
+}
+
 function nonEmptyString(value: unknown): string | undefined {
   return typeof value === 'string' && value ? value : undefined;
 }
@@ -933,11 +938,13 @@ export class BuiltInToolbar extends EventEmitter {
           const value = typeof commandState.value === 'number' ? `${commandState.value}%` : String(commandState.value);
           item.onActivate({ zoom: value });
         }
+        item.selectedValue.value = zoomOptionKey(commandState?.value);
       },
       measurementUnit: () => {
         if (commandState?.value != null) {
           item.onActivate({ measurementUnit: String(commandState.value) });
         }
+        item.selectedValue.value = commandState?.value != null ? String(commandState.value) : null;
       },
       documentMode: () => {
         this.#syncDocumentModeUi();

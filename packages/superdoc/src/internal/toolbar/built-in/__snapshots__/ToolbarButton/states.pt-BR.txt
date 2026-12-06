@@ -5,7 +5,7 @@ bold active
 div.sd-toolbar-item role="button" aria-label="Negrito" aria-pressed="true"
 
 bold active in the overflow menu
-div.sd-toolbar-item role="button" aria-label="Negrito" aria-pressed="true"
+div.sd-toolbar-item role="menuitemcheckbox" aria-label="Negrito" aria-checked="true"
 
 italic inactive
 div.sd-toolbar-item role="button" aria-label="Itálico" aria-pressed="false"
@@ -14,7 +14,7 @@ italic active
 div.sd-toolbar-item role="button" aria-label="Itálico" aria-pressed="true"
 
 italic active in the overflow menu
-div.sd-toolbar-item role="button" aria-label="Itálico" aria-pressed="true"
+div.sd-toolbar-item role="menuitemcheckbox" aria-label="Itálico" aria-checked="true"
 
 copyFormat inactive
 div.sd-toolbar-item role="button" aria-label="Copiar formatação" aria-pressed="false"
@@ -23,7 +23,7 @@ copyFormat active
 div.sd-toolbar-item role="button" aria-label="Copiar formatação" aria-pressed="true"
 
 copyFormat active in the overflow menu
-div.sd-toolbar-item role="button" aria-label="Copiar formatação" aria-pressed="true"
+div.sd-toolbar-item role="menuitemcheckbox" aria-label="Copiar formatação" aria-checked="true"
 
 clearFormatting inactive
 div.sd-toolbar-item role="button" aria-label="Limpar Formatação"
@@ -42,3 +42,27 @@ div.sd-toolbar-item role="button" aria-label="Menu de link"
 
 link active in the overflow menu
 div.sd-toolbar-item role="menuitem" aria-label="Menu de link"
+
+list inactive
+div.sd-toolbar-button__main role="button" aria-label="Lista com marcadores" aria-pressed="false"
+div.sd-toolbar-button__caret role="button" aria-label="Opções de Lista com marcadores"
+
+list active
+div.sd-toolbar-button__main role="button" aria-label="Lista com marcadores" aria-pressed="true"
+div.sd-toolbar-button__caret role="button" aria-label="Opções de Lista com marcadores"
+
+list active in the overflow menu
+div.sd-toolbar-button__main role="menuitemcheckbox" aria-label="Lista com marcadores" aria-checked="true"
+div.sd-toolbar-button__caret role="menuitem" aria-label="Opções de Lista com marcadores"
+
+numberedlist inactive
+div.sd-toolbar-button__main role="button" aria-label="Lista Numerada" aria-pressed="false"
+div.sd-toolbar-button__caret role="button" aria-label="Opções de Lista Numerada"
+
+numberedlist active
+div.sd-toolbar-button__main role="button" aria-label="Lista Numerada" aria-pressed="true"
+div.sd-toolbar-button__caret role="button" aria-label="Opções de Lista Numerada"
+
+numberedlist active in the overflow menu
+div.sd-toolbar-button__main role="menuitemcheckbox" aria-label="Lista Numerada" aria-checked="true"
+div.sd-toolbar-button__caret role="menuitem" aria-label="Opções de Lista Numerada"

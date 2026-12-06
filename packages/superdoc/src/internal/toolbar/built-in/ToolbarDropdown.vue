@@ -326,6 +326,11 @@ const handlePointerDown = (event: PointerEvent) => {
 const TRIGGER_FOCUS_SELECTOR =
   'button, [href], input, select, textarea, [role="button"], [tabindex]:not([tabindex="-1"])';
 const triggerFocusTargetRef = ref<Element | null | undefined>(null);
+const findPopupButtonOrFirstFocusableInTrigger = (trigger: HTMLElement | null | undefined) => {
+  if (!trigger) return null;
+  if (trigger.matches(TRIGGER_FOCUS_SELECTOR)) return trigger;
+  return trigger.querySelector('[aria-haspopup]') ?? trigger.querySelector(TRIGGER_FOCUS_SELECTOR);
+};
 const rememberTriggerFocusTarget = () => {
   const trigger = triggerRef.value;
   const active = document.activeElement;
@@ -335,9 +340,7 @@ const rememberTriggerFocusTarget = () => {
     return;
   }
 
-  triggerFocusTargetRef.value = trigger?.matches?.(TRIGGER_FOCUS_SELECTOR)
-    ? trigger
-    : trigger?.querySelector(TRIGGER_FOCUS_SELECTOR);
+  triggerFocusTargetRef.value = findPopupButtonOrFirstFocusableInTrigger(trigger);
 };
 
 const focusTrigger = () => {
@@ -350,7 +353,7 @@ const focusTrigger = () => {
   const trigger = triggerRef.value;
   if (!trigger) return;
 
-  const fallback = trigger.matches?.(TRIGGER_FOCUS_SELECTOR) ? trigger : trigger.querySelector(TRIGGER_FOCUS_SELECTOR);
+  const fallback = findPopupButtonOrFirstFocusableInTrigger(trigger);
 
   if (fallback instanceof HTMLElement) {
     fallback.focus();
@@ -401,6 +404,18 @@ const handleKeyDown = (event: KeyboardEvent) => {
   }
 };
 
+const MENU_ITEM_SELECTOR = '[role^="menuitem"], [role="option"]';
+const closeAndReturnToTriggerOnTab = (event: KeyboardEvent) => {
+  if (!isOpen.value || event.key !== 'Tab' || event.defaultPrevented) return;
+  const target = event.target;
+  if (!(target instanceof Element) || !target.matches(MENU_ITEM_SELECTOR)) return;
+  const insideOwnSurface = triggerRef.value?.contains(target) || menuRef.value?.contains(target);
+  if (!insideOwnSurface && !target.closest('[data-sd-part="dropdown-menu"]')) return;
+  const isNestedInAnotherMenu = Boolean(triggerRef.value?.closest('[data-sd-part="dropdown-menu"]'));
+  close();
+  if (!isNestedInAnotherMenu) focusTrigger();
+};
+
 watch(
   isOpen,
   async (open) => {
@@ -429,11 +444,13 @@ watch(
     if (open) {
       document.addEventListener('pointerdown', handlePointerDown, true);
       document.addEventListener('keydown', handleKeyDown, true);
+      document.addEventListener('keydown', closeAndReturnToTriggerOnTab);
       window.addEventListener('resize', updateMenuPosition);
       window.addEventListener('scroll', updateMenuPosition, true);
     } else {
       document.removeEventListener('pointerdown', handlePointerDown, true);
       document.removeEventListener('keydown', handleKeyDown, true);
+      document.removeEventListener('keydown', closeAndReturnToTriggerOnTab);
       window.removeEventListener('resize', updateMenuPosition);
       window.removeEventListener('scroll', updateMenuPosition, true);
     }
@@ -449,6 +466,7 @@ onBeforeUnmount(() => {
   document.removeEventListener('fullscreenchange', handleFullscreenChange);
   document.removeEventListener('pointerdown', handlePointerDown, true);
   document.removeEventListener('keydown', handleKeyDown, true);
+  document.removeEventListener('keydown', closeAndReturnToTriggerOnTab);
   window.removeEventListener('resize', updateMenuPosition);
   window.removeEventListener('scroll', updateMenuPosition, true);
 });

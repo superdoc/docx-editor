@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import FormTextInput from '@superdoc/common/components/ui/FormTextInput.vue';
 import ToolbarButtonIcon from './ToolbarButtonIcon.vue';
-import { ref, computed, nextTick, watch, getCurrentInstance } from 'vue';
+import { ref, computed, nextTick, watch, getCurrentInstance, unref } from 'vue';
 import type { ComponentPublicInstance, MaybeRef, PropType, Ref, StyleValue } from 'vue';
 import { toolbarIcons } from './toolbarIcons.js';
 import { useHighContrastMode } from '../../../composables/use-high-contrast-mode';
 import { useSuperDocI18n } from '../../../composables/use-superdoc-i18n.js';
 import type { BuiltInToolbar } from '../built-in-toolbar.js';
+import { TOOLBAR_FOCUS_STOP_ATTRIBUTE } from './toolbar-roving-focus.js';
 
 interface ToolbarButtonItem {
   name: Ref<string>;
@@ -72,6 +73,10 @@ const props = defineProps({
     type: Boolean,
     default: false,
   },
+  hasPopup: {
+    type: Boolean,
+    default: false,
+  },
 });
 
 const {
@@ -93,6 +98,45 @@ const {
 } = props.toolbarItem;
 
 const isSplit = computed(() => Boolean(splitButton?.value) && Boolean(hasCaret?.value));
+const role = computed(() => {
+  if (!props.isOverflowItem) return 'button';
+  return pressable ? 'menuitemcheckbox' : 'menuitem';
+});
+const menuPopupAttributes = () => ({ 'aria-haspopup': 'menu' as const, 'aria-expanded': Boolean(expand?.value) });
+const stateAttributes = () => ({
+  'aria-pressed': pressable && !props.isOverflowItem ? Boolean(unref(active)) : undefined,
+  'aria-checked': pressable && props.isOverflowItem ? Boolean(unref(active)) : undefined,
+});
+const controlAttributes = () => ({
+  'aria-disabled': disabled?.value ? true : undefined,
+  [TOOLBAR_FOCUS_STOP_ATTRIBUTE]: '',
+  tabindex: -1,
+});
+const outerAttributes = computed(() => {
+  if (isSplit.value) return {};
+  return {
+    role: role.value,
+    'aria-label': attributes.value.ariaLabel,
+    ...stateAttributes(),
+    ...(props.hasPopup ? menuPopupAttributes() : {}),
+    'aria-busy': attributes.value.ariaBusy || undefined,
+    ...controlAttributes(),
+  };
+});
+const splitMainAttributes = computed(() => ({
+  role: props.isOverflowItem ? 'menuitemcheckbox' : 'button',
+  'aria-label': attributes.value.ariaLabel,
+  'aria-pressed': props.isOverflowItem ? undefined : Boolean(unref(active)),
+  'aria-checked': props.isOverflowItem ? Boolean(unref(active)) : undefined,
+  'aria-busy': attributes.value.ariaBusy || undefined,
+  ...controlAttributes(),
+}));
+const splitCaretAttributes = computed(() => ({
+  role: props.isOverflowItem ? 'menuitem' : 'button',
+  'aria-label': t('toolbar.optionsAriaLabel', { label: attributes.value.ariaLabel ?? '' }),
+  ...menuPopupAttributes(),
+  ...controlAttributes(),
+}));
 const itemName = computed(() => name?.value ?? '');
 
 const inlineTextInput = ref('');
@@ -129,18 +173,17 @@ const handleOuterClick = () => {
   handleClick();
 };
 
-const handleOuterEnter = (event: KeyboardEvent) => {
-  if (isSplit.value) {
-    handleSplitMainClick(event);
-    return;
-  }
+const onEnterKeydown = (event: KeyboardEvent) => {
+  if (isSplit.value) return;
+  event.preventDefault();
+  if (!props.allowEnterPropagation) event.stopPropagation();
   handleClick();
 };
 
-const onEnterKeydown = (event: KeyboardEvent) => {
+const onSplitMainKeydown = (event: KeyboardEvent) => {
+  if (event.key !== 'Enter' && event.key !== ' ' && event.key !== 'Spacebar') return;
   event.preventDefault();
-  if (!props.allowEnterPropagation) event.stopPropagation();
-  handleOuterEnter(event);
+  handleSplitMainClick(event);
 };
 
 const resolveFontFamilyInput = (rawValue: string) => {
@@ -250,15 +293,10 @@ const caretIcon = computed(() => {
   <div
     :class="['sd-toolbar-item', attributes.className]"
     :style="style"
-    :role="isOverflowItem && !pressable ? 'menuitem' : 'button'"
-    :aria-label="attributes.ariaLabel"
-    :aria-pressed="pressable ? Boolean(active) : undefined"
-    :aria-disabled="disabled ? 'true' : undefined"
-    :aria-busy="attributes.ariaBusy || undefined"
     data-sd-part="toolbar-item"
+    v-bind="outerAttributes"
     @click="handleOuterClick"
     @keydown.enter="onEnterKeydown($event)"
-    tabindex="0"
   >
     <div
       class="sd-toolbar-button"
@@ -277,7 +315,9 @@ const caretIcon = computed(() => {
         v-if="isSplit"
         class="sd-toolbar-button__main"
         :data-item="`btn-${name || ''}-main`"
+        v-bind="splitMainAttributes"
         @click="handleSplitMainClick($event)"
+        @keydown="onSplitMainKeydown($event)"
       >
         <span
           v-if="attributes.ariaBusy && isSplit"
@@ -296,8 +336,7 @@ const caretIcon = computed(() => {
         v-if="isSplit"
         class="sd-toolbar-button__caret"
         :data-item="`btn-${name || ''}-caret`"
-        :aria-label="t('toolbar.optionsAriaLabel', { label: attributes.ariaLabel ?? '' })"
-        role="button"
+        v-bind="splitCaretAttributes"
       >
         <div class="sd-dropdown-caret" v-html="caretIcon" :style="{ opacity: disabled ? 0.6 : 1 }"></div>
       </div>

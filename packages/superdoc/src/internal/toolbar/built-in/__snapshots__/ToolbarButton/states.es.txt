@@ -5,7 +5,7 @@ bold active
 div.sd-toolbar-item role="button" aria-label="Negrita" aria-pressed="true"
 
 bold active in the overflow menu
-div.sd-toolbar-item role="button" aria-label="Negrita" aria-pressed="true"
+div.sd-toolbar-item role="menuitemcheckbox" aria-label="Negrita" aria-checked="true"
 
 italic inactive
 div.sd-toolbar-item role="button" aria-label="Cursiva" aria-pressed="false"
@@ -14,7 +14,7 @@ italic active
 div.sd-toolbar-item role="button" aria-label="Cursiva" aria-pressed="true"
 
 italic active in the overflow menu
-div.sd-toolbar-item role="button" aria-label="Cursiva" aria-pressed="true"
+div.sd-toolbar-item role="menuitemcheckbox" aria-label="Cursiva" aria-checked="true"
 
 copyFormat inactive
 div.sd-toolbar-item role="button" aria-label="Copiar formato" aria-pressed="false"
@@ -23,7 +23,7 @@ copyFormat active
 div.sd-toolbar-item role="button" aria-label="Copiar formato" aria-pressed="true"
 
 copyFormat active in the overflow menu
-div.sd-toolbar-item role="button" aria-label="Copiar formato" aria-pressed="true"
+div.sd-toolbar-item role="menuitemcheckbox" aria-label="Copiar formato" aria-checked="true"
 
 clearFormatting inactive
 div.sd-toolbar-item role="button" aria-label="Borrar formato"
@@ -42,3 +42,27 @@ div.sd-toolbar-item role="button" aria-label="Menú de vínculo"
 
 link active in the overflow menu
 div.sd-toolbar-item role="menuitem" aria-label="Menú de vínculo"
+
+list inactive
+div.sd-toolbar-button__main role="button" aria-label="Viñetas" aria-pressed="false"
+div.sd-toolbar-button__caret role="button" aria-label="Opciones de Viñetas"
+
+list active
+div.sd-toolbar-button__main role="button" aria-label="Viñetas" aria-pressed="true"
+div.sd-toolbar-button__caret role="button" aria-label="Opciones de Viñetas"
+
+list active in the overflow menu
+div.sd-toolbar-button__main role="menuitemcheckbox" aria-label="Viñetas" aria-checked="true"
+div.sd-toolbar-button__caret role="menuitem" aria-label="Opciones de Viñetas"
+
+numberedlist inactive
+div.sd-toolbar-button__main role="button" aria-label="Numeración" aria-pressed="false"
+div.sd-toolbar-button__caret role="button" aria-label="Opciones de Numeración"
+
+numberedlist active
+div.sd-toolbar-button__main role="button" aria-label="Numeración" aria-pressed="true"
+div.sd-toolbar-button__caret role="button" aria-label="Opciones de Numeración"
+
+numberedlist active in the overflow menu
+div.sd-toolbar-button__main role="menuitemcheckbox" aria-label="Numeración" aria-checked="true"
+div.sd-toolbar-button__caret role="menuitem" aria-label="Opciones de Numeración"

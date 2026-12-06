@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, getCurrentInstance, ref, watch, onBeforeUnmount } from 'vue';
+import { computed, getCurrentInstance, ref, watch, onBeforeUnmount, onMounted } from 'vue';
 import type { ComponentPublicInstance, MaybeRef, PropType, Ref } from 'vue';
 import ToolbarButton from './ToolbarButton.vue';
 import ToolbarSeparator from './ToolbarSeparator.vue';
@@ -9,11 +9,19 @@ import FontFamilyCombobox from './FontFamilyCombobox.vue';
 import FontSizeCombobox from './FontSizeCombobox.vue';
 import ToolbarTooltip from './ToolbarTooltip.vue';
 import { refocusEditorSurface } from './toolbar-focus-helpers.js';
+import {
+  ensureToolbarTabStop,
+  getToolbarControl,
+  getToolbarNavigationRoot,
+  moveToolbarFocus,
+  setToolbarTabStop,
+} from './toolbar-roving-focus.js';
 import { DEFAULT_UI_FONT_FAMILY } from '../../../core/theme/default-ui-font-family.js';
 import { useHighContrastMode } from '../../../composables/use-high-contrast-mode';
 import { useSuperDocI18n } from '../../../composables/use-superdoc-i18n.js';
 import type { BuiltInToolbar, ToolbarItem, ToolbarItemOption as DropdownOption } from '../built-in-toolbar.js';
 import type { ComboBoxCommand, ComboBoxItem, ComboBoxTabOut } from './ToolbarComboBox.vue';
+import type { ToolbarFocusMove } from './toolbar-roving-focus.js';
 
 export type ToolbarGroupItem = Pick<
   ToolbarItem,
@@ -52,11 +60,6 @@ export interface ToolbarGroupCommand {
   option?: DropdownOption | ComboBoxCommand['option'];
 }
 
-type FocusMoveEvent = {
-  shiftKey?: boolean;
-  target?: (EventTarget & Partial<Pick<Element, 'closest'>>) | null;
-};
-
 type ToolbarHost = Pick<
   BuiltInToolbar,
   'ui' | 'superdoc' | 'toolbarItems' | 'overflowItems' | 'pendingSelectionCapture'
@@ -68,10 +71,10 @@ const emit = defineEmits<{
   command: [payload: ToolbarGroupCommand];
   'item-clicked': [];
   'dropdown-update-show': [open: boolean];
+  'leave-menu': [];
 }>();
 const proxy: ButtonGroupProxy | null | undefined = getCurrentInstance()?.proxy;
 
-const toolbarItemRefs = ref<HTMLElement[]>([]);
 const buttonGroupRef = ref<HTMLDivElement | null>(null);
 const props = defineProps({
   toolbarItems: {
@@ -256,61 +259,45 @@ const focusEditorSurface = () => {
   }
 };
 
-const getToolbarItemFocusTarget = (container: Element) => {
-  if (!(container instanceof HTMLElement)) return null;
-  if (container.classList.contains('sd-disabled')) return null;
-  return (
-    container.querySelector('input:not([disabled]), textarea:not([disabled]), select:not([disabled])') ||
-    container.querySelector(
-      'button:not([disabled]), [role="button"]:not(.sd-disabled), [tabindex]:not([tabindex="-1"])',
-    )
-  );
+const focusAdjacentToolbarControl = (event: ComboBoxTabOut, direction: 1 | -1) => {
+  const target = event?.target;
+  if (!(target instanceof Element)) return false;
+  return moveToolbarFocus(target, direction > 0 ? 'next' : 'previous');
 };
 
-const focusAdjacentToolbarControl = (event: FocusMoveEvent, direction: number) => {
-  const current = event?.target?.closest?.('.sd-toolbar-item-ctn');
-  if (!(current instanceof HTMLElement)) return false;
-
-  let candidate = direction > 0 ? current.nextElementSibling : current.previousElementSibling;
-  while (candidate) {
-    const target = getToolbarItemFocusTarget(candidate);
-    if (target instanceof HTMLElement) {
-      current.setAttribute('tabindex', '-1');
-      candidate.setAttribute('tabindex', '0');
-      target.focus();
-      return true;
-    }
-    candidate = direction > 0 ? candidate.nextElementSibling : candidate.previousElementSibling;
-  }
-
-  return false;
+const handOffFontChainToEditor = () => {
+  if (props.fromOverflow) emit('leave-menu');
+  focusEditorSurface();
 };
 
 const handleComboboxTabOut = (event: ComboBoxTabOut) => {
   closeDropdowns();
   const direction = event?.shiftKey ? -1 : 1;
   if (!focusAdjacentToolbarControl(event, direction)) {
-    focusEditorSurface();
+    handOffFontChainToEditor();
   }
 };
 
 const handleFontSizeTabOut = (event: ComboBoxTabOut) => {
   closeDropdowns();
   if (event?.shiftKey) {
-    if (!focusAdjacentToolbarControl(event, -1)) focusEditorSurface();
+    if (!focusAdjacentToolbarControl(event, -1)) handOffFontChainToEditor();
     return;
   }
-  focusEditorSurface();
+  handOffFontChainToEditor();
 };
 
 const handleEditorHandoff = () => {
   focusEditorSurface();
 };
 
+const isSelectedOption = (option: DropdownOption, item: ToolbarGroupItem) =>
+  option?.type !== 'render' && item.selectedValue.value === option.key;
+
 const dropdownOptions = (item: ToolbarGroupItem) => {
   if (!item.nestedOptions?.value?.length) return [];
   return item.nestedOptions.value.map((option) => {
-    const isSelected = option?.type !== 'render' && item.selectedValue.value === option.key;
+    const isSelected = isSelectedOption(option, item);
     return {
       ...option,
       props: {
@@ -322,51 +309,15 @@ const dropdownOptions = (item: ToolbarGroupItem) => {
 };
 
 const getDropdownAttributes = (option: DropdownOption, item: ToolbarGroupItem) => {
+  const ariaLabel = option.label
+    ? `${item.attributes.value.ariaLabel} - ${option.label}`
+    : item.attributes.value.ariaLabel;
+  if (option?.type === 'render') return { role: 'menuitem', 'aria-label': ariaLabel };
   return {
-    role: 'menuitem',
-    'aria-label': option.label
-      ? `${item.attributes.value.ariaLabel} - ${option.label}`
-      : item.attributes.value.ariaLabel,
+    role: 'menuitemradio',
+    'aria-checked': isSelectedOption(option, item) ? 'true' : 'false',
+    'aria-label': ariaLabel,
   };
-};
-
-const moveToNextButton = (target: Element) => {
-  const nextButton = target.closest('.sd-toolbar-item-ctn')?.nextElementSibling;
-  if (nextButton instanceof HTMLElement) {
-    target.setAttribute('tabindex', '-1');
-    nextButton.setAttribute('tabindex', '0');
-    nextButton.focus();
-  }
-};
-
-const moveToPreviousButton = (target: Element) => {
-  const previousButton = target.closest('.sd-toolbar-item-ctn')?.previousElementSibling;
-  if (previousButton instanceof HTMLElement) {
-    target.setAttribute('tabindex', '-1');
-    previousButton.setAttribute('tabindex', '0');
-    previousButton.focus();
-  }
-};
-
-const moveToNextButtonGroup = (target: Element) => {
-  const nextButtonGroup = target.closest('.button-group')?.nextElementSibling;
-  if (nextButtonGroup instanceof HTMLElement) {
-    nextButtonGroup.setAttribute('tabindex', '0');
-    nextButtonGroup.focus();
-  } else {
-    const editor = document.querySelector('.ProseMirror');
-    if (editor instanceof HTMLElement) {
-      editor.focus();
-    }
-  }
-};
-
-const moveToPreviousButtonGroup = (target: Element) => {
-  const previousButtonGroup = target.closest('.button-group')?.previousElementSibling;
-  if (previousButtonGroup instanceof HTMLElement) {
-    previousButtonGroup.setAttribute('tabindex', '0');
-    previousButtonGroup.focus();
-  }
 };
 
 const activateToolbarItem = (item: ToolbarGroupItem) => {
@@ -380,54 +331,107 @@ const activateToolbarItem = (item: ToolbarGroupItem) => {
   handleToolbarButtonClick(item);
 };
 
+const FOCUS_MOVES: Record<string, ToolbarFocusMove> = {
+  ArrowRight: 'next',
+  ArrowLeft: 'previous',
+  Home: 'first',
+  End: 'last',
+};
+const OVERFLOW_FOCUS_MOVES: Record<string, ToolbarFocusMove> = {
+  ...FOCUS_MOVES,
+  ArrowDown: 'next',
+  ArrowUp: 'previous',
+};
+
+const SPLIT_CARET_SELECTOR = '.sd-toolbar-button__caret';
+
+const isCaretAtTextEdge = (field: HTMLInputElement | HTMLTextAreaElement, move: ToolbarFocusMove) => {
+  if (field.getAttribute('aria-expanded') === 'true') return false;
+  const { selectionStart, selectionEnd, value } = field;
+  if (selectionStart !== selectionEnd) return false;
+  if (move === 'next') return selectionEnd === value.length;
+  if (move === 'previous') return selectionStart === 0;
+  return false;
+};
+
+const isTypingToolbarItem = (item: ToolbarGroupItem) =>
+  item.name.value === 'fontSize' || item.name.value === 'fontFamily';
+const hasModifier = (e: KeyboardEvent) => e.altKey || e.ctrlKey || e.metaKey || e.shiftKey;
+
+const moveOverflowFocusPastClosedFontField = (e: KeyboardEvent, item: ToolbarGroupItem) => {
+  if (!props.fromOverflow || !isTypingToolbarItem(item) || hasModifier(e)) return;
+  if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+  const target = e.target;
+  if (!(target instanceof HTMLInputElement) || target.getAttribute('aria-expanded') === 'true') return;
+  e.preventDefault();
+  e.stopPropagation();
+  closeDropdowns();
+  moveToolbarFocus(target, e.key === 'ArrowDown' ? 'next' : 'previous');
+};
+
 const handleKeyDown = (e: KeyboardEvent, item: ToolbarGroupItem) => {
   const target = e.target;
   if (!(target instanceof Element)) return;
-  const isTypingField = target.nodeName === 'INPUT' || target.nodeName === 'TEXTAREA';
-  const isTypingToolbarItem = item.name.value === 'fontSize' || item.name.value === 'fontFamily';
-  if (isTypingField && isTypingToolbarItem) {
+  const focusMove = (props.fromOverflow ? OVERFLOW_FOCUS_MOVES : FOCUS_MOVES)[e.key];
+  const isTypingField = target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement;
+  if (isTypingField && isTypingToolbarItem(item)) {
+    if (hasModifier(e) || !focusMove || !isCaretAtTextEdge(target, focusMove)) return;
+  }
+
+  if (e.key === 'Tab') {
+    if (!props.fromOverflow) return;
+    const root = getToolbarNavigationRoot(target);
+    if (root) setToolbarTabStop(root, null);
+    emit('leave-menu');
     return;
   }
 
-  const handledKeys = ['Enter', ' ', 'Spacebar', 'Escape', 'ArrowRight', 'ArrowLeft', 'Tab'];
-  if (!handledKeys.includes(e.key)) return;
-  e.preventDefault();
+  if (focusMove) {
+    e.preventDefault();
+    closeDropdowns();
+    moveToolbarFocus(target, focusMove);
+    return;
+  }
 
   switch (e.key) {
     case 'Enter':
     case ' ':
     case 'Spacebar':
+      e.preventDefault();
       activateToolbarItem(item);
       break;
+    case 'ArrowDown':
+      if (!isDropdown(item) || !target.matches(SPLIT_CARET_SELECTOR)) break;
+      e.preventDefault();
+      if (!getExpanded(item)) activateToolbarItem(item);
+      break;
     case 'Escape':
+      e.preventDefault();
       closeDropdowns();
-      break;
-    case 'ArrowRight':
-      closeDropdowns();
-      moveToNextButton(target);
-      break;
-    case 'ArrowLeft':
-      closeDropdowns();
-      moveToPreviousButton(target);
-      break;
-    case 'Tab':
-      if (e.shiftKey) {
-        moveToPreviousButtonGroup(target);
-      } else {
-        moveToNextButtonGroup(target);
-      }
       break;
     default:
       break;
   }
 };
-const handleFocus = () => {
-  const firstButton = toolbarItemRefs.value.find((item) => !item.classList.contains('sd-disabled'));
-  if (firstButton) {
-    firstButton.setAttribute('tabindex', '0');
-    firstButton.focus();
-  }
+
+const handleFocusIn = (event: FocusEvent) => {
+  const target = event.target;
+  if (!(target instanceof Element)) return;
+  const control = getToolbarControl(target);
+  const root = control && getToolbarNavigationRoot(control);
+  if (root) setToolbarTabStop(root, control);
 };
+
+const keepOneTabStop = () => {
+  const group = buttonGroupRef.value;
+  const root = group && getToolbarNavigationRoot(group);
+  if (root) ensureToolbarTabStop(root);
+};
+
+onMounted(keepOneTabStop);
+watch(() => props.toolbarItems.map((item) => [item.id.value, item.disabled.value]), keepOneTabStop, {
+  flush: 'post',
+});
 
 const handleDropdownUpdateShowForItem = (open: boolean, item: ToolbarGroupItem) => {
   emit('item-clicked');
@@ -479,19 +483,18 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div :style="getPositionStyle" class="button-group" role="group" @focus="handleFocus" ref="buttonGroupRef">
+  <div :style="getPositionStyle" class="button-group" @focusin="handleFocusIn" ref="buttonGroupRef">
     <div
-      v-for="(item, index) in toolbarItems"
+      v-for="item in toolbarItems"
       :key="item.id.value"
       :class="{
         narrow: item.isNarrow.value,
         wide: item.isWide.value,
         'sd-disabled': item.disabled.value,
       }"
+      @keydown.capture="(e) => moveOverflowFocusPastClosedFontField(e, item)"
       @keydown="(e) => handleKeyDown(e, item)"
       class="sd-toolbar-item-ctn"
-      ref="toolbarItemRefs"
-      :tabindex="index === 0 ? 0 : -1"
       :data-item-id="item.id.value"
     >
       <ToolbarSeparator v-if="isSeparator(item)" style="width: 20px" />
@@ -572,6 +575,8 @@ onBeforeUnmount(() => {
               <ToolbarButton
                 :toolbar-item="item"
                 :disabled="item.disabled.value"
+                :is-overflow-item="fromOverflow"
+                has-popup
                 :allow-enter-propagation="true"
                 @textSubmit="handleToolbarButtonTextSubmit(item, $event)"
                 @mainClick="handleSplitButtonMainClick(item)"

@@ -13,6 +13,7 @@ import type { ComponentPublicInstance } from 'vue';
 import { throttle } from './helpers.js';
 import ButtonGroup from './ButtonGroup.vue';
 import { preventEditorFocusTransfer } from './toolbar-focus-helpers.js';
+import { focusToolbarTabStop, TOOLBAR_FOCUS_STOP_SELECTOR } from './toolbar-roving-focus.js';
 import { RESPONSIVE_BREAKPOINTS } from './constants.js';
 import { getSuperDocUiOwnerId } from '../../../core/superdoc-ui-owner.js';
 import { resolveToolbarCommandId } from '../compatibility-catalog.js';
@@ -84,10 +85,9 @@ const captureFocusedControl = () => {
   const ownerDocument = root.ownerDocument;
   const focused = ownerDocument.activeElement;
   if (!focused || !root.contains(focused)) return null;
-  const control =
-    focused.closest('[data-sd-part="toolbar-item"]') ?? focused.querySelector('[data-sd-part="toolbar-item"]');
+  const control = focused.closest(TOOLBAR_FOCUS_STOP_SELECTOR) ?? focused.querySelector(TOOLBAR_FOCUS_STOP_SELECTOR);
   if (!control || (focused !== control && !focused.contains(control))) return null;
-  const itemId = control.querySelector('[data-item]')?.getAttribute('data-item');
+  const itemId = control.getAttribute('data-item') ?? control.querySelector('[data-item]')?.getAttribute('data-item');
   if (!itemId) return null;
   return () => {
     const currentRoot = toolbarRoot.value;
@@ -96,7 +96,7 @@ const captureFocusedControl = () => {
     for (const id of [itemId, 'btn-overflow']) {
       const target = markers
         .find((marker) => marker.getAttribute('data-item') === id)
-        ?.closest('[data-sd-part="toolbar-item"]');
+        ?.closest(TOOLBAR_FOCUS_STOP_SELECTOR);
       if (target instanceof HTMLElement && target.getAttribute('aria-disabled') !== 'true') {
         target.focus({ preventScroll: true });
         return;
@@ -195,6 +195,11 @@ const restoreSelection = () => {
   }
 };
 
+const passToolbarFocusToItsTabStop = (event: FocusEvent) => {
+  const root = toolbarRoot.value;
+  if (root && event.target === root) focusToolbarTabStop(root);
+};
+
 const handleToolbarMousedown = (e: MouseEvent) => {
   captureSelection();
   preventEditorFocusTransfer(e);
@@ -212,10 +217,11 @@ const handleToolbarMousedown = (e: MouseEvent) => {
     data-sd-part="toolbar"
     data-editor-ui-surface
     :data-superdoc-ui-owner="getSuperDocUiOwnerId(toolbar.superdoc)"
+    tabindex="-1"
     @mousedown="handleToolbarMousedown"
+    @focus="passToolbarFocusToItsTabStop"
   >
     <ButtonGroup
-      tabindex="0"
       v-if="showLeftSide"
       :toolbar-items="getFilteredItems('left')"
       :overflow-items="toolbar.overflowItems"
@@ -226,7 +232,6 @@ const handleToolbarMousedown = (e: MouseEvent) => {
       class="superdoc-toolbar-group-side"
     />
     <ButtonGroup
-      tabindex="0"
       :toolbar-items="getFilteredItems('center')"
       :overflow-items="toolbar.overflowItems"
       :compact-side-groups="compactSideGroups"
@@ -235,7 +240,6 @@ const handleToolbarMousedown = (e: MouseEvent) => {
       @command="handleCommand"
     />
     <ButtonGroup
-      tabindex="0"
       v-if="showRightSide"
       :toolbar-items="getFilteredItems('right')"
       :overflow-items="toolbar.overflowItems"

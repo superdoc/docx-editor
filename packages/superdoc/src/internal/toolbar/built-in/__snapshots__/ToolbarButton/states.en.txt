@@ -5,7 +5,7 @@ bold active
 div.sd-toolbar-item role="button" aria-label="Bold" aria-pressed="true"
 
 bold active in the overflow menu
-div.sd-toolbar-item role="button" aria-label="Bold" aria-pressed="true"
+div.sd-toolbar-item role="menuitemcheckbox" aria-label="Bold" aria-checked="true"
 
 italic inactive
 div.sd-toolbar-item role="button" aria-label="Italic" aria-pressed="false"
@@ -14,7 +14,7 @@ italic active
 div.sd-toolbar-item role="button" aria-label="Italic" aria-pressed="true"
 
 italic active in the overflow menu
-div.sd-toolbar-item role="button" aria-label="Italic" aria-pressed="true"
+div.sd-toolbar-item role="menuitemcheckbox" aria-label="Italic" aria-checked="true"
 
 copyFormat inactive
 div.sd-toolbar-item role="button" aria-label="Copy formatting" aria-pressed="false"
@@ -23,7 +23,7 @@ copyFormat active
 div.sd-toolbar-item role="button" aria-label="Copy formatting" aria-pressed="true"
 
 copyFormat active in the overflow menu
-div.sd-toolbar-item role="button" aria-label="Copy formatting" aria-pressed="true"
+div.sd-toolbar-item role="menuitemcheckbox" aria-label="Copy formatting" aria-checked="true"
 
 clearFormatting inactive
 div.sd-toolbar-item role="button" aria-label="Clear formatting"
@@ -42,3 +42,27 @@ div.sd-toolbar-item role="button" aria-label="Link dropdown"
 
 link active in the overflow menu
 div.sd-toolbar-item role="menuitem" aria-label="Link dropdown"
+
+list inactive
+div.sd-toolbar-button__main role="button" aria-label="Bullet list" aria-pressed="false"
+div.sd-toolbar-button__caret role="button" aria-label="Bullet list options"
+
+list active
+div.sd-toolbar-button__main role="button" aria-label="Bullet list" aria-pressed="true"
+div.sd-toolbar-button__caret role="button" aria-label="Bullet list options"
+
+list active in the overflow menu
+div.sd-toolbar-button__main role="menuitemcheckbox" aria-label="Bullet list" aria-checked="true"
+div.sd-toolbar-button__caret role="menuitem" aria-label="Bullet list options"
+
+numberedlist inactive
+div.sd-toolbar-button__main role="button" aria-label="Numbered list" aria-pressed="false"
+div.sd-toolbar-button__caret role="button" aria-label="Numbered list options"
+
+numberedlist active
+div.sd-toolbar-button__main role="button" aria-label="Numbered list" aria-pressed="true"
+div.sd-toolbar-button__caret role="button" aria-label="Numbered list options"
+
+numberedlist active in the overflow menu
+div.sd-toolbar-button__main role="menuitemcheckbox" aria-label="Numbered list" aria-checked="true"
+div.sd-toolbar-button__caret role="menuitem" aria-label="Numbered list options"

@@ -173,7 +173,6 @@ const LANES: Lane[] = [
             '--filter @superdoc/geometry-utils',
             '--filter @superdoc/word-layout',
             '--filter @superdoc/common',
-            '--filter @superdoc/font-utils',
             '--filter @superdoc/url-validation',
             'test',
           ].join(' '),

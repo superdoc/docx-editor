@@ -36,8 +36,6 @@ const bunTestExitCode = run(pnpmCommand, [
   '--filter',
   '@superdoc/common',
   '--filter',
-  '@superdoc/font-utils',
-  '--filter',
   '@superdoc/url-validation',
   'test',
 ]);

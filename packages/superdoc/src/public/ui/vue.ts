@@ -1,4 +1,16 @@
-import { computed, inject, onScopeDispose, provide, shallowRef, toRaw, toValue, watch } from 'vue';
+import {
+  computed,
+  EffectScope,
+  getCurrentInstance,
+  inject,
+  onScopeDispose,
+  provide,
+  shallowRef,
+  toRaw,
+  toValue,
+  version as vueVersion,
+  watch,
+} from 'vue';
 import type { ComputedRef, InjectionKey, MaybeRefOrGetter, ShallowRef } from 'vue';
 
 import { createSuperDocUI } from './create-super-doc-ui.js';
@@ -49,6 +61,24 @@ export interface SuperDocUIBinding {
 
 const SUPERDOC_UI_KEY: InjectionKey<SuperDocUIBinding> = Symbol('superdoc/ui/vue');
 
+let reportedSeparateVue = false;
+
+// SD-8693: Vue copies share the current instance but not reactivity, so the app's renders never track refs created here.
+function reportSeparateVueCopy(): void {
+  if (reportedSeparateVue) return;
+  const instance = getCurrentInstance();
+  if (!instance || instance.scope instanceof EffectScope) return;
+  reportedSeparateVue = true;
+  const appVersion: string | undefined = instance.appContext.app?.version;
+  const appVue = appVersion ? `Vue ${appVersion}` : 'another copy of Vue';
+  console.error(
+    `[superdoc/ui/vue] This app renders with ${appVue}, but superdoc/ui/vue ` +
+      `loaded a separate copy of Vue ${vueVersion}. Its composables will show stale state and stay ` +
+      `subscribed after unmount. Align the app's vue version with superdoc's and deduplicate vue so the app ` +
+      `and superdoc resolve one copy, then confirm that \`npm ls vue\` lists a single version.`,
+  );
+}
+
 /**
  * Root provider composable. Call it once in an ancestor component's `setup()`.
  * In the editor-mount component, capture the setter during `setup()`
@@ -72,6 +102,7 @@ const SUPERDOC_UI_KEY: InjectionKey<SuperDocUIBinding> = Symbol('superdoc/ui/vue
  * without injecting.
  */
 export function provideSuperDocUI(): SuperDocUIBinding {
+  reportSeparateVueCopy();
   const ui = shallowRef<BorrowedSuperDocUI | null>(null);
   const host = shallowRef<SuperDocHost | null>(null);
   let ownedUi: SuperDocUI | null = null;
@@ -129,13 +160,14 @@ export function provideSuperDocUI(): SuperDocUIBinding {
 }
 
 function useBinding(): SuperDocUIBinding {
+  reportSeparateVueCopy();
   const binding = inject(SUPERDOC_UI_KEY, null);
   if (!binding) {
     throw new Error(
       '[superdoc/ui/vue] composables must be used under a component that called provideSuperDocUI(). ' +
         'Check that an ancestor calls provideSuperDocUI(), that this runs during setup() rather than ' +
         'from a later callback (capture the value in setup() instead), and that the application resolves ' +
-        'a single Vue instance shared with superdoc (duplicate Vue copies break provide/inject silently).',
+        'a single Vue copy shared with superdoc.',
     );
   }
   return binding;

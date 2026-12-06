@@ -29,6 +29,12 @@ or resolve comments.
 `superdoc/ui/react`, and Vue applications use the composables from `superdoc/ui/vue`. Each binding exposes the same
 controller.
 
+A Vue application and `superdoc` must resolve one copy of Vue. A compatible `vue` version is not always enough,
+because a lockfile can keep a second copy for `superdoc`. After aligning versions, deduplicate `vue` and check that
+`npm ls vue` lists a single version. With separate copies, the composables cannot update your components.
+Depending on the two Vue versions, `superdoc/ui/vue` either logs an error about the separate copy or throws its
+missing-provider error.
+
 ## Try one custom control
 
 Select text in the document, then choose **Bold**. The application-owned button observes the command's live state and

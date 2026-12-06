@@ -7,6 +7,9 @@ export const DIRECTIVE =
 export const TICKET_REFERENCE = /^\/\/ SD-\d+: \S.*$/;
 export const JSDOC = /^\/\*\*(?!\/)[\s\S]*\*\/$/;
 export const REGION_MARKER = /^\/\/ #(?:region [a-z0-9-]{1,32}|endregion)$/;
+const REMOVE_COMMENT =
+  'Remove this comment. Express the rule in names, types, a lint rule, or a test. For a reason the code cannot express, such as Word, OOXML, or browser behavior, keep one standalone line with a ticket: // SD-1234: Word drops empty runs here, so we keep one.';
+const REGION_MARKER_FORM = 'Include region markers // #region <name> and // #endregion may each sit on their own line.';
 export const PUBLIC_TYPE_SURFACES: ReadonlySet<string> = new Set([
   'packages/superdoc/src/core/types/index.ts',
   'packages/superdoc/src/public/ui/types.ts',
@@ -240,7 +243,7 @@ export const noComments = {
           if (!isAllowedComment(facts)) {
             context.report({
               loc: comment.loc,
-              message: 'Remove this comment. Express the rule in names, types, a lint rule, or a test.',
+              message: regionMarkers ? `${REMOVE_COMMENT} ${REGION_MARKER_FORM}` : REMOVE_COMMENT,
             });
           }
         });

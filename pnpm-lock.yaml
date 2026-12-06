@@ -72,6 +72,9 @@ catalogs:
     fast-glob:
       specifier: ^3.3.3
       version: 3.3.3
+    fflate:
+      specifier: 0.8.3
+      version: 0.8.3
     fumadocs-core:
       specifier: ^16.11.5
       version: 16.11.5
@@ -1147,6 +1150,9 @@ importers:
       eventemitter3:
         specifier: 'catalog:'
         version: 5.0.4
+      fflate:
+        specifier: 'catalog:'
+        version: 0.8.3
       konva:
         specifier: 'catalog:'
         version: 10.2.5

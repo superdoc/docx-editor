@@ -7,6 +7,7 @@ import typescript from 'typescript';
 import { auditInternalVue, findPrivateVue } from './audit-internal-vue.mts';
 import { npmDistRoot as distRoot } from './build-output-paths.mts';
 import { auditEntryGzipBudgets } from './entry-closure-size.ts';
+import { findUnanalyzableRequires } from './webpack-require-audit.ts';
 
 const prosemirrorFingerprint = 'ProseMirror expects the CSS white-space property to be set';
 const vueDevtoolsKitFingerprint = '__VUE_DEVTOOLS_KIT_';
@@ -49,6 +50,9 @@ for (const file of walkFiles(distRoot)) {
     failures.push(`${relative} bundles @vue/devtools-kit; build with the @vue/devtools-api stub alias`);
   }
   if (file.endsWith('.cjs')) {
+    for (const finding of findUnanalyzableRequires(source)) {
+      failures.push(`${relative} ${finding}, which stops webpack from building a CommonJS consumer`);
+    }
     if (cjsKonvaRequire.test(source)) failures.push(`${relative} requires the ES-module-only konva package`);
     if (bundledKonvaFingerprint.test(source)) cjsBundlesKonva = true;
   } else if (bundledKonvaFingerprint.test(source)) {

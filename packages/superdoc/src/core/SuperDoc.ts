@@ -217,15 +217,6 @@ function resolveViewingState(config: Config, compatibilityRenderMode: TrackedCha
   };
 }
 
-async function createZip(blobs: Blob[], fileNames: string[]): Promise<Blob> {
-  const { default: JSZip } = await import('jszip');
-  const zip = new JSZip();
-  blobs.forEach((blob, index) => {
-    zip.file(fileNames[index], blob);
-  });
-  return zip.generateAsync({ type: 'blob', compression: 'DEFLATE' });
-}
-
 import type {
   AwarenessUser,
   CanPerformPermissionParams,
@@ -3960,6 +3951,7 @@ export class SuperDoc extends EventEmitter<SuperDocEventMap> {
       return blobsToZip[0];
     }
 
+    const { createZip } = await import('./helpers/zip.js');
     const zip = await createZip(blobsToZip, filenames);
 
     if (triggerDownload) {

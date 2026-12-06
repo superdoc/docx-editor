@@ -309,6 +309,7 @@ export default defineConfig(({ mode, command }): UserConfig => {
           return [
             ...(v2Resolution.mode === 'package' ? [/^@superdoc\/docx-engine(?:\/.*)?$/] : []),
             'yjs',
+            'fflate',
             ...(importsKonvaDependency ? [/^konva(?:\/.*)?$/] : []),
             '@hocuspocus/provider',
             'pdfjs-dist',

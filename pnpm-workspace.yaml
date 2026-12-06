@@ -49,6 +49,7 @@ catalog:
   dotenv: ^16.4.7
   eventemitter3: ^5.0.1
   fast-glob: ^3.3.3
+  fflate: 0.8.3
   fumadocs-core: ^16.11.5
   fumadocs-mdx: ^15.2.0
   fumadocs-typescript: ^5.3.0

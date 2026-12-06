@@ -173,6 +173,7 @@
     "@types/async-lock": "^1.4.2",
     "@types/ws": "catalog:",
     "eventemitter3": "catalog:",
+    "fflate": "catalog:",
     "konva": "catalog:",
     "lib0": "catalog:",
     "pinia": "catalog:",

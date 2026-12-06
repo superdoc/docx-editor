@@ -95,6 +95,22 @@ properties and the style engine resolves them at render time. Resolving styles
 during import bakes them into node attributes and loses the original document
 intent on export.
 
+### Built-in UI
+
+The built-in UI is written in Vue and lives in three places:
+
+- `shared/common/components/`: shared parts, which take plain props and emit events, in one folder per role:
+  `dialogs/`, `popovers/`, `pickers/`, `overlays/`, `menu/`, `comments/`, `editor/` for on-page controls such as the
+  ruler and the table and image handles, and `ui/` for form parts and layouts.
+- `packages/superdoc/src/components/`: features of the `superdoc` package (comments, the PDF viewer, the whiteboard,
+  and the password, watermark and find-and-replace windows), plus `surfaces/`, which mounts dialogs and popovers.
+- `packages/superdoc/src/internal/toolbar/built-in/`: the built-in toolbar.
+
+A shared component's name says its role, and its folder in `shared/common/components/` matches its name: `*Dialog`
+in `dialogs/`, `*Popover` in `popovers/`, `*Picker` in `pickers/`, `*Overlay` in `overlays/` or `editor/`, and `Form*`
+parts in `ui/`. A part that only one feature uses sits next to that feature and keeps its role suffix, such as
+`CommentsLayer/CommentDialog.vue`, `surfaces/SurfaceDialog.vue`, or the toolbar's `ToolbarLinkPopover.vue`.
+
 ## Add a language
 
 Each language is a set of message files, one per area. English, the source for every language, lives in
@@ -116,8 +132,16 @@ Each language is a set of message files, one per area. English, the source for e
 
 ## Test your change
 
-Unit tests sit next to the source they cover. Test placement, fixture rules, and
-DOCX fixture privacy are documented in [`tests/README.md`](tests/README.md).
+Unit tests sit next to the source they cover. One exception: tests for
+`shared/common/components/` live under `packages/superdoc/src/components/`,
+because `shared/common` runs its tests with Bun, which cannot mount Vue
+components. Most sit in the matching role folder. Tests for `ui/` parts sit at
+the root (`shared-ui.test.ts`, `form-text-input-trim.test.ts`, `icons.test.ts`),
+`CommentMentionInput` is tested in `CommentsLayer/`, and `ColorPicker` is tested
+with the toolbar in `packages/superdoc/src/internal/toolbar/built-in/`. Run the
+built-in UI tests with `pnpm test:superdoc src/components/ src/internal/toolbar/built-in/`.
+Test placement, fixture rules, and DOCX fixture privacy are documented in
+[`tests/README.md`](tests/README.md).
 Read the fixture privacy section before committing a `.docx`: fixtures are
 synthetic by default, and `pnpm check:docx-privacy` will fail on a document it
 cannot verify.

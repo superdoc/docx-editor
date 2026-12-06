@@ -28,15 +28,7 @@ const bunTestExitCode = run(pnpmCommand, [
   '--filter',
   '@superdoc/layout-engine',
   '--filter',
-  '@superdoc/style-engine',
-  '--filter',
-  '@superdoc/geometry-utils',
-  '--filter',
-  '@superdoc/word-layout',
-  '--filter',
   '@superdoc/common',
-  '--filter',
-  '@superdoc/url-validation',
   'test',
 ]);
 

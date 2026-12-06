@@ -20,11 +20,9 @@
     "packages/superdoc/*.mts",
     "packages/superdoc/scripts/*.mts",
     "packages/fonts/vite.config.ts",
-    "packages/fonts/vitest.config.ts",
     "packages/fonts/scripts/**/*.mts",
     "packages/layout-engine/*/vitest.config.ts",
     "packages/layout-engine/*/*/vitest.config.ts",
-    "shared/font-system/vitest.config.ts",
     "shared/font-system/scripts/*.mts"
   ]
 }

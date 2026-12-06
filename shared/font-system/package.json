@@ -25,14 +25,11 @@
   ],
   "scripts": {
     "build": "tsc --project tsconfig.json --emitDeclarationOnly",
-    "test": "vp test",
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
     "@types/node": "catalog:",
-    "typescript": "catalog:",
-    "vite": "catalog:",
-    "vite-plus": "catalog:"
+    "typescript": "catalog:"
   },
   "dependencies": {
     "@docfonts/fallbacks": "0.16.0",

@@ -114,7 +114,7 @@ test('install-only mode is allowed when opted into explicitly', () => {
   assert.equal(result.output, '');
 });
 
-test('the fonts artifact baseline still matches the published package', () => {
+test('the pinned fonts artifact matches the baseline plus its two retired test files', () => {
   const dir = mkdtempSync(path.join(os.tmpdir(), 'fonts-baseline-real-'));
 
   try {
@@ -128,8 +128,12 @@ test('the fonts artifact baseline still matches the published package', () => {
     const { violations } = auditTarball(path.join(dir, tarball));
     assert.deepEqual(
       [...violations].sort(),
-      [...KNOWN_ARTIFACT_VIOLATIONS].sort(),
-      'the published fonts artifact no longer matches KNOWN_ARTIFACT_VIOLATIONS in publish-fonts.mts',
+      [
+        ...KNOWN_ARTIFACT_VIOLATIONS,
+        'src/cdn-entry.test.ts: raw source file (.ts/.tsx/.mts/.cts/.vue) is not allowed in published artifacts',
+        'src/index.test.ts: raw source file (.ts/.tsx/.mts/.cts/.vue) is not allowed in published artifacts',
+      ].sort(),
+      'unexpected differences between the pinned fonts artifact and the current publish baseline',
     );
   } finally {
     rmSync(dir, { recursive: true, force: true });

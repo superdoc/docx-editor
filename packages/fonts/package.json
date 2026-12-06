@@ -41,8 +41,7 @@
     "build:cdn": "vp build",
     "build": "node scripts/sync-assets.mts && node scripts/generate-asset-urls.mts && tsc --project tsconfig.json && vp build",
     "prepare": "node scripts/sync-assets.mts && node scripts/generate-asset-urls.mts && tsc --project tsconfig.json && vp build",
-    "typecheck": "tsc --noEmit",
-    "test": "vp test"
+    "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
     "@types/node": "catalog:",

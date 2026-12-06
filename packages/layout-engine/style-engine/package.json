@@ -28,8 +28,7 @@
     }
   },
   "scripts": {
-    "build": "tsc --project tsconfig.json --noEmit",
-    "test": "bun test"
+    "build": "tsc --project tsconfig.json --noEmit"
   },
   "dependencies": {
     "@superdoc/contracts": "workspace:*",

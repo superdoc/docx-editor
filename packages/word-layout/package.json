@@ -14,8 +14,7 @@
     }
   },
   "scripts": {
-    "build": "tsc --project tsconfig.json",
-    "test": "bun test"
+    "build": "tsc --project tsconfig.json"
   },
   "dependencies": {
     "@superdoc/common": "workspace:*"

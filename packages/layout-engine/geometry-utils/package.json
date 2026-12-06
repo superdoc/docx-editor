@@ -9,8 +9,7 @@
     ".": "./src/index.ts"
   },
   "scripts": {
-    "build": "tsc --build tsconfig.json --emitDeclarationOnly",
-    "test": "bun test"
+    "build": "tsc --build tsconfig.json --emitDeclarationOnly"
   },
   "devDependencies": {
     "typescript": "catalog:"

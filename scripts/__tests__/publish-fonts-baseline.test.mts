@@ -53,16 +53,7 @@ const buildBaselineTarball = (mutate: Mutate): { tarball: string; cleanup: () =>
     )}\n`,
   );
 
-  for (const name of [
-    'asset-urls',
-    'bundled-families',
-    'bundled-files',
-    'cdn-entry.test',
-    'cdn-entry',
-    'curation',
-    'index.test',
-    'index',
-  ]) {
+  for (const name of ['asset-urls', 'bundled-families', 'bundled-files', 'cdn-entry', 'curation', 'index']) {
     writeFileSync(path.join(pkg, 'src', `${name}.ts`), 'export const x = 1;\n');
   }
 

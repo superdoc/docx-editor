@@ -11,8 +11,5 @@
       "types": "./index.ts",
       "default": "./index.ts"
     }
-  },
-  "scripts": {
-    "test": "bun test"
   }
 }

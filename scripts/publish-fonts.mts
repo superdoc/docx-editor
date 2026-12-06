@@ -36,10 +36,8 @@ export const KNOWN_ARTIFACT_VIOLATIONS: readonly string[] = Object.freeze([
   'src/asset-urls.ts: raw source file (.ts/.tsx/.mts/.cts/.vue) is not allowed in published artifacts',
   'src/bundled-families.ts: raw source file (.ts/.tsx/.mts/.cts/.vue) is not allowed in published artifacts',
   'src/bundled-files.ts: raw source file (.ts/.tsx/.mts/.cts/.vue) is not allowed in published artifacts',
-  'src/cdn-entry.test.ts: raw source file (.ts/.tsx/.mts/.cts/.vue) is not allowed in published artifacts',
   'src/cdn-entry.ts: raw source file (.ts/.tsx/.mts/.cts/.vue) is not allowed in published artifacts',
   'src/curation.ts: raw source file (.ts/.tsx/.mts/.cts/.vue) is not allowed in published artifacts',
-  'src/index.test.ts: raw source file (.ts/.tsx/.mts/.cts/.vue) is not allowed in published artifacts',
   'src/index.ts: raw source file (.ts/.tsx/.mts/.cts/.vue) is not allowed in published artifacts',
 ]);
 

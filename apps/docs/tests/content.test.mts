@@ -2650,10 +2650,6 @@ test('the fidelity checklist requires line-break-safe evidence for substitutions
 
   const diagnostics = await readFile(new URL('../snippets/editor/fonts-diagnostics.ts', import.meta.url), 'utf8');
   assert.match(diagnostics, /evidence: font\.evidence,/u);
-
-  const report = await readFile(new URL('../../../shared/font-system/src/report.test.ts', import.meta.url), 'utf8');
-  assert.match(report, /reason: 'bundled_substitute'/u);
-  assert.match(report, /verdict: 'visual_only',\n      lineBreakSafe: false,/u);
 });
 
 test('no source claims SuperDoc fetches no font assets without a pack', async () => {

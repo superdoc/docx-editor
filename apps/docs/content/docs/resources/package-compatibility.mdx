@@ -60,3 +60,8 @@ controller that plain JavaScript can also use. See [Build a custom UI](/editor/c
 `vue` is a regular dependency of `superdoc`, so your package manager installs it and your bundler includes it. Vue runs
 whenever the Editor runs in the browser, including with `ui: false`. It adds about 50 KB gzipped. The
 [CDN build](/editor/quickstart#try-it-without-a-build-step) includes Vue in its script.
+
+If your app also uses Vue, for example with `@superdoc/vue`, keep your app's `vue` at or above the version
+`superdoc` requires, currently `^3.5.46`. Upgrade both in the same change so your package manager resolves one Vue
+runtime. An older app Vue gets its own copy, and `superdoc/ui/vue` subscriptions then outlive the components that
+created them.

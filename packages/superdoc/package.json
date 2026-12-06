@@ -179,7 +179,7 @@
     "superdoc-pdfjs-runtime": "npm:pdfjs-dist@6.5.438",
     "use-sync-external-store": "catalog:",
     "uuid": "catalog:",
-    "vue": "^3.5.11",
+    "vue": "^3.5.46",
     "y-websocket": "catalog:"
   },
   "peerDependencies": {

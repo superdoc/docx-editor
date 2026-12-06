@@ -10,10 +10,10 @@ or a template ref for the core `SuperDoc` instance.
 ## Install
 
 ```sh
-npm install @superdoc/vue superdoc@2 vue@^3.5.11
+npm install @superdoc/vue superdoc@2 vue@^3.5.46
 ```
 
-`superdoc` is a peer dependency.
+`superdoc` is a peer dependency. Upgrade your app's `vue` together with it ([why](https://docs.superdoc.dev/resources/package-compatibility#why-superdoc-uses-vue)).
 
 ## Quick start
 

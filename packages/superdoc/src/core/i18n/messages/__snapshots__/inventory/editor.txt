@@ -18,6 +18,14 @@ editor.compositionInput
   en:    Text composition input
   pt-BR: Entrada de composição de texto
   es:    Entrada de composición de texto
+editor.documentEditor
+  en:    Document editor
+  pt-BR: Editor de documentos
+  es:    Editor de documentos
+editor.documentViewer
+  en:    Document viewer
+  pt-BR: Visualizador de documentos
+  es:    Visor de documentos
 editor.textBox
   en:    Text box object
   pt-BR: Objeto de caixa de texto

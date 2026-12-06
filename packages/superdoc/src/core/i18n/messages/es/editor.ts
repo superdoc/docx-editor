@@ -6,6 +6,8 @@ export const editor = {
   externalLink: '{text}: vínculo externo',
   opensInNewTab: '{text} (se abre en una pestaña nueva)',
   compositionInput: 'Entrada de composición de texto',
+  documentEditor: 'Editor de documentos',
+  documentViewer: 'Visor de documentos',
   textBox: 'Objeto de cuadro de texto',
   moveTextBoxTop: 'Mover cuadro de texto (borde superior)',
   moveTextBoxRight: 'Mover cuadro de texto (borde derecho)',

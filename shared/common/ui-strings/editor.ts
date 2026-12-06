@@ -4,6 +4,8 @@ export const editor = {
   externalLink: '{text} - external link',
   opensInNewTab: '{text} (opens in new tab)',
   compositionInput: 'Text composition input',
+  documentEditor: 'Document editor',
+  documentViewer: 'Document viewer',
   textBox: 'Text box object',
   moveTextBoxTop: 'Move text box (top border)',
   moveTextBoxRight: 'Move text box (right border)',

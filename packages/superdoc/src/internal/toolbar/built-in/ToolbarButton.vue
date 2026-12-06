@@ -189,7 +189,7 @@ const focusInlineInput = (name: string) => {
 };
 
 const focusEditorElement = () => {
-  const editor = document.querySelector('[role="textbox"][aria-label*="SuperDoc body"], .ProseMirror');
+  const editor = document.querySelector('[data-editor-host="v2"][role="textbox"], .ProseMirror');
   if (!(editor instanceof HTMLElement)) return false;
   editor.focus({ preventScroll: true });
   return true;

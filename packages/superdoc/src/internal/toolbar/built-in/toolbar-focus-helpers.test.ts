@@ -62,10 +62,11 @@ describe('refocusEditorSurface', () => {
     expect(focus).toHaveBeenCalledWith({ preventScroll: true });
   });
 
-  it('falls back to querying the document when no toolbar focus handle is available', () => {
+  it('falls back to the editor host, whatever its translated name, when no toolbar focus handle is available', () => {
     editorEl = document.createElement('div');
     editorEl.setAttribute('role', 'textbox');
-    editorEl.setAttribute('aria-label', 'SuperDoc body');
+    editorEl.setAttribute('data-editor-host', 'v2');
+    editorEl.setAttribute('aria-label', 'Editor de documentos');
     editorEl.setAttribute('tabindex', '0');
     document.body.appendChild(editorEl);
 

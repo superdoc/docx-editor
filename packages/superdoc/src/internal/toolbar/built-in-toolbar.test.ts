@@ -98,7 +98,8 @@ function makeCommandDoc(extra: Record<string, unknown>) {
 function makeFocusableHost(docExtra: Record<string, unknown> = {}) {
   const editorSurface = document.createElement('div');
   editorSurface.setAttribute('role', 'textbox');
-  editorSurface.setAttribute('aria-label', 'SuperDoc body (v2)');
+  editorSurface.setAttribute('data-editor-host', 'v2');
+  editorSurface.setAttribute('aria-label', 'Document editor');
   editorSurface.tabIndex = 0;
   document.body.append(editorSurface);
 
@@ -1974,7 +1975,8 @@ describe('BuiltInToolbar', () => {
     firstEditorSurface.tabIndex = 0;
     const selectedEditorSurface = document.createElement('div');
     selectedEditorSurface.setAttribute('role', 'textbox');
-    selectedEditorSurface.setAttribute('aria-label', 'SuperDoc body (v2)');
+    selectedEditorSurface.setAttribute('data-editor-host', 'v2');
+    selectedEditorSurface.setAttribute('aria-label', 'Document editor');
     selectedEditorSurface.tabIndex = 0;
     document.body.append(toolbarContainer, firstEditorSurface, selectedEditorSurface);
 

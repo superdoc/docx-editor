@@ -9,6 +9,7 @@ The built-in toolbar and surfaces provide keyboard and ARIA behavior, but the co
 ## Preserve the built-in contract
 
 - Keep visible labels or accessible names when replacing toolbar text and icons.
+- Screen readers announce the document as "Document editor", or "Document viewer" in viewing mode, in the interface language. To use the document's own name, set `'editor.documentEditor'` and `'editor.documentViewer'` in `translations`.
 - Do not remove focus outlines without an equally visible replacement.
 - Give dialogs and floating surfaces a title, `ariaLabel`, or `ariaLabelledBy`.
 - Keep Escape and focus behavior predictable. Do not trap focus in a non-modal floating tool.

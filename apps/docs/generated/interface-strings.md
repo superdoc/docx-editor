@@ -259,6 +259,8 @@
 | `editor.externalLink` | {text} - external link | `{text}` |  |
 | `editor.opensInNewTab` | {text} (opens in new tab) | `{text}` |  |
 | `editor.compositionInput` | Text composition input |  |  |
+| `editor.documentEditor` | Document editor |  |  |
+| `editor.documentViewer` | Document viewer |  |  |
 | `editor.textBox` | Text box object |  |  |
 | `editor.moveTextBoxTop` | Move text box (top border) |  |  |
 | `editor.moveTextBoxRight` | Move text box (right border) |  |  |

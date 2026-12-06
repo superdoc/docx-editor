@@ -228,6 +228,18 @@ onMounted(() => {
   color: var(--sd-ui-menu-item-hover-text, #0b1f44);
 }
 
+@media (forced-colors: active) {
+  .sd-menu .sd-menu__item--highlighted {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+
+  .sd-menu .sd-menu__item--highlighted .sd-menu__shortcut {
+    color: HighlightText;
+  }
+}
+
 .sd-menu .sd-menu__item--disabled {
   color: var(--sd-ui-menu-text-disabled, #b4b4ba);
   opacity: var(--sd-ui-menu-disabled-opacity, 1);

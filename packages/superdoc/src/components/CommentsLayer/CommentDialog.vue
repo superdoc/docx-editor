@@ -1626,6 +1626,12 @@ watch(isV2WriteDisabled, (isDisabled) => {
   border-color: var(--sd-ui-comments-input-focus-border, #4f7cff);
   box-shadow: 0 0 0 2px var(--sd-ui-comments-input-focus-ring, rgba(79, 124, 255, 0.16));
 }
+@media (forced-colors: active) {
+  .new-comment-input-wrapper:focus-within {
+    outline: 2px solid Highlight;
+    outline-offset: 1px;
+  }
+}
 .new-comment-input-wrapper :deep(.comment-entry) {
   border-radius: 0;
 }

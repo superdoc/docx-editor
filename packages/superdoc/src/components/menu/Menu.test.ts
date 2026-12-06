@@ -212,13 +212,15 @@ describe('Menu theming', () => {
   const require = createRequire(import.meta.url);
   const menuSource = readFileSync(require.resolve('@superdoc/common/components/menu/Menu.vue'), 'utf-8');
   const style = menuSource.slice(menuSource.indexOf('<style>'));
+  const forcedColorsBlock = /@media \(forced-colors: active\) \{[\s\S]*?\n\}\n/;
+  const themableStyle = style.replace(forcedColorsBlock, '');
   const variables = readFileSync(resolve(here, '../../assets/styles/helpers/variables.css'), 'utf-8');
   const defaults = new Map(
     [...variables.matchAll(/(--sd-ui-menu-[\w-]+):\s*([^;]+);/g)].map((m) => [m[1], m[2].trim()]),
   );
 
   it('reads every value from a menu token whose fallback matches its default', () => {
-    const declarations = [...style.matchAll(/^\s+([a-z-]+):\s*([^;]+);/gm)];
+    const declarations = [...themableStyle.matchAll(/^\s+([a-z-]+):\s*([^;]+);/gm)];
     const literal = declarations.filter(
       ([, property, value]) =>
         !value.includes('var(--sd-ui-menu-') &&
@@ -244,7 +246,7 @@ describe('Menu theming', () => {
     );
     expect(literal.map(([declaration]) => declaration.trim())).toEqual([]);
 
-    const mismatched = [...style.matchAll(/var\((--sd-ui-menu-[\w-]+),\s*([^;]+?)\);/g)]
+    const mismatched = [...themableStyle.matchAll(/var\((--sd-ui-menu-[\w-]+),\s*([^;]+?)\);/g)]
       .map(([, name, fallback]) => ({
         name,
         fallback: fallback.replace(/^var\(--sd-ui-menu-text-muted, (.+)\)$/, '$1'),

@@ -73,6 +73,13 @@ const selectAttrs = computed(() => {
   box-shadow: 0 0 0 3px var(--sd-ui-input-focus-ring, color-mix(in srgb, var(--sd-ui-action, #1355ff) 15%, transparent));
 }
 
+@media (forced-colors: active) {
+  .sd-form-select__control:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 1px;
+  }
+}
+
 .sd-form-select__control:disabled {
   background: var(--sd-ui-input-disabled-bg, var(--sd-ui-dialog-input-disabled-bg, #f5f6f8));
   color: var(--sd-ui-input-disabled-text, var(--sd-ui-dialog-input-disabled-text, #98a2b3));

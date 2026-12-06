@@ -104,6 +104,13 @@ defineExpose({
   box-shadow: 0 0 0 3px var(--sd-ui-input-focus-ring, color-mix(in srgb, var(--sd-ui-action, #1355ff) 15%, transparent));
 }
 
+@media (forced-colors: active) {
+  .sd-form-field:focus-within {
+    outline: 2px solid Highlight;
+    outline-offset: 1px;
+  }
+}
+
 .sd-form-field--invalid,
 .sd-form-field--invalid:focus-within {
   border-color: var(--sd-ui-input-invalid-border, var(--sd-ui-danger, #b42318));

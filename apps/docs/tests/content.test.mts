@@ -259,7 +259,6 @@ test('styling hooks list the built-in UI class hooks and every deprecated class 
   assert.equal(byName.size, stylingHooks.components.length, 'component names are unique');
 
   for (const entry of stylingHooks.components) {
-    assert.ok(entry.root.length + entry.parts.length > 0, `${entry.component} has a hook`);
     for (const hook of [...entry.root, ...entry.parts]) {
       assert.match(
         hook,
@@ -333,8 +332,95 @@ test('styling hooks list the built-in UI class hooks and every deprecated class 
   assert.match(renderDeprecatedClassesMarkdown(), /\| `\.bookmark-panel` \| `\.sd-bookmark-dialog` \| Dialogs \|/u);
   const onlyDialogs = { ...stylingHooks, components: stylingHooks.components.filter(({ area }) => area === 'dialogs') };
   assert.doesNotMatch(renderStylingHooksMarkdown(onlyDialogs), /### Toolbar/u, 'renders the hooks it is given');
+  assert.doesNotMatch(
+    renderStylingHooksMarkdown(),
+    /\| Avatar \|/u,
+    'components without a root or part hook stay off the page',
+  );
   const tokenMarkdown = renderDeprecatedTokensMarkdown();
   for (const token of deprecatedTokens) assert.ok(tokenMarkdown.includes(`| \`${token.name}\` |`), token.name);
+});
+
+const builtInUiRoots = [
+  'packages/superdoc/src/components',
+  'packages/superdoc/src/internal/toolbar',
+  'shared/common/components',
+];
+const unlistedBuiltInUi = new Set(['AIWriter']);
+const builtInUiWithoutRootHook = [
+  'AlignmentButtons',
+  'Avatar',
+  'ButtonGroup',
+  'CommentCardBody',
+  'CommentCollapsedReplies',
+  'CommentComposer',
+  'CommentFormActions',
+  'CommentHeader',
+  'CommentInput',
+  'CommentResolvedBadge',
+  'CommentsDropdown',
+  'commentsList',
+  'ContextMenuLinkPopover',
+  'DocumentMode',
+  'FloatingComments',
+  'FontFamilyCombobox',
+  'FontSizeCombobox',
+  'FormControlledInput',
+  'LinkedStyle',
+  'MenuIcon',
+  'OverflowMenu',
+  'PdfCommentsLayer',
+  'ReviewDirectoryListItem',
+  'ShadingPicker',
+  'StyleButtonsList',
+  'TableActions',
+  'ToolbarDropdown',
+  'ToolbarInsertTableGrid',
+  'ToolbarLinkPopover',
+  'ToolbarSeparator',
+  'UntrackedTableChangeDialog',
+  'WhiteboardLayer',
+  'WhiteboardPage',
+];
+
+test('styling hooks list every built-in UI component, its root hook, and the current variables it reads', async () => {
+  const { stylingHooks } = await import('../lib/styling-hooks.ts');
+  const { themeTokens } = await import('../lib/theme-token-reference.ts');
+  const publicRoot = new URL('../../../', import.meta.url);
+  const shipped = new Set<string>();
+  for (const root of builtInUiRoots) {
+    for (const file of await readdir(new URL(`${root}/`, publicRoot), { recursive: true })) {
+      if (file.endsWith('.vue') && !file.includes('node_modules')) shipped.add(basename(file, '.vue'));
+    }
+  }
+  const listed = stylingHooks.components.map(({ component }) => component);
+  assert.deepEqual(
+    [...listed].sort(),
+    [...shipped].filter((name) => !unlistedBuiltInUi.has(name)).sort(),
+    'every shipped built-in UI component has a styling hooks entry; run pnpm run generate:styling-hooks',
+  );
+
+  const withoutRootHook = stylingHooks.components
+    .filter(({ root }) => root.length === 0)
+    .map(({ component }) => component);
+  assert.deepEqual(
+    withoutRootHook.sort(),
+    [...builtInUiWithoutRootHook].sort(),
+    'a built-in UI component needs an sd- class on its root element, named sd-<component-name> in kebab case, so customer CSS can target it',
+  );
+
+  const current = new Set(themeTokens.filter(({ replacedBy }) => replacedBy === null).map(({ name }) => name));
+  for (const { component, variables } of stylingHooks.components) {
+    assert.deepEqual(variables, [...new Set(variables)].sort(), `${component} variables are sorted and unique`);
+    for (const name of variables) assert.ok(current.has(name), `${component} reads ${name}, a current variable`);
+  }
+  const byName = new Map(stylingHooks.components.map((entry) => [entry.component, entry]));
+  assert.ok(byName.get('CrossReferenceDialog')?.variables.includes('--sd-ui-cross-reference-list-height'));
+  assert.ok(byName.get('Avatar')?.variables.length, 'components without a hook still list their variables');
+  assert.ok(
+    stylingHooks.components.every(({ variables }) => !variables.includes('--sd-action-primary')),
+    'deprecated names are left out',
+  );
 });
 
 test('interaction permissions guide separates instance actions, resolver checks, and backend authorization', async () => {

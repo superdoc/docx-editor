@@ -3,6 +3,7 @@ import { writeFile } from 'node:fs/promises';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DEPRECATED_CLASS_ALIASES } from '../../../packages/superdoc/src/components/deprecated-class-aliases.js';
+import themeTokenIndex from '../generated/theme-token-index.json';
 import type { StylingHookArea, StylingHookComponent, StylingHooks } from '../lib/styling-hooks';
 
 const appRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -33,6 +34,7 @@ const areaByFolder: Readonly<Record<string, StylingHookArea>> = {
 };
 
 const CLASS_TOKEN = /^-?[_a-zA-Z][\w-]*$/;
+const VARIABLE_READ = /var\(\s*(--sd-[\w-]+)/g;
 const CLASS_SUPPLYING_CALLS = new Set(['concat', 'push', 'unshift']);
 
 function fail(file: string, message: string): never {
@@ -200,6 +202,17 @@ const hookFilter = (file: string) => {
     name.startsWith('[class*="sd-') ||
     (name.startsWith('sd-') && !engineClass.test(name) && !isAlias(name));
 };
+
+const currentVariables = new Set(
+  themeTokenIndex.filter(({ deprecated }) => deprecated === null).map(({ name }) => name),
+);
+
+function componentVariables({ template, style, script }: ReturnType<typeof blocks>): string[] {
+  const code = [template, style.replace(/\/\*[\s\S]*?\*\//g, ''), script].join('\n');
+  const read = new Set([...code.matchAll(VARIABLE_READ)].map(([, name]) => name));
+  return [...read].filter((name) => currentVariables.has(name)).sort();
+}
+
 const selector = (name: string) => (name.startsWith('[') ? name : `.${name}`);
 const sortHooks = (names: Iterable<string>, isHook: (name: string) => boolean) =>
   [...new Set([...names].filter(isHook))]
@@ -211,7 +224,8 @@ function componentHooks(path: string): StylingHookComponent | null {
   const component = basename(path, '.vue');
   const area = areaOf(file);
   if (deprecatedComponents.has(component)) return null;
-  const { template, style, script } = blocks(readFileSync(path, 'utf8'));
+  const source = blocks(readFileSync(path, 'utf8'));
+  const { template, style, script } = source;
   const roots = rootTags(template);
   const root = attributeClasses(roots.join(' '));
   const rest = attributeClasses(roots.reduce((text, attributes) => text.replace(attributes, ''), template));
@@ -233,9 +247,13 @@ function componentHooks(path: string): StylingHookComponent | null {
     if (!rootNames.has(name) && partPatterns.some((pattern) => pattern.test(name))) partNames.add(name);
   }
   const isHook = hookFilter(file);
-  const hooks = { root: sortHooks(rootNames, isHook), parts: sortHooks(partNames, isHook) };
-  if (!hooks.root.length && !hooks.parts.length) return null;
-  return { component, area, ...hooks };
+  return {
+    component,
+    area,
+    root: sortHooks(rootNames, isHook),
+    parts: sortHooks(partNames, isHook),
+    variables: componentVariables(source),
+  };
 }
 
 const components = componentRoots

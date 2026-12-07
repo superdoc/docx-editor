@@ -17,7 +17,13 @@ export const stylingHookAreaLabels = {
 
 export type StylingHookArea = keyof typeof stylingHookAreaLabels;
 
-export type StylingHookComponent = { component: string; area: StylingHookArea; root: string[]; parts: string[] };
+export type StylingHookComponent = {
+  component: string;
+  area: StylingHookArea;
+  root: string[];
+  parts: string[];
+  variables: string[];
+};
 
 export type DeprecatedClass = { name: string; replacement: string; area: StylingHookArea };
 
@@ -46,7 +52,7 @@ export function stylingHookSectionsOf(hooks: StylingHooks): StylingHookSection[]
     .map(([key, label]) => ({
       area: area(key),
       label,
-      components: hooks.components.filter((entry) => entry.area === key),
+      components: hooks.components.filter((entry) => entry.area === key && entry.root.length + entry.parts.length > 0),
     }))
     .filter(({ components }) => components.length > 0);
 }

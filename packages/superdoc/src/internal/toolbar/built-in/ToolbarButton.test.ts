@@ -1,6 +1,8 @@
 import { mount } from '@vue/test-utils';
+import { parse } from 'vue/compiler-sfc';
 import { describe, expect, it } from 'vite-plus/test';
 import ToolbarButton from './ToolbarButton.vue';
+import toolbarButtonSource from './ToolbarButton.vue?raw';
 import { useToolbarItem } from './use-toolbar-item.js';
 
 describe('ToolbarButton', () => {
@@ -31,6 +33,36 @@ describe('ToolbarButton', () => {
     expect(root instanceof HTMLElement && root.style.minWidth).toBe('71px');
 
     wrapper.unmount();
+  });
+
+  it('clips the inline font label in place on an RTL host (SD-8720)', () => {
+    const host = document.createElement('div');
+    host.dir = 'rtl';
+    const style = document.createElement('style');
+    const { descriptor } = parse(toolbarButtonSource);
+    style.textContent = descriptor.styles.map(({ content }) => content).join('\n');
+    document.head.append(style);
+    document.body.append(host);
+
+    const toolbarItem = useToolbarItem({
+      type: 'dropdown',
+      name: 'fontFamily',
+      label: 'Arial',
+      hasInlineTextInput: true,
+      inlineTextInputVisible: true,
+    });
+    const wrapper = mount(ToolbarButton, { props: { toolbarItem }, attachTo: host });
+    try {
+      const label = wrapper.get('.sd-visually-hidden');
+      expect(label.text()).toBe('Arial');
+      const labelStyle = getComputedStyle(label.element);
+      expect(labelStyle.left).toBe('');
+      expect(labelStyle.clipPath).toBe('inset(50%)');
+    } finally {
+      wrapper.unmount();
+      host.remove();
+      style.remove();
+    }
   });
 
   it('exposes a toggle state through aria-pressed and announces no state text of its own', () => {

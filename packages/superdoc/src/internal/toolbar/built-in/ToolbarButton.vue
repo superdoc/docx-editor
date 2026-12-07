@@ -420,10 +420,11 @@ const caretIcon = computed(() => {
 
 .sd-visually-hidden {
   position: absolute;
-  left: -9999px;
   height: 1px;
   width: 1px;
   overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .sd-toolbar-button {

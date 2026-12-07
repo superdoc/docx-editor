@@ -33,6 +33,12 @@ On success, the creation receipt includes the new thread ID. Keep that ID for re
 To record mentions, pass `metadata: { mentions: [{ name, email }] }`. The built-in comments UI uses the same field. See
 [Mentions](/editor/comment-mentions) for reading mentions and sending notifications.
 
+## Comments in headers and footers
+
+SuperDoc can attach a comment to text in a header or footer. Saving and reopening the DOCX in SuperDoc preserves the thread and its text range.
+
+Microsoft Word prevents reviewers from adding comments in headers and footers. When Word saves a document with a SuperDoc header or footer comment, it keeps the text and removes the comment. To keep a thread through a Word save, anchor it to text in the main body.
+
 ## Add replies without another target
 
 A reply belongs to an existing thread. Pass `parentCommentId` and text. Do not pass the root target again.

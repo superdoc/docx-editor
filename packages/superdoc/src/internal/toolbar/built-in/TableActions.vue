@@ -63,7 +63,7 @@ const handleSelect = (item: MenuItem) => {
 
 <template>
   <Menu
-    class="toolbar-table-actions"
+    class="toolbar-table-actions sd-table-actions"
     :sections="sections"
     :label="props.label"
     :surface="false"

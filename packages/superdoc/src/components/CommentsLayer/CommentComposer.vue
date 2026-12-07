@@ -40,7 +40,7 @@ defineExpose({ focus: (options?: FocusOptions) => input.value?.focus?.(options) 
 </script>
 
 <template>
-  <div class="reply-expanded">
+  <div class="reply-expanded sd-comment-composer">
     <div class="reply-input-wrapper">
       <CommentInput ref="input" :users="users" :config="config" :comment="comment" :include-header="false" />
     </div>

@@ -202,7 +202,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="comments-dropdown">
+  <div class="comments-dropdown sd-comments-dropdown">
     <div ref="triggerRef" class="comments-dropdown__trigger" @click="handleTriggerClick">
       <slot :open="isOpen" />
     </div>

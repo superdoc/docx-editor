@@ -146,7 +146,7 @@ onBeforeUnmount(() => {
 <template>
   <div
     ref="shell"
-    class="comment-item"
+    class="comment-item sd-review-directory-list-item"
     role="listitem"
     :tabindex="tabIndex"
     :aria-posinset="index + 1"

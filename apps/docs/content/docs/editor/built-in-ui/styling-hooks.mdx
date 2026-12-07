@@ -13,7 +13,8 @@ Your CSS can rely on three things:
 
 - **CSS variables.** The `--sd-*` names in [every variable](/editor/theming#advanced-every-variable), with their
   defaults. Each component below also lists the variables its own styles read.
-- **`sd-` classes.** The classes listed for each component below.
+- **`sd-` classes.** The classes listed for each component below. The one exception without the prefix is the app
+  shell's root: `.superdoc` and its `superdoc--*` modifiers.
 - **`data-sd-part` attributes.** The `[data-sd-part="…"]` values listed for each component below.
 
 [Theming](/editor/theming#let-every-surface-follow-the-core) also documents `.sd-theme-scope`, the class SuperDoc adds
@@ -31,7 +32,7 @@ These are not part of the styling surface and can change in any release:
 - **DOM structure.** Element types, nesting, wrapper elements, and their order. Write `.sd-menu .sd-menu__item`, not
   `.sd-menu > div > button`.
 - **`data-v-*` attributes.** Vue adds them to scope a component's styles, and their values change between builds.
-- **Classes this page doesn't list.** That includes classes without the `sd-` prefix. Move rules that use them to a
+- **Classes this page doesn't list.** That includes classes without the `sd-` prefix, apart from the app shell's root. Move rules that use them to a
   listed hook.
 - **Other `data-*` attributes.** SuperDoc uses them for state and behavior. Only the ones this page names are hooks.
 - **Inline styles.** SuperDoc sets positions, sizes, and some colors on elements at runtime.

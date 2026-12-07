@@ -3,7 +3,9 @@
     {
       "component": "AlignmentButtons",
       "area": "toolbar",
-      "root": [],
+      "root": [
+        ".sd-alignment-buttons"
+      ],
       "parts": [
         ".sd-button-icon"
       ],
@@ -20,7 +22,9 @@
     {
       "component": "Avatar",
       "area": "comments",
-      "root": [],
+      "root": [
+        ".sd-avatar"
+      ],
       "parts": [],
       "variables": [
         "--sd-ui-comments-avatar-bg",
@@ -52,7 +56,9 @@
     {
       "component": "ButtonGroup",
       "area": "toolbar",
-      "root": [],
+      "root": [
+        ".sd-button-group"
+      ],
       "parts": [
         ".sd-disabled",
         ".sd-editor-toolbar-dropdown",
@@ -102,7 +108,9 @@
     {
       "component": "CommentCardBody",
       "area": "comments",
-      "root": [],
+      "root": [
+        ".sd-comment-card-body"
+      ],
       "parts": [],
       "variables": [
         "--sd-ui-action",
@@ -122,7 +130,9 @@
     {
       "component": "CommentCollapsedReplies",
       "area": "comments",
-      "root": [],
+      "root": [
+        ".sd-comment-collapsed-replies"
+      ],
       "parts": [],
       "variables": [
         "--sd-ui-action",
@@ -134,7 +144,9 @@
     {
       "component": "CommentComposer",
       "area": "comments",
-      "root": [],
+      "root": [
+        ".sd-comment-composer"
+      ],
       "parts": [],
       "variables": [
         "--sd-ui-comments-composer-radius",
@@ -192,7 +204,9 @@
     {
       "component": "CommentFormActions",
       "area": "comments",
-      "root": [],
+      "root": [
+        ".sd-comment-form-actions"
+      ],
       "parts": [
         ".sd-button",
         ".sd-is-disabled"
@@ -215,7 +229,9 @@
     {
       "component": "CommentHeader",
       "area": "comments",
-      "root": [],
+      "root": [
+        ".sd-comment-header"
+      ],
       "parts": [
         ".sd-is-disabled"
       ],
@@ -238,7 +254,9 @@
     {
       "component": "CommentInput",
       "area": "comments",
-      "root": [],
+      "root": [
+        ".sd-comment-input"
+      ],
       "parts": [
         ".sd-input-active"
       ],
@@ -315,7 +333,9 @@
     {
       "component": "CommentResolvedBadge",
       "area": "comments",
-      "root": [],
+      "root": [
+        ".sd-comment-resolved-badge"
+      ],
       "parts": [],
       "variables": [
         "--sd-ui-comments-resolved-size",
@@ -325,7 +345,9 @@
     {
       "component": "CommentsDropdown",
       "area": "comments",
-      "root": [],
+      "root": [
+        ".sd-comments-dropdown"
+      ],
       "parts": [],
       "variables": [
         "--sd-ui-comments-dropdown-bg",
@@ -340,7 +362,9 @@
     {
       "component": "commentsList",
       "area": "comments",
-      "root": [],
+      "root": [
+        ".sd-comments-list"
+      ],
       "parts": [],
       "variables": [
         "--sd-ui-comments-list-status-size",
@@ -368,7 +392,9 @@
     {
       "component": "ContextMenuLinkPopover",
       "area": "popovers",
-      "root": [],
+      "root": [
+        ".sd-context-menu-link-popover"
+      ],
       "parts": [],
       "variables": []
     },
@@ -483,7 +509,9 @@
     {
       "component": "DocumentMode",
       "area": "toolbar",
-      "root": [],
+      "root": [
+        ".sd-document-mode"
+      ],
       "parts": [
         ".sd-disabled",
         ".sd-option-item"
@@ -570,21 +598,27 @@
     {
       "component": "FloatingComments",
       "area": "comments",
-      "root": [],
+      "root": [
+        ".sd-floating-comments"
+      ],
       "parts": [],
       "variables": []
     },
     {
       "component": "FontFamilyCombobox",
       "area": "toolbar",
-      "root": [],
+      "root": [
+        ".sd-font-family-combobox"
+      ],
       "parts": [],
       "variables": []
     },
     {
       "component": "FontSizeCombobox",
       "area": "toolbar",
-      "root": [],
+      "root": [
+        ".sd-font-size-combobox"
+      ],
       "parts": [],
       "variables": []
     },
@@ -665,7 +699,9 @@
     {
       "component": "FormControlledInput",
       "area": "parts",
-      "root": [],
+      "root": [
+        ".sd-form-controlled-input"
+      ],
       "parts": [],
       "variables": []
     },
@@ -1006,7 +1042,9 @@
     {
       "component": "LinkedStyle",
       "area": "toolbar",
-      "root": [],
+      "root": [
+        ".sd-linked-style"
+      ],
       "parts": [],
       "variables": [
         "--sd-ui-action",
@@ -1097,14 +1135,18 @@
     {
       "component": "MenuIcon",
       "area": "menus",
-      "root": [],
+      "root": [
+        ".sd-menu-icon"
+      ],
       "parts": [],
       "variables": []
     },
     {
       "component": "OverflowMenu",
       "area": "toolbar",
-      "root": [],
+      "root": [
+        ".sd-overflow-menu"
+      ],
       "parts": [
         ".sd-toolbar-overflow-menu"
       ],
@@ -1222,7 +1264,9 @@
     {
       "component": "PdfCommentsLayer",
       "area": "comments",
-      "root": [],
+      "root": [
+        ".sd-pdf-comments-layer"
+      ],
       "parts": [
         ".sd-comment-anchor",
         ".sd-highlight"
@@ -1316,7 +1360,9 @@
     {
       "component": "ReviewDirectoryListItem",
       "area": "comments",
-      "root": [],
+      "root": [
+        ".sd-review-directory-list-item"
+      ],
       "parts": [],
       "variables": []
     },
@@ -1353,7 +1399,9 @@
     {
       "component": "ShadingPicker",
       "area": "pickers",
-      "root": [],
+      "root": [
+        ".sd-shading-picker"
+      ],
       "parts": [],
       "variables": []
     },
@@ -1373,7 +1421,9 @@
     {
       "component": "StyleButtonsList",
       "area": "toolbar",
-      "root": [],
+      "root": [
+        ".sd-style-buttons-list"
+      ],
       "parts": [
         ".sd-button-icon",
         ".sd-selected"
@@ -1393,7 +1443,12 @@
     {
       "component": "SuperDoc",
       "area": "app-shell",
-      "root": [],
+      "root": [
+        ".superdoc",
+        ".superdoc--contained",
+        ".superdoc--web-layout",
+        ".superdoc--with-sidebar"
+      ],
       "parts": [
         ".sd-highlight",
         ".sd-initial-highlight"
@@ -1520,7 +1575,9 @@
     {
       "component": "TableActions",
       "area": "toolbar",
-      "root": [],
+      "root": [
+        ".sd-table-actions"
+      ],
       "parts": [],
       "variables": [
         "--sd-ui-border",
@@ -1792,7 +1849,9 @@
     {
       "component": "ToolbarDropdown",
       "area": "toolbar",
-      "root": [],
+      "root": [
+        ".sd-toolbar-dropdown"
+      ],
       "parts": [
         ".sd-disabled",
         ".sd-render",
@@ -1821,7 +1880,9 @@
     {
       "component": "ToolbarInsertTableGrid",
       "area": "toolbar",
-      "root": [],
+      "root": [
+        ".sd-toolbar-insert-table-grid"
+      ],
       "parts": [
         ".sd-selected"
       ],
@@ -1838,7 +1899,9 @@
     {
       "component": "ToolbarLinkPopover",
       "area": "toolbar",
-      "root": [],
+      "root": [
+        ".sd-toolbar-link-popover"
+      ],
       "parts": [],
       "variables": [
         "--sd-ui-text"
@@ -1847,7 +1910,9 @@
     {
       "component": "ToolbarSeparator",
       "area": "toolbar",
-      "root": [],
+      "root": [
+        ".sd-toolbar-separator"
+      ],
       "parts": [],
       "variables": [
         "--sd-ui-border",
@@ -1878,7 +1943,9 @@
     {
       "component": "UntrackedTableChangeDialog",
       "area": "dialogs",
-      "root": [],
+      "root": [
+        ".sd-untracked-table-change-dialog"
+      ],
       "parts": [
         ".sd-untracked-table-change__message"
       ],
@@ -1954,14 +2021,18 @@
     {
       "component": "WhiteboardLayer",
       "area": "whiteboard",
-      "root": [],
+      "root": [
+        ".sd-whiteboard-layer"
+      ],
       "parts": [],
       "variables": []
     },
     {
       "component": "WhiteboardPage",
       "area": "whiteboard",
-      "root": [],
+      "root": [
+        ".sd-whiteboard-page"
+      ],
       "parts": [],
       "variables": []
     }

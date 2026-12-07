@@ -158,7 +158,7 @@ onBeforeUnmount(() => {
 <template>
   <div
     ref="containerRef"
-    class="whiteboard-page"
+    class="whiteboard-page sd-whiteboard-page"
     :data-page-index="page.pageIndex"
     @dragover.prevent
     @drop.prevent="handleDrop"

@@ -67,7 +67,7 @@ const detailLineLabelFor = (line: TrackedChangeDetailLine) =>
 </script>
 
 <template>
-  <div class="card-section comment-body">
+  <div class="card-section comment-body sd-comment-card-body">
     <div
       v-if="comment.trackedChange"
       class="tracked-change"

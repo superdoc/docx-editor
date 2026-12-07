@@ -12,6 +12,7 @@ const outputPath = resolve(appRoot, 'generated/styling-hooks.json');
 const toolbarRoot = 'packages/superdoc/src/internal/toolbar';
 const componentRoots = ['packages/superdoc/src/components', toolbarRoot, 'shared/common/components'];
 const appShell = 'packages/superdoc/src/SuperDoc.vue';
+const appShellRootHook = /^superdoc(?:--[\w-]+)?$/;
 const deprecatedComponents = new Set(['AIWriter']);
 const toolbarItems = { file: `${toolbarRoot}/built-in/default-items.ts`, component: 'ToolbarButton' };
 const engineClass = /^sd-v2-/;
@@ -249,10 +250,11 @@ function componentHooks(path: string): StylingHookComponent | null {
     if (!rootNames.has(name) && partPatterns.some((pattern) => pattern.test(name))) partNames.add(name);
   }
   const isHook = hookFilter(file);
+  const isRootHook = (name: string) => isHook(name) || (file === appShell && appShellRootHook.test(name));
   return {
     component,
     area,
-    root: sortHooks(rootNames, isHook),
+    root: sortHooks(rootNames, isRootHook),
     parts: sortHooks(partNames, isHook),
     variables: componentVariables(source),
   };

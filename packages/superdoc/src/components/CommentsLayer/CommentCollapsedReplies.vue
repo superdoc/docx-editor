@@ -23,7 +23,12 @@ const authorColor = useCommentAuthorColor();
 </script>
 
 <template>
-  <FormButton variant="text" class="collapsed-replies" aria-expanded="false" @click.stop.prevent="emit('expand')">
+  <FormButton
+    variant="text"
+    class="collapsed-replies sd-comment-collapsed-replies"
+    aria-expanded="false"
+    @click.stop.prevent="emit('expand')"
+  >
     <span class="collapsed-avatars" aria-hidden="true">
       <Avatar
         v-for="author in authors"

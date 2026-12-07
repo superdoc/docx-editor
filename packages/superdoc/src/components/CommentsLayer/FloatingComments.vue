@@ -1438,7 +1438,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div
-    class="section-wrapper"
+    class="section-wrapper sd-floating-comments"
     ref="floatingCommentsContainer"
     @click.capture="prepareSidebarContinuityForDirectDecision"
     :style="{

@@ -94,7 +94,7 @@ onMounted(() => focusCell(1, 1));
 </script>
 
 <template>
-  <div class="toolbar-table-grid-wrapper" :class="{ 'high-contrast': isHighContrastMode }">
+  <div class="toolbar-table-grid-wrapper sd-toolbar-insert-table-grid" :class="{ 'high-contrast': isHighContrastMode }">
     <div ref="grid" class="toolbar-table-grid" @mouseover="onTableGridMouseOver" data-grid="true">
       <template v-for="i in 5" :key="i">
         <FormButton

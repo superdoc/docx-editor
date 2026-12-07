@@ -43,7 +43,7 @@ const resolutionTime = computed(() => {
 </script>
 
 <template>
-  <div v-if="resolvedBadgeLabel" class="resolved-badge">
+  <div v-if="resolvedBadgeLabel" class="resolved-badge sd-comment-resolved-badge">
     <span class="resolved-badge__icon" v-html="superdocIcons.markDone"></span>
     {{ resolvedBadgeLabel }}
     <template v-if="resolutionActor"

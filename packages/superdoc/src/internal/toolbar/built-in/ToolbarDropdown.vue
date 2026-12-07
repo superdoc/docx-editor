@@ -491,7 +491,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="toolbar-dropdown">
+  <div class="toolbar-dropdown sd-toolbar-dropdown">
     <div ref="triggerRef" class="toolbar-dropdown-trigger" data-sd-part="dropdown-trigger" @click="onTriggerClick">
       <slot name="trigger" />
     </div>

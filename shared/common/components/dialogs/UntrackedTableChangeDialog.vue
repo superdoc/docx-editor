@@ -16,6 +16,7 @@ const emit = defineEmits<{ (event: 'confirm'): void; (event: 'cancel'): void }>(
 
 <template>
   <DialogLayout
+    class="sd-untracked-table-change-dialog"
     data-sd-untracked-table-change
     :lang="uiLang.surface"
     :title="t.string(titleKey)"

@@ -259,7 +259,8 @@ test('styling hooks list the built-in UI class hooks and every deprecated class 
   assert.equal(byName.size, stylingHooks.components.length, 'component names are unique');
 
   for (const entry of stylingHooks.components) {
-    for (const hook of [...entry.root, ...entry.parts]) {
+    const appShellRoot = entry.component === 'SuperDoc' ? entry.root : [];
+    for (const hook of [...entry.root, ...entry.parts].filter((hook) => !appShellRoot.includes(hook))) {
       assert.match(
         hook,
         /^(?:\.sd-[\w-]+|\[data-sd-part="[\w-]+"\]|\[class\*="sd-[\w-]+"\])$/u,
@@ -269,6 +270,11 @@ test('styling hooks list the built-in UI class hooks and every deprecated class 
     }
     assert.equal(new Set([...entry.root, ...entry.parts]).size, entry.root.length + entry.parts.length);
   }
+  assert.deepEqual(
+    byName.get('SuperDoc')?.root,
+    ['.superdoc', '.superdoc--contained', '.superdoc--web-layout', '.superdoc--with-sidebar'],
+    'the app shell keeps its documented .superdoc root and superdoc-- modifiers, the one root hook without the sd- prefix',
+  );
   for (const [owner, pairs] of Object.entries(DEPRECATED_CLASS_ALIASES)) {
     const component = byName.get(
       owner
@@ -356,9 +362,17 @@ test('styling hooks list the built-in UI class hooks and every deprecated class 
   assert.match(renderDeprecatedClassesMarkdown(), /\| `\.bookmark-panel` \| `\.sd-bookmark-dialog` \| Dialogs \|/u);
   const onlyDialogs = { ...stylingHooks, components: stylingHooks.components.filter(({ area }) => area === 'dialogs') };
   assert.doesNotMatch(renderStylingHooksMarkdown(onlyDialogs), /### Toolbar/u, 'renders the hooks it is given');
+  const withoutHooks = {
+    ...onlyDialogs,
+    components: [
+      ...onlyDialogs.components,
+      { component: 'HooklessDialog', area: 'dialogs' as const, root: [], parts: [], variables: ['--sd-ui-bg'] },
+    ],
+  };
+  assert.match(renderStylingHooksMarkdown(withoutHooks), /\| BookmarkDialog \|/u);
   assert.doesNotMatch(
-    renderStylingHooksMarkdown(),
-    /\| Avatar \|/u,
+    renderStylingHooksMarkdown(withoutHooks),
+    /\| HooklessDialog \|/u,
     'components without a root or part hook stay off the page',
   );
   const tokenMarkdown = renderDeprecatedTokensMarkdown();
@@ -372,42 +386,6 @@ const builtInUiRoots = [
 ];
 const builtInUiFiles = ['packages/superdoc/src/SuperDoc.vue'];
 const unlistedBuiltInUi = new Set(['AIWriter']);
-const builtInUiWithoutRootHook = [
-  'AlignmentButtons',
-  'Avatar',
-  'ButtonGroup',
-  'CommentCardBody',
-  'CommentCollapsedReplies',
-  'CommentComposer',
-  'CommentFormActions',
-  'CommentHeader',
-  'CommentInput',
-  'CommentResolvedBadge',
-  'CommentsDropdown',
-  'commentsList',
-  'ContextMenuLinkPopover',
-  'DocumentMode',
-  'FloatingComments',
-  'FontFamilyCombobox',
-  'FontSizeCombobox',
-  'FormControlledInput',
-  'LinkedStyle',
-  'MenuIcon',
-  'OverflowMenu',
-  'PdfCommentsLayer',
-  'ReviewDirectoryListItem',
-  'ShadingPicker',
-  'StyleButtonsList',
-  'SuperDoc',
-  'TableActions',
-  'ToolbarDropdown',
-  'ToolbarInsertTableGrid',
-  'ToolbarLinkPopover',
-  'ToolbarSeparator',
-  'UntrackedTableChangeDialog',
-  'WhiteboardLayer',
-  'WhiteboardPage',
-];
 
 test('styling hooks list every built-in UI component, its root hook, and the current variables it reads', async () => {
   const { stylingHooks } = await import('../lib/styling-hooks.ts');
@@ -423,9 +401,9 @@ test('styling hooks list every built-in UI component, its root hook, and the cur
     await access(new URL(file, publicRoot));
     shipped.add(basename(file, '.vue'));
   }
-  const listed = stylingHooks.components.map(({ component }) => component);
+  const byName = new Map(stylingHooks.components.map((entry) => [entry.component, entry]));
   assert.deepEqual(
-    [...listed].sort(),
+    [...byName.keys()].sort(),
     [...shipped].filter((name) => !unlistedBuiltInUi.has(name)).sort(),
     'every shipped built-in UI component has a styling hooks entry; run pnpm run generate:styling-hooks',
   );
@@ -434,9 +412,13 @@ test('styling hooks list every built-in UI component, its root hook, and the cur
     .filter(({ root }) => root.length === 0)
     .map(({ component }) => component);
   assert.deepEqual(
-    withoutRootHook.sort(),
-    [...builtInUiWithoutRootHook].sort(),
+    withoutRootHook,
+    [],
     'a built-in UI component needs an sd- class on its root element, named sd-<component-name> in kebab case, so customer CSS can target it',
+  );
+  assert.ok(
+    byName.get('FontSizeCombobox')?.root.includes('.sd-font-size-combobox'),
+    'classes on a child component root',
   );
 
   const current = new Set(themeTokens.filter(({ replacedBy }) => replacedBy === null).map(({ name }) => name));
@@ -444,9 +426,8 @@ test('styling hooks list every built-in UI component, its root hook, and the cur
     assert.deepEqual(variables, [...new Set(variables)].sort(), `${component} variables are sorted and unique`);
     for (const name of variables) assert.ok(current.has(name), `${component} reads ${name}, a current variable`);
   }
-  const byName = new Map(stylingHooks.components.map((entry) => [entry.component, entry]));
   assert.ok(byName.get('CrossReferenceDialog')?.variables.includes('--sd-ui-cross-reference-list-height'));
-  assert.ok(byName.get('Avatar')?.variables.length, 'components without a hook still list their variables');
+  assert.ok(byName.get('Avatar')?.variables.length, 'components list the variables they read');
   assert.deepEqual(
     byName.get('SuperDoc')?.variables.filter((name) => name.startsWith('--sd-ui-tools-')),
     [

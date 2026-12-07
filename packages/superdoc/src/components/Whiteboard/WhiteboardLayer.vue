@@ -45,7 +45,7 @@ const pointerActive = computed(() => (props.interactive == null ? props.enabled 
 
 <template>
   <div
-    class="whiteboard-layer"
+    class="whiteboard-layer sd-whiteboard-layer"
     aria-hidden="true"
     :style="{ opacity: opacity, pointerEvents: pointerActive ? 'auto' : 'none' }"
   >

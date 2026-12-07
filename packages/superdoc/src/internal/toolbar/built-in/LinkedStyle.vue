@@ -104,7 +104,7 @@ watch(
 <template>
   <div
     ref="menu"
-    class="linked-style-buttons"
+    class="linked-style-buttons sd-linked-style"
     role="menu"
     :aria-label="props.label"
     data-editor-ui-surface

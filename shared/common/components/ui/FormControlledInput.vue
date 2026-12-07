@@ -40,5 +40,5 @@ defineExpose({
 </script>
 
 <template>
-  <input ref="input" :value="value" />
+  <input ref="input" class="sd-form-controlled-input" :value="value" />
 </template>

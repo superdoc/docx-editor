@@ -242,7 +242,7 @@ onBeforeUnmount(() => {
 <template>
   <div
     ref="listRoot"
-    class="comments-list"
+    class="comments-list sd-comments-list"
     :lang="uiLang.surface"
     role="list"
     :aria-busy="isReviewDirectoryActive && isReviewDirectoryLoading ? 'true' : 'false'"

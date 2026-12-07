@@ -239,6 +239,7 @@ const navigateToAnchor = async () => {
   <LinkPopover
     v-model:text="text"
     v-model:url="rawUrl"
+    class="sd-toolbar-link-popover"
     :class="{ 'high-contrast': isHighContrastMode }"
     :classes="LEGACY_LINK_INPUT_CLASSES"
     :lang="uiLang.surface"

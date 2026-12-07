@@ -193,7 +193,7 @@ defineExpose({ focus });
 </script>
 
 <template>
-  <div class="input-section">
+  <div class="input-section sd-comment-input">
     <CommentHeader v-if="includeHeader" :config="config" :comment="comment" :is-pending-input="true" />
 
     <div class="comment-entry" :class="{ 'sd-input-active': isFocused }">

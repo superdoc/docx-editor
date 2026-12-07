@@ -23,7 +23,7 @@ const { t } = useSuperDocI18n();
 </script>
 
 <template>
-  <div class="reply-actions">
+  <div class="reply-actions sd-comment-form-actions">
     <FormButton variant="text" class="sd-button reply-btn-cancel" @click.stop.prevent="emit('cancel')">
       {{ t('comments.cancel') }}
     </FormButton>

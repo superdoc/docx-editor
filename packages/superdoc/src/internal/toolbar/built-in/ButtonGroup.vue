@@ -489,7 +489,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div :style="getPositionStyle" class="button-group" @focusin="handleFocusIn" ref="buttonGroupRef">
+  <div :style="getPositionStyle" class="button-group sd-button-group" @focusin="handleFocusIn" ref="buttonGroupRef">
     <div
       v-for="item in toolbarItems"
       :key="item.id.value"

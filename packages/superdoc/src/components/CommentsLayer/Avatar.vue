@@ -29,7 +29,7 @@ const getInitials = (name: User['name'], email: User['email']) => {
 
 <template>
   <div
-    class="user-container"
+    class="user-container sd-avatar"
     :style="color ? { '--sd-ui-comments-avatar-author-bg': color, '--sd-comment-avatar-author-bg': color } : undefined"
   >
     <img

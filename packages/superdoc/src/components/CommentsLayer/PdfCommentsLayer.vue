@@ -146,7 +146,7 @@ const activateAnchor = (anchor: PdfCommentAnchor) => {
 </script>
 
 <template>
-  <div class="superdoc__pdf-comments-layer pdf-comments-layer" aria-hidden="false">
+  <div class="superdoc__pdf-comments-layer pdf-comments-layer sd-pdf-comments-layer" aria-hidden="false">
     <div
       v-for="anchor in pdfCommentAnchors"
       :key="anchor.commentId"

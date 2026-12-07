@@ -295,7 +295,7 @@ const getCurrentUser = computed(() => {
 </script>
 
 <template>
-  <div class="card-section comment-header">
+  <div class="card-section comment-header sd-comment-header">
     <div class="comment-header-left">
       <Avatar :user="getCurrentUser" :color="authorColor(getCurrentUser)" class="avatar" />
       <div class="user-info">

@@ -79,7 +79,7 @@ const handleCommand = ({ item, argument, option }: ToolbarGroupCommand) => {
 <template>
   <ToolbarDropdown
     ref="dropdown"
-    class="overflow-menu"
+    class="overflow-menu sd-overflow-menu"
     :close-on-escape="!hasOpenDropdown"
     :has-open-child="hasOpenDropdown"
     :content-style="{ width: '200px', padding: '4px 8px', fontFamily: props.uiFontFamily }"

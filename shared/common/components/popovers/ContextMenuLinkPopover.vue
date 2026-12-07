@@ -65,7 +65,7 @@ function openLink(): void {
 <template>
   <LinkPopover
     v-model:text="text"
-    class="v2-link-form"
+    class="v2-link-form sd-context-menu-link-popover"
     :classes="LINK_FORM_CLASSES"
     v-model:url="rawUrl"
     :mode="isEditing ? 'edit' : 'add'"

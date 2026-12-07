@@ -97,7 +97,7 @@ describe('Icon', () => {
   it('renders a filled built-in glyph the way MenuIcon did', () => {
     const wrapper = mount(MenuIcon, { props: { name: 'check' } });
     expect(wrapper.html()).toBe(
-      `<svg viewBox="0 0 448 512" width="13" height="13" fill="currentColor" aria-hidden="true">\n  <path d="${BUILT_IN_ICONS['accept-change'].paths[0]}"></path>\n</svg>`,
+      `<svg viewBox="0 0 448 512" width="13" height="13" fill="currentColor" aria-hidden="true" class="sd-menu-icon">\n  <path d="${BUILT_IN_ICONS['accept-change'].paths[0]}"></path>\n</svg>`,
     );
   });
 

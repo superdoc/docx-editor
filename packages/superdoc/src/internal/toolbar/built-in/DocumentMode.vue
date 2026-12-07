@@ -46,7 +46,7 @@ onMounted(() => {
 <template>
   <div
     ref="menu"
-    class="document-mode"
+    class="document-mode sd-document-mode"
     :class="{ 'high-contrast': isHighContrastMode }"
     role="menu"
     :aria-label="props.label"

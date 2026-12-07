@@ -26,6 +26,7 @@ const emit = defineEmits<{
 
 <template>
   <ToolbarComboBox
+    class="sd-font-size-combobox"
     :item="props.item"
     :ui-font-family="props.uiFontFamily"
     :show-preview="false"

@@ -32,7 +32,7 @@ function onKeydown(event: KeyboardEvent): void {
 </script>
 
 <template>
-  <div class="v2-cell-bg" data-sd-context-menu-panel="cell-background" @keydown="onKeydown">
+  <div class="v2-cell-bg sd-shading-picker" data-sd-context-menu-panel="cell-background" @keydown="onKeydown">
     <ColorPicker
       :palette="palette"
       :label="t.string('label')"

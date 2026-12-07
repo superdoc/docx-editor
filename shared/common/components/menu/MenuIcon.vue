@@ -6,5 +6,5 @@ defineProps<{ name?: string; size?: number }>();
 </script>
 
 <template>
-  <Icon v-if="name" :id="menuIconId(name)" :size="size" />
+  <Icon v-if="name" class="sd-menu-icon" :id="menuIconId(name)" :size="size" />
 </template>

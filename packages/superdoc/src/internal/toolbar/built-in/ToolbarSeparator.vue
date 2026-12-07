@@ -21,7 +21,7 @@ const getSeparatorColor = () => {
 </script>
 
 <template>
-  <div class="toolbar-separator" :aria-label="t('toolbar.separatorAriaLabel')" role="separator">
+  <div class="toolbar-separator sd-toolbar-separator" :aria-label="t('toolbar.separatorAriaLabel')" role="separator">
     <div class="separator-inner" :style="{ backgroundColor: getSeparatorColor() }"></div>
   </div>
 </template>

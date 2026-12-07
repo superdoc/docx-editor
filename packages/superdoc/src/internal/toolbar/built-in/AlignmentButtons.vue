@@ -81,7 +81,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="alignment-buttons" :class="{ 'high-contrast': isHighContrastMode }">
+  <div class="alignment-buttons sd-alignment-buttons" :class="{ 'high-contrast': isHighContrastMode }">
     <div
       v-for="(button, index) in alignmentButtons"
       :key="button.key"

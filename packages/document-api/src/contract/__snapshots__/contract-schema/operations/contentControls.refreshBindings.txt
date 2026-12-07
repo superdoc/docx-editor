@@ -36,6 +36,69 @@
     "requiresDocumentContext": true
   },
   "schemas": {
+    "failure": {
+      "additionalProperties": false,
+      "properties": {
+        "affectedStories": {
+          "items": {
+            "$ref": "#/$defs/StoryLocator"
+          },
+          "type": "array"
+        },
+        "failedTarget": {
+          "additionalProperties": false,
+          "properties": {
+            "ambiguous": {
+              "const": true
+            },
+            "kind": {
+              "enum": [
+                "block",
+                "inline"
+              ]
+            },
+            "nodeId": {
+              "type": "string"
+            },
+            "nodeType": {
+              "const": "sdt"
+            },
+            "story": {
+              "$ref": "#/$defs/StoryLocator"
+            }
+          },
+          "required": [
+            "kind",
+            "nodeType",
+            "nodeId"
+          ],
+          "type": "object"
+        },
+        "failure": {
+          "$ref": "#/$defs/ReceiptFailure"
+        },
+        "matchedCount": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "success": {
+          "const": false
+        },
+        "unchangedCount": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "updatedCount": {
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "success",
+        "failure"
+      ],
+      "type": "object"
+    },
     "input": {
       "additionalProperties": false,
       "properties": {
@@ -152,6 +215,47 @@
           "type": "object"
         }
       ]
+    },
+    "success": {
+      "additionalProperties": false,
+      "properties": {
+        "affectedStories": {
+          "items": {
+            "$ref": "#/$defs/StoryLocator"
+          },
+          "type": "array"
+        },
+        "appliedChangeMode": {
+          "enum": [
+            "direct",
+            "tracked"
+          ]
+        },
+        "matchedCount": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "success": {
+          "const": true
+        },
+        "unchangedCount": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "updatedCount": {
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "success",
+        "matchedCount",
+        "updatedCount",
+        "unchangedCount",
+        "affectedStories",
+        "appliedChangeMode"
+      ],
+      "type": "object"
     }
   }
 }

@@ -27,7 +27,7 @@ test('groups adjacent revisions and a replacement summary without changing the D
   const showGreen = adjacent.getByRole('button', { name: 'Show Insert “green”' });
   await showGreen.focus();
   await page.keyboard.press('Space');
-  await expect(page.getByRole('status')).toHaveText('Showing change in document.');
+  await expect(page.getByRole('status').and(page.locator('#status'))).toHaveText('Showing change in document.');
   await expect(showGreen).toBeFocused();
   const replacement = groups.getByRole('article').filter({ has: page.getByRole('heading', { name: 'Replacement summary' }) });
   await expect(replacement).toContainText('The small parcel ships on Friday. → The large parcel ships on Monday.');
@@ -47,11 +47,11 @@ test('decides individual members and preserves the remaining revisions on reopen
   await expect(page.locator('#count')).toHaveText('4 cards · 7 open changes', { timeout: 120_000 });
   const adjacent = page.getByRole('article').filter({ has: page.getByRole('heading', { name: 'Adjacent insertions' }) });
   await adjacent.getByRole('button', { name: 'Reject Insert “green”' }).click();
-  await expect(page.getByRole('status')).toHaveText('Change rejected.');
+  await expect(page.getByRole('status').and(page.locator('#status'))).toHaveText('Change rejected.');
   await expect(page.locator('#count')).toHaveText('4 cards · 6 open changes');
   await page.getByRole('button', { name: 'Accept Replace “small” with “large”' }).focus();
   await page.keyboard.press('Space');
-  await expect(page.getByRole('status')).toHaveText('Change accepted.');
+  await expect(page.getByRole('status').and(page.locator('#status'))).toHaveText('Change accepted.');
   await expect(page.locator('#count')).toHaveText('4 cards · 5 open changes');
   const nextMember = page.getByRole('button', { name: 'Accept Replace “Friday” with “Monday”' });
   await expect(nextMember).toBeFocused();

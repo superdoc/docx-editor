@@ -1274,6 +1274,9 @@ importers:
       vue-tsc:
         specifier: 'catalog:'
         version: 2.2.12(typescript@5.9.3)
+      y-protocols:
+        specifier: 'catalog:'
+        version: 1.0.7(yjs@13.6.31)
 
   packages/superdoc/tests/cdn-smoke:
     devDependencies:

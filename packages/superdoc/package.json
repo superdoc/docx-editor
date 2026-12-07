@@ -239,6 +239,7 @@
     "vite-plugin-node-polyfills": "catalog:",
     "vite-plus": "catalog:",
     "vitest": "catalog:",
-    "vue-tsc": "catalog:"
+    "vue-tsc": "catalog:",
+    "y-protocols": "catalog:"
   }
 }

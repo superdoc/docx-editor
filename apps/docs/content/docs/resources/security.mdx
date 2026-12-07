@@ -1,10 +1,10 @@
 ---
 title: Trust & Security
 navTitle: Security
-description: Where SuperDoc processes documents, how releases are checked, how to request the SOC 2 report, and how to report a vulnerability.
+description: Where SuperDoc processes documents, how releases are checked, how to request the SOC 2 report, and SuperDoc's vulnerability disclosure policy.
 ---
 
-SuperDoc is a library you ship inside your product. This page covers where it processes documents, how we check what we publish, and how to get our SOC 2 report.
+SuperDoc is a library you ship inside your product. This page covers where it processes documents, how we check what we publish, how to get our SOC 2 report, and how to report a vulnerability.
 
 ## Where documents are processed
 
@@ -32,9 +32,79 @@ SuperDoc has a SOC 2 Type II report. To request it for a security review, email 
 
 All employees use two-factor authentication and role-based access, and complete annual security training. Independent firms run annual penetration tests.
 
-## Report a vulnerability
+## Vulnerability disclosure policy
 
-Email [security@superdoc.dev](mailto:security@superdoc.dev) or report it privately through [GitHub Security Advisories](https://github.com/superdoc/docx-editor/security/advisories/new). Don't open a public GitHub issue. We acknowledge reports within 2 business days. [SECURITY.md](https://github.com/superdoc/docx-editor/blob/main/SECURITY.md) lists the supported versions.
+This policy explains how to report a vulnerability in SuperDoc, what we do with your report, and how you learn about fixes.
+
+### Report a vulnerability
+
+Don't open a public GitHub issue, pull request, or discussion. Report privately through either channel:
+
+- Email [security@superdoc.dev](mailto:security@superdoc.dev), our single point of contact for vulnerability reports.
+- Use [GitHub private vulnerability reporting](https://github.com/superdoc/docx-editor/security/advisories/new).
+
+[security.txt](/.well-known/security.txt) lists the same contacts.
+
+Include as much of this as you can:
+
+- The affected package and version, or the affected hosted service.
+- The vulnerability type and its impact: what an attacker can do, and what they need to do it.
+- Steps to reproduce, with the smallest document or code that shows the problem.
+- Your environment, such as the browser, Node.js version, or framework.
+- Whether you've told anyone else, and any disclosure date you have in mind.
+- The name or handle you want us to credit, or that you prefer not to be credited.
+
+### Testing
+
+Test against your own installation of SuperDoc. Don't test against our hosted services in ways that affect other users: don't access or change other people's data, degrade service, or send high volumes of automated requests. Don't use social engineering or physical attacks.
+
+### Safe harbor
+
+If you make a good-faith effort to follow this policy, we consider your research authorized and won't take or support legal action against you for it. If a third party takes legal action against you for research that followed this policy, we'll make it known that you acted within it. This doesn't extend to conduct outside the policy, such as accessing other people's data.
+
+### What this policy covers
+
+These packages, released by SuperDoc:
+
+- On npm: `superdoc`, `@superdoc/docx-engine`, `@superdoc/react`, `@superdoc/vue`, `@superdoc/sdk`, `@superdoc/cli`, `@superdoc/mcp`, and `@superdoc/fonts`.
+- On PyPI: `superdoc-sdk`.
+- On the VS Code Marketplace: SuperDoc - Word Document Editor (`superdoc-dev.superdoc-vscode-ext`).
+
+The policy also covers a vulnerability in a third-party dependency that these packages bundle or install, when it affects SuperDoc users. Report vulnerabilities in our hosted services, such as `api.superdoc.dev`, through the same channels.
+
+[SECURITY.md](https://github.com/superdoc/docx-editor/blob/main/SECURITY.md) lists the supported versions. Security fixes land in the latest patch release of the 2.x and 1.x lines of `superdoc`, and in the latest release of the other packages.
+
+### What happens after you report
+
+1. We acknowledge your report within 2 business days.
+2. We send a status update within 7 days.
+3. We score severity with CVSS 3.1 and fix every supported line that is affected. We keep you informed until the fix ships.
+4. We publish a GitHub security advisory once fixed releases exist for every affected line, at a time agreed with you. We request a CVE for each advisory.
+
+Fix targets, counted from when we confirm the issue:
+
+| Severity (CVSS 3.1) | Target   |
+| ------------------- | -------- |
+| Critical (9.0–10.0) | 7 days   |
+| High (7.0–8.9)      | 30 days  |
+| Medium (4.0–6.9)    | 90 days  |
+| Low (0.1–3.9)       | 180 days |
+
+These are targets, not guarantees. If we expect to miss one, we tell you why and when to expect the fix.
+
+We aim to publish the advisory within 90 days of your report. If a fix needs longer, we agree a later date with you. If the issue is being actively exploited, we may publish sooner, once a fix or mitigation is available.
+
+Keep the details private until the advisory is published.
+
+### Credit
+
+We credit reporters in the published advisory, unless you ask us not to. We don't run a bug bounty program.
+
+### How you learn about fixes
+
+We publish each vulnerability as a [GitHub security advisory](https://github.com/superdoc/docx-editor/security/advisories) that names every affected package, including `@superdoc/docx-engine`, with affected and patched versions and upgrade steps. Advisories for npm and PyPI packages reach you through Dependabot alerts, and npm advisories also appear in `npm audit`.
+
+Release notes don't describe vulnerabilities. Watch the advisories page, or enable Dependabot alerts on your repository, to hear about security fixes.
 
 ## Legal
 

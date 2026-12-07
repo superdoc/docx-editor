@@ -309,6 +309,9 @@ export type ToolbarCustomDropdownOption =
        * Required, because `RenderOption` returns `null` unless this is
        * callable. A render row is also excluded from selection, so one
        * without a renderer is a permanently blank row that cannot be clicked.
+       *
+       * Returns a Vue VNode, so render rows go away with this deprecated type
+       * in v3.0. `ToolbarCustomOption` has no render row.
        */
       render: () => unknown;
       label?: string;
@@ -2408,7 +2411,8 @@ export interface SearchMatch {
 }
 
 /**
- * Reactive handle injected into the older custom Search renderer.
+ * Reactive handle injected into the older custom Search component. Its state
+ * fields are Vue refs from SuperDoc's Vue copy, which SuperDoc 3 makes private.
  * @deprecated replaceWith=`superdoc.ui.search` removeIn=v3.0
  */
 export interface FindReplaceHandle {

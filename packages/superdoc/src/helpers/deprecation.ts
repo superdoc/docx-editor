@@ -29,6 +29,16 @@ export function vueComponentDeprecation(option: string, replacement: string): st
   return `[SuperDoc] ${option} is deprecated and will stop working in v3. ${replacement} See ${VUE_COMPONENT_GUIDE_URL}`;
 }
 
+const VUE_API_GUIDE_URL = 'https://docs.superdoc.dev/editor/dialogs-and-surfaces#other-vue-and-pinia-apis';
+
+/**
+ * Warning text for a public API typed with Vue or Pinia, which SuperDoc 3
+ * removes along with its public Vue copy.
+ */
+export function vueApiDeprecation(api: string, replacement: string): string {
+  return `[SuperDoc] ${api} is deprecated and will be removed in v3. ${replacement} See ${VUE_API_GUIDE_URL}`;
+}
+
 const DEPRECATED_PROPERTIES: Readonly<Record<string, string>> = {
   state: 'editor.state',
   view: 'editor.view',

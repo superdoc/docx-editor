@@ -147,6 +147,19 @@ const superdoc = new SuperDoc({
 });
 ```
 
+### Other Vue and Pinia APIs
+
+These APIs expose SuperDoc's own Vue or Pinia objects. They still work in SuperDoc 2, and the Editor logs a console
+warning the first time an application uses each one. SuperDoc 3.0 removes them.
+
+| Deprecated                                                                            | Use instead                                                                                                                                                             |
+| ------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `superdoc.pinia`                                                                      | No replacement. Read and observe state through [`superdoc.ui`](/editor/custom-ui/overview).                                                                             |
+| The `disablePiniaDevtools` option                                                     | Remove it. It does nothing, because SuperDoc no longer ships Pinia or Vue devtools.                                                                                     |
+| A `customButtons` dropdown option whose `icon` is a Vue VNode or a function           | [`ui.toolbar.customItems`](/editor/built-in-ui/configure-the-toolbar#configure-the-toolbar), with SVG markup as each option's `icon`                                    |
+| A `customButtons` dropdown row with `type: 'render'`                                  | [`ui.toolbar.customItems`](/editor/built-in-ui/configure-the-toolbar#configure-the-toolbar), or your own toolbar built with [`superdoc.ui`](/editor/custom-ui/overview) |
+| The `FindReplaceHandle` a custom Search component receives, whose fields are Vue refs | [`superdoc.ui.search`](/editor/custom-ui/search), as in the Search row above                                                                                            |
+
 ## Verify the lifecycle
 
 Open a confirmation and complete it each way. Open the inspector twice and confirm the first handle reports `replaced`.

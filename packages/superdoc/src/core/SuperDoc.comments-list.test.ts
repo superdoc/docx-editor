@@ -49,7 +49,7 @@ function commentsListHost({ role = 'editor', comments = {} }: { role?: string; c
       onCommentsListChange: (payload: SuperDocCommentsListChangePayload) => payloads.push(payload),
     },
     emit: (...args: unknown[]) => emitted.push(args),
-    pinia,
+    vuePinia: pinia,
     commentsStore: store,
     activeEditor: {
       documentId: 'doc-1',

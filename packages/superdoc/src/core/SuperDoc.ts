@@ -48,10 +48,12 @@ import { SurfaceManager } from './surface-manager.js';
 import {
   createDeprecatedEditorProxy,
   createWarnOnce,
+  vueApiDeprecation,
   vueComponentDeprecation,
   warnOnce,
 } from '../helpers/deprecation.js';
 import { warnIfVulnerableHostPdfJs } from './pdf/pdfjs-advisory.js';
+import { warnAboutVueToolbarOptions } from './helpers/warn-vue-toolbar-options.js';
 import { bindInternalSurfaceOpener, bindInternalWatermarkSurface } from './internal-surface-opener.js';
 import { createWatermarkSurfaceRuntime } from '../components/surfaces/watermark-surface-runtime.js';
 import { isObjectRecord } from '../helpers/object-guards.js';
@@ -183,6 +185,16 @@ function movePortalRoot(previous: ThemeScope | null, next: ThemeScope | null): v
 
 const VIEWING_TRACKED_CHANGES_MODES: readonly ViewingTrackedChangesMode[] = ['original', 'markup', 'final'];
 const TRACKED_CHANGES_RENDER_MODES: readonly TrackedChangesRenderMode[] = ['review', 'original', 'final', 'off'];
+
+const PINIA_DEPRECATION = vueApiDeprecation(
+  '`superdoc.pinia`',
+  'It has no replacement: read and observe state through `superdoc.ui` instead.',
+);
+
+const DISABLE_PINIA_DEVTOOLS_DEPRECATION = vueApiDeprecation(
+  'The `disablePiniaDevtools` option',
+  'It does nothing now that SuperDoc no longer ships Pinia or Vue devtools, so remove it.',
+);
 
 function isViewingTrackedChangesMode(value: unknown): value is ViewingTrackedChangesMode {
   return VIEWING_TRACKED_CHANGES_MODES.includes(value as ViewingTrackedChangesMode);
@@ -947,10 +959,32 @@ export class SuperDoc extends EventEmitter<SuperDocEventMap> {
   declare private app: ReturnType<typeof createSuperdocVueApp>['app'] | undefined;
 
   /**
-   * Pinia store root for the SuperDoc Vue app. Set in `#initVueApp`.
+   * Pinia store root for the SuperDoc Vue app. Set in `#initVueApp`. SuperDoc's
+   * own code reads this field so that only an application reading the public
+   * `pinia` getter is warned.
+   *
+   * @private
+   */
+  declare private vuePinia: Pinia | undefined;
+
+  /**
+   * Pinia store root for the SuperDoc Vue app, `undefined` until `ready`. It
+   * unwraps `this` so a read through a Vue reactive proxy keeps working, as it
+   * did when this was a plain field, and skips the warning on an object that
+   * only borrows the SuperDoc prototype.
    * @deprecated Internal, with no replacement. For public state, use `superdoc.ui`. removeIn=v3.0
    */
-  pinia: Pinia | undefined;
+  get pinia(): Pinia | undefined {
+    const superdoc = toRaw(this);
+    if (#warnDeprecatedOnce in superdoc) superdoc.#warnDeprecatedOnce('superdoc.pinia', PINIA_DEPRECATION);
+    return superdoc.vuePinia;
+  }
+
+  set pinia(value: Pinia | undefined) {
+    const superdoc = toRaw(this);
+    if (#warnDeprecatedOnce in superdoc) superdoc.#warnDeprecatedOnce('superdoc.pinia', PINIA_DEPRECATION);
+    superdoc.vuePinia = value;
+  }
 
   /** Count of editors that have signaled `editorCreate`. */
   readyEditors = 0;
@@ -1072,6 +1106,9 @@ export class SuperDoc extends EventEmitter<SuperDocEventMap> {
     this.#resolveKeyboardShortcut = compileKeyboardShortcuts(config.keyboardShortcuts, isMac);
 
     warnAboutV1ConfigOptions(config);
+    if (config.disablePiniaDevtools !== undefined) {
+      this.#warnDeprecatedOnce('disablePiniaDevtools', DISABLE_PINIA_DEVTOOLS_DEPRECATION);
+    }
     const user = normalizeSuperDocUser(config.user, this.#warnBlankUserName);
     this.#diagnostics = createInteractionHistory(this, config, () => this.version, container);
 
@@ -1664,7 +1701,7 @@ export class SuperDoc extends EventEmitter<SuperDocEventMap> {
       i18n: this.#i18n,
     });
     this.app = app;
-    this.pinia = pinia;
+    this.vuePinia = pinia;
     this.app.config.globalProperties.$config = this.config;
     this.app.config.globalProperties.$documentMode = this.config.documentMode;
 
@@ -3200,6 +3237,8 @@ export class SuperDoc extends EventEmitter<SuperDocEventMap> {
       return;
     }
 
+    warnAboutVueToolbarOptions({ ...toolbarModule, ...toolbarUi.options }.customButtons, this.#warnDeprecatedOnce);
+
     try {
       this.toolbar = createBuiltInToolbar({
         ...toolbarModule,
@@ -4258,10 +4297,10 @@ export class SuperDoc extends EventEmitter<SuperDocEventMap> {
       delete this.app.config.globalProperties.$config;
       delete this.app.config.globalProperties.$superdoc;
     }
-    if (this.pinia) {
-      if (getActivePinia() === this.pinia) setActivePinia(undefined);
-      disposePinia(this.pinia);
-      this.pinia = undefined;
+    if (this.vuePinia) {
+      if (getActivePinia() === this.vuePinia) setActivePinia(undefined);
+      disposePinia(this.vuePinia);
+      this.vuePinia = undefined;
     }
 
     this.#ui?.destroy();

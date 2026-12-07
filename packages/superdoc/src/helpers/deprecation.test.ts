@@ -1,5 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vite-plus/test';
-import { warnOnce, createDeprecatedEditorProxy, unwrapEditor, vueComponentDeprecation } from './deprecation.js';
+import {
+  warnOnce,
+  createDeprecatedEditorProxy,
+  unwrapEditor,
+  vueApiDeprecation,
+  vueComponentDeprecation,
+} from './deprecation.js';
 
 const RAW_EDITOR = Symbol.for('superdoc:rawEditor');
 
@@ -198,6 +204,15 @@ describe('vueComponentDeprecation', () => {
       '[SuperDoc] `openSurface({ component })` is deprecated and will stop working in v3. ' +
         'Use `openSurface({ render })` instead. ' +
         'See https://docs.superdoc.dev/editor/dialogs-and-surfaces#replace-vue-components-with-render',
+    );
+  });
+});
+
+describe('vueApiDeprecation', () => {
+  it('names the API, says it goes away in v3, and links the Vue and Pinia API list', () => {
+    expect(vueApiDeprecation('`superdoc.pinia`', 'It has no replacement.')).toBe(
+      '[SuperDoc] `superdoc.pinia` is deprecated and will be removed in v3. It has no replacement. ' +
+        'See https://docs.superdoc.dev/editor/dialogs-and-surfaces#other-vue-and-pinia-apis',
     );
   });
 });

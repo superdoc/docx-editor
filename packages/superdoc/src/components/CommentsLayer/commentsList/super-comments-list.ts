@@ -154,10 +154,11 @@ export class SuperComments extends EventEmitter {
     if (parentProvides && this.app?._context?.provides) {
       Object.setPrototypeOf(this.app._context.provides, parentProvides);
     }
-    if (this.superdoc?.pinia) {
-      setActivePinia(this.superdoc.pinia);
-      this.app.use(this.superdoc.pinia);
-      this.app.config.globalProperties.$pinia = this.superdoc.pinia;
+    const pinia = this.superdoc?.['vuePinia'];
+    if (pinia) {
+      setActivePinia(pinia);
+      this.app.use(pinia);
+      this.app.config.globalProperties.$pinia = pinia;
     }
     this.app.directive('click-outside', vClickOutside);
     this.app.config.globalProperties.$superdoc = this.superdoc;

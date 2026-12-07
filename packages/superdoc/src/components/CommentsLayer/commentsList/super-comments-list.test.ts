@@ -52,7 +52,7 @@ describe('SuperComments', () => {
 
   it('reuses the parent SuperDoc pinia instance when available', () => {
     const pinia = createPinia();
-    const instance = new SuperComments({ element }, { ...superdocStub, pinia });
+    const instance = new SuperComments({ element }, { ...superdocStub, vuePinia: pinia });
     expect(instance.app.config.globalProperties.$pinia).toBe(pinia);
   });
 
@@ -96,7 +96,7 @@ describe('SuperComments', () => {
     });
     const superdoc = {
       ...superdocStub,
-      pinia,
+      vuePinia: pinia,
       commentsStore,
       activeEditor: {
         documentId: 'doc-1',

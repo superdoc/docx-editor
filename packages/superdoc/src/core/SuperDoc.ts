@@ -51,6 +51,7 @@ import {
   vueComponentDeprecation,
   warnOnce,
 } from '../helpers/deprecation.js';
+import { warnIfVulnerableHostPdfJs } from './pdf/pdfjs-advisory.js';
 import { bindInternalSurfaceOpener, bindInternalWatermarkSurface } from './internal-surface-opener.js';
 import { createWatermarkSurfaceRuntime } from '../components/surfaces/watermark-surface-runtime.js';
 import { isObjectRecord } from '../helpers/object-guards.js';
@@ -1153,6 +1154,7 @@ export class SuperDoc extends EventEmitter<SuperDocEventMap> {
     }
 
     this.config.modules = this.config.modules || {};
+    warnIfVulnerableHostPdfJs(this.config.modules.pdf?.pdfLib, this.#warnDeprecatedOnce);
     if (!Object.prototype.hasOwnProperty.call(this.config.modules, 'comments')) {
       this.config.modules.comments = {};
     }

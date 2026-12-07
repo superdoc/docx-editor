@@ -88,3 +88,38 @@ describe('SuperDoc v1 options', () => {
     expect(v1Warnings(warn)).toEqual([expect.stringContaining('"modules.collaboration" is a SuperDoc v1 option')]);
   });
 });
+
+describe('host PDF.js advisory', () => {
+  function mount(config: Omit<ConstructorParameters<typeof SuperDoc>[0], 'selector'>): void {
+    const selector = document.createElement('div');
+    document.body.append(selector);
+    instances.push(new SuperDoc({ selector, telemetry: { enabled: false }, ...config }));
+  }
+
+  function advisoryWarnings(warn: { mock: { calls: unknown[][] } }): unknown[] {
+    return warn.mock.calls.map((call) => call[0]).filter((message) => String(message).includes('GHSA-hq66-cqwq-w95j'));
+  }
+
+  const hostPdfLib = (version: string) => ({ version, getDocument: () => ({}), GlobalWorkerOptions: {} });
+
+  it('warns once per instance when the host passes an affected PDF.js', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    mount({ modules: { pdf: { pdfLib: hostPdfLib('5.7.284') } } });
+    mount({ modules: { pdf: { pdfLib: hostPdfLib('5.7.284') } } });
+
+    expect(advisoryWarnings(warn)).toEqual([
+      expect.stringContaining('PDF.js 5.7.284'),
+      expect.stringContaining('PDF.js 5.7.284'),
+    ]);
+  });
+
+  it('does not warn for a patched host PDF.js or without pdfLib', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    mount({ modules: { pdf: { pdfLib: hostPdfLib('6.5.438') } } });
+    mount({});
+
+    expect(advisoryWarnings(warn)).toEqual([]);
+  });
+});

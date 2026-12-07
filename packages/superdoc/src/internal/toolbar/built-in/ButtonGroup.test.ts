@@ -652,6 +652,37 @@ describe('ButtonGroup toolbar keyboard model', () => {
     ]);
   });
 
+  it('leaves the menu role to a rendered option that draws its own menu', async () => {
+    const renderMenu = () =>
+      h('div', { role: 'menu', 'aria-label': 'Table actions' }, [h('button', { role: 'menuitem' }, 'Add row')]);
+    const tableActions = useToolbarItem({
+      type: 'dropdown',
+      name: 'tableActions',
+      attributes: { ariaLabel: 'Table actions' },
+      options: [{ type: 'render', key: 'actions', rendersMenu: true, render: renderMenu }],
+    });
+    const bulletList = makeBulletList();
+    mountGroup([tableActions, bulletList]);
+
+    const trigger = control('Table actions');
+    trigger.focus();
+    press(trigger, 'Enter');
+    await nextTick();
+
+    const surface = document.body.querySelector<HTMLElement>('[data-sd-part="dropdown-menu"]')!;
+    const wrapperOption = surface.querySelector<HTMLElement>('.toolbar-dropdown-option')!;
+    expect(surface.hasAttribute('role')).toBe(false);
+    expect([wrapperOption.getAttribute('role'), wrapperOption.getAttribute('aria-label')]).toEqual([null, null]);
+    expect(surface.querySelector('[role="menu"]')?.getAttribute('aria-label')).toBe('Table actions');
+
+    bulletList.expand.value = true;
+    tableActions.expand.value = false;
+    await nextTick();
+    const listSurface = document.body.querySelector<HTMLElement>('[data-sd-part="dropdown-menu"]')!;
+    expect(listSurface.getAttribute('role')).toBe('menu');
+    expect(listSurface.querySelector('.toolbar-dropdown-option')?.getAttribute('role')).toBe('menuitem');
+  });
+
   const mountSplitToolbar = () => {
     const [bold, italic] = makeButtons(['bold', 'italic']);
     const bulletList = makeBulletList();

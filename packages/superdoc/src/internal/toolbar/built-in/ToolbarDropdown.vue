@@ -8,11 +8,12 @@ import {
   onBeforeUnmount,
   onMounted,
   provide,
+  readonly,
   ref,
   useSlots,
   watch,
 } from 'vue';
-import { TOOLBAR_DROPDOWN_FOCUS_TRIGGER } from './toolbar-focus-helpers.js';
+import { TOOLBAR_DROPDOWN_FOCUS_TRIGGER, TOOLBAR_DROPDOWN_OPENED_BY_KEYBOARD } from './toolbar-focus-helpers.js';
 import type { CSSProperties, PropType } from 'vue';
 import { v4 as uuidv4 } from 'uuid';
 import type { ToolbarItemOption as DropdownOption } from '../built-in-toolbar.js';
@@ -339,6 +340,7 @@ const handlePointerDown = (event: PointerEvent) => {
 const TRIGGER_FOCUS_SELECTOR =
   'button, [href], input, select, textarea, [role="button"], [tabindex]:not([tabindex="-1"])';
 const triggerFocusTargetRef = ref<Element | null | undefined>(null);
+const openedByKeyboard = ref(false);
 const findPopupButtonOrFirstFocusableInTrigger = (trigger: HTMLElement | null | undefined) => {
   if (!trigger) return null;
   if (trigger.matches(TRIGGER_FOCUS_SELECTOR)) return trigger;
@@ -348,7 +350,8 @@ const rememberTriggerFocusTarget = () => {
   const trigger = triggerRef.value;
   const active = document.activeElement;
 
-  if (trigger && active instanceof HTMLElement && trigger.contains(active)) {
+  openedByKeyboard.value = Boolean(trigger && active instanceof HTMLElement && trigger.contains(active));
+  if (openedByKeyboard.value) {
     triggerFocusTargetRef.value = active;
     return;
   }
@@ -379,6 +382,7 @@ const focusTrigger = () => {
 
 defineExpose({ focusTrigger });
 provide(TOOLBAR_DROPDOWN_FOCUS_TRIGGER, focusTrigger);
+provide(TOOLBAR_DROPDOWN_OPENED_BY_KEYBOARD, readonly(openedByKeyboard));
 
 const handleKeyDown = (event: KeyboardEvent) => {
   if (!isOpen.value) return;
@@ -418,11 +422,11 @@ const handleKeyDown = (event: KeyboardEvent) => {
   }
 };
 
-const MENU_ITEM_SELECTOR = '[role^="menuitem"], [role="option"]';
+const MENU_FOCUS_SELECTOR = '[role^="menuitem"], [role="option"], [role="menu"]';
 const closeAndReturnToTriggerOnTab = (event: KeyboardEvent) => {
   if (!isOpen.value || event.key !== 'Tab' || event.defaultPrevented) return;
   const target = event.target;
-  if (!(target instanceof Element) || !target.matches(MENU_ITEM_SELECTOR)) return;
+  if (!(target instanceof Element) || !target.matches(MENU_FOCUS_SELECTOR)) return;
   const insideOwnSurface = triggerRef.value?.contains(target) || menuRef.value?.contains(target);
   if (!insideOwnSurface && !target.closest('[data-sd-part="dropdown-menu"]')) return;
   const isNestedInAnotherMenu = Boolean(triggerRef.value?.closest('[data-sd-part="dropdown-menu"]'));

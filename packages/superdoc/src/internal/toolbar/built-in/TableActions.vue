@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, inject, ref } from 'vue';
 import type { PropType } from 'vue';
+import { TOOLBAR_DROPDOWN_OPENED_BY_KEYBOARD } from './toolbar-focus-helpers.js';
 import Menu from '@superdoc/common/components/menu/Menu.vue';
 import type { MenuItem, MenuSection } from '@superdoc/common/components/menu/menu-types.ts';
 
@@ -20,7 +21,13 @@ const props = defineProps({
     type: Array as PropType<TableActionOption[]>,
     default: () => [],
   },
+  label: {
+    type: String,
+    default: undefined,
+  },
 });
+
+const openedByKeyboard = inject(TOOLBAR_DROPDOWN_OPENED_BY_KEYBOARD, ref(true));
 
 const ITEM_CLASSES = {
   item: 'toolbar-table-actions__item',
@@ -58,7 +65,10 @@ const handleSelect = (item: MenuItem) => {
   <Menu
     class="toolbar-table-actions"
     :sections="sections"
+    :label="props.label"
     :surface="false"
+    :autofocus="openedByKeyboard"
+    :highlight-first="openedByKeyboard"
     :classes="ITEM_CLASSES"
     @select="handleSelect"
   >

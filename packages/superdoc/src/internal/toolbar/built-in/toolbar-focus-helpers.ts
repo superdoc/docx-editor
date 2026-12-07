@@ -1,7 +1,15 @@
-import type { InjectionKey } from 'vue';
+import type { InjectionKey, Ref } from 'vue';
 
 /** Moves focus back to the control that opens the enclosing toolbar dropdown. */
 export const TOOLBAR_DROPDOWN_FOCUS_TRIGGER: InjectionKey<() => void> = Symbol('toolbarDropdownFocusTrigger');
+
+/**
+ * Whether the enclosing toolbar dropdown opened while focus was on its trigger, as it is after a
+ * keyboard open. A pointer open leaves focus in the document, so content should not take it then.
+ */
+export const TOOLBAR_DROPDOWN_OPENED_BY_KEYBOARD: InjectionKey<Readonly<Ref<boolean>>> = Symbol(
+  'toolbarDropdownOpenedByKeyboard',
+);
 
 type FocusOptions = { preventScroll?: boolean };
 

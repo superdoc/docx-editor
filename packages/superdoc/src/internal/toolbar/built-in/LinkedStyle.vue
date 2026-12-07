@@ -3,6 +3,7 @@ import { ref, onMounted, nextTick, watch } from 'vue';
 import type { PropType } from 'vue';
 import FormButton from '@superdoc/common/components/ui/FormButton.vue';
 import { toolbarIcons } from './toolbarIcons.js';
+import { focusMenuControl, moveMenuFocusFromKey } from './toolbar-roving-focus.js';
 import { useUiLang } from '../../../composables/use-ui-lang.js';
 import type { StyleCatalogItem } from '../../../public/ui/types.js';
 import { useSuperDocI18n } from '../../../composables/use-superdoc-i18n.js';
@@ -10,13 +11,15 @@ import { isBuiltInStyle, styleDisplayName } from '../../../core/i18n/style-displ
 
 type LinkedStyleOption = Partial<Pick<StyleCatalogItem, 'id' | 'name' | 'preview'>>;
 
+const STYLE_OPTION_SELECTOR = '[data-item="btn-linkedStyles-option"]';
+
 const { t } = useSuperDocI18n();
 
 const emit = defineEmits<{
   select: [style: LinkedStyleOption];
   update: [style: LinkedStyleOption];
 }>();
-const styleRefs = ref<HTMLElement[]>([]);
+const menu = ref<HTMLElement | null>(null);
 const uiLang = useUiLang();
 
 const props = defineProps({
@@ -27,6 +30,10 @@ const props = defineProps({
   selectedOption: {
     type: String as PropType<string | null>,
     default: null,
+  },
+  label: {
+    type: String,
+    default: undefined,
   },
   updateLabel: {
     type: String,
@@ -46,43 +53,28 @@ const props = defineProps({
   },
 });
 
-const select = (style: LinkedStyleOption) => {
-  emit('select', style);
-};
-
 const update = (style: LinkedStyleOption) => {
   emit('update', style);
 };
 
-const moveToNextStyle = (index: number) => {
-  if (index === styleRefs.value.length - 1) return;
-  const nextItem = styleRefs.value[index + 1];
-  nextItem.setAttribute('tabindex', '0');
-  nextItem.focus();
+const isSelected = (style: LinkedStyleOption) => Boolean(style.id) && props.selectedOption === style.id;
+
+const selectStyleRowOf = (target: EventTarget | null) => {
+  const row = target instanceof Element ? target.closest('[data-linked-style-id]') : null;
+  const id = row?.getAttribute('data-linked-style-id');
+  const style = id ? props.styles.find((candidate) => candidate.id === id) : undefined;
+  if (style) emit('select', style);
 };
 
-const moveToPreviousStyle = (index: number) => {
-  if (index === 0) return;
-  const previousItem = styleRefs.value[index - 1];
-  previousItem.setAttribute('tabindex', '0');
-  previousItem.focus();
-};
+let movedByKeyboard = false;
 
-const handleKeyDown = (event: KeyboardEvent, index: number, style: LinkedStyleOption) => {
-  switch (event.key) {
-    case 'ArrowDown':
-      moveToNextStyle(index);
-      break;
-    case 'ArrowUp':
-      moveToPreviousStyle(index);
-      break;
-    case 'Enter':
-      event.preventDefault();
-      select(style);
-      break;
-    default:
-      break;
-  }
+const handleKeyDown = (event: KeyboardEvent) => {
+  movedByKeyboard = true;
+  if (moveMenuFocusFromKey(event)) return;
+  if (event.key !== 'Enter' && event.key !== ' ') return;
+  if (!(event.target instanceof Element) || !event.target.matches(STYLE_OPTION_SELECTOR)) return;
+  event.preventDefault();
+  selectStyleRowOf(event.target);
 };
 
 const styleLabel = (style: LinkedStyleOption) => styleDisplayName(style, t);
@@ -92,30 +84,39 @@ const previewStyle = (style: LinkedStyleOption) => {
   return css && typeof css === 'object' ? css : undefined;
 };
 
-const focusFirstStyle = () => {
-  if (styleRefs.value[0]) {
-    styleRefs.value[0].setAttribute('tabindex', '0');
-    styleRefs.value[0].focus();
-  }
+const focusSelectedOrFirstStyle = () => {
+  const options = Array.from(menu.value?.querySelectorAll<HTMLElement>(STYLE_OPTION_SELECTOR) ?? []);
+  focusMenuControl(options.find((option) => option.getAttribute('aria-checked') === 'true') ?? options[0]);
 };
 
-onMounted(focusFirstStyle);
+onMounted(focusSelectedOrFirstStyle);
 
 watch(
-  () => props.styles.length,
-  async (length, previousLength) => {
-    if (length === 0 || previousLength !== 0) return;
+  () => [props.selectedOption, ...props.styles.map((style) => style.id)].join('\n'),
+  async () => {
+    if (movedByKeyboard) return;
     await nextTick();
-    focusFirstStyle();
+    focusSelectedOrFirstStyle();
   },
 );
 </script>
 
 <template>
-  <div class="linked-style-buttons" data-editor-ui-surface :aria-busy="props.loading || undefined">
+  <div
+    ref="menu"
+    class="linked-style-buttons"
+    role="menu"
+    :aria-label="props.label"
+    data-editor-ui-surface
+    :aria-busy="props.loading || undefined"
+    @click="(event) => selectStyleRowOf(event.target)"
+    @keydown="handleKeyDown"
+  >
     <div
       v-if="props.styles.length === 0"
       class="style-status"
+      role="menuitem"
+      aria-disabled="true"
       :data-item="props.loading ? 'btn-linkedStyles-loading' : 'btn-linkedStyles-empty'"
     >
       {{ props.loading ? props.loadingLabel : props.emptyLabel }}
@@ -124,26 +125,32 @@ watch(
       v-for="(style, index) in props.styles"
       :key="style.id ?? index"
       class="style-item"
-      @click="select(style)"
-      @keydown="(event) => handleKeyDown(event, index, style)"
-      :class="{ selected: selectedOption === style.id }"
-      :aria-label="styleLabel(style)"
+      :class="{ selected: isSelected(style) }"
       :lang="isBuiltInStyle(style) ? undefined : uiLang.documentText"
       :data-linked-style-id="style.id"
-      ref="styleRefs"
     >
-      <div class="style-name" data-item="btn-linkedStyles-option" :style="previewStyle(style)">
+      <div
+        class="style-name"
+        data-item="btn-linkedStyles-option"
+        role="menuitemradio"
+        :aria-checked="isSelected(style) ? 'true' : 'false'"
+        tabindex="-1"
+        data-sd-focus-stop
+        :style="previewStyle(style)"
+      >
         {{ styleLabel(style) }}
       </div>
       <FormButton
         variant="icon"
         class="style-update"
         data-item="btn-linkedStyles-update"
+        role="menuitem"
+        tabindex="-1"
+        data-sd-focus-stop
         :title="props.updateLabel"
         :aria-label="`${props.updateLabel}: ${styleLabel(style)}`"
         :lang="isBuiltInStyle(style) ? undefined : uiLang.surface"
         @click.stop="update(style)"
-        @keydown.stop
       >
         <span class="style-update-icon" v-html="toolbarIcons.paintbrush" />
       </FormButton>
@@ -213,6 +220,16 @@ watch(
 .style-name:hover {
   background-color: var(--sd-ui-dropdown-hover-bg, #d8dee5);
   color: var(--sd-ui-dropdown-hover-text, #47484a);
+}
+
+.style-name:focus-visible {
+  outline: 2px solid var(--sd-ui-focus-ring, var(--sd-ui-action, #1355ff));
+  outline-offset: -2px;
+}
+
+.style-item.selected .style-name {
+  border-inline-start: 3px solid currentColor;
+  padding-inline-start: 7px;
 }
 
 .linked-style-buttons {

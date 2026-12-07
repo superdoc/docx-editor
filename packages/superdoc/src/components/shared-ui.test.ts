@@ -574,6 +574,15 @@ describe('PopoverLayout', () => {
     expect(wrapper.element.tagName).toBe('FORM');
     expect(wrapper.attributes('aria-label')).toBe('Split cell');
     expect(wrapper.find('.sd-popover-title').exists()).toBe(false);
+    expect(wrapper.attributes('role')).toBeUndefined();
+  });
+
+  it('gives an untitled div popover the group role so its name is announced', () => {
+    const named = mount(PopoverLayout, { props: { ariaLabel: 'Cell options' } });
+    expect([named.attributes('role'), named.attributes('aria-label')]).toEqual(['group', 'Cell options']);
+
+    const titled = mount(PopoverLayout, { props: { title: 'Add link', ariaLabel: 'Ignored' } });
+    expect([titled.attributes('role'), titled.attributes('aria-label')]).toEqual([undefined, undefined]);
   });
 });
 

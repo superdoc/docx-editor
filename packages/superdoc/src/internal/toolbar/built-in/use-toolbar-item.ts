@@ -16,6 +16,7 @@ export interface ToolbarItemOption {
   props?: Record<string, unknown>;
   icon?: string | object | ((option: ToolbarItemOption) => unknown);
   render?: () => unknown;
+  rendersMenu?: boolean;
   [member: string]: unknown;
 }
 

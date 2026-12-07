@@ -2,6 +2,7 @@
 import { ref, onMounted } from 'vue';
 import type { PropType } from 'vue';
 import { useHighContrastMode } from '../../../composables/use-high-contrast-mode';
+import { focusMenuControl, moveMenuFocusFromKey } from './toolbar-roving-focus.js';
 
 interface DocumentModeOption {
   label: string;
@@ -13,12 +14,16 @@ interface DocumentModeOption {
 
 const emit = defineEmits(['select']);
 
-const documentModeRefs = ref<HTMLElement[]>([]);
+const menu = ref<HTMLElement | null>(null);
 const { isHighContrastMode } = useHighContrastMode();
 
 const props = defineProps({
   options: {
     type: Array as PropType<DocumentModeOption[]>,
+  },
+  label: {
+    type: String,
+    default: undefined,
   },
 });
 
@@ -26,59 +31,37 @@ const handleClick = (item: DocumentModeOption) => {
   emit('select', item);
 };
 
-const moveToNextOption = (index: number) => {
-  if (index === documentModeRefs.value.length - 1) return;
-  const nextOption = documentModeRefs.value[index + 1];
-  if (nextOption) {
-    nextOption.setAttribute('tabindex', '0');
-    nextOption.focus();
-  }
-};
-
-const moveToPreviousOption = (index: number) => {
-  if (index === 0) return;
-  const previousOption = documentModeRefs.value[index - 1];
-  if (previousOption) {
-    previousOption.setAttribute('tabindex', '0');
-    previousOption.focus();
-  }
-};
-
-const handleKeyDown = (e: KeyboardEvent, index: number) => {
-  switch (e.key) {
-    case 'ArrowDown':
-      moveToNextOption(index);
-      break;
-    case 'ArrowUp':
-      moveToPreviousOption(index);
-      break;
-    case 'Enter': {
-      const option = props.options?.[index];
-      if (option) handleClick(option);
-      break;
-    }
-    default:
-      break;
-  }
+const handleKeyDown = (event: KeyboardEvent, option: DocumentModeOption) => {
+  if (moveMenuFocusFromKey(event)) return;
+  if (event.key !== 'Enter' && event.key !== ' ') return;
+  event.preventDefault();
+  handleClick(option);
 };
 
 onMounted(() => {
-  documentModeRefs.value[0].setAttribute('tabindex', '0');
-  documentModeRefs.value[0].focus();
+  focusMenuControl(menu.value?.querySelector<HTMLElement>('[role="menuitem"]:not([aria-disabled="true"])'));
 });
 </script>
 
 <template>
-  <div class="document-mode" :class="{ 'high-contrast': isHighContrastMode }">
+  <div
+    ref="menu"
+    class="document-mode"
+    :class="{ 'high-contrast': isHighContrastMode }"
+    role="menu"
+    :aria-label="props.label"
+  >
     <div
       class="sd-option-item"
-      v-for="(option, index) in options"
+      v-for="option in options"
       @click="handleClick(option)"
       :class="{ 'sd-disabled': option.disabled }"
       data-item="btn-documentMode-option"
       role="menuitem"
-      ref="documentModeRefs"
-      @keydown.prevent="(event) => handleKeyDown(event, index)"
+      tabindex="-1"
+      data-sd-focus-stop
+      :aria-disabled="option.disabled ? 'true' : undefined"
+      @keydown="(event) => handleKeyDown(event, option)"
     >
       <div class="document-mode-column icon-column">
         <div class="icon-column__icon" v-html="option.icon"></div>

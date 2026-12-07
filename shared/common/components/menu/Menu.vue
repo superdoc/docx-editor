@@ -70,20 +70,28 @@ function onPointerMove(item: MenuItem): void {
   highlighted.value = item.disabled ? -1 : indexOf(item);
 }
 
+function highlightAndReveal(index: number): void {
+  highlighted.value = index;
+  const item = flatItems.value[index];
+  if (!item) return;
+  const element = root.value?.querySelector<HTMLElement>(`[id="${itemId(item)}"]`);
+  element?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+}
+
 function handleKeydown(event: KeyboardEvent): boolean {
   const items = flatItems.value;
   switch (event.key) {
     case 'ArrowDown':
-      highlighted.value = nextEnabledMenuIndex(items, highlighted.value, 1);
+      highlightAndReveal(nextEnabledMenuIndex(items, highlighted.value, 1));
       break;
     case 'ArrowUp':
-      highlighted.value = nextEnabledMenuIndex(items, highlighted.value, -1);
+      highlightAndReveal(nextEnabledMenuIndex(items, highlighted.value, -1));
       break;
     case 'Home':
-      highlighted.value = nextEnabledMenuIndex(items, -1, 1);
+      highlightAndReveal(nextEnabledMenuIndex(items, -1, 1));
       break;
     case 'End':
-      highlighted.value = nextEnabledMenuIndex(items, -1, -1);
+      highlightAndReveal(nextEnabledMenuIndex(items, -1, -1));
       break;
     case 'ArrowRight':
     case 'Enter':

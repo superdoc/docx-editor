@@ -308,7 +308,13 @@ const dropdownOptions = (item: ToolbarGroupItem) => {
   });
 };
 
+const rendersOwnMenu = (option: DropdownOption) => option?.type === 'render' && option.rendersMenu === true;
+
+const dropdownMenuRole = (item: ToolbarGroupItem) =>
+  item.nestedOptions?.value?.every(rendersOwnMenu) ? undefined : 'menu';
+
 const getDropdownAttributes = (option: DropdownOption, item: ToolbarGroupItem) => {
+  if (rendersOwnMenu(option)) return {};
   const ariaLabel = option.label
     ? `${item.attributes.value.ariaLabel} - ${option.label}`
     : item.attributes.value.ariaLabel;
@@ -558,7 +564,7 @@ onBeforeUnmount(() => {
         :style="item.dropdownStyles.value"
         :menu-props="
           () => ({
-            role: 'menu',
+            role: dropdownMenuRole(item),
             style: { fontFamily: props.uiFontFamily },
             class: ['sd-toolbar-dropdown-menu', { 'high-contrast': isHighContrastMode }],
           })

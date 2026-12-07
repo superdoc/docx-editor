@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { computed } from 'vue';
+
 const props = withDefaults(
   defineProps<{
     as?: 'div' | 'form';
@@ -15,6 +17,9 @@ const props = withDefaults(
 
 const emit = defineEmits<{ cancel: [] }>();
 
+const accessibleName = computed(() => (props.title ? undefined : props.ariaLabel));
+const namedGroupRole = computed(() => (props.as === 'div' && accessibleName.value ? 'group' : undefined));
+
 function onKeydown(event: KeyboardEvent): void {
   if (!props.trapKeys) return;
   event.stopPropagation();
@@ -29,7 +34,8 @@ function onKeydown(event: KeyboardEvent): void {
     :is="as"
     class="sd-popover-content"
     :class="{ 'sd-popover-content--compact': density === 'compact' }"
-    :aria-label="title ? undefined : ariaLabel"
+    :role="namedGroupRole"
+    :aria-label="accessibleName"
     @keydown="onKeydown"
     @contextmenu.stop
   >

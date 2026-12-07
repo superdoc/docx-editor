@@ -2592,7 +2592,7 @@ describe('BuiltInToolbar', () => {
     toolbarContainer.querySelector<HTMLElement>('[data-item="btn-linkedStyles"]')?.click();
     let headingOption: HTMLElement | null = null;
     await vi.waitFor(() => {
-      headingOption = document.querySelector('[data-linked-style-id="Heading1"]');
+      headingOption = document.querySelector('[data-linked-style-id="Heading1"] [role="menuitemradio"]');
       expect(headingOption).not.toBeNull();
     });
     expect(document.activeElement).toBe(headingOption);

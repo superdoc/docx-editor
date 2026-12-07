@@ -65,3 +65,26 @@ export const focusToolbarTabStop = (root: HTMLElement): boolean => {
   stop.focus();
   return true;
 };
+
+const MENU_FOCUS_MOVES: Record<string, ToolbarFocusMove> = {
+  ArrowDown: 'next',
+  ArrowUp: 'previous',
+  Home: 'first',
+  End: 'last',
+};
+
+export const moveMenuFocusFromKey = (event: KeyboardEvent): boolean => {
+  const move = MENU_FOCUS_MOVES[event.key];
+  if (!move || !(event.target instanceof Element)) return false;
+  event.preventDefault();
+  moveToolbarFocus(event.target, move);
+  return true;
+};
+
+export const focusMenuControl = (control: HTMLElement | null | undefined): boolean => {
+  const root = control && getToolbarNavigationRoot(control);
+  if (!control || !root) return false;
+  setToolbarTabStop(root, control);
+  control.focus();
+  return true;
+};

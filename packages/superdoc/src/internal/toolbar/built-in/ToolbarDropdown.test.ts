@@ -135,6 +135,51 @@ it('closes on Tab from a rendered menu that handles its own keys', async () => {
   expect(state.open).toBe(false);
 });
 
+it('closes on Tab from a rendered menu that keeps focus on itself', async () => {
+  const { default: TableActions } = await import('./TableActions.vue');
+  const options = [{ label: 'Add row', command: 'addRowAfter', icon: '<svg />' }];
+  const { state, trigger } = await mountOpenMenu([
+    {
+      key: 'actions',
+      type: 'render',
+      rendersMenu: true,
+      render: () => h(TableActions, { options, label: 'Table actions' }),
+    },
+  ]);
+  const menu = document.activeElement as HTMLElement;
+  expect(menu.getAttribute('role')).toBe('menu');
+
+  const tab = press(menu, 'Tab');
+  await flushPromises();
+
+  expect(tab.defaultPrevented).toBe(false);
+  expect(document.activeElement).toBe(trigger);
+  expect(state.open).toBe(false);
+});
+
+it('leaves focus in the document when table actions open from the pointer', async () => {
+  const { default: TableActions } = await import('./TableActions.vue');
+  const options = [{ label: 'Add row', command: 'addRowAfter', icon: '<svg />' }];
+  const editor = document.body.appendChild(document.createElement('textarea'));
+  editor.focus();
+  wrapper = mount(ToolbarDropdown, {
+    props: {
+      show: false,
+      options: [{ key: 'actions', type: 'render', rendersMenu: true, render: () => h(TableActions, { options }) }],
+    },
+    slots: { trigger: '<button type="button" data-test-trigger>Table actions</button>' },
+    attachTo: document.body,
+  });
+
+  await wrapper.setProps({ show: true });
+  await flushPromises();
+
+  const menu = document.querySelector<HTMLElement>('[role="menu"]')!;
+  expect(document.activeElement).toBe(editor);
+  expect(menu.hasAttribute('aria-activedescendant')).toBe(false);
+  expect(menu.querySelector('.sd-menu__item--highlighted')).toBeNull();
+});
+
 it.each([false, true])(
   'returns Tab (shift: %s) from a pointer-opened table grid to the dropdown trigger',
   async (shiftKey) => {

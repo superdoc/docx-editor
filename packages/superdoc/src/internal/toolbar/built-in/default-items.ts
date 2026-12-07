@@ -778,6 +778,7 @@ export const makeDefaultItems = ({
     options: [
       {
         type: 'render',
+        rendersMenu: true,
         render: () => renderTableActions(tableActionsItem),
       },
     ],
@@ -889,6 +890,7 @@ export const makeDefaultItems = ({
 
   function renderTableActions(tableActionsItem: ToolbarItem) {
     return h(TableActions as Component, {
+      label: t('toolbar.tableActionsAriaLabel'),
       options: tableActionsOptions.map((option) => ({
         ...option,
         disabled: !superToolbar.isCommandEnabled(tableActionCommandId(option.command)),
@@ -1262,6 +1264,7 @@ export const makeDefaultItems = ({
     options: [
       {
         type: 'render',
+        rendersMenu: true,
         render: () => renderDocumentMode(documentMode),
       },
     ],
@@ -1291,6 +1294,7 @@ export const makeDefaultItems = ({
   function renderDocumentMode(renderDocumentButton: ToolbarItem) {
     const optionsAfterRole = getDocumentOptionsAfterRole(role, documentOptions);
     return h(DocumentMode as Component, {
+      label: t('toolbar.documentModeAriaLabel'),
       options: optionsAfterRole,
       onSelect: (item: DocumentModeOption) => {
         const selectedEditor = superToolbar.superdoc?.activeEditor ?? superToolbar.activeEditor;
@@ -1356,6 +1360,7 @@ export const makeDefaultItems = ({
       {
         type: 'render',
         key: 'linkedStyle',
+        rendersMenu: true,
         render: () => {
           const handleSelect = (style: string | { id?: string } | null | undefined) => {
             closeDropdown(linkedStyles);
@@ -1375,6 +1380,7 @@ export const makeDefaultItems = ({
           const activeStyleId = superToolbar.getActiveLinkedStyleId?.() ?? null;
           return h('div', {}, [
             h(LinkedStyle as Component, {
+              label: t('toolbar.linkedStyles'),
               styles: superToolbar.getLinkedStyleOptions?.() ?? [],
               loading: superToolbar.isLinkedStyleOptionsLoading?.() ?? false,
               loadingLabel: toolbarTexts.linkedStylesLoading,

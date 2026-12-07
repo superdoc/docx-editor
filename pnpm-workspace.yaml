@@ -142,6 +142,9 @@ allowBuilds:
   vue-demi: true
   workerd: true
 
+patchedDependencies:
+  lib0@0.2.120: patches/lib0@0.2.120.patch
+
 overrides:
   canvas: '3.2.3'
   happy-dom: '20.4.0'

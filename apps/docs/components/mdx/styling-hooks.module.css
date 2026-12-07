@@ -84,3 +84,14 @@
   padding: 0;
   list-style: none;
 }
+
+.variables summary {
+  cursor: pointer;
+  color: var(--site-text-secondary);
+  font-size: 0.8125rem;
+  line-height: 1.5rem;
+}
+
+.variables[open] summary {
+  margin-bottom: 0.25rem;
+}

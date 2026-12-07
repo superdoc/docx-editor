@@ -20,6 +20,18 @@ function CodeList({ items }: { items: readonly string[] }) {
   );
 }
 
+function VariableList({ items }: { items: readonly string[] }) {
+  if (!items.length) return <CodeList items={items} />;
+  return (
+    <details className={styles.variables}>
+      <summary>
+        {items.length} {items.length === 1 ? 'variable' : 'variables'}
+      </summary>
+      <CodeList items={items} />
+    </details>
+  );
+}
+
 function Table({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div aria-label={label} className={`not-prose ${styles.scroll}`} role='region' tabIndex={0}>
@@ -36,11 +48,11 @@ export function StylingHooks() {
           <summary>
             {label} <span>({components.length})</span>
           </summary>
-          <Table label={`${label} class hooks`}>
+          <Table label={`${label} styling hooks`}>
             <thead>
               <tr>
                 <th scope='col'>Component</th>
-                <th scope='col'>Hooks</th>
+                <th scope='col'>Hooks and variables</th>
               </tr>
             </thead>
             <tbody>
@@ -56,6 +68,10 @@ export function StylingHooks() {
                       <dt>Parts</dt>
                       <dd>
                         <CodeList items={entry.parts} />
+                      </dd>
+                      <dt>Variables</dt>
+                      <dd>
+                        <VariableList items={entry.variables} />
                       </dd>
                     </dl>
                   </td>

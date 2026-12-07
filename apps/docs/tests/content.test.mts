@@ -328,7 +328,31 @@ test('styling hooks list the built-in UI class hooks and every deprecated class 
     assert.match(page, new RegExp(`^${component}$`, 'mu'));
   }
   assert.match(page, /through 2\.x and are planned for removal in the next major version/u);
+  for (const heading of ['What you can target', "What you can't target", 'Target a component']) {
+    assert.match(page, new RegExp(`^## ${heading}$`, 'mu'), heading);
+  }
+  for (const excluded of [
+    'DOM structure',
+    '`data-v-*` attributes',
+    "Classes this page doesn't list",
+    'Inline styles',
+  ]) {
+    assert.ok(page.includes(`**${excluded}.**`), `the page says ${excluded} is not a hook`);
+  }
+  assert.ok(page.includes('`.sd-theme-scope`'), 'the page keeps the theme scope the Theming guide documents');
+  for (const portalPart of [
+    '`[data-sd-part="dropdown-menu"]`',
+    '`.sd-font-combobox__listbox`',
+    '`.sd-toolbar-overflow-menu`',
+  ]) {
+    assert.ok(page.includes(portalPart), `the page says ${portalPart} renders apart from its component's root`);
+  }
   assert.match(renderStylingHooksMarkdown(), /\| BookmarkDialog \| `\.sd-bookmark-dialog` \| /u);
+  assert.match(
+    renderStylingHooksMarkdown(),
+    /\| BookmarkDialog \| [^\n]* \| `--sd-ui-border`, `--sd-ui-danger`[^\n]* \|$/mu,
+    'agent Markdown lists the variables each component reads',
+  );
   assert.match(renderDeprecatedClassesMarkdown(), /\| `\.bookmark-panel` \| `\.sd-bookmark-dialog` \| Dialogs \|/u);
   const onlyDialogs = { ...stylingHooks, components: stylingHooks.components.filter(({ area }) => area === 'dialogs') };
   assert.doesNotMatch(renderStylingHooksMarkdown(onlyDialogs), /### Toolbar/u, 'renders the hooks it is given');

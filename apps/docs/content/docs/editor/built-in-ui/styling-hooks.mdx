@@ -1,18 +1,73 @@
 ---
 title: Styling hooks
 navTitle: Styling hooks
-description: Every class and data-sd-part attribute you can target to style SuperDoc's built-in UI, and every deprecated class and CSS variable name with its replacement.
+description: What you can target to style SuperDoc's built-in UI, what you can't, every class, data-sd-part attribute, and CSS variable for each component, and every deprecated name with its replacement.
 ---
 
 Start with the [CSS variables](/editor/theming): they cover colors, fonts, sizes, and spacing, and they reach dialogs and
 menus mounted outside your container. Use the hooks on this page for what the variables don't cover.
 
-Each built-in UI component lists its **root** hooks, which sit on its outermost element, and its **parts**, which sit on
-elements inside it. Hooks are `sd-` classes and `data-sd-part` attributes. A `[class*="…"]` selector stands for a
-family of classes that end in a value, such as a toolbar command name. The page SuperDoc draws for the document is not
-part of the built-in UI and is not listed here.
+## What you can target
 
-## Class hooks
+Your CSS can rely on three things:
+
+- **CSS variables.** The `--sd-*` names in [every variable](/editor/theming#advanced-every-variable), with their
+  defaults. Each component below also lists the variables its own styles read.
+- **`sd-` classes.** The classes listed for each component below.
+- **`data-sd-part` attributes.** The `[data-sd-part="…"]` values listed for each component below.
+
+[Theming](/editor/theming#let-every-surface-follow-the-core) also documents `.sd-theme-scope`, the class SuperDoc adds
+to each themed Editor and to the root for its dialogs, menus, and tooltips. Component variable overrides set on it stay
+supported, so keep them there.
+
+When SuperDoc renames a listed class or CSS variable, the old name stays as a deprecated alias through 2.x. The
+[deprecated names](#deprecated-names) tables list each one with its replacement. Listed `data-sd-part` values keep their
+names through 2.x.
+
+## What you can't target
+
+These are not part of the styling surface and can change in any release:
+
+- **DOM structure.** Element types, nesting, wrapper elements, and their order. Write `.sd-menu .sd-menu__item`, not
+  `.sd-menu > div > button`.
+- **`data-v-*` attributes.** Vue adds them to scope a component's styles, and their values change between builds.
+- **Classes this page doesn't list.** That includes classes without the `sd-` prefix. Move rules that use them to a
+  listed hook.
+- **Other `data-*` attributes.** SuperDoc uses them for state and behavior. Only the ones this page names are hooks.
+- **Inline styles.** SuperDoc sets positions, sizes, and some colors on elements at runtime.
+- **The document page.** The page SuperDoc draws for the document is not part of the built-in UI.
+
+## Target a component
+
+Each component lists its **root** hooks, which sit on its outermost element, and its **parts**, which sit on elements
+inside it. A `[class*="…"]` selector stands for a family of classes that end in a value, such as a toolbar command name.
+Scope a part under its component's root hook:
+
+```css
+.sd-bookmark-dialog .sd-bookmark-dialog__field {
+  gap: 8px;
+}
+```
+
+Most component rules combine a class with a `data-v-*` scoping attribute, so a rule with one class loses to them. Import
+`superdoc/style.layered.css` and keep your rules outside the `superdoc` layer: rules outside a layer win over the
+layered ones whatever their specificity. See [Use with Tailwind CSS](/editor/theming#use-with-tailwind-css) for the
+import. With `superdoc/style.css`, match their specificity, for example by scoping the part as above, and load your
+stylesheet after SuperDoc's.
+
+Dialogs, menus, and tooltips mount in a portal, under `document.body` by default or the
+[`portalTarget`](/editor/theming#theme-one-editor) you choose. Unless that target is inside your Editor's container, a
+selector that starts at the container doesn't reach them. Start the selector at the component's root hook. A few parts
+render in that portal apart from their component's root: a toolbar dropdown's menu, `[data-sd-part="dropdown-menu"]`,
+the font family and font size lists, `.sd-font-combobox__listbox`, and the overflow menu's panel,
+`.sd-toolbar-overflow-menu`. Start those selectors at the part itself. Every toolbar dropdown menu, the font lists
+included, carries `[data-sd-part="dropdown-menu"]`, so use `.sd-font-combobox__listbox` to style only the font lists.
+Both lists share that class, so a rule on it styles both.
+
+The **variables** of a component are the current CSS variables its own styles read. Variables read only by shared
+stylesheets or by the document page are in [every variable](/editor/theming#advanced-every-variable).
+
+## Hooks by component
 
 <StylingHooks />
 

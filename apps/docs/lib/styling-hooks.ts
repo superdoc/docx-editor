@@ -75,9 +75,12 @@ export function renderStylingHooksMarkdown(hooks: StylingHooks = stylingHooks) {
     [
       `### ${label}`,
       '',
-      '| Component | Root | Parts |',
-      '| --- | --- | --- |',
-      ...components.map((entry) => `| ${entry.component} | ${codeList(entry.root)} | ${codeList(entry.parts)} |`),
+      '| Component | Root | Parts | Variables |',
+      '| --- | --- | --- | --- |',
+      ...components.map(
+        (entry) =>
+          `| ${entry.component} | ${codeList(entry.root)} | ${codeList(entry.parts)} | ${codeList(entry.variables)} |`,
+      ),
       '',
     ].join('\n'),
   );

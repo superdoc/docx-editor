@@ -244,6 +244,7 @@ describe('ToolbarLinkPopover', () => {
     const closePopover = vi.fn();
     const hyperlinkTarget = { storyId: 'main:/word/document.xml', hyperlinkNodeId: 'hl:1' };
     const wrapper = mount(ToolbarLinkPopover, {
+      attrs: { mode: 'floating' },
       props: {
         href: 'https://example.com/',
         hyperlinkTarget,

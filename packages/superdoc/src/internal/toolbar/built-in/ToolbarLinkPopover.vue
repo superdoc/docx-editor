@@ -10,6 +10,8 @@ import { useUiLang } from '../../../composables/use-ui-lang.js';
 import { executeFirstPartyCommandAsync } from '../../../public/ui/create-super-doc-ui.js';
 import type { CommandExecutionResult, SuperDocUI } from '../../../public/ui/types.js';
 
+defineOptions({ inheritAttrs: false });
+
 type ToolbarLinkPopoverUI = Partial<Pick<SuperDocUI, 'selection' | 'toolbar' | 'document'>> &
   Pick<SuperDocUI, 'commands'>;
 

@@ -113,6 +113,46 @@ describe('SurfaceHost', () => {
     wrapper.unmount();
   });
 
+  it.each(['body', 'removed opener'] as const)(
+    'preserves editor focus on dialog close after opening from %s',
+    async (origin) => {
+      const previousTabIndex = document.body.getAttribute('tabindex');
+      const editor = document.createElement('textarea');
+      const opener = document.createElement('button');
+      document.body.append(editor, opener);
+      document.body.tabIndex = -1;
+      (origin === 'body' ? document.body : opener).focus();
+      const wrapper = mount(SurfaceDialog, { attachTo: document.body, props: { surface: createSurface() } });
+      try {
+        await nextTick();
+        if (origin === 'removed opener') opener.remove();
+        editor.focus();
+        wrapper.unmount();
+        expect(document.activeElement).toBe(editor);
+      } finally {
+        editor.remove();
+        opener.remove();
+        if (previousTabIndex === null) document.body.removeAttribute('tabindex');
+        else document.body.setAttribute('tabindex', previousTabIndex);
+      }
+    },
+  );
+
+  it('returns dialog focus to its connected opener', async () => {
+    const opener = document.createElement('button');
+    document.body.append(opener);
+    opener.focus();
+    const wrapper = mount(SurfaceDialog, { attachTo: document.body, props: { surface: createSurface() } });
+    try {
+      await nextTick();
+      expect(document.activeElement).not.toBe(opener);
+      wrapper.unmount();
+      expect(document.activeElement).toBe(opener);
+    } finally {
+      opener.remove();
+    }
+  });
+
   it('renders a floating when activeFloating is set', async () => {
     manager.activeFloating.value = createSurface({
       id: 'float-1',

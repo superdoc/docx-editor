@@ -130,7 +130,12 @@ watch(
 
 onBeforeUnmount(() => {
   unlockScroll();
-  if (previouslyFocusedElement && typeof previouslyFocusedElement.focus === 'function') {
+  if (
+    previouslyFocusedElement &&
+    previouslyFocusedElement !== document.body &&
+    previouslyFocusedElement.isConnected &&
+    typeof previouslyFocusedElement.focus === 'function'
+  ) {
     previouslyFocusedElement.focus();
   }
   previouslyFocusedElement = null;

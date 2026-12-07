@@ -346,6 +346,7 @@ const builtInUiRoots = [
   'packages/superdoc/src/internal/toolbar',
   'shared/common/components',
 ];
+const builtInUiFiles = ['packages/superdoc/src/SuperDoc.vue'];
 const unlistedBuiltInUi = new Set(['AIWriter']);
 const builtInUiWithoutRootHook = [
   'AlignmentButtons',
@@ -373,6 +374,7 @@ const builtInUiWithoutRootHook = [
   'ReviewDirectoryListItem',
   'ShadingPicker',
   'StyleButtonsList',
+  'SuperDoc',
   'TableActions',
   'ToolbarDropdown',
   'ToolbarInsertTableGrid',
@@ -392,6 +394,10 @@ test('styling hooks list every built-in UI component, its root hook, and the cur
     for (const file of await readdir(new URL(`${root}/`, publicRoot), { recursive: true })) {
       if (file.endsWith('.vue') && !file.includes('node_modules')) shipped.add(basename(file, '.vue'));
     }
+  }
+  for (const file of builtInUiFiles) {
+    await access(new URL(file, publicRoot));
+    shipped.add(basename(file, '.vue'));
   }
   const listed = stylingHooks.components.map(({ component }) => component);
   assert.deepEqual(
@@ -417,6 +423,17 @@ test('styling hooks list every built-in UI component, its root hook, and the cur
   const byName = new Map(stylingHooks.components.map((entry) => [entry.component, entry]));
   assert.ok(byName.get('CrossReferenceDialog')?.variables.includes('--sd-ui-cross-reference-list-height'));
   assert.ok(byName.get('Avatar')?.variables.length, 'components without a hook still list their variables');
+  assert.deepEqual(
+    byName.get('SuperDoc')?.variables.filter((name) => name.startsWith('--sd-ui-tools-')),
+    [
+      '--sd-ui-tools-gap',
+      '--sd-ui-tools-icon-size',
+      '--sd-ui-tools-item-bg',
+      '--sd-ui-tools-item-radius',
+      '--sd-ui-tools-item-size',
+    ],
+    'the app shell lists the floating tool variables',
+  );
   assert.ok(
     stylingHooks.components.every(({ variables }) => !variables.includes('--sd-action-primary')),
     'deprecated names are left out',

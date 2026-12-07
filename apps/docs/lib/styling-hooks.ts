@@ -13,6 +13,7 @@ export const stylingHookAreaLabels = {
   containers: 'Dialog and floating containers',
   'pdf-viewer': 'PDF viewer',
   whiteboard: 'Whiteboard',
+  'app-shell': 'App shell',
 } as const;
 
 export type StylingHookArea = keyof typeof stylingHookAreaLabels;

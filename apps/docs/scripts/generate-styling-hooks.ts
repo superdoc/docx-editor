@@ -11,6 +11,7 @@ const publicRoot = resolve(appRoot, '../..');
 const outputPath = resolve(appRoot, 'generated/styling-hooks.json');
 const toolbarRoot = 'packages/superdoc/src/internal/toolbar';
 const componentRoots = ['packages/superdoc/src/components', toolbarRoot, 'shared/common/components'];
+const appShell = 'packages/superdoc/src/SuperDoc.vue';
 const deprecatedComponents = new Set(['AIWriter']);
 const toolbarItems = { file: `${toolbarRoot}/built-in/default-items.ts`, component: 'ToolbarButton' };
 const engineClass = /^sd-v2-/;
@@ -52,6 +53,7 @@ function vueFiles(directory: string): string[] {
 }
 
 function areaOf(file: string): StylingHookArea {
+  if (file === appShell) return 'app-shell';
   if (file.startsWith(`${toolbarRoot}/`)) return 'toolbar';
   const root = componentRoots.find((dir) => file.startsWith(`${dir}/`));
   const folder = root ? file.slice(root.length + 1).split('/')[0] : '';
@@ -256,8 +258,10 @@ function componentHooks(path: string): StylingHookComponent | null {
   };
 }
 
-const components = componentRoots
-  .flatMap((dir) => vueFiles(resolve(publicRoot, dir)))
+const components = [
+  ...componentRoots.flatMap((dir) => vueFiles(resolve(publicRoot, dir))),
+  resolve(publicRoot, appShell),
+]
   .map(componentHooks)
   .filter((entry): entry is StylingHookComponent => entry !== null)
   .sort((a, b) => a.component.localeCompare(b.component));

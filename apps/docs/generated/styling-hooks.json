@@ -1009,10 +1009,12 @@
       "root": [],
       "parts": [],
       "variables": [
+        "--sd-ui-action",
         "--sd-ui-dropdown-bg",
         "--sd-ui-dropdown-hover-bg",
         "--sd-ui-dropdown-hover-text",
         "--sd-ui-dropdown-text",
+        "--sd-ui-focus-ring",
         "--sd-ui-toolbar-control-radius"
       ]
     },
@@ -1386,6 +1388,22 @@
         "--sd-ui-font-size-600",
         "--sd-ui-toolbar-high-contrast-active-bg",
         "--sd-ui-toolbar-high-contrast-active-text"
+      ]
+    },
+    {
+      "component": "SuperDoc",
+      "area": "app-shell",
+      "root": [],
+      "parts": [
+        ".sd-highlight",
+        ".sd-initial-highlight"
+      ],
+      "variables": [
+        "--sd-ui-tools-gap",
+        "--sd-ui-tools-icon-size",
+        "--sd-ui-tools-item-bg",
+        "--sd-ui-tools-item-radius",
+        "--sd-ui-tools-item-size"
       ]
     },
     {

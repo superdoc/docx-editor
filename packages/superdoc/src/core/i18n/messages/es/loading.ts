@@ -12,6 +12,9 @@ export const loading = {
   failureTitle: 'No se pudo abrir el documento',
   failureLabel: '{title}. {message}',
   failureCollaborationAccessDenied: 'El servidor de colaboración denegó el acceso a esta sala.',
+  failureWriterUpdateRequired: 'Actualiza SuperDoc a la versión {version} antes de editar esta sala.',
+  failureWriterUpgradePending:
+    'Consulta al administrador cuándo se podrá actualizar esta sala. Espera a que quienes estén editando terminen y guarden sus cambios.',
   failureCollaborationBoundedTransferUnavailable:
     'El servidor de colaboración no admite la transferencia en bloques que requiere este documento.',
   failureCollaborationConnectionFailed: 'Error en la conexión de colaboración.',

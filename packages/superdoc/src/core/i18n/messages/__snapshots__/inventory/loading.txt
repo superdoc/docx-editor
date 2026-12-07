@@ -42,6 +42,14 @@ loading.failureCollaborationAccessDenied
   en:    The collaboration server rejected access to this room.
   pt-BR: O servidor de colaboração recusou o acesso a esta sala.
   es:    El servidor de colaboración denegó el acceso a esta sala.
+loading.failureWriterUpdateRequired
+  en:    Update SuperDoc to {version} before editing this room.
+  pt-BR: Atualize o SuperDoc para a versão {version} antes de editar esta sala.
+  es:    Actualiza SuperDoc a la versión {version} antes de editar esta sala.
+loading.failureWriterUpgradePending
+  en:    Ask your host when this room can upgrade. Wait for current writers to finish and save.
+  pt-BR: Consulte o administrador sobre a atualização desta sala. Aguarde até que as pessoas que estão editando terminem e salvem as alterações.
+  es:    Consulta al administrador cuándo se podrá actualizar esta sala. Espera a que quienes estén editando terminen y guarden sus cambios.
 loading.failureCollaborationBoundedTransferUnavailable
   en:    The collaboration endpoint does not support the bounded transfer required for this document.
   pt-BR: O servidor de colaboração não oferece a transferência em blocos exigida por este documento.

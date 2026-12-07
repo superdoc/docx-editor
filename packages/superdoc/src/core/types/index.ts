@@ -3677,6 +3677,9 @@ export interface SuperDocExceptionCollaborationPayload extends SuperDocException
   code: 'collaboration-access-denied' | 'collaboration-connection-failed' | 'collaboration-sync-timeout';
   /** Access denial requires an explicit provider rejection; a timeout is not proof of denied access. */
   collaborationReason: 'access-denied' | 'connection-failed' | 'sync-timeout';
+  writerCompatibility?:
+    | { reason: 'writer-update-required'; requiredVersion: string }
+    | { reason: 'writer-upgrade-pending' };
   editor: null;
 }
 

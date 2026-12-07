@@ -7,7 +7,7 @@ import type { TestContext } from 'node:test';
 import { Doc } from 'yjs';
 import type { Authorize } from '../src/auth/types.ts';
 import type { DocxAutosave } from '../src/docx/types.ts';
-import { createCollaborationServer } from '../src/create-server.ts';
+import { createCollaborationServer, type CollaborationServerOptions } from '../src/create-server.ts';
 import { createFileRoomStore } from '../src/storage/file.ts';
 import type { RoomStore } from '../src/storage/types.ts';
 
@@ -77,6 +77,7 @@ export async function startServer(
     roomStore?: RoomStore;
     authorize?: Authorize | null;
     docxAutosave?: DocxAutosave | null;
+    writerCompatibility?: CollaborationServerOptions['writerCompatibility'];
   },
 ): Promise<TestServer> {
   const port = await freePort();
@@ -85,6 +86,7 @@ export async function startServer(
     host: '127.0.0.1',
     roomStore: options.roomStore ?? createFileRoomStore(options.storageDirectory),
     authorize: options.authorize ?? null,
+    writerCompatibility: options.writerCompatibility,
     docxAutosave: options.docxAutosave ?? null,
     debounceMs: 50,
     maxDebounceMs: 200,
@@ -108,6 +110,7 @@ export interface OpenOptions {
 export async function open(server: Pick<TestServer, 'port' | 'clients'>, room: string, { token, parameters, waitMs = 5000, document = new Doc() }: OpenOptions = {}) {
   let outcome: 'synced' | 'denied' | 'pending' | undefined;
   let closeCode: number | undefined;
+  let denialReason: string | undefined;
   const socket = new HocuspocusProviderWebsocket({ url: `ws://127.0.0.1:${server.port}`, parameters: parameters ?? {} });
   const provider = new HocuspocusProvider({
     websocketProvider: socket,
@@ -117,12 +120,14 @@ export async function open(server: Pick<TestServer, 'port' | 'clients'>, room: s
     onSynced: () => {
       outcome ??= 'synced';
     },
-    onAuthenticationFailed: () => {
+    onAuthenticationFailed: ({ reason }) => {
+      denialReason = reason;
       outcome ??= 'denied';
     },
     onClose: ({ event }) => {
       closeCode = event.code;
       if (event.code === 4401 || event.code === 4403) {
+        denialReason ??= event.reason;
         outcome ??= 'denied';
         provider.disconnect();
       }
@@ -140,7 +145,7 @@ export async function open(server: Pick<TestServer, 'port' | 'clients'>, room: s
   server.clients.push(client);
   const deadline = Date.now() + waitMs;
   while (outcome === undefined && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 20));
-  return { ...client, outcome: outcome ?? 'pending' };
+  return { ...client, outcome: outcome ?? 'pending', denialReason };
 }
 
 export async function connect(server: Pick<TestServer, 'port' | 'clients'>, room: string, options: OpenOptions = {}): Promise<Client> {

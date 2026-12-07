@@ -2499,7 +2499,7 @@ const onV2EditorFailed = (payload: V2EditorFailedPayload | null | undefined) => 
     });
     return;
   }
-  const collaborationException = createCollaborationException(reason, documentId);
+  const collaborationException = createCollaborationException(reason, documentId, detail);
   const baseMessage = collaborationException?.error.message ?? getV2EditorFailureMessage(reason);
   const message = reason === 'collaboration-config-invalid' && detail ? `${baseMessage} ${detail}` : baseMessage;
   const workerFailure =

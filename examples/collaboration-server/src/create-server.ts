@@ -1,8 +1,10 @@
 import { randomUUID } from 'node:crypto';
+import type { Socket } from 'node:net';
 import { Connection, Hocuspocus, MessageType, type DirectConnection, type Document } from '@hocuspocus/server';
 import { createDecoder, readVarString, readVarUint } from 'lib0/decoding';
 import { applyUpdate, decodeSnapshot, encodeStateAsUpdate, snapshot, type Snapshot } from 'yjs';
 import { createHocuspocusBoundedTransport } from './bounded-transport.ts';
+import { createRoomWriterAdmission, type ResolveCollaborationWriterPolicy } from './writer-compatibility.ts';
 import type { Authorize } from './auth/types.ts';
 import type { DocxAutosave } from './docx/types.ts';
 import { createHocuspocusRoomCreation } from './room-creation.ts';
@@ -17,6 +19,7 @@ export interface CollaborationServerOptions {
   host: string;
   roomStore: RoomStore;
   authorize: Authorize | null;
+  writerCompatibility?: ResolveCollaborationWriterPolicy;
   docxAutosave: DocxAutosave | null;
   debounceMs?: number;
   maxDebounceMs?: number;
@@ -74,6 +77,12 @@ interface AdmissionContext {
 
 export function createCollaborationServer(options: CollaborationServerOptions): CollaborationServer {
   const { authorize, docxAutosave, roomStore } = options;
+  const admitWriter = createRoomWriterAdmission(options.writerCompatibility);
+  if (options.writerCompatibility && !authorize) throw new Error('Writer compatibility requires authenticated editor identities.');
+  if (options.writerCompatibility && roomStore.coordination && !roomStore.coordination.singleServer) {
+    throw new Error('Use a single admission owner per room when enabling writer compatibility.');
+  }
+  const pendingWriterSockets = new WeakMap<Socket, Set<() => void>>();
   const roomWrites = new Map<string, Promise<Uint8Array | null>>();
   const deletions = new Map<string, Promise<void>>();
   const roomGenerations = new Map<string, number>();
@@ -268,6 +277,7 @@ export function createCollaborationServer(options: CollaborationServerOptions): 
     },
 
     async connected({ connectionInstance, context, requestParameters }) {
+      context?.writerConnected?.();
       try {
         const generation = loadedAdmissionGeneration(connectionInstance.document, context?.storageGeneration);
         if (generation !== undefined) context.storageGeneration = generation;
@@ -335,7 +345,7 @@ export function createCollaborationServer(options: CollaborationServerOptions): 
       if (!boundedTransferDirectory) await creation?.beforeHandleMessage(identity, connection, update);
     },
 
-    async onAuthenticate({ token, documentName, connection, requestParameters, context }) {
+    async onAuthenticate({ token, documentName, connection, request, requestParameters, context }) {
       const admission = await admissionFor(context, documentName, requestParameters);
       if (!authorize) return admission;
       const access = await authorize({
@@ -351,7 +361,35 @@ export function createCollaborationServer(options: CollaborationServerOptions): 
         throw new Error('Server is shutting down.');
       }
       if (access.readOnly) connection.readOnly = true;
-      return { ...admission, userId: access.userId };
+      const release = await admitWriter({
+        roomName: documentName,
+        documentId: documentIdFromRoomName(documentName),
+        userId: access.userId,
+        editorVersion: access.editorVersion ?? null,
+        requiresEnrolledRoom: access.requiresEnrolledRoom,
+      }, Boolean(access.readOnly));
+      if (!release) return { ...admission, userId: access.userId };
+      if (request.socket.destroyed) {
+        release();
+        throw new Error('Connection closed during writer admission.');
+      }
+      let pending = pendingWriterSockets.get(request.socket);
+      if (!pending) {
+        const reservations = new Set<() => void>();
+        pending = reservations;
+        pendingWriterSockets.set(request.socket, reservations);
+        request.socket.once('close', () => {
+          for (const undo of reservations) undo();
+          reservations.clear();
+        });
+      }
+      pending.add(release);
+      const writerConnected = () => pending.delete(release);
+      const releaseWriter = () => {
+        writerConnected();
+        release();
+      };
+      return { ...admission, userId: access.userId, writerConnected, releaseWriter };
     },
 
     async onLoadDocument({ documentName, document, context }) {
@@ -436,10 +474,13 @@ export function createCollaborationServer(options: CollaborationServerOptions): 
 
     async onDestroy() { shuttingDown = true; clearInterval(synchronization); },
 
-    async onDisconnect({ documentName, document, clientsCount }) {
-      if (clientsCount !== 0) return;
-      if (!boundedTransferDirectory) await creation?.waitForLegacyWrites(document);
-      if (document.getConnectionsCount() === 0 && !deletedDocuments.has(document)) docxAutosave?.roomEmptied(documentName);
+    async onDisconnect({ documentName, document, clientsCount, context }) {
+      try {
+        if ((!boundedTransferDirectory && clientsCount === 0) || context?.releaseWriter) await creation?.waitForLegacyWrites(document);
+        if (clientsCount === 0 && document.getConnectionsCount() === 0 && !deletedDocuments.has(document)) {
+          docxAutosave?.roomEmptied(documentName);
+        }
+      } finally { context?.releaseWriter?.(); }
     },
 
     ...(docxAutosave && {
@@ -460,17 +501,42 @@ export function createCollaborationServer(options: CollaborationServerOptions): 
   }, 50) : undefined;
   synchronization?.unref();
 
+  if (options.writerCompatibility) {
+    const createDocument = server.createDocument.bind(server);
+    server.createDocument = async (name, request, id, connection, context) => {
+      try { return await createDocument(name, request, id, connection, context); }
+      catch (error) {
+        context?.releaseWriter?.();
+        throw error;
+      }
+    };
+  }
+
   const directConnections = new Map<string, Set<DirectConnection>>();
   const openDirectConnection = server.openDirectConnection.bind(server);
   server.openDirectConnection = async (documentName: string, context?: unknown) => {
     if (deletions.has(documentName)) throw new Error('Room is being deleted.');
-    const connection = await openDirectConnection(documentName, {
-      ...(typeof context === 'object' && context !== null ? context : {}),
-      roomGeneration: roomGeneration(documentName),
-      storageGeneration: (await roomStore.coordination?.read(documentName, 'metadata'))?.generation,
-    });
+    const principal = typeof context === 'object' && context !== null ? context : {};
+    const releaseWriter = await admitWriter({
+      roomName: documentName,
+      documentId: documentIdFromRoomName(documentName),
+      userId: 'userId' in principal && typeof principal.userId === 'string' ? principal.userId : 'direct',
+      editorVersion: 'editorVersion' in principal && typeof principal.editorVersion === 'string' ? principal.editorVersion : null,
+      requiresEnrolledRoom: 'requiresEnrolledRoom' in principal && principal.requiresEnrolledRoom === true,
+    }, false);
+    let connection: Awaited<ReturnType<typeof openDirectConnection>>;
+    try {
+      connection = await openDirectConnection(documentName, {
+        ...principal,
+        roomGeneration: roomGeneration(documentName),
+        storageGeneration: (await roomStore.coordination?.read(documentName, 'metadata'))?.generation,
+      });
+    } catch (error) {
+      releaseWriter?.();
+      throw error;
+    }
     if (deletions.has(documentName)) {
-      await connection.disconnect();
+      try { await connection.disconnect(); } finally { releaseWriter?.(); }
       throw new Error('Room is being deleted.');
     }
     const open = directConnections.get(documentName) ?? new Set<DirectConnection>();
@@ -490,7 +556,7 @@ export function createCollaborationServer(options: CollaborationServerOptions): 
     connection.disconnect = async () => {
       open.delete(connection);
       if (open.size === 0 && directConnections.get(documentName) === open) directConnections.delete(documentName);
-      await disconnect();
+      try { await disconnect(); } finally { releaseWriter?.(); }
     };
     return connection;
   };

@@ -7,7 +7,11 @@ vi.mock('./v2-integration/v2-integration.js', async (original) => ({
 
 const { SuperDoc } = await import('./SuperDoc.js');
 
-type Snapshot = { state: 'connecting' | 'synced' | 'degraded' | 'failed'; detail: string | null };
+type Snapshot = {
+  state: 'connecting' | 'synced' | 'degraded' | 'failed';
+  detail: string | null;
+  scope?: 'read-write' | 'readonly' | 'unknown';
+};
 const instances: InstanceType<typeof SuperDoc>[] = [];
 
 afterEach(() => {
@@ -81,6 +85,34 @@ it('reports one transport exception per failure episode and resets after sync', 
   room.push({ state: 'synced', detail: null });
   room.push({ state: 'failed', detail: null });
   expect(onException).toHaveBeenCalledTimes(2);
+});
+
+it.each([
+  ['Update SuperDoc to 2.38.0-next.8 before editing this room.', 'writer-update-required'],
+  ['Ask your host when this room can upgrade. Wait for current writers to finish and save.', 'writer-upgrade-pending'],
+])('reports the host action when reconnect fails: %s', async (message, reason) => {
+  const { instance, onException } = await setup();
+  const room = connection('room-upgrade', { state: 'synced', detail: null, scope: 'read-write' });
+  const save = vi.fn(async () => new Blob());
+  Reflect.apply(instance.emit, instance, [
+    'collaboration-ready',
+    { editor: { editorVersion: 2, connection: room.facade, save, exportDocx: vi.fn() } },
+  ]);
+  room.push({ state: 'degraded', detail: 'reconnecting' });
+  room.push({ state: 'failed', detail: message });
+  const download = document.querySelector<HTMLButtonElement>('.superdoc-collaboration-recovery button');
+  expect(download).not.toBeNull();
+  download!.click();
+  expect(save).toHaveBeenCalledExactlyOnceWith({ purpose: 'working-copy' });
+  expect(onException).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({
+      code: 'collaboration-access-denied',
+      collaborationReason: 'access-denied',
+      writerCompatibility: expect.objectContaining({ reason }),
+      documentId: 'room-upgrade',
+      error: expect.objectContaining({ message }),
+    }),
+  );
 });
 
 it('deduplicates failed snapshots across remount and starts a new episode for another room', async () => {

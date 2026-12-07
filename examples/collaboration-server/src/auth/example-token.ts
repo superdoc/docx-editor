@@ -5,6 +5,8 @@ export interface ExampleTokenClaims {
   sub: string;
   documents: string[] | '*';
   readOnly?: boolean;
+  editorVersion?: string;
+  requiresEnrolledRoom?: boolean;
   exp: number;
 }
 
@@ -37,7 +39,13 @@ export function verifyExampleToken(secret: string, token: string, now = Date.now
   if (typeof claims?.sub !== 'string' || typeof claims.exp !== 'number' || claims.exp * 1000 <= now) return null;
   const documents = claims.documents;
   if (documents !== '*' && !(Array.isArray(documents) && documents.every((id) => typeof id === 'string'))) return null;
-  return { sub: claims.sub, documents, readOnly: claims.readOnly === true, exp: claims.exp };
+  if (claims.editorVersion !== undefined && (typeof claims.editorVersion !== 'string' || !claims.editorVersion)) return null;
+  if (claims.requiresEnrolledRoom !== undefined && typeof claims.requiresEnrolledRoom !== 'boolean') return null;
+  return {
+    sub: claims.sub, documents, readOnly: claims.readOnly === true, exp: claims.exp,
+    ...(claims.editorVersion && { editorVersion: claims.editorVersion }),
+    ...(claims.requiresEnrolledRoom && { requiresEnrolledRoom: true }),
+  };
 }
 
 export function createExampleAuthorize(secret: string): Authorize {
@@ -45,6 +53,10 @@ export function createExampleAuthorize(secret: string): Authorize {
     const claims = verifyExampleToken(secret, token);
     if (!claims || documentId === null) return null;
     if (claims.documents !== '*' && !claims.documents.includes(documentId)) return null;
-    return { userId: claims.sub, readOnly: claims.readOnly };
+    return {
+      userId: claims.sub, readOnly: claims.readOnly,
+      ...(claims.editorVersion && { editorVersion: claims.editorVersion }),
+      ...(claims.requiresEnrolledRoom && { requiresEnrolledRoom: true }),
+    };
   };
 }

@@ -2,6 +2,7 @@ import type { Doc } from 'yjs';
 import type { Extension } from '@hocuspocus/server';
 import {
   createHocuspocusBoundedTransport,
+  decideCollaborationWriterAccess,
   createHocuspocusRoomCreation,
   type HocuspocusBoundedTransportOptions,
   type RoomCreationStore,
@@ -36,3 +37,9 @@ const creation = createHocuspocusRoomCreation({
 createHocuspocusBoundedTransport({ ...options, creation }) satisfies Extension;
 // @ts-expect-error Atomic creation also requires reservation and legacy first-write admission.
 createHocuspocusBoundedTransport({ ...options, creation: { commit: async () => {} } });
+
+const writer = decideCollaborationWriterAccess({ allowedEditorVersions: ['2.37.0'], requiredVersion: '2.37.0' }, null, {
+  requiresEnrolledRoom: true,
+  activeWriterVersions: ['2.37.0'],
+});
+if (writer.access === 'none') writer.message satisfies string;

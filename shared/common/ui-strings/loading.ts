@@ -10,6 +10,8 @@ export const loading = {
   failureTitle: "Couldn't open document",
   failureLabel: '{title}. {message}',
   failureCollaborationAccessDenied: 'The collaboration server rejected access to this room.',
+  failureWriterUpdateRequired: 'Update SuperDoc to {version} before editing this room.',
+  failureWriterUpgradePending: 'Ask your host when this room can upgrade. Wait for current writers to finish and save.',
   failureCollaborationBoundedTransferUnavailable:
     'The collaboration endpoint does not support the bounded transfer required for this document.',
   failureCollaborationConnectionFailed: 'The collaboration connection failed.',

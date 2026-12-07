@@ -68,11 +68,17 @@ On every connection and reconnect, the server calls one function with the connec
 `documentId`. It admits the connection only if the function returns a user:
 
 ```ts
+type Access = {
+  userId: string;
+  readOnly?: boolean;
+  editorVersion?: string; // established by your host for the deployed writer
+  requiresEnrolledRoom?: boolean; // set for the new deployment during a rollout
+};
 type Authorize = (request: {
   token: string;
   roomName: string;
   documentId: string | null;
-}) => { userId: string; readOnly?: boolean } | null | Promise<{ userId: string; readOnly?: boolean } | null>;
+}) => Access | null | Promise<Access | null>;
 ```
 
 Return `null` to refuse; SuperDoc reports `collaboration-access-denied` through `onException`. Return
@@ -99,6 +105,57 @@ To run without access checks on a private network, set `COLLABORATION_AUTH=none`
 then open any room.
 
 [Control access to a room](/editor/collaboration/control-room-access) explains the checks in more detail.
+
+### Roll out compatible writers
+
+For a rolling upgrade, qualify the editor builds that may write together, the validator that will classify their updates, and the SDK and CLI that produce or export them. Record exact versions alongside the result from two writers and a fresh reader opening the saved room. Published 2.26.0 and 2.37.0 have produced a failed DOCX export after editing one table together. Their connection metadata alone cannot identify which build a participant runs.
+
+Also qualify rooms last saved by the deployment you are upgrading. Open a copy of its persisted room, insert a row in an existing table, save, and reopen from a fresh client. Verify that both existing cells and the inserted row survive. Keep rooms on their current deployment until that upgrade path passes. When the host enforces operation-level validation, qualify against that exact gateway as well. The raw validator described below requires a main story with no table records. Keep rooms with persisted table records off that rollout path.
+
+Deploy the admission check before distributing the new writer. On your backend, derive the build from a trusted installation or deployment record. Before mounting the editor or issuing a room credential, get the room's enrolled policy and the versions of the writers still editing it:
+
+```ts
+import { decideCollaborationWriterAccess } from 'superdoc/collaboration-server';
+
+const access = decideCollaborationWriterAccess(roomPolicy, installedEditorVersion, {
+  requiresEnrolledRoom: isNewDeployment,
+  activeWriterVersions,
+});
+if (access.access === 'none') return { open: false, reason: access.reason, message: access.message };
+```
+
+Use the writer check for participants with edit access. The server keeps authenticated read-only viewers on their existing read-only grants during a rollout. Give the host's decision to the desktop or web application so it can show the message even when its embedded editor predates version reporting. Admit the writer through the same room authority on connection and reconnect. Keep all participating writers on that authority, including backend autosave and SDK clients. Before enrolling a room, allow offline writers to return and confirm their changes have been saved. If an older editor is refused on reconnect, keep the document open and preserve a local copy before updating or reloading.
+
+The supplied single-server Hocuspocus example enforces the decision during authentication and keeps each admitted writer's reservation until disconnect. An unenrolled room continues serving its existing deployment and holds credentials issued for the rollout. A plain relay needs an application-owned admission service to offer the same guarantee.
+
+### Configure the example server
+
+Set `COLLABORATION_WRITER_POLICIES_FILE` to a JSON file keyed by the exact provider room name. For each enrolled room, list the editor releases you have qualified together with your validator and SDK. `requiredVersion` is the release your host tells an incompatible participant to install. For example, a room qualified for one release can use this configuration:
+
+```json
+{
+  "sd2/v2.1/contract-42": {
+    "allowedEditorVersions": ["2.37.0"],
+    "requiredVersion": "2.37.0"
+  }
+}
+```
+
+Start with the file in place (an empty JSON object is valid). With `COLLABORATION_DOCX=off`, to enroll a room while people are editing, replace the file atomically, send `SIGHUP` to the **Node PID printed on the listening line**, and wait for `Room writer policies reloaded`. In a supervisor you can run `node --import tsx server.ts` as the service process. Existing connections stay open. The server persists the accepted enrollment in `.superdoc-writer-policies.json` beside the room data. A failed reload or restart retains the last accepted policy. Include that file when backing up or restoring the rooms.
+
+The bundled DOCX autosaver uses one CLI and engine for every room. Existing deployments without room policies keep saving as before. To enable enrollment with autosave, qualify that actual service build against both existing rooms and each proposed room policy. Set `COLLABORATION_AUTOSAVE_EDITOR_VERSION` to its qualified editor release, keep the existing-room deployment pinned in `COLLABORATION_LEGACY_AUTOSAVE_EDITOR_VERSION`, and include that release in each room’s qualified versions. The server checks these prerequisites before persisting a proposal. If different rooms need incompatible autosavers, run separately qualified services for those rooms.
+
+With the bundled autosaver enabled, stage the policy file, ask writers to finish and save, send `SIGTERM`, and wait for exit status 0 before restarting. The shutdown drains pending DOCX saves under the previous policy, including the last writer’s edit. A live `SIGHUP` retains the active policy and prints the restart instruction. After restart, open the enrolled room and confirm its DOCX reflects the last pre-cutover edit.
+
+Issue credentials for the rollout from the trusted deployment:
+
+```sh
+pnpm token alice contract-42 --editor-version 2.37.0
+```
+
+These credentials require enrollment. For a room omitted from the file, existing credentials continue working and new rollout credentials wait. In an enrolled room an unidentified or incompatible editor receives an update instruction before synchronization. A writer already editing can finish and save. A newly admitted writer waits if the old and new builds cannot share the room. For live enrollment, supply `writerCompatibility` to `createCollaborationServer` and return the same room policy to all participants.
+
+Only enroll an existing room after qualifying its persisted document with the incoming versions. Include the actual editor, validator, SDK and CLI package pins in that release record. Confirm pending offline work is saved before enrollment. If an older desktop reconnects after enrollment with unsynced edits, keep its document open and preserve a local copy before reloading or updating. Never treat a refused write as a saved change. The template supports one admission owner per room. For a multi-server deployment, coordinate admission and active writers through one room authority before rolling out.
 
 ## Gate y-websocket updates by operation
 

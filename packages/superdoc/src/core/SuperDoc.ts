@@ -26,6 +26,7 @@ import { createSuperdocVueApp } from './create-app.js';
 import { ENGLISH_I18N, loadSuperDocI18n, type SuperDocI18n } from './i18n/create-i18n.js';
 import { bindSuperDocI18n } from './i18n/instance-i18n.js';
 import { createDownload, cleanName } from './helpers/export.js';
+import { parseWriterCompatibilityMessage } from '@superdoc/common/collaboration/writer-compatibility';
 import { createCollaborationException } from './collaboration/collaboration-exception.js';
 import {
   deleteRecoveryDocx,
@@ -1804,6 +1805,7 @@ export class SuperDoc extends EventEmitter<SuperDocEventMap> {
     const { documentId } = connection;
     const fallbackConnectionId = uuidv4();
     let writableRecoveryKey: string | undefined;
+    let syncedAsWriter = false;
     if (this.#v2ConnectionState?.documentId !== documentId) {
       this.#v2ConnectionState = null;
       this.#v2ConnectionHasSynced = false;
@@ -1818,10 +1820,14 @@ export class SuperDoc extends EventEmitter<SuperDocEventMap> {
         scope: snapshot.state === 'failed' ? 'unknown' : (snapshot.scope ?? 'unknown'),
       };
       const previousSession = this.#v2SessionState;
+      if (snapshot.scope === 'readonly') syncedAsWriter = false;
+      if (session.state === 'synced' && session.scope === 'read-write') syncedAsWriter = true;
+      const recoverWorkingCopy = syncedAsWriter && parseWriterCompatibilityMessage(snapshot.detail) !== null;
       const recoverableFailure =
         snapshot.detail === 'payload-too-large' ||
         snapshot.detail === 'bounded-transfer-unavailable' ||
-        snapshot.detail === 'bounded-transfer-resume-unavailable';
+        snapshot.detail === 'bounded-transfer-resume-unavailable' ||
+        recoverWorkingCopy;
       if (snapshot.scope === 'readonly' || (snapshot.state === 'failed' && !recoverableFailure)) {
         writableRecoveryKey = undefined;
       }
@@ -1829,7 +1835,7 @@ export class SuperDoc extends EventEmitter<SuperDocEventMap> {
         writableRecoveryKey = this.config.collaborationRecoveryKey?.trim();
       }
       if (snapshot.state === 'failed' && recoverableFailure && !this.#v2RecoveryNotice) {
-        this.#showV2RecoveryNotice(editor, documentId, writableRecoveryKey);
+        this.#showV2RecoveryNotice(editor, documentId, writableRecoveryKey, recoverWorkingCopy);
       }
       if (
         !previousSession ||
@@ -1865,7 +1871,11 @@ export class SuperDoc extends EventEmitter<SuperDocEventMap> {
         this.emit('collaboration-connection-change', payload);
       } finally {
         if (reportFailure) {
-          const exception = createCollaborationException('collaboration-connection-failed', documentId);
+          const exception = createCollaborationException(
+            'collaboration-connection-failed',
+            documentId,
+            snapshot.detail,
+          );
           if (exception) {
             if (snapshot.detail === 'payload-too-large') {
               exception.error = new Error(
@@ -1909,9 +1919,10 @@ export class SuperDoc extends EventEmitter<SuperDocEventMap> {
     editor: V2ActiveEditorFacade,
     documentId: string,
     writableRecoveryKey: string | undefined,
+    recoverWorkingCopy: boolean,
   ): void {
     const mount = this.#mountWrapper;
-    if (!mount || !editor.exportDocx) return;
+    if (!mount || (recoverWorkingCopy ? !editor.save : !editor.exportDocx)) return;
     const { t, lang } = this.#i18n;
     const notice = mount.ownerDocument.createElement('aside');
     notice.className = 'superdoc-collaboration-recovery';
@@ -1927,6 +1938,7 @@ export class SuperDoc extends EventEmitter<SuperDocEventMap> {
     this.#v2RecoveryNotice = notice;
 
     const exportDocx = async () => {
+      if (recoverWorkingCopy) return this.#savedDocxToBlob(await editor.save?.({ purpose: 'working-copy' }));
       const blob = await editor.exportDocx?.();
       if (!blob) throw new Error('The collaboration recovery export returned no DOCX.');
       return blob;

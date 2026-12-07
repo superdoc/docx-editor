@@ -7,6 +7,8 @@ export interface AccessRequest {
 export interface Access {
   userId: string;
   readOnly?: boolean;
+  editorVersion?: string;
+  requiresEnrolledRoom?: boolean;
 }
 
 export type Authorize = (request: AccessRequest) => Access | null | Promise<Access | null>;

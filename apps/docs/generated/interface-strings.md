@@ -343,6 +343,8 @@
 | `loading.failureTitle` | Couldn't open document |  |  |
 | `loading.failureLabel` | {title}. {message} | `{title}`, `{message}` |  |
 | `loading.failureCollaborationAccessDenied` | The collaboration server rejected access to this room. |  |  |
+| `loading.failureWriterUpdateRequired` | Update SuperDoc to {version} before editing this room. | `{version}` |  |
+| `loading.failureWriterUpgradePending` | Ask your host when this room can upgrade. Wait for current writers to finish and save. |  |  |
 | `loading.failureCollaborationBoundedTransferUnavailable` | The collaboration endpoint does not support the bounded transfer required for this document. |  |  |
 | `loading.failureCollaborationConnectionFailed` | The collaboration connection failed. |  |  |
 | `loading.failureCollaborationSyncTimeout` | The collaboration room did not finish synchronizing in time. |  |  |

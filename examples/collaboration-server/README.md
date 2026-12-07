@@ -3,7 +3,7 @@
 A starting point for the server that SuperDoc V2 collaboration connects to. Copy this directory into your own
 repository, deploy it on your infrastructure, and point SuperDoc at it with `providerType: 'hocuspocus'`.
 The guide [Deploy a collaboration server](https://docs.superdoc.dev/editor/collaboration/deploy-a-server)
-explains the decisions behind it and covers access checks, room storage, creating, deleting and resetting
+covers staged editor upgrades, access checks, room storage, creating, deleting and resetting
 rooms, saving DOCX files, adding a server-side agent, and adding bounded transfers to your own Hocuspocus server.
 
 It is a [Hocuspocus](https://tiptap.dev/docs/hocuspocus) server that stores every room, so a room survives a

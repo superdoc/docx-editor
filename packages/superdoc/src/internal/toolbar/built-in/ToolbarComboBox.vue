@@ -638,7 +638,9 @@ watch(
 }
 
 .sd-font-combobox__field {
+  display: flex;
   flex: 1 1 auto;
+  align-self: stretch;
   min-width: 0;
 }
 
@@ -668,6 +670,9 @@ watch(
 
 .sd-font-combobox__caret {
   flex-shrink: 0;
+  align-self: stretch;
+  box-sizing: border-box;
+  min-width: 24px;
   margin: 0;
   border: none;
   background: transparent;

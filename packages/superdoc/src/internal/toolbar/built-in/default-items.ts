@@ -105,14 +105,21 @@ interface DocumentModeOption {
 const SEPARATOR_WIDTH = 20;
 const LINKED_STYLES_WIDTH = 140;
 const DEFAULT_CONTROL_WIDTH = 32;
+const TOOLBAR_ITEM_GAP = 2;
+const MIN_TARGET_SIZE = 24;
+const FONT_FAMILY_WIDTH = 122;
+const FONT_SIZE_WIDTH = 62;
+const SPLIT_BUTTON_WIDTH = 2 * MIN_TARGET_SIZE + TOOLBAR_ITEM_GAP;
 
 const controlSizes: ReadonlyMap<string, number> = new Map([
   ['separator', SEPARATOR_WIDTH],
   ['zoom', 71],
   ['measurementUnit', 52],
   ['commentsLayout', 142],
-  ['fontFamily', 118],
-  ['fontSize', 57],
+  ['fontFamily', FONT_FAMILY_WIDTH + TOOLBAR_ITEM_GAP],
+  ['fontSize', FONT_SIZE_WIDTH + TOOLBAR_ITEM_GAP],
+  ['list', SPLIT_BUTTON_WIDTH],
+  ['numberedlist', SPLIT_BUTTON_WIDTH],
   ['textAlign', 40],
   ['documentMode', 47],
   ['default', DEFAULT_CONTROL_WIDTH],
@@ -294,7 +301,7 @@ export const makeDefaultItems = ({
     hasInlineTextInput: true,
     inlineTextInputVisible: true,
     isWide: true,
-    style: { width: '116px' },
+    style: { width: `${FONT_FAMILY_WIDTH}px` },
     suppressActiveHighlight: true,
     attributes: {
       ariaLabel: t('toolbar.fontFamily'),
@@ -388,7 +395,7 @@ export const makeDefaultItems = ({
     defaultLabel: '12',
     label: '',
     selectedValue: '',
-    style: { width: '56px' },
+    style: { width: `${FONT_SIZE_WIDTH}px` },
     markName: 'textStyle',
     labelAttr: 'fontSize',
     tooltip: toolbarTexts.fontSize,

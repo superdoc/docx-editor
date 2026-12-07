@@ -495,12 +495,14 @@ const caretIcon = computed(() => {
 }
 
 .sd-toolbar-button.split .sd-toolbar-button__main {
+  min-width: 24px;
   padding: 0 3px 0 var(--sd-ui-toolbar-item-padding, 5px);
   border-top-left-radius: var(--sd-ui-radius, 6px);
   border-bottom-left-radius: var(--sd-ui-radius, 6px);
 }
 
 .sd-toolbar-button.split .sd-toolbar-button__caret {
+  min-width: 24px;
   padding: 0 4px 0 2px;
   border-top-right-radius: var(--sd-ui-radius, 6px);
   border-bottom-right-radius: var(--sd-ui-radius, 6px);

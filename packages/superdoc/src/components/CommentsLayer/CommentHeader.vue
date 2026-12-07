@@ -437,7 +437,7 @@ const getCurrentUser = computed(() => {
 .overflow-menu {
   flex-shrink: 1;
   display: flex;
-  gap: 6px;
+  gap: 2px;
   opacity: 0;
   pointer-events: none;
   transition: opacity 150ms ease;
@@ -455,7 +455,7 @@ const getCurrentUser = computed(() => {
   flex-shrink: 0;
   width: 14px;
   height: 14px;
-  padding: 3px;
+  padding: 5px;
   border-radius: 50%;
   border: 0;
   background-color: transparent;
@@ -485,7 +485,7 @@ const getCurrentUser = computed(() => {
   width: auto;
   height: auto;
   gap: 4px;
-  padding: 3px 8px 3px 6px;
+  padding: 4px 8px 4px 6px;
   border-radius: var(--sd-ui-comments-action-radius, 4px);
   font-size: var(--sd-ui-comments-action-size, 12px);
   line-height: 16px;

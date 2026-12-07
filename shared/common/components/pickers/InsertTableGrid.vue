@@ -107,8 +107,9 @@ onMounted(() => root.value?.focus());
   gap: 3px;
 }
 .sd-insert-table-grid__cell {
-  width: 20px;
-  height: 20px;
+  box-sizing: border-box;
+  width: 24px;
+  height: 24px;
   padding: 0;
   border: 1px solid var(--sd-ui-menu-input-border, #d3d6dd);
   border-radius: var(--sd-ui-insert-table-grid-cell-radius, 2px);

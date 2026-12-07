@@ -55,6 +55,7 @@ const { t } = useSuperDocI18n();
   font-weight: 500;
   color: var(--sd-ui-text-muted, #666666);
   cursor: pointer;
+  min-height: 24px;
   padding: 0;
   font-family: inherit;
   transition: color 150ms;

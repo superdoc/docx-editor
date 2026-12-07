@@ -130,9 +130,9 @@ onMounted(() => focusCell(1, 1));
   }
 
   .toolbar-table-grid__item {
-    box-sizing: content-box;
-    width: 20px;
-    height: 20px;
+    box-sizing: border-box;
+    width: 24px;
+    height: 24px;
     padding: 0;
     border: 1px solid var(--sd-ui-border, #dbdbdb);
     background: transparent;

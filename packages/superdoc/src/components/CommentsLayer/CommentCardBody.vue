@@ -234,14 +234,14 @@ const detailLineLabelFor = (line: TrackedChangeDetailLine) =>
 }
 .show-more-toggle {
   display: block;
-  padding: 0;
+  padding: 3px 0;
   font: inherit;
   text-align: left;
   font-size: var(--sd-ui-comments-show-more-size, 12px);
   color: var(--sd-ui-action, #1355ff);
   cursor: pointer;
   font-weight: 500;
-  margin-top: 4px;
+  margin-top: 1px;
   user-select: none;
 }
 .show-more-toggle:hover {

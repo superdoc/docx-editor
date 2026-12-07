@@ -300,6 +300,21 @@ describe('executeParagraphsSetFlowOptions', () => {
       }),
     ).toThrow(DocumentApiValidationError);
   });
+
+  it.each([true, false, null])('SD-8649 passes suppressLineNumbers %p to the adapter', (suppressLineNumbers) => {
+    const adapter = makeAdapter();
+    const input = { target: makeTarget(), suppressLineNumbers };
+
+    expect(executeParagraphsSetFlowOptions(adapter, input).success).toBe(true);
+    expect(adapter.setFlowOptions).toHaveBeenCalledWith(input, expect.objectContaining({ changeMode: 'direct' }));
+  });
+
+  it('SD-8649 rejects a non-boolean suppressLineNumbers', () => {
+    const adapter = makeAdapter();
+    expect(() =>
+      executeParagraphsSetFlowOptions(adapter, { target: makeTarget(), suppressLineNumbers: 'yes' } as never),
+    ).toThrow(DocumentApiValidationError);
+  });
 });
 
 describe('executeParagraphsSetMarkRunProps', () => {

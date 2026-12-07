@@ -142,6 +142,8 @@ export interface ParagraphsSetFlowOptionsInput {
   contextualSpacing?: boolean | null;
   pageBreakBefore?: boolean | null;
   suppressAutoHyphens?: boolean;
+  /** `w:suppressLineNumbers` — hide section line numbers for this paragraph; `null` removes the direct value. */
+  suppressLineNumbers?: boolean | null;
   /** `w:autoSpaceDE` — auto-space between East-Asian and Latin text. */
   autoSpaceDE?: boolean;
   /** `w:autoSpaceDN` — auto-space between East-Asian text and numbers. */

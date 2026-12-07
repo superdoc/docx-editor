@@ -12,6 +12,7 @@ const flow: Parameters<DocumentApi['format']['paragraph']['setFlowOptions']>[0] 
   target: keep.target,
   contextualSpacing: null,
   pageBreakBefore: false,
+  suppressLineNumbers: null,
 };
 const keepResult: ReturnType<DocumentApi['format']['paragraph']['setKeepOptions']> =
   doc.format.paragraph.setKeepOptions(keep);

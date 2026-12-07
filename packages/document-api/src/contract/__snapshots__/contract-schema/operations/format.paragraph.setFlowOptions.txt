@@ -1,6 +1,6 @@
 {
   "definition": {
-    "description": "Set paragraph flow flags: contextual spacing, page-break-before, suppress-auto-hyphens, and the advanced layout toggles auto-space-DE, auto-space-DN, adjust-right-indent, and snap-to-grid.",
+    "description": "Set paragraph flow flags: contextual spacing, page-break-before, suppress-auto-hyphens, suppress-line-numbers, and the advanced layout toggles auto-space-DE, auto-space-DN, adjust-right-indent, and snap-to-grid.",
     "expectedResult": "Returns a ParagraphMutationResult; reports NO_OP if all flags already match.",
     "intentAction": "set_flow_options",
     "intentGroup": "format",
@@ -103,6 +103,12 @@
         {
           "required": [
             "target",
+            "suppressLineNumbers"
+          ]
+        },
+        {
+          "required": [
+            "target",
             "suppressAutoHyphens"
           ]
         },
@@ -166,6 +172,16 @@
         },
         "suppressAutoHyphens": {
           "type": "boolean"
+        },
+        "suppressLineNumbers": {
+          "oneOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "target": {
           "oneOf": [

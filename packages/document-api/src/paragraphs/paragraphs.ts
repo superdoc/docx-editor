@@ -341,6 +341,7 @@ const SET_FLOW_OPTIONS_KEYS = new Set([
   'contextualSpacing',
   'pageBreakBefore',
   'suppressAutoHyphens',
+  'suppressLineNumbers',
   'autoSpaceDE',
   'autoSpaceDN',
   'adjustRightInd',
@@ -586,6 +587,7 @@ function validateSetFlowOptions(input: unknown): asserts input is ParagraphsSetF
       'contextualSpacing',
       'pageBreakBefore',
       'suppressAutoHyphens',
+      'suppressLineNumbers',
       'autoSpaceDE',
       'autoSpaceDN',
       'adjustRightInd',
@@ -597,6 +599,7 @@ function validateSetFlowOptions(input: unknown): asserts input is ParagraphsSetF
   if (rec.contextualSpacing != null) assertStrictBoolean(rec.contextualSpacing, 'contextualSpacing', op);
   if (rec.pageBreakBefore != null) assertStrictBoolean(rec.pageBreakBefore, 'pageBreakBefore', op);
   if (rec.suppressAutoHyphens !== undefined) assertStrictBoolean(rec.suppressAutoHyphens, 'suppressAutoHyphens', op);
+  if (rec.suppressLineNumbers != null) assertStrictBoolean(rec.suppressLineNumbers, 'suppressLineNumbers', op);
   if (rec.autoSpaceDE !== undefined) assertStrictBoolean(rec.autoSpaceDE, 'autoSpaceDE', op);
   if (rec.autoSpaceDN !== undefined) assertStrictBoolean(rec.autoSpaceDN, 'autoSpaceDN', op);
   if (rec.adjustRightInd !== undefined) assertStrictBoolean(rec.adjustRightInd, 'adjustRightInd', op);

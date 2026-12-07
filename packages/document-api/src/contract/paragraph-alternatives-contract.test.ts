@@ -61,7 +61,12 @@ it('keeps every paragraph batch action closed, target-free and limited to leaf o
 
 it.each([
   ['format.paragraph.setKeepOptions', 'anyOf', ['keepNext', 'keepLines', 'widowControl'], [false, null]],
-  ['format.paragraph.setFlowOptions', 'anyOf', ['contextualSpacing', 'pageBreakBefore'], [false, null]],
+  [
+    'format.paragraph.setFlowOptions',
+    'anyOf',
+    ['contextualSpacing', 'pageBreakBefore', 'suppressLineNumbers'],
+    [false, null],
+  ],
   ['format.paragraph.setShading', 'oneOf', ['fill', 'color', 'pattern'], ['FFFF00']],
 ] as const)(
   'SD-6351 projects %s payload alternatives without requiring action targets',

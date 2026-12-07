@@ -6426,6 +6426,7 @@ const operationSchemas: Record<OperationId, OperationSchemaSet> = {
           target: paragraphTargetSchema,
           contextualSpacing: { oneOf: [{ type: 'boolean' }, { type: 'null' }] },
           pageBreakBefore: { oneOf: [{ type: 'boolean' }, { type: 'null' }] },
+          suppressLineNumbers: { oneOf: [{ type: 'boolean' }, { type: 'null' }] },
           suppressAutoHyphens: { type: 'boolean' },
           autoSpaceDE: { type: 'boolean' },
           autoSpaceDN: { type: 'boolean' },
@@ -6437,6 +6438,7 @@ const operationSchemas: Record<OperationId, OperationSchemaSet> = {
       anyOf: [
         { required: ['target', 'contextualSpacing'] },
         { required: ['target', 'pageBreakBefore'] },
+        { required: ['target', 'suppressLineNumbers'] },
         { required: ['target', 'suppressAutoHyphens'] },
         { required: ['target', 'autoSpaceDE'] },
         { required: ['target', 'autoSpaceDN'] },

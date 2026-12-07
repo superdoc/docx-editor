@@ -459,6 +459,11 @@
                       },
                       {
                         "required": [
+                          "suppressLineNumbers"
+                        ]
+                      },
+                      {
+                        "required": [
                           "suppressAutoHyphens"
                         ]
                       },
@@ -518,6 +523,16 @@
                       },
                       "suppressAutoHyphens": {
                         "type": "boolean"
+                      },
+                      "suppressLineNumbers": {
+                        "oneOf": [
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
                       }
                     },
                     "required": [],

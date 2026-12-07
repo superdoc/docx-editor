@@ -1904,7 +1904,7 @@ export const OPERATION_DEFINITIONS = {
   'format.paragraph.setFlowOptions': {
     memberPath: 'format.paragraph.setFlowOptions',
     description:
-      'Set paragraph flow flags: contextual spacing, page-break-before, suppress-auto-hyphens, and the advanced layout toggles auto-space-DE, auto-space-DN, adjust-right-indent, and snap-to-grid.',
+      'Set paragraph flow flags: contextual spacing, page-break-before, suppress-auto-hyphens, suppress-line-numbers, and the advanced layout toggles auto-space-DE, auto-space-DN, adjust-right-indent, and snap-to-grid.',
     expectedResult: 'Returns a ParagraphMutationResult; reports NO_OP if all flags already match.',
     requiresDocumentContext: true,
     metadata: mutationOperation({

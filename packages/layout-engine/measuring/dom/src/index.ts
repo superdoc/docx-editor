@@ -1,3 +1,4 @@
+import { paintedOrphanVariationSelectorRuns } from '@superdoc/common/helpers/orphan-variation-selectors';
 import {
   isPageBreakDeletionAnchorRun,
   Engines,
@@ -1730,7 +1731,9 @@ async function measureParagraphBlock(
         (run as { fontFamily: string }).fontFamily.trim().length > 0,
     );
   const fallbackFontFamily = firstRunWithFont?.fontFamily ?? DEFAULT_PARAGRAPH_FONT_FAMILY;
-  const normalizedRuns = normalizeRunsForMeasurement(block.runs as Run[], fallbackFontSize, fallbackFontFamily);
+  const normalizedRuns = paintedOrphanVariationSelectorRuns(
+    normalizeRunsForMeasurement(block.runs as Run[], fallbackFontSize, fallbackFontFamily),
+  );
   const hasRenderableParagraphContent = normalizedRuns.some((run) => {
     if (isBookmarkMarkerRun(run)) return false;
     if (isVanishedRun(run)) return false;

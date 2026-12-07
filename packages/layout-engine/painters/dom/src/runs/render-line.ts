@@ -1,3 +1,4 @@
+import { paintedOrphanVariationSelectorRuns } from '@superdoc/common/helpers/orphan-variation-selectors';
 import { PAGE_BREAK_DELETION_ANCHOR_ATTR } from '@superdoc/contracts';
 import { completeRenderWork, type RenderWork } from '../render-work.js';
 import type { ImageRun, Line, LineSegment, ParagraphAttrs, ParagraphBlock, Run, TextRun } from '@superdoc/contracts';
@@ -548,9 +549,11 @@ export function* renderLineWork({
   const hasResolvedImageAlignments = resolvedBlock !== block;
   const expandedBlock = {
     ...resolvedBlock,
-    runs: hasResolvedImageAlignments
-      ? expandRunsForInlineNewlines(resolvedBlock.runs)
-      : (preExpandedRuns ?? expandRunsForInlineNewlines(block.runs)),
+    runs: paintedOrphanVariationSelectorRuns(
+      hasResolvedImageAlignments
+        ? expandRunsForInlineNewlines(resolvedBlock.runs)
+        : (preExpandedRuns ?? expandRunsForInlineNewlines(block.runs)),
+    ),
   };
   const lineRange = computeLinePmRange(expandedBlock, line);
   let runsForLine = sliceRunsForLine(expandedBlock, line);

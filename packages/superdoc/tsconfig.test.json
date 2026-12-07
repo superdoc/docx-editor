@@ -22,8 +22,6 @@
     "src/core/SuperDoc.export.test.ts",
     "src/core/collaboration/collaboration.test.ts",
     "src/core/collaboration/permission-resolver-provenance.test.ts",
-    "src/core/config/normalize-interaction-config.test.ts",
-    "src/core/config/normalize-surfaces-config.test.ts",
     "src/core/config/normalize-ui-config.test.ts",
     "src/core/create-app-edges.test.ts",
     "src/core/helpers/export.test.ts",

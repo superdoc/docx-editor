@@ -118,7 +118,12 @@ const builtInKeyboardShortcuts = Object.freeze([
     ['alternate-mod', 'AlternateMod+Shift+V'],
     ['ctrl-meta', 'Ctrl+Meta+Shift+V'],
   ]),
-  binding('toolbar-focus', 'toolbar-focus', 'Mod+Alt+Shift+M', 'Built-in toolbar when mounted.'),
+  binding(
+    'toolbar-focus',
+    'toolbar-focus',
+    'Mod+Alt+Shift+M',
+    'Built-in toolbar when mounted; otherwise the document frame, so Tab can leave the document.',
+  ),
   binding(
     'fields-update',
     'fields-update',
@@ -221,9 +226,21 @@ function parseChord(chord: string, { bindingId, commandId }: BuiltInKeyboardShor
   return { key, mask, signature: `${mask}:${key}` };
 }
 
+function ariaChord(key: string, mask: number) {
+  const modifiers = [
+    ...(mask & CTRL ? ['Control'] : []),
+    ...(mask & META ? ['Meta'] : []),
+    ...(mask & ALT ? ['Alt'] : []),
+    ...(mask & SHIFT ? ['Shift'] : []),
+  ];
+  const ariaKey = key === 'enter' ? 'Enter' : key === 'contextmenu' ? 'ContextMenu' : key.toUpperCase();
+  return [...modifiers, ariaKey].join('+');
+}
+
 type KeyboardShortcutResolver = {
   (event: KeyboardEvent, owner?: 'edit-root'): BuiltInKeyboardShortcut | null;
   readonly ariaHistoryShortcuts: string;
+  readonly ariaFocusShortcuts: string;
 };
 
 type CompiledShortcut = {
@@ -257,6 +274,7 @@ export function compileKeyboardShortcuts(
     const physical = new Map<string, CompiledShortcut>();
     const eventKey = new Map<string, CompiledShortcut>();
     const ariaHistoryKeys: string[] = [];
+    const ariaFocusKeys: string[] = [];
     for (const row of builtInKeyboardShortcuts) {
       if (disabled.has(row.commandId) || (mac && row.platform === 'non-mac')) continue;
       const override = overrides.get(row.bindingId);
@@ -280,22 +298,20 @@ export function compileKeyboardShortcuts(
       matches.set(signature, { binding: row, replacement });
       const isHistory = row.commandId === 'undo' || row.commandId === 'redo';
       const isPrimaryHistory = row.bindingId === 'undo' || row.bindingId === 'redo' || row.bindingId === 'redo-y';
-      if (isHistory && matches === eventKey && (isPrimaryHistory || replacement)) {
-        const modifiers = [
-          ...(mask & CTRL ? ['Control'] : []),
-          ...(mask & META ? ['Meta'] : []),
-          ...(mask & ALT ? ['Alt'] : []),
-          ...(mask & SHIFT ? ['Shift'] : []),
-        ];
-        const ariaKey = key === 'enter' ? 'Enter' : key === 'contextmenu' ? 'ContextMenu' : key.toUpperCase();
-        ariaHistoryKeys.push([...modifiers, ariaKey].join('+'));
-      }
+      if (isHistory && matches === eventKey && (isPrimaryHistory || replacement))
+        ariaHistoryKeys.push(ariaChord(key, mask));
+      if (row.commandId === 'toolbar-focus') ariaFocusKeys.push(ariaChord(key, mask));
     }
-    return { physical, eventKey, ariaHistoryShortcuts: ariaHistoryKeys.join(' ') };
+    return {
+      physical,
+      eventKey,
+      ariaHistoryShortcuts: ariaHistoryKeys.join(' '),
+      ariaFocusShortcuts: ariaFocusKeys.join(' '),
+    };
   }
   const mac = compilePlatform(true);
   const other = compilePlatform(false);
-  const { physical, eventKey, ariaHistoryShortcuts } = isMac ? mac : other;
+  const { physical, eventKey, ariaHistoryShortcuts, ariaFocusShortcuts } = isMac ? mac : other;
   const resolve = (event: KeyboardEvent, owner?: 'edit-root') => {
     if (
       event.defaultPrevented ||
@@ -325,5 +341,5 @@ export function compileKeyboardShortcuts(
     if (positional?.replacement && isOrdinaryClipboardChord(key, mask, isMac)) return null;
     return positional?.binding ?? null;
   };
-  return Object.assign(resolve, { ariaHistoryShortcuts });
+  return Object.assign(resolve, { ariaHistoryShortcuts, ariaFocusShortcuts });
 }

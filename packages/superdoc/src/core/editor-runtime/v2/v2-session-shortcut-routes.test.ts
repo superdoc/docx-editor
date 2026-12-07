@@ -38,13 +38,62 @@ describe('createV2SessionShortcutRoutes — toolbar focus', () => {
     expect(routes.focusToolbar?.()).toEqual({ handled: false, reason: 'no-toolbar' });
   });
 
-  it('does not expose header/footer or session-exit routes (no public seam)', () => {
+  it('does not expose header/footer or session-exit routes without a document focus seam', () => {
     const routes = createV2SessionShortcutRoutes({
       resolveToolbarElement: () => null,
       getDocumentApi: () => null,
     });
     expect(routes.focusHeaderFooter).toBeUndefined();
     expect(routes.exitSession).toBeUndefined();
+  });
+});
+
+describe('createV2SessionShortcutRoutes — leaving the document text', () => {
+  it('releases focus to the document frame on Escape', () => {
+    const releaseDocumentFocus = vi.fn(() => true);
+    const routes = createV2SessionShortcutRoutes({
+      resolveToolbarElement: () => null,
+      getDocumentApi: () => null,
+      releaseDocumentFocus,
+    });
+    expect(routes.exitSession?.()).toBe(true);
+    expect(releaseDocumentFocus).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves Escape unhandled when focus is not in the document text', () => {
+    const routes = createV2SessionShortcutRoutes({
+      resolveToolbarElement: () => null,
+      getDocumentApi: () => null,
+      releaseDocumentFocus: () => false,
+    });
+    expect(routes.exitSession?.()).toEqual({ handled: false, reason: 'focus-outside-document-text' });
+  });
+
+  it('moves to the document frame when no toolbar is mounted, and to the toolbar when one is', () => {
+    const releaseDocumentFocus = vi.fn(() => true);
+    let toolbar: HTMLElement | null = null;
+    const routes = createV2SessionShortcutRoutes({
+      resolveToolbarElement: () => toolbar,
+      getDocumentApi: () => null,
+      releaseDocumentFocus,
+    });
+    expect(routes.focusToolbar?.()).toBe(true);
+    expect(releaseDocumentFocus).toHaveBeenCalledTimes(1);
+    toolbar = document.createElement('div');
+    toolbar.className = 'superdoc-toolbar';
+    document.body.appendChild(toolbar);
+    expect(routes.focusToolbar?.()).toBe(true);
+    expect(document.activeElement).toBe(toolbar);
+    expect(releaseDocumentFocus).toHaveBeenCalledTimes(1);
+  });
+
+  it('reports no toolbar when neither the toolbar nor the document frame can take focus', () => {
+    const routes = createV2SessionShortcutRoutes({
+      resolveToolbarElement: () => null,
+      getDocumentApi: () => null,
+      releaseDocumentFocus: () => false,
+    });
+    expect(routes.focusToolbar?.()).toEqual({ handled: false, reason: 'no-toolbar' });
   });
 });
 

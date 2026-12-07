@@ -13,6 +13,7 @@
 | `announcements.editingMode` | Editing mode |  |  |
 | `announcements.suggestingMode` | Suggesting mode |  |  |
 | `announcements.viewingMode` | Viewing mode |  |  |
+| `announcements.leftDocument` | Left the document. Press Tab to move on, or type to return. |  |  |
 | `announcements.changeAccepted` | Change accepted |  |  |
 | `announcements.changeRejected` | Change rejected |  |  |
 | `announcements.changesAccepted` | Changes accepted |  |  |
@@ -261,6 +262,7 @@
 | `editor.compositionInput` | Text composition input |  |  |
 | `editor.documentEditor` | Document editor |  |  |
 | `editor.documentViewer` | Document viewer |  |  |
+| `editor.leaveDocumentHint` | To leave the document, press Escape, then Tab or Shift+Tab. |  |  |
 | `editor.textBox` | Text box object |  |  |
 | `editor.moveTextBoxTop` | Move text box (top border) |  |  |
 | `editor.moveTextBoxRight` | Move text box (right border) |  |  |

@@ -10,6 +10,7 @@ export const announcements = {
   editingMode: 'Editing mode',
   suggestingMode: 'Suggesting mode',
   viewingMode: 'Viewing mode',
+  leftDocument: 'Left the document. Press Tab to move on, or type to return.',
   changeAccepted: 'Change accepted',
   changeRejected: 'Change rejected',
   changesAccepted: 'Changes accepted',

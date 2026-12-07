@@ -75,6 +75,13 @@ describe('built-in keyboard shortcuts', () => {
     expect(compileShortcuts({ disabledCommands: ['undo', 'redo'] }, false).ariaHistoryShortcuts).toBe('');
   });
 
+  it('advertises the active chord that moves focus out of the document', () => {
+    expect(compileShortcuts(undefined, true).ariaFocusShortcuts).toBe('Meta+Alt+Shift+M');
+    expect(compileShortcuts(undefined, false).ariaFocusShortcuts).toBe('Control+Alt+Shift+M');
+    expect(compileShortcuts({ bindings: { 'toolbar-focus': 'Alt+F10' } }, false).ariaFocusShortcuts).toBe('Alt+F10');
+    expect(compileShortcuts({ disabledCommands: ['toolbar-focus'] }, false).ariaFocusShortcuts).toBe('');
+  });
+
   it('uses the default chord when a binding override is undefined', () => {
     const resolve = compileKeyboardShortcuts({ bindings: { bold: undefined } }, false);
     expect(resolve(key('b', { code: 'KeyB', ctrlKey: true }))).toBe('bold');

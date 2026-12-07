@@ -41,6 +41,7 @@ interface PageNumberCommandRoute {
 
 interface CreateV2SessionShortcutRoutesDeps {
   resolveToolbarElement: () => HTMLElement | null | undefined;
+  releaseDocumentFocus?: () => boolean;
   getDocumentApi: () => ReferenceDocumentApi | null | undefined;
   refreshFields?: () => Promise<boolean>;
   runReferenceMutation?: (
@@ -120,9 +121,14 @@ function runListThenApply(
 }
 
 export function createV2SessionShortcutRoutes(deps: CreateV2SessionShortcutRoutesDeps): SessionShortcutRoutes {
+  const releaseDocumentFocus = deps.releaseDocumentFocus;
+  const exitSession = releaseDocumentFocus
+    ? (): RouteReturn => releaseDocumentFocus() || { handled: false, reason: 'focus-outside-document-text' }
+    : undefined;
+
   const focusToolbar = (): RouteReturn => {
     const container = deps.resolveToolbarElement();
-    if (!container) return { handled: false, reason: 'no-toolbar' };
+    if (!container) return releaseDocumentFocus?.() || { handled: false, reason: 'no-toolbar' };
     const inner =
       typeof container.matches === 'function' && container.matches(TOOLBAR_FOCUS_SELECTOR)
         ? container
@@ -206,5 +212,5 @@ export function createV2SessionShortcutRoutes(deps: CreateV2SessionShortcutRoute
     return true;
   };
 
-  return { focusToolbar, updateFields, insertPageField };
+  return { focusToolbar, updateFields, insertPageField, ...(exitSession ? { exitSession } : {}) };
 }

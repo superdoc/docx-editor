@@ -8,6 +8,7 @@ export const editor = {
   compositionInput: 'Entrada de composição de texto',
   documentEditor: 'Editor de documentos',
   documentViewer: 'Visualizador de documentos',
+  leaveDocumentHint: 'Para sair do documento, pressione Esc e depois Tab ou Shift+Tab.',
   textBox: 'Objeto de caixa de texto',
   moveTextBoxTop: 'Mover caixa de texto (borda superior)',
   moveTextBoxRight: 'Mover caixa de texto (borda direita)',

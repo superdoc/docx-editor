@@ -6,6 +6,7 @@ export const editor = {
   compositionInput: 'Text composition input',
   documentEditor: 'Document editor',
   documentViewer: 'Document viewer',
+  leaveDocumentHint: 'To leave the document, press Escape, then Tab or Shift+Tab.',
   textBox: 'Text box object',
   moveTextBoxTop: 'Move text box (top border)',
   moveTextBoxRight: 'Move text box (right border)',

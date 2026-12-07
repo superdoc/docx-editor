@@ -42,6 +42,10 @@ announcements.viewingMode
   en:    Viewing mode
   pt-BR: Modo de exibição
   es:    Modo de visualización
+announcements.leftDocument
+  en:    Left the document. Press Tab to move on, or type to return.
+  pt-BR: Você saiu do documento. Pressione Tab para continuar ou digite para voltar.
+  es:    Ha salido del documento. Presione Tab para continuar o escriba para volver.
 announcements.changeAccepted
   en:    Change accepted
   pt-BR: Alteração aceita

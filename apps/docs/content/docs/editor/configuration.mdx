@@ -112,7 +112,8 @@ built-in keymap. [Custom commands](/editor/custom-ui/custom-commands)
   binding normally takes precedence. With the default bindings, eligible Highlight takes precedence over
   Paste Matching Destination and the fallback `Mod+Shift+Y` Redo. Find opens first when available, and the
   physical Center Align shortcut can run when Find leaves the key unhandled.
-- Unmodified `Escape` is reserved for `collapse-selection`. Text and IME input, plain or Shift+Enter,
+- Unmodified `Escape` is reserved for `collapse-selection`. When nothing else uses it, Escape moves focus from the
+  document text to the document frame so Tab can leave the editor. [Accessibility](/editor/accessibility). Text and IME input, plain or Shift+Enter,
   Tab, navigation, deletion, and unmodified printables use the editor's contextual input handling. Native
   `Mod+C`, `Mod+X`, and `Mod+V` use browser clipboard events and take precedence over overlapping
   physical replacements. The slash menu keeps its
@@ -143,7 +144,7 @@ below preserve legacy editor handling. History bindings depend on where the edit
 | Increase and decrease indentation  | Mod+M and Mod+Shift+M, including the other modifier and both modifiers. Changes list level within a list.                                                                              |
 | Page break                         | Mod+Enter, the other modifier or both modifiers                                                                                                                                        |
 | Paste matching destination         | Mod+Shift+V, the other modifier or both modifiers                                                                                                                                      |
-| Focus the built-in toolbar         | Mod+Alt+Shift+M when the toolbar is available                                                                                                                                          |
+| Focus the built-in toolbar         | Mod+Alt+Shift+M. Without a toolbar, it moves focus to the document frame so Tab can leave the editor.                                                                                  |
 | Update fields, TOCs and indexes    | F9                                                                                                                                                                                     |
 | Insert a PAGE field                | Mod+Alt+Shift+P in editable header or footer text                                                                                                                                      |
 | Find                               | Mod+F, the other modifier or both modifiers, each with optional Shift. Requires enabled Find and takes focus or ambient ownership into account.                                        |
@@ -151,6 +152,7 @@ below preserve legacy editor handling. History bindings depend on where the edit
 | Focus header or footer             | Unbound. Bind `header-focus` or `footer-focus` to Ctrl+Alt+H or Ctrl+Alt+F to enter an existing story on the current page.                                                             |
 | Insert NUMPAGES                    | Unbound. Bind `total-page-count-insert` to Mod+Alt+Shift+C to insert in editable header or footer text.                                                                                |
 | Collapse a text selection          | Unbound. Bind `collapse-selection` to Escape to collapse an ordinary text range to its focus end after existing overlays get their dismissal key. This leaves document history intact. |
+| Leave the document text            | Escape, when no menu, popup, header or footer, or bound selection collapse uses it. Focus moves to the document frame, and Tab or Shift+Tab moves on. It cannot be rebound.            |
 
 A native paste chord uses the clipboard payload the browser delivers. A replacement chord without a native paste
 gesture reads through the Clipboard API. That requires support, a secure context, and browser permission for the

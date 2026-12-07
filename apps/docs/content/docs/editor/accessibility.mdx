@@ -15,6 +15,19 @@ The built-in toolbar and surfaces provide keyboard and ARIA behavior, but the co
 - Keep Escape and focus behavior predictable. Do not trap focus in a non-modal floating tool.
 - Let fit-to-width respond to zoom and container changes without preventing browser zoom.
 
+## Leave and return to the document
+
+Tab and Shift+Tab keep their Word behavior inside the document: they indent, insert a tab character, or move between table cells. Keyboard users leave the document text with these keys:
+
+| Key             | What it does                                                                                                                                                                                                                                                                                                                             |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Escape          | Closes an open menu or popup, leaves header or footer editing, or collapses a selection when you bind `collapse-selection` to it. When there is nothing left to close, it moves focus from the document text to the document frame. Tab and Shift+Tab then move to the next or previous control on the page, such as the comments panel. |
+| Mod+Alt+Shift+M | Moves focus to the built-in toolbar. Without a toolbar, it moves focus to the document frame, like Escape. Mod is Command on macOS and Ctrl on Windows and Linux.                                                                                                                                                                        |
+
+When focus leaves the document text, screen readers hear "Left the document. Press Tab to move on, or type to return." in the interface language. The editor lists both keys in `aria-keyshortcuts` and describes Escape in a hint linked with `aria-describedby`. To return, click the document, type while the document frame has focus, or Tab back into the document. Focus is local to each user, so collaborators' edits never move it back into the text.
+
+If you rebind or disable `toolbar-focus`, `aria-keyshortcuts` follows your configuration. Escape cannot be rebound, because it is the standard way to leave a keyboard trap.
+
 ## Own custom UI semantics
 
 Use native buttons, inputs, and selects whenever possible. Mirror command `active` with `aria-pressed`, disable unavailable actions, and announce async save or mutation outcomes through a polite live region. Return focus to the document when a temporary control closes and preserve the selection when a composer takes focus.

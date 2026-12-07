@@ -26,6 +26,10 @@ editor.documentViewer
   en:    Document viewer
   pt-BR: Visualizador de documentos
   es:    Visor de documentos
+editor.leaveDocumentHint
+  en:    To leave the document, press Escape, then Tab or Shift+Tab.
+  pt-BR: Para sair do documento, pressione Esc e depois Tab ou Shift+Tab.
+  es:    Para salir del documento, presione Esc y luego Tab o Mayús+Tab.
 editor.textBox
   en:    Text box object
   pt-BR: Objeto de caixa de texto

@@ -380,6 +380,7 @@ type V2HostExtensions = {
   } | null;
   getHostVisuals?: () => unknown;
   getFontRuntime?: () => unknown;
+  releaseFocus?: () => boolean;
   getHandles: () => V2HostHandles;
   resolveReviewWindow: (input: unknown) => unknown;
 };
@@ -926,11 +927,13 @@ const clearV2SessionShortcutBinding = (documentId: string) => {
 
 const installV2SessionShortcutBinding = ({
   documentId,
+  host,
   bindSessionShortcuts,
   documentApi,
   firstPartyCommandMutation,
 }: {
   documentId: string | null | undefined;
+  host: Pick<V2EditorHost, 'releaseFocus'> | null | undefined;
   bindSessionShortcuts: V2BindSessionShortcuts | null | undefined;
   documentApi: V2SessionDocumentApi;
   [key: string]: unknown;
@@ -962,6 +965,7 @@ const installV2SessionShortcutBinding = ({
     },
     resolveToolbarElement: () =>
       (proxy.$superdoc?.toolbar as ShellToolbar | null | undefined)?.toolbarContainer ?? null,
+    releaseDocumentFocus: () => current && host?.releaseFocus?.() === true,
     getDocumentApi: () => documentApi ?? null,
     ...(mutation
       ? {
@@ -1619,7 +1623,7 @@ const onV2EditorReady = (payload: V2EditorReadyPayload | null | undefined) => {
   }
   installV2CommandShortcutBinding({ documentId, bindEditShortcuts });
   installV2ReviewTargetSidebarSync(documentId, trackedChangesAdapter);
-  installV2SessionShortcutBinding({ documentId, bindSessionShortcuts, documentApi, firstPartyCommandMutation });
+  installV2SessionShortcutBinding({ documentId, host, bindSessionShortcuts, documentApi, firstPartyCommandMutation });
   if (collaborationProvider && resolveDocumentV2Collaboration(getDocument(documentId)).state === 'valid') {
     onEditorCollaborationReady({ editor: facade });
   }

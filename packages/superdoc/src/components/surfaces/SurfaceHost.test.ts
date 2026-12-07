@@ -47,17 +47,18 @@ function createSurface(overrides: Partial<ActiveSurface> = {}) {
     },
     component: TestContent,
     props: {},
-    render: null,
     resolve: vi.fn(),
     close: vi.fn(),
     settle: vi.fn(() => {
+      if (settled) return false;
       settled = true;
+      return true;
     }),
     get settled() {
       return settled;
     },
     ...overrides,
-  };
+  } satisfies ActiveSurface;
 }
 
 type SurfaceFixture = ReturnType<typeof createSurface>;

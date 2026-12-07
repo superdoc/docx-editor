@@ -130,3 +130,23 @@ editor.deletedBy
   en:    Deleted by {author}
   pt-BR: Excluído por {author}
   es:    Eliminado por {author}
+editor.commentBy
+  en:    Comment by {author}: {text}
+  pt-BR: Comentário de {author}: {text}
+  es:    Comentario de {author}: {text}
+editor.comment
+  en:    Comment: {text}
+  pt-BR: Comentário: {text}
+  es:    Comentario: {text}
+editor.footnoteReference
+  en:    Footnote {label}
+  pt-BR: Nota de rodapé {label}
+  es:    Nota al pie {label}
+editor.endnoteReference
+  en:    Endnote {label}
+  pt-BR: Nota de fim {label}
+  es:    Nota al final {label}
+editor.checkbox
+  en:    Checkbox
+  pt-BR: Caixa de seleção
+  es:    Casilla de verificación

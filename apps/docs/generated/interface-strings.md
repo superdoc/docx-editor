@@ -287,6 +287,11 @@
 | `editor.imageHeight` | Height: {value} | `{value}` |  |
 | `editor.insertedBy` | Inserted by {author} | `{author}` |  |
 | `editor.deletedBy` | Deleted by {author} | `{author}` |  |
+| `editor.commentBy` | Comment by {author}: {text} | `{author}`, `{text}` |  |
+| `editor.comment` | Comment: {text} | `{text}` |  |
+| `editor.footnoteReference` | Footnote {label} | `{label}` |  |
+| `editor.endnoteReference` | Endnote {label} | `{label}` |  |
+| `editor.checkbox` | Checkbox |  |  |
 
 ### Headers and footers
 

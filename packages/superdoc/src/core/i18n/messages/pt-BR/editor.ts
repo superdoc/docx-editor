@@ -34,4 +34,9 @@ export const editor = {
   imageHeight: 'Altura: {value}',
   insertedBy: 'Inserido por {author}',
   deletedBy: 'Excluído por {author}',
+  commentBy: 'Comentário de {author}: {text}',
+  comment: 'Comentário: {text}',
+  footnoteReference: 'Nota de rodapé {label}',
+  endnoteReference: 'Nota de fim {label}',
+  checkbox: 'Caixa de seleção',
 } satisfies Partial<Record<keyof typeof english, string>>;

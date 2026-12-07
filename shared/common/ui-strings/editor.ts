@@ -32,4 +32,9 @@ export const editor = {
   imageHeight: 'Height: {value}',
   insertedBy: 'Inserted by {author}',
   deletedBy: 'Deleted by {author}',
+  commentBy: 'Comment by {author}: {text}',
+  comment: 'Comment: {text}',
+  footnoteReference: 'Footnote {label}',
+  endnoteReference: 'Endnote {label}',
+  checkbox: 'Checkbox',
 };

@@ -242,7 +242,10 @@ export interface SDPasteParagraphBlock {
   pPrXml?: string;
   /**
    * True when the block represents a COMPLETE source paragraph (the copy
-   * covered its paragraph mark).
+   * covered its paragraph mark). False marks a partial paragraph: its
+   * `pPrXml` is not applied and the destination keeps its own properties.
+   * Omitted, the block is an authored paragraph: its `pPrXml` is applied and
+   * it is placed like the same properties given as `paragraphProps`.
    */
   complete?: boolean;
   /** Outermost-first complete block content-control ancestry. */

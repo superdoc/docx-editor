@@ -104,9 +104,22 @@ const splitOutsideQuotes = (str: string, delimiter: string): string[] => {
 };
 
 const CSS_IDENTIFIER = /^(?:--|-?(?:[a-zA-Z_]|[^\x00-\x7f]))(?:[a-zA-Z0-9_-]|[^\x00-\x7f])*$/;
+const isClosedCssString = (value: string): boolean => {
+  const quote = value[0];
+  for (let i = 1; i < value.length - 1; i++) {
+    const char = value[i];
+    if (/[\x00-\x1f\x7f]/.test(char)) return false;
+    if (char === quote) return false;
+    if (char === '\\' && (++i >= value.length - 1 || /[\x00-\x1f\x7f]/.test(value[i]))) return false;
+  }
+  return true;
+};
 const serializeFamily = (family: string): string => {
   const first = family[0];
-  if ((first === '"' || first === "'") && family.endsWith(first)) return family;
+  if ((first === '"' || first === "'") && family.length > 1 && family.endsWith(first)) {
+    if (isClosedCssString(family)) return family;
+    family = family.slice(1, -1);
+  }
   if (family.split(/\s+/).every((part) => CSS_IDENTIFIER.test(part))) return family;
   const escaped = family.replace(/["\\\x00-\x1f\x7f]/g, (char) =>
     char === '"' || char === '\\' ? `\\${char}` : `\\${char.charCodeAt(0).toString(16)} `,

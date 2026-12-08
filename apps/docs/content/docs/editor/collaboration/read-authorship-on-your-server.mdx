@@ -10,7 +10,7 @@ This gives you "who changed the room, and when". It does not tell you which para
 
 ## The attribution keys
 
-Each SuperDoc client writes two keys into the root map `meta`. It writes only its own keys. Values are plain JSON objects. SuperDoc adds no other root type to the room.
+Each editing SuperDoc client declares its identity and edit stamp in the root map `meta`. The two supported authorship keys below contain plain JSON objects. They are part of the room, alongside internal review bookkeeping and structural data. Do not interpret every map entry as an activity event.
 
 | Key                                | Value                                                              |
 | ---------------------------------- | ------------------------------------------------------------------ |
@@ -23,6 +23,33 @@ Each SuperDoc client writes two keys into the root map `meta`. It writes only it
 - `actorType` is `human` or `code`. `cause` is `user`, `api`, `undo`, `redo` or `maintenance`.
 - `claim` is the client's [identity claim](/editor/collaboration/verify-claims), copied as given. Every client in the room can read it.
 - `v` is the contract version. Ignore keys and fields you do not know.
+
+## Other keys in the room
+
+Current SuperDoc review writers also use these key families in root `meta`. `<clientId>` is the writing Yjs client's numeric ID. Writers reuse each `<slot>` within the bounded transport window.
+
+| Key family                                        | Purpose                                                                                                                    |
+| ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `attribution:review-action:v2:<clientId>:<slot>`  | Recent explicit review decisions, including their retained prior item when available.                                      |
+| `attribution:review-seq:v2:<clientId>`            | Sequence watermark for that client's decision stream (`{ v: 2, seq }`). A sequence increment tracks transport progress.    |
+| `attribution:review-loss:v2:<clientId>`           | Loss marker (`{ v: 2, clock }`) when complete decision details cannot be retained. It is written only when needed.         |
+| `attribution:removed-review:v2:<clientId>:<slot>` | Recent removed/restored comment-thread or suggestion occurrences.                                                          |
+| `attribution:removed-review-seq:v2:<clientId>`    | Sequence watermark for the removed-review stream.                                                                          |
+| `attribution:removed-review-loss:v2:<clientId>`   | Loss marker for the removed-review stream.                                                                                 |
+| `attribution:review-action:v1:*`                  | Earlier transport entries that may remain in older rooms. Use the public Changes API rather than decoding these envelopes. |
+
+These are internal transport contracts. Entries can expire or be overwritten. A sequence or loss marker alone does not identify a visible activity item. Use `changes.list` and its `actions`, `reviewHistory` and completeness flags for an activity feed. See [Record changes](/editor/collaboration/record-changes#review-actions).
+
+The V2 root map also contains structural families unrelated to authorship.
+
+| Keys or family                                                                                                                                  | Purpose                                                                                                                   |
+| ----------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `product`, `roomSchemaVersion`, `roomDocumentId`, `createdAt`, `createdBy`, `createdFrom`, `bootstrapState`, `compatibilityPolicy`, `bootstrap` | Room identity, compatibility and bootstrap state.                                                                         |
+| `contentDigest`, `contentUnitIds`, `contentUnitDigests`                                                                                         | Committed content inventory.                                                                                              |
+| `trackedRevisionWId:*`, `trackedRevisionProvenanceClaim:*`, `trackedRevisionAutomaticClaim:*`, `trackedRevisionReplayClaim:*`                   | Revision allocation, provenance and replay reservations.                                                                  |
+| `typed:*`, `typedApi*`, `typedNative*`, `typedTable*`, `typedRetired*` and other engine bookkeeping                                             | Content-control collision history, editing and export state. Ignore these implementation details in an authorship reader. |
+
+This inventory distinguishes the supported authorship contract from internal families. It is not a schema for validating or rewriting the whole room. Legacy rooms can retain older structural keys and providers can add their own. Story/content/package scopes have their own nested maps also named `meta`; those are distinct from root `meta`. Never delete an unrecognised key just because your reader does not use it.
 
 ## When SuperDoc writes them
 
@@ -38,13 +65,15 @@ So every content update from a SuperDoc client inserts at least one struct with 
 1. Apply the update to the room's `Y.Doc` as usual.
 2. Decode the update and collect the client ids of the structs it inserts.
 3. Look up `attribution:client:<clientId>` and `attribution:stamp:<clientId>` in `meta` for each one.
-4. Skip the update if all its inserted structs belong to one client whose stamp has cause `maintenance`, and every struct lies from `fromClock` up to `toClock`. Anything else is an edit. An update that also carries other content, for example an edit merged with upkeep after a reconnect, is an edit.
+4. Skip the update if all its inserted structs belong to one client whose stamp has cause `maintenance`, and every struct lies from `fromClock` up to `toClock`. Treat other updates as ordinary or unattributed updates. An update can also carry provider metadata without a content edit. Use `changes.list` to build an activity feed. An update that also carries content, for example an edit merged with upkeep after a reconnect, must still be processed.
 
 A client id with no client key belongs to an older SuperDoc version, to a client whose keys were removed after 30 days, or to a writer that is not SuperDoc. Treat its author as unknown.
 
 This function does those steps with the `yjs` package:
 
 <include>../../../../../../examples/collaboration/attribution-authors.ts</include>
+
+The example looks up only the exact client and stamp keys for each writer. It ignores review transport keys and unknown entries such as `future:unknown`. It rejects unsupported value versions and declarations with missing or wrongly typed required fields. It drops optional `name`, `email` or `claim` values that are not strings. Keep this allowlist when adapting the reader. Do not turn all entries returned by `meta.entries()` into feed events.
 
 Call it from your server's change hook. With Hocuspocus, `onChange` runs after the update is applied:
 
@@ -68,13 +97,13 @@ The stamp's `at` is the time of that client's latest stamp. Stamps are written a
 
 ## Remove stale keys
 
-A SuperDoc session that joins an existing room removes the keys of other clients whose newest key is older than 30 days. It does this about 3 seconds after its own first edit, 200 clients at a time, until none are left. Read-only sessions do not remove keys.
+A SuperDoc session that joins an existing room removes the keys of other clients whose newest key is older than 30 days. This cleanup removes the client and stamp keys and that client's valid review-action and removed-review payload slots. A slot must pass ownership, canonical-key, clock and envelope-shape checks. Sequence and loss markers and unrelated metadata remain. It does this about 3 seconds after its own first edit, 200 clients at a time, until none are left. Read-only sessions do not remove keys.
 
 Edits that reach the room after their client's keys were removed are recorded without an actor. This can happen when a device edits offline for more than 30 days and then reconnects.
 
 ## Rooms with older SuperDoc versions
 
-Clients on SuperDoc versions without change records can share a room with newer clients. They open, edit, save and join as before, and the room format does not change. They do not write attribution keys, and they ignore the keys that newer clients write.
+Clients on SuperDoc versions without change records can share a room with newer clients. They open, edit, save and join as before, when their room protocol versions are compatible. They do not write attribution keys, and they ignore the keys that newer clients write.
 
 A newer session records an older client's edits like any other remote edit. The fields the older client cannot declare are empty:
 
@@ -95,7 +124,7 @@ When one update carries content from several clients, for example after a reconn
 
 When a newer client replaces the room's file, it keeps the other clients' attribution keys and stamps the replacement as maintenance, so other sessions record no change for it. When an older client replaces the file, it removes every client's attribution keys, and other sessions record no change for the replacement. Each newer client writes its keys again with its next edit. Until then, `changes.actors()` does not list it.
 
-The 30-day cleanup removes keys only. Older clients have none, so it never affects them.
+The 30-day cleanup removes the attribution keys and valid payload slots described above. It preserves sequence and loss markers. Older clients without these attribution keys do not qualify for this cleanup.
 
 To attribute every edit, upgrade every client that edits the room.
 

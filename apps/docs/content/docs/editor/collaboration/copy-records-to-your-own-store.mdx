@@ -144,7 +144,7 @@ Check for missing history:
 
 A review snapshot that exceeds the history size limit is left out as a whole. The edit still applies. A later room snapshot records the state at that time; it cannot fill in missing activity.
 
-Keep long-term activity history in your application's database. Exporting a DOCX does not replace that history.
+Choose retention for your application. You can keep long-term activity in your database, or include a selected activity manifest in a DOCX as described below. A DOCX export alone does not recover activity that your observer missed.
 
 <Callout variant='info' title='Check your editor and SDK versions'>
   Both the writer and observer need a version that supports `reviewHistory` and `actions`. Check the release notes for
@@ -213,3 +213,50 @@ To keep a downloadable file too, [export a DOCX](/editor/version-history) and sa
 - [Verify claims](/editor/collaboration/verify-claims) to check who sent each edit.
 - [Save and restore a room](/editor/collaboration/save-and-restore-a-room) to keep the room after everyone leaves.
 - [Read authorship on your own server](/editor/collaboration/read-authorship-on-your-server) when you only need who sent each update.
+
+## Keep selected review history in the exported DOCX
+
+Use `customXml.parts` for an application-owned activity manifest. It is separate from native Word comments and pending tracked changes: accepted or rejected suggestions in this part do not reappear as Word-visible proposals. The application defines the schema and reads it back. The recipe below exports only its explicit manifest fields and drops extra input properties.
+
+First persist records while the room is active. Keep `actions` (including `before` when available) for acceptance and rejection, and `reviewHistory` for comments or suggestions removed with document content. Successful deleted-comment events can trigger checkpoints or supply a removed comment payload. They also fire when mounted edits remove annotated content, so they can overlap with `reviewHistory`. Build the timeline from Changes and avoid counting an event and its review-history occurrence twice. A direct `comments.delete` is not a review-history occurrence. See [capture state after a review removal](/editor/collaboration/record-changes#capture-state-after-a-review-removal) for timing and gaps.
+
+At export time, select the records to ship and create a manifest such as this one. These IDs and reference URLs are illustrative. Resolve them through your own authenticated application:
+
+```json
+{
+  "version": 1,
+  "records": [
+    { "recordId": "record-accept", "detailRef": "history/contract-123/record-accept", "action": "accept" },
+    { "recordId": "record-reject", "detailRef": "history/contract-123/record-reject", "action": "reject" },
+    {
+      "recordId": "event-comment-delete",
+      "detailRef": "history/contract-123/event-comment-delete",
+      "action": "comment-deleted"
+    }
+  ],
+  "anchor": { "id": "review-link-1", "text": "Payment terms", "recordIds": ["record-accept"] }
+}
+```
+
+`anchor` is optional. `metadata.attach` creates a separate metadata record linking current text to history IDs. It does not bind the activity part to the deleted item's old range. The first attachment searches only the body with case-sensitive text matching. Use a body text range that currently exists and meets the [metadata target constraints](/document-api/application-data#anchored-application-data). The recipe uses `metadata.get` and `metadata.update` when that ID already exists in its link namespace. Updating changes the payload and preserves the existing anchor. `anchor.text` is used only on first attachment. Choose a new ID when you intend a different anchor. Before attaching it, the recipe removes earlier links in its own link namespace. Omitting `anchor` removes all of those links. Metadata in other namespaces stays intact. The recipe rejects IDs owned by another namespace.
+
+Save the following as `export-review-history.mts` and run `npx tsx export-review-history.mts current.docx history.json exported.docx` with the Node.js SDK installed:
+
+<include cwd meta='title="export-review-history.mts"'>
+  snippets/headless/export-review-history.mts
+</include>
+
+Export the current room to `current.docx` through its normal save workflow, then run this job on that private copy. Use one trusted SDK writer for each export. This is an integration strategy: it does not require writing history into the live room or adopting one storage policy. `customXml.parts.list`, `get`, `create` and `patch` let your application discover, read and replace its own part. Leave unrelated parts alone.
+
+A content patch replaces the entire XML string. Repeatedly patching a large part in a live room writes that string again and increases synchronization and storage work. Concurrent jobs replacing the same part can overwrite each other's history. Custom XML does not merge an application log entry by entry. Serialize exports and take the manifest from a known application checkpoint. Keep record IDs, source revision/cursor and any known gaps so recipients can understand its coverage. Paginate the application's history rather than copying a session's first page and assuming it is complete.
+
+<Callout variant='warning' title='Custom XML is readable document content'>
+  Anyone who receives the DOCX can unzip it and read its Custom XML, including hidden metadata. Do not treat it as an
+  encrypted or private store. Keep sensitive review text, identity claims and room snapshots behind authenticated
+  external references when the file should not disclose them. References, IDs and ranges can also reveal information;
+  review those before distribution.
+</Callout>
+
+External storage remains appropriate for access control, retention/deletion policies, large histories, and details that should not travel with a file. A self-contained document can carry selected details when your policy permits them. Historical ranges describe the earlier state and can become stale. Keep the record and snapshot reference they belong to. `metadata.attach` is useful only for a reference to surviving current text, and adds an inline content control to that copy.
+
+To verify an export, unzip it, find the `customXml/item*.xml` part whose root namespace is `urn:example:review-history:1`, and parse its JSON text node. Check the selected record IDs and references, the properties part and relationships, and any metadata link. Open the file again and use `customXml.parts.get` to read the part. This checks your activity manifest independently of native Word review state.

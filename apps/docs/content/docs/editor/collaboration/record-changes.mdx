@@ -47,7 +47,7 @@ Each line shows the time, the actor id, and the kinds of change in one record. T
 | Keep history                  | Returns record ids, cursors, snapshots, Yjs state vectors and, on request, each record's Yjs update. | Stores records, ignores duplicate ids, schedules snapshots, and sets retention and backups.              |
 | Attribute updates on a server | Writes each client's identity and a timestamp into the room's `meta` map.                            | [Reads those keys](/editor/collaboration/read-authorship-on-your-server) if it does not run an observer. |
 | Trust the author              | Copies a claim into the room and onto records. Never verifies it.                                    | [Verifies claims](/editor/collaboration/verify-claims) and stores the result.                            |
-| Timeline, replay and restore  | Not provided.                                                                                        | Builds them from stored records and snapshots.                                                           |
+| Timeline, replay and restore  | Provides capture primitives; no built-in application timeline or replay/restore workflow.            | Builds them from stored records and snapshots.                                                           |
 
 ## What a record holds
 
@@ -174,6 +174,76 @@ A single record is capped at 64 KiB or the session's `retainBytes`, whichever is
 ```
 
 `omittedCharacters` and `omittedChanges` count what was left out. `update: true` means the record also has no `update`, even with `includeUpdate`. The room itself is unaffected; take a snapshot when you need the full state.
+
+## Capture state after a review removal
+
+Capture a full snapshot when your application needs the current room state as a checkpoint. Save the prior review payload alone when that meets your needs. `changes.snapshot({ includeState: true })` returns `state` (a base64 Yjs update), `stateVector`, `revision`, `cursor`, `lastChangeId` and `at`. Store the entire result with the triggering record or event. Treat it as sensitive document data.
+
+A callback after a deletion captures the state **after** that operation, possibly with later edits already applied. It cannot capture the earlier state retroactively. If you require a checkpoint immediately before an application-owned `comments.delete` or `trackChanges.decide`, await a snapshot before invoking the mutation and persist the successful receipt and a second snapshot afterwards. Other collaborators can edit between these calls. Use the snapshot's revision and cursor as its boundary.
+
+This recipe is for SuperDoc 2. Connect these browser callbacks when creating SuperDoc 2 and treat them as removal and checkpoint signals. In v1 mode, bubble accept/reject callbacks replace the built-in decision, so copying these capture-only handlers would stop those decisions from applying. Use Changes records to build the activity timeline.
+
+```ts
+let captures = Promise.resolve();
+function queueCapture(signal: unknown) {
+  // Keep persistence failures visible and keep later captures running.
+  captures = captures
+    .then(async () => {
+      const doc = superdoc.activeEditor?.doc;
+      if (!doc) throw new Error('The document is no longer available');
+      const snapshot = await doc.changes.snapshot({ includeState: true });
+      await saveToYourStore({ signal, snapshot });
+    })
+    .catch(reportCaptureFailure);
+}
+
+const superdoc = new SuperDoc({
+  selector: '#editor',
+  document: { url: '/contract.docx', collaboration },
+  onCommentsUpdate(event) {
+    if (event.type === 'deleted' && !event.rejected) {
+      queueCapture({ kind: 'comment-removed', comment: event.comment, changes: event.changes });
+    }
+  },
+  onTrackedChangeBubbleAccept(comment) {
+    queueCapture({ kind: 'suggestion-accepted', comment });
+  },
+  onTrackedChangeBubbleReject(comment) {
+    queueCapture({ kind: 'suggestion-rejected', comment });
+  },
+  onTrackedChangesBulkDecision(event) {
+    if (event.successfulCount > 0) queueCapture({ kind: 'bulk-review', ...event });
+  },
+});
+```
+
+`saveToYourStore` and `reportCaptureFailure` are your application's persistence and error reporting functions. Flush `captures` before disposing the editor. This queue waits for each earlier save before requesting the next snapshot, so a later checkpoint can describe a revision after the triggering event. In multi-document integrations bind the capture to the document that produced the event; the example assumes one document. Persist only the signal fields your retention policy permits.
+
+In SuperDoc 2 a successful `deleted` comment event follows removal and carries the removed comment. It can follow a sidebar deletion or a mounted API edit that removes annotated content. The event alone does not identify the removal cause. A refused action has `rejected: true`. Skip it when recording successful removals.
+
+In SuperDoc 2, bubble accept/reject callbacks run after the decision. In v1 mode, those callbacks replace the built-in decision. The bubble callbacks cover sidebar bubble actions. The bulk callback covers built-in bulk review. These callbacks do not provide a universal subscription for every Document API call or every remote edit.
+
+For API-owned mutations capture around the awaited operation. Use these events to request checkpoints. Do not append a second activity entry for a removal already represented by Changes. For a room-wide feed run an [observer](/editor/collaboration/copy-records-to-your-own-store), inspect new `actions` and removed `reviewHistory`, and snapshot when those records meet your checkpoint policy. A direct `comments.delete` does not add `reviewHistory`. Save the comment/thread before your API call if you need its earlier contents.
+
+Choose the smallest capture that meets your needs.
+
+| Need                                                                          | Capture                                                                                                                      |
+| ----------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Show a decided proposal and reviewer                                          | The action's `before`, `actor`, `at`, decision and any `scope`.                                                              |
+| Show review items removed by deleting annotated content                       | `reviewHistory`, including its prior anchor and original authors.                                                            |
+| Request a checkpoint after a comment disappears                               | A successful `deleted` event. It can overlap with `reviewHistory`. Persist payload details only when your policy needs them. |
+| Checkpoint the whole room for application-owned historical viewing or restore | A persisted `changes.snapshot({ includeState: true })`, with records and visible gaps.                                       |
+
+Snapshots and updates are capture primitives. Your application owns retention, historical viewing, replay ordering, and the policy and workflow for [restoring a shared document](/editor/version-history#restore-shared-documents-separately). Applying old Yjs state to a live room merges updates with the live room. It does not rewind the room. A later snapshot also cannot recover review details that were already omitted from the feed. Keep `actionsIncomplete`, `reviewHistoryIncomplete`, omission counts and `truncated` visible.
+
+Do not disable server garbage collection just to read change records or take current full-state snapshots. Keeping deleted Yjs structures indefinitely makes rooms grow, uses more storage and synchronization bandwidth, and can slow opening. Historical Yjs snapshot reconstruction that depends on deleted structures needs an explicit retention design, compatible server/client GC settings and validation of that replay path. Persisted full-state checkpoints and selected review payloads let many applications keep GC enabled. A snapshot taken after removal is still a post-removal checkpoint, regardless of GC settings.
+
+<Callout variant='info' title='Verify writer and observer support'>
+  `actions`, `before` and `reviewHistory` require a runtime that implements those fields on both the writing and
+  observing sides. Package versions can differ between editor and SDK releases. A successful `changes.snapshot` call
+  alone does not establish review-history support. Verify accept, reject and removal records on the exact versions you
+  deploy.
+</Callout>
 
 ## Set an identity
 

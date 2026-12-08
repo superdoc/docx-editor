@@ -1,6 +1,4 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
   <path fill="currentColor" d="M260 54c-17.7 0-32 14.3-32 32s14.3 32 32 32l220 0c17.7 0 32-14.3 32-32s-14.3-32-32-32L260 54zm0 170c-17.7 0-32 14.3-32 32s14.3 32 32 32l220 0c17.7 0 32-14.3 32-32s-14.3-32-32-32l-220 0zm0 170c-17.7 0-32 14.3-32 32s14.3 32 32 32l220 0c17.7 0 32-14.3 32-32s-14.3-32-32-32l-220 0z"/>
-  <text fill="currentColor" font-family="sans-serif" font-weight="bold" font-size="140" text-anchor="end" x="210" y="86" dominant-baseline="central">A.</text>
-  <text fill="currentColor" font-family="sans-serif" font-weight="bold" font-size="140" text-anchor="end" x="210" y="256" dominant-baseline="central">B.</text>
-  <text fill="currentColor" font-family="sans-serif" font-weight="bold" font-size="140" text-anchor="end" x="210" y="426" dominant-baseline="central">C.</text>
+  <path fill="currentColor" d="M0 0m147 135l-8-25h-37l-8 25h-21l36-97h23l35 97zm-26-82l-1 2q-1 2-2 5q0 3-11 35h27l-9-28l-3-9zm60 82v-21h19v21zm-16 142q0 13-10 21q-10 7-27 7h-49v-97h44q18 0 27 6q9 6 9 18q0 9-5 14q-4 6-13 8q12 1 18 7q6 6 6 16zm-26-42q0-6-4-9q-4-3-13-3h-22v24h23q8 0 12-3q4-3 4-9zm6 40q0-13-20-13h-25v28h26q10 0 14-4q5-3 5-11zm36 30v-21h19v21zm-57 155q19 0 26-18l17 6q-5 14-16 21q-11 7-27 7q-23 0-36-13q-12-13-12-37q0-24 12-36q12-13 35-13q17 0 28 7q11 6 15 20l-18 4q-2-7-8-11q-7-4-16-4q-14 0-21 9q-7 8-7 24q0 17 8 26q7 8 20 8zm57 15v-21h19v21z"/>
 </svg>

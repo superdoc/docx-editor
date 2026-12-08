@@ -86,7 +86,7 @@ What that lifetime means in practice:
 
 - **A handle is a session.** Open a document once and keep the handle for as long as the workflow needs it. One client can hold several open documents; each handle is its own session.
 - **One host runs one request at a time.** Operations on the same client queue. For parallel throughput across documents, run a small pool of clients and lease one per in-flight workflow. A client's `requestTimeoutMs` is fixed when its host starts; individual calls can still pass their own `timeoutMs`.
-- **Restart is automatic, sessions are not.** If the host process exits, the next request starts a new one and every previously open handle is gone; reopen the document. Unsaved changes do not survive that: the session rehydrates from its on-disk context and loses whatever the last autosave had not yet written. Save at a point you choose.
+- **The host restarts on the next request.** A handle opened with `roomMode: 'join'` can rejoin from its saved room profile. Rooms using per-open credentials require an authenticated reopen. A local session recovers from its last on-disk checkpoint, so save at a point you choose.
 - **Refs expire, node ids do not.** A `query.match` ref is bound to the revision that produced it and stops resolving after any mutation. Block `nodeId` values stay stable across edits, so target follow-up work with `{ kind: 'block', nodeType, nodeId }` and re-run `query.match` only when you need a text range.
 
 Typical cost of each lifecycle for a 53-operation agent turn on a mid-sized document:
@@ -111,7 +111,11 @@ Typical cost of each lifecycle for a 53-operation agent turn on a mid-sized docu
 
 Treat missing details as an unknown outcome, including errors from older hosts.
 
-`HOST_TIMEOUT` is different: the host never answered, and the SDK disconnects it. It does not prove that edits were rolled back. Keep the session state and inspect the recoverable working document before you open another session or retry edits. A stalled invocation can also block later reads, so another timeout is not evidence that nothing applied.
+If the SDK watchdog expires, the triggering call receives `HOST_TIMEOUT`. Other requests already sent on that client receive `HOST_DISCONNECTED` as the SDK stops the shared host. Both errors carry `executionState: 'unknown'` and `retrySafe: false`. Either write may already have committed, including one on a different document. Other SDK clients have their own hosts.
+
+For each in-flight JSON-RPC request, `details.requestId` and `details.requestMethod` identify that request. `details.triggerRequestId`, `details.method`, and `details.timeoutMs` identify the request and watchdog budget that triggered the restart. These IDs are diagnostic and scoped to the client. During startup, calls waiting for `host.capabilities` share the handshake error and request ID. Their document requests have yet to be sent.
+
+Keep the session state. For a local document, inspect the recoverable working document. For a collaboration room, read the authoritative stored state with an authorized client after the old writer has stopped and outstanding updates have settled. If the original handle created the room, reopen it with `roomMode: 'join'`. If a handle returns `COLLABORATION_AUTH_REQUIRED`, reopen the same room using `client.open` with a fresh per-open credential. Reconcile each pending edit separately. Retry only work you can establish is still missing. An early read or another timeout leaves the outcome unknown.
 
 ### Batch many operations into one request
 

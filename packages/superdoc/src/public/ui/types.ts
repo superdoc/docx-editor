@@ -1339,7 +1339,8 @@ export interface TrackChangesHandle extends SnapshotSubscribable<TrackChangesSli
 export interface BookmarksHandle {
   /**
    * Reveal the start of a body bookmark and select its complete range in editing,
-   * suggesting or viewing mode. A collapsed range places a caret. Accepts an
+   * suggesting or viewing mode. A collapsed range places a caret; viewing mode
+   * paints it while its read-only text input has focus. Accepts an
    * exact name or the canonical BookmarkAddress returned by the Document API.
    * Name-only lookup requires a unique document-wide match; an explicit body
    * address scopes lookup to the body. Navigation is local in shared rooms.
@@ -1426,7 +1427,7 @@ export interface ContentControlsHandle extends SnapshotSubscribable<ContentContr
    * `'not-found'` (no such control in the loaded list), or `'not-reachable'`
    * (found, but its page couldn't be scrolled into view). Lock mode and
    * viewing mode never make it fail - placing the caret is selection, not
-   * mutation.
+   * mutation. Viewing mode paints the caret while its read-only text input has focus.
    */
   focus(input: {
     id: string;

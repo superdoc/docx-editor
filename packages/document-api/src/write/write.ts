@@ -140,16 +140,23 @@ export type TrackedRichContentMutationOptions = TrackedTextMutationOptions &
 export type TextMutationOptions = (MutationOptions & { author?: never; date?: never }) | TrackedTextMutationOptions;
 
 export type TrackedInsertionMutationOptions = TrackedRichContentMutationOptions & { revisionId?: string };
+export type TrackedDocInsertionMutationOptions = TrackedInsertionMutationOptions & {
+  trackedInsertionPolicy?: 'fold' | 'independent';
+};
 export type InsertionMutationOptions = TextMutationOptions | TrackedInsertionMutationOptions;
 
 export function assertTrackedInsertionSupported(
   adapter: { readonly supportsTrackedInsertionProvenance?: boolean },
   options: unknown,
   includeAttribution = false,
+  allowInsertionPolicy = false,
 ): void {
   if (!isRecord(options)) return;
+  if (options.trackedInsertionPolicy !== undefined && !allowInsertionPolicy)
+    throw new DocumentApiValidationError('INVALID_INPUT', 'trackedInsertionPolicy is supported only by doc.insert.');
   const requested =
     options.revisionId !== undefined ||
+    options.trackedInsertionPolicy !== undefined ||
     (includeAttribution && (options.author !== undefined || options.date !== undefined));
   if (requested && !adapter.supportsTrackedInsertionProvenance)
     throw new DocumentApiValidationError(
@@ -161,13 +168,29 @@ export function assertTrackedInsertionSupported(
 export function normalizeTrackedInsertionOptions(
   options?: unknown,
   supportCheckOperation?: 'insert',
-): RichContentMutationOptions | TrackedInsertionMutationOptions {
+): RichContentMutationOptions | TrackedDocInsertionMutationOptions {
   if (options !== undefined && !isRecord(options))
     throw new DocumentApiValidationError('INVALID_INPUT', 'Mutation options must be an object.');
-  const { revisionId, ...rest } = options ?? {};
+  const { revisionId, trackedInsertionPolicy, ...rest } = options ?? {};
   validateChangeMode(rest.changeMode);
   const changeMode = rest.changeMode === 'tracked' ? 'tracked' : 'direct';
-  const normalized = normalizeRichMutationOptions({ ...rest, changeMode }, supportCheckOperation);
+  const base = normalizeRichMutationOptions({ ...rest, changeMode }, supportCheckOperation);
+  if (
+    trackedInsertionPolicy !== undefined &&
+    (changeMode !== 'tracked' || (trackedInsertionPolicy !== 'fold' && trackedInsertionPolicy !== 'independent'))
+  )
+    throw new DocumentApiValidationError(
+      'INVALID_INPUT',
+      'trackedInsertionPolicy requires tracked insertion and must be fold or independent.',
+    );
+  const normalized: RichContentMutationOptions | TrackedDocInsertionMutationOptions =
+    trackedInsertionPolicy === undefined
+      ? base
+      : {
+          ...base,
+          changeMode: 'tracked' as const,
+          trackedInsertionPolicy,
+        };
   if (revisionId === undefined) return normalized;
   if (
     changeMode !== 'tracked' ||
@@ -280,6 +303,12 @@ export function normalizeMutationOptions(
   options?: MutationOptions | RichContentMutationOptions,
   supportCheckOperation?: 'insert' | 'replace',
 ): RichContentMutationOptions {
+  if (options && 'trackedInsertionPolicy' in options && options.trackedInsertionPolicy !== undefined) {
+    throw new DocumentApiValidationError(
+      'INVALID_INPUT',
+      'trackedInsertionPolicy requires tracked plain-text doc.insert.',
+    );
+  }
   if (
     options &&
     typeof options === 'object' &&

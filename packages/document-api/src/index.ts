@@ -471,7 +471,7 @@ import type {
   FieldRebuildOptions,
   MutationOptions,
   InsertionMutationOptions,
-  TrackedInsertionMutationOptions,
+  TrackedDocInsertionMutationOptions,
   RevisionGuardOptions,
   RichContentMutationOptions,
   TrackedRichContentMutationOptions,
@@ -1264,6 +1264,7 @@ export type {
   TrackedRichContentMutationOptions,
   TrackedTextMutationOptions,
   TrackedInsertionMutationOptions,
+  TrackedDocInsertionMutationOptions,
   InsertionMutationOptions,
   TextMutationOptions,
 } from './write/write.js';
@@ -2217,7 +2218,7 @@ export interface DocumentApiSurface {
    */
   insert(
     input: PlainTextInsertInput,
-    options: TrackedInsertionMutationOptions & OperationCancellation,
+    options: TrackedDocInsertionMutationOptions & OperationCancellation,
   ): SDMutationReceipt;
   insert(input: InsertInput, options: TrackedRichContentMutationOptions & OperationCancellation): SDMutationReceipt;
   insert(input: InsertInput, options?: RichContentMutationOptions & OperationCancellation): SDMutationReceipt;
@@ -2833,7 +2834,7 @@ export function createDocumentApi(adapters: DocumentApiAdapters): DocumentApi {
     },
     insert(
       input: InsertInput,
-      options?: (RichContentMutationOptions | TrackedInsertionMutationOptions) & OperationCancellation,
+      options?: (RichContentMutationOptions | TrackedDocInsertionMutationOptions) & OperationCancellation,
     ): SDMutationReceipt {
       return executeInsert(adapters.selectionMutation, adapters.write, input, options);
     },

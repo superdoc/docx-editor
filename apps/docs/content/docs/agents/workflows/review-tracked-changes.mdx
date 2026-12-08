@@ -73,3 +73,28 @@ Export the reviewed document as DOCX. Reopen it in Word or SuperDoc and verify t
 </Callout>
 
 The same query, target, mutation, and receipt contract works in both hosts. Read the [Document API mental model](/document-api/mental-model) for the boundary behind this workflow.
+
+## Independently reviewable insertions
+
+A tracked text insertion normally extends your own pending insertion when the caret is inside it or at its trailing edge. The returned tracked-change reference addresses that existing insertion. Accepting or rejecting it applies to the combined text.
+
+Use `trackedInsertionPolicy: 'independent'` on `doc.insert` when each SDK action represents a separately actionable finding:
+
+```ts
+const { receipt } = await doc.insert({
+  target: { kind: 'text', blockId, range: { start: offset, end: offset } },
+  value: 'A separate finding',
+  type: 'text',
+  changeMode: 'tracked',
+  trackedInsertionPolicy: 'independent',
+});
+const id = receipt.trackedChangeRefs[0].entityId;
+```
+
+The option applies to this operation only. It works when a new SDK session uses the same identified author. A leading, interior, or trailing insertion receives its own review identity, and either finding can be accepted or rejected first. An interior insertion can divide the surrounding revision into serialized fragments; those fragments retain the surrounding finding's logical identity.
+
+Omit the option, or set it to `'fold'`, to retain normal folding. The independent policy requires tracked mode, a collapsed text target and a single-paragraph plain-text value. It does not change replacement, deletion or native OOXML provenance semantics. `revisionId` continues to identify a raw Word revision and keeps its existing collision and overlap checks.
+
+A plain-text caret insert also stays separate when it touches a pending deletion by the same author. To insert within deleted text, use a collapsed selection with `coordinateSpace: 'tracked'`; the returned reference identifies the inserted text, and accepting or rejecting it leaves the deletion pending. Accepting or rejecting the deletion leaves the insertion pending. Visible coordinates place the caret at the deletion boundary because deleted characters have no visible width.
+
+The option belongs to `doc.insert` only. Range replacements, `doc.delete`, rich-text insertion, `create.paragraph`, and `clipboard.insert` do not accept it. Use the normal tracked options for deletion and replacement. A plain-text insertion at or inside a pending deletion is covered by the same per-call policy described above.

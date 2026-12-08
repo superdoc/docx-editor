@@ -7,7 +7,7 @@ import {
   assertTrackedInsertionSupported,
   normalizeTrackedInsertionOptions,
   type RichContentMutationOptions,
-  type InsertionMutationOptions,
+  type TrackedDocInsertionMutationOptions,
   type TrackedRichContentMutationOptions,
   type WriteAdapter,
 } from '../write/write.js';
@@ -319,13 +319,13 @@ export function executeInsert(
   selectionAdapter: SelectionMutationAdapter,
   writeAdapter: WriteAdapter,
   input: InsertInput,
-  options?: (RichContentMutationOptions | TrackedRichContentMutationOptions | InsertionMutationOptions) &
+  options?: (RichContentMutationOptions | TrackedRichContentMutationOptions | TrackedDocInsertionMutationOptions) &
     OperationCancellation,
 ): SDMutationReceipt {
   assertOperationCanStart(options);
   validateContentWriteHistoryOptions('insert', input, options);
   validateInsertInput(input);
-  assertTrackedInsertionSupported(writeAdapter, options);
+  assertTrackedInsertionSupported(writeAdapter, options, false, true);
   if (isOoxmlContentSource(input) && input.preserveRevisionIds && !writeAdapter.supportsPreservedRevisionIds)
     throw new DocumentApiValidationError(
       'CAPABILITY_UNAVAILABLE',

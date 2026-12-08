@@ -1486,13 +1486,15 @@ export type CommentActionResult =
 /** Width settings used when `ui.comments.layout` is `auto`. */
 export interface CommentsResponsiveConfig {
   /**
-   * Element whose width controls the layout. Pass an element or a CSS
+   * Element whose width controls the layout, including the 664 CSS pixel
+   * floor that moves `sidebar` threads inline. Pass an element or a CSS
    * selector. Defaults to the nearest measurable Editor ancestor.
    */
   target?: string | HTMLElement;
   /**
    * Switch from sidebar to inline below this width, in CSS pixels. When
    * omitted, SuperDoc derives the threshold from the document and sidebar.
+   * Threads render inline below 664 CSS pixels whatever this value is.
    */
   breakpoint?: number;
 }
@@ -1513,7 +1515,9 @@ export interface CommentsConfig {
   highlights?: boolean;
   /**
    * Where comment threads render (default: `'sidebar'`). `auto` uses the
-   * available width to choose between sidebar and inline.
+   * available width to choose between sidebar and inline. Below 664 CSS
+   * pixels of available width, `sidebar` and `auto` threads render inline,
+   * so the review UI fits a 320 CSS pixel viewport.
    */
   layout?: CommentsLayout;
   /** Optional width settings for the `auto` layout. */

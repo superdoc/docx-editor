@@ -55,6 +55,12 @@ Use `layout: 'auto'` to switch between sidebar and inline threads according to t
 `interaction.comments.level: 'write'` when people may participate in a thread but your application keeps the final
 resolve decision.
 
+The sidebar needs 344 CSS pixels beside the document. When the Editor has less than 664 CSS pixels of width, threads
+render inline even with `layout: 'sidebar'` or a smaller `responsive.breakpoint`. The review UI then fits a 320 pixel
+viewport, such as a 1280 pixel window at 400% zoom, without horizontal scrolling
+([WCAG 1.4.10 Reflow](https://www.w3.org/WAI/WCAG22/Understanding/reflow.html)). `getCommentsLayout()` reports
+`{ requested: 'sidebar', effective: 'inline' }` until the Editor is wide enough for the sidebar again.
+
 The comment level does not control tracked-change decisions. Configure those in
 [Track changes](/editor/track-changes).
 

@@ -14,14 +14,14 @@
       "name": "target",
       "type": "string | HTMLElement",
       "required": false,
-      "description": "Element whose width controls the layout. Pass an element or a CSS selector. Defaults to the nearest measurable Editor ancestor.",
+      "description": "Element whose width controls the layout, including the 664 CSS pixel floor that moves `sidebar` threads inline. Pass an element or a CSS selector. Defaults to the nearest measurable Editor ancestor.",
       "group": "other"
     },
     {
       "name": "breakpoint",
       "type": "number",
       "required": false,
-      "description": "Switch from sidebar to inline below this width, in CSS pixels. When omitted, SuperDoc derives the threshold from the document and sidebar.",
+      "description": "Switch from sidebar to inline below this width, in CSS pixels. When omitted, SuperDoc derives the threshold from the document and sidebar. Threads render inline below 664 CSS pixels whatever this value is.",
       "group": "other"
     }
   ]

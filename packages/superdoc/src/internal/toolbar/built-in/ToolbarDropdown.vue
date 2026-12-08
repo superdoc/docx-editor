@@ -561,6 +561,7 @@ onBeforeUnmount(() => {
 
 .toolbar-dropdown-menu {
   min-width: 80px;
+  max-width: calc(100vw - 16px);
   padding: 4px;
   border-radius: var(--sd-ui-radius, 6px);
   background: var(--sd-ui-dropdown-bg, #fff);
@@ -661,6 +662,10 @@ onBeforeUnmount(() => {
   cursor: default;
   background: transparent;
   color: inherit;
+}
+
+.toolbar-dropdown-option.sd-render > :deep(*) {
+  min-width: 0;
 }
 
 .toolbar-dropdown-option.sd-render:hover,

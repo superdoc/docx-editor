@@ -7,6 +7,9 @@ export const COMPACT_ANCHOR_SELECTOR = '[data-track-change-id], .superdoc-commen
 export const DEFAULT_COMMENTS_SIDEBAR_LANE_PX = 320;
 export const DEFAULT_COMMENTS_MIN_GUTTER_PX = 24;
 export const DEFAULT_DOCUMENT_VISIBLE_MIN_WIDTH_PX = 816;
+export const REFLOW_MIN_WIDTH_PX = 320;
+export const COMMENTS_SIDEBAR_MIN_WIDTH_PX =
+  REFLOW_MIN_WIDTH_PX + DEFAULT_COMMENTS_SIDEBAR_LANE_PX + DEFAULT_COMMENTS_MIN_GUTTER_PX;
 export const RIGHT_CLICK_COMMENT_SUPPRESS_MS = 250;
 export const DEFAULT_COMMENTS_LAYOUT = 'sidebar';
 export const VALID_COMMENTS_LAYOUTS = new Set<string>(['auto', 'sidebar', 'inline']);

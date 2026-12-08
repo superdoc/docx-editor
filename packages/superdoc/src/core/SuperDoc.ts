@@ -1364,7 +1364,10 @@ export class SuperDoc extends EventEmitter<SuperDocEventMap> {
     if (!isCommentsLayout(layout)) throw new RangeError('Invalid comments layout');
     if (this.#destroyed) return;
     const effective =
-      layout === 'auto' ? (this.#commentsLayoutResolver?.(layout) ?? this.#commentsLayout.value.effective) : layout;
+      layout === 'inline'
+        ? layout
+        : (this.#commentsLayoutResolver?.(layout) ??
+          (layout === 'auto' ? this.#commentsLayout.value.effective : layout));
     this.#publishCommentsLayout({ requested: layout, effective });
   }
 
@@ -1374,8 +1377,9 @@ export class SuperDoc extends EventEmitter<SuperDocEventMap> {
   }
 
   #setEffectiveCommentsLayout(effective: EffectiveCommentsLayout): void {
-    if (this.#commentsLayout.value.requested !== 'auto' || this.#destroyed) return;
-    this.#publishCommentsLayout({ requested: 'auto', effective });
+    const { requested } = this.#commentsLayout.value;
+    if (requested === 'inline' || this.#destroyed) return;
+    this.#publishCommentsLayout({ requested, effective });
   }
 
   #publishCommentsLayout(next: CommentsLayoutState): void {

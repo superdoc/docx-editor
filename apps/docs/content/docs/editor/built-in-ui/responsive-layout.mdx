@@ -48,6 +48,9 @@ const config = {
 
 `target` accepts a CSS selector or an `HTMLElement`. Below `breakpoint`, measured in CSS pixels, comments render inline.
 
+Below 664 CSS pixels, comments render inline with every layout, including the default `sidebar`. The 320 pixel sidebar
+would otherwise leave the document less than 320 pixels, the width WCAG 1.4.10 Reflow asks content to work at.
+
 ## Change the review layout at runtime
 
 Change comment and tracked-change placement without reopening the document:

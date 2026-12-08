@@ -549,6 +549,7 @@
         ".sd-find-replace__expander-icon",
         ".sd-find-replace__field",
         ".sd-find-replace__field--error",
+        ".sd-find-replace__field--replace",
         ".sd-find-replace__input",
         ".sd-find-replace__input--search",
         ".sd-find-replace__nav",

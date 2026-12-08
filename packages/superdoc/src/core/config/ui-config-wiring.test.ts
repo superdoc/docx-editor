@@ -646,10 +646,25 @@ describe('uiConfig reaches the runtime', () => {
         ).toStrictEqual({ requested: 'auto', effective: 'inline' });
       });
 
+      it('shows sidebar threads inline below the reflow floor', async () => {
+        expect(await commentsLayoutFor({ ui: { comments: { layout: 'sidebar' } } }, { selector: 663 })).toStrictEqual({
+          requested: 'sidebar',
+          effective: 'inline',
+        });
+        expect(await commentsLayoutFor({}, { selector: 320 })).toStrictEqual({
+          requested: 'sidebar',
+          effective: 'inline',
+        });
+        expect(await commentsLayoutFor({ ui: { comments: { layout: 'sidebar' } } }, { selector: 664 })).toStrictEqual({
+          requested: 'sidebar',
+          effective: 'sidebar',
+        });
+      });
+
       it('validates the canonical spelling the same way the legacy block is validated', async () => {
         expect(
           // @ts-expect-error 'bogus' is not a CommentsLayout and the normalizer drops it
-          await commentsLayoutFor({ ui: { comments: { layout: 'bogus' } } }, { selector: 300 }),
+          await commentsLayoutFor({ ui: { comments: { layout: 'bogus' } } }, { selector: 1300 }),
         ).toStrictEqual({ requested: 'sidebar', effective: 'sidebar' });
 
         const bad = normalizeUiConfig({ ui: { comments: { responsive: { breakpoint: -1 } } } });

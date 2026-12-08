@@ -53,7 +53,7 @@ const commentsPresentation = {
   ),
   layout: option(
     'layout',
-    'Place threads in a sidebar, inline with the document, or according to available width.',
+    'Place threads in a sidebar, inline with the document, or according to available width. Below 664 CSS pixels, threads render inline.',
     "'auto'",
     "'sidebar'",
   ),

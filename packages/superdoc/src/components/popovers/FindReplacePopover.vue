@@ -246,7 +246,7 @@ onMounted(() => {
 
     <div v-if="findReplace.showReplace.value && showReplaceControls" class="sd-find-replace__row">
       <span class="sd-find-replace__row-indent" aria-hidden="true"></span>
-      <div class="sd-find-replace__field">
+      <div class="sd-find-replace__field sd-find-replace__field--replace">
         <FormTextInput
           variant="bare"
           :model-value="findReplace.replaceText.value"
@@ -297,11 +297,14 @@ onMounted(() => {
   gap: var(--sd-ui-find-replace-gap, 6px);
   /* One-row layout: the field shares its row with the query toggles and nav,
      so it needs room to breathe before the query starts truncating. */
-  min-width: var(--sd-ui-find-replace-min-width, 380px);
+  min-width: min(var(--sd-ui-find-replace-min-width, 380px), 100%);
 }
 
+/* In a narrow surface the buttons wrap to a second line, so the query stays
+   visible next to the count and the toggles. */
 .sd-find-replace__row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--sd-ui-find-replace-gap, 6px);
 }
@@ -313,10 +316,13 @@ onMounted(() => {
 }
 
 /* The field carries the border; the input inside is naked so the count and
-   the query toggles sit visually inside the control. */
+   the query toggles sit visually inside the control. The field's basis is its
+   content, so the buttons wrap before the query loses its preferred width to
+   the count label and toggles. */
 .sd-find-replace__field {
-  flex: 1;
+  flex: 1 1 auto;
   min-width: 0;
+  max-width: 100%;
   display: flex;
   align-items: center;
   height: var(--sd-ui-find-replace-input-height, 32px);
@@ -328,6 +334,15 @@ onMounted(() => {
   transition:
     border-color 0.12s ease-out,
     box-shadow 0.12s ease-out;
+}
+
+/* Beside the expander, the field must fit next to it on the same line. */
+.sd-find-replace__btn--expander + .sd-find-replace__field {
+  max-width: calc(100% - var(--sd-ui-find-replace-expander-size, 24px) - var(--sd-ui-find-replace-gap, 6px));
+}
+
+.sd-find-replace__field--replace {
+  flex-basis: min(112px, 100% - 30px);
 }
 
 .sd-find-replace__field:focus-within {
@@ -352,7 +367,8 @@ onMounted(() => {
 }
 
 .sd-find-replace__input {
-  flex: 1;
+  flex: 1 1 auto;
+  width: 80px;
   min-width: 0;
   height: 100%;
   padding: 0;
@@ -401,6 +417,7 @@ onMounted(() => {
   align-items: center;
   gap: var(--sd-ui-find-replace-nav-gap, 2px);
   flex-shrink: 0;
+  margin-left: auto;
 }
 
 .sd-find-replace__nav--actions {

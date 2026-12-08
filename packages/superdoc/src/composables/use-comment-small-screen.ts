@@ -1,6 +1,7 @@
 import { onBeforeUnmount, ref, type Ref } from 'vue';
 import { findEditorContainer, isMeasurableElement, measureElementWidth } from '../helpers/editor-container.js';
 import {
+  COMMENTS_SIDEBAR_MIN_WIDTH_PX,
   DEFAULT_COMMENTS_LAYOUT,
   DEFAULT_COMMENTS_MIN_GUTTER_PX,
   DEFAULT_COMMENTS_SIDEBAR_LANE_PX,
@@ -135,9 +136,10 @@ export function useCommentSmallScreen({
 
     const commentsConfig = commentsModuleConfig.value;
     const layout = requestedLayout ?? commentsConfig?.layout ?? DEFAULT_COMMENTS_LAYOUT;
-    if (layout === 'sidebar') return false;
     if (layout === 'inline') return true;
-    if (!(width > 0)) return fallback;
+    if (!(width > 0)) return layout === 'sidebar' ? false : fallback;
+    if (width < COMMENTS_SIDEBAR_MIN_WIDTH_PX) return true;
+    if (layout === 'sidebar') return false;
 
     const configuredBreakpoint = commentsConfig?.responsive?.breakpoint;
     if (isValidCompactBreakpoint(configuredBreakpoint)) {

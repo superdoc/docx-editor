@@ -35,7 +35,7 @@
       "name": "layout",
       "type": "\"auto\" | \"inline\" | \"sidebar\"",
       "required": false,
-      "description": "Where comment threads render (default: `'sidebar'`). `auto` uses the available width to choose between sidebar and inline.",
+      "description": "Where comment threads render (default: `'sidebar'`). `auto` uses the available width to choose between sidebar and inline. Below 664 CSS pixels of available width, `sidebar` and `auto` threads render inline, so the review UI fits a 320 CSS pixel viewport.",
       "group": "other"
     },
     {

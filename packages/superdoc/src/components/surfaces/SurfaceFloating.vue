@@ -174,8 +174,9 @@ onBeforeUnmount(() => {
 .sd-surface-floating {
   position: absolute;
   z-index: var(--sd-ui-surface-z-index, 100);
+  box-sizing: border-box;
   width: var(--sd-ui-floating-width, 360px);
-  max-width: var(--sd-ui-floating-max-width, 480px);
+  max-width: min(var(--sd-ui-floating-max-width, 480px), calc(100% - 2 * var(--sd-ui-floating-edge-offset, 16px)));
   max-height: var(--sd-ui-floating-max-height, min(60vh, calc(100% - 32px)));
   background: var(--sd-ui-surface-bg);
   border: 1px solid var(--sd-ui-surface-border);

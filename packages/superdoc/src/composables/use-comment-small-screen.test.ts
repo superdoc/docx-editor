@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach, type Mock } from 'vite
 import { defineComponent, h, ref, type Ref } from 'vue';
 import { mount } from '@vue/test-utils';
 import {
+  COMMENTS_SIDEBAR_MIN_WIDTH_PX,
   DEFAULT_COMMENTS_MIN_GUTTER_PX,
   DEFAULT_COMMENTS_SIDEBAR_LANE_PX,
   DEFAULT_DOCUMENT_VISIBLE_MIN_WIDTH_PX,
@@ -94,6 +95,53 @@ describe('useCommentSmallScreen', () => {
 
     state.recalculateCompactCommentsMode();
 
+    expect(state.isCompactCommentsMode.value).toBe(false);
+    wrapper.unmount();
+  });
+
+  it('keeps the sidebar only while the document beside it keeps 320 CSS pixels', () => {
+    expect(COMMENTS_SIDEBAR_MIN_WIDTH_PX).toBe(320 + DEFAULT_COMMENTS_SIDEBAR_LANE_PX + DEFAULT_COMMENTS_MIN_GUTTER_PX);
+    commentsModuleConfig.value = { layout: 'sidebar' };
+    const { api: state, wrapper } = mountComposable();
+
+    setClientWidth(parent, COMMENTS_SIDEBAR_MIN_WIDTH_PX);
+    state.recalculateCompactCommentsMode();
+    expect(state.isCompactCommentsMode.value).toBe(false);
+
+    setClientWidth(parent, COMMENTS_SIDEBAR_MIN_WIDTH_PX - 1);
+    state.recalculateCompactCommentsMode();
+    expect(state.isCompactCommentsMode.value).toBe(true);
+
+    setClientWidth(parent, 320);
+    state.recalculateCompactCommentsMode();
+    expect(state.isCompactCommentsMode.value).toBe(true);
+
+    setClientWidth(parent, 1200);
+    state.recalculateCompactCommentsMode();
+    expect(state.isCompactCommentsMode.value).toBe(false);
+    wrapper.unmount();
+  });
+
+  it('keeps the sidebar when the width cannot be measured', () => {
+    commentsModuleConfig.value = { layout: 'sidebar' };
+    setClientWidth(parent, 0);
+    setRectWidth(parent, 0);
+    const { api: state, wrapper } = mountComposable();
+
+    expect(state.resolveCompactCommentsMode(undefined, true)).toBe(false);
+    wrapper.unmount();
+  });
+
+  it('applies the reflow floor under a narrower configured breakpoint', () => {
+    commentsModuleConfig.value = { layout: 'auto', responsive: { breakpoint: 500 } };
+    const { api: state, wrapper } = mountComposable();
+
+    setClientWidth(parent, 600);
+    state.recalculateCompactCommentsMode();
+    expect(state.isCompactCommentsMode.value).toBe(true);
+
+    setClientWidth(parent, 700);
+    state.recalculateCompactCommentsMode();
     expect(state.isCompactCommentsMode.value).toBe(false);
     wrapper.unmount();
   });

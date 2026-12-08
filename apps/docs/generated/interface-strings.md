@@ -255,6 +255,17 @@
 
 | Key | English | Placeholders | Plural |
 | --- | --- | --- | --- |
+| `editor.sectionBreak` | Section Break |  |  |
+| `editor.deletedPageBreak` | Deleted page break |  |  |
+| `editor.inlineContent` | Inline content |  |  |
+| `editor.structuredContent` | Structured content |  |  |
+| `editor.emptyControlPlaceholder` | Click or tap here to enter text |  |  |
+| `editor.imageUnavailable` | Image could not be displayed |  |  |
+| `editor.chartNoData` | No chart data |  |  |
+| `editor.chartUnsupported` | Chart: {type} | `{type}` |  |
+| `editor.chartUnavailable` | Chart unavailable: {label} | `{label}` |  |
+| `editor.chartTooComplex` | Unable to display this chart |  |  |
+| `editor.chartTooLarge` | Chart too large |  |  |
 | `editor.lineBreak` | Line break |  |  |
 | `editor.invalidLink` | Invalid link - not clickable |  |  |
 | `editor.externalLink` | {text} - external link | `{text}` |  |

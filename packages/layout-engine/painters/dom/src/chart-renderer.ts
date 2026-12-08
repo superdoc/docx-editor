@@ -1,3 +1,4 @@
+import { formatUiMessage } from '@superdoc/common/helpers/format-ui-message';
 import type { ChartModel, ChartSeriesData, DrawingGeometry, RenderPlaceholder } from '@superdoc/contracts';
 import { applyRenderPlaceholderSemantics } from './images/render-placeholder.js';
 
@@ -20,11 +21,21 @@ const SVG_NS = 'http://www.w3.org/2000/svg';
 const CHART_PADDING = { top: 30, right: 20, bottom: 50, left: 60 };
 const VALUE_TICK_COUNT = 5;
 
+type ChartPlaceholderUi = {
+  noData: string;
+  unsupported: string;
+  unavailable: string;
+  tooComplex: string;
+  tooLarge: string;
+  lang?: string;
+};
+
 export function createChartElement(
   doc: Document,
   chartData: ChartModel | undefined,
   geometry: DrawingGeometry,
   placeholder?: RenderPlaceholder,
+  ui?: ChartPlaceholderUi,
 ): HTMLElement {
   const container = doc.createElement('div');
   container.classList.add('superdoc-chart');
@@ -33,53 +44,65 @@ export function createChartElement(
   container.style.position = 'relative';
 
   if (!chartData || !chartData.series?.length) {
-    return createChartPlaceholder(doc, container, 'No chart data', placeholder);
+    return createChartPlaceholder(doc, container, ui?.noData ?? 'No chart data', placeholder, ui);
   }
 
   if (chartData.chartType === 'barChart') {
-    return renderBarChart(doc, container, chartData, geometry);
+    return renderBarChart(doc, container, chartData, geometry, ui);
   }
   if (chartData.chartType === 'lineChart') {
-    return renderLineChart(doc, container, chartData, geometry);
+    return renderLineChart(doc, container, chartData, geometry, ui);
   }
   if (chartData.chartType === 'stockChart') {
-    return renderLineChart(doc, container, chartData, geometry);
+    return renderLineChart(doc, container, chartData, geometry, ui);
   }
   if (chartData.chartType === 'areaChart') {
-    return renderAreaChart(doc, container, chartData, geometry);
+    return renderAreaChart(doc, container, chartData, geometry, ui);
   }
   if (chartData.chartType === 'scatterChart') {
-    return renderScatterChart(doc, container, chartData, geometry);
+    return renderScatterChart(doc, container, chartData, geometry, ui);
   }
   if (chartData.chartType === 'bubbleChart') {
-    return renderBubbleChart(doc, container, chartData, geometry);
+    return renderBubbleChart(doc, container, chartData, geometry, ui);
   }
   if (chartData.chartType === 'radarChart') {
-    return renderRadarChart(doc, container, chartData, geometry);
+    return renderRadarChart(doc, container, chartData, geometry, ui);
   }
   if (chartData.chartType === 'pieChart') {
-    return renderPieChart(doc, container, chartData, geometry);
+    return renderPieChart(doc, container, chartData, geometry, ui);
   }
   if (chartData.chartType === 'doughnutChart') {
-    return renderDoughnutChart(doc, container, chartData, geometry);
+    return renderDoughnutChart(doc, container, chartData, geometry, ui);
   }
   if (chartData.chartType === 'ofPieChart') {
-    return renderPieChart(doc, container, chartData, geometry);
+    return renderPieChart(doc, container, chartData, geometry, ui);
   }
 
-  return createChartPlaceholder(doc, container, `Chart: ${chartData.chartType}`);
+  return createChartPlaceholder(
+    doc,
+    container,
+    (ui ? formatUiMessage(ui.unsupported, { type: chartData.chartType }, ui.lang ?? 'en') : undefined) ??
+      `Chart: ${chartData.chartType}`,
+    undefined,
+    ui,
+  );
 }
 
 export function createChartPlaceholder(
   doc: Document,
   container: HTMLElement,
   label: string,
-  placeholder: RenderPlaceholder = {
-    diagnosticIds: ['render.chart-not-supported'],
-    accessibleName: `Chart unavailable: ${label}`,
-  },
+  placeholder?: RenderPlaceholder,
+  ui?: ChartPlaceholderUi,
 ): HTMLElement {
-  applyRenderPlaceholderSemantics(container, placeholder);
+  applyRenderPlaceholderSemantics(
+    container,
+    placeholder ?? {
+      diagnosticIds: ['render.chart-not-supported'],
+      accessibleName:
+        (ui ? formatUiMessage(ui.unavailable, { label }, ui.lang ?? 'en') : undefined) ?? `Chart unavailable: ${label}`,
+    },
+  );
   container.style.display = 'flex';
   container.style.alignItems = 'center';
   container.style.justifyContent = 'center';
@@ -96,6 +119,10 @@ export function createChartPlaceholder(
 
   const text = doc.createElement('span');
   text.textContent = label;
+  if (ui?.lang) {
+    text.lang = ui.lang;
+    if (!placeholder) container.lang = ui.lang;
+  }
   container.appendChild(text);
 
   return container;
@@ -692,19 +719,26 @@ function renderScatterChart(
   container: HTMLElement,
   chart: ChartModel,
   geometry: DrawingGeometry,
+  ui?: ChartPlaceholderUi,
 ): HTMLElement {
   const { width, height } = geometry;
   const { series, truncated } = applyGuardrails(chart);
   const pointsBySeries = series.map(toXYPoints);
   const allPoints = pointsBySeries.flat();
   if (allPoints.length === 0) {
-    return createChartPlaceholder(doc, container, 'No chart data');
+    return createChartPlaceholder(doc, container, ui?.noData ?? 'No chart data', undefined, ui);
   }
 
   const hasLegend = chart.legendPosition !== undefined;
   const estimated = estimateScatterBubbleElements(pointsBySeries, hasLegend);
   if (estimated > SVG_ELEMENT_BUDGET) {
-    return createChartPlaceholder(doc, container, `Chart too complex for inline rendering (${estimated} elements)`);
+    return createChartPlaceholder(
+      doc,
+      container,
+      ui?.tooComplex ?? `Chart too complex for inline rendering (${estimated} elements)`,
+      undefined,
+      ui,
+    );
   }
 
   const layout = toXYLayout(width, height, allPoints, false);
@@ -748,19 +782,26 @@ function renderBubbleChart(
   container: HTMLElement,
   chart: ChartModel,
   geometry: DrawingGeometry,
+  ui?: ChartPlaceholderUi,
 ): HTMLElement {
   const { width, height } = geometry;
   const { series, truncated } = applyGuardrails(chart);
   const pointsBySeries = series.map(toXYPoints);
   const allPoints = pointsBySeries.flat();
   if (allPoints.length === 0) {
-    return createChartPlaceholder(doc, container, 'No chart data');
+    return createChartPlaceholder(doc, container, ui?.noData ?? 'No chart data', undefined, ui);
   }
 
   const hasLegend = chart.legendPosition !== undefined;
   const estimated = estimateScatterBubbleElements(pointsBySeries, hasLegend);
   if (estimated > SVG_ELEMENT_BUDGET) {
-    return createChartPlaceholder(doc, container, `Chart too complex for inline rendering (${estimated} elements)`);
+    return createChartPlaceholder(
+      doc,
+      container,
+      ui?.tooComplex ?? `Chart too complex for inline rendering (${estimated} elements)`,
+      undefined,
+      ui,
+    );
   }
 
   const layout = toXYLayout(width, height, allPoints, false);
@@ -820,6 +861,7 @@ function renderRadarChart(
   container: HTMLElement,
   chart: ChartModel,
   geometry: DrawingGeometry,
+  ui?: ChartPlaceholderUi,
 ): HTMLElement {
   const { width, height } = geometry;
   const { series, truncated } = applyGuardrails(chart);
@@ -828,7 +870,13 @@ function renderRadarChart(
   const hasLegend = chart.legendPosition !== undefined;
   const estimated = estimateRadarElements(series, categoryCount, hasLegend);
   if (estimated > SVG_ELEMENT_BUDGET) {
-    return createChartPlaceholder(doc, container, `Chart too complex for inline rendering (${estimated} elements)`);
+    return createChartPlaceholder(
+      doc,
+      container,
+      ui?.tooComplex ?? `Chart too complex for inline rendering (${estimated} elements)`,
+      undefined,
+      ui,
+    );
   }
 
   const allValues = series.flatMap((oneSeries) => oneSeries.values).filter((value) => Number.isFinite(value));
@@ -1061,20 +1109,21 @@ function renderPieChart(
   container: HTMLElement,
   chart: ChartModel,
   geometry: DrawingGeometry,
+  ui?: ChartPlaceholderUi,
 ): HTMLElement {
   const series = chart.series[0];
   if (!series) {
-    return createChartPlaceholder(doc, container, 'No chart data');
+    return createChartPlaceholder(doc, container, ui?.noData ?? 'No chart data', undefined, ui);
   }
 
   const { slices, truncated } = normalizePieSlices(series);
   const total = slices.reduce((sum, slice) => sum + slice.value, 0);
   if (total <= 0) {
-    return createChartPlaceholder(doc, container, 'No chart data');
+    return createChartPlaceholder(doc, container, ui?.noData ?? 'No chart data', undefined, ui);
   }
 
   if (slices.length * 3 > SVG_ELEMENT_BUDGET) {
-    return createChartPlaceholder(doc, container, 'Chart too large');
+    return createChartPlaceholder(doc, container, ui?.tooLarge ?? 'Chart too large', undefined, ui);
   }
 
   const { width, height } = geometry;
@@ -1126,6 +1175,7 @@ function renderLineChart(
   container: HTMLElement,
   chart: ChartModel,
   geometry: DrawingGeometry,
+  ui?: ChartPlaceholderUi,
 ): HTMLElement {
   const { width, height } = geometry;
   const { series, truncated } = applyGuardrails(chart);
@@ -1133,7 +1183,13 @@ function renderLineChart(
   const hasLegend = chart.legendPosition !== undefined;
   const estimated = estimateLineAreaElements(series, categories, hasLegend, true);
   if (estimated > SVG_ELEMENT_BUDGET) {
-    return createChartPlaceholder(doc, container, `Chart too complex for inline rendering (${estimated} elements)`);
+    return createChartPlaceholder(
+      doc,
+      container,
+      ui?.tooComplex ?? `Chart too complex for inline rendering (${estimated} elements)`,
+      undefined,
+      ui,
+    );
   }
 
   const layout = toCartesianLayout(width, height, series, false);
@@ -1192,6 +1248,7 @@ function renderAreaChart(
   container: HTMLElement,
   chart: ChartModel,
   geometry: DrawingGeometry,
+  ui?: ChartPlaceholderUi,
 ): HTMLElement {
   const { width, height } = geometry;
   const { series, truncated } = applyGuardrails(chart);
@@ -1199,7 +1256,13 @@ function renderAreaChart(
   const hasLegend = chart.legendPosition !== undefined;
   const estimated = estimateLineAreaElements(series, categories, hasLegend, false) + series.length;
   if (estimated > SVG_ELEMENT_BUDGET) {
-    return createChartPlaceholder(doc, container, `Chart too complex for inline rendering (${estimated} elements)`);
+    return createChartPlaceholder(
+      doc,
+      container,
+      ui?.tooComplex ?? `Chart too complex for inline rendering (${estimated} elements)`,
+      undefined,
+      ui,
+    );
   }
 
   const layout = toCartesianLayout(width, height, series, true);
@@ -1310,20 +1373,21 @@ function renderDoughnutChart(
   container: HTMLElement,
   chart: ChartModel,
   geometry: DrawingGeometry,
+  ui?: ChartPlaceholderUi,
 ): HTMLElement {
   const series = chart.series[0];
   if (!series) {
-    return createChartPlaceholder(doc, container, 'No chart data');
+    return createChartPlaceholder(doc, container, ui?.noData ?? 'No chart data', undefined, ui);
   }
 
   const { slices, truncated } = normalizePieSlices(series);
   const total = slices.reduce((sum, slice) => sum + slice.value, 0);
   if (total <= 0) {
-    return createChartPlaceholder(doc, container, 'No chart data');
+    return createChartPlaceholder(doc, container, ui?.noData ?? 'No chart data', undefined, ui);
   }
 
   if (slices.length * 3 > SVG_ELEMENT_BUDGET) {
-    return createChartPlaceholder(doc, container, 'Chart too large');
+    return createChartPlaceholder(doc, container, ui?.tooLarge ?? 'Chart too large', undefined, ui);
   }
 
   const { width, height } = geometry;
@@ -1384,6 +1448,7 @@ function renderBarChart(
   container: HTMLElement,
   chart: ChartModel,
   geometry: DrawingGeometry,
+  ui?: ChartPlaceholderUi,
 ): HTMLElement {
   const { width, height } = geometry;
   const { series, truncated } = applyGuardrails(chart);
@@ -1393,7 +1458,13 @@ function renderBarChart(
 
   const estimated = estimateSvgElements(series, categories, hasLegend);
   if (estimated > SVG_ELEMENT_BUDGET) {
-    return createChartPlaceholder(doc, container, `Chart too complex for inline rendering (${estimated} elements)`);
+    return createChartPlaceholder(
+      doc,
+      container,
+      ui?.tooComplex ?? `Chart too complex for inline rendering (${estimated} elements)`,
+      undefined,
+      ui,
+    );
   }
 
   const svg = doc.createElementNS(SVG_NS, 'svg');

@@ -4642,6 +4642,7 @@
     "default": null,
     "deprecated": null,
     "readBy": [
+      "engine",
       "package",
       "shared"
     ]
@@ -6615,6 +6616,7 @@
     "default": "rgba(255, 150, 0, 0.6)",
     "deprecated": null,
     "readBy": [
+      "engine",
       "package"
     ]
   },
@@ -6625,6 +6627,7 @@
     "default": "rgba(255, 213, 0, 0.4)",
     "deprecated": null,
     "readBy": [
+      "engine",
       "package"
     ]
   },
@@ -6745,6 +6748,7 @@
     "default": "var(--sd-ui-action)",
     "deprecated": null,
     "readBy": [
+      "engine",
       "package",
       "shared"
     ]
@@ -6756,6 +6760,7 @@
     "default": "#ffffff",
     "deprecated": null,
     "readBy": [
+      "engine",
       "package",
       "shared"
     ]
@@ -6767,6 +6772,7 @@
     "default": "var(--sd-ui-selection-color)",
     "deprecated": null,
     "readBy": [
+      "engine",
       "package",
       "shared"
     ]

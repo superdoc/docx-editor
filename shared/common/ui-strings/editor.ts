@@ -1,4 +1,16 @@
 export const editor = {
+  sectionBreak: 'Section Break',
+  deletedPageBreak: 'Deleted page break',
+  inlineContent: 'Inline content',
+  structuredContent: 'Structured content',
+  emptyControlPlaceholder: 'Click or tap here to enter text',
+  imageUnavailable: 'Image could not be displayed',
+  chartNoData: 'No chart data',
+  chartUnsupported: 'Chart: {type}',
+  chartUnavailable: 'Chart unavailable: {label}',
+  chartTooComplex: 'Unable to display this chart',
+  chartTooLarge: 'Chart too large',
+
   lineBreak: 'Line break',
   invalidLink: 'Invalid link - not clickable',
   externalLink: '{text} - external link',

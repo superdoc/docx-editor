@@ -1,6 +1,18 @@
 import type { editor as english } from '@superdoc/common/ui-strings/editor';
 
 export const editor = {
+  sectionBreak: 'Quebra de seção',
+  deletedPageBreak: 'Quebra de página excluída',
+  inlineContent: 'Conteúdo em linha',
+  structuredContent: 'Conteúdo estruturado',
+  emptyControlPlaceholder: 'Clique ou toque aqui para inserir o texto',
+  imageUnavailable: 'Não foi possível exibir a imagem',
+  chartNoData: 'Sem dados de gráfico',
+  chartUnsupported: 'Gráfico: {type}',
+  chartUnavailable: 'Gráfico indisponível: {label}',
+  chartTooComplex: 'O gráfico é complexo demais para ser exibido',
+  chartTooLarge: 'Gráfico muito grande',
+
   lineBreak: 'Quebra de linha',
   invalidLink: 'Link inválido: não é clicável',
   externalLink: '{text} - link externo',

@@ -219,6 +219,7 @@ function handleKeydown(event: KeyboardEvent) {
 }
 
 .sd-ai-writer__input {
+  background: var(--sd-ui-dropdown-bg, #fff);
   width: 100%;
   min-height: 76px;
   resize: vertical;

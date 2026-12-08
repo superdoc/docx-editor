@@ -1,3 +1,47 @@
+editor.sectionBreak
+  en:    Section Break
+  pt-BR: Quebra de seção
+  es:    Salto de sección
+editor.deletedPageBreak
+  en:    Deleted page break
+  pt-BR: Quebra de página excluída
+  es:    Salto de página eliminado
+editor.inlineContent
+  en:    Inline content
+  pt-BR: Conteúdo em linha
+  es:    Contenido en línea
+editor.structuredContent
+  en:    Structured content
+  pt-BR: Conteúdo estruturado
+  es:    Contenido estructurado
+editor.emptyControlPlaceholder
+  en:    Click or tap here to enter text
+  pt-BR: Clique ou toque aqui para inserir o texto
+  es:    Haga clic o pulse aquí para escribir texto
+editor.imageUnavailable
+  en:    Image could not be displayed
+  pt-BR: Não foi possível exibir a imagem
+  es:    No se pudo mostrar la imagen
+editor.chartNoData
+  en:    No chart data
+  pt-BR: Sem dados de gráfico
+  es:    No hay datos del gráfico
+editor.chartUnsupported
+  en:    Chart: {type}
+  pt-BR: Gráfico: {type}
+  es:    Gráfico: {type}
+editor.chartUnavailable
+  en:    Chart unavailable: {label}
+  pt-BR: Gráfico indisponível: {label}
+  es:    Gráfico no disponible: {label}
+editor.chartTooComplex
+  en:    Unable to display this chart
+  pt-BR: O gráfico é complexo demais para ser exibido
+  es:    El gráfico es demasiado complejo para mostrarse
+editor.chartTooLarge
+  en:    Chart too large
+  pt-BR: Gráfico muito grande
+  es:    Gráfico demasiado grande
 editor.lineBreak
   en:    Line break
   pt-BR: Quebra de linha

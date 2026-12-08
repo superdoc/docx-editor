@@ -56,21 +56,15 @@ export const ratingColumns: readonly { key: RatingKey; label: string; descriptio
   },
 ];
 
-export const ratingCallout: readonly { key: RatingKey; label: string; text: string }[] = [
-  {
-    key: 'rendering',
-    label: 'Editor rendering',
-    text: 'SuperDoc’s Editor renders DOCX files directly from OOXML, with no HTML conversion step.',
-  },
-  { key: 'ui', label: 'Built-in UI editing', text: 'Use SuperDoc’s Built-in UI for everyday editing.' },
-  {
-    key: 'api',
-    label: 'Programmatic editing',
-    text: 'On top of the [Document API](/document-api/reference), you can build your own [Custom UI](/editor/custom-ui/overview) with advanced actions.',
-  },
-];
+export const ratingSummaryText: Record<RatingKey, string> = {
+  rendering:
+    'The SuperDoc DOCX Editor displays the document feature from the DOCX as MS Word does. It renders directly from OOXML, with no HTML conversion step.',
+  ui: 'Beyond display, people can update the document feature with SuperDoc’s Built-in UI (e.g., default toolbar, menus, and panels). The Built-in UI is for everyday editing.',
+  api: 'Document features can be programmatically read and updated through the [Document API](/document-api/reference). This enables full [UI Customization](/editor/custom-ui/overview) and browser or server-side headless control of the DOCX ([CLI, SDKs](/resources/how-superdoc-works#choose-an-execution-surface)).',
+  roundtrip: 'The document feature survives import, export, and opens as intended in MS Word.',
+};
 
-export const calloutParts = (text: string) => descriptionParts(text);
+export const summaryTextParts = (text: string) => descriptionParts(text);
 
 export const demoSources: Record<DemoKind, string> = {
   docs: 'Interactive docs demo',
@@ -138,6 +132,45 @@ export const compatibilityRows: readonly CompatibilityRow[] = data.rows.map((row
 
 export const compatibilitySections: readonly string[] = [...new Set(compatibilityRows.map((row) => row.section))];
 
+export type RatingSummary = {
+  counts: Record<Rating, number>;
+  applicable: number;
+  supportedPercent: number;
+  fullPercent: number;
+};
+
+function summarize(values: readonly Rating[]): RatingSummary {
+  const counts: Record<Rating, number> = { Full: 0, Partial: 0, 'Not yet': 0, 'N/A': 0 };
+  for (const value of values) counts[value] += 1;
+  const applicable = values.length - counts['N/A'];
+  const percent = (count: number) => (applicable === 0 ? 0 : Math.round((100 * count) / applicable));
+  return {
+    counts,
+    applicable,
+    supportedPercent: percent(counts.Full + counts.Partial),
+    fullPercent: percent(counts.Full),
+  };
+}
+
+const ratingsIn = (key: RatingKey) => compatibilityRows.map((row) => row.ratings[key]);
+
+export const compatibilitySummary: {
+  features: number;
+  sections: number;
+  columns: Record<RatingKey, RatingSummary>;
+  overall: RatingSummary;
+} = {
+  features: compatibilityRows.length,
+  sections: compatibilitySections.length,
+  columns: {
+    rendering: summarize(ratingsIn('rendering')),
+    ui: summarize(ratingsIn('ui')),
+    api: summarize(ratingsIn('api')),
+    roundtrip: summarize(ratingsIn('roundtrip')),
+  },
+  overall: summarize(ratingColumns.flatMap((column) => ratingsIn(column.key))),
+};
+
 export type CompatibilityTestDocument = { docx: string; wordImages: readonly string[] };
 
 export const testDocuments: ReadonlyMap<string, CompatibilityTestDocument> = new Map(
@@ -165,6 +198,17 @@ export function renderWordCompatibilityMarkdown() {
       );
     return [`### ${section}`, '', header, divider, ...rows, ''].join('\n');
   });
-  const callout = ratingCallout.map((item) => `- **${item.label}:** ${item.text}`);
-  return ['> **Interactive table: Word compatibility**', '', ...callout, '', ...sections].join('\n');
+  const { features, overall, columns } = compatibilitySummary;
+  const summaryRow = (label: string, summary: RatingSummary) =>
+    `| ${label} | ${ratings.map((rating) => summary.counts[rating]).join(' | ')} | ${summary.supportedPercent}% |`;
+  const summary = [
+    `${overall.supportedPercent}% of ratings are Full or Partial across ${features} Word features in ${compatibilitySections.length} areas, and ${overall.fullPercent}% are Full. Percentages leave out ratings marked N/A.`,
+    '',
+    `| Rating column | ${ratings.join(' | ')} | Full or Partial |`,
+    `| --- | ${ratings.map(() => '---').join(' | ')} | --- |`,
+    ...ratingColumns.map((column) => summaryRow(column.label, columns[column.key])),
+    summaryRow('All ratings', overall),
+  ];
+  const meanings = ratingColumns.map((column) => `- **${column.label}:** ${ratingSummaryText[column.key]}`);
+  return ['> **Interactive table: Word compatibility**', '', ...summary, '', ...meanings, '', ...sections].join('\n');
 }

@@ -1,7 +1,6 @@
 'use client';
 
 import { ArrowDown, ArrowUp, ArrowUpDown, ChevronDown, Columns2, Funnel, Search } from 'lucide-react';
-import Link from 'next/link';
 import {
   createElement,
   useCallback,
@@ -15,12 +14,10 @@ import {
 } from 'react';
 import {
   allSectionsIcon,
-  calloutParts,
   columnIcons,
   compatibilityRows,
   compatibilitySections,
   demoSources,
-  ratingCallout,
   ratingColumns,
   ratings,
   ratingSlugs,
@@ -35,6 +32,7 @@ import {
 } from '@/lib/word-compatibility';
 import { isRecord } from '@/lib/object-guards';
 import { ShapeIcon } from './word-compatibility-icon';
+import { WordCompatibilitySummary } from './word-compatibility-summary';
 import { WordCompatibilityTestDocDialog } from './word-compatibility-test-doc-dialog';
 
 type Sort = 'ascending' | 'descending' | null;
@@ -50,36 +48,6 @@ const sortIcons = { ascending: ArrowUp, descending: ArrowDown, none: ArrowUpDown
 
 function visitorSavesData(): boolean {
   return 'connection' in navigator && isRecord(navigator.connection) && navigator.connection.saveData === true;
-}
-
-function RatingCallout() {
-  return (
-    <aside aria-label='How the rating columns map to SuperDoc' className='sd-wordcompat-callout'>
-      {ratingCallout.map((item) => {
-        return (
-          <div className='sd-wordcompat-callout-item' key={item.key}>
-            <span aria-hidden='true' className='sd-wordcompat-callout-icon'>
-              <ShapeIcon shapes={columnIcons[item.key]} size={16} />
-            </span>
-            <div>
-              <p className='sd-wordcompat-callout-label'>{item.label}</p>
-              <p>
-                {calloutParts(item.text).map((part, index) =>
-                  part.kind === 'text' ? (
-                    part.text
-                  ) : (
-                    <Link href={part.url} key={index}>
-                      {part.text}
-                    </Link>
-                  ),
-                )}
-              </p>
-            </div>
-          </div>
-        );
-      })}
-    </aside>
-  );
 }
 
 function RatingFilter({
@@ -426,6 +394,21 @@ export function WordCompatibilityTable() {
   const setFilter = (key: RatingKey, value: string) =>
     setFilters((current) => ({ ...current, [key]: ratings.find((rating) => rating === value) }));
 
+  const controlsRef = useRef<HTMLDivElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const headRef = useRef<HTMLTableSectionElement>(null);
+  const toggleFilter = (key: RatingKey, rating: Rating) => {
+    const turningOn = filters[key] !== rating;
+    setFilters((current) => ({ ...current, [key]: turningOn ? rating : undefined }));
+    const tableTop = scrollRef.current?.getBoundingClientRect().top;
+    const headerHeight = headRef.current?.getBoundingClientRect().height ?? 0;
+    if (!turningOn || tableTop === undefined || tableTop + headerHeight < window.innerHeight) return;
+    controlsRef.current?.scrollIntoView({
+      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+      block: 'start',
+    });
+  };
+
   const rowsBySection = useMemo(
     () => compatibilitySections.map((name) => ({ name, rows: visibleRows.filter((row) => row.section === name) })),
     [visibleRows],
@@ -473,8 +456,8 @@ export function WordCompatibilityTable() {
 
   return (
     <div data-docs-demo='WordCompatibilityTable' className='not-prose sd-wordcompat'>
-      <RatingCallout />
-      <div className='sd-wordcompat-controls'>
+      <WordCompatibilitySummary filters={filters} onToggle={toggleFilter} />
+      <div className='sd-wordcompat-controls' ref={controlsRef}>
         <label className='sd-wordcompat-section-picker'>
           <ShapeIcon shapes={section === '' ? allSectionsIcon : sectionIcon(section)} />
           <select aria-label='Section' onChange={(event) => setSection(event.target.value)} value={section}>
@@ -498,9 +481,9 @@ export function WordCompatibilityTable() {
           />
         </label>
       </div>
-      <div aria-label='Word compatibility' className='sd-wordcompat-scroll' role='region' tabIndex={0}>
+      <div aria-label='Word compatibility' className='sd-wordcompat-scroll' ref={scrollRef} role='region' tabIndex={0}>
         <table className='sd-wordcompat-table'>
-          <thead>
+          <thead ref={headRef}>
             <tr>
               <SortHeader label='Feature' onSort={onSort} sort={sort} />
               {ratingColumns.map((column) => (

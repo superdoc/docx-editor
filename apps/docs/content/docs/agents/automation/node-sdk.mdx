@@ -117,6 +117,39 @@ For each in-flight JSON-RPC request, `details.requestId` and `details.requestMet
 
 Keep the session state. For a local document, inspect the recoverable working document. For a collaboration room, read the authoritative stored state with an authorized client after the old writer has stopped and outstanding updates have settled. If the original handle created the room, reopen it with `roomMode: 'join'`. If a handle returns `COLLABORATION_AUTH_REQUIRED`, reopen the same room using `client.open` with a fresh per-open credential. Reconcile each pending edit separately. Retry only work you can establish is still missing. An early read or another timeout leaves the outcome unknown.
 
+### Set a host memory limit
+
+Set `hostMemoryLimitMb` to make `open` and `save` fail with `MEMORY_LIMIT_EXCEEDED` when the host's memory (RSS) is over that many megabytes. The SDK passes it to the host as `--memory-limit-mb`. Without it, the host reads `SUPERDOC_HOST_MEMORY_LIMIT_MB` from its environment, which is how the Python and Rust clients set it through `env`.
+
+```ts
+const client = createSuperDocClient({ hostMemoryLimitMb: 1200 });
+
+try {
+  const doc = await client.open({ doc: './contract.docx' });
+} catch (error) {
+  if (error instanceof SuperDocCliError && error.code === 'MEMORY_LIMIT_EXCEEDED') {
+    // error.details: { limitMb, rssMb, phase }
+  }
+}
+```
+
+With a limit set, the host loads a document or joins a room in pieces, and builds and writes a save in pieces, checking its memory between pieces. It also checks before an open starts and after the working copy is written. When a check fails, the open is undone and its session is discarded, or the save writes no output and the session stays open. The host stays connected, runs garbage collection, and accepts the next request. Closing a session and the host's background checkpoints never fail on the limit, so a close always releases the session's memory.
+
+`phase` names the step that was running: `open` while loading or joining, `save` while building the Word file (an open does this too when it writes the session's working copy), or a check between steps such as `before-open` or `after-open`.
+
+This is a soft limit. A step that cannot be split, such as applying a room's first update or finishing an open, can go several hundred megabytes past it before the next check, so keep the container limit well above it. The value must be a whole number of at least 64; the SDK rejects other values, and the host does not start with them.
+
+The limit counts everything the host holds, not one document. With two large documents open in the same host, both saves can fail with `MEMORY_LIMIT_EXCEEDED`, even though each would succeed on its own. Under a limit, save large documents one at a time, or retry a save that failed after the other save finishes. Each client starts its own host with its own limit, so two clients in one container can still use more memory together than the container has.
+
+<Callout variant='warning' title='Leave memory for the first step of a room join'>
+  The host checks the limit only between steps. Joining a room starts with applying the room's first update, a step that
+  cannot be split, so the first check runs only after it. On Linux, that step alone took the host to about 1,010 MB for
+  a 15 MB room with 9,000 content controls, and to about 600 MB for a document whose `document.xml` is 5 MB. If the
+  container has less memory than that, the operating system still stops the host during that step, and the limit cannot
+  prevent it. Size the container for the first step of the largest room you open, plus a few hundred megabytes for the
+  steps that run past the limit.
+</Callout>
+
 ### Batch many operations into one request
 
 Two document-level batches collapse several operations into one request:

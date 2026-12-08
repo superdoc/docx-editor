@@ -115,12 +115,66 @@ Arguments marked `?` are optional. Styled text arguments (`texts`, `cellTexts`, 
 
 ### Comments
 
-| Action               | Arguments                                      | Tracked | Notes                                                         |
-| -------------------- | ---------------------------------------------- | ------- | ------------------------------------------------------------- |
-| `comment_paragraphs` | `commentText`, `scope?`, `excludeBlockQuotes?` | No      | One identical comment per paragraph. For broadcast notes only |
-| `add_comments`       | `commentText`, `selector` or `selectors[]`     | No      | Batch many targets into `selectors[]` in one call             |
-| `resolve_comments`   | `anchorText?`, `reopen?`                       | No      | Omit `anchorText` to resolve every open comment               |
-| `reply_to_comment`   | `commentText`, `anchorText` or `commentId`     | No      | Adds a threaded reply rather than a new top-level comment     |
+| Action               | Arguments                                                                     | Tracked | Notes                                                         |
+| -------------------- | ----------------------------------------------------------------------------- | ------- | ------------------------------------------------------------- |
+| `comment_paragraphs` | `commentText`, `scope?`, `excludeBlockQuotes?`                                | No      | One identical comment per paragraph. For broadcast notes only |
+| `add_comments`       | `comments[]`, or `commentText` with `anchorText`, `selector` or `selectors[]` | No      | Batch many targets into `selectors[]` in one call             |
+| `resolve_comments`   | `anchorText?`, `reopen?`                                                      | No      | Omit `anchorText` to resolve every open comment               |
+| `reply_to_comment`   | `commentText`, `anchorText` or `commentId`                                    | No      | Adds a threaded reply rather than a new top-level comment     |
+
+Use `add_comments` through `superdoc_perform_action` for ordinary text or block comments. Broadcast the same note to several blocks in one call:
+
+```json
+{
+  "action": "add_comments",
+  "commentText": "Please verify this section.",
+  "selectors": [
+    { "kind": "nodeId", "nodeId": "<first block id>" },
+    { "kind": "nodeId", "nodeId": "<second block id>" }
+  ]
+}
+```
+
+For review findings, give each comment its own text and an exact quote copied from inspection. Pair a repeated quote with its inspected block ID so the note reaches the intended clause:
+
+```json
+{
+  "action": "add_comments",
+  "comments": [
+    {
+      "commentText": "Define the notice period.",
+      "anchorText": "reasonable notice",
+      "selector": { "kind": "nodeId", "nodeId": "<notice clause block id>" }
+    },
+    {
+      "commentText": "Name the governing jurisdiction.",
+      "anchorText": "applicable law",
+      "selector": { "kind": "nodeId", "nodeId": "<law clause block id>" }
+    }
+  ]
+}
+```
+
+Without a selector, a repeated quote uses the first match in document order. A `textSearch` selector can instead choose a matching block with a one-based `occurrence`, for example `{ "kind": "textSearch", "terms": ["reasonable notice"], "occurrence": 2 }`. If the quote repeats within the same block, use a longer unique quote or an exact text target through the API. `comments[]` has no standalone `occurrence` field.
+
+In the [full preset](/agents/build/full-preset), use `superdoc_api_call` with `operationId: 'doc.comments.create'` when you need a tracked-change anchor, per-comment author, `externalId`, or `metadata`. First call `superdoc_api_search` with `{ "operationId": "doc.comments.create" }` to inspect the supported fields and target shapes. Read a real ID from `doc.trackChanges.list`, then inspect `doc.trackChanges.get`. For a replacement, choose whether the comment refers to the inserted or deleted text and set `target.side` accordingly. The ID alone can be ambiguous, including for independent replacements. For the following example, choose a standalone insertion ID. The compatibility handle returns type `insert`, while an unwrapped V2 handle returns `insertion`. Confirm the inserted text in both `doc.trackChanges.list` and `doc.trackChanges.get` before using that ID.
+
+```json
+{
+  "operationId": "doc.comments.create",
+  "args": {
+    "text": "Please explain this revision.",
+    "target": { "kind": "trackedChange", "trackedChangeId": "<returned change id>", "side": "inserted" },
+    "author": "Legal Reviewer",
+    "externalId": "finding-42",
+    "metadata": { "source": "legal-review" }
+  }
+}
+```
+
+Grouped replacements have a current limit: an inserted-side comment can physically cover both deleted and inserted text even when `trackedChangeLink.side` says `inserted`. Do not present that range as insertion-only. For an insertion-only note, use the verified standalone insertion workflow above. After creating the comment, read its `target` and `anchoredText` back and verify them again after saving. If the range includes the wrong text, stop and report the limitation to the caller before continuing.
+
+Comments are direct edits, including comments on tracked changes. A tracked-only toolkit refuses direct operations unless its policy permits them. See [tracked-only mode](/agents/build/full-preset#tracked-only-mode). Use the returned comment ID for subsequent operations. `externalId` is your integration reference.
 
 ### Tracked-change review
 

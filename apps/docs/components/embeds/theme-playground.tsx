@@ -686,6 +686,12 @@ export function ThemePlayground() {
             options={CODE_VIEWS}
             value={codeView}
           />
+          {draft.appearance === 'dark' && codeView === 'ts' ? (
+            <p className='sd-theme-playground-output-note'>
+              The Dark output uses <code>colorScheme</code>, first available in <code>2.39.0-next.17</code>. With stable
+              2.37.0 or 2.38.0, copy the CSS tab.
+            </p>
+          ) : null}
           {codeView === 'ts' ? (
             <DynamicCodeBlock
               code={generatedCode}

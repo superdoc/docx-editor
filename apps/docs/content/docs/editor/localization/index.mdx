@@ -7,6 +7,21 @@ description: Show SuperDoc's built-in UI in the reader's language, and replace a
 Set `locale` to show SuperDoc's built-in UI in the reader's language. Use `translations` to replace any built-in label
 with your own text, per language. Both change only SuperDoc's interface, never text that is already in the document.
 
+## Plan for language changes
+
+Changing `locale` does not mirror the interface for right-to-left languages. Toolbar order, menus, and other UI layout
+keep their existing direction. This also applies to [languages you add yourself](#add-a-language-superdoc-doesnt-ship).
+An RTL language tag without a matching pack or host translation entry falls back using the normal
+[language matching rules](/editor/localization/reference#language-matching). RTL interface mirroring is a separate capability.
+
+Labels your application supplies for custom toolbar buttons and menu items are displayed as passed. Translate those
+labels in your host application before passing them to SuperDoc; `locale` and `translations` do not translate them.
+See [custom toolbar items](/editor/built-in-ui/configure-the-toolbar) and
+[application menu actions](/editor/built-in-ui/context-menus#add-an-application-action).
+
+Changing language requires recreating the Editor. Save or export the current document before destroying the instance,
+then create a new one with the new `locale` and your translated custom labels. See [Change the language](#change-the-language).
+
 ## Try a language
 
 Choose a language to open the same sample in it. The toolbar, the context menu, the comment, and the review card

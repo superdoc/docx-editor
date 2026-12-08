@@ -8,6 +8,23 @@ Twelve core variables theme the Editor UI: toolbars, dropdowns, dialogs, popover
 `createTheme()` and apply the returned class to `<html>`, so surfaces mounted under `document.body` inherit the same
 theme, or [give one Editor its own theme](#theme-one-editor). The DOCX content and formatting do not change.
 
+## Version support
+
+For **SuperDoc 2.37.0 and 2.38.0**, use CSS variables or `createTheme()` with a class on `<html>`.
+The [runtime tenant example](#change-brand-color-per-tenant) below works on both versions.
+
+| Feature                                                                      | 2.37.0 / 2.38.0 | Availability |
+| ---------------------------------------------------------------------------- | --------------- | ------------ |
+| CSS variables, `createTheme()`, and the Word, Docs, Blueprint preset classes | Supported       | Released     |
+| `buildTheme(config)`                                                         | Supported       | Released     |
+| `buildTheme(config, { layer: 'superdoc' })`                                  | Unavailable     | Prerelease   |
+| Per-editor `theme`, `theme.portalTarget`, and `setTheme()`                   | Unavailable     | Prerelease   |
+| `appearance`, `setAppearance()`, and `sd-theme-dark`                         | Unavailable     | Prerelease   |
+| `createTheme({ dark: ... })` and `colorScheme`                               | Unavailable     | Prerelease   |
+| `sd-cascade`                                                                 | Unavailable     | Prerelease   |
+
+The features marked **Prerelease** first shipped in `2.39.0-next.17`. Stable `2.37.0` and `2.38.0` do not include them.
+
 ## Core variables
 
 | Variable                  | `createTheme()` field | What it changes                                                                                                             | Default                        |
@@ -81,7 +98,7 @@ variables, including the core variables without a `createTheme()` field. `font` 
 toolbar, menus, and dialogs. An instance configured with `uiDisplayFallbackFont` keeps that font for its Editor and
 toolbar. It does not choose the fonts stored in the DOCX.
 
-Set `colorScheme: 'dark'` on a dark theme so native controls and scrollbars inside SuperDoc's interface match it.
+**Prerelease:** Set `colorScheme: 'dark'` on a dark theme so native controls and scrollbars inside SuperDoc's interface match it.
 
 ```ts
 const productTheme = {
@@ -96,14 +113,15 @@ const productTheme = {
 
 ## Start from a preset
 
-`superdoc/style.css` includes four preset classes. Add one to `<html>` to start from a complete look:
+`superdoc/style.css` includes the Word, Docs, and Blueprint preset classes in 2.37.0 and 2.38.0. The dark preset first shipped
+in `2.39.0-next.17`. Add one to `<html>` to start from a complete look:
 
-| Class                | Look                                                         |
-| -------------------- | ------------------------------------------------------------ |
-| `sd-theme-word`      | Desktop Microsoft Word: Segoe UI with Word's blues and grays |
-| `sd-theme-docs`      | Light gray chrome with blue actions                          |
-| `sd-theme-blueprint` | Blue-gray chrome with teal actions and IBM Plex Sans         |
-| `sd-theme-dark`      | Dark interface; document pages keep their own colors         |
+| Class                | Look                                                                 |
+| -------------------- | -------------------------------------------------------------------- |
+| `sd-theme-word`      | Desktop Microsoft Word: Segoe UI with Word's blues and grays         |
+| `sd-theme-docs`      | Light gray chrome with blue actions                                  |
+| `sd-theme-blueprint` | Blue-gray chrome with teal actions and IBM Plex Sans                 |
+| `sd-theme-dark`      | **Prerelease:** dark interface; document pages keep their own colors |
 
 ```ts
 const themeClass = createTheme({
@@ -159,7 +177,44 @@ Editors suggest the current names from [every variable](#advanced-every-variable
 names are left out. Any other `--sd-*` name is still accepted, so
 confirm that the component actually changes before keeping an override.
 
+## Change brand color per tenant
+
+**Supported in 2.37.0 and 2.38.0.** Map the action and action-hover colors to a host CSS variable, then update that
+variable when the active tenant changes. These colors reach every Editor, including floating menus and dialogs mounted
+under `document.body`. Unmapped colors and independent component overrides keep their existing values.
+
+```ts
+import { createTheme } from 'superdoc';
+import 'superdoc/style.css';
+
+const root = document.documentElement;
+const tenantTheme = createTheme({
+  name: 'tenant',
+  colors: {
+    action: 'var(--tenant-brand)',
+    actionHover: 'color-mix(in srgb, var(--tenant-brand) 85%, black)',
+    actionText: '#ffffff',
+  },
+});
+root.classList.add(tenantTheme);
+
+function switchTenant(brandColor: string) {
+  // Pass a validated CSS color from your tenant configuration.
+  root.style.setProperty('--tenant-brand', brandColor);
+}
+
+switchTenant('#4f46e5'); // Tenant A
+// Call from your tenant selector when Tenant B becomes active:
+switchTenant('#0f766e'); // Tenant B
+```
+
+The existing Editor stays open; no recreation or `setTheme()` call is needed. Only UI colors change; document content
+and formatting stay the same. Use the component variables above for surfaces that keep independent colors.
+When leaving the themed application, remove `tenantTheme` from `<html>` and remove `--tenant-brand` if no longer needed.
+
 ## Theme one Editor
+
+**Prerelease.** Available starting in `2.39.0-next.17`.
 
 Applying the class to `<html>` themes every Editor on the page. To give one Editor its own theme, pass the class as its
 `theme` option instead:
@@ -186,6 +241,8 @@ document page keeps its own background, so a dark theme does not darken pages; s
 change it.
 
 ## Switch to dark mode
+
+**Prerelease.** Available starting in `2.39.0-next.17`.
 
 Set `appearance` to give one Editor a dark interface, or to follow the operating system:
 
@@ -287,7 +344,7 @@ const hostTheme = createTheme({
 The variables resolve where the class is applied, so a `.dark` class on `<html>` switches SuperDoc with the rest of your
 app. Keep `--sd-layout-page-bg` pinned so document text stays readable on a dark interface.
 
-If your design system names its dark tokens separately, map them in `dark`, so they apply when the Editor's
+**Prerelease:** If your design system names its dark tokens separately, map them in `dark`, so they apply when the Editor's
 `appearance` is dark:
 
 ```ts
@@ -306,6 +363,8 @@ const hostTheme = createTheme({
 ```
 
 ### Let every surface follow the core
+
+**Prerelease.** Available starting in `2.39.0-next.17`.
 
 By default, the context menu, tooltips, dialogs, comment mentions, and a few other parts keep their own colors. Add the
 `sd-cascade` class next to your theme and they derive from the core variables instead, so the mapping above reaches
@@ -348,8 +407,20 @@ utilities override SuperDoc and SuperDoc overrides Preflight:
 
 The layered stylesheet covers SuperDoc's package styles and the DOCX engine stylesheet. Styles SuperDoc injects at
 runtime are not layered: theme CSS from `createTheme()`, document rendering styles, and per-instance values set
-inline. To keep a theme in the `superdoc` layer, generate it with `buildTheme(config, { layer: 'superdoc' })` and emit
-its CSS after the SuperDoc import.
+inline. On **2.37.0 and 2.38.0**, generate the theme with `buildTheme(config)` and wrap the returned CSS yourself:
+
+```ts
+import { buildTheme } from 'superdoc';
+
+const { className, css } = buildTheme(productTheme);
+const layeredCss = `@layer superdoc {\n${css}\n}`;
+```
+
+Emit `layeredCss` after the SuperDoc import through your stylesheet pipeline, and add `className` to `<html>`.
+Utilities in the later `utilities` layer can then override the generated theme.
+
+**Prerelease:** `buildTheme(config, { layer: 'superdoc' })` wraps the CSS for you. The second argument is unavailable
+in 2.37.0, 2.38.0, and 2.38.0-next.8: TypeScript rejects it, and JavaScript ignores it and emits unlayered CSS.
 
 ## Control style injection
 

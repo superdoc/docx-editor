@@ -5937,13 +5937,16 @@
       "feature": "Core, extended and custom document properties",
       "rendering": "N/A",
       "ui": "Not yet",
-      "api": "Not yet",
+      "api": "Partial",
       "roundtrip": "Full",
-      "note": "No UI or API reads or edits title, author or custom properties; fields can show them and saving keeps them.",
+      "note": "documentProperties.get and documentProperties.update read and edit title, subject, author, keywords and description. Custom document properties are unsupported. No built-in UI edits these properties; fields can show them and saving keeps them.",
       "ooxml": ["cp:coreProperties", "dc:title", "dc:creator", "cp:keywords", "docProps/custom.xml"],
       "docs": [],
       "demos": [],
-      "apiRefs": []
+      "apiRefs": [
+        { "title": "documentProperties.get", "url": "/document-api/reference/document-properties/get" },
+        { "title": "documentProperties.update", "url": "/document-api/reference/document-properties/update" }
+      ]
     },
     {
       "id": "23.02",

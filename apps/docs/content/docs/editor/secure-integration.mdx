@@ -39,9 +39,44 @@ allow the CDN for scripts and styles:
 Content-Security-Policy: script-src 'self' https://cdn.jsdelivr.net; style-src-elem 'self' https://cdn.jsdelivr.net
 ```
 
-Pin an exact `superdoc` version in the script URL. To serve the engine yourself, set
-`window.SUPERDOC_ENGINE_CDN_BASE_URL` before the SuperDoc script and serve the `@superdoc/docx-engine` package with
-CORS enabled.
+Pin an exact `superdoc` version in the script URL.
+
+### Serve the Editor from your origin
+
+To load nothing from a third-party CDN, copy the script-tag build and the DOCX Engine into your site. `superdoc`
+already depends on the exact engine version it needs, so do not install `@superdoc/docx-engine` yourself.
+
+1. Install `superdoc` and copy the files in its `dist-cdn` folder into your site, for example to `vendor/superdoc/`.
+2. Copy the engine's `dist-cdn` folder, for example to `vendor/docx-engine/dist-cdn/`. pnpm does not link the engine
+   at the top of `node_modules`, so find it from `superdoc`'s own folder:
+
+   ```bash
+   node -p "require('path').dirname(require.resolve('@superdoc/docx-engine/package.json', { paths: [require('fs').realpathSync('node_modules/superdoc')] }))"
+   ```
+
+3. Before the SuperDoc script, set `window.SUPERDOC_ENGINE_CDN_BASE_URL` to the absolute URL of the folder that
+   contains the engine's `dist-cdn` folder. Set it in a script file, not an inline script, so `script-src 'self'`
+   allows it:
+
+   ```js title="engine-url.js"
+   window.SUPERDOC_ENGINE_CDN_BASE_URL = new URL('vendor/docx-engine/', document.baseURI).href;
+   ```
+
+   ```html
+   <link rel="stylesheet" href="vendor/superdoc/superdoc.min.css" />
+   <script src="engine-url.js"></script>
+   <script src="vendor/superdoc/superdoc.min.js"></script>
+   ```
+
+4. Call `new SuperDoc(...)` from a script file too, loaded after `superdoc.min.js` and after the Editor element.
+   `script-src 'self'` blocks an inline call such as the one in the
+   [Quickstart](/editor/quickstart#try-it-without-a-build-step).
+
+The policy then needs only your origin for scripts and stylesheets, `script-src 'self'; style-src-elem 'self'`, plus
+the rules for the styles SuperDoc creates at runtime in [Pass a nonce to runtime styles](#pass-a-nonce-to-runtime-styles).
+If the engine is on another origin, serve it with CORS enabled and allow that origin instead.
+
+### Allow a collaboration worker
 
 A [provider extension](/editor/collaboration/use-your-own-provider#write-a-provider-extension) runs your own
 collaboration worker from `workerUrls.collaboration`. Serve it from your page's origin and allow it in `worker-src`

@@ -12,7 +12,7 @@ import '../style.css';
 import { EventEmitter } from 'eventemitter3';
 import type { DocumentReplacementResult } from '../public/document-replacement.js';
 import { v4 as uuidv4 } from 'uuid';
-import { nextTick, shallowRef, toRaw } from 'vue';
+import { markRaw, nextTick, shallowRef, toRaw } from 'vue';
 import type { HocuspocusProviderWebsocket } from '@hocuspocus/provider';
 import { disposePinia, getActivePinia, setActivePinia, type Pinia } from 'pinia';
 import type { ContentControlType } from '@superdoc/document-api';
@@ -1088,6 +1088,7 @@ export class SuperDoc extends EventEmitter<SuperDocEventMap> {
   };
   constructor(config: Config) {
     super();
+    markRaw(this);
 
     if (!config.selector) {
       throw new Error('SuperDoc: selector is required');

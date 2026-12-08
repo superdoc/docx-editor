@@ -1,4 +1,4 @@
-type ShortcutPlatform = 'all' | 'non-mac';
+type ShortcutPlatform = 'all' | 'non-mac' | 'mac';
 type ShortcutKeyMatching = 'physical' | 'event-key';
 
 function binding<const Id extends string, const Command extends string>(
@@ -36,6 +36,7 @@ const authoring = 'Available in editing or suggesting mode when the command supp
 const stage = 'Focused document surface; editing or suggesting mode.';
 const history = 'Focused document surface or editor chrome, when history is available.';
 const selectAll = 'Focused document surface, including viewing when selection is available.';
+const selectTable = 'Focused body text in editing or suggesting mode, with the selection inside one table.';
 const paste = 'Focused document text in editing or suggesting mode with clipboard access.';
 const find =
   'Enabled Find with a ready editor, focused in SuperDoc or owned by the active instance when the page has ambient focus.';
@@ -98,6 +99,8 @@ const builtInKeyboardShortcuts = Object.freeze([
     ['alternate-mod', 'AlternateMod+A'],
     ['ctrl-meta', 'Ctrl+Meta+A'],
   ]),
+  binding('select-table', 'select-table', 'Alt+Clear', selectTable, { platform: 'non-mac' }),
+  binding('select-table-mac', 'select-table', null, selectTable, { platform: 'mac', suggestedChord: 'Ctrl+Shift+T' }),
   binding('indent-increase', 'indent-increase', 'Mod+M', stage, logical),
   ...aliases('indent-increase', stage, [
     ['alternate-mod', 'AlternateMod+M'],
@@ -222,6 +225,8 @@ function parseChord(chord: string, { bindingId, commandId }: BuiltInKeyboardShor
     if (!mask || mask & (ALT | SHIFT)) throw invalid();
   } else if (key === 'contextmenu') {
     if (mask & ~SHIFT) throw invalid();
+  } else if (key === 'clear') {
+    if (!mask) throw invalid();
   } else if (!/^f(?:[1-9]|1[0-9]|2[0-4])$/.test(key)) throw invalid();
   return { key, mask, signature: `${mask}:${key}` };
 }
@@ -276,7 +281,7 @@ export function compileKeyboardShortcuts(
     const ariaHistoryKeys: string[] = [];
     const ariaFocusKeys: string[] = [];
     for (const row of builtInKeyboardShortcuts) {
-      if (disabled.has(row.commandId) || (mac && row.platform === 'non-mac')) continue;
+      if (disabled.has(row.commandId) || row.platform === (mac ? 'non-mac' : 'mac')) continue;
       const override = overrides.get(row.bindingId);
       const chord = override ?? row.defaultChord;
       if (chord === false || chord == null) continue;
@@ -324,7 +329,8 @@ export function compileKeyboardShortcuts(
       return null;
     const mask =
       (event.ctrlKey ? CTRL : 0) | (event.metaKey ? META : 0) | (event.altKey ? ALT : 0) | (event.shiftKey ? SHIFT : 0);
-    const key = event.key?.toLowerCase() ?? '';
+    const eventKeyName = event.key?.toLowerCase() ?? '';
+    const key = eventKeyName === 'unidentified' && event.code === 'Numpad5' ? 'clear' : eventKeyName;
     const physicalKey = /^(?:Key([A-Z])|Digit([0-9]))$/.exec(event.code);
     const logical = eventKey.get(`${mask}:${key}`);
     const positional = physical.get(`${mask}:${(physicalKey?.[1] ?? physicalKey?.[2])?.toLowerCase() ?? key}`);

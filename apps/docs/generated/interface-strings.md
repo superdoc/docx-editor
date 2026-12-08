@@ -14,6 +14,7 @@
 | `announcements.suggestingMode` | Suggesting mode |  |  |
 | `announcements.viewingMode` | Viewing mode |  |  |
 | `announcements.leftDocument` | Left the document. Press Tab to move on, or type to return. |  |  |
+| `announcements.tableSelected` | Table selected |  |  |
 | `announcements.changeAccepted` | Change accepted |  |  |
 | `announcements.changeRejected` | Change rejected |  |  |
 | `announcements.changesAccepted` | Changes accepted |  |  |

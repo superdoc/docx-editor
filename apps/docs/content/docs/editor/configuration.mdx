@@ -68,8 +68,9 @@ language of the built-in UI with `locale` and replace its labels with `translati
 ## Built-in keyboard shortcuts
 
 Pass `keyboardShortcuts` when you create the Editor. Use `getBuiltInKeyboardShortcuts()` to list the stable binding and
-command IDs, default chords, platforms, and eligible editor contexts. Each row describes one binding. A row with a
-`null` default starts unbound and includes a suggested chord.
+command IDs, default chords, platforms, and eligible editor contexts. Each row describes one binding. A row's
+`platform` is `all`, `non-mac` (Windows and Linux), or `mac`. A row with a `null` default starts unbound and includes a
+suggested chord.
 
 ```ts
 import { SuperDoc, getBuiltInKeyboardShortcuts } from 'superdoc';
@@ -141,6 +142,7 @@ below preserve legacy editor handling. History bindings depend on where the edit
 | Undo and redo                      | Mod+Z and Mod+Shift+Z. The document surface also accepts the other modifier, both modifiers and optional Alt.                                                                          |
 | Redo with Y                        | Mod+Y and its other-modifier, both-modifier, Shift and Alt aliases on the document surface. In editor chrome, Mod+Y is available on Windows and Linux.                                 |
 | Select all                         | Mod+A, the other modifier or both modifiers                                                                                                                                            |
+| Select the whole table             | Alt+Clear (Word's Alt+5 on the numeric keypad, Num Lock off) on Windows and Linux. Unbound on macOS: bind `select-table-mac`.                                                          |
 | Increase and decrease indentation  | Mod+M and Mod+Shift+M, including the other modifier and both modifiers. Changes list level within a list.                                                                              |
 | Page break                         | Mod+Enter, the other modifier or both modifiers                                                                                                                                        |
 | Paste matching destination         | Mod+Shift+V, the other modifier or both modifiers                                                                                                                                      |

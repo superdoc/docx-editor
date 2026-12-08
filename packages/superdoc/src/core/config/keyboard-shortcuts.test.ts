@@ -82,6 +82,32 @@ describe('built-in keyboard shortcuts', () => {
     expect(compileShortcuts({ disabledCommands: ['toolbar-focus'] }, false).ariaFocusShortcuts).toBe('');
   });
 
+  it("selects the table with Word's Alt+5 on the numeric keypad (Num Lock off) and leaves macOS unbound like Word", () => {
+    const windows = compileShortcuts(undefined, false);
+    const mac = compileShortcuts(undefined, true);
+    const keypadFive = (options: KeyboardEventInit = {}) => key('Clear', { code: 'Numpad5', altKey: true, ...options });
+    expect(windows(keypadFive())).toMatchObject({ bindingId: 'select-table', commandId: 'select-table' });
+    expect(windows(key('Unidentified', { code: 'Numpad5', altKey: true }))).toMatchObject({
+      commandId: 'select-table',
+    });
+    expect(windows(key('Unidentified', { code: 'Numpad6', altKey: true }))).toBeNull();
+    expect(windows(key('Clear', { code: 'Numpad5' }))).toBeNull();
+    expect(windows(key('5', { code: 'Numpad5', altKey: true }))).toBeNull();
+    expect(windows(key('5', { code: 'Digit5', altKey: true }))).toBeNull();
+    expect(mac(keypadFive())).toBeNull();
+    expect(getBuiltInKeyboardShortcuts().find((row) => row.bindingId === 'select-table-mac')).toMatchObject({
+      defaultChord: null,
+      platform: 'mac',
+      suggestedChord: 'Ctrl+Shift+T',
+    });
+    const macBound = compileShortcuts({ bindings: { 'select-table-mac': 'Ctrl+Shift+T' } }, true);
+    expect(macBound(key('T', { code: 'KeyT', ctrlKey: true, shiftKey: true }))).toMatchObject({
+      commandId: 'select-table',
+    });
+    expect(compileShortcuts({ disabledCommands: ['select-table'] }, false)(keypadFive())).toBeNull();
+    expect(() => compileShortcuts({ bindings: { 'select-table': 'Clear' } }, false)).toThrow(/select-table/);
+  });
+
   it('uses the default chord when a binding override is undefined', () => {
     const resolve = compileKeyboardShortcuts({ bindings: { bold: undefined } }, false);
     expect(resolve(key('b', { code: 'KeyB', ctrlKey: true }))).toBe('bold');

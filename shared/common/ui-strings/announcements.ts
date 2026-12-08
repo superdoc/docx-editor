@@ -11,6 +11,7 @@ export const announcements = {
   suggestingMode: 'Suggesting mode',
   viewingMode: 'Viewing mode',
   leftDocument: 'Left the document. Press Tab to move on, or type to return.',
+  tableSelected: 'Table selected',
   changeAccepted: 'Change accepted',
   changeRejected: 'Change rejected',
   changesAccepted: 'Changes accepted',

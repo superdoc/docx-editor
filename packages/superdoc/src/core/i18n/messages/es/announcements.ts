@@ -13,6 +13,7 @@ export const announcements = {
   suggestingMode: 'Modo de revisión',
   viewingMode: 'Modo de visualización',
   leftDocument: 'Ha salido del documento. Presione Tab para continuar o escriba para volver.',
+  tableSelected: 'Tabla seleccionada',
   changeAccepted: 'Cambio aceptado',
   changeRejected: 'Cambio rechazado',
   changesAccepted: 'Cambios aceptados',

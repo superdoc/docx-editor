@@ -17,7 +17,7 @@ for (const row of catalog) {
   const bindingId: BuiltInKeyboardShortcutBindingId = row.bindingId;
   const commandId: BuiltInKeyboardShortcutCommandId = row.commandId;
   const chord: string | null = row.defaultChord;
-  const platform: 'all' | 'non-mac' = row.platform;
+  const platform: 'all' | 'non-mac' | 'mac' = row.platform;
   const eligibility: string = row.eligibility;
   void [bindingId, commandId, chord, platform, eligibility];
 }

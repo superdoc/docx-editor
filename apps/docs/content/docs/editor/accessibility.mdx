@@ -15,6 +15,12 @@ The built-in toolbar and surfaces provide keyboard and ARIA behavior, but the co
 - Keep Escape and focus behavior predictable. Do not trap focus in a non-modal floating tool.
 - Let fit-to-width respond to zoom and container changes without preventing browser zoom.
 
+## Select a whole table from the keyboard
+
+As in Word for Windows, Alt+5 on the numeric keypad with Num Lock off selects the whole table that holds the caret. Browsers report that key as Clear, so the `select-table` binding is Alt+Clear. Firefox on Linux reports it as Unidentified on keypad 5, which SuperDoc also accepts. The result is the same selection as a click on the table's move handle: keyboard Cut and Paste then move the table. Screen readers hear "Table selected" in the interface language. The table's selection outline and move handle are local. With collaboration presence on, collaborators see the selected range like any other selection.
+
+Word for Mac has no default shortcut to select a table, so `select-table-mac` is unbound. Bind it in `keyboardShortcuts.bindings` to give macOS users a key.
+
 ## Leave and return to the document
 
 Tab and Shift+Tab keep their Word behavior inside the document: they indent, insert a tab character, or move between table cells. Keyboard users leave the document text with these keys:

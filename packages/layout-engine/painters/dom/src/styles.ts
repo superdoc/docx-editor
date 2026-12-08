@@ -359,7 +359,7 @@ const LINK_AND_TOC_STYLES = `
 export const INLINE_TRACKED_CHANGE_DEFAULTS = {
   insert: { border: '#1f6feb', background: '#1f6feb22', borderWidth: 1, strikeWidth: 0 },
   delete: { border: '#cb0e47', background: '#cb0e4722', borderWidth: 1, strikeWidth: 2 },
-  format: { border: 'gold', background: 'transparent', borderWidth: 2, strikeWidth: 0 },
+  format: { border: '#aa9000', background: 'transparent', borderWidth: 2, strikeWidth: 0 },
 } as const;
 
 const TRACK_CHANGE_STYLES = `
@@ -456,7 +456,7 @@ const TRACK_CHANGE_STYLES = `
 
 .superdoc-layout
   .superdoc-fragment[data-track-change-anchor='paragraph-property'][data-track-change-id][data-track-change-marker-visible='true'][data-track-change-kind='format']::before {
-  background: var(--sd-tracked-changes-format-border, gold);
+  background: var(--sd-tracked-changes-format-border, #aa9000);
 }
 
 .superdoc-layout .superdoc-paragraph-property-review-marker.track-insert-dec.highlighted,
@@ -477,7 +477,7 @@ const TRACK_CHANGE_STYLES = `
 }
 
 .superdoc-layout .superdoc-paragraph-property-review-marker.track-format-dec.highlighted {
-  background: var(--sd-tracked-changes-format-border, gold);
+  background: var(--sd-tracked-changes-format-border, #aa9000);
 }
 
 .superdoc-layout .superdoc-paragraph-property-review-marker.track-change-focused {
@@ -523,7 +523,7 @@ const TRACK_CHANGE_STYLES = `
 
 .superdoc-layout .superdoc-inline-image.track-format-dec.highlighted[data-track-change-target-kind='image'],
 .superdoc-layout .superdoc-inline-image-clip-wrapper.track-format-dec.highlighted[data-track-change-target-kind='image'] {
-  outline: var(--sd-tracked-changes-format-border-width, 2px) solid var(--sd-tracked-changes-format-border, gold);
+  outline: var(--sd-tracked-changes-format-border-width, 2px) solid var(--sd-tracked-changes-format-border, #aa9000);
   outline-offset: 2px;
 }
 
@@ -546,11 +546,11 @@ const TRACK_CHANGE_STYLES = `
 .superdoc-layout .track-insert-dec.highlighted[data-track-change-semantic-color-key='move-to'] {
   border: none;
   background-color: transparent;
-  color: var(--sd-tracked-changes-move-to-text, #00853d) !important;
+  color: var(--sd-tracked-changes-move-to-text, #00612c) !important;
   text-decoration:
     underline
     double
-    var(--sd-tracked-changes-move-to-text, #00853d) !important;
+    var(--sd-tracked-changes-move-to-text, #00612c) !important;
   text-decoration-skip-ink: none;
   text-underline-offset: var(--sd-tracked-changes-insert-underline-offset, 2px);
 }
@@ -563,11 +563,11 @@ const TRACK_CHANGE_STYLES = `
 .superdoc-layout .track-delete-dec.highlighted[data-track-change-semantic-color-key='move-from'] {
   border: none;
   background-color: transparent;
-  color: var(--sd-tracked-changes-move-from-text, #00853d) !important;
+  color: var(--sd-tracked-changes-move-from-text, #00612c) !important;
   text-decoration:
     line-through
     double
-    var(--sd-tracked-changes-move-from-text, #00853d) !important;
+    var(--sd-tracked-changes-move-from-text, #00612c) !important;
 }
 
 .superdoc-layout .track-delete-dec.highlighted.track-change-focused[data-track-change-semantic-color-key='move-from'] {
@@ -720,9 +720,9 @@ const TRACK_CHANGE_STYLES = `
 .superdoc-layout .track-cell-dec.track-format-dec.highlighted:not(.track-row-cell-dec) {
   background-color: var(--sd-tracked-changes-format-background-focused, #ffd70033);
   border-top: var(--sd-tracked-changes-format-border-width, 2px) solid
-    var(--sd-tracked-changes-format-border, gold);
+    var(--sd-tracked-changes-format-border, #aa9000);
   border-bottom: var(--sd-tracked-changes-format-border-width, 2px) solid
-    var(--sd-tracked-changes-format-border, gold);
+    var(--sd-tracked-changes-format-border, #aa9000);
 }
 
 /*
@@ -760,21 +760,21 @@ const TRACK_CHANGE_STYLES = `
   --sd-tracked-changes-delete-border: var(--sd-tracked-changes-table-deletion-border, #cb0e47);
   --sd-tracked-changes-delete-background: var(--sd-tracked-changes-table-deletion-background, #cb0e4722);
   --sd-tracked-changes-delete-background-focused: var(--sd-tracked-changes-table-deletion-background-focused, #cb0e4744);
-  --sd-tracked-changes-delete-text: var(--sd-tracked-changes-table-deletion-text, #cb0e47);
+  --sd-tracked-changes-delete-text: var(--sd-tracked-changes-table-deletion-text, #aa0c3b);
 }
 
 .superdoc-layout .table-row-deletion {
   --sd-tracked-changes-delete-border: var(--sd-tracked-changes-table-row-deletion-border, #cb0e47);
   --sd-tracked-changes-delete-background: var(--sd-tracked-changes-table-row-deletion-background, #cb0e4722);
   --sd-tracked-changes-delete-background-focused: var(--sd-tracked-changes-table-row-deletion-background-focused, #cb0e4744);
-  --sd-tracked-changes-delete-text: var(--sd-tracked-changes-table-row-deletion-text, #cb0e47);
+  --sd-tracked-changes-delete-text: var(--sd-tracked-changes-table-row-deletion-text, #aa0c3b);
 }
 
 .superdoc-layout .table-split {
   --sd-tracked-changes-insert-border: var(--sd-tracked-changes-table-split-border, #bc4c00);
   --sd-tracked-changes-insert-background: var(--sd-tracked-changes-table-split-background, #bc4c0022);
   --sd-tracked-changes-insert-background-focused: var(--sd-tracked-changes-table-split-background-focused, #bc4c0044);
-  --sd-tracked-changes-insert-text: var(--sd-tracked-changes-table-split-text, #bc4c00);
+  --sd-tracked-changes-insert-text: var(--sd-tracked-changes-table-split-text, #973d00);
 }
 `;
 
@@ -1004,7 +1004,7 @@ const SDT_CONTAINER_STYLES = `
 }
 
 .superdoc-structured-content-block.ProseMirror-selectednode::after {
-  border-color: var(--sd-content-controls-block-border, #629be7);
+  border-color: var(--sd-content-controls-block-border, #5a95e5);
 }
 
 /* Structured content labels - shared box model; positioning differs by scope. */
@@ -1015,8 +1015,8 @@ const SDT_CONTAINER_STYLES = `
   justify-content: center;
   height: 18px;
   padding: 0 4px;
-  border: 1px solid var(--sd-content-controls-label-border, #629be7);
-  background-color: var(--sd-content-controls-label-bg, #629be7ee);
+  border: 1px solid var(--sd-content-controls-label-border, #5a95e5);
+  background-color: var(--sd-content-controls-label-bg, #1f6acfee);
   color: var(--sd-content-controls-label-text, #ffffff);
   box-sizing: border-box;
   display: none;
@@ -1151,7 +1151,7 @@ const SDT_CONTAINER_STYLES = `
 }
 
 .superdoc-structured-content-inline.ProseMirror-selectednode {
-  border-color: var(--sd-content-controls-inline-border, #629be7);
+  border-color: var(--sd-content-controls-inline-border, #5a95e5);
   outline: none;
   background-color: transparent;
 }

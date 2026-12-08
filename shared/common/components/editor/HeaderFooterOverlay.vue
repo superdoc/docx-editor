@@ -372,13 +372,13 @@ const uiLang = computed(() => v2UiLang(props.i18n));
   margin: 0 0 0 auto;
   padding: 1px 4px;
   font-size: var(--sd-ui-header-footer-input-font-size, 12px);
-  border: 1px solid var(--sd-ui-header-footer-border, #bcd6f7);
+  border: 1px solid var(--sd-ui-header-footer-input-border, #5295ea);
   border-radius: var(--sd-ui-header-footer-input-radius, 3px);
   background-color: Field;
   text-align: right;
 }
 .sd-header-footer-distance-unit {
-  color: var(--sd-ui-header-footer-panel-text-muted, #6b7a8c);
+  color: var(--sd-ui-header-footer-panel-text-muted, #67768a);
   width: 18px;
 }
 </style>

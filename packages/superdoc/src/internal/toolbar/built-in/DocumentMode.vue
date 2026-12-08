@@ -173,4 +173,8 @@ onMounted(() => {
   font-size: var(--sd-ui-font-size-200, 12px);
   color: var(--sd-ui-text-muted, #666666);
 }
+
+.sd-option-item:hover .document-mode-description {
+  color: var(--sd-ui-text, #47484a);
+}
 </style>

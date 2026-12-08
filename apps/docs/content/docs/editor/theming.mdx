@@ -35,7 +35,7 @@ The features marked **Prerelease** first shipped in `2.39.0-next.17`. Stable `2.
 | `--sd-ui-hover-bg`        | `colors.hoverBg`      | Hovered toolbar buttons, dropdown options, and dialog controls                                                              | `#dbdbdb`                      |
 | `--sd-ui-text`            | `colors.text`         | Toolbar, dropdown, comment, and dialog text                                                                                 | `#47484a`                      |
 | `--sd-ui-text-muted`      | `colors.textMuted`    | Hints, labels, timestamps, and match counts                                                                                 | `#666666`                      |
-| `--sd-ui-border`          | `colors.border`       | Toolbar separators and the borders of dropdowns, dialogs, comments, and inputs                                              | `#dbdbdb`                      |
+| `--sd-ui-border`          | `colors.border`       | Toolbar separators and the borders of dropdowns, dialogs, and comments                                                      | `#dbdbdb`                      |
 | `--sd-ui-focus-ring`      | `vars`                | Keyboard focus outline on dialog buttons, checkboxes, segmented controls, color swatches, and the link popover              | `--sd-ui-action`               |
 | `--sd-ui-danger`          | `vars`                | Error messages and invalid input borders                                                                                    | `#b42318`                      |
 | `--sd-ui-selection-color` | `vars`                | Outlines, handles, and guides of selected images and tables                                                                 | `--sd-ui-action`               |
@@ -47,9 +47,11 @@ selection outlines change with it.
 
 Some parts keep fixed colors that do not follow the core: the context menu (`--sd-ui-menu-*`), tooltips
 (`--sd-ui-tooltip-*`), the table properties dialog and its controls (`--sd-ui-dialog-*`), header and footer editing
-(`--sd-ui-header-footer-*`), the ruler marks (`--sd-ui-ruler-*`), and comment mentions and input focus
-(`--sd-ui-comments-*`). Theme them with their own variables from [every variable](#advanced-every-variable), or
-[let every surface follow the core](#let-every-surface-follow-the-core).
+(`--sd-ui-header-footer-*`), the ruler marks (`--sd-ui-ruler-*`), comment mentions and input focus
+(`--sd-ui-comments-*`), the active comment card border (`--sd-ui-comments-card-active-border`), and the borders of
+text fields (`--sd-ui-field-border`). Theme them with their own variables from [every variable](#advanced-every-variable), or
+[let every surface follow the core](#let-every-surface-follow-the-core). If your theme sets `--sd-ui-menu-input-border`
+or `--sd-ui-header-footer-border`, see [text field borders](/editor/built-in-ui/styling-hooks#text-field-borders).
 
 `--sd-layout-page-bg` paints the document page. With the theme on `<html>`, it follows `--sd-ui-bg`: pin it to
 `#ffffff` whenever `bg` is not near-white, so pages without an explicit DOCX background keep their own look. An Editor

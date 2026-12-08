@@ -15,11 +15,9 @@
   --sd-ui-ruler-bg: var(--sd-ui-bg);
   --sd-ui-menu-input-focus-border: var(--sd-ui-action);
   --sd-ui-menu-item-active-bg: var(--sd-ui-active-bg);
-  --sd-ui-menu-item-active-text: var(--sd-ui-action);
   --sd-ui-comments-card-hover-bg: var(--sd-comment-bg-hover, var(--sd-ui-comments-card-bg));
   --sd-ui-comments-card-active-bg: var(--sd-comment-bg-active, var(--sd-ui-bg));
   --sd-ui-comments-card-resolved-bg: var(--sd-comment-bg-resolved, var(--sd-ui-disabled-bg));
-  --sd-ui-comments-card-active-border: var(--sd-comment-border-active, var(--sd-ui-border));
   --sd-ui-comments-separator: var(--sd-comment-separator, var(--sd-ui-border));
   --sd-ui-comments-author-text: var(--sd-comment-author-color, var(--sd-ui-text));
   --sd-ui-comments-tag-text: var(--sd-ui-text-muted);
@@ -32,7 +30,8 @@
   --sd-ui-comments-option-selected-text: var(--sd-ui-comments-option-text);
   --sd-ui-comments-option-hover-bg: var(--sd-ui-hover-bg);
   --sd-ui-comments-input-bg: var(--sd-ui-bg);
-  --sd-ui-comments-input-border: var(--sd-ui-border);
+  --sd-ui-comments-input-border: var(--sd-ui-field-border);
+  --sd-ui-comments-field-border: var(--sd-ui-field-border);
   --sd-tracked-changes-insert-background-focused: var(
     --sd-track-insert-bg-focused,
     var(--sd-tracked-changes-insert-background, var(--sd-track-insert-bg, #1f6feb44))
@@ -46,6 +45,7 @@
   --sd-ui-surface-bg: var(--sd-popover-bg, var(--sd-ui-bg));
   --sd-ui-surface-border: var(--sd-ui-border);
   --sd-ui-cross-reference-selected-bg: color-mix(in srgb, var(--sd-ui-action) 8%, var(--sd-ui-surface-bg));
+  --sd-ui-dialog-input-border: var(--sd-ui-field-border);
   --sd-ui-selection-color: var(--sd-ui-action);
   --sd-ui-selection-handle-border: var(--sd-ui-selection-color);
   --sd-ui-image-selection-border: var(--sd-ui-selection-color);
@@ -57,7 +57,7 @@
   --sd-ui-table-resize-guide: var(--sd-ui-selection-color);
   --sd-ui-find-replace-input-font-size: var(--sd-ui-font-size-400, 14px);
   --sd-ui-find-replace-input-bg: var(--sd-ui-surface-bg, #fff);
-  --sd-ui-find-replace-input-border: var(--sd-ui-border);
+  --sd-ui-find-replace-input-border: var(--sd-ui-field-border);
   --sd-ui-find-replace-input-focus-border: var(--sd-ui-action);
   --sd-ui-find-replace-count-color: var(--sd-ui-text-muted, #6b7280);
   --sd-ui-find-replace-btn-hover-bg: var(--sd-ui-hover-bg, rgba(0, 0, 0, 0.06));
@@ -74,7 +74,7 @@
   --sd-ui-password-prompt-input-size: var(--sd-ui-font-size-400, 14px);
   --sd-ui-password-prompt-input-color: var(--sd-ui-text);
   --sd-ui-password-prompt-input-bg: var(--sd-ui-surface-bg, #fff);
-  --sd-ui-password-prompt-input-border: var(--sd-ui-border);
+  --sd-ui-password-prompt-input-border: var(--sd-ui-field-border);
   --sd-ui-password-prompt-input-focus-border: var(--sd-ui-action);
   --sd-ui-password-prompt-error-size: var(--sd-ui-font-size-300, 13px);
   --sd-ui-password-prompt-btn-size: var(--sd-ui-font-size-400, 14px);

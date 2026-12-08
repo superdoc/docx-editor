@@ -72,6 +72,32 @@ stylesheets or by the document page are in [every variable](/editor/theming#adva
 
 <StylingHooks />
 
+## Text field borders
+
+Two variables set the borders of text fields. Their defaults are dark enough for the field's edge to meet the WCAG 3:1
+contrast minimum:
+
+| Variable                             | Styles                                                                                                                                      | Default   |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- | --------- |
+| `--sd-ui-field-border`               | Text fields in compact popovers, such as Link and Split cells, and in the bookmark, cross-reference, find and replace, and password dialogs | `#848c99` |
+| `--sd-ui-header-footer-input-border` | The header-from-top and footer-from-bottom fields in the header and footer options panel                                                    | `#5295ea` |
+
+The compact popover fields used to read `--sd-ui-menu-input-border`, and the header and footer distance fields used to
+read `--sd-ui-header-footer-border`. Both variables still style the rest of their components, but no longer reach those
+fields. If your theme sets either one, set the new variable to the same value:
+
+```ts
+const themeClass = createTheme({
+  name: 'product',
+  vars: {
+    '--sd-ui-menu-input-border': '#6b7280',
+    '--sd-ui-field-border': '#6b7280',
+    '--sd-ui-header-footer-border': '#2563eb',
+    '--sd-ui-header-footer-input-border': '#2563eb',
+  },
+});
+```
+
 ## Deprecated names
 
 Deprecated names stay in place through 2.x and are planned for removal in the next major version. Move to the

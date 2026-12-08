@@ -72,7 +72,7 @@ defineExpose({
 
 .sd-form-number__unit {
   flex: none;
-  color: var(--sd-ui-input-unit-color, var(--sd-ui-dialog-text-subtle, #98a2b3));
+  color: var(--sd-ui-input-unit-color, var(--sd-ui-dialog-text-subtle, #667085));
   font-size: var(--sd-ui-input-unit-font-size, 11px);
   pointer-events: none;
 }

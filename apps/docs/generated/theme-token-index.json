@@ -733,7 +733,7 @@
     "name": "--sd-content-controls-block-border",
     "family": "content-controls",
     "status": "declared",
-    "default": "#629be7",
+    "default": "#5a95e5",
     "deprecated": null,
     "readBy": [
       "layout-engine"
@@ -942,7 +942,7 @@
     "name": "--sd-content-controls-inline-border",
     "family": "content-controls",
     "status": "declared",
-    "default": "#629be7",
+    "default": "#5a95e5",
     "deprecated": null,
     "readBy": [
       "engine",
@@ -975,9 +975,10 @@
     "name": "--sd-content-controls-label-bg",
     "family": "content-controls",
     "status": "declared",
-    "default": "#629be7ee",
+    "default": "#1f6acfee",
     "deprecated": null,
     "readBy": [
+      "engine",
       "layout-engine"
     ]
   },
@@ -985,9 +986,10 @@
     "name": "--sd-content-controls-label-border",
     "family": "content-controls",
     "status": "declared",
-    "default": "#629be7",
+    "default": "#5a95e5",
     "deprecated": null,
     "readBy": [
+      "engine",
       "layout-engine"
     ]
   },
@@ -998,6 +1000,7 @@
     "default": "#ffffff",
     "deprecated": null,
     "readBy": [
+      "engine",
       "layout-engine"
     ]
   },
@@ -1661,7 +1664,7 @@
     "name": "--sd-tracked-changes-format-border",
     "family": "tracked-changes",
     "status": "declared",
-    "default": "var(--sd-track-format-border, gold)",
+    "default": "var(--sd-track-format-border, #aa9000)",
     "deprecated": null,
     "readBy": [
       "engine",
@@ -1795,7 +1798,7 @@
     "name": "--sd-tracked-changes-move-from-text",
     "family": "tracked-changes",
     "status": "declared",
-    "default": "var(--sd-tracked-changes-semantic-color, #00853d)",
+    "default": "var(--sd-tracked-changes-semantic-color, #00612c)",
     "deprecated": null,
     "readBy": [
       "engine",
@@ -1833,7 +1836,7 @@
     "name": "--sd-tracked-changes-move-to-text",
     "family": "tracked-changes",
     "status": "declared",
-    "default": "var(--sd-tracked-changes-semantic-color, #00853d)",
+    "default": "var(--sd-tracked-changes-semantic-color, #00612c)",
     "deprecated": null,
     "readBy": [
       "engine",
@@ -1941,7 +1944,7 @@
     "name": "--sd-tracked-changes-table-deletion-text",
     "family": "tracked-changes",
     "status": "declared",
-    "default": "#cb0e47",
+    "default": "#aa0c3b",
     "deprecated": null,
     "readBy": [
       "layout-engine"
@@ -2023,7 +2026,7 @@
     "name": "--sd-tracked-changes-table-row-deletion-text",
     "family": "tracked-changes",
     "status": "declared",
-    "default": "#cb0e47",
+    "default": "#aa0c3b",
     "deprecated": null,
     "readBy": [
       "layout-engine"
@@ -2105,7 +2108,7 @@
     "name": "--sd-tracked-changes-table-split-text",
     "family": "tracked-changes",
     "status": "declared",
-    "default": "#bc4c00",
+    "default": "#973d00",
     "deprecated": null,
     "readBy": [
       "layout-engine"
@@ -2803,7 +2806,7 @@
     "name": "--sd-ui-comments-card-active-border",
     "family": "ui",
     "status": "declared",
-    "default": "var(--sd-comment-border-active, var(--sd-ui-border))",
+    "default": "var(--sd-comment-border-active, #8a8a8a)",
     "deprecated": null,
     "readBy": [
       "package"
@@ -2973,7 +2976,7 @@
     "name": "--sd-ui-comments-field-border",
     "family": "ui",
     "status": "declared",
-    "default": "#d7d7d7",
+    "default": "var(--sd-ui-field-border)",
     "deprecated": null,
     "readBy": [
       "package"
@@ -3033,7 +3036,7 @@
     "name": "--sd-ui-comments-input-border",
     "family": "ui",
     "status": "declared",
-    "default": "var(--sd-ui-border)",
+    "default": "var(--sd-ui-field-border)",
     "deprecated": null,
     "readBy": [
       "package"
@@ -3772,7 +3775,7 @@
     "name": "--sd-ui-dialog-input-border",
     "family": "ui",
     "status": "declared",
-    "default": "#cfd4dc",
+    "default": "var(--sd-ui-field-border)",
     "deprecated": null,
     "readBy": [
       "shared"
@@ -4116,7 +4119,7 @@
     "name": "--sd-ui-dialog-text-subtle",
     "family": "ui",
     "status": "declared",
-    "default": "#98a2b3",
+    "default": "#667085",
     "deprecated": null,
     "readBy": [
       "shared"
@@ -4251,6 +4254,17 @@
     "deprecated": null,
     "readBy": [
       "package"
+    ]
+  },
+  {
+    "name": "--sd-ui-field-border",
+    "family": "ui",
+    "status": "declared",
+    "default": "#848c99",
+    "deprecated": null,
+    "readBy": [
+      "package",
+      "shared"
     ]
   },
   {
@@ -4463,7 +4477,7 @@
     "name": "--sd-ui-find-replace-input-border",
     "family": "ui",
     "status": "declared",
-    "default": "var(--sd-ui-border)",
+    "default": "var(--sd-ui-field-border)",
     "deprecated": null,
     "readBy": [
       "package"
@@ -4768,6 +4782,7 @@
     "default": "#bcd6f7",
     "deprecated": null,
     "readBy": [
+      "package",
       "shared"
     ]
   },
@@ -4806,6 +4821,16 @@
     "family": "ui",
     "status": "declared",
     "default": "#d6e6fb",
+    "deprecated": null,
+    "readBy": [
+      "shared"
+    ]
+  },
+  {
+    "name": "--sd-ui-header-footer-input-border",
+    "family": "ui",
+    "status": "declared",
+    "default": "#5295ea",
     "deprecated": null,
     "readBy": [
       "shared"
@@ -4955,7 +4980,7 @@
     "name": "--sd-ui-header-footer-panel-text-muted",
     "family": "ui",
     "status": "declared",
-    "default": "#6b7a8c",
+    "default": "#67768a",
     "deprecated": null,
     "readBy": [
       "shared"
@@ -5745,6 +5770,7 @@
     "default": "#d3d6dd",
     "deprecated": null,
     "readBy": [
+      "package",
       "shared"
     ]
   },
@@ -5770,7 +5796,7 @@
     "name": "--sd-ui-menu-item-active-text",
     "family": "ui",
     "status": "declared",
-    "default": "var(--sd-ui-action)",
+    "default": "#0040e6",
     "deprecated": null,
     "readBy": []
   },
@@ -5808,7 +5834,7 @@
     "name": "--sd-ui-menu-item-hover-border",
     "family": "ui",
     "status": "declared",
-    "default": "#629be7",
+    "default": "#5a95e5",
     "deprecated": null,
     "readBy": [
       "shared"
@@ -6156,7 +6182,7 @@
     "name": "--sd-ui-password-prompt-error-color",
     "family": "ui",
     "status": "declared",
-    "default": "var(--sd-color-red-500)",
+    "default": "#e52215",
     "deprecated": null,
     "readBy": [
       "package"
@@ -6226,7 +6252,7 @@
     "name": "--sd-ui-password-prompt-input-border",
     "family": "ui",
     "status": "declared",
-    "default": "var(--sd-ui-border)",
+    "default": "var(--sd-ui-field-border)",
     "deprecated": null,
     "readBy": [
       "package"

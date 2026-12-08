@@ -328,7 +328,7 @@ onMounted(() => {
   height: var(--sd-ui-find-replace-input-height, 32px);
   padding: 0 4px 0 10px;
   background: var(--sd-ui-find-replace-input-bg, #fff);
-  border: 1px solid var(--sd-ui-find-replace-input-border, var(--sd-ui-border));
+  border: 1px solid var(--sd-ui-find-replace-input-border, var(--sd-ui-field-border));
   border-radius: var(--sd-ui-find-replace-input-radius, 6px);
   box-sizing: border-box;
   transition:
@@ -408,7 +408,7 @@ onMounted(() => {
   width: 1px;
   height: 16px;
   margin: 0 4px;
-  background: var(--sd-ui-find-replace-input-border, var(--sd-ui-border));
+  background: var(--sd-ui-border);
   flex-shrink: 0;
 }
 

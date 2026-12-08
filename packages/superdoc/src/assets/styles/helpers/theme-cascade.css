@@ -24,6 +24,7 @@
   --sd-ui-dropdown-bg: var(--sd-ui-bg);
   --sd-ui-input-bg: var(--sd-ui-surface-bg);
   --sd-ui-input-border: var(--sd-ui-border);
+  --sd-ui-field-border: var(--sd-ui-border);
   --sd-ui-button-secondary-border: var(--sd-ui-border);
   --sd-ui-comments-card-active-bg: var(--sd-comment-bg-active, var(--sd-ui-bg));
   --sd-ui-comments-dropdown-bg: var(--sd-ui-bg);
@@ -64,6 +65,7 @@
   --sd-ui-menu-item-hover-text: var(--sd-ui-text);
   --sd-ui-menu-item-hover-border: var(--sd-ui-hover-bg);
   --sd-ui-menu-item-active-bg: var(--sd-ui-active-bg);
+  --sd-ui-menu-item-active-text: var(--sd-ui-action);
   --sd-ui-menu-header-bg: color-mix(in srgb, var(--sd-ui-text) 4%, var(--sd-ui-surface-bg));
   --sd-ui-menu-button-bg: color-mix(in srgb, var(--sd-ui-text) 8%, var(--sd-ui-surface-bg));
   --sd-ui-menu-button-text: var(--sd-ui-text);
@@ -136,6 +138,7 @@
   --sd-ui-header-footer-panel-text: var(--sd-ui-text);
   --sd-ui-header-footer-panel-text-muted: var(--sd-ui-text-muted);
   --sd-ui-header-footer-panel-divider: var(--sd-ui-border);
+  --sd-ui-header-footer-input-border: var(--sd-ui-border);
   --sd-ui-image-tooltip-bg: var(--sd-ui-surface-bg);
   --sd-ui-image-tooltip-border: var(--sd-ui-border);
   --sd-ui-image-tooltip-text: var(--sd-ui-text);

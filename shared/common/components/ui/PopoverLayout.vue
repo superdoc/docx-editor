@@ -69,7 +69,7 @@ function onKeydown(event: KeyboardEvent): void {
 }
 
 .sd-popover-content--compact {
-  --sd-ui-input-border: var(--sd-ui-menu-input-border, #d3d6dd);
+  --sd-ui-input-border: var(--sd-ui-field-border, #848c99);
   --sd-ui-input-focus-border: var(--sd-ui-menu-input-focus-border, var(--sd-ui-action, #1355ff));
   --sd-ui-input-bg: var(--sd-ui-menu-bg, #fff);
   --sd-ui-input-text: var(--sd-ui-menu-text, #1a1a1f);

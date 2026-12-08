@@ -215,7 +215,7 @@ describe('ensureSdtContainerStyles', () => {
     expect(cssText).not.toContain(
       ".superdoc-structured-content-inline[data-empty='true']:not([data-appearance='hidden'])",
     );
-    expect(selectedRule).toContain('border-color: var(--sd-content-controls-inline-border, #629be7);');
+    expect(selectedRule).toContain('border-color: var(--sd-content-controls-inline-border, #5a95e5);');
   });
 
   it('visibly selects a Word checkbox without changing its layout', () => {
@@ -331,7 +331,7 @@ describe('ensureSdtContainerStyles', () => {
 
     expect(sharedLabelRule).toContain('height: 18px;');
     expect(sharedLabelRule).toContain('padding: 0 4px;');
-    expect(sharedLabelRule).toContain('border: 1px solid var(--sd-content-controls-label-border, #629be7);');
+    expect(sharedLabelRule).toContain('border: 1px solid var(--sd-content-controls-label-border, #5a95e5);');
     expect(sharedLabelRule).toContain('box-sizing: border-box;');
     expect(sharedLabelRule).toContain('align-items: center;');
     expect(sharedLabelRule).toContain('justify-content: center;');
@@ -572,7 +572,7 @@ describe('ensureTrackChangeStyles', () => {
         ),
       ]
         .map((match) => match[1] ?? '')
-        .find((rule) => rule.includes('gold')) ?? '';
+        .find((rule) => rule.includes('#aa9000')) ?? '';
     const framePseudoRule =
       cssText.match(
         /\.superdoc-layout\s*\n\s*\.superdoc-fragment\[data-track-change-anchor='paragraph-property'\]\[data-track-change-id\]\[data-track-change-marker-visible='true'\]::before\s*\{([^}]*)\}/,
@@ -587,12 +587,12 @@ describe('ensureTrackChangeStyles', () => {
     expect(markerRule).toContain('width: var(--sd-tracked-changes-paragraph-property-marker-width, 2px);');
     expect(markerRule).toContain('border: 0;');
     expect(markerRule).toContain('cursor: pointer;');
-    expect(formatRule).toContain('background: var(--sd-tracked-changes-format-border, gold);');
+    expect(formatRule).toContain('background: var(--sd-tracked-changes-format-border, #aa9000);');
     expect(formatRule).not.toContain('border-bottom:');
     expect(framePseudoRule).toContain("content: '';");
     expect(framePseudoRule).toContain('position: absolute;');
     expect(framePseudoRule).toContain('pointer-events: none;');
-    expect(frameFormatPseudoRule).toContain('background: var(--sd-tracked-changes-format-border, gold);');
+    expect(frameFormatPseudoRule).toContain('background: var(--sd-tracked-changes-format-border, #aa9000);');
   });
 
   it('keeps focused tracked-change emphasis paint-only so selection does not change inline geometry', () => {

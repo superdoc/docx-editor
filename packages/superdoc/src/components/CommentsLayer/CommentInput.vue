@@ -271,7 +271,7 @@ defineExpose({ focus });
   max-height: 132px;
   padding: 10px 12px;
   resize: none;
-  border: 1px solid var(--sd-ui-comments-field-border, #d7d7d7);
+  border: 1px solid var(--sd-ui-comments-field-border, #848c99);
   border-radius: var(--sd-ui-comments-field-radius, 8px);
   color: var(--sd-ui-comments-field-text, #1f1f1f);
   background: var(--sd-ui-comments-field-bg, #fff);

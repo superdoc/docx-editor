@@ -83,7 +83,7 @@ defineExpose({
   min-width: 0;
   height: var(--sd-ui-input-height, 36px);
   padding: 0 var(--sd-ui-input-padding-x, 10px);
-  border: 1px solid var(--sd-ui-input-border, var(--sd-ui-dialog-input-border, #cfd4dc));
+  border: 1px solid var(--sd-ui-input-border, var(--sd-ui-dialog-input-border, #848c99));
   border-radius: var(--sd-ui-input-radius, 6px);
   background: var(--sd-ui-input-bg, var(--sd-ui-surface-bg, #fff));
   color: var(--sd-ui-input-text, var(--sd-ui-dialog-input-text, #252a33));
@@ -129,7 +129,7 @@ defineExpose({
 }
 
 .sd-form-field:has(.sd-form-field__input[readonly]):focus-within {
-  border-color: var(--sd-ui-input-border, var(--sd-ui-dialog-input-border, #cfd4dc));
+  border-color: var(--sd-ui-input-border, var(--sd-ui-dialog-input-border, #848c99));
   box-shadow: none;
 }
 
@@ -162,7 +162,7 @@ defineExpose({
 }
 
 .sd-form-field__input::placeholder {
-  color: var(--sd-ui-input-placeholder, var(--sd-ui-dialog-text-subtle, #98a2b3));
+  color: var(--sd-ui-input-placeholder, var(--sd-ui-dialog-text-subtle, #667085));
 }
 
 .sd-form-field__input[type='number'] {

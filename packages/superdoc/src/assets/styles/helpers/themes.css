@@ -32,9 +32,11 @@
   --sd-ui-menu-border: #ececef;
   --sd-ui-menu-shadow: 0 6px 6px rgba(0, 0, 0, 0.16);
   --sd-ui-menu-input-border: #d3d6dd;
+  --sd-ui-field-border: #848c99;
   --sd-ui-menu-item-hover-bg: #e1ebff;
   --sd-ui-menu-item-hover-text: #0b1f44;
-  --sd-ui-menu-item-hover-border: #629be7;
+  --sd-ui-menu-item-hover-border: #5a95e5;
+  --sd-ui-menu-item-active-text: #0040e6;
   --sd-ui-menu-separator: #f0f0f2;
   --sd-ui-menu-button-bg: #f0f0f2;
   --sd-ui-menu-button-text: #36363d;
@@ -42,6 +44,7 @@
   --sd-ui-menu-swatch-shadow: 0 0 5px 1px rgba(0, 0, 0, 0.1);
   --sd-ui-menu-header-bg: #fafafa;
   --sd-ui-comments-card-bg: var(--sd-comment-bg, #f3f6fd);
+  --sd-ui-comments-card-active-border: var(--sd-comment-border-active, #8a8a8a);
   --sd-ui-comments-card-shadow: var(--sd-comment-shadow, 0px 4px 12px 0px rgba(50, 50, 50, 0.15));
   --sd-ui-comments-tag-bg: var(--sd-color-gray-200);
   --sd-ui-comments-resolved-text: #00803b;
@@ -59,7 +62,6 @@
   --sd-ui-comments-input-focus-border: #4f7cff;
   --sd-ui-comments-field-bg: #ffffff;
   --sd-ui-comments-field-text: #1f1f1f;
-  --sd-ui-comments-field-border: #d7d7d7;
   --sd-ui-comments-field-focus-border: #4f7cff;
   --sd-ui-comments-button-disabled-bg: var(--sd-color-gray-400);
   --sd-ui-comments-button-disabled-text: var(--sd-color-gray-600);
@@ -83,12 +85,11 @@
   --sd-ui-dialog-heading-text: #101828;
   --sd-ui-dialog-label-text: #475467;
   --sd-ui-dialog-text-muted: #667085;
-  --sd-ui-dialog-text-subtle: #98a2b3;
+  --sd-ui-dialog-text-subtle: #667085;
   --sd-ui-dialog-divider: #eef0f4;
   --sd-ui-dialog-focus-ring: #3367d6;
   --sd-ui-dialog-accent: #1570ef;
   --sd-ui-dialog-input-text: #252a33;
-  --sd-ui-dialog-input-border: #cfd4dc;
   --sd-ui-dialog-input-hover-bg: #f7f9fc;
   --sd-ui-dialog-input-hover-border: #98a2b3;
   --sd-ui-dialog-input-disabled-bg: #f5f6f8;
@@ -112,7 +113,7 @@
   --sd-ui-dialog-preview-border: #e4e7ec;
   --sd-ui-header-footer-panel-bg: #ffffff;
   --sd-ui-header-footer-panel-text: #1f2d3d;
-  --sd-ui-header-footer-panel-text-muted: #6b7a8c;
+  --sd-ui-header-footer-panel-text-muted: #67768a;
   --sd-ui-header-footer-panel-divider: #e2ebf6;
   --sd-ui-header-footer-panel-shadow: 0 4px 14px rgba(43, 95, 163, 0.18);
   --sd-ui-image-tooltip-bg: #ffffff;
@@ -123,7 +124,7 @@
   --sd-ui-find-replace-error-color: #b3261e;
   --sd-ui-find-replace-search-icon-color: #9ca3af;
   --sd-ui-watermark-segmented-bg: #f5f5f5;
-  --sd-ui-password-prompt-error-color: var(--sd-color-red-500);
+  --sd-ui-password-prompt-error-color: #e52215;
   --sd-ui-password-prompt-cancel-hover-bg: var(--sd-color-gray-100, #f5f5f5);
 }
 
@@ -134,6 +135,7 @@
   --sd-ui-text: #202124;
   --sd-ui-bg: #f1f3f4;
   --sd-ui-border: #dadce0;
+  --sd-ui-field-border: var(--sd-ui-border);
   --sd-ui-action: #1a73e8;
   --sd-ui-action-hover: #185abc;
 
@@ -157,6 +159,7 @@
   --sd-ui-menu-shadow: 0 1px 2px rgba(60, 64, 67, 0.25), 0 3px 8px rgba(60, 64, 67, 0.18);
   --sd-ui-menu-item-hover-bg: #e8eaed;
   --sd-ui-menu-item-active-bg: #d2e3fc;
+  --sd-ui-menu-item-active-text: var(--sd-ui-action);
 
   /* Comments */
   --sd-ui-comments-card-bg: #d7dde8;
@@ -253,9 +256,11 @@
   --sd-ui-menu-shadow: 0 0 2px rgba(0, 0, 0, 0.12), 0 4px 8px rgba(0, 0, 0, 0.14);
   --sd-ui-menu-separator: #d1d1d1;
   --sd-ui-menu-input-border: #8a8a8a;
+  --sd-ui-field-border: var(--sd-ui-menu-input-border);
   --sd-ui-menu-item-hover-bg: #f5f5f5;
   --sd-ui-menu-item-hover-text: #242424;
   --sd-ui-menu-item-hover-border: #616161;
+  --sd-ui-menu-item-active-text: var(--sd-ui-action);
   --sd-ui-menu-button-bg: #f5f5f5;
   --sd-ui-menu-button-text: #242424;
   --sd-ui-menu-button-hover-bg: #ebebeb;
@@ -277,6 +282,7 @@
   --sd-ui-comments-mention-text-muted: #616161;
   --sd-ui-comments-mention-hover-bg: #f5f5f5;
   --sd-ui-comments-input-border: #8a8a8a;
+  --sd-ui-comments-card-active-border: var(--sd-comment-border-active, var(--sd-ui-border));
 
   --sd-comments-highlight-external: #8a8a8a33;
   --sd-comments-highlight-external-active: #8a8a8a55;
@@ -341,6 +347,7 @@
   --sd-ui-header-footer-bg: #e1e1e1;
   --sd-ui-header-footer-hover-bg: #d1d1d1;
   --sd-ui-header-footer-border: #777777;
+  --sd-ui-header-footer-input-border: var(--sd-ui-header-footer-border);
   --sd-ui-header-footer-text: #444444;
   --sd-ui-header-footer-panel-text: #242424;
   --sd-ui-header-footer-panel-text-muted: #616161;
@@ -367,6 +374,7 @@
   --sd-ui-hover-bg: #d3e2ef;
   --sd-ui-active-bg: #bfd4e6;
   --sd-ui-border: #9fb4c7;
+  --sd-ui-field-border: var(--sd-ui-border);
   --sd-ui-action: #0f766e;
   --sd-ui-action-hover: #115e59;
   --sd-ui-shadow: 0 2px 8px rgba(15, 23, 42, 0.18);
@@ -387,6 +395,7 @@
   --sd-ui-menu-border: #8ea5b8;
   --sd-ui-menu-item-hover-bg: #e2eef8;
   --sd-ui-menu-item-active-bg: #cde2f3;
+  --sd-ui-menu-item-active-text: var(--sd-ui-action);
   --sd-ui-menu-shadow: 0 8px 24px rgba(15, 23, 42, 0.22);
 
   /* Layout */
@@ -465,9 +474,11 @@
   --sd-ui-menu-border: #3d3d3d;
   --sd-ui-menu-shadow: 0 6px 16px rgba(0, 0, 0, 0.5);
   --sd-ui-menu-input-border: #7a7a7a;
+  --sd-ui-field-border: var(--sd-ui-menu-input-border);
   --sd-ui-menu-item-hover-bg: #2d3f5f;
   --sd-ui-menu-item-hover-text: #ffffff;
   --sd-ui-menu-item-hover-border: #8ab4f8;
+  --sd-ui-menu-item-active-text: var(--sd-ui-action);
   --sd-ui-menu-separator: #3d3d3d;
   --sd-ui-menu-button-bg: #333333;
   --sd-ui-menu-button-text: #e6e6e6;
@@ -478,6 +489,7 @@
   /* Comments */
   --sd-ui-comments-card-bg: #262a33;
   --sd-ui-comments-card-active-bg: #2e2e2e;
+  --sd-ui-comments-card-active-border: var(--sd-comment-border-active, var(--sd-ui-border));
   --sd-ui-comments-card-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
   --sd-ui-comments-tag-bg: #3a3a3a;
   --sd-ui-comments-resolved-text: #5cc98a;

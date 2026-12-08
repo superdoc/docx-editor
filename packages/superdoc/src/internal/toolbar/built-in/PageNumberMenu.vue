@@ -808,6 +808,11 @@ onMounted(() => {
   letter-spacing: 0.02em;
 }
 
+.sd-page-number-menu__cursor:hover:not(:disabled) small,
+.sd-page-number-menu__cursor:hover:not(:disabled) kbd {
+  color: var(--sd-ui-text, #47484a);
+}
+
 .high-contrast .sd-page-number-menu__tile,
 .high-contrast .sd-page-number-menu__sheet {
   border-color: var(--sd-ui-toolbar-high-contrast-border, #000);

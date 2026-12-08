@@ -96,7 +96,7 @@ onMounted(() => input.value?.focus());
   max-height: 140px;
   resize: vertical;
   padding: 6px var(--sd-ui-input-compact-padding-x, 8px);
-  border: 1px solid var(--sd-ui-input-border, var(--sd-ui-dialog-input-border, #cfd4dc));
+  border: 1px solid var(--sd-ui-input-border, var(--sd-ui-dialog-input-border, #848c99));
   border-radius: var(--sd-ui-input-radius, 6px);
   background: var(--sd-ui-input-bg, var(--sd-ui-surface-bg, #fff));
   color: var(--sd-ui-input-text, var(--sd-ui-dialog-input-text, #252a33));

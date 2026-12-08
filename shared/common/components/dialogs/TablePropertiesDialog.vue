@@ -1028,7 +1028,7 @@ onBeforeUnmount(() => {
   margin-bottom: 7px;
 }
 .sd-table-properties-dialog__section-heading > span {
-  color: var(--sd-ui-dialog-text-subtle, #98a2b3);
+  color: var(--sd-ui-dialog-text-subtle, #667085);
   font-size: var(--sd-ui-font-size-50, 10px);
   letter-spacing: 0.01em;
 }
@@ -1058,7 +1058,7 @@ label {
   box-sizing: border-box;
   width: 100%;
   height: 36px;
-  border: 1px solid var(--sd-ui-dialog-input-border, #cfd4dc);
+  border: 1px solid var(--sd-ui-dialog-input-border, #848c99);
   border-radius: var(--sd-ui-input-radius, 6px);
   background: var(--sd-ui-dialog-bg, #fff);
   color: var(--sd-ui-dialog-input-text, #252a33);
@@ -1234,10 +1234,10 @@ label {
   width: 38px;
   height: 36px;
   padding: 0;
-  border: 1px solid var(--sd-ui-dialog-input-border, #cfd4dc);
+  border: 1px solid var(--sd-ui-dialog-input-border, #848c99);
   border-radius: var(--sd-ui-dialog-alignment-radius, 5px);
   background: var(--sd-ui-dialog-bg, #fff);
-  color: var(--sd-ui-dialog-text-subtle, #98a2b3);
+  color: var(--sd-ui-dialog-text-subtle, #667085);
   cursor: pointer;
   transition:
     border-color 120ms cubic-bezier(0.4, 0, 0.2, 1),

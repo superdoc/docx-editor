@@ -1580,7 +1580,7 @@ watch(isV2WriteDisabled, (isDisabled) => {
 }
 .comments-dialog.is-active {
   background-color: var(--sd-ui-comments-card-active-bg, #ffffff);
-  border-color: var(--sd-ui-comments-card-active-border, #e0e0e0);
+  border-color: var(--sd-ui-comments-card-active-border, #8a8a8a);
   box-shadow: var(--sd-ui-comments-card-shadow, 0px 4px 12px 0px rgba(50, 50, 50, 0.15));
   z-index: 10;
 }
@@ -1614,7 +1614,7 @@ watch(isV2WriteDisabled, (isDisabled) => {
 }
 
 .new-comment-input-wrapper {
-  border: 1.5px solid var(--sd-ui-comments-input-border, #dbdbdb);
+  border: 1.5px solid var(--sd-ui-comments-input-border, #848c99);
   border-radius: var(--sd-ui-comments-composer-radius, 12px);
   padding: 8.5px 10.5px;
   background: var(--sd-ui-comments-input-bg, #ffffff);

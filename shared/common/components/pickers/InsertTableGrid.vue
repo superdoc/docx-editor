@@ -121,7 +121,7 @@ onMounted(() => root.value?.focus());
 }
 .sd-insert-table-grid__cell--on {
   background: var(--sd-ui-menu-item-hover-bg, #e1ebff);
-  border-color: var(--sd-ui-menu-item-hover-border, #629be7);
+  border-color: var(--sd-ui-menu-item-hover-border, #5a95e5);
 }
 .sd-insert-table-grid__label {
   margin-top: 7px;

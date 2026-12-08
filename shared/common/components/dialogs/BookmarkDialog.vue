@@ -71,7 +71,7 @@ function keydown(event: KeyboardEvent): void {
 <style scoped>
 .sd-bookmark-dialog {
   --sd-ui-input-text: var(--sd-ui-text, #212121);
-  --sd-ui-input-border: var(--sd-ui-border, #dbdbdb);
+  --sd-ui-input-border: var(--sd-ui-field-border, #848c99);
   --sd-ui-dialog-subtitle-text: var(--sd-ui-text-muted, #667085);
   color: var(--sd-ui-text, #212121);
   font: 13px/1.4 var(--sd-ui-font-family, Arial, sans-serif);

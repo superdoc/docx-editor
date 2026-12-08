@@ -108,7 +108,7 @@ function handleCancel() {
   --sd-ui-input-font-size: var(--sd-ui-password-prompt-input-size, 14px);
   --sd-ui-input-text: var(--sd-ui-password-prompt-input-color, var(--sd-ui-text));
   --sd-ui-input-bg: var(--sd-ui-password-prompt-input-bg, #fff);
-  --sd-ui-input-border: var(--sd-ui-password-prompt-input-border, var(--sd-ui-border));
+  --sd-ui-input-border: var(--sd-ui-password-prompt-input-border, var(--sd-ui-field-border));
   --sd-ui-input-radius: var(--sd-ui-password-prompt-input-radius, 4px);
   --sd-ui-input-focus-border: var(--sd-ui-password-prompt-input-focus-border, var(--sd-ui-action));
   --sd-ui-button-padding: var(--sd-ui-password-prompt-btn-padding, 6px 16px);
@@ -151,6 +151,6 @@ function handleCancel() {
 .sd-password-prompt__error {
   margin: 0;
   font-size: var(--sd-ui-password-prompt-error-size, 13px);
-  color: var(--sd-ui-password-prompt-error-color, var(--sd-color-red-500, #ed4337));
+  color: var(--sd-ui-password-prompt-error-color, #e52215);
 }
 </style>

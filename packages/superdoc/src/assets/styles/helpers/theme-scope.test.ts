@@ -82,6 +82,30 @@ describe('theme scope stylesheet', () => {
     expect(pageBackground(themedEditor)).toBe(pageBackground(themedRoot));
   });
 
+  it('keeps the active menu text, fields, active comment card and header and footer field of each preset in its own palette', () => {
+    const rules = cssRules(presetSheet?.css ?? '');
+    const presetTokens = (className: string) =>
+      new Map([
+        ...declared,
+        ...scopeDeclarations(),
+        ...rules.filter(({ scope }) => scope.join(' ') === `.${className}`).flatMap(({ declarations }) => declarations),
+      ]);
+    const palette = (className: string) => {
+      const tokens = presetTokens(className);
+      return [
+        '--sd-ui-menu-item-active-text',
+        '--sd-ui-find-replace-input-border',
+        '--sd-ui-password-prompt-input-border',
+        '--sd-ui-comments-card-active-border',
+        '--sd-ui-header-footer-input-border',
+      ].map((name) => resolveValue(`var(${name})`, tokens));
+    };
+    expect(palette('sd-theme-docs')).toEqual(['#1a73e8', '#dadce0', '#dadce0', '#c7cdd6', '#5295ea']);
+    expect(palette('sd-theme-word')).toEqual(['#185abd', '#8a8a8a', '#8a8a8a', '#d1d1d1', '#777777']);
+    expect(palette('sd-theme-blueprint')).toEqual(['#0f766e', '#9fb4c7', '#9fb4c7', '#8ea5b8', '#5295ea']);
+    expect(palette('sd-theme-dark')).toEqual(['#8ab4f8', '#7a7a7a', '#7a7a7a', '#4d4d4d', '#5295ea']);
+  });
+
   it('restores the root default of each dark preset token the scope does not recalculate, for a light instance', () => {
     const rules = cssRules(presetSheet?.css ?? '');
     const resetScope = `.${DARK_THEME_CLASS} :where(.${THEME_SCOPE_CLASS}.${LIGHT_APPEARANCE_CLASS})`;

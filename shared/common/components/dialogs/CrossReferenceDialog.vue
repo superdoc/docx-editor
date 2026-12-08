@@ -100,7 +100,7 @@ function insert(): void {
 <style scoped>
 .sd-cross-reference-dialog {
   --sd-ui-input-text: var(--sd-ui-text, #212121);
-  --sd-ui-input-border: var(--sd-ui-border, #dbdbdb);
+  --sd-ui-input-border: var(--sd-ui-field-border, #848c99);
   --sd-ui-dialog-subtitle-text: var(--sd-ui-text-muted, #667085);
   color: var(--sd-ui-text, #212121);
   font: 13px/1.4 var(--sd-ui-font-family, Arial, sans-serif);
@@ -161,6 +161,9 @@ function insert(): void {
   flex: none;
   color: var(--sd-ui-text-muted, #667085);
   font-size: var(--sd-ui-font-size-100, 11px);
+}
+.sd-cross-reference-dialog__targets button:hover small {
+  color: var(--sd-ui-text, #47484a);
 }
 .sd-cross-reference-dialog__targets button:disabled {
   opacity: 0.55;

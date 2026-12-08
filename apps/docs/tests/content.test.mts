@@ -356,7 +356,7 @@ test('styling hooks list the built-in UI class hooks and every deprecated class 
   assert.match(renderStylingHooksMarkdown(), /\| BookmarkDialog \| `\.sd-bookmark-dialog` \| /u);
   assert.match(
     renderStylingHooksMarkdown(),
-    /\| BookmarkDialog \| [^\n]* \| `--sd-ui-border`, `--sd-ui-danger`[^\n]* \|$/mu,
+    /\| BookmarkDialog \| [^\n]* \| `--sd-ui-danger`, `--sd-ui-field-border`[^\n]* \|$/mu,
     'agent Markdown lists the variables each component reads',
   );
   assert.match(renderDeprecatedClassesMarkdown(), /\| `\.bookmark-panel` \| `\.sd-bookmark-dialog` \| Dialogs \|/u);

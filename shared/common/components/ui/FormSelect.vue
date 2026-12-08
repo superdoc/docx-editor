@@ -42,7 +42,7 @@ const selectAttrs = computed(() => {
   margin: 0;
   padding: 0 22px 0 var(--sd-ui-input-padding-x, 10px);
   overflow: hidden;
-  border: 1px solid var(--sd-ui-input-border, var(--sd-ui-dialog-input-border, #cfd4dc));
+  border: 1px solid var(--sd-ui-input-border, var(--sd-ui-dialog-input-border, #848c99));
   border-radius: var(--sd-ui-input-radius, 6px);
   outline: none;
   background: var(--sd-ui-input-bg, var(--sd-ui-surface-bg, #fff));

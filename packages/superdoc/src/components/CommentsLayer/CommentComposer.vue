@@ -59,7 +59,7 @@ defineExpose({ focus: (options?: FocusOptions) => input.value?.focus?.(options) 
   margin-top: 10px;
 }
 .reply-input-wrapper {
-  border: 1.5px solid var(--sd-ui-comments-input-border, #dbdbdb);
+  border: 1.5px solid var(--sd-ui-comments-input-border, #848c99);
   border-radius: var(--sd-ui-comments-composer-radius, 12px);
   padding: 8.5px 10.5px;
   background: var(--sd-ui-comments-input-bg, #ffffff);

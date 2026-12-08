@@ -2727,6 +2727,31 @@ function installMutationCorrelation(api: DocumentApi): void {
 }
 
 export function createDocumentApi(adapters: DocumentApiAdapters): DocumentApi {
+  // SD-10544: Bind plan and invoke outside the scope retained by direct API methods.
+  const members = createDocumentApiMembers(adapters);
+  const invocation: Pick<DocumentApi, 'plan' | 'invoke'> = {
+    plan: createPlanApi(
+      (operationId, input, options) => api.invoke({ operationId, input, options } as DynamicInvokeRequest),
+      adapters.executeAtomicPlan,
+    ),
+    invoke(request: DynamicInvokeRequest): unknown {
+      if (!Object.prototype.hasOwnProperty.call(dispatch, request.operationId)) {
+        throw new Error(`Unknown operationId: "${request.operationId}"`);
+      }
+      const handler = dispatch[request.operationId] as unknown as (input: unknown, options?: unknown) => unknown;
+      return handler(request.input, request.options);
+    },
+  };
+  const api: DocumentApi = Object.assign(members, invocation);
+  installCapabilityPreflight(api, adapters.capabilities?.resolve ? api.capabilities : undefined);
+  installMutationCorrelation(api);
+  const dispatch = buildDispatchTable(api);
+  return api;
+}
+
+function createDocumentApiMembers(
+  adapters: DocumentApiAdapters,
+): Omit<DocumentApi, 'plan' | 'invoke'> & Partial<Pick<DocumentApi, 'plan' | 'invoke'>> {
   const rawCapFn = () => executeCapabilities(adapters.capabilities);
   const capFn = (): DocumentApiCapabilities => {
     const caps = rawCapFn();
@@ -2771,7 +2796,7 @@ export function createDocumentApi(adapters: DocumentApiAdapters): DocumentApi {
     },
   });
   const inlineAliasApi = buildFormatInlineAliasApi(adapters.selectionMutation);
-  const api: DocumentApi = {
+  return {
     get(input: SDGetInput): SDDocument {
       return executeGet(adapters.get, input);
     },
@@ -4253,10 +4278,7 @@ export function createDocumentApi(adapters: DocumentApiAdapters): DocumentApi {
         return adapters.mutations.apply(captureMutationPlanAuthor(input));
       },
     },
-    plan: createPlanApi(
-      (operationId, input, options) => api.invoke({ operationId, input, options } as DynamicInvokeRequest),
-      adapters.executeAtomicPlan,
-    ),
+    plan: undefined,
     diff: {
       capture(): DiffSnapshot {
         return executeDiffCapture(adapters.diff);
@@ -4392,18 +4414,8 @@ export function createDocumentApi(adapters: DocumentApiAdapters): DocumentApi {
         return executeAnchoredMetadataResolve(requireAdapter(adapters.metadata, 'metadata'), input);
       },
     },
-    invoke(request: DynamicInvokeRequest): unknown {
-      if (!Object.prototype.hasOwnProperty.call(dispatch, request.operationId)) {
-        throw new Error(`Unknown operationId: "${request.operationId}"`);
-      }
-      const handler = dispatch[request.operationId] as unknown as (input: unknown, options?: unknown) => unknown;
-      return handler(request.input, request.options);
-    },
+    invoke: undefined,
   };
-  installCapabilityPreflight(api, adapters.capabilities?.resolve ? capabilities : undefined);
-  installMutationCorrelation(api);
-  const dispatch = buildDispatchTable(api);
-  return api;
 }
 
 function captureMutationPlanAuthor<T extends MutationsApplyInput | MutationsPreviewInput>(input: T): T {

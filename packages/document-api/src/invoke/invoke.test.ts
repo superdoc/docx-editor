@@ -611,6 +611,39 @@ describe('invoke', () => {
       expect(templatesAdapter.apply).not.toHaveBeenCalled();
     });
 
+    it('keeps detached invoke bound to the original wrapped namespace methods', () => {
+      const { adapters, capabilitiesAdapter } = makeAdapters();
+      const api = createDocumentApi(adapters);
+      const { invoke } = api;
+      const input = { id: 'Kushya', name: 'Kushya', type: 'paragraph' as const, run: { rtl: true } };
+      const expected = api.styles.create(input);
+      const replacement = mock(() => expected);
+      api.styles = { ...api.styles, create: replacement };
+
+      expect(invoke({ operationId: 'styles.create', input })).toEqual(expected);
+      expect(replacement).not.toHaveBeenCalled();
+      expect(capabilitiesAdapter.resolve).toHaveBeenLastCalledWith({
+        operationId: 'styles.create',
+        input,
+        options: undefined,
+      });
+      expect(Object.keys(api).at(-1)).toBe('invoke');
+      expect(Object.hasOwn(invoke, 'prototype')).toBe(false);
+    });
+
+    it('looks up the current public invoke from plan.execute', () => {
+      const { adapters } = makeAdapters();
+      const api = createDocumentApi(adapters);
+      api.invoke = mock(() => 'replacement') as DocumentApi['invoke'];
+
+      const result = api.plan.execute({
+        entries: [{ operationId: 'getText', input: {}, captureAs: 'text' }],
+        captureReturns: ['text'],
+      });
+      expect(result).toMatchObject({ captures: { text: 'replacement' } });
+      expect(api.invoke).toHaveBeenCalledWith({ operationId: 'getText', input: {}, options: undefined });
+    });
+
     it('find: invoke returns same result as direct call', () => {
       const { adapters } = makeAdapters();
       const api = createDocumentApi(adapters);

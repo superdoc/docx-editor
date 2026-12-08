@@ -11,14 +11,25 @@ export type IconGalleryEntry = {
 
 export type IconGallery = { icons: IconGalleryEntry[] };
 
-export const iconGallery: IconGallery = generatedIconGallery as IconGallery;
-
 export const iconSurfaceLabels: Readonly<Record<IconSurface, string>> = {
   toolbar: 'Toolbar',
   'context-menu': 'Context menu',
   dialog: 'Dialogs',
   'find-replace': 'Find and replace',
   'on-page': 'On-page controls',
+};
+
+function isIconSurface(surface: string): surface is IconSurface {
+  return Object.hasOwn(iconSurfaceLabels, surface);
+}
+
+export const iconGallery: IconGallery = {
+  icons: generatedIconGallery.icons.map(({ surfaces, ...entry }) => {
+    if (!surfaces.every(isIconSurface)) {
+      throw new Error(`Unknown surface in icon gallery for ${entry.id}`);
+    }
+    return { ...entry, surfaces };
+  }),
 };
 
 export function iconSurfacesText(entry: IconGalleryEntry): string {
